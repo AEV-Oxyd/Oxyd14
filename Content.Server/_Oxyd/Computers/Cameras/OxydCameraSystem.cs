@@ -196,10 +196,6 @@ public sealed partial class OxydCameraSystem : EntitySystem
     {
         var guid = _router.EnsureDeviceGuid(ent.Owner);
         args.PushMarkup($"[color=#00D4FF]Wi-Fi GUID:[/color] {guid}");
-        args.PushMarkup($"[color=#88CCCC]Witness Memory:[/color] {ent.Comp.UsedMemoryBytes} / {ent.Comp.MaxMemoryBytes} B ({ent.Comp.Entries.Count} logs)");
-        args.PushMarkup(ent.Comp.HasMicrophoneUpgrade
-            ? "[color=#66EEAA]Audio Upgrade:[/color] Microphone module installed (listening)."
-            : "[color=#8899AA]Audio Upgrade:[/color] None (open maintenance panel to install a Camera Microphone Module).");
     }
 
     [SubscribeLocalEvent]

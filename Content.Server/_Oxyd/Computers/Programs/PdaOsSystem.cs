@@ -59,26 +59,18 @@ public sealed partial class PdaOsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDriveFileSystemChanged(ref Content.Shared._Oxyd.Computers.FileSystem.FileSystemChangedEvent args)
     {
-        var toUpdate = new List<EntityUid>();
-        var query = EntityQueryEnumerator<OxydComputerComponent, ComputerStatsComponent>();
-        while (query.MoveNext(out _, out var comp, out var stats))
+        if (!_computer.GetComputerOfHardware(args.DriveUid, out var computer))
+            return;
+        if (!TryComp<ComputerStatsComponent>(computer, out var stats))
+            return;
+        var comp = computer.Value.Comp;
+        if ((args.DriveUid.IsValid() && stats.PrimaryDriveUid != args.DriveUid) || !comp.IsBooted || comp.BootProgram is not { Valid: true } bootUid)
         {
-            if ((args.DriveUid.IsValid() && stats.PrimaryDriveUid != args.DriveUid) ||
-                !comp.IsBooted ||
-                comp.BootProgram is not { Valid: true } bootUid)
-            {
-                continue;
-            }
-
-            if (HasComp<PdaOsProgramComponent>(bootUid))
-                toUpdate.Add(bootUid);
+            return;
         }
 
-        foreach (var bootUid in toUpdate)
-        {
-            if (Exists(bootUid))
-                UpdatePdaOsUi(bootUid);
-        }
+        if (HasComp<PdaOsProgramComponent>(bootUid))
+            UpdatePdaOsUi(bootUid);
     }
 
     [SubscribeLocalEvent]

@@ -106,7 +106,7 @@ namespace Content.Server.Lathe
             SubscribeLocalEvent<LatheComponent, SignalReceivedEvent<ComputerDeviceLinkPayload>>(OnComputerDeviceLinkSignal);
             SubscribeLocalEvent<LatheComponent, SignalReceivedEvent<ComputerPacket>>(OnComputerPacketSignal);
             SubscribeLocalEvent<FileSystemChangedEvent>(OnFileSystemChanged);
-        }
+        } 
 
         private void OnFileSystemChanged(ref FileSystemChangedEvent args)
         {

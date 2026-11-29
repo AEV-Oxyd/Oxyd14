@@ -13,6 +13,7 @@ using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.ScreenSharing;
 using Content.Shared._Oxyd.Computers.Servers;
+using Content.Shared._Oxyd.Framework;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.Computer;
@@ -84,6 +85,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [Dependency] private SharedIdCardSystem _idCard = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedOxydHelpers _help = default!;
+
 
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
@@ -1369,6 +1372,17 @@ public sealed partial class OxydComputerSystem : EntitySystem
         }
 
         return result;
+    }
+
+    public bool GetComputerOfHardware(EntityUid hardware,[NotNullWhen(true)] out Entity<OxydComputerComponent>? computer)
+    {
+        computer = null;
+        if (_help.GetParentWithComp<OxydComputerComponent>(hardware, out var holder))
+        {
+            computer = holder;
+            return true;
+        }
+        return false;
     }
 
     public void RecalculateHardwareStats(EntityUid compUid, OxydComputerComponent? comp = null)
