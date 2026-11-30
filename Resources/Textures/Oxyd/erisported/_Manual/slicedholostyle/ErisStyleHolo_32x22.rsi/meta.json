@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 22
+  },
+  "states": [
+    {
+      "name": "frame3-1"
+    }
+  ]
+}

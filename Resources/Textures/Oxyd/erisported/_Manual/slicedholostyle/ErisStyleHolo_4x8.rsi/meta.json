@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "size": {
+    "x": 4,
+    "y": 8
+  },
+  "states": [
+    {
+      "name": "num_tens_0"
+    },
+    {
+      "name": "num_tens_1"
+    },
+    {
+      "name": "num_tens_2"
+    },
+    {
+      "name": "num_tens_3"
+    },
+    {
+      "name": "num_tens_4"
+    },
+    {
+      "name": "num_tens_5"
+    },
+    {
+      "name": "num_tens_6"
+    },
+    {
+      "name": "num_tens_7"
+    },
+    {
+      "name": "num_tens_8"
+    },
+    {
+      "name": "num_tens_9"
+    },
+    {
+      "name": "num_ones_0"
+    },
+    {
+      "name": "num_ones_1"
+    },
+    {
+      "name": "num_ones_2"
+    },
+    {
+      "name": "num_ones_3"
+    },
+    {
+      "name": "num_ones_4"
+    },
+    {
+      "name": "num_ones_5"
+    },
+    {
+      "name": "num_ones_6"
+    },
+    {
+      "name": "num_ones_7"
+    },
+    {
+      "name": "num_ones_8"
+    },
+    {
+      "name": "num_ones_9"
+    }
+  ]
+}

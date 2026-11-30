@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 16
+  },
+  "states": [
+    {
+      "name": "stat_mec"
+    },
+    {
+      "name": "stat_cog"
+    },
+    {
+      "name": "stat_bio"
+    },
+    {
+      "name": "stat_rob"
+    },
+    {
+      "name": "stat_tgh"
+    },
+    {
+      "name": "stat_vig"
+    }
+  ]
+}
