@@ -149,7 +149,6 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
 
             return;
         }
-        Log.Debug($"Updating Inventory Hotbar");
         foreach (var (_, data) in clientInv.SlotData)
         {
             if (!data.ShowInWindow || !_slotGroups.TryGetValue(data.SlotGroup, out var container))
