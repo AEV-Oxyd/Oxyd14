@@ -69,7 +69,7 @@ namespace Content.Client.Inventory
                     continue;
                     
                 _equipEventsQueue.Dequeue();
-
+                
                 switch (args)
                 {
                     case DidEquipEvent equipped:

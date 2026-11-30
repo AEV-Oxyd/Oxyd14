@@ -149,7 +149,7 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
 
             return;
         }
-
+        Log.Debug($"Updating Inventory Hotbar");
         foreach (var (_, data) in clientInv.SlotData)
         {
             if (!data.ShowInWindow || !_slotGroups.TryGetValue(data.SlotGroup, out var container))
@@ -472,13 +472,10 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
     public bool RegisterSlotGroupContainer(GridMapping map, string key)
     {
         Log.Info($"Registering slot group {key} with {map.Slots.Count} slots");
-        if (_slotGroups.TryAdd(key, map))
-        {
+        var s = _slotGroups.TryAdd(key, map);
+        if(_slotGroups.ContainsKey(key))
             ReloadSlots();
-            return true;
-        }
-
-        return false;
+        return s;
     }
 
     public void RemoveSlotGroup(string slotGroupName)

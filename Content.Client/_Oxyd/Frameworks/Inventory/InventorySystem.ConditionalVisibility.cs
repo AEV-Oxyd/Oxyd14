@@ -15,15 +15,14 @@ public sealed partial class ClientInventorySystem
     [Dependency] private IGameTiming _timing = default!;
     public void OxydInitVis()
     {
-        EntitySlotUpdate -= CheckForDependencyUpdates;
+        //EntitySlotUpdate -= CheckForDependencyUpdates;
         EntitySlotUpdate += CheckForDependencyUpdates;
-        
+
     }
+    
 
     public void CheckForDependencyUpdates(SlotDataAction args)
     {
-        if (!_timing.IsFirstTimePredicted)
-            return;
         if(!TryComp<InventoryComponent>(args.componentOwner, out var inv)) 
             return;
         var e = (args.componentOwner, inv);
