@@ -194,13 +194,13 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
 
     public void HandleAltEnabled(ICommonSession? session)
     {
-        Log.Error($"Alt enabled");
+        //Log.Error($"Alt enabled");
         altDown = true;
     }
 
     public void HandleAltDisabled(ICommonSession? session)
     {
-        Log.Error($"Alt disabled");
+        //Log.Error($"Alt disabled");
         altDown = false;
     }
 
@@ -213,7 +213,7 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
                 inView = true;
         }
 
-        Log.Debug($"Mouse: {inView}");
+        //Log.Debug($"Mouse: {inView}");
         var handled = false;
         if(args.State == BoundKeyState.Down)
             handled = HandleMouseDisabled(args.Session, args.Coordinates, args.EntityUid, inView);

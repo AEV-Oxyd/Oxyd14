@@ -17,10 +17,8 @@ public sealed partial class ClientInventorySystem
     {
         //EntitySlotUpdate -= CheckForDependencyUpdates;
         EntitySlotUpdate += CheckForDependencyUpdates;
-
     }
     
-
     public void CheckForDependencyUpdates(SlotDataAction args)
     {
         if(!TryComp<InventoryComponent>(args.componentOwner, out var inv)) 
