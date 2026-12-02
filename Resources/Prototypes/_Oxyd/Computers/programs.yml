@@ -134,6 +134,7 @@
     ramUsageMb: 64
     fileSizeBytes: 212992
     cpuUsagePercent: 95.0
+    perTargetSwipeAuth: true
     requiredDownloadAccess:
     - Engineering
     - SystemAdmin
@@ -179,6 +180,7 @@
     ramUsageMb: 64
     fileSizeBytes: 229376
     cpuUsagePercent: 95.0
+    perTargetSwipeAuth: true
     requiredDownloadAccess:
     - Atmospherics
     - Engineering

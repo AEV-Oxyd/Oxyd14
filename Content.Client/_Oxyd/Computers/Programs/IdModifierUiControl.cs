@@ -21,6 +21,9 @@ public sealed class IdModifierUiControl : ProgramUiControl
     [Dependency] private IPrototypeManager _proto = default!;
 
     private readonly ContentBoxContainer _mainRoot;
+    private readonly ContentPanelContainer _hwPanel;
+    private readonly ContentPanelContainer _authPanel;
+    private readonly ContentScrollContainer _editorScroll;
     private readonly ContentPanelContainer _lockBanner;
     private readonly ContentLabel _lockBannerLabel;
     private readonly ContentLabel _hardwareLabel;
@@ -97,7 +100,7 @@ public sealed class IdModifierUiControl : ProgramUiControl
         _lockBanner.AddChild(_lockBannerLabel);
 
         // 1. Hardware Slots Strip (Requires 2 ID Card Slot modules)
-        var hwPanel = new ContentPanelContainer
+        _hwPanel = new ContentPanelContainer
         {
             HorizontalExpand = true,
             PanelOverride = new StyleBoxFlat
@@ -111,6 +114,7 @@ public sealed class IdModifierUiControl : ProgramUiControl
                 ContentMarginBottomOverride = 5
             }
         };
+        var hwPanel = _hwPanel;
 
         var hwCol = new ContentBoxContainer
         {
@@ -173,7 +177,7 @@ public sealed class IdModifierUiControl : ProgramUiControl
         root.AddChild(_statusLabel);
 
         // 2. Authorization Source Bar (Slot #1 or /keys/*.acc)
-        var authPanel = new ContentPanelContainer
+        _authPanel = new ContentPanelContainer
         {
             HorizontalExpand = true,
             PanelOverride = new StyleBoxFlat
@@ -187,6 +191,7 @@ public sealed class IdModifierUiControl : ProgramUiControl
                 ContentMarginBottomOverride = 5
             }
         };
+        var authPanel = _authPanel;
 
         var authCol = new ContentBoxContainer
         {
@@ -215,13 +220,14 @@ public sealed class IdModifierUiControl : ProgramUiControl
         root.AddChild(authPanel);
 
         // 3. Target Card Editor (Identity, Job Presets & Access Tags Grid)
-        var editorScroll = new ContentScrollContainer
+        _editorScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
             VerticalExpand = true,
             HScrollEnabled = false,
             VScrollEnabled = true
         };
+        var editorScroll = _editorScroll;
 
         var editorCol = new ContentBoxContainer
         {
@@ -340,8 +346,8 @@ public sealed class IdModifierUiControl : ProgramUiControl
 
         editorScroll.AddChild(editorCol);
         root.AddChild(editorScroll);
+        root.AddChild(_lockBanner);
         AddChild(root);
-        AddChild(_lockBanner);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -349,9 +355,12 @@ public sealed class IdModifierUiControl : ProgramUiControl
         if (raw is not IdModifierUiState state)
             return;
 
+        _mainRoot.Visible = true;
         if (state.IsLocked)
         {
-            _mainRoot.Visible = false;
+            _hwPanel.Visible = false;
+            _authPanel.Visible = false;
+            _editorScroll.Visible = false;
             _lockBanner.Visible = true;
             _lockBannerLabel.Text = string.IsNullOrWhiteSpace(state.StatusMessage)
                 ? "TERMINAL LOCKED — Swipe authorized ID card to unlock."
@@ -359,10 +368,11 @@ public sealed class IdModifierUiControl : ProgramUiControl
             return;
         }
 
-        _mainRoot.Visible = true;
-        _lockBanner.Visible = false;
+        _hwPanel.Visible = true;
+        _authPanel.Visible = true;
 
         _statusLabel.Text = state.StatusMessage;
+        _statusLabel.Visible = false;
 
         if (!state.HasRequiredModificationHardware)
         {
@@ -412,6 +422,17 @@ public sealed class IdModifierUiControl : ProgramUiControl
         }
 
         var canModify = state.HasRequiredModificationHardware && state.HasTargetCard && hasAuth;
+        if (!hasAuth)
+        {
+            _editorScroll.Visible = false;
+            _lockBanner.Visible = true;
+            _lockBannerLabel.Text = "AUTHORIZATION REQUIRED — Insert Modifying ID card in Slot #1 or select a .acc file.";
+        }
+        else
+        {
+            _editorScroll.Visible = true;
+            _lockBanner.Visible = false;
+        }
         _targetCardLabel.Text = state.HasTargetCard
             ? $"Target Card (Slot #2): {state.TargetCardName} | {state.TargetFullName} ({state.TargetJobTitle})"
             : "Target Card (Slot #2): None inserted";

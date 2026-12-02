@@ -38,21 +38,6 @@ public sealed partial class ClientRemoteScreenSystem : SharedRemoteScreenSystem
     public bool IsCapturingOffscreen => _captureDepth > 0;
     public int CaptureDepth => _captureDepth;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        SubscribeLocalEvent<UserInterfaceComponent, ActivateInWorldEvent>(
-            OnActivateInWorld,
-            before: new[] { typeof(ActivatableUISystem), typeof(SharedInteractionSystem) });
-        SubscribeLocalEvent<UserInterfaceComponent, UseInHandEvent>(
-            OnUseInHand,
-            before: new[] { typeof(ActivatableUISystem) });
-        SubscribeLocalEvent<UserInterfaceComponent, GetVerbsEvent<ActivationVerb>>(
-            OnGetActivationVerbs,
-            before: new[] { typeof(SharedInteractionSystem) });
-    }
-
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
@@ -378,6 +363,7 @@ public sealed partial class ClientRemoteScreenSystem : SharedRemoteScreenSystem
             TryBringRemoteTargetToScreen(targetUid.Value);
     }
 
+    [SubscribeLocalEvent(before: [typeof(ActivatableUISystem), typeof(SharedInteractionSystem)])]
     private void OnActivateInWorld(EntityUid uid, UserInterfaceComponent comp, ActivateInWorldEvent args)
     {
         if (args.Handled || !args.Complex || args.User != _player.LocalEntity)
@@ -387,6 +373,7 @@ public sealed partial class ClientRemoteScreenSystem : SharedRemoteScreenSystem
             args.Handled = true;
     }
 
+    [SubscribeLocalEvent(before: [typeof(ActivatableUISystem)])]
     private void OnUseInHand(EntityUid uid, UserInterfaceComponent comp, UseInHandEvent args)
     {
         if (args.Handled || args.User != _player.LocalEntity)
@@ -405,6 +392,7 @@ public sealed partial class ClientRemoteScreenSystem : SharedRemoteScreenSystem
         TryBringRemoteTargetToScreen(ent.Owner);
     }
 
+    [SubscribeLocalEvent(before: [typeof(SharedInteractionSystem)])]
     private void OnGetActivationVerbs(EntityUid uid, UserInterfaceComponent comp, GetVerbsEvent<ActivationVerb> args)
     {
         if (!args.CanInteract || !args.CanAccess)

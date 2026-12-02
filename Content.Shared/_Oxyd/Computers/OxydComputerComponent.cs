@@ -305,6 +305,26 @@ public sealed partial class OxydComputerComponent : Component
     /// </summary>
     [ViewVariables]
     public HashSet<ProtoId<AccessLevelPrototype>> OsAuthAccessTags = new();
+
+    /// <summary>
+    /// Path (or disk-prefixed path) of the currently loaded unencrypted .acc keyfile in the OS session.
+    /// </summary>
+    [DataField]
+    public string? OsActiveAccFilePath;
+
+    /// <summary>
+    /// When true, physically inserted ID cards are suppressed from auto-authenticating apps until
+    /// a card is re-inserted/swiped or the user authenticates again via the OS bar.
+    /// </summary>
+    [DataField]
+    public bool OsSuppressInsertedIdCards;
+
+    /// <summary>
+    /// Server-side set of remote DataServer GUIDs that this computer currently holds
+    /// an authenticated remote session for.
+    /// </summary>
+    [ViewVariables]
+    public HashSet<string> AuthenticatedRemoteServerGuids = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -354,6 +374,13 @@ public sealed partial class EmbeddedComputerHostComponent : Component
     public bool? DockInViewport;
 
     /// <summary>
+    /// Synced from the encapsulated computer's stats so client-predicted LockSystem swipes
+    /// know whether this host has an ID card reader / slot installed before its UI is opened.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool HasIdReaderHardware;
+
+    /// <summary>
     /// Re-entrancy guard set while binding and booting the child computer entity.
     /// </summary>
     [ViewVariables]
@@ -395,8 +422,8 @@ public sealed class ComputerDisplayUiState : BoundUserInterfaceState
     public bool HasPasswordLock { get; }
     public bool HasKeyLock { get; }
     public string LockKeyLabel { get; }
-    public List<string> RequiredAccessLabels { get; }
     public bool LockRequiresAllAccess { get; }
+    public List<ProtoId<AccessLevelPrototype>> RequiredAccessTags { get; }
     public string LockStatusMessage { get; }
     public bool IsHostLocked { get; }
     public string HostDisplayName { get; }
@@ -430,7 +457,7 @@ public sealed class ComputerDisplayUiState : BoundUserInterfaceState
         bool hasPasswordLock = false,
         bool hasKeyLock = false,
         string lockKeyLabel = "",
-        List<string>? requiredAccessLabels = null,
+        List<ProtoId<AccessLevelPrototype>>? requiredAccessTags = null,
         bool lockRequiresAllAccess = true,
         string lockStatusMessage = "",
         bool isHostLocked = false,
@@ -464,7 +491,7 @@ public sealed class ComputerDisplayUiState : BoundUserInterfaceState
         HasPasswordLock = hasPasswordLock;
         HasKeyLock = hasKeyLock;
         LockKeyLabel = lockKeyLabel;
-        RequiredAccessLabels = requiredAccessLabels ?? new List<string>();
+        RequiredAccessTags = requiredAccessTags ?? new List<ProtoId<AccessLevelPrototype>>();
         LockRequiresAllAccess = lockRequiresAllAccess;
         LockStatusMessage = lockStatusMessage;
         IsHostLocked = isHostLocked;
@@ -491,6 +518,33 @@ public sealed class ComputerUnlockWithKeyFileMessage : BoundUserInterfaceMessage
 
 [Serializable, NetSerializable]
 public sealed class ComputerUnlockWithIdMessage : BoundUserInterfaceMessage;
+
+[Serializable, NetSerializable]
+public enum ComputerToastSeverity : byte
+{
+    Info,
+    Success,
+    Warning,
+    Error
+}
+
+[Serializable, NetSerializable]
+public sealed class ComputerToastMessage : BoundUserInterfaceMessage
+{
+    public string Message { get; }
+    public ComputerToastSeverity Severity { get; }
+    public string SourceTitle { get; }
+
+    public ComputerToastMessage(
+        string message,
+        ComputerToastSeverity severity = ComputerToastSeverity.Info,
+        string sourceTitle = "")
+    {
+        Message = message;
+        Severity = severity;
+        SourceTitle = sourceTitle;
+    }
+}
 
 [Serializable, NetSerializable]
 public sealed partial class ComputerDeviceLinkPayload : ISignalNetworkPayload

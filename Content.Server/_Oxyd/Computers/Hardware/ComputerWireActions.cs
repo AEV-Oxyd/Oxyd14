@@ -131,6 +131,7 @@ public sealed partial class ComputerNetworkWireAction : BaseWireAction
         {
             comp.NetworkWireCut = true;
             EntityManager.System<OxydComputerSystem>().RefreshComputerBootState(wire.Owner, comp);
+            EntityManager.System<Network.NetworkRouterSystem>().RefreshEndpointChunkIndex(wire.Owner);
         }
 
         return true;
@@ -143,6 +144,7 @@ public sealed partial class ComputerNetworkWireAction : BaseWireAction
         {
             comp.NetworkWireCut = false;
             EntityManager.System<OxydComputerSystem>().RefreshComputerBootState(wire.Owner, comp);
+            EntityManager.System<Network.NetworkRouterSystem>().RefreshEndpointChunkIndex(wire.Owner);
         }
 
         return true;

@@ -51,6 +51,13 @@ public sealed partial class FileBrowserSystem : EntitySystem
         UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
+    [SubscribeLocalEvent]
+    private void OnFileSystemChanged(Entity<FileBrowserProgramComponent> ent, ref FileSystemChangedEvent args)
+    {
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+            UpdateUi(ent.Owner, compUid, ent.Comp);
+    }
+
     private bool TryGetInsertedDisk(EntityUid compUid, out EntityUid diskUid, out FileSystemComponent? diskFs, out string diskName)
     {
         diskUid = EntityUid.Invalid;
@@ -70,7 +77,8 @@ public sealed partial class FileBrowserSystem : EntitySystem
             return true;
         }
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var modSlot) &&
+        if (TryComp<ItemSlotsComponent>(compUid, out var compSlots) &&
+            _itemSlots.TryGetSlot((compUid, compSlots), ModularComputerComponent.SlotDiskModule, out var modSlot) &&
             modSlot.Item is { } mDisk &&
             TryComp<FileSystemComponent>(mDisk, out diskFs))
         {
@@ -205,7 +213,8 @@ public sealed partial class FileBrowserSystem : EntitySystem
             case FileBrowserAction.EjectDisk:
                 if (TryComp<OxydComputerComponent>(compUid, out var oxyd) &&
                     oxyd.HostMachine is { } hostUid &&
-                    _itemSlots.TryGetSlot(hostUid, PdaComponent.PdaDiskSlotId, out var diskSlot))
+                    TryComp<ItemSlotsComponent>(hostUid, out var hostSlots) &&
+                    _itemSlots.TryGetSlot((hostUid, hostSlots), PdaComponent.PdaDiskSlotId, out var diskSlot))
                 {
                     if (IsHeldOrWornByUser(hostUid, args.Actor) || _interaction.InRangeUnobstructed(args.Actor, hostUid))
                         _itemSlots.TryEjectToHands(hostUid, diskSlot, args.Actor);
@@ -309,13 +318,12 @@ public sealed partial class FileBrowserSystem : EntitySystem
     {
         return f switch
         {
-            TextVirtualFile tf => tf.TextContent,
             ProgramVirtualFile pf => $"NTOS Application\nProgram Prototype: {pf.ProgramId}\nTitle: {pf.Title}\nSize: {ComputerSizeFormat.FormatStorageQb(pf.Size)}\nRAM Footprint: {pf.RamUsageMb} QB\nCPU Budget: {pf.CpuUsagePercent:0.#}%",
             RecipeBlueprintFile bf => $"Autolathe Blueprint (.lathe)\nRecipes ({bf.GetAllRecipes().Count()}): {string.Join(", ", bf.GetAllRecipes())}\nSize: {ComputerSizeFormat.FormatStorageQb(bf.Size)}\nCopy-Protected: {(bf.IsEncrypted ? "Yes (Encrypted Disk-Only)" : "No")}\nRemaining Uses: {bf.RemainingUses?.ToString() ?? "Unlimited"}",
-            DatabaseVirtualFile df => $"Database Table: {df.TableName}\nEntries: {df.Data.Count}\n" + string.Join("\n", df.Data.Select(kv => $"  {kv.Key}: {kv.Value}")),
-            TaskListVirtualFile tk => $"NanoTask Checklist ({tk.Tasks.Count} items)\n" + string.Join("\n", tk.Tasks.Select(t => $"  [{(t.IsTaskDone ? "x" : " ")}] #{t.Id} {t.Description} -> {t.TaskIsFor}")),
-            AccessCodesVirtualFile acc => $"ID Access Codes (.acc)\nHolder: {acc.OwnerName}{(string.IsNullOrWhiteSpace(acc.JobTitle) ? "" : $" ({acc.JobTitle})")}\nAccess Levels ({acc.AccessTags.Count}): {(acc.AccessTags.Count > 0 ? string.Join(", ", acc.AccessTags.Select(t => t.Id)) : "(none)")}",
-            _ => $"{f.Name}.{f.Extension} ({ComputerSizeFormat.FormatStorageQb(f.Size)})"
+            DatabaseVirtualFile df => $"Database Table: {df.TableName}\nEntries: {df.Data.Count}\n{df.ToCatString()}",
+            TaskListVirtualFile tk => $"NanoTask Checklist ({tk.Tasks.Count} items)\n{tk.ToCatString()}",
+            AccessCodesVirtualFile acc => $"ID Access Codes (.acc)\n{acc.ToCatString()}",
+            _ => f.ToCatString()
         };
     }
 }

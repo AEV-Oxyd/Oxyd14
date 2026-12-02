@@ -186,7 +186,7 @@ public sealed class ApcControlUiControl : ProgramUiControl
 
         var showStatus = (state.IsRemoteConsole || !state.Locked) && !string.IsNullOrWhiteSpace(state.StatusMessage);
         _statusLabel.Text = showStatus ? state.StatusMessage : string.Empty;
-        _statusLabel.Visible = showStatus;
+        _statusLabel.Visible = false;
 
         foreach (var btn in _controlButtons)
             btn.Disabled = state.Locked;
@@ -219,30 +219,6 @@ public sealed class ApcControlUiControl : ProgramUiControl
             FontColorOverride = state.IsTargetAuthorized ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166"),
             VerticalAlignment = VAlignment.Center
         });
-
-        var authActions = new ContentWrapContainer
-        {
-            Name = "ApcRemoteAuthRow",
-            HorizontalSeparation = 4,
-            VerticalSeparation = 2,
-            VerticalAlignment = VAlignment.Center
-        };
-
-        foreach (var accPath in state.AvailableAccFiles)
-        {
-            var pathCopy = accPath;
-            var shortName = pathCopy.Contains('/') ? pathCopy[(pathCopy.LastIndexOf('/') + 1)..] : pathCopy;
-            var authBtn = new ContentButton
-            {
-                Name = $"ApcAuthAccBtn_{shortName}",
-                Text = $"Auth ({shortName})",
-                MinHeight = 24,
-                Visible = !state.IsTargetAuthorized
-            };
-            authBtn.OnPressed += _ => SendProgramMessage(new ApcControlActionMessage(ApcControlAction.AuthorizeWithAcc, pathCopy));
-            authActions.AddChild(authBtn);
-        }
-        topBar.AddChild(authActions);
 
         var listModeBtn = new ContentButton
         {
@@ -1368,7 +1344,7 @@ public sealed class AtmosControlUiControl : ProgramUiControl
 
         var showStatus = (state.IsRemoteConsole || !state.Locked) && !string.IsNullOrWhiteSpace(state.StatusMessage);
         _statusLabel.Text = showStatus ? state.StatusMessage : string.Empty;
-        _statusLabel.Visible = showStatus;
+        _statusLabel.Visible = false;
 
         foreach (var btn in _staticControlButtons)
             btn.Disabled = state.Locked;
@@ -1408,30 +1384,6 @@ public sealed class AtmosControlUiControl : ProgramUiControl
             FontColorOverride = state.IsTargetAuthorized ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166"),
             VerticalAlignment = VAlignment.Center
         });
-
-        var authActions = new ContentWrapContainer
-        {
-            Name = "AtmosRemoteAuthRow",
-            HorizontalSeparation = 4,
-            VerticalSeparation = 2,
-            VerticalAlignment = VAlignment.Center
-        };
-
-        foreach (var accPath in state.AvailableAccFiles)
-        {
-            var pathCopy = accPath;
-            var shortName = pathCopy.Contains('/') ? pathCopy[(pathCopy.LastIndexOf('/') + 1)..] : pathCopy;
-            var authBtn = new ContentButton
-            {
-                Name = $"AtmosAuthAccBtn_{shortName}",
-                Text = $"Auth ({shortName})",
-                MinHeight = 24,
-                Visible = !state.IsTargetAuthorized
-            };
-            authBtn.OnPressed += _ => SendProgramMessage(new AtmosControlActionMessage(AtmosControlAction.AuthorizeWithAcc, pathCopy));
-            authActions.AddChild(authBtn);
-        }
-        topBar.AddChild(authActions);
 
         var listModeBtn = new ContentButton
         {

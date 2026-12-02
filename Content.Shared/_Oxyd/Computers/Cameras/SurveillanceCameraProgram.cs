@@ -16,6 +16,9 @@ public sealed partial class ActiveCameraViewerComponent : Component
 {
     [DataField, AutoNetworkedField]
     public List<NetEntity> ActiveCameras = new();
+
+    [ViewVariables]
+    public HashSet<EntityUid> ActiveMonitors = new();
 }
 
 /// <summary>
@@ -29,20 +32,14 @@ public sealed partial class CameraMicrophoneUpgradeComponent : Component
 }
 
 /// <summary>
-/// Active-component marker placed on powered, operational surveillance cameras so periodic
-/// sighting scans only iterate active cameras (Active Component ECS pattern).
+/// Active-component marker placed on entities currently intersecting the non-hard vision
+/// sensor fixture of one or more operational surveillance cameras.
 /// </summary>
 [RegisterComponent]
-public sealed partial class ActiveCameraWitnessComponent : Component
+public sealed partial class ActiveSeenByComponent : Component
 {
     [ViewVariables]
-    public TimeSpan NextSightingScan;
-
-    [ViewVariables]
-    public Dictionary<EntityUid, TimeSpan> RecentSightings = new();
-
-    [ViewVariables]
-    public Dictionary<EntityUid, TimeSpan> RecentCombatLogs = new();
+    public HashSet<EntityUid> Cameras = new();
 }
 
 [Serializable, NetSerializable, DataDefinition]
@@ -88,6 +85,12 @@ public sealed partial class SurveillanceCameraLogComponent : Component
 
     [DataField]
     public List<CameraLogEntry> Entries = new();
+
+    [ViewVariables]
+    public HashSet<EntityUid> TrackedEntities = new();
+
+    [ViewVariables]
+    public Dictionary<EntityUid, TimeSpan> RecentSightings = new();
 }
 
 /// <summary>
@@ -154,9 +157,6 @@ public sealed partial class SurveillanceCameraProgramComponent : Component
 
     [ViewVariables]
     public List<CameraAudioLineDto> LiveAudioFeed = new();
-
-    [ViewVariables]
-    public EntityUid? SuppressedSlotCard;
 }
 
 [Serializable, NetSerializable]

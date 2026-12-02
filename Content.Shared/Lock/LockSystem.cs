@@ -119,9 +119,11 @@ public sealed partial class LockSystem : EntitySystem
 
         if (TryComp<EmbeddedComputerHostComponent>(uid, out var compHost))
         {
-            if (compHost.ComputerEntity is not { } hostCompUid ||
-                !TryComp<ComputerStatsComponent>(hostCompUid, out var compStats) ||
-                !compStats.HasIdSlotModule)
+            var hasReader = compHost.HasIdReaderHardware ||
+                            (compHost.ComputerEntity is { } hostCompUid &&
+                             TryComp<ComputerStatsComponent>(hostCompUid, out var compStats) &&
+                             compStats.HasIdSlotModule);
+            if (!hasReader)
             {
                 args.Handled = true;
                 _sharedPopupSystem.PopupEntity("No ID card scanner or card slot hardware installed.", uid, args.User);

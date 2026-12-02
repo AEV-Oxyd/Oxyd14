@@ -108,6 +108,7 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private static readonly ProtoId<AccessLevelPrototype> CommandAccess = "Command";
     private static readonly ProtoId<AccessLevelPrototype> EngineeringAccess = "Engineering";
+    private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
     private static readonly ProtoId<StackPrototype> CreditStackProto = "Credit";
 
     private const int MaxAnnouncementLength = 512;
@@ -224,6 +225,37 @@ public sealed partial class StationAppsSystem : EntitySystem
         UpdateNotekeeperUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
+    [SubscribeLocalEvent]
+    private void OnNotekeeperOsAuthChanged(Entity<NotekeeperProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+    {
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid && compUid == args.ComputerUid)
+            UpdateNotekeeperUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNotekeeperCardReaderChanged(Entity<NotekeeperProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+    {
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid && compUid == args.ComputerUid)
+            UpdateNotekeeperUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNotekeeperFileSystemChanged(Entity<NotekeeperProgramComponent> ent, ref FileSystemChangedEvent args)
+    {
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+            UpdateNotekeeperUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private bool CanModifyNotekeeperFile(EntityUid compUid, EntityUid? actor, string normPath, VirtualFile? existing)
+    {
+        var isProtected = normPath.StartsWith("/sys/", StringComparison.OrdinalIgnoreCase) || (existing?.IsReadOnly == true);
+        if (!isProtected)
+            return true;
+
+        return _computer.IsJailbrokenOs(compUid) ||
+               _computer.HasAnyAccessTag(compUid, actor, new[] { SystemAdminAccess }, out _, includeSystemAdmin: true);
+    }
+
     private void OnNotekeeperAction(Entity<NotekeeperProgramComponent> ent, ref NotekeeperActionMessage msg)
     {
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
@@ -239,6 +271,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         }
 
         var statusMessage = string.Empty;
+        var toastSeverity = ComputerToastSeverity.Info;
 
         switch (msg.Action)
         {
@@ -247,22 +280,55 @@ public sealed partial class StationAppsSystem : EntitySystem
                 {
                     var normOpen = SharedFileSystemSystem.NormalizePath(msg.Path);
                     if (fs.Files.TryGetValue(normOpen, out var opened) && opened is TextVirtualFile)
-                    {
                         ent.Comp.CurrentFilePath = normOpen;
-                        Dirty(ent);
-                    }
                 }
                 break;
 
             case NotekeeperUiAction.SaveFile:
             case NotekeeperUiAction.LiveDraftUpdate:
-                var savePath = SharedFileSystemSystem.NormalizePath(string.IsNullOrWhiteSpace(msg.Path) ? ent.Comp.CurrentFilePath : msg.Path);
-                if (savePath.StartsWith("/notes/", StringComparison.OrdinalIgnoreCase) &&
-                    savePath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                var rawSaveTarget = string.IsNullOrWhiteSpace(msg.Path) ? ent.Comp.CurrentFilePath : msg.Path;
+                if (!rawSaveTarget.Contains('/'))
+                    rawSaveTarget = $"/notes/{rawSaveTarget}";
+                var savePath = SharedFileSystemSystem.NormalizePath(rawSaveTarget);
+
+                fs.Files.TryGetValue(savePath, out var existingToWrite);
+                if (existingToWrite != null && existingToWrite is not TextVirtualFile)
                 {
-                    WriteTextNote(driveUid.Value, fs, savePath, msg.Content);
                     if (msg.Action == NotekeeperUiAction.SaveFile)
-                        statusMessage = "Saved.";
+                    {
+                        statusMessage = $"Cannot write '{savePath}': not a text file.";
+                        toastSeverity = ComputerToastSeverity.Error;
+                    }
+                    break;
+                }
+
+                if (!CanModifyNotekeeperFile(compUid, msg.Actor, savePath, existingToWrite))
+                {
+                    if (msg.Action == NotekeeperUiAction.SaveFile)
+                    {
+                        statusMessage = $"Not authorized to modify '{savePath}' (requires System Administrator access or Jailbroken OS).";
+                        toastSeverity = ComputerToastSeverity.Error;
+                    }
+                    break;
+                }
+
+                var isNewSystemLog = savePath.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase);
+                var wrote = WriteTextFileAnyExtension(driveUid.Value, fs, savePath, msg.Content, preserveReadOnly: !isNewSystemLog && existingToWrite?.IsReadOnly == true);
+                if (wrote)
+                {
+                    if (isNewSystemLog)
+                    {
+                        fs.LogEntries = null;
+                        fs.LogHeader = null;
+                    }
+                    ent.Comp.CurrentFilePath = savePath;
+                    if (msg.Action == NotekeeperUiAction.SaveFile)
+                        statusMessage = $"Saved '{savePath}'.";
+                }
+                else if (msg.Action == NotekeeperUiAction.SaveFile)
+                {
+                    statusMessage = $"Failed to save '{savePath}' (drive full or protected).";
+                    toastSeverity = ComputerToastSeverity.Error;
                 }
                 break;
 
@@ -273,17 +339,35 @@ public sealed partial class StationAppsSystem : EntitySystem
                 var createPath = SharedFileSystemSystem.NormalizePath($"/notes/{cleanName}.txt");
                 WriteTextNote(driveUid.Value, fs, createPath, msg.Content);
                 ent.Comp.CurrentFilePath = createPath;
-                Dirty(ent);
                 break;
 
             case NotekeeperUiAction.DeleteFile:
                 var delPath = SharedFileSystemSystem.NormalizePath(string.IsNullOrWhiteSpace(msg.Path) ? ent.Comp.CurrentFilePath : msg.Path);
-                if (delPath.StartsWith("/notes/", StringComparison.OrdinalIgnoreCase) &&
-                    delPath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                fs.Files.TryGetValue(delPath, out var existingToDelete);
+                if (!CanModifyNotekeeperFile(compUid, msg.Actor, delPath, existingToDelete))
                 {
-                    _fileSystem.TryDeleteFile(driveUid.Value, delPath, fs);
+                    statusMessage = $"Not authorized to delete '{delPath}' (requires System Administrator access or Jailbroken OS).";
+                    toastSeverity = ComputerToastSeverity.Error;
+                    break;
+                }
+
+                if (existingToDelete != null)
+                    existingToDelete.IsReadOnly = false;
+
+                if (_fileSystem.TryDeleteFile(driveUid.Value, delPath, fs))
+                {
+                    if (delPath.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase))
+                    {
+                        fs.LogEntries = null;
+                        fs.LogHeader = null;
+                    }
                     ent.Comp.CurrentFilePath = "/notes/shift_notes.txt";
-                    Dirty(ent);
+                    statusMessage = $"Deleted '{delPath}'.";
+                }
+                else
+                {
+                    statusMessage = $"Failed to delete '{delPath}'.";
+                    toastSeverity = ComputerToastSeverity.Error;
                 }
                 break;
 
@@ -312,7 +396,6 @@ public sealed partial class StationAppsSystem : EntitySystem
 
                 var labelName = printPath.Contains('/') ? printPath[(printPath.LastIndexOf('/') + 1)..] : printPath;
                 ent.Comp.NextPrintAllowedAfter = _timing.CurTime + ent.Comp.PrintDelay;
-                Dirty(ent);
 
                 var spawnHost = _computerQuery.TryComp(compUid, out var cComp) && cComp.HostMachine is { } hm ? hm : compUid;
                 var paper = Spawn("Paper", Transform(spawnHost).Coordinates);
@@ -325,6 +408,9 @@ public sealed partial class StationAppsSystem : EntitySystem
                 break;
         }
 
+        if (!string.IsNullOrWhiteSpace(statusMessage))
+            _computer.SendProgramActionToast(ent.Owner, statusMessage, msg.Actor, toastSeverity);
+
         UpdateNotekeeperUi(ent.Owner, compUid, ent.Comp, statusMessage);
     }
 
@@ -335,6 +421,29 @@ public sealed partial class StationAppsSystem : EntitySystem
 
         if (!fs.Files.Values.Any(f => f is TextVirtualFile))
             WriteTextNote(driveUid.Value, fs, "/notes/shift_notes.txt", "Station shift notes.");
+    }
+
+    private bool WriteTextFileAnyExtension(EntityUid driveUid, FileSystemComponent fs, string fullPath, string content, bool preserveReadOnly)
+    {
+        if (fs.Files.TryGetValue(fullPath, out var existing))
+            existing.IsReadOnly = false;
+
+        var idx = fullPath.LastIndexOf('/');
+        var dir = idx >= 0 ? fullPath[..(idx + 1)] : "/notes/";
+        var fullName = idx >= 0 ? fullPath[(idx + 1)..] : fullPath;
+        var dot = fullName.LastIndexOf('.');
+        var name = dot > 0 ? fullName[..dot] : fullName;
+        var ext = dot > 0 ? fullName[(dot + 1)..] : "txt";
+
+        return _fileSystem.TryWriteFile(driveUid, new TextVirtualFile
+        {
+            Name = name,
+            Extension = ext,
+            Directory = dir,
+            TextContent = content,
+            Size = Math.Max(32, content.Length),
+            IsReadOnly = preserveReadOnly
+        }, fs);
     }
 
     private void WriteTextNote(EntityUid driveUid, FileSystemComponent fs, string fullPath, string content)
@@ -371,10 +480,7 @@ public sealed partial class StationAppsSystem : EntitySystem
             .ToList();
 
         if (!files.Contains(comp.CurrentFilePath) && files.Count > 0)
-        {
             comp.CurrentFilePath = files[0];
-            Dirty(progUid, comp);
-        }
 
         var content = string.Empty;
         var ro = false;
@@ -501,7 +607,6 @@ public sealed partial class StationAppsSystem : EntitySystem
                 }
 
                 ent.Comp.NextPrintAllowedAfter = _timing.CurTime + ent.Comp.PrintDelay;
-                Dirty(ent);
 
                 var spawnHost = _computerQuery.TryComp(compUid, out var cComp) && cComp.HostMachine is { } hm ? hm : compUid;
                 var paper = Spawn("PaperNanoTaskItem", Transform(spawnHost).Coordinates);
@@ -511,7 +616,6 @@ public sealed partial class StationAppsSystem : EntitySystem
 
                 var printedComp = EnsureComp<NanoTaskPrintedComponent>(paper);
                 printedComp.Task = print.Item.Clone();
-                Dirty(paper, printedComp);
 
                 _paper.SetContent(paper, $"Task: {print.Item.Description}\nRequester: {print.Item.TaskIsFor}\nPriority: {print.Item.Priority}");
                 statusMessage = "Task printed.";
@@ -584,11 +688,20 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _, checkHostLock: false))
             return;
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+        {
+            _bandwidth.CancelTransfersForProgram(ent.Owner);
             SyncAndSendCrewManifest(ent.Owner, compUid, ent.Comp);
+        }
     }
 
     private void SyncAndSendCrewManifest(EntityUid progUid, EntityUid compUid, CrewManifestProgramComponent comp)
     {
+        if (_bandwidth.GetTransfersForProgram(progUid).Count > 0)
+        {
+            SendCrewManifestFromLocalCache(progUid, compUid, true, "Syncing manifest...");
+            return;
+        }
+
         var online = false;
         var statusMsg = string.Empty;
 
@@ -614,7 +727,7 @@ public sealed partial class StationAppsSystem : EntitySystem
 
                 foreach (var (k, v) in serverCopy.Data)
                 {
-                    if (!k.StartsWith("row_"))
+                    if (!RecordsDbCodec.IsRecordRowKey(k, "row_") || RecordsDbCodec.IsWaitingSlotValue(v))
                         continue;
                     var cols = v.Split('\t');
                     if (cols.Length < 2)
@@ -667,8 +780,8 @@ public sealed partial class StationAppsSystem : EntitySystem
                         if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
                         {
                             var localFile = (DatabaseVirtualFile) serverCopy.Clone();
-                            localFile.Data.Remove("__tampered");
-                            localFile.Data.Remove("__source_hash");
+                            localFile.RemoveEntry("__tampered");
+                            localFile.RemoveEntry("__source_hash");
                             localFile.Size = size;
                             _fileSystem.TryWriteFile(driveUid.Value, localFile, fs);
                         }
@@ -722,7 +835,7 @@ public sealed partial class StationAppsSystem : EntitySystem
 
             foreach (var (k, v) in db.Data.OrderBy(kv => kv.Key, StringComparer.Ordinal))
             {
-                if (!k.StartsWith("row_"))
+                if (!RecordsDbCodec.IsRecordRowKey(k, "row_") || RecordsDbCodec.IsWaitingSlotValue(v))
                     continue;
                 var cols = v.Split('\t');
                 if (cols.Length >= 4)
@@ -770,7 +883,10 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _, checkHostLock: false))
             return;
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+        {
+            _bandwidth.CancelTransfersForProgram(ent.Owner);
             SyncWantedList(ent.Owner, compUid);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -786,6 +902,12 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void SyncWantedList(EntityUid progUid, EntityUid compUid)
     {
+        if (_bandwidth.GetTransfersForProgram(progUid).Count > 0)
+        {
+            SendWantedListFromLocalCache(progUid, compUid, true, "Syncing wanted list...");
+            return;
+        }
+
         var online = false;
         var statusMsg = string.Empty;
 
@@ -808,7 +930,7 @@ public sealed partial class StationAppsSystem : EntitySystem
                 var parameters = new Dictionary<string, string>();
                 foreach (var (k, v) in serverCopy.Data)
                 {
-                    if (!k.StartsWith("rec_"))
+                    if (!RecordsDbCodec.IsRecordRowKey(k, "rec_") || RecordsDbCodec.IsWaitingSlotValue(v))
                         continue;
                     var cols = v.Split('\t');
                     if (cols.Length < 3)
@@ -862,8 +984,8 @@ public sealed partial class StationAppsSystem : EntitySystem
                         if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
                         {
                             var localFile = (DatabaseVirtualFile) serverCopy.Clone();
-                            localFile.Data.Remove("__tampered");
-                            localFile.Data.Remove("__source_hash");
+                            localFile.RemoveEntry("__tampered");
+                            localFile.RemoveEntry("__source_hash");
                             localFile.Size = size;
                             _fileSystem.TryWriteFile(driveUid.Value, localFile, fs);
                         }
@@ -914,7 +1036,7 @@ public sealed partial class StationAppsSystem : EntitySystem
             fileTimestamp = db.LastModified;
             foreach (var (k, v) in db.Data.OrderBy(kv => kv.Key, StringComparer.Ordinal))
             {
-                if (!k.StartsWith("rec_"))
+                if (!RecordsDbCodec.IsRecordRowKey(k, "rec_") || RecordsDbCodec.IsWaitingSlotValue(v))
                     continue;
 
                 var cols = v.Split('\t');
@@ -981,19 +1103,16 @@ public sealed partial class StationAppsSystem : EntitySystem
         {
             case NewsReaderUiAction.Next:
                 ent.Comp.ArticleNumber++;
-                Dirty(ent);
                 SendNewsFromLocalCache(ent.Owner, compUid, ent.Comp, "Reading cached articles.");
                 return;
 
             case NewsReaderUiAction.Prev:
                 ent.Comp.ArticleNumber--;
-                Dirty(ent);
                 SendNewsFromLocalCache(ent.Owner, compUid, ent.Comp, "Reading cached articles.");
                 return;
 
             case NewsReaderUiAction.NotificationSwitch:
                 ent.Comp.NotificationOn = !ent.Comp.NotificationOn;
-                Dirty(ent);
                 SendNewsFromLocalCache(ent.Owner, compUid, ent.Comp, "Reading cached articles.");
                 return;
 
@@ -1076,8 +1195,8 @@ public sealed partial class StationAppsSystem : EntitySystem
                         if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
                         {
                             var localFile = (DatabaseVirtualFile) serverCopy.Clone();
-                            localFile.Data.Remove("__tampered");
-                            localFile.Data.Remove("__source_hash");
+                            localFile.RemoveEntry("__tampered");
+                            localFile.RemoveEntry("__source_hash");
                             localFile.Size = size;
                             _fileSystem.TryWriteFile(driveUid.Value, localFile, fs);
                         }
@@ -1149,7 +1268,6 @@ public sealed partial class StationAppsSystem : EntitySystem
             comp.ArticleNumber = 0;
         if (comp.ArticleNumber < 0)
             comp.ArticleNumber = articles.Count - 1;
-        Dirty(progUid, comp);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
         {
@@ -1236,7 +1354,7 @@ public sealed partial class StationAppsSystem : EntitySystem
 
         var netAddr = netComp.Address;
         var addr = netAddr.ToString();
-        db.Data[addr] = $"{Name(target)}\t{addr}\t{netComp.ReceiveFrequencyId}\t{netComp.DeviceNetId}";
+        db.SetEntry(addr, $"{Name(target)}\t{addr}\t{netComp.ReceiveFrequencyId}\t{netComp.DeviceNetId}");
         db.Size = Math.Max(64, db.Data.Count * 64);
         _fileSystem.TryWriteFile(driveUid.Value, db, fs);
 
@@ -1283,20 +1401,18 @@ public sealed partial class StationAppsSystem : EntitySystem
             return;
 
         ent.Comp.EntityName = Name(target);
-        Dirty(ent);
 
-        var db = new DatabaseVirtualFile
+        var db = new DatabaseVirtualFile(new Dictionary<string, string> { ["__entity"] = ent.Comp.EntityName })
         {
             Name = "logprobe",
             Extension = "db",
             Directory = "/logs/",
-            TableName = "access_logs",
-            Data = new Dictionary<string, string> { ["__entity"] = ent.Comp.EntityName }
+            TableName = "access_logs"
         };
 
         var idx = 0;
         foreach (var rec in reader.AccessLog)
-            db.Data[$"log_{idx++}"] = $"{rec.AccessTime.Ticks}\t{rec.Accessor}";
+            db.SetEntry($"log_{idx++}", $"{rec.AccessTime.Ticks}\t{rec.Accessor}");
         db.Size = Math.Max(64, db.Data.Count * 48);
         _fileSystem.TryWriteFile(driveUid.Value, db, fs);
 
@@ -1319,7 +1435,6 @@ public sealed partial class StationAppsSystem : EntitySystem
             return;
 
         ent.Comp.NextPrintAllowed = _timing.CurTime + ent.Comp.PrintCooldown;
-        Dirty(ent);
 
         var spawnHost = _computerQuery.TryComp(compUid, out var cComp) && cComp.HostMachine is { } hm ? hm : compUid;
         var paper = Spawn(ent.Comp.PaperPrototype, _transform.GetMapCoordinates(spawnHost));
@@ -1463,7 +1578,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             UpdateCargoOrdersUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -1471,7 +1586,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_router.HasActiveNetworkCard(compUid) || !_router.IsNetworkConnected(compUid))
         {
             ent.Comp.StatusMessage = "Network offline — active Station Network Router connection required for cargo banking.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             UpdateCargoOrdersUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -1543,7 +1658,8 @@ public sealed partial class StationAppsSystem : EntitySystem
                 break;
         }
 
-        Dirty(ent);
+        if (msg.Action != CargoOrdersAction.SelectCategory)
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
         UpdateCargoOrdersUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -2183,7 +2299,6 @@ public sealed partial class StationAppsSystem : EntitySystem
         {
             ent.Comp.AuthorizedBySwipedCard = false;
             ent.Comp.StatusMessage = string.Empty;
-            Dirty(ent);
         }
         UpdateCommsUi(ent.Owner, args.ComputerUid, ent.Comp, null);
     }
@@ -2195,7 +2310,6 @@ public sealed partial class StationAppsSystem : EntitySystem
         {
             ent.Comp.AuthorizedBySwipedCard = false;
             ent.Comp.StatusMessage = string.Empty;
-            Dirty(ent);
         }
     }
 
@@ -2208,7 +2322,6 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!HasCommsAccess(compUid, ent.Comp) && _computer.GetInsertedIdCards(compUid).Count == 0)
             ent.Comp.StatusMessage = "ID card removed from slot — Command authorization locked.";
 
-        Dirty(ent);
         UpdateCommsUi(ent.Owner, compUid, ent.Comp, null);
     }
 
@@ -2247,7 +2360,6 @@ public sealed partial class StationAppsSystem : EntitySystem
         }
 
         scanned.Handled = true;
-        Dirty(ent);
         UpdateCommsUi(ent.Owner, scanned.ComputerUid, ent.Comp, scanned.User);
     }
     private void OnCommsBuiOpened(Entity<CommsConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -2264,7 +2376,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             UpdateCommsUi(ent.Owner, compUid, ent.Comp, msg.Actor);
             return;
         }
@@ -2272,7 +2384,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_router.HasActiveNetworkCard(compUid) || !_router.IsNetworkConnected(compUid))
         {
             ent.Comp.StatusMessage = "Network offline — active Station Network Router connection required.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             UpdateCommsUi(ent.Owner, compUid, ent.Comp, msg.Actor);
             return;
         }
@@ -2323,11 +2435,12 @@ public sealed partial class StationAppsSystem : EntitySystem
 
             case CommsConsoleAction.RevokeAuth:
                 ent.Comp.AuthorizedBySwipedCard = false;
+                _computer.ClearOsSession(compUid, suppressInsertedCards: true);
                 ent.Comp.StatusMessage = "Card authorization revoked.";
                 break;
         }
 
-        Dirty(ent);
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
         UpdateCommsUi(ent.Owner, compUid, ent.Comp, msg.Actor);
     }
 
@@ -2339,25 +2452,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (comp.AuthorizedBySwipedCard)
             return true;
 
-        if (_computerQuery.TryComp(compUid, out var cComp) && cComp.OsAuthAccessTags.Contains(CommandAccess))
-            return true;
-
-        foreach (var insCard in _computer.GetInsertedIdCards(compUid))
-        {
-            if (_accessReader.FindAccessTags(insCard).Contains(CommandAccess))
-                return true;
-        }
-
-        if (_fileSystem.TryFindFileSystem(compUid, out _, out var fs) && fs != null)
-        {
-            foreach (var f in fs.Files.Values)
-            {
-                if (f is AccessCodesVirtualFile acc && !acc.IsEncrypted && acc.AccessTags.Contains(CommandAccess))
-                    return true;
-            }
-        }
-
-        return false;
+        return _computer.CheckProgramAccess(compUid, new[] { CommandAccess }, out _);
     }
 
     private void UpdateCommsUi(EntityUid progUid, EntityUid compUid, CommsConsoleProgramComponent comp, EntityUid? actor)
@@ -2415,7 +2510,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             UpdateSolarUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -2423,7 +2518,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!_router.HasActiveNetworkCard(compUid) || !_router.IsNetworkConnected(compUid))
         {
             ent.Comp.StatusMessage = "Network offline — active Station Network Router connection required.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             UpdateSolarUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -2431,7 +2526,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (msg.Action != SolarControlAction.Refresh && !HasSolarAccess(compUid))
         {
             ent.Comp.StatusMessage = "Access denied: Engineering or Command clearance required (insert ID or .acc key).";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             UpdateSolarUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -2456,31 +2551,24 @@ public sealed partial class StationAppsSystem : EntitySystem
                 break;
         }
 
-        Dirty(ent);
+        if (msg.Action != SolarControlAction.Refresh)
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
+        UpdateSolarUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSolarOsAuthChanged(Entity<SolarControlProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+    {
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid || compUid != args.ComputerUid)
+            return;
+
         UpdateSolarUi(ent.Owner, compUid, ent.Comp);
     }
 
     private bool HasSolarAccess(EntityUid compUid)
     {
-        foreach (var cardUid in _computer.GetInsertedIdCards(compUid))
-        {
-            var tags = _accessReader.FindAccessTags(cardUid);
-            if (tags.Contains(EngineeringAccess) || tags.Contains(CommandAccess))
-                return true;
-        }
-
-        if (_fileSystem.TryFindFileSystem(compUid, out _, out var fs))
-        {
-            foreach (var f in fs.Files.Values)
-            {
-                if (f is AccessCodesVirtualFile acc &&
-                    !acc.IsEncrypted &&
-                    (acc.AccessTags.Contains(EngineeringAccess) || acc.AccessTags.Contains(CommandAccess)))
-                {
-                    return true;
-                }
-            }
-        }
+        if (_computer.CheckProgramAccess(compUid, new[] { EngineeringAccess, CommandAccess }, out _))
+            return true;
 
         // Dedicated unlocked solar consoles remain operable directly when unlocked.
         return _computerQuery.TryComp(compUid, out var comp) &&

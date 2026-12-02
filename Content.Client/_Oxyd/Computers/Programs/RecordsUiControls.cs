@@ -597,6 +597,9 @@ public sealed class StationRecordsUiControl : ProgramUiControl
             _lockBannerLabel.Text = string.IsNullOrWhiteSpace(state.StatusMessage)
                 ? "RECORDS LOCKED — Swipe authorized ID card to unlock."
                 : state.StatusMessage;
+            _saveBtn.Disabled = true;
+            _newBtn.Disabled = true;
+            _deleteBtn.Disabled = true;
             _listContainer.RemoveAllChildren();
             _headshotPhoto.ClearPreview();
             return;
@@ -610,6 +613,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
             : string.Empty;
         _headerLabel.Text = $"{state.StationName} — PERSONNEL RECORDS ({state.Entries.Count}){tsText}";
         _statusLabel.Text = state.StatusMessage;
+        _statusLabel.Visible = false;
         _statusLabel.FontColorOverride = state.Online ? Color.FromHex("#66EEAA") : Color.FromHex("#FFAA66");
 
         _saveBtn.Disabled = !state.CanEdit;
@@ -1055,6 +1059,10 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             _lockBannerLabel.Text = string.IsNullOrWhiteSpace(state.StatusMessage)
                 ? "SECURITY RECORDS LOCKED — Swipe Security ID card to unlock."
                 : state.StatusMessage;
+            _applyStatusBtn.Disabled = true;
+            _addHistoryBtn.Disabled = true;
+            foreach (var btn in _statusButtons.Values)
+                btn.Disabled = true;
             _listContainer.RemoveAllChildren();
             _historyContainer.RemoveAllChildren();
             _subjectPhoto.ClearPreview();
@@ -1069,6 +1077,7 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             : string.Empty;
         _headerLabel.Text = $"SECURITY CRIMINAL RECORDS ({state.Entries.Count}){tsText}";
         _statusLabel.Text = state.StatusMessage;
+        _statusLabel.Visible = false;
         _statusLabel.FontColorOverride = state.Online ? Color.FromHex("#88EECC") : Color.FromHex("#FFAA66");
 
         _applyStatusBtn.Disabled = !state.CanEdit;

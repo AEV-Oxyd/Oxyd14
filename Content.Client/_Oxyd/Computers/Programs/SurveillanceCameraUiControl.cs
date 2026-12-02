@@ -39,9 +39,6 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
     [Dependency] private IUserInterfaceManager _uiManager = default!;
 
     private readonly FixedEye _defaultEye = new();
-    private readonly ContentLabel _statusLabel;
-    private readonly ContentLabel _authStatusLabel;
-    private readonly ContentWrapContainer _authButtonsWrap;
     private readonly ContentWrapContainer _zoneBar;
     private readonly ContentLineEdit _searchEdit;
     private readonly ContentButton _listModeBtn;
@@ -54,7 +51,6 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
     private readonly OxydDeviceNavMapControl _mapSelector;
     private bool _mapMode;
 
-    private readonly ContentLabel _activeCamTitleLabel;
     private readonly ContentPanelContainer _audioBadgePanel;
     private readonly StyleBoxFlat _audioBadgeStyle;
     private readonly ContentLabel _audioBadgeLabel;
@@ -107,70 +103,6 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
             Margin = new Thickness(7),
             SeparationOverride = 6
         };
-
-        // Compact Single-Line Top Bar: Auth Status + Auth/Deauth Buttons + Alert Status + List/Map Mode Toggle
-        var topModeRow = new ContentBoxContainer
-        {
-            Name = "CameraViewModeRow",
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 5
-        };
-
-        _authStatusLabel = new ContentLabel
-        {
-            Name = "CameraAuthStatusLabel",
-            Text = "AUTH: LOCKED",
-            FontColorOverride = Color.FromHex("#FFD166"),
-            HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            VerticalAlignment = VAlignment.Center
-        };
-        _authButtonsWrap = new ContentWrapContainer
-        {
-            Name = "CameraAuthButtonsWrap",
-            HorizontalSeparation = 4,
-            VerticalSeparation = 2,
-            VerticalAlignment = VAlignment.Center
-        };
-        _statusLabel = new ContentLabel
-        {
-            Name = "CameraAppStatusLabel",
-            Text = string.Empty,
-            FontColorOverride = Color.FromHex("#FF7A7A"),
-            MaxWidth = 220f,
-            WordWrap = false,
-            ClipText = true,
-            MinHeight = 18f,
-            Visible = false,
-            VerticalAlignment = VAlignment.Center
-        };
-        _listModeBtn = new ContentButton
-        {
-            Name = "CameraListModeButton",
-            Text = "List Mode",
-            Pressed = true,
-            MinWidth = 78,
-            MinHeight = 24
-        };
-        _listModeBtn.OnPressed += _ => SetMapMode(false);
-        _mapModeBtn = new ContentButton
-        {
-            Name = "CameraViewModeToggleButton",
-            Text = "Map Mode",
-            Pressed = false,
-            MinWidth = 78,
-            MinHeight = 24
-        };
-        _mapModeBtn.OnPressed += _ => SetMapMode(true);
-
-        topModeRow.AddChild(_authStatusLabel);
-        topModeRow.AddChild(_authButtonsWrap);
-        topModeRow.AddChild(_statusLabel);
-        topModeRow.AddChild(_listModeBtn);
-        topModeRow.AddChild(_mapModeBtn);
-        root.AddChild(topModeRow);
 
         // Main Split: Left Column (List Pane OR Side-by-Side Selection Map) | Right Camera Feeds (Multi in List, Single in Map)
         var split = new ContentBoxContainer
@@ -277,23 +209,40 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
 
         var feedBar = new ContentBoxContainer
         {
+            Name = "CameraViewModeRow",
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             MinHeight = 28f,
             RectClipContent = true,
             SeparationOverride = 6
         };
-        _activeCamTitleLabel = new ContentLabel
+
+        _listModeBtn = new ContentButton
         {
-            Name = "ActiveCameraTitleLabel",
-            Text = "No active camera feed",
-            FontColorOverride = Color.FromHex("#E0F7FA"),
-            HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            VerticalAlignment = VAlignment.Center
+            Name = "CameraListModeButton",
+            Text = "List Mode",
+            Pressed = true,
+            MinWidth = 78,
+            MinHeight = 24
         };
-        feedBar.AddChild(_activeCamTitleLabel);
+        _listModeBtn.OnPressed += _ => SetMapMode(false);
+        _mapModeBtn = new ContentButton
+        {
+            Name = "CameraViewModeToggleButton",
+            Text = "Map Mode",
+            Pressed = false,
+            MinWidth = 78,
+            MinHeight = 24
+        };
+        _mapModeBtn.OnPressed += _ => SetMapMode(true);
+
+        feedBar.AddChild(_listModeBtn);
+        feedBar.AddChild(_mapModeBtn);
+        feedBar.AddChild(new ContentControl
+        {
+            HorizontalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore
+        });
 
         _audioBadgeStyle = new StyleBoxFlat
         {
@@ -508,66 +457,6 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
             return;
 
         _lastState = state;
-
-        if (!state.Online)
-        {
-            _statusLabel.Text = "OFFLINE — no station network router reachable.";
-            _statusLabel.ToolTip = _statusLabel.Text;
-            _statusLabel.FontColorOverride = Color.FromHex("#FF7A7A");
-            _statusLabel.Visible = true;
-        }
-        else if (!string.IsNullOrWhiteSpace(state.StatusMessage) &&
-                 (state.StatusMessage.Contains("full", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("lost", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("fail", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("denied", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("Authorized", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("offline", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("Cannot", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("Downloaded", StringComparison.OrdinalIgnoreCase) ||
-                  state.StatusMessage.Contains("Cleared", StringComparison.OrdinalIgnoreCase)))
-        {
-            _statusLabel.Text = state.StatusMessage;
-            _statusLabel.ToolTip = state.StatusMessage;
-            _statusLabel.FontColorOverride = state.StatusMessage.Contains("Downloaded", StringComparison.OrdinalIgnoreCase) ||
-                                             state.StatusMessage.Contains("Cleared", StringComparison.OrdinalIgnoreCase) ||
-                                             state.StatusMessage.Contains("Authorized", StringComparison.OrdinalIgnoreCase)
-                ? Color.FromHex("#66EEAA")
-                : Color.FromHex("#FFD166");
-            _statusLabel.Visible = true;
-        }
-        else
-        {
-            _statusLabel.Visible = false;
-        }
-
-        // Update Authorization Panel
-        _authStatusLabel.Text = state.IsAuthorized
-            ? $"AUTH: {(string.IsNullOrWhiteSpace(state.AuthorizedByLabel) ? "UNLOCKED" : state.AuthorizedByLabel)}"
-            : "AUTH: LOCKED";
-        _authStatusLabel.ToolTip = _authStatusLabel.Text;
-        _authStatusLabel.FontColorOverride = state.IsAuthorized
-            ? Color.FromHex("#66EEAA")
-            : Color.FromHex("#FFD166");
-
-        _authButtonsWrap.RemoveAllChildren();
-        if (!state.IsAuthorized)
-        {
-            foreach (var accPath in state.AvailableAccFiles)
-            {
-                var pathCopy = accPath;
-                var shortName = pathCopy.Contains('/') ? pathCopy[(pathCopy.LastIndexOf('/') + 1)..] : pathCopy;
-                var accBtn = new ContentButton
-                {
-                    Name = $"CameraAuthAccBtn_{shortName}",
-                    Text = $"Auth ({shortName})",
-                    MinHeight = 24f
-                };
-                accBtn.Label.Margin = new Thickness(5, 2);
-                accBtn.OnPressed += _ => SendProgramMessage(new SurveillanceCameraActionMessage(SurveillanceCameraAction.AuthorizeWithAcc, zone: pathCopy));
-                _authButtonsWrap.AddChild(accBtn);
-            }
-        }
 
         // Rebuild zone buttons
         _zoneBar.RemoveAllChildren();
@@ -909,21 +798,8 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
 
         _feedGrid.UpdateEmptyState(feeds.Count == 0);
 
-        // Update top focused camera bar
+        // Update top camera action bar
         var hasFocused = focusedNet != null && feeds.Count > 0;
-        if (hasFocused)
-        {
-            var title = string.Equals(state.ActiveCameraName, state.ActiveCameraGuid, StringComparison.OrdinalIgnoreCase)
-                ? $"Camera [{state.ActiveCameraGuid}] ({state.ActiveCameraZone})"
-                : $"{state.ActiveCameraName} [{state.ActiveCameraGuid}] ({state.ActiveCameraZone})";
-            _activeCamTitleLabel.Text = title;
-            _activeCamTitleLabel.ToolTip = title;
-        }
-        else
-        {
-            _activeCamTitleLabel.Text = "No active camera feed";
-            _activeCamTitleLabel.ToolTip = null;
-        }
 
         _disconnectBtn.Disabled = feeds.Count == 0;
         _disconnectBtn.Text = !_mapMode && feeds.Count > 1 ? $"Close All ({feeds.Count})" : "Disconnect";

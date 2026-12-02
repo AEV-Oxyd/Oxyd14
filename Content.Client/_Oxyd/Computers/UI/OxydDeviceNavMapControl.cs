@@ -135,6 +135,58 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
         base.MouseMove(args);
         if ((Offset - prevOffset).LengthSquared() > 0.0001f)
             _userAdjustedView = true;
+
+        UpdateHoveredMarkerTooltip(args.GlobalPixelPosition.Position);
+    }
+
+    protected override void MouseExited()
+    {
+        base.MouseExited();
+        ToolTip = null;
+    }
+
+    private void UpdateHoveredMarkerTooltip(Vector2 globalPixelPos)
+    {
+        if (MapUid == null || _markers.Count == 0 || WorldRange <= 0f)
+        {
+            ToolTip = null;
+            return;
+        }
+
+        var localPos = globalPixelPos - GlobalPixelPosition;
+        var physCenter = EntManager.TryGetComponent<PhysicsComponent>(MapUid, out var phys)
+            ? phys.LocalCenter
+            : Vector2.Zero;
+        var scale = ScaledMinimapRadius > 0
+            ? ScaledMinimapRadius / WorldRange
+            : (UIDisplayRadius * UIScale) / WorldRange;
+        if (scale <= 0.01f)
+        {
+            ToolTip = null;
+            return;
+        }
+
+        var unscaled = (localPos - MidPointVector) / scale;
+        var gridLocalPos = new Vector2(unscaled.X, -unscaled.Y) + Offset + physCenter;
+        var maxDistSq = MathF.Pow(16f / scale, 2f);
+
+        DeviceNavMapMarker? best = null;
+        var bestDistSq = maxDistSq;
+        for (var i = 0; i < _markers.Count; i++)
+        {
+            var marker = _markers[i];
+            if (string.IsNullOrWhiteSpace(marker.Label))
+                continue;
+
+            var dSq = (marker.LocalPosition - gridLocalPos).LengthSquared();
+            if (dSq <= bestDistSq)
+            {
+                bestDistSq = dSq;
+                best = marker;
+            }
+        }
+
+        ToolTip = best?.Label;
     }
 
     protected override void MouseWheel(GUIMouseWheelEventArgs args)
@@ -373,6 +425,7 @@ public sealed class OxydDeviceNavMapControl : ContentControl
         {
             Name = $"{namePrefix}FitMapButton",
             Text = "Fit Map",
+            ToolTip = "Reset zoom and pan to fit the entire station map",
             MinWidth = 72
         };
         fitBtn.OnPressed += _ => _navMap.RequestAutoFit();
@@ -381,6 +434,7 @@ public sealed class OxydDeviceNavMapControl : ContentControl
         {
             Name = $"{namePrefix}BeaconsButton",
             Text = "Beacons",
+            ToolTip = "Toggle station navmap area beacon labels",
             MinWidth = 72,
             Pressed = _navMap.BeaconsVisible
         };

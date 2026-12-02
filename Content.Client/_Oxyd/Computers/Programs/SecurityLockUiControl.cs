@@ -2,9 +2,12 @@ using System.Linq;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared.Access;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
+using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -14,6 +17,8 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class SecurityLockUiControl : ProgramUiControl
 {
+    private readonly IPrototypeManager _proto = IoCManager.Resolve<IPrototypeManager>();
+
     private readonly ContentBoxContainer _authGateContainer;
     private readonly ContentLabel _authGateStatusLabel;
     private readonly ContentBoxContainer _configContainer;
@@ -410,9 +415,9 @@ public sealed class SecurityLockUiControl : ProgramUiControl
             methods.Add("Password");
         if (state.HasKeyLock)
             methods.Add($"Key ({state.KeyLabel} [{state.KeyId}])");
-        var selectedAccess = state.AccessOptions.Where(a => a.IsSelected).ToList();
-        if (selectedAccess.Count > 0)
-            methods.Add($"ID Access ({(state.RequireAllAccess ? "ALL" : "ANY")} of {selectedAccess.Count})");
+        var selectedSet = state.SelectedAccessTags.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        if (selectedSet.Count > 0)
+            methods.Add($"ID Access ({(state.RequireAllAccess ? "ALL" : "ANY")} of {selectedSet.Count})");
 
         var hasAny = methods.Count > 0;
         // Re-locking a configured computer is always permitted without SystemAdmin authorization.
@@ -430,7 +435,7 @@ public sealed class SecurityLockUiControl : ProgramUiControl
             : $"No lock methods configured  |  {readerNote}";
 
         _statusLabel.Text = state.StatusMessage;
-        _statusLabel.Visible = !string.IsNullOrWhiteSpace(state.StatusMessage) && !needsAuth;
+        _statusLabel.Visible = false;
 
         _authGateContainer.Visible = needsAuth;
         _configContainer.Visible = !needsAuth;
@@ -497,19 +502,22 @@ public sealed class SecurityLockUiControl : ProgramUiControl
             }
         }
 
-        _accessHeaderLabel.Text = $"ID ACCESS LOCK ({selectedAccess.Count} SELECTED)";
+        _accessHeaderLabel.Text = $"ID ACCESS LOCK ({selectedSet.Count} SELECTED)";
         _matchModeBtn.Text = state.RequireAllAccess ? "Match: ALL" : "Match: ANY";
-        _clearAccessBtn.Disabled = selectedAccess.Count == 0;
+        _clearAccessBtn.Disabled = selectedSet.Count == 0;
 
         _accessGrid.RemoveAllChildren();
-        foreach (var opt in state.AccessOptions)
+        foreach (var proto in _proto.EnumeratePrototypes<AccessLevelPrototype>()
+                     .Where(p => !string.IsNullOrWhiteSpace(p.ID))
+                     .OrderBy(p => p.GetAccessLevelName(), StringComparer.OrdinalIgnoreCase))
         {
-            var accessId = opt.AccessId;
+            var accessId = proto.ID;
             var btn = new ContentButton
             {
                 Name = $"SecurityLockAccess_{accessId}",
-                Text = opt.DisplayName,
-                Pressed = opt.IsSelected,
+                Text = proto.GetAccessLevelName(),
+                ToolTip = $"Toggle required ID access: {proto.GetAccessLevelName()} ({accessId})",
+                Pressed = selectedSet.Contains(accessId),
                 MinHeight = 24
             };
             btn.OnPressed += _ => SendProgramMessage(new SecurityLockActionMessage(

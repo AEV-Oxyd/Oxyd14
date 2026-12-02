@@ -18,7 +18,7 @@ using Robust.Shared.Utility;
 namespace Content.Client._Oxyd.Computers.Programs;
 
 /// <summary>
-/// Dedicated handheld Operating System shell for PDAs (/bin/pda_os.nte -> PdaOsProgramBui).
+/// Dedicated handheld Operating System shell for PDAs (/bin/pda_os.ntos -> PdaOsProgramBui).
 /// Features a single unified tab strip for both system menus (Home, Device) and running apps,
 /// top-bar clickable pocket utility icons, a merged Home view (round time, owner/ID & VFS apps),
 /// and keeps hardware diagnostics tucked inside the Device tab.
@@ -46,6 +46,10 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentButton _deviceTabBtn;
     private readonly List<Control> _runningAppTabs = new();
     private readonly ContentBoxContainer _utilitiesBar;
+    private readonly ContentButton _osAccBtn;
+    private readonly ContentButton _osAuthBtn;
+    private bool _hasOsAuth;
+    private string _nextAccPath = string.Empty;
 
     private readonly ContentScrollContainer _homeScroll;
     private readonly ContentLabel _roundTimeLabel;
@@ -137,7 +141,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             Margin = new Thickness(0),
             Pressed = true
         };
-        _homeTabBtn.OnPressed += _ => SendProgramMessage(new PdaOsSetViewMessage(0));
+        _homeTabBtn.OnPressed += _ => SendProgramMessage(new PdaOsSetViewMessage(OsShellView.Home));
 
         _deviceTabBtn = new ContentButton
         {
@@ -148,7 +152,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             VerticalAlignment = VAlignment.Stretch,
             Margin = new Thickness(0)
         };
-        _deviceTabBtn.OnPressed += _ => SendProgramMessage(new PdaOsSetViewMessage(1));
+        _deviceTabBtn.OnPressed += _ => SendProgramMessage(new PdaOsSetViewMessage(OsShellView.System));
 
         _unifiedTabBar.AddChild(_homeTabBtn);
         _unifiedTabBar.AddChild(_deviceTabBtn);
@@ -159,6 +163,34 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             VerticalAlignment = VAlignment.Stretch,
             SeparationOverride = 3
+        };
+
+        _osAccBtn = new ContentButton
+        {
+            Name = "PdaOsAccSelectorButton",
+            Text = "Key",
+            ToolTip = "Select .acc access keyfile for OS session",
+            Visible = false,
+            VerticalAlignment = VAlignment.Stretch,
+            Margin = new Thickness(0)
+        };
+        _osAccBtn.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage("select_acc", _nextAccPath));
+
+        _osAuthBtn = new ContentButton
+        {
+            Name = "PdaOsAuthButton",
+            Text = "Swipe ID",
+            ToolTip = "Swipe ID card to authenticate OS session",
+            Visible = false,
+            VerticalAlignment = VAlignment.Stretch,
+            Margin = new Thickness(0)
+        };
+        _osAuthBtn.OnPressed += _ =>
+        {
+            if (_hasOsAuth)
+                SendProgramMessage(new PdaOsLogoutAuthMessage());
+            else
+                SendProgramMessage(new PdaOsHardwareActionMessage("swipe_auth"));
         };
 
         var shutDownBtn = new ContentButton
@@ -173,6 +205,8 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
 
         topBarRow.AddChild(_unifiedTabBar);
         topBarRow.AddChild(_utilitiesBar);
+        topBarRow.AddChild(_osAccBtn);
+        topBarRow.AddChild(_osAuthBtn);
         topBarRow.AddChild(shutDownBtn);
         topBarPanel.AddChild(topBarRow);
         root.AddChild(topBarPanel);
@@ -515,12 +549,35 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         _activeChildNet = state.ActiveChildProgram;
 
         var activeView = state.CurrentView;
-        if (activeView == 2 && state.ActiveChildProgram == null)
-            activeView = 0;
+        if (activeView == OsShellView.ActiveApp && state.ActiveChildProgram == null)
+            activeView = OsShellView.Home;
 
-        _homeScroll.Visible = activeView == 0;
-        _deviceView.Visible = activeView == 1;
-        _childViewport.Visible = activeView == 2;
+        _homeScroll.Visible = activeView == OsShellView.Home;
+        _deviceView.Visible = activeView == OsShellView.System;
+        _childViewport.Visible = activeView == OsShellView.ActiveApp;
+
+        _nextAccPath = OsUiControl.UpdateAccSelectorButton(_osAccBtn, state.Hardware);
+        _hasOsAuth = !string.IsNullOrWhiteSpace(state.OsAuthLabel);
+        if (_hasOsAuth)
+        {
+            _osAuthBtn.Visible = true;
+            _osAuthBtn.Text = $"Logout: {state.OsAuthLabel}";
+            _osAuthBtn.Disabled = false;
+            _osAuthBtn.ToolTip = "Clear active OS user authentication session";
+        }
+        else if (state.InsertedIdName != null)
+        {
+            _osAuthBtn.Visible = false;
+        }
+        else
+        {
+            _osAuthBtn.Visible = true;
+            _osAuthBtn.Text = "Swipe ID";
+            _osAuthBtn.Disabled = !state.Hardware.HasIdSlot;
+            _osAuthBtn.ToolTip = state.Hardware.HasIdSlot
+                ? "Swipe ID card to authenticate OS session"
+                : "No ID card reader installed";
+        }
 
         RebuildUnifiedTabBar(state, activeView);
         RebuildUtilitiesBar(state);
@@ -529,11 +586,11 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         SyncVisibleChildProgram();
     }
 
-    private void RebuildUnifiedTabBar(PdaOsUiState state, int activeView)
+    private void RebuildUnifiedTabBar(PdaOsUiState state, OsShellView activeView)
     {
         // System menus and running app tabs share a single unified tab strip.
-        _homeTabBtn.Pressed = activeView == 0;
-        _deviceTabBtn.Pressed = activeView == 1;
+        _homeTabBtn.Pressed = activeView == OsShellView.Home;
+        _deviceTabBtn.Pressed = activeView == OsShellView.System;
 
         foreach (var oldTab in _runningAppTabs)
         {
@@ -547,7 +604,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             if (prog.IsBootProgram || prog.RunningEntity is not { } rEnt)
                 continue;
 
-            var isFocused = activeView == 2 && prog.RunningEntity == state.ActiveChildProgram;
+            var isFocused = activeView == OsShellView.ActiveApp && prog.RunningEntity == state.ActiveChildProgram;
             var tabPill = OsUiControl.CreateRunningAppTabPill(
                 prog.Name,
                 _icons.ResolveProgramIcon(prog),
@@ -697,6 +754,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             var rowPanel = new ContentPanelContainer
             {
                 HorizontalExpand = true,
+                ToolTip = $"{exec.Name} ({exec.FilePath}) — {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRamQb(exec.RamUsageMb)} RAM",
                 PanelOverride = new StyleBoxFlat
                 {
                     BackgroundColor = exec.IsRunning ? Color.FromHex("#102230") : Color.FromHex("#0C141E"),
@@ -739,18 +797,18 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
 
             if (exec.IsRunning && exec.RunningEntity is { } runEnt)
             {
-                var focusBtn = new ContentButton { Text = "Focus", MinWidth = 56, VerticalAlignment = VAlignment.Center };
+                var focusBtn = new ContentButton { Text = "Focus", ToolTip = $"Focus {exec.Name}", MinWidth = 56, VerticalAlignment = VAlignment.Center };
                 focusBtn.OnPressed += _ => SendProgramMessage(new PdaOsSwitchProgramMessage(runEnt));
                 row.AddChild(focusBtn);
 
-                var stopBtn = new ContentButton { Text = "Stop", MinWidth = 50, VerticalAlignment = VAlignment.Center };
+                var stopBtn = new ContentButton { Text = "Stop", ToolTip = $"Close {exec.Name}", MinWidth = 50, VerticalAlignment = VAlignment.Center };
                 stopBtn.OnPressed += _ => SendProgramMessage(new PdaOsCloseProgramMessage(runEnt));
                 row.AddChild(stopBtn);
             }
             else
             {
                 var path = exec.FilePath;
-                var runBtn = new ContentButton { Text = "Run", MinWidth = 56, VerticalAlignment = VAlignment.Center };
+                var runBtn = new ContentButton { Text = "Run", ToolTip = $"Launch {exec.Name} ({path})", MinWidth = 56, VerticalAlignment = VAlignment.Center };
                 runBtn.OnPressed += _ => SendProgramMessage(new PdaOsLaunchProgramMessage(path));
                 row.AddChild(runBtn);
             }
@@ -784,6 +842,19 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             AddSlotActionBtn(_slotActionsWrap, "Eject pAI", "eject_pai", disabled: false);
 
         var hw = state.Hardware;
+        foreach (var accPath in hw.AvailableAccFiles)
+        {
+            var isSelected = string.Equals(accPath, hw.SelectedAccFile, StringComparison.OrdinalIgnoreCase);
+            var chip = new ContentButton
+            {
+                Text = $"Key: {accPath}",
+                Pressed = isSelected,
+                ToolTip = isSelected ? $"Clear active key {accPath}" : $"Authenticate OS session with {accPath}"
+            };
+            var captured = accPath;
+            chip.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage("select_acc", isSelected ? string.Empty : captured));
+            _slotActionsWrap.AddChild(chip);
+        }
         var netStr = hw.HasNetworkCard
             ? $"{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
             : "NONE";

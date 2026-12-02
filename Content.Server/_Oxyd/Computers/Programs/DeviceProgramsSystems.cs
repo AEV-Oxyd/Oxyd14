@@ -110,6 +110,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     {
         RequestApcStatus(args.ComputerUid, ent.Comp);
         UpdateApcUi(ent.Owner, args.ComputerUid, ent.Comp);
+        SendApcAuthStatusToastIfLocked(ent, args.ComputerUid, actor: null);
     }
 
     [SubscribeLocalEvent]
@@ -136,6 +137,22 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         }
     }
 
+    private void SendApcAuthStatusToastIfLocked(Entity<ApcControlProgramComponent> ent, EntityUid compUid, EntityUid? actor)
+    {
+        GetAvailableApcTargets(compUid, ent.Comp, out var targetApcUid, out var targetGuid);
+        if (targetApcUid == null)
+            return;
+
+        if (!IsApcTargetAuthorized(compUid, ent.Comp, targetApcUid.Value, targetGuid))
+        {
+            _computer.SendProgramActionToast(
+                ent.Owner,
+                "APC locked: authenticate via OS or swipe an authorized Engineering ID card.",
+                actor,
+                ComputerToastSeverity.Warning);
+        }
+    }
+
     private void OnApcBuiOpened(Entity<ApcControlProgramComponent> ent, ref BoundUIOpenedEvent args)
     {
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
@@ -143,6 +160,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
         RequestApcStatus(compUid, ent.Comp, args.Actor);
         UpdateApcUi(ent.Owner, compUid, ent.Comp);
+        SendApcAuthStatusToastIfLocked(ent, compUid, args.Actor);
     }
 
     [SubscribeLocalEvent]
@@ -234,6 +252,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         {
             ent.Comp.StatusMessage = blockReason;
             Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateApcUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -255,6 +274,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 }
                 RequestApcStatus(compUid, ent.Comp, args.Actor);
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
+                SendApcAuthStatusToastIfLocked(ent, compUid, args.Actor);
                 return;
 
             case ApcControlAction.SelectAccFile:
@@ -273,11 +293,16 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 }
 
                 var reqPath = !string.IsNullOrWhiteSpace(args.Argument) ? args.Argument.Trim() : ent.Comp.SelectedAccFilePath;
-                if (!TryFindAccFile(compUid, reqPath, out var accFile))
+                if (!_computer.TryResolveAccFile(compUid, reqPath, out _, out var accFile))
                 {
-                    ent.Comp.StatusMessage = "Authorization failed: No .acc file found in /keys/.";
-                    UpdateApcUi(ent.Owner, compUid, ent.Comp);
-                    return;
+                    var accessible = _computer.GetAccessibleAccFiles(compUid);
+                    if (accessible.Count == 0)
+                    {
+                        ent.Comp.StatusMessage = "Authorization failed: No .acc file found in /keys/.";
+                        UpdateApcUi(ent.Owner, compUid, ent.Comp);
+                        return;
+                    }
+                    accFile = accessible[0].File;
                 }
 
                 ent.Comp.SelectedAccFilePath = accFile.FullPath;
@@ -292,8 +317,10 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 }
 
                 Dirty(ent);
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 RequestApcStatus(compUid, ent.Comp, args.Actor);
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
+                SendApcAuthStatusToastIfLocked(ent, compUid, args.Actor);
                 return;
 
             case ApcControlAction.RevokeAuth:
@@ -303,6 +330,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                     ent.Comp.AuthorizedTargetGuids.Remove(revGuid);
                     ent.Comp.StatusMessage = $"Revoked remote session authorization for [{revGuid}].";
                     Dirty(ent);
+                    _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 }
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
                 return;
@@ -316,6 +344,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (!isAuthorized || ent.Comp.Locked)
         {
             ent.Comp.StatusMessage = "Action blocked: APC is LOCKED / UNAUTHORIZED. Swipe authorized ID card or authorize with a .acc file.";
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
             RequestApcStatus(compUid, ent.Comp, args.Actor);
             UpdateApcUi(ent.Owner, compUid, ent.Comp);
             return;
@@ -357,6 +386,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 {
                     ent.Comp.StatusMessage = "Save failed: No hard drive installed.";
                 }
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 break;
         }
 
@@ -464,11 +494,28 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         UpdateAtmosUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
+    private void SendAtmosAuthStatusToastIfLocked(Entity<AtmosControlProgramComponent> ent, EntityUid compUid, EntityUid? actor)
+    {
+        GetAvailableAtmosTargets(compUid, ent.Comp, out var targetAlarmUid, out var targetAlarmGuid, out _, out var targetApcGuid);
+        if (targetAlarmUid == null)
+            return;
+
+        if (!IsAtmosTargetAuthorized(compUid, ent.Comp, targetAlarmUid.Value, targetAlarmGuid, targetApcGuid))
+        {
+            _computer.SendProgramActionToast(
+                ent.Owner,
+                "Air Alarm locked: authenticate via OS or swipe an authorized Atmospherics ID card.",
+                actor,
+                ComputerToastSeverity.Warning);
+        }
+    }
+
     [SubscribeLocalEvent]
     private void OnAtmosActivated(Entity<AtmosControlProgramComponent> ent, ref ProgramActivatedEvent args)
     {
         SendAtmosDeviceLink(args.ComputerUid, ent.Comp, "status", string.Empty, null);
         UpdateAtmosUi(ent.Owner, args.ComputerUid, ent.Comp);
+        SendAtmosAuthStatusToastIfLocked(ent, args.ComputerUid, actor: null);
     }
 
     [SubscribeLocalEvent]
@@ -506,6 +553,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
         SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
         UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
+        SendAtmosAuthStatusToastIfLocked(ent, compUid, args.Actor);
     }
 
     [SubscribeLocalEvent]
@@ -606,6 +654,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         {
             ent.Comp.StatusMessage = blockReason;
             Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -631,6 +680,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 }
                 SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
+                SendAtmosAuthStatusToastIfLocked(ent, compUid, args.Actor);
                 return;
 
             case AtmosControlAction.SelectAccFile:
@@ -649,11 +699,16 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 }
 
                 var reqPath = !string.IsNullOrWhiteSpace(args.Argument) ? args.Argument.Trim() : ent.Comp.SelectedAccFilePath;
-                if (!TryFindAccFile(compUid, reqPath, out var accFile))
+                if (!_computer.TryResolveAccFile(compUid, reqPath, out _, out var accFile))
                 {
-                    ent.Comp.StatusMessage = "Authorization failed: No .acc file found in /keys/.";
-                    UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
-                    return;
+                    var accessible = _computer.GetAccessibleAccFiles(compUid);
+                    if (accessible.Count == 0)
+                    {
+                        ent.Comp.StatusMessage = "Authorization failed: No .acc file found in /keys/.";
+                        UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
+                        return;
+                    }
+                    accFile = accessible[0].File;
                 }
 
                 ent.Comp.SelectedAccFilePath = accFile.FullPath;
@@ -670,8 +725,10 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 }
 
                 Dirty(ent);
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
+                SendAtmosAuthStatusToastIfLocked(ent, compUid, args.Actor);
                 return;
 
             case AtmosControlAction.RevokeAuth:
@@ -680,6 +737,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 ent.Comp.AuthorizedTargetGuids.Remove(revApcGuid);
                 ent.Comp.StatusMessage = $"Revoked remote session authorization for [{revApcGuid}].";
                 Dirty(ent);
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
                 return;
         }
@@ -693,6 +751,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (!isAuthorized || ent.Comp.Locked)
         {
             ent.Comp.StatusMessage = "Action blocked: Air Alarm / APC is LOCKED. Swipe authorized ID card or authorize with a .acc file.";
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
             SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
             UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
             return;
@@ -742,6 +801,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 {
                     ent.Comp.StatusMessage = "Save failed: No hard drive installed.";
                 }
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 break;
         }
 
@@ -1390,17 +1450,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (!string.IsNullOrEmpty(targetGuid) && comp.AuthorizedTargetGuids.Contains(targetGuid))
             return true;
 
-        foreach (var cardUid in _computer.GetInsertedIdCards(compUid))
-        {
-            if (CanIdCardAuthorizeDevice(cardUid, targetApcUid, isAtmos: false))
-                return true;
-        }
-
-        if (cComp != null && cComp.OsAuthAccessTags.Count > 0 &&
-            CanTagsAuthorizeDevice(cComp.OsAuthAccessTags, targetApcUid, isAtmos: false))
-        {
+        _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+        if (heldTags.Count > 0 && CanTagsAuthorizeDevice(heldTags, targetApcUid, isAtmos: false))
             return true;
-        }
 
         return false;
     }
@@ -1426,18 +1478,10 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         }
 
         var apcUid = ResolveGoverningApc(targetAlarmUid);
-        foreach (var cardUid in _computer.GetInsertedIdCards(compUid))
-        {
-            if (CanIdCardAuthorizeDevice(cardUid, targetAlarmUid, isAtmos: true) ||
-                (apcUid != null && CanIdCardAuthorizeDevice(cardUid, apcUid.Value, isAtmos: true)))
-            {
-                return true;
-            }
-        }
-
-        if (cComp != null && cComp.OsAuthAccessTags.Count > 0 &&
-            (CanTagsAuthorizeDevice(cComp.OsAuthAccessTags, targetAlarmUid, isAtmos: true) ||
-             (apcUid != null && CanTagsAuthorizeDevice(cComp.OsAuthAccessTags, apcUid.Value, isAtmos: true))))
+        _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+        if (heldTags.Count > 0 &&
+            (CanTagsAuthorizeDevice(heldTags, targetAlarmUid, isAtmos: true) ||
+             (apcUid != null && CanTagsAuthorizeDevice(heldTags, apcUid.Value, isAtmos: true))))
         {
             return true;
         }
@@ -1448,15 +1492,49 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnApcOsAuthChanged(Entity<ApcControlProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
     {
-        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid && compUid == args.ComputerUid)
-            UpdateApcUi(ent.Owner, compUid, ent.Comp);
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid || compUid != args.ComputerUid)
+            return;
+
+        UpdateApcUi(ent.Owner, compUid, ent.Comp);
+        if (_computerQuery.TryComp(compUid, out var cComp) && cComp.ActiveProgram == ent.Owner)
+        {
+            GetAvailableApcTargets(compUid, ent.Comp, out var targetApcUid, out var targetGuid);
+            if (targetApcUid != null)
+            {
+                var isAuth = IsApcTargetAuthorized(compUid, ent.Comp, targetApcUid.Value, targetGuid);
+                _computer.SendProgramActionToast(
+                    ent.Owner,
+                    isAuth
+                        ? $"APC control authorized via OS ({(string.IsNullOrWhiteSpace(cComp.OsAuthLabel) ? "Session" : cComp.OsAuthLabel)})."
+                        : "APC control locked — authenticate via OS or swipe an Engineering ID card.",
+                    null,
+                    isAuth ? ComputerToastSeverity.Info : ComputerToastSeverity.Warning);
+            }
+        }
     }
 
     [SubscribeLocalEvent]
     private void OnAtmosOsAuthChanged(Entity<AtmosControlProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
     {
-        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid && compUid == args.ComputerUid)
-            UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid || compUid != args.ComputerUid)
+            return;
+
+        UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
+        if (_computerQuery.TryComp(compUid, out var cComp) && cComp.ActiveProgram == ent.Owner)
+        {
+            GetAvailableAtmosTargets(compUid, ent.Comp, out var targetAlarmUid, out var targetAlarmGuid, out _, out var targetApcGuid);
+            if (targetAlarmUid != null)
+            {
+                var isAuth = IsAtmosTargetAuthorized(compUid, ent.Comp, targetAlarmUid.Value, targetAlarmGuid, targetApcGuid);
+                _computer.SendProgramActionToast(
+                    ent.Owner,
+                    isAuth
+                        ? $"Air Alarm control authorized via OS ({(string.IsNullOrWhiteSpace(cComp.OsAuthLabel) ? "Session" : cComp.OsAuthLabel)})."
+                        : "Air Alarm control locked — authenticate via OS or swipe an Atmospherics ID card.",
+                    null,
+                    isAuth ? ComputerToastSeverity.Info : ComputerToastSeverity.Warning);
+            }
+        }
     }
 
     private bool CanTagsAuthorizeDevice(
@@ -1542,64 +1620,15 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
     private List<string> GetAvailableAccFilePaths(EntityUid compUid, ref string? selectedPath)
     {
-        var paths = new List<string>();
-        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
-        {
-            foreach (var f in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(driveUid.Value, fs).OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase))
-                paths.Add(f.FullPath);
-        }
-
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            TryComp<FileSystemComponent>(diskUid, out var diskFs))
-        {
-            foreach (var f in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(diskUid, diskFs).OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase))
-            {
-                if (!paths.Contains(f.FullPath))
-                    paths.Add(f.FullPath);
-            }
-        }
+        var paths = _computer.GetAccessibleAccFiles(compUid)
+            .Select(x => x.Key)
+            .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         if (string.IsNullOrEmpty(selectedPath) && paths.Count > 0)
             selectedPath = paths[0];
 
         return paths;
-    }
-
-    private bool TryFindAccFile(EntityUid compUid, string? requestedPath, out AccessCodesVirtualFile accFile)
-    {
-        var all = new List<AccessCodesVirtualFile>();
-        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
-            all.AddRange(_fileSystem.GetFilesByType<AccessCodesVirtualFile>(driveUid.Value, fs));
-
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            TryComp<FileSystemComponent>(diskUid, out var diskFs))
-        {
-            all.AddRange(_fileSystem.GetFilesByType<AccessCodesVirtualFile>(diskUid, diskFs));
-        }
-
-        if (!string.IsNullOrWhiteSpace(requestedPath))
-        {
-            var match = all.FirstOrDefault(f =>
-                string.Equals(f.FullPath, requestedPath, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(f.Name, requestedPath, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals($"{f.Name}.{f.Extension}", requestedPath, StringComparison.OrdinalIgnoreCase));
-            if (match != null)
-            {
-                accFile = match;
-                return true;
-            }
-        }
-
-        if (all.Count > 0)
-        {
-            accFile = all.OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase).First();
-            return true;
-        }
-
-        accFile = default!;
-        return false;
     }
 
     private void DispatchPacketToRemoteHost(EntityUid sourceCompUid, EntityUid remoteHostUid, string sinkPortId, ComputerPacket packet, EntityUid? actor)
@@ -1754,19 +1783,10 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnDriveFileSystemChanged(Entity<FileSystemComponent> ent, ref FileSystemChangedEvent args)
+    private void OnLatheProgFileSystemChanged(Entity<LatheControlProgramComponent> ent, ref FileSystemChangedEvent args)
     {
-        var query = EntityQueryEnumerator<LatheControlProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var latheProg, out var prog))
-        {
-            if (prog.Computer is not { } compUid)
-                continue;
-
-            var isOwnHdd = _fileSystem.TryFindFileSystem(compUid, out var driveUid, out _) && driveUid == ent.Owner;
-            var isInsertedDisk = TryGetInsertedDisk(compUid, latheProg, out var diskUid, out _, out _) && diskUid == ent.Owner;
-            if (isOwnHdd || isInsertedDisk)
-                UpdateLatheUi(progUid, compUid, latheProg);
-        }
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+            UpdateLatheUi(ent.Owner, compUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -1855,6 +1875,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         {
             ent.Comp.StatusMessage = blockReason;
             Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateLatheUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -1884,6 +1905,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
             case LatheControlAction.DecryptBlueprint:
                 ent.Comp.StatusMessage = "Encrypted recipe files are copy-protected to their physical disk and cannot be decrypted. Print directly from the inserted disk.";
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 break;
 
             case LatheControlAction.ImportDiskBlueprints:
@@ -2096,7 +2118,10 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 pkt.SetReference("DriveUid", targetDriveUid.Value);
                 pkt.Set("FilePath", resolvedPath);
                 if (!_computer.TryInvokeDeviceLinkPort(compUid, "AutolatheBlueprintSink", isHostPort: true, "blueprint_print", requestedRecipeId, out var printErr, args.Actor, pkt))
+                {
                     ent.Comp.StatusMessage = $"DeviceLink error: {printErr}";
+                    _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
+                }
                 break;
         }
 

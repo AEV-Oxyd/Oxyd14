@@ -1,11 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Content.Server._Oxyd.Computers.Hardware;
 using Content.Server._Oxyd.Computers.Network;
 using Content.Server._Oxyd.Computers.Programs;
 using Content.Server._Oxyd.Computers.ScreenSharing;
 using Content.Server.Construction.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Disks;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
 using Content.Shared._Oxyd.Computers.Network;
@@ -14,6 +16,7 @@ using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.ScreenSharing;
 using Content.Shared._Oxyd.Computers.Servers;
 using Content.Shared._Oxyd.Framework;
+using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.Computer;
@@ -75,9 +78,6 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [Dependency] private AccessReaderSystem _access = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private DeviceNetworkSystem _deviceNet = default!;
-    [Dependency] private OsProgramSystem _osPrograms = default!;
-    [Dependency] private PdaOsSystem _pdaOs = default!;
-    [Dependency] private NetworkCoreOsSystem _netCoreOs = default!;
     [Dependency] private ServerRemoteScreenSystem _remoteScreen = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private LockSystem _lock = default!;
@@ -117,7 +117,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             {
                 if (TryComp<ComputerIdCardSlotModuleComponent>(part, out var reader) &&
                     reader.Mode == ComputerCardReaderMode.Slot &&
-                    _itemSlots.TryGetSlot(part, reader.CardSlotId, out var slot) &&
+                    TryGetSlotSafe(part, reader.CardSlotId, out var slot) &&
                     slot.Item != null &&
                     _itemSlots.TryEject(part, slot, null, out var ejected, excludeUserAudio: true) &&
                     Exists(ejected.Value))
@@ -161,6 +161,45 @@ public sealed partial class OxydComputerSystem : EntitySystem
     private void OnComputerPowerChanged(Entity<OxydComputerComponent> ent, ref PowerChangedEvent args)
     {
         ApplyComputerPowerChange(ent.Owner, ent.Comp, args.Powered);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnComputerFileSystemChanged(Entity<OxydComputerComponent> ent, ref FileSystemChangedEvent args)
+    {
+        if (_statsQuery.TryComp(ent.Owner, out var stats) &&
+            stats.PrimaryDriveUid == args.DriveUid &&
+            TryComp<FileSystemComponent>(args.DriveUid, out var fs))
+        {
+            stats.UsedStorageBytes = fs.UsedStorageBytes;
+            Dirty(ent.Owner, stats);
+        }
+
+        RelayFileSystemChangedToPrograms(ent.Comp, ref args);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostFileSystemChanged(Entity<EmbeddedComputerHostComponent> ent, ref FileSystemChangedEvent args)
+    {
+        if (ent.Comp.ComputerEntity is not { Valid: true } compUid || !_computerQuery.TryComp(compUid, out var comp))
+            return;
+
+        // Avoid double-relaying if the drive is already inside compUid (which already received the event on its way up).
+        if (TryComp<TransformComponent>(args.DriveUid, out var driveXform) && driveXform.ParentUid == compUid)
+            return;
+
+        RelayFileSystemChangedToPrograms(comp, ref args);
+    }
+
+    private void RelayFileSystemChangedToPrograms(OxydComputerComponent comp, ref FileSystemChangedEvent args)
+    {
+        if (comp.RunningPrograms.Count == 0)
+            return;
+
+        foreach (var progUid in comp.RunningPrograms.ToArray())
+        {
+            if (Exists(progUid))
+                RaiseLocalEvent(progUid, ref args, broadcast: false);
+        }
     }
 
     private bool SyncHostPowerState(EntityUid compUid, OxydComputerComponent comp)
@@ -311,6 +350,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
         ent.Comp.LockStatusMessage = "Authentication failed: invalid password or key.";
         Dirty(ent);
         UpdateComputerDisplayUi(ent.Owner, ent.Comp);
+        SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Error, "SECURITY", args.Actor, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -323,6 +363,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             TryFindMatchingKeyFile(ent.Owner, ent.Comp.LockKeySecret, includeLocalHdd: true, out var matchedPath))
         {
             UnlockSoftwareLock(ent.Owner, ent.Comp, $"Unlocked via key file {matchedPath}.");
+            SendComputerToast(ent.Owner, $"Unlocked via key file {matchedPath}.", ComputerToastSeverity.Success, "SECURITY", args.Actor, ent.Comp);
             return;
         }
 
@@ -330,12 +371,14 @@ public sealed partial class OxydComputerSystem : EntitySystem
             TryFindMatchingAccFileForLock(ent.Owner, ent.Comp, out var accPath))
         {
             UnlockSoftwareLock(ent.Owner, ent.Comp, $"Unlocked via access codes {accPath}.");
+            SendComputerToast(ent.Owner, $"Unlocked via access codes {accPath}.", ComputerToastSeverity.Success, "SECURITY", args.Actor, ent.Comp);
             return;
         }
 
         ent.Comp.LockStatusMessage = "No matching .key or authorized .acc file found on inserted disk / drive.";
         Dirty(ent);
         UpdateComputerDisplayUi(ent.Owner, ent.Comp);
+        SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Warning, "SECURITY", args.Actor, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -349,6 +392,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             ent.Comp.LockStatusMessage = "This computer is not configured for ID access unlock.";
             Dirty(ent);
             UpdateComputerDisplayUi(ent.Owner, ent.Comp);
+            SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Warning, "SECURITY", args.Actor, ent.Comp);
             return;
         }
 
@@ -358,6 +402,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             ent.Comp.LockStatusMessage = "No ID card inserted in computer ID slot (or swipe an ID card on a card scanner).";
             Dirty(ent);
             UpdateComputerDisplayUi(ent.Owner, ent.Comp);
+            SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Warning, "SECURITY", args.Actor, ent.Comp);
             return;
         }
 
@@ -370,6 +415,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
         ent.Comp.LockStatusMessage = "Access denied: inserted ID card lacks required clearance.";
         Dirty(ent);
         UpdateComputerDisplayUi(ent.Owner, ent.Comp);
+        SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Error, "SECURITY", args.Actor, ent.Comp);
     }
 
     public bool TryUnlockWithCard(EntityUid compUid, EntityUid cardUid, out string message)
@@ -411,7 +457,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             comp.HostMachine is { Valid: true } hostUid &&
             TryComp<PdaComponent>(hostUid, out var pda))
         {
-            var pdaDisk = pda.DiskSlot.Item ?? pda.ContainedDisk;
+            var pdaDisk = pda.DiskSlot.ContainerSlot != null ? pda.DiskSlot.Item : pda.ContainedDisk;
             if (pdaDisk is { Valid: true } pd && Exists(pd) && TryComp<FileSystemComponent>(pd, out var pdaDiskFs))
             {
                 foreach (var kf in _fileSystem.GetFilesByType<PasswordKeyVirtualFile>(pd, pdaDiskFs))
@@ -425,7 +471,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             }
         }
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
             diskSlot.Item is { Valid: true } diskUid &&
             Exists(diskUid) &&
             TryComp<FileSystemComponent>(diskUid, out var diskFs))
@@ -464,12 +510,12 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         if (comp.HostMachine is { Valid: true } hostUid && TryComp<PdaComponent>(hostUid, out var pda))
         {
-            var pdaDisk = pda.DiskSlot.Item ?? pda.ContainedDisk;
+            var pdaDisk = pda.DiskSlot.ContainerSlot != null ? pda.DiskSlot.Item : pda.ContainedDisk;
             if (pdaDisk is { Valid: true } pd && Exists(pd) && TryComp<FileSystemComponent>(pd, out var pdaDiskFs))
                 drivesToCheck.Add((pd, pdaDiskFs));
         }
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
             diskSlot.Item is { Valid: true } diskUid &&
             Exists(diskUid) &&
             TryComp<FileSystemComponent>(diskUid, out var diskFs))
@@ -532,38 +578,27 @@ public sealed partial class OxydComputerSystem : EntitySystem
     }
 
     /// <summary>
-    /// Returns true if the given program prototype ID is marked as an Operating System kernel.
-    /// </summary>
-    public bool IsOperatingSystemExecutable(string programId)
-    {
-        if (string.IsNullOrWhiteSpace(programId))
-            return false;
-
-        return _proto.TryIndex<EntityPrototype>(programId, out var proto) &&
-               proto.TryComp<ProgramComponent>(out var defComp, EntityManager.ComponentFactory) &&
-               defComp.IsOperatingSystem;
-    }
-
-    /// <summary>
-    /// <summary>
     /// Collects all available access tags from the computer's physically inserted ID cards,
     /// active OS-level authenticated session, unencrypted /keys/*.acc files (HDD and inserted disk),
     /// and optionally an explicitly swiped <see cref="IdCardComponent"/> entity.
     /// Never reads worn/unauthenticated ID cards from an actor mob.
     /// </summary>
-    public HashSet<ProtoId<Content.Shared.Access.AccessLevelPrototype>> CollectAvailableAccessTags(
+    public HashSet<ProtoId<AccessLevelPrototype>> CollectAvailableAccessTags(
         EntityUid compUid,
         EntityUid? actor = null,
         OxydComputerComponent? comp = null)
     {
-        var tags = new HashSet<ProtoId<Content.Shared.Access.AccessLevelPrototype>>();
+        var tags = new HashSet<ProtoId<AccessLevelPrototype>>();
         if (!_computerQuery.Resolve(compUid, ref comp, false))
             return tags;
 
-        foreach (var cardUid in GetInsertedIdCards(compUid))
+        if (!comp.OsSuppressInsertedIdCards)
         {
-            foreach (var t in _access.FindAccessTags(cardUid))
-                tags.Add(t);
+            foreach (var cardUid in GetInsertedIdCards(compUid))
+            {
+                foreach (var t in _access.FindAccessTags(cardUid))
+                    tags.Add(t);
+            }
         }
 
         foreach (var t in comp.OsAuthAccessTags)
@@ -575,32 +610,16 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 tags.Add(t);
         }
 
-        var drivesToCheck = new List<(EntityUid Uid, FileSystemComponent Fs)>();
-        if (comp.HostMachine is { Valid: true } hostUid && TryComp<PdaComponent>(hostUid, out var pda))
+        if (!string.IsNullOrWhiteSpace(comp.OsActiveAccFilePath) &&
+            TryResolveAccFile(compUid, comp.OsActiveAccFilePath, out _, out var activeAcc))
         {
-            var pdaDisk = pda.DiskSlot.Item ?? pda.ContainedDisk;
-            if (pdaDisk is { Valid: true } pd && Exists(pd) && TryComp<FileSystemComponent>(pd, out var pdaDiskFs))
-                drivesToCheck.Add((pd, pdaDiskFs));
+            foreach (var t in activeAcc.AccessTags)
+                tags.Add(t);
         }
-
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            Exists(diskUid) &&
-            TryComp<FileSystemComponent>(diskUid, out var diskFs))
+        else if (string.IsNullOrWhiteSpace(comp.OsActiveAccFilePath))
         {
-            drivesToCheck.Add((diskUid, diskFs));
-        }
-
-        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
-            drivesToCheck.Add((driveUid.Value, fs));
-
-        foreach (var (dUid, dFs) in drivesToCheck)
-        {
-            foreach (var acc in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(dUid, dFs))
+            foreach (var (_, acc) in GetAccessibleAccFiles(compUid))
             {
-                if (acc.IsEncrypted)
-                    continue;
-
                 foreach (var t in acc.AccessTags)
                     tags.Add(t);
             }
@@ -616,7 +635,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     public bool HasAnyAccessTag(
         EntityUid compUid,
         EntityUid? actor,
-        IEnumerable<ProtoId<Content.Shared.Access.AccessLevelPrototype>> requiredTags,
+        IEnumerable<ProtoId<AccessLevelPrototype>> requiredTags,
         out string matchedSourceLabel,
         bool includeSystemAdmin = false,
         OxydComputerComponent? comp = null)
@@ -625,21 +644,24 @@ public sealed partial class OxydComputerSystem : EntitySystem
         if (!_computerQuery.Resolve(compUid, ref comp, false))
             return false;
 
-        var reqSet = new HashSet<ProtoId<Content.Shared.Access.AccessLevelPrototype>>(requiredTags);
+        var reqSet = new HashSet<ProtoId<AccessLevelPrototype>>(requiredTags);
         if (includeSystemAdmin)
             reqSet.Add(SystemAdminAccess);
         if (reqSet.Count == 0)
             return false;
 
-        foreach (var cardUid in GetInsertedIdCards(compUid))
+        if (!comp.OsSuppressInsertedIdCards)
         {
-            var cardTags = _access.FindAccessTags(cardUid);
-            if (reqSet.Any(cardTags.Contains))
+            foreach (var cardUid in GetInsertedIdCards(compUid))
             {
-                matchedSourceLabel = TryComp<IdCardComponent>(cardUid, out var idCard) && !string.IsNullOrWhiteSpace(idCard.FullName)
-                    ? idCard.FullName
-                    : MetaData(cardUid).EntityName;
-                return true;
+                var cardTags = _access.FindAccessTags(cardUid);
+                if (reqSet.Any(cardTags.Contains))
+                {
+                    matchedSourceLabel = TryComp<IdCardComponent>(cardUid, out var idCard) && !string.IsNullOrWhiteSpace(idCard.FullName)
+                        ? idCard.FullName
+                        : MetaData(cardUid).EntityName;
+                    return true;
+                }
             }
         }
 
@@ -663,37 +685,23 @@ public sealed partial class OxydComputerSystem : EntitySystem
             }
         }
 
-        var drivesToCheck = new List<(EntityUid Uid, FileSystemComponent Fs)>();
-        if (comp.HostMachine is { Valid: true } hostUid && TryComp<PdaComponent>(hostUid, out var pda))
+        if (!string.IsNullOrWhiteSpace(comp.OsActiveAccFilePath) &&
+            TryResolveAccFile(compUid, comp.OsActiveAccFilePath, out _, out var activeAcc))
         {
-            var pdaDisk = pda.DiskSlot.Item ?? pda.ContainedDisk;
-            if (pdaDisk is { Valid: true } pd && Exists(pd) && TryComp<FileSystemComponent>(pd, out var pdaDiskFs))
-                drivesToCheck.Add((pd, pdaDiskFs));
-        }
-
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            Exists(diskUid) &&
-            TryComp<FileSystemComponent>(diskUid, out var diskFs))
-        {
-            drivesToCheck.Add((diskUid, diskFs));
-        }
-
-        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
-            drivesToCheck.Add((driveUid.Value, fs));
-
-        foreach (var (dUid, dFs) in drivesToCheck)
-        {
-            foreach (var acc in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(dUid, dFs))
+            if (reqSet.Any(activeAcc.AccessTags.Contains))
             {
-                if (acc.IsEncrypted)
-                    continue;
+                matchedSourceLabel = string.IsNullOrWhiteSpace(activeAcc.OwnerName) ? activeAcc.FullPath : activeAcc.OwnerName;
+                return true;
+            }
+            return false;
+        }
 
-                if (reqSet.Any(acc.AccessTags.Contains))
-                {
-                    matchedSourceLabel = string.IsNullOrWhiteSpace(acc.OwnerName) ? acc.FullPath : acc.OwnerName;
-                    return true;
-                }
+        foreach (var (_, acc) in GetAccessibleAccFiles(compUid))
+        {
+            if (reqSet.Any(acc.AccessTags.Contains))
+            {
+                matchedSourceLabel = string.IsNullOrWhiteSpace(acc.OwnerName) ? acc.FullPath : acc.OwnerName;
+                return true;
             }
         }
 
@@ -701,7 +709,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     }
 
     /// <summary>
-    /// Writes /sys/boot.cfg to select an installed .nte executable as the computer's boot OS
+    /// Writes /sys/boot.cfg to select an installed .ntos or .nte executable as the computer's boot target
     /// and optionally triggers a clean reboot.
     /// </summary>
     public bool TrySetBootExecutable(
@@ -724,7 +732,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             return false;
         }
 
-        if (!TryResolveExecutable(fs, executablePathOrName, out var resolvedPath, out var execFile))
+        if (!TryResolveExecutable(fs, executablePathOrName, out var resolvedPath, out var execFile, allowOs: true))
         {
             message = $"Executable not found: '{executablePathOrName}'.";
             return false;
@@ -799,6 +807,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
         if (string.IsNullOrWhiteSpace(fullName))
             fullName = MetaData(cardUid).EntityName;
 
+        comp.OsSuppressInsertedIdCards = false;
         comp.OsAuthUserName = fullName;
         comp.OsAuthJobTitle = jobTitle;
         comp.OsAuthLabel = !string.IsNullOrWhiteSpace(jobTitle) ? $"{fullName} ({jobTitle})" : fullName;
@@ -890,23 +899,334 @@ public sealed partial class OxydComputerSystem : EntitySystem
     }
 
     /// <summary>
-    /// Clears any active OS-level user authentication session on this computer.
+    /// Clears any active OS-level user authentication session on this computer (swiped ID, selected .acc, and suppresses inserted ID cards until changed).
     /// </summary>
-    public void ClearOsSession(EntityUid compUid, OxydComputerComponent? comp = null)
+    public void ClearOsSession(EntityUid compUid, OxydComputerComponent? comp = null, bool suppressInsertedCards = true)
     {
         if (!_computerQuery.Resolve(compUid, ref comp, false))
             return;
 
-        if (string.IsNullOrEmpty(comp.OsAuthLabel) && comp.OsAuthAccessTags.Count == 0)
+        var hadSession = !string.IsNullOrEmpty(comp.OsAuthLabel) ||
+                         comp.OsAuthAccessTags.Count > 0 ||
+                         !string.IsNullOrEmpty(comp.OsActiveAccFilePath) ||
+                         comp.AuthenticatedRemoteServerGuids.Count > 0;
+        var hasInsertedCards = suppressInsertedCards && GetInsertedIdCards(compUid).Count > 0;
+        if (!hadSession && !hasInsertedCards)
             return;
 
         comp.OsAuthUserName = string.Empty;
         comp.OsAuthJobTitle = string.Empty;
         comp.OsAuthLabel = string.Empty;
         comp.OsAuthAccessTags.Clear();
+        comp.OsActiveAccFilePath = null;
+        comp.OsSuppressInsertedIdCards = hasInsertedCards;
+        comp.AuthenticatedRemoteServerGuids.Clear();
         Dirty(compUid, comp);
 
         RaiseOsAuthChanged(compUid, comp);
+    }
+
+    public bool TrySelectOsAccFile(EntityUid compUid, string? pathOrKey, out string message, OxydComputerComponent? comp = null)
+    {
+        message = string.Empty;
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+        {
+            message = "Computer unavailable.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(pathOrKey))
+        {
+            if (comp.OsActiveAccFilePath == null)
+                return true;
+
+            comp.OsActiveAccFilePath = null;
+            Dirty(compUid, comp);
+            RaiseOsAuthChanged(compUid, comp);
+            message = "Cleared .acc session credential.";
+            return true;
+        }
+
+        if (!TryResolveAccFile(compUid, pathOrKey, out var resolvedKey, out var accFile))
+        {
+            message = $"Valid unencrypted .acc file not found: '{pathOrKey}'.";
+            return false;
+        }
+
+        comp.OsActiveAccFilePath = resolvedKey;
+        comp.OsSuppressInsertedIdCards = false;
+        Dirty(compUid, comp);
+        RaiseOsAuthChanged(compUid, comp);
+
+        var holder = string.IsNullOrWhiteSpace(accFile.OwnerName) ? resolvedKey : accFile.OwnerName;
+        message = $"Loaded credentials from {holder} ({resolvedKey}).";
+        return true;
+    }
+
+    public string GetEffectiveOsAuthDisplayLabel(EntityUid compUid, OxydComputerComponent? comp = null)
+    {
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(comp.OsAuthLabel))
+            return comp.OsAuthLabel;
+
+        if (!string.IsNullOrWhiteSpace(comp.OsActiveAccFilePath) &&
+            TryResolveAccFile(compUid, comp.OsActiveAccFilePath, out var key, out var acc))
+        {
+            return string.IsNullOrWhiteSpace(acc.OwnerName) ? key : $"{acc.OwnerName} (.acc)";
+        }
+
+        return string.Empty;
+    }
+
+    public void GetEffectiveSessionCredentials(
+        EntityUid compUid,
+        out HashSet<ProtoId<AccessLevelPrototype>> tags,
+        out string label,
+        bool includeBareMetalPassiveAcc = true,
+        OxydComputerComponent? comp = null)
+    {
+        tags = new HashSet<ProtoId<AccessLevelPrototype>>();
+        label = string.Empty;
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return;
+
+        var labelParts = new List<string>();
+
+        if (!comp.OsSuppressInsertedIdCards)
+        {
+            foreach (var cardUid in GetInsertedIdCards(compUid))
+            {
+                foreach (var t in _access.FindAccessTags(cardUid))
+                    tags.Add(t);
+
+                var cardName = TryComp<IdCardComponent>(cardUid, out var idCard) && !string.IsNullOrWhiteSpace(idCard.FullName)
+                    ? idCard.FullName
+                    : MetaData(cardUid).EntityName;
+                if (!string.IsNullOrWhiteSpace(cardName))
+                    labelParts.Add(cardName);
+            }
+        }
+
+        if (comp.OsAuthAccessTags.Count > 0)
+        {
+            foreach (var t in comp.OsAuthAccessTags)
+                tags.Add(t);
+
+            if (!string.IsNullOrWhiteSpace(comp.OsAuthLabel))
+                labelParts.Add(comp.OsAuthLabel);
+        }
+
+        if (!string.IsNullOrWhiteSpace(comp.OsActiveAccFilePath) &&
+            TryResolveAccFile(compUid, comp.OsActiveAccFilePath, out var accKey, out var activeAcc))
+        {
+            foreach (var t in activeAcc.AccessTags)
+                tags.Add(t);
+
+            labelParts.Add(string.IsNullOrWhiteSpace(activeAcc.OwnerName) ? accKey : activeAcc.OwnerName);
+        }
+        else if (includeBareMetalPassiveAcc &&
+                 !(comp.BootProgram is { Valid: true } bootUid &&
+                   _programQuery.TryComp(bootUid, out var bootProg) &&
+                   bootProg.IsOperatingSystem))
+        {
+            foreach (var (key, acc) in GetAccessibleAccFiles(compUid))
+            {
+                foreach (var t in acc.AccessTags)
+                    tags.Add(t);
+                labelParts.Add(string.IsNullOrWhiteSpace(acc.OwnerName) ? key : acc.OwnerName);
+            }
+        }
+
+        label = string.Join(", ", labelParts.Distinct());
+    }
+
+    public bool CheckProgramAccess(
+        EntityUid compUid,
+        IEnumerable<ProtoId<AccessLevelPrototype>> requiredAnyTags,
+        out string authorizedByLabel,
+        bool includeSystemAdmin = true,
+        OxydComputerComponent? comp = null)
+    {
+        authorizedByLabel = string.Empty;
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return false;
+
+        GetEffectiveSessionCredentials(compUid, out var heldTags, out authorizedByLabel, includeBareMetalPassiveAcc: true, comp);
+        if (heldTags.Count == 0)
+            return false;
+
+        if (includeSystemAdmin && heldTags.Contains(SystemAdminAccess))
+            return true;
+
+        foreach (var req in requiredAnyTags)
+        {
+            if (heldTags.Contains(req))
+                return true;
+        }
+
+        authorizedByLabel = string.Empty;
+        return false;
+    }
+
+    public bool CheckProgramTargetAccess(
+        EntityUid compUid,
+        EntityUid targetDevice,
+        out string authorizedByLabel,
+        bool includeSystemAdmin = true,
+        OxydComputerComponent? comp = null)
+    {
+        authorizedByLabel = string.Empty;
+        if (!_computerQuery.Resolve(compUid, ref comp, false) || !Exists(targetDevice))
+            return false;
+
+        if (!TryComp<AccessReaderComponent>(targetDevice, out var reader) || !reader.Enabled)
+        {
+            authorizedByLabel = "Unrestricted";
+            return true;
+        }
+
+        GetEffectiveSessionCredentials(compUid, out var heldTags, out authorizedByLabel, includeBareMetalPassiveAcc: true, comp);
+        if (heldTags.Count == 0)
+            return false;
+
+        if (includeSystemAdmin && heldTags.Contains(SystemAdminAccess))
+            return true;
+
+        if (_access.AreAccessTagsAllowed(heldTags, reader))
+            return true;
+
+        authorizedByLabel = string.Empty;
+        return false;
+    }
+
+    private void ClearCardBackedOsSessionAuth(EntityUid compUid, OxydComputerComponent comp)
+    {
+        if (IsJailbrokenOs(compUid))
+            return;
+
+        if (comp.OsAuthAccessTags.Count == 0 && string.IsNullOrEmpty(comp.OsAuthLabel))
+            return;
+
+        var remainingCards = GetInsertedIdCards(compUid);
+        if (remainingCards.Count == 0)
+        {
+            comp.OsAuthAccessTags.Clear();
+            comp.OsAuthLabel = string.Empty;
+            comp.OsAuthUserName = string.Empty;
+            comp.OsAuthJobTitle = string.Empty;
+            Dirty(compUid, comp);
+            return;
+        }
+
+        // Rebuild card-sourced session tags from whatever card(s) remain inserted.
+        comp.OsAuthAccessTags.Clear();
+        var names = new List<string>();
+        foreach (var cardUid in remainingCards)
+        {
+            foreach (var t in _access.FindAccessTags(cardUid))
+                comp.OsAuthAccessTags.Add(t);
+
+            var name = TryComp<IdCardComponent>(cardUid, out var idCard) && !string.IsNullOrWhiteSpace(idCard.FullName)
+                ? idCard.FullName
+                : MetaData(cardUid).EntityName;
+            if (!string.IsNullOrWhiteSpace(name))
+                names.Add(name);
+        }
+
+        comp.OsAuthLabel = string.Join(", ", names.Distinct());
+        Dirty(compUid, comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCardReaderChanged(Entity<OxydComputerComponent> ent, ref ComputerCardReaderChangedEvent args)
+    {
+        if (ent.Comp.OsSuppressInsertedIdCards)
+        {
+            ent.Comp.OsSuppressInsertedIdCards = false;
+            Dirty(ent);
+        }
+
+        if (args.CardRemoved)
+            ClearCardBackedOsSessionAuth(ent.Owner, ent.Comp);
+
+        RaiseOsAuthChanged(ent.Owner, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostLockToggled(Entity<EmbeddedComputerHostComponent> ent, ref LockToggledEvent args)
+    {
+        if (ent.Comp.ComputerEntity is not { } compUid || !_computerQuery.TryComp(compUid, out var comp))
+            return;
+
+        if (args.Locked)
+        {
+            ClearOsSession(compUid, comp, suppressInsertedCards: false);
+            foreach (var progUid in comp.RunningPrograms.ToList())
+            {
+                if (progUid == comp.BootProgram || !Exists(progUid))
+                    continue;
+
+                var deactEv = new ProgramDeactivatedEvent(compUid, progUid);
+                RaiseLocalEvent(progUid, ref deactEv);
+            }
+        }
+
+        UpdateComputerDisplayUi(compUid, comp);
+        RaiseOsAuthChanged(compUid, comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostContainerChanged(Entity<EmbeddedComputerHostComponent> ent, ref EntInsertedIntoContainerMessage args)
+    {
+        HandleHostSlotChanged(ent, args.Container.ID, args.Entity, removed: false);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostContainerRemoved(Entity<EmbeddedComputerHostComponent> ent, ref EntRemovedFromContainerMessage args)
+    {
+        HandleHostSlotChanged(ent, args.Container.ID, args.Entity, removed: true);
+    }
+
+    private void HandleHostSlotChanged(Entity<EmbeddedComputerHostComponent> ent, string containerId, EntityUid item, bool removed)
+    {
+        if (containerId == EmbeddedComputerHostComponent.ContainerBoard ||
+            ent.Comp.ComputerEntity is not { Valid: true } compUid ||
+            !_computerQuery.TryComp(compUid, out var comp))
+        {
+            return;
+        }
+
+        if (HasComp<IdCardComponent>(item))
+        {
+            comp.OsSuppressInsertedIdCards = false;
+            Dirty(compUid, comp);
+
+            if (removed)
+                ClearCardBackedOsSessionAuth(compUid, comp);
+
+            RaiseOsAuthChanged(compUid, comp);
+
+            var readerEv = new ComputerCardReaderChangedEvent(compUid, removed);
+            foreach (var progUid in comp.RunningPrograms.ToList())
+            {
+                if (Exists(progUid))
+                    RaiseLocalEvent(progUid, ref readerEv);
+            }
+        }
+        else if (HasComp<DiskComponent>(item) || HasComp<FileSystemComponent>(item))
+        {
+            RaiseOsAuthChanged(compUid, comp);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnComputerUserDetached(Entity<UserInterfaceUserComponent> ent, ref PlayerDetachedEvent args)
+    {
+        _ui.CloseUserUis<ComputerUiKey>((ent.Owner, ent.Comp));
+        _ui.CloseUserUis<PdaUiKey>((ent.Owner, ent.Comp));
+        _ui.CloseUserUis<ProgramUiKey>((ent.Owner, ent.Comp));
     }
 
     private void RaiseOsAuthChanged(EntityUid compUid, OxydComputerComponent comp)
@@ -1131,12 +1451,6 @@ public sealed partial class OxydComputerSystem : EntitySystem
             RecalculateHardwareStats(compUid, comp);
             RefreshComputerBootState(compUid, comp);
             SendPacketToHost(compUid, "MachineCommandReceiver", new ComputerPacket("status"));
-            if (comp.BootProgram is { } bootProg && Exists(bootProg))
-            {
-                _osPrograms.UpdateOsUi(bootProg);
-                _pdaOs.UpdatePdaOsUi(bootProg);
-                _netCoreOs.UpdateCoreUi(bootProg);
-            }
         }
 
         return true;
@@ -1315,39 +1629,16 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 return false;
         }
 
-        string? preferredSlot = null;
-        if (HasComp<ComputerCpuComponent>(partUid))
-            preferredSlot = ModularComputerComponent.SlotCpu;
-        else if (HasComp<ComputerHardDriveComponent>(partUid))
-            preferredSlot = ModularComputerComponent.SlotStorage;
-        else if (HasComp<ComputerNetworkCardComponent>(partUid))
-            preferredSlot = ModularComputerComponent.SlotNetwork;
-        else if (HasComp<ComputerBatteryModuleComponent>(partUid))
-            preferredSlot = ModularComputerComponent.SlotBattery;
-        else if (HasComp<ComputerSensorModuleComponent>(partUid) || HasComp<ComputerHealthScannerModuleComponent>(partUid))
-            preferredSlot = ModularComputerComponent.SlotSensor;
-        else if (HasComp<ComputerDiskSlotModuleComponent>(partUid))
-            preferredSlot = ModularComputerComponent.SlotDiskModule;
-        else if (HasComp<ComputerPrinterModuleComponent>(partUid))
-            preferredSlot = ModularComputerComponent.SlotPrinter;
+        if (!TryComp<ItemSlotsComponent>(compUid, out var itemSlots))
+            return false;
 
-        if (preferredSlot != null && _itemSlots.TryGetSlot(compUid, preferredSlot, out var slot) && slot.Item == null)
-            return _itemSlots.TryInsert(compUid, slot, partUid, null);
-
-        if (HasComp<ComputerRamComponent>(partUid))
+        foreach (var slot in itemSlots.Slots.Values)
         {
-            if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotRam, out var ram1) && ram1.Item == null)
-                return _itemSlots.TryInsert(compUid, ram1, partUid, null);
-            if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotRamSecondary, out var ram2) && ram2.Item == null)
-                return _itemSlots.TryInsert(compUid, ram2, partUid, null);
-        }
+            if (slot.Item != null)
+                continue;
 
-        if (HasComp<ComputerIdCardSlotModuleComponent>(partUid))
-        {
-            if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModule, out var idSlot1) && idSlot1.Item == null)
-                return _itemSlots.TryInsert(compUid, idSlot1, partUid, null);
-            if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) && idSlot2.Item == null)
-                return _itemSlots.TryInsert(compUid, idSlot2, partUid, null);
+            if (_itemSlots.CanInsert(compUid, slot, partUid, null, swap: false))
+                return _itemSlots.TryInsert(compUid, slot, partUid, null);
         }
 
         return false;
@@ -1514,6 +1805,14 @@ public sealed partial class OxydComputerSystem : EntitySystem
             }
         }
 
+        if (comp.HostMachine is { Valid: true } hostUid &&
+            _hostQuery.TryComp(hostUid, out var hostComp) &&
+            hostComp.HasIdReaderHardware != stats.HasIdSlotModule)
+        {
+            hostComp.HasIdReaderHardware = stats.HasIdSlotModule;
+            Dirty(hostUid, hostComp);
+        }
+
         if (modComp != null)
             Dirty(compUid, modComp);
         Dirty(compUid, stats);
@@ -1587,7 +1886,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         if (!_fileSystem.TryGetFirstExecutable(driveUid.Value, out var firstPath, out var execFile, fs))
         {
-            FailBoot(compUid, comp, ComputerBootState.NoBootProgram, "BOOT FAILURE: No bootable .nte executable found on hard drive.");
+            FailBoot(compUid, comp, ComputerBootState.NoBootProgram, "BOOT FAILURE: No bootable .ntos or .nte executable found on hard drive.");
             return;
         }
 
@@ -1727,6 +2026,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
         comp.OsAuthJobTitle = string.Empty;
         comp.OsAuthLabel = string.Empty;
         comp.OsAuthAccessTags.Clear();
+        comp.OsActiveAccFilePath = null;
+        comp.OsSuppressInsertedIdCards = false;
         if (manualShutdown)
         {
             comp.ManuallyShutDown = true;
@@ -1815,9 +2116,12 @@ public sealed partial class OxydComputerSystem : EntitySystem
             return false;
         }
 
-        if (!TryResolveExecutable(fs, executablePathOrName, out var resolvedPath, out var execFile))
+        if (!TryResolveExecutable(fs, executablePathOrName, out var resolvedPath, out var execFile, allowOs: false))
         {
-            error = $"Executable not found on hard drive: '{executablePathOrName}'.";
+            if (TryResolveExecutable(fs, executablePathOrName, out var osPath, out _, allowOs: true))
+                error = $"'{osPath}' is an operating system kernel (.ntos) and cannot run as a child program. Use 'bootcfg {osPath}' to switch OS.";
+            else
+                error = $"Executable not found on hard drive: '{executablePathOrName}'.";
             return false;
         }
 
@@ -1921,34 +2225,10 @@ public sealed partial class OxydComputerSystem : EntitySystem
         RaiseLocalEvent(targetProgUid, ref actEv);
 
         // Notify Boot OS program to switch active viewport and show child UI.
-        if (comp.BootProgram is { } bootUid && Exists(bootUid) && bootUid != targetProgUid)
+        if (comp.BootProgram is { } bootUid && Exists(bootUid))
         {
-            if (TryComp<OsProgramComponent>(bootUid, out var osComp))
-            {
-                osComp.CurrentView = 3; // Active child application view
-                Dirty(bootUid, osComp);
-                _osPrograms.UpdateOsUi(bootUid);
-            }
-            else if (TryComp<PdaOsProgramComponent>(bootUid, out var pdaOsComp))
-            {
-                pdaOsComp.CurrentView = 2; // Active child application view
-                Dirty(bootUid, pdaOsComp);
-                _pdaOs.UpdatePdaOsUi(bootUid);
-            }
-            else if (TryComp<EmbeddedOsProgramComponent>(bootUid, out var embComp))
-            {
-                embComp.CurrentView = 0; // Active child application view
-                Dirty(bootUid, embComp);
-                _osPrograms.UpdateOsUi(bootUid);
-            }
-            else if (TryComp<NetworkCoreOsProgramComponent>(bootUid, out var netCoreComp))
-            {
-                _netCoreOs.UpdateCoreUi(bootUid);
-            }
-            else
-            {
-                _osPrograms.UpdateOsUi(bootUid);
-            }
+            var childEv = new OsActiveChildChangedEvent(compUid, comp.ActiveProgram);
+            RaiseLocalEvent(bootUid, ref childEv);
         }
 
         UpdateComputerDisplayUi(compUid, comp);
@@ -1985,36 +2265,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         if (comp.BootProgram is { } bootUid && Exists(bootUid))
         {
-            if (comp.ActiveProgram == null)
-            {
-                if (TryComp<OsProgramComponent>(bootUid, out var osComp) && osComp.CurrentView == 3)
-                {
-                    osComp.CurrentView = 0; // Return to merged Desktop & App Launcher
-                    Dirty(bootUid, osComp);
-                }
-                else if (TryComp<PdaOsProgramComponent>(bootUid, out var pdaOsComp) && pdaOsComp.CurrentView == 2)
-                {
-                    pdaOsComp.CurrentView = 0; // Return to merged Home/Apps view
-                    Dirty(bootUid, pdaOsComp);
-                }
-                else if (TryComp<EmbeddedOsProgramComponent>(bootUid, out var embComp))
-                {
-                    var isTwoTabController =
-                        string.Equals(comp.EmbeddedDefaultAppPath, "/bin/apc_control.nte", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(comp.EmbeddedDefaultAppPath, "/bin/lathe_control.nte", StringComparison.OrdinalIgnoreCase);
-                    embComp.CurrentView = isTwoTabController ? 0 : 1;
-                    Dirty(bootUid, embComp);
-                }
-                else if (TryComp<NetworkCoreOsProgramComponent>(bootUid, out var netCoreComp) && netCoreComp.CurrentTab == 1)
-                {
-                    netCoreComp.CurrentTab = 0;
-                    Dirty(bootUid, netCoreComp);
-                }
-            }
-
-            _osPrograms.UpdateOsUi(bootUid);
-            _pdaOs.UpdatePdaOsUi(bootUid);
-            _netCoreOs.UpdateCoreUi(bootUid);
+            var childEv = new OsActiveChildChangedEvent(compUid, comp.ActiveProgram);
+            RaiseLocalEvent(bootUid, ref childEv);
         }
 
         UpdateComputerDisplayUi(compUid, comp);
@@ -2025,7 +2277,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
         FileSystemComponent fs,
         string query,
         [NotNullWhen(true)] out string? fullPath,
-        [NotNullWhen(true)] out ProgramVirtualFile? execFile)
+        [NotNullWhen(true)] out ProgramVirtualFile? execFile,
+        bool allowOs = false)
     {
         fullPath = null;
         execFile = null;
@@ -2033,25 +2286,29 @@ public sealed partial class OxydComputerSystem : EntitySystem
         if (string.IsNullOrWhiteSpace(query))
             return false;
 
+        bool IsAllowed(ProgramVirtualFile prog) =>
+            allowOs ? SharedFileSystemSystem.IsBootableExecutable(prog) : SharedFileSystemSystem.IsAppExecutable(prog);
+
         var trimmed = query.Trim();
-        if (fs.Files.TryGetValue(trimmed, out var direct) && direct is ProgramVirtualFile dProg &&
-            dProg.Extension.Equals("nte", StringComparison.OrdinalIgnoreCase))
+        if (fs.Files.TryGetValue(trimmed, out var direct) && direct is ProgramVirtualFile dProg && IsAllowed(dProg))
         {
             fullPath = trimmed;
             execFile = dProg;
             return true;
         }
 
-        var normalizedName = trimmed.EndsWith(".nte", StringComparison.OrdinalIgnoreCase)
-            ? trimmed[..^4]
-            : trimmed;
+        var normalizedName = trimmed;
+        if (normalizedName.EndsWith(".nte", StringComparison.OrdinalIgnoreCase))
+            normalizedName = normalizedName[..^4];
+        else if (allowOs && normalizedName.EndsWith(".ntos", StringComparison.OrdinalIgnoreCase))
+            normalizedName = normalizedName[..^5];
 
         foreach (var (path, file) in fs.Files)
         {
-            if (file is not ProgramVirtualFile prog || !prog.Extension.Equals("nte", StringComparison.OrdinalIgnoreCase))
+            if (file is not ProgramVirtualFile prog || !IsAllowed(prog))
                 continue;
 
-            if (path.Equals($"/bin/{normalizedName}.nte", StringComparison.OrdinalIgnoreCase) ||
+            if (path.Equals($"/bin/{normalizedName}.{prog.Extension}", StringComparison.OrdinalIgnoreCase) ||
                 prog.Name.Equals(normalizedName, StringComparison.OrdinalIgnoreCase) ||
                 prog.ProgramId.Equals(trimmed, StringComparison.OrdinalIgnoreCase) ||
                 prog.Title.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
@@ -2232,14 +2489,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             Dirty(compUid, comp);
         }
 
-        var requiredAccessLabels = new List<string>();
-        foreach (var tag in comp.RequiredAccessTags)
-        {
-            if (_proto.TryIndex(tag, out var accessProto))
-                requiredAccessLabels.Add(accessProto.GetAccessLevelName());
-            else
-                requiredAccessLabels.Add(tag.Id);
-        }
+        var requiredAccessTags = new List<ProtoId<AccessLevelPrototype>>(comp.RequiredAccessTags);
 
         var keyLabelDisplay = !string.IsNullOrEmpty(comp.LockKeySecret)
             ? (!string.IsNullOrWhiteSpace(comp.LockKeyId) ? $"{comp.LockKeyLabel} [{comp.LockKeyId}]" : comp.LockKeyLabel)
@@ -2280,7 +2530,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             !string.IsNullOrEmpty(comp.LockPassword) || !string.IsNullOrEmpty(comp.SshPassword),
             !string.IsNullOrEmpty(comp.LockKeySecret),
             keyLabelDisplay,
-            requiredAccessLabels,
+            requiredAccessTags,
             comp.LockRequiresAllAccess,
             comp.LockStatusMessage,
             isHostLocked,
@@ -2310,6 +2560,111 @@ public sealed partial class OxydComputerSystem : EntitySystem
         }
 
         _appearance.SetData(hostUid, ComputerVisuals.ScreenState, desiredScreen);
+    }
+
+    /// <summary>
+    /// Sends an overlapping OS toast popup to any player viewing the computer's primary display UI.
+    /// </summary>
+    public void SendComputerToast(
+        EntityUid compUid,
+        string message,
+        ComputerToastSeverity severity = ComputerToastSeverity.Info,
+        string sourceTitle = "",
+        EntityUid? actor = null,
+        OxydComputerComponent? comp = null)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+
+        if (TryComp<EmbeddedComputerHostComponent>(compUid, out var hostComp) && hostComp.ComputerEntity is { } unwrapped)
+            compUid = unwrapped;
+
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return;
+
+        var key = GetPrimaryUiKey(compUid, comp);
+        if (!_ui.HasUi(compUid, key))
+            return;
+
+        var msg = new ComputerToastMessage(message.Trim(), severity, sourceTitle);
+        if (actor != null)
+            _ui.ServerSendUiMessage(compUid, key, msg, actor.Value);
+        else
+            _ui.ServerSendUiMessage(compUid, key, msg);
+    }
+
+    /// <summary>
+    /// Sends an overlapping OS toast popup sourced from <paramref name="progUid"/>'s enclosing computer UI.
+    /// </summary>
+    public void SendProgramActionToast(
+        EntityUid progUid,
+        string message,
+        EntityUid? actor = null,
+        ComputerToastSeverity? severity = null)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+
+        if (!_programQuery.TryComp(progUid, out var prog) || prog.Computer is not { } compUid)
+            return;
+
+        var title = !string.IsNullOrWhiteSpace(prog.Title)
+            ? prog.Title
+            : MetaData(progUid).EntityName;
+        SendComputerToast(compUid, message, severity ?? InferToastSeverity(message), title, actor);
+    }
+
+    public static ComputerToastSeverity InferToastSeverity(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return ComputerToastSeverity.Info;
+
+        if (message.Contains("denied", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("refused", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("cannot", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("could not", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("unable", StringComparison.OrdinalIgnoreCase))
+        {
+            return ComputerToastSeverity.Error;
+        }
+
+        if (message.Contains("missing", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("insufficient", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("offline", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("locked", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("invalid", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("unknown", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("empty", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("signal lost", StringComparison.OrdinalIgnoreCase))
+        {
+            return ComputerToastSeverity.Warning;
+        }
+
+        if (message.Contains("saved", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("created", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("updated", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("unlocked", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("authorized", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("authenticated", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("complete", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("successfully", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("uploaded", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("downloaded", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("exported", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("printed", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("cleared", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("bound", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("granted", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("approved", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("broadcast", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("withdrew", StringComparison.OrdinalIgnoreCase))
+        {
+            return ComputerToastSeverity.Success;
+        }
+
+        return ComputerToastSeverity.Info;
     }
 
     /// <summary>
@@ -2579,6 +2934,13 @@ public sealed partial class OxydComputerSystem : EntitySystem
         return true;
     }
 
+    private bool TryGetSlotSafe(EntityUid uid, string slotId, [NotNullWhen(true)] out ItemSlot? slot)
+    {
+        slot = null;
+        return TryComp<ItemSlotsComponent>(uid, out var slots) &&
+               _itemSlots.TryGetSlot((uid, slots), slotId, out slot);
+    }
+
     public List<EntityUid> GetInsertedIdCards(EntityUid compUid)
     {
         var results = new List<EntityUid>();
@@ -2589,7 +2951,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
         {
             if (TryComp<PdaComponent>(hostUid, out var pda))
             {
-                var pdaCard = pda.IdSlot.Item ?? pda.ContainedId;
+                var pdaCard = pda.IdSlot.ContainerSlot != null ? pda.IdSlot.Item : pda.ContainedId;
                 if (pdaCard is { Valid: true } pId && Exists(pId) && HasComp<IdCardComponent>(pId) && !results.Contains(pId))
                     results.Add(pId);
             }
@@ -2606,9 +2968,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         // ID cards retained by card slot hardware modules (deterministic slot order: SlotIdModule, SlotIdModuleSecondary, then any others).
         var orderedParts = new List<EntityUid>();
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModule, out var idMod1) && idMod1.Item is { Valid: true } p1)
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModule, out var idMod1) && idMod1.Item is { Valid: true } p1)
             orderedParts.Add(p1);
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idMod2) && idMod2.Item is { Valid: true } p2)
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idMod2) && idMod2.Item is { Valid: true } p2)
             orderedParts.Add(p2);
         foreach (var extra in GetInstalledHardwareEntities(compUid).OrderBy(e => e.Id))
         {
@@ -2620,7 +2982,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
         {
             if (TryComp<ComputerIdCardSlotModuleComponent>(part, out var reader) &&
                 reader.Mode == ComputerCardReaderMode.Slot &&
-                _itemSlots.TryGetSlot(part, reader.CardSlotId, out var cardSlot) &&
+                TryGetSlotSafe(part, reader.CardSlotId, out var cardSlot) &&
                 cardSlot.Item is { Valid: true } slotCard &&
                 Exists(slotCard) &&
                 HasComp<IdCardComponent>(slotCard) &&
@@ -2631,6 +2993,193 @@ public sealed partial class OxydComputerSystem : EntitySystem
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// Resolves any physical data disk inserted into the computer's modular disk bay,
+    /// its host PDA disk slot, or a host machine's <c>disk_slot</c>.
+    /// </summary>
+    public bool TryGetInsertedDisk(
+        EntityUid compUid,
+        out EntityUid diskUid,
+        [NotNullWhen(true)] out FileSystemComponent? diskFs,
+        out string diskName)
+    {
+        diskUid = EntityUid.Invalid;
+        diskFs = null;
+        diskName = "Data Disk";
+
+        if (!_computerQuery.TryComp(compUid, out var comp))
+            return false;
+
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotDiskModule, out var modSlot) &&
+            modSlot.Item is { Valid: true } modItem &&
+            Exists(modItem))
+        {
+            if (HasComp<DiskComponent>(modItem) && TryComp<FileSystemComponent>(modItem, out diskFs))
+            {
+                diskUid = modItem;
+                diskName = MetaData(modItem).EntityName;
+                return true;
+            }
+
+            if (HasComp<ComputerDiskSlotModuleComponent>(modItem) &&
+                TryComp<ItemSlotsComponent>(modItem, out var readerSlots))
+            {
+                foreach (var innerSlot in readerSlots.Slots.Values)
+                {
+                    if (innerSlot.Item is { Valid: true } innerDisk &&
+                        Exists(innerDisk) &&
+                        TryComp<FileSystemComponent>(innerDisk, out diskFs))
+                    {
+                        diskUid = innerDisk;
+                        diskName = MetaData(innerDisk).EntityName;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (comp.HostMachine is { Valid: true } hostUid && Exists(hostUid))
+        {
+            if (TryComp<PdaComponent>(hostUid, out var pda))
+            {
+                var pdaDisk = pda.DiskSlot.ContainerSlot != null ? pda.DiskSlot.Item : pda.ContainedDisk;
+                if (pdaDisk is { Valid: true } pd && Exists(pd) && TryComp<FileSystemComponent>(pd, out diskFs))
+                {
+                    diskUid = pd;
+                    diskName = MetaData(pd).EntityName;
+                    return true;
+                }
+            }
+
+            if (TryGetSlotSafe(hostUid, "disk_slot", out var hostDiskSlot) &&
+                hostDiskSlot.Item is { Valid: true } hostDisk &&
+                Exists(hostDisk) &&
+                TryComp<FileSystemComponent>(hostDisk, out diskFs))
+            {
+                diskUid = hostDisk;
+                diskName = MetaData(hostDisk).EntityName;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool TryEjectInsertedDisk(EntityUid compUid, EntityUid? actor, out string message)
+    {
+        message = string.Empty;
+        if (!_computerQuery.TryComp(compUid, out var comp))
+        {
+            message = "Computer unavailable.";
+            return false;
+        }
+
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotDiskModule, out var modSlot) &&
+            modSlot.Item is { Valid: true } modItem &&
+            Exists(modItem))
+        {
+            if (HasComp<DiskComponent>(modItem) && _itemSlots.TryEjectToHands(compUid, modSlot, actor))
+            {
+                message = $"Ejected {MetaData(modItem).EntityName}.";
+                RecalculateHardwareStats(compUid, comp);
+                RaiseOsAuthChanged(compUid, comp);
+                return true;
+            }
+
+            if (HasComp<ComputerDiskSlotModuleComponent>(modItem) &&
+                TryComp<ItemSlotsComponent>(modItem, out var readerSlots))
+            {
+                foreach (var innerSlot in readerSlots.Slots.Values)
+                {
+                    if (innerSlot.Item is { Valid: true } innerDisk &&
+                        _itemSlots.TryEjectToHands(modItem, innerSlot, actor))
+                    {
+                        message = $"Ejected {MetaData(innerDisk).EntityName}.";
+                        RaiseOsAuthChanged(compUid, comp);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (comp.HostMachine is { Valid: true } hostUid && Exists(hostUid))
+        {
+            if (TryComp<PdaComponent>(hostUid, out var pda) &&
+                pda.DiskSlot.Item is { Valid: true } pdaDisk &&
+                _itemSlots.TryEjectToHands(hostUid, pda.DiskSlot, actor))
+            {
+                message = $"Ejected {MetaData(pdaDisk).EntityName}.";
+                RaiseOsAuthChanged(compUid, comp);
+                return true;
+            }
+
+            if (TryGetSlotSafe(hostUid, "disk_slot", out var hostSlot) &&
+                hostSlot.Item is { Valid: true } hostDisk &&
+                _itemSlots.TryEjectToHands(hostUid, hostSlot, actor))
+            {
+                message = $"Ejected {MetaData(hostDisk).EntityName}.";
+                RaiseOsAuthChanged(compUid, comp);
+                return true;
+            }
+        }
+
+        message = "No data disk inserted.";
+        return false;
+    }
+
+    public List<(string Key, AccessCodesVirtualFile File)> GetAccessibleAccFiles(EntityUid compUid)
+    {
+        var results = new List<(string Key, AccessCodesVirtualFile File)>();
+
+        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
+        {
+            foreach (var acc in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(driveUid.Value, fs))
+            {
+                if (!acc.IsEncrypted)
+                    results.Add((acc.FullPath, acc));
+            }
+        }
+
+        if (TryGetInsertedDisk(compUid, out var diskUid, out var diskFs, out _))
+        {
+            foreach (var acc in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(diskUid, diskFs))
+            {
+                if (!acc.IsEncrypted)
+                    results.Add(($"disk:{acc.FullPath}", acc));
+            }
+        }
+
+        return results;
+    }
+
+    public bool TryResolveAccFile(
+        EntityUid compUid,
+        string? pathOrKey,
+        out string resolvedKey,
+        [NotNullWhen(true)] out AccessCodesVirtualFile? accFile)
+    {
+        resolvedKey = string.Empty;
+        accFile = null;
+        if (string.IsNullOrWhiteSpace(pathOrKey))
+            return false;
+
+        var trimmed = pathOrKey.Trim();
+        var entries = GetAccessibleAccFiles(compUid);
+        foreach (var (key, file) in entries)
+        {
+            if (key.Equals(trimmed, StringComparison.OrdinalIgnoreCase) ||
+                file.FullPath.Equals(trimmed, StringComparison.OrdinalIgnoreCase) ||
+                file.Name.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                resolvedKey = key;
+                accFile = file;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void LogDeviceLinkPacketTraffic(
@@ -2684,28 +3233,26 @@ public sealed partial class OxydComputerSystem : EntitySystem
             argDisplayParts.Add($"Argument={payload.Argument}");
         }
 
-        var argsText = argDisplayParts.Count > 0 ? $" [{string.Join(", ", argDisplayParts)}]" : string.Empty;
-        var summary = isOutgoing
-            ? $"Packet sent to {portId} ({effectiveCmd}){argsText}"
-            : $"Packet received on {portId} ({effectiveCmd}){argsText}";
-
         var isStatusPolling =
             effectiveCmd.Equals("status", StringComparison.OrdinalIgnoreCase) ||
             effectiveCmd.Equals("status_request", StringComparison.OrdinalIgnoreCase) ||
             effectiveCmd.EndsWith("Status", StringComparison.OrdinalIgnoreCase);
 
+        if (isOutgoing && !isStatusPolling)
+            editableEntries["Command"] = effectiveCmd;
+
+        var argsText = argDisplayParts.Count > 0 ? $" [{string.Join(", ", argDisplayParts)}]" : string.Empty;
+        var summary = isOutgoing
+            ? $"Sends '{effectiveCmd}' -> {portId}{argsText}"
+            : $"Packet received on {portId} ({effectiveCmd}){argsText}";
+
         // Persist packet traffic in the computer's /sys/system.log so players can inspect device packet flow.
         if (_fileSystem.TryFindFileSystem(sourceCompUid, out var driveUid, out var fs) && driveUid != null)
         {
-            var shouldWriteSysLog = !isStatusPolling || !isOutgoing;
-            if (shouldWriteSysLog)
+            if (!isStatusPolling)
             {
                 var tag = isOutgoing ? "PKT-OUT" : "PKT-IN";
-                var skipDuplicateStatus = isStatusPolling &&
-                                          fs.LogEntries is { Count: > 0 } entries &&
-                                          entries.Last().Contains(summary, StringComparison.Ordinal);
-                if (!skipDuplicateStatus)
-                    _fileSystem.LogSystemActivity(driveUid.Value, tag, summary, comp: fs);
+                _fileSystem.LogSystemActivity(driveUid.Value, tag, summary, comp: fs);
             }
         }
 
@@ -2715,6 +3262,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         var netPkt = new NetworkDataPacket
         {
+            PacketId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
             SourceAddress = isOutgoing ? compGuid : targetGuid,
             TargetAddress = isOutgoing ? targetGuid : compGuid,
             Protocol = isOutgoing ? $"DEVLINK:{portId}" : $"DEVLINK-RX:{portId}",

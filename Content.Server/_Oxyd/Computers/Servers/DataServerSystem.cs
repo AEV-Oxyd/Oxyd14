@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Content.Server._Oxyd.Computers.Network;
@@ -11,14 +12,20 @@ using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.Servers;
+using Content.Shared.Access;
+using Content.Shared.Access.Systems;
 using Content.Shared.CriminalRecords;
 using Content.Shared.DeviceNetwork.Events;
 using Content.Shared.DeviceNetwork.Systems;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Humanoid;
+using Content.Shared.Mind.Components;
 using Content.Shared.Security;
 using Content.Shared.StationRecords;
 using Content.Shared.StationRecords.Systems;
 using Robust.Shared.Map;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Computers.Servers;
@@ -40,6 +47,13 @@ public sealed partial class DataServerSystem : EntitySystem
     [Dependency] private CrewManifestSystem _crewManifest = default!;
     [Dependency] private StationRecordsSystem _records = default!;
     [Dependency] private NewsSystem _news = default!;
+    [Dependency] private SharedIdCardSystem _idCard = default!;
+
+    [Dependency] private EntityQuery<DataServerComponent> _serverQuery = default!;
+    [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
+    [Dependency] private EntityQuery<TerminalProgramComponent> _terminalQuery = default!;
+
+    private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
 
 #if DEBUG
     private static readonly EntProtoId DebugDataServerPrototype = "BaseDataServer";
@@ -54,10 +68,65 @@ public sealed partial class DataServerSystem : EntitySystem
     {
         base.Initialize();
 
+        SubscribeLocalEvent<DataServerComponent, MapInitEvent>(OnDataServerMapInit);
+
 #if DEBUG
         EntityManager.BeforeEntityFlush += OnBeforeEntityFlush;
         EntityManager.AfterEntityFlush += OnAfterEntityFlush;
 #endif
+    }
+
+    private void OnDataServerMapInit(Entity<DataServerComponent> ent, ref MapInitEvent args)
+    {
+        EnsureInitialRecordSlotsPrefilled(ent.Owner, ent.Comp);
+    }
+
+    public void EnsureInitialRecordSlotsPrefilled(EntityUid uid, DataServerComponent? srv = null)
+    {
+        if (!_serverQuery.Resolve(uid, ref srv, false) || srv.RecordSlotsPrefilled || IsDebugFallbackServer(uid))
+            return;
+
+        var driveUid = GetServerDrive(uid, out var fs);
+        if (driveUid == null || fs == null)
+            return;
+
+        var station = _station.GetOwningStation(uid)
+                      ?? (Transform(uid).GridUid is { } uidGrid ? _station.GetOwningStation(uidGrid) : null)
+                      ?? _station.GetStationsSet().FirstOrDefault();
+        var targets = new (string Path, string TableName, string Name)[]
+        {
+            (CrewManifestProgramComponent.CacheFilePath, "crew_manifest", "crew_manifest"),
+            (StationRecordsProgramComponent.CacheFilePath, "station_records", "station_records"),
+            (CriminalRecordsProgramComponent.CacheFilePath, "criminal_records", "criminal_records")
+        };
+
+        foreach (var (path, tableName, fileName) in targets)
+        {
+            if (fs.Files.ContainsKey(path))
+                continue;
+
+            var liveHash = "EMPTY";
+            var data = station != EntityUid.Invalid
+                ? BuildLiveRecordSnapshot(path, station, out liveHash, out _, out _, out _)
+                : null;
+            if (string.IsNullOrEmpty(liveHash))
+                liveHash = "EMPTY";
+
+            data ??= new Dictionary<string, string>();
+            var db = new DatabaseVirtualFile(data)
+            {
+                Name = fileName,
+                Extension = "db",
+                Directory = "/records/",
+                TableName = tableName
+            };
+            RecordsDbCodec.EnsurePrefilledSlots(db, srv.PrefilledRecordSlots);
+            db.SetEntry("__source_hash", liveHash);
+            db.Size = Math.Max(128, db.Data.Count * 48);
+            _fileSystem.TryWriteFile(driveUid.Value, db, fs);
+        }
+
+        srv.RecordSlotsPrefilled = true;
     }
 
 #if DEBUG
@@ -98,6 +167,107 @@ public sealed partial class DataServerSystem : EntitySystem
 #endif
     }
 
+    public bool TryGetDataServer(EntityUid hostOrComp, out Entity<DataServerComponent> server)
+    {
+        if (_serverQuery.TryComp(hostOrComp, out var direct))
+        {
+            server = (hostOrComp, direct);
+            return true;
+        }
+
+        if (_computerQuery.TryComp(hostOrComp, out var comp) &&
+            comp.HostMachine is { Valid: true } hostUid &&
+            _serverQuery.TryComp(hostUid, out var hostSrv))
+        {
+            server = (hostUid, hostSrv);
+            return true;
+        }
+
+        server = default;
+        return false;
+    }
+
+    public bool HasRemoteCredentialsConfigured(EntityUid serverHostOrComp)
+    {
+        if (!TryGetDataServer(serverHostOrComp, out _))
+            return false;
+
+        var sCompUid = _router.UnwrapComputerEntity(serverHostOrComp);
+        return _computerQuery.TryComp(sCompUid, out var sComp) &&
+               (!string.IsNullOrEmpty(sComp.SshPassword) ||
+                !string.IsNullOrEmpty(sComp.LockPassword) ||
+                !string.IsNullOrEmpty(sComp.LockKeySecret));
+    }
+
+    public bool HasSystemAdminAccess(EntityUid clientCompUid, EntityUid? actor)
+    {
+        var cUid = _router.UnwrapComputerEntity(clientCompUid);
+        return _computer.HasAnyAccessTag(
+            cUid,
+            actor,
+            new[] { SystemAdminAccess },
+            out _,
+            includeSystemAdmin: true);
+    }
+
+    public bool CanAuthenticateRemotely(EntityUid serverHostOrComp)
+    {
+        if (!TryGetDataServer(serverHostOrComp, out var srv))
+            return true;
+
+        return srv.Comp.AllowRemoteAuth || HasRemoteCredentialsConfigured(serverHostOrComp);
+    }
+
+    public bool IsClientAuthenticatedToServer(EntityUid clientCompUid, EntityUid serverHostOrComp)
+    {
+        var cUid = _router.UnwrapComputerEntity(clientCompUid);
+        var sUid = _router.UnwrapComputerEntity(serverHostOrComp);
+        if (cUid == sUid)
+            return true;
+
+        if (!CanAuthenticateRemotely(serverHostOrComp))
+            return false;
+
+        var sGuid = _router.EnsureDeviceGuid(sUid);
+        if (!_computerQuery.TryComp(cUid, out var cComp))
+            return false;
+
+        if (cComp.AuthenticatedRemoteServerGuids.Contains(sGuid))
+            return true;
+
+        foreach (var progUid in cComp.RunningPrograms)
+        {
+            if (_terminalQuery.TryComp(progUid, out var term) &&
+                !term.IsPhysicalLink &&
+                term.ConnectedRemoteGuid != null &&
+                term.ConnectedRemoteGuid.Equals(sGuid, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool IsFilePublicAccess(EntityUid serverHostOrComp, VirtualFile file)
+    {
+        if (file.IsPublic.HasValue)
+            return file.IsPublic.Value;
+
+        if (TryGetDataServer(serverHostOrComp, out var srv) && !srv.Comp.AcceptsPublicReads)
+            return false;
+
+        if (file is ProgramVirtualFile or RecipeBlueprintFile)
+            return true;
+
+        var fullPath = file.FullPath;
+        return fullPath.StartsWith("/repo/", StringComparison.OrdinalIgnoreCase) ||
+               fullPath.StartsWith("/bin/", StringComparison.OrdinalIgnoreCase) ||
+               fullPath.Equals(CrewManifestProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase) ||
+               fullPath.Equals("/records/manifest.db", StringComparison.OrdinalIgnoreCase) ||
+               fullPath.Equals(WantedListProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase);
+    }
+
 #if DEBUG
     /// <summary>
     /// Ensures the #if DEBUG fallback central server ("DEV DEBUG SERVER") is spawned, booted, and populated.
@@ -135,13 +305,12 @@ public sealed partial class DataServerSystem : EntitySystem
                 if (snap != null)
                 {
                     snap["__source_hash"] = liveHash;
-                    manifestFile = new DatabaseVirtualFile
+                    manifestFile = new DatabaseVirtualFile(snap)
                     {
                         Name = name,
                         Extension = "db",
                         Directory = dir,
                         TableName = tableName,
-                        Data = snap,
                         Size = Math.Max(128, snap.Count * 64)
                     };
                     _fileSystem.TryWriteFile(driveUid.Value, manifestFile, fs);
@@ -150,7 +319,7 @@ public sealed partial class DataServerSystem : EntitySystem
 
             if (manifestFile != null)
             {
-                var content = string.Join("\n", manifestFile.Data.Select(kv => $"{kv.Key}={kv.Value}"));
+                var content = manifestFile.ToKeyValuePayloadString();
                 var senderAddr = args.SenderAddress;
                 var freq = args.Frequency;
                 var authToken = args.Data.AuthToken;
@@ -275,6 +444,8 @@ public sealed partial class DataServerSystem : EntitySystem
                 if (!_router.IsRouterOperational(uid) || !_router.HasActiveNetworkCard(cUid))
                     continue;
 
+                EnsureInitialRecordSlotsPrefilled(uid, srvComp);
+
                 if (!_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
                     continue;
 
@@ -355,7 +526,17 @@ public sealed partial class DataServerSystem : EntitySystem
         if (!TryFindRecordHostComputer(originCompUid, serviceProtocol, filePath, out _, out hostCompUid, out var hostDriveUid, out var hostFs, out error))
             return false;
 
-        var liveSnapshot = BuildLiveRecordSnapshot(filePath, station, out var liveHash, out var tableName, out var dir, out var name);
+        var effectiveStation = station;
+        if (effectiveStation == EntityUid.Invalid)
+        {
+            effectiveStation = _station.GetOwningStation(hostCompUid)
+                               ?? (Transform(hostCompUid).GridUid is { } hostGrid ? _station.GetOwningStation(hostGrid) : null)
+                               ?? _station.GetOwningStation(originCompUid)
+                               ?? (Transform(originCompUid).GridUid is { } origGrid ? _station.GetOwningStation(origGrid) : null)
+                               ?? _station.GetStationsSet().FirstOrDefault();
+        }
+
+        var liveSnapshot = BuildLiveRecordSnapshot(filePath, effectiveStation, out var liveHash, out var tableName, out var dir, out var name);
 
         if (hostFs.Files.TryGetValue(filePath, out var existingRaw) && existingRaw is DatabaseVirtualFile existingDb)
         {
@@ -371,19 +552,30 @@ public sealed partial class DataServerSystem : EntitySystem
             }
 
             // Station records updated naturally on an untampered seeded file -> refresh the host computer's local copy.
-            var refreshed = new DatabaseVirtualFile
+            var refreshed = new DatabaseVirtualFile(liveSnapshot)
             {
                 Name = name,
                 Extension = "db",
                 Directory = dir,
                 TableName = tableName,
-                Data = liveSnapshot,
                 Size = Math.Max(128, liveSnapshot.Count * 64)
             };
-            refreshed.Data["__source_hash"] = liveHash;
+            RecordsDbCodec.EnsurePrefilledSlots(refreshed);
+            refreshed.SetEntry("__source_hash", liveHash);
             _fileSystem.TryWriteFile(hostDriveUid.Value, refreshed, hostFs);
             localCopy = (DatabaseVirtualFile) refreshed.Clone();
             return true;
+        }
+
+        // Respect deletions of prefilled DataServer /records/*.db files once initial prefill has completed.
+        if (TryGetDataServer(hostCompUid, out var hostSrv) &&
+            hostSrv.Comp.RecordSlotsPrefilled &&
+            (filePath.Equals(CrewManifestProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase) ||
+             filePath.Equals(StationRecordsProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase) ||
+             filePath.Equals(CriminalRecordsProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase)))
+        {
+            error = $"Record database '{filePath}' not found on server.";
+            return false;
         }
 
         // First access on this server/router computer: materialize its local VFS copy on its HDD!
@@ -391,13 +583,12 @@ public sealed partial class DataServerSystem : EntitySystem
         if (!string.IsNullOrEmpty(liveHash))
             seedData["__source_hash"] = liveHash;
 
-        var created = new DatabaseVirtualFile
+        var created = new DatabaseVirtualFile(seedData)
         {
             Name = name,
             Extension = "db",
             Directory = dir,
             TableName = tableName,
-            Data = seedData,
             Size = Math.Max(128, seedData.Count * 64)
         };
         _fileSystem.TryWriteFile(hostDriveUid.Value, created, hostFs);
@@ -428,18 +619,92 @@ public sealed partial class DataServerSystem : EntitySystem
                 return null;
 
             var (stName, liveEntries) = _crewManifest.GetCrewManifest(station);
+            if (string.IsNullOrWhiteSpace(stName) && Exists(station))
+                stName = MetaData(station).EntityName;
+
             var data = new Dictionary<string, string> { ["__station"] = stName };
             var sb = new StringBuilder(stName);
+            var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var rows = new List<string>();
+
             if (liveEntries?.Entries != null)
             {
-                var idx = 0;
                 foreach (var entry in liveEntries.Entries)
                 {
-                    var row = $"{entry.Name}\t{entry.JobTitle}\t{entry.JobPrototype}\t{entry.JobIcon}";
-                    data[$"row_{idx++}"] = row;
-                    sb.Append('\n').Append(row);
+                    if (string.IsNullOrWhiteSpace(entry.Name) || !seenNames.Add(entry.Name))
+                        continue;
+
+                    var row = $"{RecordsDbCodec.SanitizeField(entry.Name)}\t{RecordsDbCodec.SanitizeField(entry.JobTitle)}\t{RecordsDbCodec.SanitizeField(entry.JobPrototype)}\t{RecordsDbCodec.SanitizeField(entry.JobIcon)}";
+                    rows.Add(row);
                 }
             }
+
+            foreach (var (_, gen) in _records.GetRecordsOfType<GeneralStationRecord>(station).OrderBy(r => r.Item1))
+            {
+                if (string.IsNullOrWhiteSpace(gen.Name) || !seenNames.Add(gen.Name))
+                    continue;
+
+                var row = $"{RecordsDbCodec.SanitizeField(gen.Name)}\t{RecordsDbCodec.SanitizeField(gen.JobTitle)}\t{RecordsDbCodec.SanitizeField(gen.JobPrototype)}\t{RecordsDbCodec.SanitizeField(gen.JobIcon)}";
+                rows.Add(row);
+            }
+
+            // Also include living player/mind-inhabited or ID-carrying crew physically present on the station
+            // (handles dev/sandbox spawns where StationRecords did not formally register the character).
+            MapId? stationMap = null;
+            if (TryComp<Content.Shared.Station.Components.StationDataComponent>(station, out var stData))
+            {
+                foreach (var stGrid in stData.Grids)
+                {
+                    if (Exists(stGrid))
+                    {
+                        stationMap = Transform(stGrid).MapID;
+                        break;
+                    }
+                }
+            }
+
+            var mobQuery = EntityQueryEnumerator<HumanoidProfileComponent, MetaDataComponent>();
+            while (mobQuery.MoveNext(out var mobUid, out _, out var mobMeta))
+            {
+                if (TerminatingOrDeleted(mobUid) || HasComp<GhostComponent>(mobUid))
+                    continue;
+
+                var mobStation = _station.GetOwningStation(mobUid);
+                if (mobStation != null && mobStation != station)
+                    continue;
+                if (mobStation == null && (stationMap == null || Transform(mobUid).MapID != stationMap.Value))
+                    continue;
+
+                var hasMindOrActor = (TryComp<MindContainerComponent>(mobUid, out var mind) && mind.HasMind) ||
+                                     HasComp<ActorComponent>(mobUid);
+                var hasCard = _idCard.TryFindIdCard(mobUid, out var cardEnt) &&
+                              !string.IsNullOrWhiteSpace(cardEnt.Comp.FullName);
+                if (!hasMindOrActor && !hasCard)
+                    continue;
+
+                var personName = hasCard ? cardEnt!.Comp.FullName! : mobMeta.EntityName;
+                if (string.IsNullOrWhiteSpace(personName) || !seenNames.Add(personName))
+                    continue;
+
+                var jobTitle = hasCard && !string.IsNullOrWhiteSpace(cardEnt!.Comp.LocalizedJobTitle)
+                    ? cardEnt.Comp.LocalizedJobTitle!
+                    : "Passenger";
+                var jobIcon = hasCard && !string.IsNullOrWhiteSpace(cardEnt!.Comp.JobIcon.Id)
+                    ? cardEnt.Comp.JobIcon.Id
+                    : "JobIconPassenger";
+
+                var row = $"{RecordsDbCodec.SanitizeField(personName)}\t{RecordsDbCodec.SanitizeField(jobTitle)}\t\t{RecordsDbCodec.SanitizeField(jobIcon)}";
+                rows.Add(row);
+            }
+
+            var slotIdx = 1;
+            foreach (var row in rows)
+            {
+                data[(slotIdx++).ToString(CultureInfo.InvariantCulture)] = row;
+                sb.Append('\n').Append(row);
+            }
+            for (; slotIdx <= RecordsDbCodec.DefaultPrefilledRecordSlots; slotIdx++)
+                data[slotIdx.ToString(CultureInfo.InvariantCulture)] = RecordsDbCodec.WaitingSlotValue;
 
             sourceHash = sb.ToString().GetHashCode().ToString("X8");
             return data;
@@ -511,6 +776,7 @@ public sealed partial class DataServerSystem : EntitySystem
             var stName = Exists(station) ? MetaData(station).EntityName : "Unknown Station";
             var data = new Dictionary<string, string> { ["__station"] = stName };
             var sb = new StringBuilder(stName);
+            var slotIdx = 1;
             var records = _records.GetRecordsOfType<GeneralStationRecord>(station).OrderBy(r => r.Item1).ToList();
             foreach (var (recId, gen) in records)
             {
@@ -524,9 +790,11 @@ public sealed partial class DataServerSystem : EntitySystem
                     gen.Gender.ToString(),
                     gen.Fingerprint ?? string.Empty,
                     gen.DNA ?? string.Empty);
-                data[$"rec_{recId}"] = row;
+                data[(slotIdx++).ToString(CultureInfo.InvariantCulture)] = row;
                 sb.Append('\n').Append(recId).Append(':').Append(row);
             }
+            for (; slotIdx <= RecordsDbCodec.DefaultPrefilledRecordSlots; slotIdx++)
+                data[slotIdx.ToString(CultureInfo.InvariantCulture)] = RecordsDbCodec.WaitingSlotValue;
 
             sourceHash = sb.ToString().GetHashCode().ToString("X8");
             return data;
@@ -543,6 +811,7 @@ public sealed partial class DataServerSystem : EntitySystem
 
             var data = new Dictionary<string, string>();
             var sb = new StringBuilder();
+            var slotIdx = 1;
             var generalRecords = _records.GetRecordsOfType<GeneralStationRecord>(station).OrderBy(r => r.Item1).ToList();
             foreach (var (recId, gen) in generalRecords)
             {
@@ -566,9 +835,11 @@ public sealed partial class DataServerSystem : EntitySystem
                 }
 
                 var row = RecordsDbCodec.EncodeCriminalRecordRow(gen.Name, gen.JobTitle, status, reason, initiator, histList);
-                data[$"crim_{recId}"] = row;
+                data[(slotIdx++).ToString(CultureInfo.InvariantCulture)] = row;
                 sb.Append('\n').Append(recId).Append(':').Append(row);
             }
+            for (; slotIdx <= RecordsDbCodec.DefaultPrefilledRecordSlots; slotIdx++)
+                data[slotIdx.ToString(CultureInfo.InvariantCulture)] = RecordsDbCodec.WaitingSlotValue;
 
             sourceHash = sb.ToString().GetHashCode().ToString("X8");
             return data;
@@ -595,7 +866,7 @@ public sealed partial class DataServerSystem : EntitySystem
             return false;
 
         var toWrite = (DatabaseVirtualFile) updatedFile.Clone();
-        toWrite.Data.Remove("__source_hash");
+        toWrite.RemoveEntry("__source_hash");
         if (!_fileSystem.TryWriteFile(hostDriveUid.Value, toWrite, hostFs))
         {
             error = "Host data server storage full or read-only.";
@@ -625,7 +896,7 @@ public sealed partial class DataServerSystem : EntitySystem
         EntityUid? fallbackDrive = null;
         FileSystemComponent? fallbackFs = null;
 
-        var query = EntityQueryEnumerator<DataServerComponent>();
+            var query = EntityQueryEnumerator<DataServerComponent>();
         while (query.MoveNext(out var uid, out var srvComp))
         {
             if (IsDebugFallbackServer(uid))
@@ -634,6 +905,8 @@ public sealed partial class DataServerSystem : EntitySystem
             var cUid = _router.UnwrapComputerEntity(uid);
             if (!_router.IsRouterOperational(uid) || !_router.HasActiveNetworkCard(cUid))
                 continue;
+
+            EnsureInitialRecordSlotsPrefilled(uid, srvComp);
 
             if (!_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
                 continue;
@@ -802,28 +1075,28 @@ public sealed partial class DataServerSystem : EntitySystem
 
     private void EnsureDebugRepositoryCatalog(EntityUid driveUid, FileSystemComponent fs)
     {
-        (string Path, string Name, string ProtoId, string Title)[] catalog =
+        (string Path, string Name, string Ext, string ProtoId, string Title)[] catalog =
         [
-            ("/bin/notekeeper.nte", "notekeeper", "NotekeeperProgram", "Notekeeper"),
-            ("/bin/file_browser.nte", "file_browser", "OxydFileBrowserProgram", "File Browser"),
-            ("/bin/nanotask.nte", "nanotask", "NanoTaskProgram", "Tasks"),
-            ("/bin/crew_manifest.nte", "crew_manifest", "CrewManifestProgram", "Crew Manifest"),
-            ("/bin/station_records.nte", "station_records", "StationRecordsProgram", "Station Records"),
-            ("/bin/criminal_records.nte", "criminal_records", "CriminalRecordsProgram", "Criminal Records"),
-            ("/bin/wanted_list.nte", "wanted_list", "WantedListProgram", "Wanted List"),
-            ("/bin/cameras.nte", "cameras", "SurveillanceCameraProgram", "Surveillance Cameras"),
-            ("/bin/news_reader.nte", "news_reader", "NewsReaderProgram", "News Reader"),
-            ("/bin/netprobe.nte", "netprobe", "NetProbeProgram", "NetProbe"),
-            ("/bin/logprobe.nte", "logprobe", "LogProbeProgram", "LogProbe"),
-            ("/bin/net_navigator.nte", "net_navigator", "OxydNetNavigatorProgram", "NetNavigator"),
-            ("/bin/security_lock.nte", "security_lock", "OxydSecurityLockProgram", "Security Lock"),
-            ("/bin/packet_sniffer.nte", "packet_sniffer", "OxydPacketSnifferProgram", "Packet Sniffer"),
-            ("/bin/medtek.nte", "medtek", "MedTekProgram", "MedTek"),
-            ("/bin/astronav.nte", "astronav", "AstroNavProgram", "AstroNav"),
-            ("/bin/access_encoder.nte", "access_encoder", "AccessEncoderProgram", "ID Access Encoder"),
-            ("/bin/id_console.nte", "id_console", "IdModifierProgram", "ID Access Modifier"),
-            ("/bin/pda_os.nte", "pda_os", "OxydPdaOsProgram", "NTOS Pocket"),
-            ("/bin/downloader.nte", "downloader", "OxydDownloaderProgram", "Downloader"),
+            ("/bin/notekeeper.nte", "notekeeper", "nte", "NotekeeperProgram", "Notekeeper"),
+            ("/bin/file_browser.nte", "file_browser", "nte", "OxydFileBrowserProgram", "File Browser"),
+            ("/bin/nanotask.nte", "nanotask", "nte", "NanoTaskProgram", "Tasks"),
+            ("/bin/crew_manifest.nte", "crew_manifest", "nte", "CrewManifestProgram", "Crew Manifest"),
+            ("/bin/station_records.nte", "station_records", "nte", "StationRecordsProgram", "Station Records"),
+            ("/bin/criminal_records.nte", "criminal_records", "nte", "CriminalRecordsProgram", "Criminal Records"),
+            ("/bin/wanted_list.nte", "wanted_list", "nte", "WantedListProgram", "Wanted List"),
+            ("/bin/cameras.nte", "cameras", "nte", "SurveillanceCameraProgram", "Surveillance Cameras"),
+            ("/bin/news_reader.nte", "news_reader", "nte", "NewsReaderProgram", "News Reader"),
+            ("/bin/netprobe.nte", "netprobe", "nte", "NetProbeProgram", "NetProbe"),
+            ("/bin/logprobe.nte", "logprobe", "nte", "LogProbeProgram", "LogProbe"),
+            ("/bin/net_navigator.nte", "net_navigator", "nte", "OxydNetNavigatorProgram", "NetNavigator"),
+            ("/bin/security_lock.nte", "security_lock", "nte", "OxydSecurityLockProgram", "Security Lock"),
+            ("/bin/packet_sniffer.nte", "packet_sniffer", "nte", "OxydPacketSnifferProgram", "Packet Sniffer"),
+            ("/bin/medtek.nte", "medtek", "nte", "MedTekProgram", "MedTek"),
+            ("/bin/astronav.nte", "astronav", "nte", "AstroNavProgram", "AstroNav"),
+            ("/bin/access_encoder.nte", "access_encoder", "nte", "AccessEncoderProgram", "ID Access Encoder"),
+            ("/bin/id_console.nte", "id_console", "nte", "IdModifierProgram", "ID Access Modifier"),
+            ("/bin/pda_os.ntos", "pda_os", "ntos", "OxydPdaOsProgram", "NTOS Pocket"),
+            ("/bin/downloader.nte", "downloader", "nte", "OxydDownloaderProgram", "Downloader"),
         ];
 
         foreach (var entry in catalog)
@@ -834,7 +1107,7 @@ public sealed partial class DataServerSystem : EntitySystem
             _fileSystem.TryWriteFile(driveUid, new ProgramVirtualFile
             {
                 Name = entry.Name,
-                Extension = "nte",
+                Extension = entry.Ext,
                 Directory = "/bin/",
                 Size = 4096,
                 ProgramId = entry.ProtoId,

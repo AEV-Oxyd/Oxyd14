@@ -274,6 +274,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         if (monitor != null)
         {
             component.ActiveMonitors.Add(monitor.Value);
+            viewerComp.ActiveMonitors.Add(monitor.Value);
         }
 
         UpdateVisuals(camera, component);

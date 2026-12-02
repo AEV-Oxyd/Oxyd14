@@ -14,17 +14,19 @@ using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
+using Content.Shared.Chat;
 using Content.Shared.CombatMode;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Damage.Components;
-using Content.Shared.Damage.Systems;
 using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.Emp;
 using Content.Shared.Examine;
+using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
 using Content.Shared.Labels.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.PDA;
+using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.Power;
 using Content.Shared.Speech;
@@ -40,6 +42,12 @@ using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Collision.Shapes;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Dynamics;
+using Robust.Shared.Physics.Events;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -47,10 +55,10 @@ namespace Content.Server._Oxyd.Computers.Cameras;
 
 /// <summary>
 /// Unified Oxyd Wi-Fi Surveillance Camera System:
-/// 1) Connects every camera wirelessly to its closest operational <c>StationNetworkRouter</c> via <c>EntityLookupSystem</c>.
+/// 1) Connects every camera wirelessly to its closest operational <c>StationNetworkRouter</c> via <c>ChunkEntitySystem</c>.
 /// 2) Manages the physical <c>CameraMicrophoneUpgrade</c> slot (behind open <c>WiresPanel</c>) to enable hearing &amp; audio logging.
 /// 3) Maintains a bounded timestamped witness log ring buffer per camera (sightings, combat, weapons, tampering, speech),
-///    extractable remotely through <c>/bin/cameras.nte</c> or locally onto any physical Data Disk.
+///    tracked via a non-hard circle physics vision sensor (<see cref="ActiveSeenByComponent"/>) with zero per-tick scans.
 /// 4) Drives <see cref="SurveillanceCameraProgramComponent"/> BUI with full camera Examine support.
 /// </summary>
 public sealed partial class OxydCameraSystem : EntitySystem
@@ -62,7 +70,8 @@ public sealed partial class OxydCameraSystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SurveillanceCameraSystem _cameras = default!;
     [Dependency] private SurveillanceCameraMicrophoneSystem _cameraMic = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private FixtureSystem _fixtures = default!;
+    [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private ExamineSystemShared _examine = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
@@ -79,13 +88,14 @@ public sealed partial class OxydCameraSystem : EntitySystem
     [Dependency] private EntityQuery<EmpDisabledComponent> _empQuery = default!;
     [Dependency] private EntityQuery<WiresPanelComponent> _panelQuery = default!;
     [Dependency] private EntityQuery<IdCardComponent> _idCardQuery = default!;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
+    [Dependency] private EntityQuery<ActiveSeenByComponent> _seenByQuery = default!;
 
     private const float CameraWifiRange = 512f;
-    private const float CameraWitnessLookupRange = 12f;
-    private const float SightingScanIntervalSeconds = 6f;
     private const float MobSightingCooldownSeconds = 20f;
-    private const float MobCombatCooldownSeconds = 1.5f;
     private const int MaxLiveAudioLines = 12;
+    private const string CameraVisionFixtureId = "oxyd-camera-vision";
 
     private static readonly SoundPathSpecifier DiskDumpSound = new("/Audio/Machines/terminal_insert_disc.ogg");
 
@@ -101,29 +111,6 @@ public sealed partial class OxydCameraSystem : EntitySystem
         });
     }
 
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        var curTime = _timing.CurTime;
-        var query = EntityQueryEnumerator<ActiveCameraWitnessComponent, SurveillanceCameraLogComponent, SurveillanceCameraComponent>();
-        while (query.MoveNext(out var camUid, out var active, out var logComp, out var camComp))
-        {
-            if (curTime < active.NextSightingScan)
-                continue;
-
-            active.NextSightingScan = curTime + TimeSpan.FromSeconds(SightingScanIntervalSeconds);
-
-            if (!IsCameraOperational(camUid, camComp))
-            {
-                RemCompDeferred<ActiveCameraWitnessComponent>(camUid);
-                continue;
-            }
-
-            ScanCameraSightings((camUid, logComp), active, curTime);
-        }
-    }
-
     // =========================================================================
     // CAMERA LIFECYCLE, MICROPHONE UPGRADE SLOT & LOCAL DISK LOG EXTRACTION
     // =========================================================================
@@ -134,7 +121,86 @@ public sealed partial class OxydCameraSystem : EntitySystem
         _router.EnsureDeviceGuid(ent.Owner);
         SyncMicrophoneSlotLock(ent.Owner);
         SyncMicrophoneUpgradeState(ent);
+        EnsureCameraVisionFixture(ent);
         RefreshCameraWitnessActive(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraAnchorChanged(Entity<SurveillanceCameraLogComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        if (TerminatingOrDeleted(ent.Owner))
+            return;
+
+        if (args.Anchored && _physicsQuery.TryComp(ent.Owner, out var body))
+        {
+            EnsureCameraVisionFixture(ent);
+            _physics.RegenerateContacts((ent.Owner, body));
+            LogTrackedSightings(ent);
+        }
+        else if (!args.Anchored)
+        {
+            ClearCameraTrackedEntities(ent);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraLogShutdown(Entity<SurveillanceCameraLogComponent> ent, ref ComponentShutdown args)
+    {
+        ClearCameraTrackedEntities(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraLogTerminating(Entity<SurveillanceCameraLogComponent> ent, ref EntityTerminatingEvent args)
+    {
+        ClearCameraTrackedEntities(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSeenByShutdown(Entity<ActiveSeenByComponent> ent, ref ComponentShutdown args)
+    {
+        DetachSubjectFromAllCameras(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSeenByTerminating(Entity<ActiveSeenByComponent> ent, ref EntityTerminatingEvent args)
+    {
+        DetachSubjectFromAllCameras(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraVisionStartCollide(Entity<SurveillanceCameraLogComponent> ent, ref StartCollideEvent args)
+    {
+        if (args.OurFixtureId != CameraVisionFixtureId)
+            return;
+
+        var other = args.OtherEntity;
+        if (!IsTrackableWitnessSubject(other))
+            return;
+
+        ent.Comp.TrackedEntities.Add(other);
+        EnsureComp<ActiveSeenByComponent>(other).Cameras.Add(ent.Owner);
+
+        if (_mobStateQuery.HasComp(other) && IsCameraOperational(ent.Owner))
+            TryLogMobSighting(ent, other, _timing.CurTime);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraVisionEndCollide(Entity<SurveillanceCameraLogComponent> ent, ref EndCollideEvent args)
+    {
+        if (args.OurFixtureId != CameraVisionFixtureId)
+            return;
+
+        var other = args.OtherEntity;
+        if (HasOtherTouchingFixture(ent.Owner, args.OurFixture, other, args.OtherFixtureId))
+            return;
+
+        ent.Comp.TrackedEntities.Remove(other);
+        if (_seenByQuery.TryComp(other, out var seenBy))
+        {
+            seenBy.Cameras.Remove(ent.Owner);
+            if (seenBy.Cameras.Count == 0 && !TerminatingOrDeleted(other))
+                RemCompDeferred<ActiveSeenByComponent>(other);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -254,53 +320,13 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (args.Source == ent.Owner)
             return;
 
-        var speaker = Exists(args.Source) ? MetaData(args.Source).EntityName : "Unknown";
+        var speaker = GetSpeakerVoiceName(args.Source);
         AppendCameraLog(ent, "AUDIO", $"{speaker}: \"{args.Message}\"");
     }
 
     // =========================================================================
-    // WORLD WITNESS EVENT CAPTURE (ENTITYLOOKUP + LOS, NO O(N*M) TICK LOOPS)
+    // WORLD WITNESS EVENT CAPTURE (PHYSICS SENSOR + LOS, ZERO LOOKUPS)
     // =========================================================================
-
-    [SubscribeLocalEvent]
-    private void OnMobDamaged(Entity<MobStateComponent> ent, ref DamageChangedEvent args)
-    {
-        if (!args.DamageIncreased || args.DamageDelta == null)
-            return;
-
-        var total = args.DamageDelta.GetTotal().Float();
-        if (total < 0.5f)
-            return;
-
-        var targetName = MetaData(ent.Owner).EntityName;
-        var originUid = args.Origin is { Valid: true } orig && Exists(orig) && orig != ent.Owner
-            ? orig
-            : (EntityUid?) null;
-        var originStr = originUid != null
-            ? $" (by {MetaData(originUid.Value).EntityName})"
-            : string.Empty;
-
-        var coords = _transform.GetMapCoordinates(ent.Owner);
-        if (coords.MapId == MapId.Nullspace)
-            return;
-
-        var curTime = _timing.CurTime;
-        var cams = _lookup.GetEntitiesInRange<SurveillanceCameraLogComponent>(coords, CameraWitnessLookupRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var cam in cams)
-        {
-            if (!CanCameraWitness(cam, ent.Owner, originUid))
-                continue;
-
-            if (TryComp<ActiveCameraWitnessComponent>(cam.Owner, out var active))
-            {
-                if (active.RecentCombatLogs.TryGetValue(ent.Owner, out var nextAllowed) && curTime < nextAllowed)
-                    continue;
-                active.RecentCombatLogs[ent.Owner] = curTime + TimeSpan.FromSeconds(MobCombatCooldownSeconds);
-            }
-
-            AppendCameraLog(cam, "COMBAT", $"{targetName} injured (+{total:0.#} dmg){originStr}");
-        }
-    }
 
     [SubscribeLocalEvent]
     private void OnGunShot(EntityUid uid, TransformComponent xform, ref GunShotEvent args)
@@ -309,18 +335,9 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!Exists(shooter))
             return;
 
-        var coords = _transform.GetMapCoordinates(shooter);
-        if (coords.MapId == MapId.Nullspace)
-            return;
-
-        var shooterName = MetaData(shooter).EntityName;
+        var shooterName = Identity.Name(shooter, EntityManager);
         var gunName = MetaData(uid).EntityName;
-        var cams = _lookup.GetEntitiesInRange<SurveillanceCameraLogComponent>(coords, CameraWitnessLookupRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var cam in cams)
-        {
-            if (CanCameraWitness(cam, shooter, uid))
-                AppendCameraLog(cam, "WEAPON", $"{shooterName} fired {gunName}");
-        }
+        AppendWitnessLogForSubjects("WEAPON", $"{shooterName} fired {gunName}", shooter, uid);
     }
 
     [SubscribeLocalEvent]
@@ -329,33 +346,22 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!Exists(args.User))
             return;
 
-        var attackerName = MetaData(args.User).EntityName;
+        var attackerName = Identity.Name(args.User, EntityManager);
         var weaponName = uid == args.User ? "unarmed strike" : MetaData(uid).EntityName;
 
         // Prefer a mob victim if present; otherwise log any valid attacked entity (door, window, machine, etc.).
-        var victim = args.HitEntities.FirstOrDefault(e => Exists(e) && e != args.User && HasComp<MobStateComponent>(e));
+        var victim = args.HitEntities.FirstOrDefault(e => Exists(e) && e != args.User && _mobStateQuery.HasComp(e));
         if (!victim.Valid)
             victim = args.HitEntities.FirstOrDefault(e => Exists(e) && e != args.User);
         if (!victim.Valid)
             victim = args.HitEntities.FirstOrDefault(e => Exists(e));
 
         var anchorUid = victim.Valid ? victim : args.User;
-        var coords = _transform.GetMapCoordinates(anchorUid);
-        if (coords.MapId == MapId.Nullspace)
-            return;
-
         var msg = victim.Valid
-            ? $"{attackerName} attacked {MetaData(victim).EntityName} with {weaponName}"
+            ? $"{attackerName} attacked {Identity.Name(victim, EntityManager)} with {weaponName}"
             : $"{attackerName} swung {weaponName}";
 
-        var cams = _lookup.GetEntitiesInRange<SurveillanceCameraLogComponent>(coords, CameraWitnessLookupRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var cam in cams)
-        {
-            if (!CanCameraWitness(cam, anchorUid, args.User))
-                continue;
-
-            AppendCameraLog(cam, "WEAPON", msg);
-        }
+        AppendWitnessLogForSubjects("WEAPON", msg, anchorUid, args.User, losPrimary: anchorUid, losSecondary: args.User);
     }
 
     [SubscribeLocalEvent]
@@ -364,18 +370,9 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!Exists(args.Source) || !Exists(args.Target) || args.Source == args.Target)
             return;
 
-        var coords = _transform.GetMapCoordinates(args.Target);
-        if (coords.MapId == MapId.Nullspace)
-            return;
-
-        var sourceName = MetaData(args.Source).EntityName;
-        var targetName = MetaData(args.Target).EntityName;
-        var cams = _lookup.GetEntitiesInRange<SurveillanceCameraLogComponent>(coords, CameraWitnessLookupRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var cam in cams)
-        {
-            if (CanCameraWitness(cam, args.Target, args.Source))
-                AppendCameraLog(cam, "COMBAT", $"{sourceName} disarmed/shoved {targetName}");
-        }
+        var sourceName = Identity.Name(args.Source, EntityManager);
+        var targetName = Identity.Name(args.Target, EntityManager);
+        AppendWitnessLogForSubjects("COMBAT", $"{sourceName} disarmed/shoved {targetName}", args.Target, args.Source);
     }
 
     [SubscribeLocalEvent]
@@ -384,18 +381,9 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (args.User is not { Valid: true } thrower || !Exists(thrower) || !Exists(args.Thrown))
             return;
 
-        var coords = _transform.GetMapCoordinates(thrower);
-        if (coords.MapId == MapId.Nullspace)
-            return;
-
-        var throwerName = MetaData(thrower).EntityName;
+        var throwerName = Identity.Name(thrower, EntityManager);
         var itemName = MetaData(args.Thrown).EntityName;
-        var cams = _lookup.GetEntitiesInRange<SurveillanceCameraLogComponent>(coords, CameraWitnessLookupRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var cam in cams)
-        {
-            if (CanCameraWitness(cam, thrower, args.Thrown))
-                AppendCameraLog(cam, "THROW", $"{throwerName} threw {itemName}");
-        }
+        AppendWitnessLogForSubjects("THROW", $"{throwerName} threw {itemName}", thrower, args.Thrown);
     }
 
     [SubscribeLocalEvent]
@@ -404,24 +392,16 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!Exists(args.Thrown) || !Exists(args.Target))
             return;
 
-        if (!HasComp<MobStateComponent>(args.Target) && !HasComp<DamageableComponent>(args.Target))
-            return;
-
-        var coords = _transform.GetMapCoordinates(args.Target);
-        if (coords.MapId == MapId.Nullspace)
+        if (!_mobStateQuery.HasComp(args.Target) && !HasComp<DamageableComponent>(args.Target))
             return;
 
         var throwerUid = args.Component.Thrower is { Valid: true } t && Exists(t) ? t : (EntityUid?) null;
-        var byStr = throwerUid != null ? $" (thrown by {MetaData(throwerUid.Value).EntityName})" : string.Empty;
+        var byStr = throwerUid != null ? $" (thrown by {Identity.Name(throwerUid.Value, EntityManager)})" : string.Empty;
         var itemName = MetaData(args.Thrown).EntityName;
-        var targetName = MetaData(args.Target).EntityName;
+        var targetName = Identity.Name(args.Target, EntityManager);
+        var losSecondary = throwerUid ?? args.Thrown;
 
-        var cams = _lookup.GetEntitiesInRange<SurveillanceCameraLogComponent>(coords, CameraWitnessLookupRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var cam in cams)
-        {
-            if (CanCameraWitness(cam, args.Target, throwerUid ?? args.Thrown))
-                AppendCameraLog(cam, "COMBAT", $"{itemName} hit {targetName}{byStr}");
-        }
+        AppendWitnessLogForSubjects("COMBAT", $"{itemName} hit {targetName}{byStr}", args.Target, losSecondary);
     }
 
     private bool CanCameraWitness(Entity<SurveillanceCameraLogComponent> cam, EntityUid primary, EntityUid? secondary = null)
@@ -466,24 +446,183 @@ public sealed partial class OxydCameraSystem : EntitySystem
             });
     }
 
-    private void ScanCameraSightings(Entity<SurveillanceCameraLogComponent> cam, ActiveCameraWitnessComponent active, TimeSpan curTime)
+    private void EnsureCameraVisionFixture(Entity<SurveillanceCameraLogComponent> ent)
     {
-        var coords = _transform.GetMapCoordinates(cam.Owner);
-        if (coords.MapId == MapId.Nullspace)
+        if (TerminatingOrDeleted(ent.Owner) || !_physicsQuery.TryComp(ent.Owner, out var body))
             return;
 
-        var mobs = _lookup.GetEntitiesInRange<MobStateComponent>(coords, cam.Comp.WitnessRange, LookupFlags.Dynamic | LookupFlags.Sundries);
-        foreach (var mob in mobs)
+        var fixtures = EnsureComp<FixturesComponent>(ent.Owner);
+        if (fixtures.Fixtures.ContainsKey(CameraVisionFixtureId))
+            return;
+
+        var range = MathF.Max(0.5f, ent.Comp.WitnessRange);
+        var shape = new PhysShapeCircle(range);
+        if (_fixtures.TryCreateFixture(
+                ent.Owner,
+                shape,
+                CameraVisionFixtureId,
+                density: 0f,
+                hard: false,
+                collisionLayer: (int) (CollisionGroup.MidImpassable |
+                                       CollisionGroup.LowImpassable |
+                                       CollisionGroup.HighImpassable |
+                                       CollisionGroup.MobLayer |
+                                       CollisionGroup.SmallMobLayer |
+                                       CollisionGroup.LargeMobLayer |
+                                       CollisionGroup.FlyingMobLayer),
+                collisionMask: (int) (CollisionGroup.MobMask |
+                                      CollisionGroup.MobLayer |
+                                      CollisionGroup.SmallMobLayer |
+                                      CollisionGroup.LargeMobLayer |
+                                      CollisionGroup.FlyingMobLayer |
+                                      CollisionGroup.ItemMask),
+                body: body,
+                manager: fixtures))
         {
-            if (active.RecentSightings.TryGetValue(mob.Owner, out var nextAllowed) && curTime < nextAllowed)
-                continue;
-
-            if (!HasCameraLineOfSight(cam, mob.Owner))
-                continue;
-
-            active.RecentSightings[mob.Owner] = curTime + TimeSpan.FromSeconds(MobSightingCooldownSeconds);
-            AppendCameraLog(cam, "SIGHT", $"{MetaData(mob.Owner).EntityName} spotted in view.");
+            _physics.SetCanCollide(ent.Owner, true, manager: fixtures, body: body);
+            _physics.RegenerateContacts((ent.Owner, body));
         }
+    }
+
+    private bool IsTrackableWitnessSubject(EntityUid uid)
+    {
+        if (TerminatingOrDeleted(uid))
+            return false;
+
+        if (_mobStateQuery.HasComp(uid))
+            return true;
+
+        return _physicsQuery.TryComp(uid, out var body) &&
+               body.BodyType != BodyType.Static &&
+               !Transform(uid).Anchored;
+    }
+
+    private static bool HasOtherTouchingFixture(
+        EntityUid cameraUid,
+        Fixture ourFixture,
+        EntityUid otherUid,
+        string excludedOtherFixtureId)
+    {
+        foreach (var contact in ourFixture.Contacts.Values)
+        {
+            if (!contact.IsTouching)
+                continue;
+
+            if (contact.OtherEnt(cameraUid) != otherUid)
+                continue;
+
+            var (otherFixtureId, _) = contact.OtherFixture(cameraUid);
+            if (otherFixtureId != excludedOtherFixtureId)
+                return true;
+        }
+
+        return false;
+    }
+
+    private void ClearCameraTrackedEntities(Entity<SurveillanceCameraLogComponent> ent)
+    {
+        foreach (var subject in ent.Comp.TrackedEntities)
+        {
+            if (_seenByQuery.TryComp(subject, out var seenBy))
+            {
+                seenBy.Cameras.Remove(ent.Owner);
+                if (seenBy.Cameras.Count == 0 && !TerminatingOrDeleted(subject))
+                    RemCompDeferred<ActiveSeenByComponent>(subject);
+            }
+        }
+
+        ent.Comp.TrackedEntities.Clear();
+    }
+
+    private void DetachSubjectFromAllCameras(Entity<ActiveSeenByComponent> ent)
+    {
+        foreach (var camUid in ent.Comp.Cameras)
+        {
+            if (_logQuery.TryComp(camUid, out var logComp))
+            {
+                logComp.TrackedEntities.Remove(ent.Owner);
+                logComp.RecentSightings.Remove(ent.Owner);
+            }
+        }
+
+        ent.Comp.Cameras.Clear();
+    }
+
+    private void LogTrackedSightings(Entity<SurveillanceCameraLogComponent> cam)
+    {
+        if (!IsCameraOperational(cam.Owner) || cam.Comp.TrackedEntities.Count == 0)
+            return;
+
+        var curTime = _timing.CurTime;
+        foreach (var subject in cam.Comp.TrackedEntities.ToList())
+        {
+            if (!Exists(subject) || TerminatingOrDeleted(subject))
+            {
+                cam.Comp.TrackedEntities.Remove(subject);
+                continue;
+            }
+
+            if (_mobStateQuery.HasComp(subject))
+                TryLogMobSighting(cam, subject, curTime);
+        }
+    }
+
+    private void TryLogMobSighting(Entity<SurveillanceCameraLogComponent> cam, EntityUid mob, TimeSpan curTime)
+    {
+        if (cam.Comp.RecentSightings.TryGetValue(mob, out var nextAllowed) && curTime < nextAllowed)
+            return;
+
+        if (!HasCameraLineOfSight(cam, mob))
+            return;
+
+        cam.Comp.RecentSightings[mob] = curTime + TimeSpan.FromSeconds(MobSightingCooldownSeconds);
+        AppendCameraLog(cam, "SIGHT", $"{Identity.Name(mob, EntityManager)} spotted in view.");
+    }
+
+    private void AppendWitnessLogForSubjects(
+        string category,
+        string message,
+        EntityUid primary,
+        EntityUid? secondary = null,
+        EntityUid? losPrimary = null,
+        EntityUid? losSecondary = null)
+    {
+        var losA = losPrimary ?? primary;
+        var losB = losSecondary ?? secondary;
+        _seenByQuery.TryComp(primary, out var primarySeenBy);
+        if (primarySeenBy != null)
+        {
+            foreach (var camUid in primarySeenBy.Cameras)
+            {
+                if (_logQuery.TryComp(camUid, out var logComp) && CanCameraWitness((camUid, logComp), losA, losB))
+                    AppendCameraLog((camUid, logComp), category, message);
+            }
+        }
+
+        if (secondary is { Valid: true } sec &&
+            sec != primary &&
+            _seenByQuery.TryComp(sec, out var secSeenBy))
+        {
+            foreach (var camUid in secSeenBy.Cameras)
+            {
+                if (primarySeenBy != null && primarySeenBy.Cameras.Contains(camUid))
+                    continue;
+
+                if (_logQuery.TryComp(camUid, out var logComp) && CanCameraWitness((camUid, logComp), losA, losB))
+                    AppendCameraLog((camUid, logComp), category, message);
+            }
+        }
+    }
+
+    private string GetSpeakerVoiceName(EntityUid speaker)
+    {
+        if (!Exists(speaker))
+            return "Unknown";
+
+        var baseName = Identity.Name(speaker, EntityManager);
+        var ev = new TransformSpeakerNameEvent(speaker, baseName);
+        RaiseLocalEvent(speaker, ev);
+        return string.IsNullOrWhiteSpace(ev.VoiceName) ? baseName : ev.VoiceName;
     }
 
     public void AppendCameraLog(
@@ -581,12 +720,8 @@ public sealed partial class OxydCameraSystem : EntitySystem
         Entity<NetworkRouterComponent>? best = null;
         var bestDist = float.MaxValue;
 
-        var candidates = _lookup.GetEntitiesInRange<NetworkRouterComponent>(coords, CameraWifiRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var rEnt in candidates)
+        foreach (var rEnt in _router.GetRoutersCoveringEntity(cameraUid, CameraWifiRange))
         {
-            if (!_router.IsRouterOperational(rEnt.Owner))
-                continue;
-
             if (rEnt.Comp.BlacklistedGuids.Contains(camGuid))
                 continue;
 
@@ -608,8 +743,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
             return 0;
 
         var count = 0;
-        var cams = _lookup.GetEntitiesInRange<SurveillanceCameraComponent>(coords, CameraWifiRange, LookupFlags.All | LookupFlags.Approximate);
-        foreach (var cam in cams)
+        foreach (var cam in _router.GetChunkCamerasForRouter(router, CameraWifiRange))
         {
             var camGuid = _router.EnsureDeviceGuid(cam.Owner);
             if (router.Comp.BlacklistedGuids.Contains(camGuid) || !IsCameraOperational(cam.Owner, cam.Comp))
@@ -629,38 +763,21 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (router == null)
             return result;
 
-        var rCoords = _transform.GetMapCoordinates(router.Value.Owner);
-        if (rCoords.MapId != MapId.Nullspace)
+        var isDebugNullspace = _transform.GetMapCoordinates(router.Value.Owner).MapId == MapId.Nullspace;
+        foreach (var cam in _router.GetChunkCamerasForRouter(router.Value, CameraWifiRange, compUid))
         {
-            var cams = _lookup.GetEntitiesInRange<SurveillanceCameraComponent>(rCoords, CameraWifiRange, LookupFlags.All | LookupFlags.Approximate);
-            foreach (var cam in cams)
-            {
-                var camGuid = _router.EnsureDeviceGuid(cam.Owner);
-                if (router.Value.Comp.BlacklistedGuids.Contains(camGuid))
-                    continue;
+            var camGuid = _router.EnsureDeviceGuid(cam.Owner);
+            if (router.Value.Comp.BlacklistedGuids.Contains(camGuid))
+                continue;
 
+            if (!isDebugNullspace)
+            {
                 var closest = FindClosestRouterForCamera(cam.Owner);
                 if (closest == null || closest.Value.Owner != router.Value.Owner)
                     continue;
+            }
 
-                result.Add(cam);
-            }
-        }
-        else
-        {
-            // #if DEBUG Nullspace fallback router: list cameras on the client's map.
-            var clientCoords = _transform.GetMapCoordinates(compUid);
-            if (clientCoords.MapId != MapId.Nullspace)
-            {
-                var cams = _lookup.GetEntitiesInRange<SurveillanceCameraComponent>(clientCoords, CameraWifiRange, LookupFlags.All | LookupFlags.Approximate);
-                foreach (var cam in cams)
-                {
-                    var camGuid = _router.EnsureDeviceGuid(cam.Owner);
-                    if (router.Value.Comp.BlacklistedGuids.Contains(camGuid))
-                        continue;
-                    result.Add(cam);
-                }
-            }
+            result.Add(cam);
         }
 
         result.Sort((a, b) => string.Compare(GetCameraDisplayName(a.Owner), GetCameraDisplayName(b.Owner), StringComparison.OrdinalIgnoreCase));
@@ -681,6 +798,14 @@ public sealed partial class OxydCameraSystem : EntitySystem
     private void OnProgramActivated(Entity<SurveillanceCameraProgramComponent> ent, ref ProgramActivatedEvent args)
     {
         UpdateProgramUi(ent.Owner, args.ComputerUid, ent.Comp);
+        if (!HasEffectiveCameraAuthorization(ent, args.ComputerUid, out _))
+        {
+            _computer.SendProgramActionToast(
+                ent.Owner,
+                "Not authorized: authenticate via OS or swipe an authorized ID card to access cameras.",
+                null,
+                ComputerToastSeverity.Warning);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -689,7 +814,6 @@ public sealed partial class OxydCameraSystem : EntitySystem
         DisconnectAllCameras(ent, args.ComputerUid);
         ent.Comp.IsAuthorized = false;
         ent.Comp.AuthorizedByLabel = string.Empty;
-        ent.Comp.SuppressedSlotCard = null;
         ent.Comp.StatusMessage = string.Empty;
         Dirty(ent);
         UpdateProgramUi(ent.Owner, args.ComputerUid, ent.Comp);
@@ -702,7 +826,6 @@ public sealed partial class OxydCameraSystem : EntitySystem
         ent.Comp.ActiveViewers.Clear();
         ent.Comp.IsAuthorized = false;
         ent.Comp.AuthorizedByLabel = string.Empty;
-        ent.Comp.SuppressedSlotCard = null;
         ent.Comp.StatusMessage = string.Empty;
         Dirty(ent);
     }
@@ -716,29 +839,33 @@ public sealed partial class OxydCameraSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnPlayerDetached(PlayerDetachedEvent args)
+    private void OnActiveCameraViewerDetached(Entity<ActiveCameraViewerComponent> ent, ref PlayerDetachedEvent args)
     {
-        var uid = args.Entity;
-        var query = EntityQueryEnumerator<SurveillanceCameraProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var camProg, out var prog))
+        var uid = ent.Owner;
+        var monitorCandidates = ent.Comp.ActiveMonitors.ToList();
+        foreach (var camNet in ent.Comp.ActiveCameras.ToList())
         {
+            var camUid = GetEntity(camNet);
+            if (Exists(camUid))
+                _cameras.RemoveActiveViewerSession(camUid, args.Player, uid);
+        }
+
+        foreach (var monitorUid in monitorCandidates)
+        {
+            if (!TryComp<SurveillanceCameraProgramComponent>(monitorUid, out var camProg))
+                continue;
+
             if (!camProg.ActiveViewers.Remove(uid))
                 continue;
 
             PruneInvalidViewers(camProg);
-            var monitorToRemove = camProg.ActiveViewers.Count == 0 ? progUid : (EntityUid?) null;
-            foreach (var camUid in camProg.ActiveCameraUids.ToList())
-            {
-                if (Exists(camUid))
-                    _cameras.RemoveActiveViewerSession(camUid, args.Player, uid, monitorToRemove);
-            }
-
             if (camProg.ActiveViewers.Count == 0)
             {
-                DisconnectAllCameras((progUid, camProg), prog.Computer);
+                var compUid = _programQuery.TryComp(monitorUid, out var prog) ? prog.Computer : null;
+                DisconnectAllCameras((monitorUid, camProg), compUid);
                 camProg.IsAuthorized = false;
                 camProg.AuthorizedByLabel = string.Empty;
-                Dirty(progUid, camProg);
+                Dirty(monitorUid, camProg);
             }
         }
     }
@@ -749,7 +876,9 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid || compUid != args.ComputerUid)
             return;
 
-        if (!HasEffectiveCameraAuthorization(ent, compUid, out _, out _, allowAutoSlotAuth: true) &&
+        ent.Comp.IsAuthorized = false;
+        ent.Comp.AuthorizedByLabel = string.Empty;
+        if (!HasEffectiveCameraAuthorization(ent, compUid, out _) &&
             (ent.Comp.ActiveCameraUids.Count > 0 || ent.Comp.ActiveCameraUid != null))
         {
             DisconnectAllCameras(ent, compUid);
@@ -766,18 +895,17 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid || compUid != args.ComputerUid)
             return;
 
-        // Removing or swapping a card clears any prior explicit lock override for that removed card.
         var inserted = _computer.GetInsertedIdCards(compUid);
-        if (ent.Comp.SuppressedSlotCard is { } sup && !inserted.Contains(sup))
-            ent.Comp.SuppressedSlotCard = null;
+        ent.Comp.IsAuthorized = false;
+        ent.Comp.AuthorizedByLabel = string.Empty;
 
-        if (!HasEffectiveCameraAuthorization(ent, compUid, out _, out _, allowAutoSlotAuth: true))
+        if (!HasEffectiveCameraAuthorization(ent, compUid, out _))
         {
             if (ent.Comp.ActiveCameraUids.Count > 0 || ent.Comp.ActiveCameraUid != null)
                 DisconnectAllCameras(ent, compUid);
             ent.Comp.StatusMessage = "ID card removed from slot — camera monitoring locked.";
         }
-        else if (!ent.Comp.IsAuthorized && inserted.Count > 0)
+        else if (inserted.Count > 0)
         {
             ent.Comp.StatusMessage = $"Camera monitoring authorized via ID Slot ({MetaData(inserted[0]).EntityName}).";
         }
@@ -811,7 +939,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (camUid == null)
             return;
 
-        var speaker = Exists(ev.Speaker) ? MetaData(ev.Speaker).EntityName : "Unknown";
+        var speaker = GetSpeakerVoiceName(ev.Speaker);
         var line = new CameraAudioLineDto(_timing.CurTime, speaker, ev.Message);
 
         if (!ent.Comp.LiveAudioByCamera.TryGetValue(camUid.Value, out var camLines))
@@ -844,7 +972,17 @@ public sealed partial class OxydCameraSystem : EntitySystem
         }
 
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+        {
             UpdateProgramUi(ent.Owner, compUid, ent.Comp);
+            if (!HasEffectiveCameraAuthorization(ent, compUid, out _))
+            {
+                _computer.SendProgramActionToast(
+                    ent.Owner,
+                    "Not authorized: authenticate via OS or swipe an authorized ID card to access cameras.",
+                    args.Actor,
+                    ComputerToastSeverity.Warning);
+            }
+        }
     }
 
     private void PruneInvalidViewers(SurveillanceCameraProgramComponent comp)
@@ -884,7 +1022,6 @@ public sealed partial class OxydCameraSystem : EntitySystem
 
         var compUid = scanned.ComputerUid;
         var cardUid = scanned.Card;
-        ent.Comp.SuppressedSlotCard = null;
 
         if (scanned.Retained)
         {
@@ -927,6 +1064,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             UpdateProgramUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -951,17 +1089,22 @@ public sealed partial class OxydCameraSystem : EntitySystem
                 var reqPath = !string.IsNullOrWhiteSpace(msg.Zone) && !msg.Zone.Equals("All", StringComparison.OrdinalIgnoreCase)
                     ? msg.Zone.Trim()
                     : ent.Comp.SelectedAccFilePath;
-                if (!TryFindAccFile(compUid, reqPath, out var accFile))
+                if (!_computer.TryResolveAccFile(compUid, reqPath, out var resolvedKey, out var accFile))
                 {
-                    ent.Comp.StatusMessage = "Authorization failed: No .acc file found in /keys/.";
-                    break;
+                    var accessible = _computer.GetAccessibleAccFiles(compUid);
+                    if (accessible.Count == 0)
+                    {
+                        ent.Comp.StatusMessage = "Authorization failed: No .acc file found in /keys/.";
+                        break;
+                    }
+                    (resolvedKey, accFile) = accessible[0];
                 }
 
                 ent.Comp.SelectedAccFilePath = accFile.FullPath;
-                if (CanAccFileAuthorizeCameras(ent.Comp, compUid, accFile))
+                if (CanTagsAuthorizeCameras(ent.Comp, compUid, accFile.AccessTags))
                 {
-                    ent.Comp.IsAuthorized = true;
-                    ent.Comp.AuthorizedByLabel = $".acc ({accFile.FullPath})";
+                    _computer.TrySelectOsAccFile(compUid, resolvedKey, out _);
+                    HasEffectiveCameraAuthorization(ent, compUid, out _);
                     ent.Comp.StatusMessage = $"Authorized camera monitoring via {accFile.FullPath}.";
                 }
                 else
@@ -972,15 +1115,14 @@ public sealed partial class OxydCameraSystem : EntitySystem
 
             case SurveillanceCameraAction.RevokeAuth:
                 DisconnectAllCameras(ent, compUid);
-                HasEffectiveCameraAuthorization(ent, compUid, out _, out var activeSlotCard, allowAutoSlotAuth: true);
-                ent.Comp.SuppressedSlotCard = activeSlotCard != EntityUid.Invalid ? activeSlotCard : null;
                 ent.Comp.IsAuthorized = false;
                 ent.Comp.AuthorizedByLabel = string.Empty;
+                _computer.ClearOsSession(compUid, suppressInsertedCards: true);
                 ent.Comp.StatusMessage = "Camera monitoring authorization locked.";
                 break;
 
             case SurveillanceCameraAction.SelectCamera:
-                if (!HasEffectiveCameraAuthorization(ent, compUid, out _, out _, allowAutoSlotAuth: true))
+                if (!HasEffectiveCameraAuthorization(ent, compUid, out _))
                 {
                     ent.Comp.StatusMessage = "Access denied: Insert an authorized ID card, swipe on scanner, or select a .acc file.";
                     break;
@@ -990,7 +1132,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
                 break;
 
             case SurveillanceCameraAction.SelectSingleCamera:
-                if (!HasEffectiveCameraAuthorization(ent, compUid, out _, out _, allowAutoSlotAuth: true))
+                if (!HasEffectiveCameraAuthorization(ent, compUid, out _))
                 {
                     ent.Comp.StatusMessage = "Access denied: Insert an authorized ID card, swipe on scanner, or select a .acc file.";
                     break;
@@ -1030,7 +1172,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
                 break;
 
             case SurveillanceCameraAction.DownloadLogs:
-                if (!HasEffectiveCameraAuthorization(ent, compUid, out _, out _, allowAutoSlotAuth: true))
+                if (!HasEffectiveCameraAuthorization(ent, compUid, out _))
                 {
                     ent.Comp.StatusMessage = "Access denied: Insert an authorized ID card, swipe on scanner, or select a .acc file.";
                     break;
@@ -1040,7 +1182,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
                 break;
 
             case SurveillanceCameraAction.ClearLogs:
-                if (!HasEffectiveCameraAuthorization(ent, compUid, out _, out _, allowAutoSlotAuth: true))
+                if (!HasEffectiveCameraAuthorization(ent, compUid, out _))
                 {
                     ent.Comp.StatusMessage = "Access denied: Insert an authorized ID card, swipe on scanner, or select a .acc file.";
                     break;
@@ -1068,6 +1210,8 @@ public sealed partial class OxydCameraSystem : EntitySystem
         }
 
         Dirty(ent);
+        if (msg.Action != SurveillanceCameraAction.Refresh && msg.Action != SurveillanceCameraAction.SelectZone)
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
         UpdateProgramUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -1451,7 +1595,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
         var accFiles = GetAvailableAccFilePaths(compUid, ref comp.SelectedAccFilePath);
         var anchorUid = _computerQuery.TryComp(compUid, out var cComp) && cComp.HostMachine is { } hm ? hm : compUid;
         NetEntity? stationGrid = Transform(anchorUid).GridUid is { Valid: true } anchorGridUid ? GetNetEntity(anchorGridUid) : null;
-        var effectiveAuth = HasEffectiveCameraAuthorization((progUid, comp), compUid, out var effectiveAuthLabel, out _, allowAutoSlotAuth: false);
+        var effectiveAuth = HasEffectiveCameraAuthorization((progUid, comp), compUid, out var effectiveAuthLabel);
         if (!effectiveAuth && (comp.ActiveCameraUids.Count > 0 || comp.ActiveCameraUid != null))
             DisconnectAllCameras((progUid, comp), compUid);
 
@@ -1491,45 +1635,24 @@ public sealed partial class OxydCameraSystem : EntitySystem
     private bool HasEffectiveCameraAuthorization(
         Entity<SurveillanceCameraProgramComponent> ent,
         EntityUid compUid,
-        out string authLabel,
-        out EntityUid slotCardUsed,
-        bool allowAutoSlotAuth = true)
+        out string authLabel)
     {
-        if (ent.Comp.IsAuthorized)
+        _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out var sessionLabel, includeBareMetalPassiveAcc: true);
+        if (heldTags.Count > 0 && CanTagsAuthorizeCameras(ent.Comp, compUid, heldTags))
         {
-            authLabel = ent.Comp.AuthorizedByLabel;
-            slotCardUsed = EntityUid.Invalid;
+            authLabel = string.IsNullOrWhiteSpace(sessionLabel) ? "OS Auth" : $"OS Auth ({sessionLabel})";
+            ent.Comp.IsAuthorized = true;
+            ent.Comp.AuthorizedByLabel = authLabel;
             return true;
         }
 
-        foreach (var cardUid in _computer.GetInsertedIdCards(compUid))
+        if (ent.Comp.IsAuthorized)
         {
-            if (!allowAutoSlotAuth && ent.Comp.SuppressedSlotCard == cardUid)
-                continue;
-
-            if (CanIdCardAuthorizeCameras(ent.Comp, compUid, cardUid))
-            {
-                if (allowAutoSlotAuth)
-                    ent.Comp.SuppressedSlotCard = null;
-                authLabel = $"ID Slot ({MetaData(cardUid).EntityName})";
-                slotCardUsed = cardUid;
-                return true;
-            }
-        }
-
-        if (_computerQuery.TryComp(compUid, out var osComp) &&
-            osComp.OsAuthAccessTags.Count > 0 &&
-            CanTagsAuthorizeCameras(ent.Comp, compUid, osComp.OsAuthAccessTags))
-        {
-            authLabel = !string.IsNullOrWhiteSpace(osComp.OsAuthLabel)
-                ? $"OS Auth ({osComp.OsAuthLabel})"
-                : "OS Auth";
-            slotCardUsed = EntityUid.Invalid;
+            authLabel = ent.Comp.AuthorizedByLabel;
             return true;
         }
 
         authLabel = string.Empty;
-        slotCardUsed = EntityUid.Invalid;
         return false;
     }
 
@@ -1565,83 +1688,17 @@ public sealed partial class OxydCameraSystem : EntitySystem
         return comp.RequiredAccess.Count == 0 || tags.Any(t => comp.RequiredAccess.Contains(t));
     }
 
-    private bool CanAccFileAuthorizeCameras(SurveillanceCameraProgramComponent comp, EntityUid compUid, AccessCodesVirtualFile accFile)
-    {
-        if (accFile.IsEncrypted)
-            return false;
-
-        if (_computerQuery.TryComp(compUid, out var cComp) &&
-            cComp.HostMachine is { } hostUid &&
-            TryComp<AccessReaderComponent>(hostUid, out var reader) &&
-            reader.AccessLists.Count > 0)
-        {
-            if (_accessReader.IsAllowed(accFile.AccessTags, Array.Empty<StationRecordKey>(), hostUid, reader))
-                return true;
-        }
-
-        return comp.RequiredAccess.Count == 0 || accFile.AccessTags.Any(t => comp.RequiredAccess.Contains(t));
-    }
-
     private List<string> GetAvailableAccFilePaths(EntityUid compUid, ref string? selectedPath)
     {
-        var paths = new List<string>();
-        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
-        {
-            foreach (var f in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(driveUid.Value, fs).OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase))
-                paths.Add(f.FullPath);
-        }
-
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            TryComp<FileSystemComponent>(diskUid, out var diskFs))
-        {
-            foreach (var f in _fileSystem.GetFilesByType<AccessCodesVirtualFile>(diskUid, diskFs).OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase))
-            {
-                if (!paths.Contains(f.FullPath))
-                    paths.Add(f.FullPath);
-            }
-        }
+        var paths = _computer.GetAccessibleAccFiles(compUid)
+            .Select(x => x.Key)
+            .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         if (string.IsNullOrEmpty(selectedPath) && paths.Count > 0)
             selectedPath = paths[0];
 
         return paths;
-    }
-
-    private bool TryFindAccFile(EntityUid compUid, string? requestedPath, out AccessCodesVirtualFile accFile)
-    {
-        var all = new List<AccessCodesVirtualFile>();
-        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
-            all.AddRange(_fileSystem.GetFilesByType<AccessCodesVirtualFile>(driveUid.Value, fs));
-
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            TryComp<FileSystemComponent>(diskUid, out var diskFs))
-        {
-            all.AddRange(_fileSystem.GetFilesByType<AccessCodesVirtualFile>(diskUid, diskFs));
-        }
-
-        if (!string.IsNullOrWhiteSpace(requestedPath))
-        {
-            var match = all.FirstOrDefault(f =>
-                string.Equals(f.FullPath, requestedPath, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(f.Name, requestedPath, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals($"{f.Name}.{f.Extension}", requestedPath, StringComparison.OrdinalIgnoreCase));
-            if (match != null)
-            {
-                accFile = match;
-                return true;
-            }
-        }
-
-        if (all.Count > 0)
-        {
-            accFile = all.OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase).First();
-            return true;
-        }
-
-        accFile = default!;
-        return false;
     }
 
     private void SyncMicrophoneSlotLock(EntityUid cameraUid)
@@ -1689,15 +1746,10 @@ public sealed partial class OxydCameraSystem : EntitySystem
 
     private void RefreshCameraWitnessActive(EntityUid camUid)
     {
-        if (IsCameraOperational(camUid))
+        if (IsCameraOperational(camUid) && _logQuery.TryComp(camUid, out var logComp))
         {
-            var active = EnsureComp<ActiveCameraWitnessComponent>(camUid);
-            if (active.NextSightingScan == TimeSpan.Zero)
-                active.NextSightingScan = _timing.CurTime + TimeSpan.FromSeconds(2f);
-        }
-        else
-        {
-            RemCompDeferred<ActiveCameraWitnessComponent>(camUid);
+            EnsureCameraVisionFixture((camUid, logComp));
+            LogTrackedSightings((camUid, logComp));
         }
     }
 

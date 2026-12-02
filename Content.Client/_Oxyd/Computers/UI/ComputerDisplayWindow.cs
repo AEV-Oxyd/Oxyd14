@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Client._Oxyd.Computers.Programs;
 using Content.Client._Oxyd.Computers.ScreenSharing;
@@ -5,11 +6,14 @@ using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.StateRouting;
 using Content.Client.UserInterface.Systems.Viewport;
 using Content.Shared._Oxyd.Computers;
+using Content.Shared.Access;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Client._Oxyd.Computers.UI;
@@ -35,6 +39,7 @@ public sealed class ComputerDisplayWindow : BaseWindow, IComputerDisplayHost
     public bool IsCameraFocusForced => _cameraFocusForced;
     public Vector2 PreferredFloatSize => _preferredFloatSize;
 
+    private readonly IPrototypeManager _proto;
     private readonly ContentBoxContainer _bootErrorContainer;
     private readonly ContentBoxContainer _lockScreenContainer;
     private readonly ContentLabel _lockMethodsLabel;
@@ -50,6 +55,7 @@ public sealed class ComputerDisplayWindow : BaseWindow, IComputerDisplayHost
     private readonly ContentLabel _hwStatusLabel;
     private readonly ContentBoxContainer _bootProgramViewport;
     private readonly HardwareLockOverlayControl _hardwareLockOverlay;
+    public ComputerToastOverlayControl ToastOverlay { get; }
     private readonly ContentPanelContainer _bezelPanel;
     private readonly StyleBoxFlat _bezelStyle;
     private readonly StyleBoxFlat _screenBgStyle;
@@ -64,6 +70,7 @@ public sealed class ComputerDisplayWindow : BaseWindow, IComputerDisplayHost
 
     public ComputerDisplayWindow()
     {
+        _proto = IoCManager.Resolve<IPrototypeManager>();
         MouseFilter = MouseFilterMode.Stop;
         MinSize = new Vector2(560, 440);
         SetSize = new Vector2(640, 500);
@@ -335,10 +342,13 @@ public sealed class ComputerDisplayWindow : BaseWindow, IComputerDisplayHost
             Visible = false
         };
 
+        ToastOverlay = new ComputerToastOverlayControl();
+
         ScreenInsetControl.AddChild(_bootProgramViewport);
         ScreenInsetControl.AddChild(_hardwareLockOverlay);
         ScreenInsetControl.AddChild(_lockScreenContainer);
         ScreenInsetControl.AddChild(_bootErrorContainer);
+        ScreenInsetControl.AddChild(ToastOverlay);
         ScreenSurface.AddChild(ScreenInsetControl);
         rootBox.AddChild(ScreenSurface);
         _bezelPanel.AddChild(rootBox);
@@ -385,6 +395,13 @@ public sealed class ComputerDisplayWindow : BaseWindow, IComputerDisplayHost
 
         _cameraFocusForced = forced;
         UpdateDockState();
+    }
+
+    public void ShowToast(ComputerToastMessage toast)
+    {
+        ToastOverlay.PushToast(toast);
+        ScreenSurface.InvalidateCapture();
+        PipSurfaceRegistry.InvalidateDevice(ScreenSurface.DeviceGuid);
     }
 
     public void UpdateDisplayState(ComputerDisplayUiState state)
@@ -458,18 +475,20 @@ public sealed class ComputerDisplayWindow : BaseWindow, IComputerDisplayHost
                 hints.Add("Password");
             if (state.HasKeyLock)
                 hints.Add($"Key: {state.LockKeyLabel}");
-            if (state.RequiredAccessLabels.Count > 0)
+            if (state.RequiredAccessTags.Count > 0)
             {
                 var mode = state.LockRequiresAllAccess ? "ALL" : "ANY";
-                hints.Add($"ID Access ({mode}): {string.Join(", ", state.RequiredAccessLabels)}");
+                var labels = state.RequiredAccessTags.Select(t =>
+                    _proto.TryIndex(t, out var accProto) ? accProto.GetAccessLevelName() : t.Id);
+                hints.Add($"ID Access ({mode}): {string.Join(", ", labels)}");
             }
 
             _lockMethodsLabel.Text = hints.Count > 0
                 ? string.Join("\n", hints)
                 : "Authentication required.";
             _lockPasswordRow.Visible = state.HasPasswordLock || state.HasKeyLock;
-            _lockKeyFileBtn.Visible = state.HasKeyLock || state.RequiredAccessLabels.Count > 0;
-            _lockIdBtn.Visible = state.RequiredAccessLabels.Count > 0;
+            _lockKeyFileBtn.Visible = state.HasKeyLock || state.RequiredAccessTags.Count > 0;
+            _lockIdBtn.Visible = state.RequiredAccessTags.Count > 0;
             _lockStatusLabel.Text = state.LockStatusMessage;
             _lockStatusLabel.Visible = !string.IsNullOrWhiteSpace(state.LockStatusMessage);
         }
@@ -798,7 +817,18 @@ public sealed class ComputerBoundUserInterface : RoutedBoundUserInterface
     {
         base.UpdateState(state);
         if (state is ComputerDisplayUiState compState)
+        {
             _window?.UpdateDisplayState(compState);
+            var activeUid = compState.ActiveProgram is { } netProg ? EntMan.GetEntity(netProg) : (EntityUid?) null;
+            EntMan.System<ClientComputerUiSystem>().SetActiveProgram(Owner, activeUid);
+        }
+    }
+
+    protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+    {
+        base.ReceiveMessage(message);
+        if (message is ComputerToastMessage toast)
+            _window?.ShowToast(toast);
     }
 
     protected override void Dispose(bool disposing)

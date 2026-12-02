@@ -41,10 +41,29 @@ public sealed partial class ClientComputerUiSystem : EntitySystem
 {
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IUserInterfaceManager _uiManager = default!;
+    [Dependency] private SharedUserInterfaceSystem _ui = default!;
 
     private readonly Dictionary<EntityUid, IComputerDisplayHost> _displays = new();
     private readonly Dictionary<EntityUid, (EntityUid ProgUid, ProgramUiControl Control)> _bootUis = new();
     private readonly Dictionary<EntityUid, Dictionary<EntityUid, ProgramUiControl>> _childUis = new();
+    private readonly Dictionary<EntityUid, EntityUid?> _activePrograms = new();
+    private readonly Dictionary<EntityUid, ProgramUiControl> _mountedControls = new();
+
+    [SubscribeLocalEvent]
+    private void OnComputerStateChanged(Entity<OxydComputerComponent> ent, ref AfterAutoHandleStateEvent args)
+    {
+        SetActiveProgram(ent.Owner, ent.Comp.ActiveProgram);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnProgramStateChanged(Entity<ProgramComponent> ent, ref AfterAutoHandleStateEvent args)
+    {
+        if (ent.Comp.Computer is not { } compUid || !compUid.IsValid())
+            return;
+
+        if (_ui.TryGetOpenUi<ProgramBoundUserInterface>(ent.Owner, ProgramUiKey.Key, out var progBui))
+            progBui.BindResolvedComputer(compUid, ent.Comp.IsBootProgram);
+    }
 
     [SubscribeLocalEvent]
     private void OnLocalPlayerDamageChanged(Entity<DamageableComponent> ent, ref DamageChangedEvent args)
@@ -76,20 +95,80 @@ public sealed partial class ClientComputerUiSystem : EntitySystem
         }
     }
 
+    public void SetActiveProgram(EntityUid compUid, EntityUid? activeProgUid)
+    {
+        _activePrograms[compUid] = activeProgUid is { } u && u.IsValid() ? u : null;
+        SyncDisplayMount(compUid);
+    }
+
+    private void SyncDisplayMount(EntityUid compUid)
+    {
+        if (!_displays.TryGetValue(compUid, out var display))
+            return;
+
+        if (_bootUis.TryGetValue(compUid, out var boot) && boot.Control.Disposed)
+        {
+            _bootUis.Remove(compUid);
+            boot = default;
+        }
+
+        ProgramUiControl? desiredMount = null;
+        if (boot.Control != null && boot.Control is IOsProgramUiHost)
+        {
+            desiredMount = boot.Control;
+        }
+        else
+        {
+            var activeUid = _activePrograms.TryGetValue(compUid, out var tracked)
+                ? tracked
+                : TryComp<OxydComputerComponent>(compUid, out var comp)
+                    ? comp.ActiveProgram
+                    : null;
+
+            if (activeUid is { } aUid &&
+                _childUis.TryGetValue(compUid, out var children) &&
+                children.TryGetValue(aUid, out var activeCtrl) &&
+                !activeCtrl.Disposed)
+            {
+                desiredMount = activeCtrl;
+            }
+            else if (boot.Control != null && !boot.Control.Disposed)
+            {
+                desiredMount = boot.Control;
+            }
+        }
+
+        if (_mountedControls.TryGetValue(compUid, out var currentMount) && currentMount != desiredMount)
+        {
+            if (!currentMount.Disposed)
+                display.UnmountBootProgram(currentMount);
+            _mountedControls.Remove(compUid);
+        }
+
+        if (desiredMount != null && (!_mountedControls.TryGetValue(compUid, out var existing) || existing != desiredMount))
+        {
+            display.MountBootProgram(desiredMount);
+            _mountedControls[compUid] = desiredMount;
+        }
+    }
+
     public void RegisterDisplayHost(EntityUid compUid, IComputerDisplayHost host)
     {
         _displays[compUid] = host;
-        if (_bootUis.TryGetValue(compUid, out var boot))
-        {
-            if (boot.Control.Disposed)
-                _bootUis.Remove(compUid);
-            else
-                host.MountBootProgram(boot.Control);
-        }
+        if (TryComp<OxydComputerComponent>(compUid, out var comp) && !_activePrograms.ContainsKey(compUid))
+            _activePrograms[compUid] = comp.ActiveProgram;
+        SyncDisplayMount(compUid);
     }
 
     public void UnregisterDisplayHost(EntityUid compUid, IComputerDisplayHost host)
     {
+        if (_mountedControls.TryGetValue(compUid, out var mounted))
+        {
+            if (!mounted.Disposed)
+                host.UnmountBootProgram(mounted);
+            _mountedControls.Remove(compUid);
+        }
+
         if (_bootUis.TryGetValue(compUid, out var boot) && !boot.Control.Disposed)
             host.UnmountBootProgram(boot.Control);
 
@@ -113,8 +192,7 @@ public sealed partial class ClientComputerUiSystem : EntitySystem
             }
 
             _bootUis[compUid] = (progUid, control);
-            if (_displays.TryGetValue(compUid, out var display))
-                display.MountBootProgram(control);
+            SyncDisplayMount(compUid);
 
             // Attach any child program UIs that opened slightly before the boot OS BUI finished opening.
             if (control is IOsProgramUiHost osHost && _childUis.TryGetValue(compUid, out var children))
@@ -153,14 +231,28 @@ public sealed partial class ClientComputerUiSystem : EntitySystem
         if (_bootUis.TryGetValue(compUid, out var bootInfo))
         {
             if (bootInfo.Control.Disposed)
+            {
                 _bootUis.Remove(compUid);
+            }
             else if (bootInfo.Control is IOsProgramUiHost host)
+            {
                 host.AttachChildProgram(progUid, control);
+                return;
+            }
         }
+
+        SyncDisplayMount(compUid);
     }
 
     public void UnregisterProgramUi(EntityUid compUid, EntityUid progUid, ProgramUiControl control)
     {
+        if (_mountedControls.TryGetValue(compUid, out var mounted) && (mounted == control || mounted.Disposed))
+        {
+            if (_displays.TryGetValue(compUid, out var disp) && !mounted.Disposed)
+                disp.UnmountBootProgram(mounted);
+            _mountedControls.Remove(compUid);
+        }
+
         if (_bootUis.TryGetValue(compUid, out var bootInfo) && (bootInfo.Control == control || bootInfo.Control.Disposed))
         {
             if (bootInfo.Control is IOsProgramUiHost osHost && !bootInfo.Control.Disposed)
@@ -181,6 +273,8 @@ public sealed partial class ClientComputerUiSystem : EntitySystem
             if (dict.Count == 0)
                 _childUis.Remove(compUid);
         }
+
+        SyncDisplayMount(compUid);
     }
 
     public ProgramUiControl? GetBootControl(EntityUid compUid)

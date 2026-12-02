@@ -4,6 +4,7 @@ using System.Text;
 using Content.Shared._Oxyd.Computers.Hardware;
 using Content.Shared._Oxyd.Computers.Programs;
 using Robust.Shared.Containers;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Oxyd.Computers.FileSystem;
@@ -15,8 +16,25 @@ public partial class SharedFileSystemSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IComponentFactory _compFactory = default!;
 
+    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<MapComponent> _mapQuery = default!;
+
+    public const string AppExtension = "nte";
+    public const string OsExtension = "ntos";
+    public const string BootConfigPath = "/sys/boot.cfg";
     private const string DefaultLogHeader = "=== NTOS 1.4™ SYSTEM AUDIT LOG ===\n----------------------------------------";
     private const int MaxLogEntries = 148;
+    private const int MaxChangePropagationHops = 8;
+
+    public static bool IsAppExecutable(VirtualFile file)
+        => file is ProgramVirtualFile && file.Extension.Equals(AppExtension, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsOsExecutable(VirtualFile file)
+        => file is ProgramVirtualFile && file.Extension.Equals(OsExtension, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsBootableExecutable(VirtualFile file)
+        => IsOsExecutable(file) || IsAppExecutable(file);
 
     [SubscribeLocalEvent]
     private void OnStartup(Entity<FileSystemComponent> ent, ref ComponentStartup args)
@@ -77,6 +95,7 @@ public partial class SharedFileSystemSystem : EntitySystem
         {
             pvf.RamUsageMb = Math.Max(1, progComp.RamUsageMb);
             pvf.CpuUsagePercent = Math.Max(0.5f, progComp.CpuUsagePercent);
+            pvf.Extension = progComp.IsOperatingSystem ? OsExtension : AppExtension;
         }
 
         file.Size = file.CalculateRealSize(_proto, _compFactory);
@@ -132,8 +151,7 @@ public partial class SharedFileSystemSystem : EntitySystem
 
         RecalculateStorageUsage(comp);
         UpdateNetworkedHeaders(uid, comp);
-        var ev = new FileSystemChangedEvent(normPath, uid);
-        RaiseLocalEvent(uid, ref ev, broadcast: true);
+        RaiseFileSystemChanged(uid, normPath);
     }
 
     public void RecalculateStorageUsage(FileSystemComponent comp)
@@ -220,11 +238,9 @@ public partial class SharedFileSystemSystem : EntitySystem
         return false;
     }
 
-    public const string BootConfigPath = "/sys/boot.cfg";
-
     /// <summary>
     /// Returns the configured boot executable from /sys/boot.cfg if present and valid,
-    /// otherwise the very first valid Nanotransen executable (.nte) file on the drive in filesystem order.
+    /// otherwise prefers the first OS kernel (.ntos) or standalone app (.nte) on the drive.
     /// </summary>
     public bool TryGetFirstExecutable(
         EntityUid driveUid,
@@ -245,7 +261,7 @@ public partial class SharedFileSystemSystem : EntitySystem
             var configuredPath = NormalizePath(cfgFile.TextContent.Trim().Split('\n')[0].Trim());
             if (fs.Files.TryGetValue(configuredPath, out var cfgTarget) &&
                 cfgTarget is ProgramVirtualFile cfgProg &&
-                cfgProg.Extension.Equals("nte", StringComparison.OrdinalIgnoreCase))
+                IsBootableExecutable(cfgProg))
             {
                 fullPath = configuredPath;
                 execFile = cfgProg;
@@ -253,15 +269,33 @@ public partial class SharedFileSystemSystem : EntitySystem
             }
         }
 
+        string? firstAppPath = null;
+        ProgramVirtualFile? firstAppFile = null;
+
         foreach (var (path, file) in fs.Files)
         {
-            if (file is ProgramVirtualFile progFile &&
-                progFile.Extension.Equals("nte", StringComparison.OrdinalIgnoreCase))
+            if (file is not ProgramVirtualFile progFile)
+                continue;
+
+            if (IsOsExecutable(progFile))
             {
                 fullPath = path;
                 execFile = progFile;
                 return true;
             }
+
+            if (firstAppFile == null && IsAppExecutable(progFile))
+            {
+                firstAppPath = path;
+                firstAppFile = progFile;
+            }
+        }
+
+        if (firstAppPath != null && firstAppFile != null)
+        {
+            fullPath = firstAppPath;
+            execFile = firstAppFile;
+            return true;
         }
 
         return false;
@@ -368,9 +402,10 @@ public partial class SharedFileSystemSystem : EntitySystem
                 return false;
         }
 
-        // Prevent non-program writes into /bin/*.nte.
+        // Prevent non-program writes into .nte or .ntos executables.
         if (file is not ProgramVirtualFile &&
-            file.Extension.Equals("nte", StringComparison.OrdinalIgnoreCase))
+            (file.Extension.Equals(AppExtension, StringComparison.OrdinalIgnoreCase) ||
+             file.Extension.Equals(OsExtension, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
@@ -383,8 +418,7 @@ public partial class SharedFileSystemSystem : EntitySystem
         comp.Files[fullPath] = file;
         RecalculateStorageUsage(comp);
         UpdateNetworkedHeaders(uid, comp);
-        var ev = new FileSystemChangedEvent(fullPath, uid);
-        RaiseLocalEvent(uid, ref ev, broadcast: true);
+        RaiseFileSystemChanged(uid, fullPath);
         return true;
     }
 
@@ -401,12 +435,31 @@ public partial class SharedFileSystemSystem : EntitySystem
         {
             RecalculateStorageUsage(comp);
             UpdateNetworkedHeaders(uid, comp);
-            var ev = new FileSystemChangedEvent(normPath);
-            RaiseLocalEvent(uid, ref ev, broadcast: true);
+            RaiseFileSystemChanged(uid, normPath);
             return true;
         }
 
         return false;
+    }
+
+    private void RaiseFileSystemChanged(EntityUid driveUid, string normPath)
+    {
+        var ev = new FileSystemChangedEvent(normPath, driveUid);
+        RaiseLocalEvent(driveUid, ref ev, broadcast: false);
+
+        var cur = driveUid;
+        for (var i = 0; i < MaxChangePropagationHops; i++)
+        {
+            if (!Exists(cur) || !_container.IsEntityInContainer(cur) || !_xformQuery.TryComp(cur, out var xform))
+                break;
+
+            var parent = xform.ParentUid;
+            if (!parent.IsValid() || !Exists(parent) || _gridQuery.HasComp(parent) || _mapQuery.HasComp(parent))
+                break;
+
+            RaiseLocalEvent(parent, ref ev, broadcast: false);
+            cur = parent;
+        }
     }
 
     protected void UpdateNetworkedHeaders(EntityUid uid, FileSystemComponent comp)
@@ -467,14 +520,32 @@ public partial class SharedFileSystemSystem : EntitySystem
         if (comp.LogEntries == null || comp.LogHeader == null)
         {
             var text = logFile.TextContent;
-            var firstNl = text.IndexOf('\n');
-            var secondNl = firstNl >= 0 ? text.IndexOf('\n', firstNl + 1) : -1;
             var queue = new Queue<string>(MaxLogEntries);
+            var body = string.Empty;
 
-            if (secondNl >= 0)
+            if (text.StartsWith(DefaultLogHeader, StringComparison.Ordinal))
             {
-                comp.LogHeader = text.Substring(0, secondNl);
-                var body = text.Substring(secondNl + 1);
+                comp.LogHeader = DefaultLogHeader;
+                body = text.Length > DefaultLogHeader.Length ? text.Substring(DefaultLogHeader.Length) : string.Empty;
+            }
+            else
+            {
+                var firstNl = text.IndexOf('\n');
+                var secondNl = firstNl >= 0 ? text.IndexOf('\n', firstNl + 1) : -1;
+                if (secondNl >= 0)
+                {
+                    comp.LogHeader = text.Substring(0, secondNl);
+                    body = text.Substring(secondNl + 1);
+                }
+                else
+                {
+                    comp.LogHeader = DefaultLogHeader;
+                    body = text;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(body))
+            {
                 var existingLines = body.Split('\n', StringSplitOptions.RemoveEmptyEntries);
                 foreach (var line in existingLines)
                 {
@@ -482,10 +553,6 @@ public partial class SharedFileSystemSystem : EntitySystem
                         queue.Dequeue();
                     queue.Enqueue(line);
                 }
-            }
-            else
-            {
-                comp.LogHeader = DefaultLogHeader;
             }
 
             comp.LogEntries = queue;

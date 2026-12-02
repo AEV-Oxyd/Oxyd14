@@ -69,6 +69,7 @@ public abstract partial class VirtualFile
     [DataField] public bool IsEncrypted = false;
     [DataField] public string? EncryptionKeyHash = null;
     [DataField] public TimeSpan LastModified = TimeSpan.Zero;
+    [DataField] public bool? IsPublic = null;
 
     public string FullPath => (Directory.EndsWith('/') ? Directory : Directory + "/") + Name + "." + Extension;
 
@@ -77,6 +78,10 @@ public abstract partial class VirtualFile
     public virtual int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null) => Math.Max(16, Size);
 
     public abstract VirtualFile Clone();
+
+    public abstract string ToCatString(EntityUid? computerUid = null, int maxEntries = 0);
+
+    public virtual string ToNetworkPayloadString() => string.Empty;
 
     protected void CopyBaseFields(VirtualFile target)
     {
@@ -88,6 +93,7 @@ public abstract partial class VirtualFile
         target.IsEncrypted = IsEncrypted;
         target.EncryptionKeyHash = EncryptionKeyHash;
         target.LastModified = LastModified;
+        target.IsPublic = IsPublic;
     }
 }
 
@@ -112,6 +118,12 @@ public sealed partial class TextVirtualFile : VirtualFile
         CopyBaseFields(copy);
         return copy;
     }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+        => TextContent;
+
+    public override string ToNetworkPayloadString()
+        => TextContent;
 }
 
 [Serializable, NetSerializable]
@@ -143,6 +155,12 @@ public sealed partial class RecipeBlueprintFile : VirtualFile
         CopyBaseFields(copy);
         return copy;
     }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+        => $"Recipes: {string.Join(", ", GetAllRecipes())} (Uses={RemainingUses?.ToString() ?? "inf"}, Enc={IsEncrypted})";
+
+    public override string ToNetworkPayloadString()
+        => string.Join(",", GetAllRecipes().Select(r => r.Id));
 
     public IEnumerable<ProtoId<LatheRecipePrototype>> GetAllRecipes()
     {
@@ -180,20 +198,132 @@ public sealed partial class RecipeBlueprintFile : VirtualFile
 [Serializable, NetSerializable]
 public sealed partial class DatabaseVirtualFile : VirtualFile
 {
-    [DataField] public string TableName = "default";
-    [DataField] public Dictionary<string, string> Data = new();
+    [DataField("tableName")]
+    private string _tableName = "default";
+
+    [DataField("data")]
+    private Dictionary<string, string> _data = new();
+
+    [NonSerialized]
+    private string? _cachedKeyValueString;
+
+    [NonSerialized]
+    private string? _cachedCatString;
+
+    public string TableName
+    {
+        get => _tableName;
+        set
+        {
+            if (_tableName == value)
+                return;
+            _tableName = value;
+            InvalidateCache();
+        }
+    }
+
+    public IReadOnlyDictionary<string, string> Data => _data;
 
     public DatabaseVirtualFile()
     {
         Extension = "db";
     }
 
+    public DatabaseVirtualFile(IDictionary<string, string> initialData) : this()
+    {
+        _data = new Dictionary<string, string>(initialData);
+    }
+
     public override string FileTypeTag => nameof(DatabaseVirtualFile);
+
+    public void SetEntry(string key, string value)
+    {
+        _data[key] = value;
+        InvalidateCache();
+    }
+
+    public bool RemoveEntry(string key)
+    {
+        if (!_data.Remove(key))
+            return false;
+
+        InvalidateCache();
+        return true;
+    }
+
+    public void ClearEntries()
+    {
+        if (_data.Count == 0)
+            return;
+
+        _data.Clear();
+        InvalidateCache();
+    }
+
+    public void ReplaceData(IDictionary<string, string> entries)
+    {
+        _data = new Dictionary<string, string>(entries);
+        InvalidateCache();
+    }
+
+    private void InvalidateCache()
+    {
+        _cachedKeyValueString = null;
+        _cachedCatString = null;
+    }
+
+    public string ToKeyValuePayloadString()
+    {
+        return _cachedKeyValueString ??= BuildKeyValueString();
+    }
+
+    private string BuildKeyValueString()
+    {
+        if (_data.Count == 0)
+            return string.Empty;
+
+        var sb = new StringBuilder();
+        var first = true;
+        foreach (var (k, v) in _data)
+        {
+            if (!first)
+                sb.Append('\n');
+            first = false;
+            sb.Append(k).Append('=').Append(v);
+        }
+
+        return sb.ToString();
+    }
+
+    private string BuildCatString(int maxEntries)
+    {
+        if (_data.Count == 0)
+            return "(empty database)";
+
+        var sb = new StringBuilder();
+        var count = 0;
+        var limit = maxEntries > 0 ? maxEntries : _data.Count;
+        foreach (var (k, v) in _data)
+        {
+            if (count >= limit)
+                break;
+
+            if (count > 0)
+                sb.Append('\n');
+            sb.Append("  ").Append(k).Append(": ").Append(v);
+            count++;
+        }
+
+        if (maxEntries > 0 && _data.Count > maxEntries)
+            sb.Append('\n').Append($"  ... ({_data.Count - maxEntries} more entries)");
+
+        return sb.ToString();
+    }
 
     public override int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
     {
-        var total = 64 + Encoding.UTF8.GetByteCount(TableName ?? string.Empty);
-        foreach (var (k, v) in Data)
+        var total = 64 + Encoding.UTF8.GetByteCount(_tableName ?? string.Empty);
+        foreach (var (k, v) in _data)
         {
             total += Encoding.UTF8.GetByteCount(k ?? string.Empty) + Encoding.UTF8.GetByteCount(v ?? string.Empty) + 8;
         }
@@ -202,14 +332,29 @@ public sealed partial class DatabaseVirtualFile : VirtualFile
 
     public override VirtualFile Clone()
     {
-        var copy = new DatabaseVirtualFile
+        var copy = new DatabaseVirtualFile(_data)
         {
-            TableName = TableName,
-            Data = new Dictionary<string, string>(Data)
+            _tableName = _tableName,
+            _cachedKeyValueString = _cachedKeyValueString,
+            _cachedCatString = _cachedCatString
         };
         CopyBaseFields(copy);
         return copy;
     }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+    {
+        if (_data.Count == 0)
+            return "(empty database)";
+
+        if (maxEntries <= 0 || _data.Count <= maxEntries)
+            return _cachedCatString ??= BuildCatString(0);
+
+        return BuildCatString(maxEntries);
+    }
+
+    public override string ToNetworkPayloadString()
+        => ToKeyValuePayloadString();
 }
 
 [Serializable, NetSerializable]
@@ -255,6 +400,12 @@ public sealed partial class ProgramVirtualFile : VirtualFile
         CopyBaseFields(copy);
         return copy;
     }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+        => $"[APP] {Title} -> Entity={ProgramId} Size={ComputerSizeFormat.FormatStorageQb(Size)} RAM={RamUsageMb}QB";
+
+    public override string ToNetworkPayloadString()
+        => $"program:{ProgramId}:{Title}";
 }
 
 [DataDefinition, Serializable, NetSerializable]
@@ -324,6 +475,27 @@ public sealed partial class TaskListVirtualFile : VirtualFile
         CopyBaseFields(copy);
         return copy;
     }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+    {
+        if (Tasks.Count == 0)
+            return "(no tasks)";
+
+        var sb = new StringBuilder();
+        var limit = maxEntries > 0 ? Math.Min(maxEntries, Tasks.Count) : Tasks.Count;
+        for (var i = 0; i < limit; i++)
+        {
+            var t = Tasks[i];
+            if (i > 0)
+                sb.Append('\n');
+            sb.Append($"  [{(t.IsTaskDone ? "x" : " ")}] #{t.Id} {t.Description} ({t.TaskIsFor})");
+        }
+
+        if (maxEntries > 0 && Tasks.Count > maxEntries)
+            sb.Append('\n').Append($"  ... ({Tasks.Count - maxEntries} more tasks)");
+
+        return sb.ToString();
+    }
 }
 
 /// <summary>
@@ -370,6 +542,19 @@ public sealed partial class AccessCodesVirtualFile : VirtualFile
         CopyBaseFields(copy);
         return copy;
     }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+    {
+        var holder = $"[ACC] Holder: {OwnerName}{(string.IsNullOrWhiteSpace(JobTitle) ? "" : $" ({JobTitle})")}";
+        if (IsEncrypted)
+            return $"{holder}\n      Codes: [ENCRYPTED]";
+
+        var codes = AccessTags.Count > 0 ? string.Join(", ", AccessTags.Select(t => t.Id)) : "(none)";
+        return $"{holder}\n      Codes ({AccessTags.Count}): {codes}";
+    }
+
+    public override string ToNetworkPayloadString()
+        => IsEncrypted ? string.Empty : $"access:{OwnerName}:{string.Join(",", AccessTags.Select(t => t.Id))}";
 }
 
 /// <summary>
@@ -416,4 +601,7 @@ public sealed partial class PasswordKeyVirtualFile : VirtualFile
         CopyBaseFields(copy);
         return copy;
     }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+        => $"[KEY] {KeyLabel} [{KeyId}] -> Target={(string.IsNullOrEmpty(TargetGuid) ? "ANY" : TargetGuid)}";
 }

@@ -162,7 +162,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(SEntMan.HasComponent<OsProgramComponent>(bootUid), Is.True);
             var progComp = SEntMan.GetComponent<ProgramComponent>(bootUid);
             Assert.That(progComp.IsBootProgram, Is.True);
-            Assert.That(progComp.ExecutablePath, Is.EqualTo("/bin/os.nte"));
+            Assert.That(progComp.ExecutablePath, Is.EqualTo("/bin/os.ntos"));
         });
 
         // Open computer UI as player via Activate() on host
@@ -221,8 +221,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             // and placing /bin/terminal.nte first!
             foreach (var p in fs!.Files.Keys.ToList())
             {
-                if (p.EndsWith(".nte", StringComparison.OrdinalIgnoreCase))
+                if (p.EndsWith(".nte", StringComparison.OrdinalIgnoreCase) ||
+                    p.EndsWith(".ntos", StringComparison.OrdinalIgnoreCase))
+                {
                     fsSys.TryDeleteFile(driveUid.Value, p, fs);
+                }
             }
 
             Assert.That(fsSys.TryWriteFile(driveUid.Value, new ProgramVirtualFile
@@ -509,7 +512,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             routerSys.UnblacklistGuid((routerHost, routerComp), sourceGuid);
         });
 
-        // Write a local file, upload it to DataServer via DownloaderProgram -> verify persisted on Server HDD!
+        // Write a local file, attempt upload while AllowRemoteAuth == false (denied + OS toast popup),
+        // then enable AllowRemoteAuth + authenticate client to DataServer and verify persisted on Server HDD!
         await Server.WaitAssertion(() =>
         {
             Assert.That(fsSys.TryFindFileSystem(wsSourceComp, out var dUid, out var fs), Is.True);
@@ -521,6 +525,33 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 TextContent = "NET_UPLOAD_DATA",
                 Size = 128
             }, fs);
+        });
+
+        await SendBui(ProgramUiKey.Key, new DownloaderActionMessage(DownloaderAction.UploadFile, "/notes/field_report.txt"), FromServer(sourceDownloader));
+        await RunTicks(6);
+
+        await Server.WaitAssertion(() =>
+        {
+            var dlComp = SEntMan.GetComponent<DownloaderProgramComponent>(sourceDownloader);
+            Assert.That(dlComp.StatusMessage, Does.Contain("Upload denied"),
+                "DataServer with AllowRemoteAuth == false must deny remote uploads.");
+            Assert.That(fsSys.TryFindFileSystem(serverComp, out var srvDrive, out var srvFs), Is.True);
+            Assert.That(fsSys.TryGetFile<TextVirtualFile>(srvDrive!.Value, "/notes/field_report.txt", out _, srvFs), Is.False);
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(win.ToastOverlay.ActiveToastCount, Is.GreaterThanOrEqualTo(1),
+                "OS ToastOverlay must display an overlapping popup for transient app feedback.");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var dsComp = SEntMan.GetComponent<Content.Shared._Oxyd.Computers.Servers.DataServerComponent>(serverHost);
+            dsComp.AllowRemoteAuth = true;
+            var srvGuid = routerSys.EnsureDeviceGuid(serverComp);
+            SEntMan.GetComponent<OxydComputerComponent>(wsSourceComp).AuthenticatedRemoteServerGuids.Add(srvGuid);
         });
 
         await SendBui(ProgramUiKey.Key, new DownloaderActionMessage(DownloaderAction.UploadFile, "/notes/field_report.txt"), FromServer(sourceDownloader));
@@ -889,7 +920,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         // Verify ONLY 1 NotekeeperUiControl is mounted (no duplicate instance!) and type/click real controls
         NotekeeperUiControl? noteCtrl = null;
         Content.Client.UserInterface.Controls.ContentLineEdit? newNameInput = null;
-        Robust.Client.UserInterface.Controls.TextEdit? editorBox = null;
+        ContentTextEdit? editorBox = null;
         Content.Client.UserInterface.Controls.ContentButton? createBtn = null;
         Content.Client.UserInterface.Controls.ContentButton? saveBtn = null;
         await Client.WaitAssertion(() =>
@@ -904,7 +935,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(inputs.Count, Is.EqualTo(1));
             newNameInput = inputs[0];
 
-            editorBox = GetControlFromChildren<Robust.Client.UserInterface.Controls.TextEdit>(
+            editorBox = GetControlFromChildren<ContentTextEdit>(
                 t => t.Name == "NotekeeperEditor", noteCtrl);
             Assert.That(editorBox, Is.Not.Null, "Notekeeper must expose a multiline TextEdit notepad editor.");
 
@@ -3176,10 +3207,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             wsBootUid = SEntMan.GetComponent<OxydComputerComponent>(wsCompUid).BootProgram!.Value;
             Assert.That(SEntMan.HasComponent<PdaOsProgramComponent>(pdaBootUid), Is.True, "PDA must boot PdaOsProgramComponent.");
-            Assert.That(SEntMan.GetComponent<ProgramComponent>(pdaBootUid).ExecutablePath, Is.EqualTo("/bin/pda_os.nte"));
+            Assert.That(SEntMan.GetComponent<ProgramComponent>(pdaBootUid).ExecutablePath, Is.EqualTo("/bin/pda_os.ntos"));
 
             Assert.That(SEntMan.HasComponent<OsProgramComponent>(wsBootUid), Is.True, "Workstation must still boot OsProgramComponent.");
-            Assert.That(SEntMan.GetComponent<ProgramComponent>(wsBootUid).ExecutablePath, Is.EqualTo("/bin/os.nte"));
+            Assert.That(SEntMan.GetComponent<ProgramComponent>(wsBootUid).ExecutablePath, Is.EqualTo("/bin/os.ntos"));
         });
 
         // Open PDA UI and verify reworked PdaOsUiControl:
@@ -3716,18 +3747,17 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(fsSys.TryFindFileSystem(routerCompUid, out _, out _), Is.True, "Router computer must have its own HDD.");
             Assert.That(fsSys.TryFindFileSystem(serverCompUid, out var srvDrive, out var srvFs), Is.True, "DataServer computer must have its own HDD.");
 
-            Assert.That(fsSys.TryWriteFile(srvDrive!.Value, new DatabaseVirtualFile
+            Assert.That(fsSys.TryWriteFile(srvDrive!.Value, new DatabaseVirtualFile(new Dictionary<string, string>
+            {
+                ["__station"] = "NSS Oxyd",
+                ["row_0"] = "Alice\tCaptain\tCaptain\tJobIconCaptain",
+                ["row_1"] = "Bob\tStation Engineer\tStationEngineer\tJobIconStationEngineer"
+            })
             {
                 Name = "crew_manifest",
                 Extension = "db",
                 Directory = "/records/",
                 TableName = "crew_manifest",
-                Data = new Dictionary<string, string>
-                {
-                    ["__station"] = "NSS Oxyd",
-                    ["row_0"] = "Alice\tCaptain\tCaptain\tJobIconCaptain",
-                    ["row_1"] = "Bob\tStation Engineer\tStationEngineer\tJobIconStationEngineer"
-                },
                 Size = 256
             }, srvFs), Is.True);
         });
@@ -3910,17 +3940,16 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             compSys.RecalculateHardwareStats(serverCompUid);
 
             Assert.That(fsSys.TryFindFileSystem(routerCompUid, out var rDrive, out var rFs), Is.True);
-            Assert.That(fsSys.TryWriteFile(rDrive!.Value, new DatabaseVirtualFile
+            Assert.That(fsSys.TryWriteFile(rDrive!.Value, new DatabaseVirtualFile(new Dictionary<string, string>
+            {
+                ["__station"] = "Router Local Copy",
+                ["row_0"] = "Charlie\tRouter Admin\tAssistant\tJobIconAssistant"
+            })
             {
                 Name = "crew_manifest",
                 Extension = "db",
                 Directory = "/records/",
                 TableName = "crew_manifest",
-                Data = new Dictionary<string, string>
-                {
-                    ["__station"] = "Router Local Copy",
-                    ["row_0"] = "Charlie\tRouter Admin\tAssistant\tJobIconAssistant"
-                },
                 Size = 256
             }, rFs), Is.True);
 
@@ -4060,7 +4089,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(secBp.Size, Is.GreaterThan(doorBp.Size));
 
             var freeBytes = latheFs!.MaxStorageBytes - latheFs.UsedStorageBytes;
-            Assert.That(latheFs.MaxStorageBytes, Is.EqualTo(241664), "Autolathe drive must have compact 236 KB capacity.");
+            Assert.That(latheFs.MaxStorageBytes, Is.EqualTo(477184), "Autolathe drive must have compact 466 QB capacity.");
             Assert.That(freeBytes, Is.GreaterThanOrEqualTo(doorBp.Size), "Autolathe must still have enough free space to save a few small blueprints.");
             Assert.That(freeBytes, Is.LessThan(bigBp.Size), "Autolathe limited memory must not have enough free space for a large 10-recipe pack.");
 
@@ -5384,7 +5413,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(8);
 
-        // 1) Verify StationNetworkRouter boots NetworkCoreOsProgramComponent (/bin/netcore_os.nte) + auto-launches /bin/router.nte,
+        // 1) Verify StationNetworkRouter boots NetworkCoreOsProgramComponent (/bin/netcore_os.ntos) + auto-launches /bin/router.nte,
         //    and BaseDataServer HDD ships with all record & camera .nte apps.
         await Server.WaitAssertion(() =>
         {
@@ -5393,7 +5422,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(rComp.BootProgram, Is.Not.Null);
             routerBootUid = rComp.BootProgram!.Value;
             Assert.That(SEntMan.HasComponent<NetworkCoreOsProgramComponent>(routerBootUid), Is.True,
-                "StationNetworkRouter must boot the specialized NetworkCoreOsProgramComponent (/bin/netcore_os.nte).");
+                "StationNetworkRouter must boot the specialized NetworkCoreOsProgramComponent (/bin/netcore_os.ntos).");
             Assert.That(rComp.RunningPrograms.Any(p => SEntMan.HasComponent<RouterProgramComponent>(p)), Is.True,
                 "Network Core OS must auto-launch Router Admin (/bin/router.nte) as a child program.");
 
@@ -5404,6 +5433,12 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(sFs.Files.ContainsKey("/bin/criminal_records.nte"), Is.True);
             Assert.That(sFs.Files.ContainsKey("/bin/wanted_list.nte"), Is.True);
             Assert.That(sFs.Files.ContainsKey("/bin/cameras.nte"), Is.True);
+
+            // Verify prefilled numbered record slots (1..N => [WAITING]) on BaseDataServer!
+            Assert.That(fsSys.TryGetFile<DatabaseVirtualFile>(serverDriveUid, StationRecordsProgramComponent.CacheFilePath, out var initStDb, sFs), Is.True);
+            Assert.That(initStDb!.Data.ContainsKey("1"), Is.True);
+            Assert.That(initStDb.Data["1"], Is.EqualTo(RecordsDbCodec.WaitingSlotValue));
+            Assert.That(initStDb.Data.ContainsKey("16"), Is.True);
 
             // Verify migrated physical consoles run native NTOS record programs without legacy console components.
             var stComp = SEntMan.GetComponent<OxydComputerComponent>(stationRecCompUid);
@@ -5421,17 +5456,16 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(lockSys.IsLocked(crimRecHost), Is.True, "ComputerCriminalRecords must start locked.");
 
             // Seed a pre-existing custom row in /records/crew_manifest.db on BaseDataServer HDD to verify incremental append preserves it!
-            Assert.That(fsSys.TryWriteFile(serverDriveUid, new DatabaseVirtualFile
+            Assert.That(fsSys.TryWriteFile(serverDriveUid, new DatabaseVirtualFile(new Dictionary<string, string>
+            {
+                ["__station"] = "NSS Oxyd Core",
+                ["row_0"] = "Legacy Chief\tChief Engineer\tChiefEngineer\tJobIconChiefEngineer"
+            })
             {
                 Name = "crew_manifest",
                 Extension = "db",
                 Directory = "/records/",
                 TableName = "crew_manifest",
-                Data = new Dictionary<string, string>
-                {
-                    ["__station"] = "NSS Oxyd Core",
-                    ["row_0"] = "Legacy Chief\tChief Engineer\tChiefEngineer\tJobIconChiefEngineer"
-                },
                 Size = 192
             }, sFs), Is.True);
         });
@@ -5582,7 +5616,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             fsSys.TryGetFile<DatabaseVirtualFile>(serverDriveUid, CriminalRecordsProgramComponent.CacheFilePath, out var crDb);
-            novaCrimKey = crDb!.Data.First(kv => kv.Key.StartsWith("crim_") && kv.Value.StartsWith("Nova Vance\t")).Key;
+            novaCrimKey = crDb!.Data.First(kv => !RecordsDbCodec.IsWaitingSlotValue(kv.Value) && kv.Value.StartsWith("Nova Vance\t")).Key;
             SEntMan.System<SharedTransformSystem>().SetCoordinates(SPlayer, SEntMan.GetComponent<TransformComponent>(crimRecHost).Coordinates); compSys.OpenComputerForActor(crimRecCompUid, SPlayer);
         });
         await RunTicks(8);
@@ -5642,6 +5676,12 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 "Setting Wanted in CriminalRecordsProgram must sync to live CriminalRecord (Security HUD).");
             Assert.That(liveCrim.Reason, Is.EqualTo("Stolen captain spare"));
             Assert.That(liveCrim.History.Any(h => h.Crime.Contains("Broke into bridge")), Is.True);
+
+            // Simulate leaving/record removal -> numbered slot returns to [WAITING]!
+            Assert.That(stRecSys.RemoveRecord(novaLiveKey), Is.True);
+            Assert.That(fsSys.TryGetFile<DatabaseVirtualFile>(serverDriveUid, CriminalRecordsProgramComponent.CacheFilePath, out var freedCrDb), Is.True);
+            Assert.That(freedCrDb!.Data[novaCrimKey], Is.EqualTo(RecordsDbCodec.WaitingSlotValue),
+                "Removing a crew member must free their numbered record slot back to [WAITING].");
         });
 
         await Client.WaitPost(() =>
@@ -5879,9 +5919,13 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 "Camera viewport must render at full 480x480 native resolution.");
         });
 
-        // 3) Shortfall 2: Bounded timestamped witness logs (damage, melee attacks, throwing) + FIFO memory cap + remote download + local disk extraction!
+        // 3) Bounded timestamped witness logs via physics sensor (no damage injury log; melee/throwing logged; disguised voice/identity respected) + FIFO memory cap + remote download!
         await Server.WaitAssertion(() =>
         {
+            Assert.That(SEntMan.TryGetComponent<ActiveSeenByComponent>(subjectUid, out var seenBy), Is.True,
+                "Mob inside camera vision sensor must track ActiveSeenByComponent.");
+            Assert.That(seenBy!.Cameras, Contains.Item(secCamUid));
+
             var dmgSys = Server.System<Content.Shared.Damage.Systems.DamageableSystem>();
             var bluntProto = Server.ResolveDependency<IPrototypeManager>().Index<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
             dmgSys.TryChangeDamage(subjectUid, new Content.Shared.Damage.DamageSpecifier(bluntProto, Content.Shared.FixedPoint.FixedPoint2.New(15)), true);
@@ -5901,12 +5945,12 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             throwSys.TryThrow(thrownItem, new Vector2(1f, 0f), 5f, subjectUid);
 
             var logComp = SEntMan.GetComponent<SurveillanceCameraLogComponent>(secCamUid);
-            Assert.That(logComp.Entries.Any(e => e.Category == "COMBAT" && e.Message.Contains("Suspicious Subject")), Is.True,
-                "Camera must record timestamped [COMBAT] witness logs when someone is injured in its line of sight.");
+            Assert.That(logComp.Entries.Any(e => e.Category == "COMBAT" && e.Message.Contains("injured")), Is.False,
+                "DamageChangedEvent injury logs must be removed so cameras only log observed attacks/disarms/throws.");
             Assert.That(logComp.Entries.Any(e => e.Category == "WEAPON" && e.Message.Contains("Suspicious Subject")), Is.True,
-                "Camera must record timestamped [WEAPON] witness logs when a melee attack occurs in its line of sight.");
+                "Camera must record timestamped [WEAPON] witness logs when a melee attack occurs in its sensor LOS.");
             Assert.That(logComp.Entries.Any(e => e.Category == "THROW" && e.Message.Contains("Suspicious Subject") && e.Message.Contains("threw")), Is.True,
-                "Camera must record timestamped [THROW] witness logs when someone throws an item in its line of sight.");
+                "Camera must record timestamped [THROW] witness logs when someone throws an item in its sensor LOS.");
 
             // Verify FIFO bounded memory eviction when exceeding camera memory cap!
             var origMax = logComp.MaxMemoryBytes;
@@ -5978,6 +6022,13 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var progComp = SEntMan.GetComponent<SurveillanceCameraProgramComponent>(camProgUid);
             Assert.That(progComp.LiveAudioFeed.Any(l => l.Message.Contains("Meet me in maint at 04:00")), Is.True,
                 "Upgraded camera must relay live overheard audio to the viewing SurveillanceCameraProgram.");
+
+            var voiceOverride = SEntMan.EnsureComponent<Content.Shared.Speech.Components.VoiceOverrideComponent>(subjectUid);
+            voiceOverride.NameOverride = "Phantom Operative";
+            listenSys.PingListeners(subjectUid, "Masked voice transmission", null);
+            Assert.That(logComp.Entries.Any(e => e.Category == "AUDIO" && e.Message.Contains("Phantom Operative") && e.Message.Contains("Masked voice transmission")), Is.True,
+                "Camera speech logs must respect TransformSpeakerNameEvent / voice disguises.");
+            SEntMan.RemoveComponent<Content.Shared.Speech.Components.VoiceOverrideComponent>(subjectUid);
         });
         await RunTicks(8);
 
@@ -6817,9 +6868,9 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 Directory = "/records/",
                 TableName = "station_records"
             };
-            stDb.Data["__station"] = "NSS Oxyd";
-            stDb.Data["rec_1"] = RecordsDbCodec.EncodeStationRecordRow(
-                "Alice Mercer", "Scientist", "Scientist", "JobIconScientist", 29, "Human", "Female", "FP-101", "DNA-101");
+            stDb.SetEntry("__station", "NSS Oxyd");
+            stDb.SetEntry("rec_1", RecordsDbCodec.EncodeStationRecordRow(
+                "Alice Mercer", "Scientist", "Scientist", "JobIconScientist", 29, "Human", "Female", "FP-101", "DNA-101"));
             fsSys.TryWriteFile(dsDrive!.Value, stDb, dsFs!);
 
             var crDb = new DatabaseVirtualFile
@@ -6829,8 +6880,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 Directory = "/records/",
                 TableName = "criminal_records"
             };
-            crDb.Data["crim_1"] = RecordsDbCodec.EncodeCriminalRecordRow(
-                "Alice Mercer", "Scientist", Content.Shared.Security.SecurityStatus.Suspected, "Contraband possession", "Sec", new List<CrimeHistoryEntryDto>());
+            crDb.SetEntry("crim_1", RecordsDbCodec.EncodeCriminalRecordRow(
+                "Alice Mercer", "Scientist", Content.Shared.Security.SecurityStatus.Suspected, "Contraband possession", "Sec", new List<CrimeHistoryEntryDto>()));
             fsSys.TryWriteFile(dsDrive.Value, crDb, dsFs);
 
             stationRecCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(stationRecHost).ComputerEntity!.Value;
@@ -7815,7 +7866,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 Extension = "txt",
                 Directory = "/data/",
                 TextContent = payloadText,
-                Size = payloadText.Length
+                Size = payloadText.Length,
+                IsPublic = true
             }, srvFs!), Is.True);
 
             Assert.That(compSys.TryLaunchExecutable(ws1Comp, "/bin/downloader.nte", out var d1, out _), Is.True);
@@ -8161,8 +8213,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
 
         // 3) Path traversal rejection, NaN atmos rejection, lathe int.MaxValue overflow clamping, and cross-map ID card eject rejection:
-        Assert.That(SharedFileSystemSystem.NormalizePath("/notes/../../bin/os.nte"), Is.EqualTo("/bin/os.nte"));
-        await SendBui(ProgramUiKey.Key, new NotekeeperActionMessage(NotekeeperUiAction.DeleteFile, "/notes/../../bin/os.nte"), FromServer(noteProg));
+        Assert.That(SharedFileSystemSystem.NormalizePath("/notes/../../bin/os.ntos"), Is.EqualTo("/bin/os.ntos"));
+        await SendBui(ProgramUiKey.Key, new NotekeeperActionMessage(NotekeeperUiAction.DeleteFile, "/notes/../../bin/os.ntos"), FromServer(noteProg));
         await SendBui(ProgramUiKey.Key, new AtmosUpdateVentMessage(
             1,
             true,
@@ -8170,15 +8222,18 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Content.Shared.Atmos.Piping.Unary.Components.VentPressureBound.ExternalBound,
             float.NaN,
             float.PositiveInfinity), FromServer(atmosProg));
+        await RunTicks(4);
+        await Server.WaitPost(() => compSys.OpenComputerForActor(latheComp, SPlayer));
+        await RunTicks(8);
         await SendBui(ProgramUiKey.Key, new LatheControlActionMessage(LatheControlAction.PrintRecipe, "Wirecutter", "/blueprints/wirecutter.lathe", int.MaxValue), FromServer(latheProg));
         await RunTicks(6);
 
         await Server.WaitAssertion(() =>
         {
-            // /bin/os.nte must still exist on wsComp HDD!
+            // /bin/os.ntos must still exist on wsComp HDD!
             Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
-            Assert.That(fsSys.TryGetFile<ProgramVirtualFile>(wsDrive!.Value, "/bin/os.nte", out _, wsFs!), Is.True,
-                "Path traversal DeleteFile via Notekeeper must never delete /bin/os.nte.");
+            Assert.That(fsSys.TryGetFile<ProgramVirtualFile>(wsDrive!.Value, "/bin/os.ntos", out _, wsFs!), Is.True,
+                "Path traversal DeleteFile via Notekeeper must never delete /bin/os.ntos.");
 
             // Cross-map/out-of-range card ejection on farWsHost must be rejected!
             var farSlot = cardSys.GetSlotReaders(farWsComp)[0];
@@ -8240,18 +8295,17 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
             // Seed crew manifest cache on wsComp with JobIcon + JobTitle + Crew Name
             Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
-            var manifestDb = new DatabaseVirtualFile
+            var manifestDb = new DatabaseVirtualFile(new Dictionary<string, string>
+            {
+                ["__station"] = "NSS Oxyd",
+                ["row_0"] = "Elena Vance\tChief Engineer\tChiefEngineer\tJobIconChiefEngineer",
+                ["row_1"] = "Marcus Cole\tSecurity Officer\tSecurityOfficer\tJobIconSecurityOfficer"
+            })
             {
                 Name = "crew_manifest",
                 Extension = "db",
                 Directory = "/records/",
-                TableName = "crew_manifest",
-                Data = new Dictionary<string, string>
-                {
-                    ["__station"] = "NSS Oxyd",
-                    ["row_0"] = "Elena Vance\tChief Engineer\tChiefEngineer\tJobIconChiefEngineer",
-                    ["row_1"] = "Marcus Cole\tSecurity Officer\tSecurityOfficer\tJobIconSecurityOfficer"
-                }
+                TableName = "crew_manifest"
             };
             Assert.That(fsSys.TryWriteFile(wsDrive!.Value, manifestDb, wsFs!), Is.True);
             if (fsSys.TryFindFileSystem(serverComp, out var srvManifestDrive, out var srvManifestFs))
@@ -8382,9 +8436,16 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             var win = GetWindow<ComputerDisplayWindow>();
             var camRow = GetControlFromChildren<Control>(c => c.Name == "CameraViewModeRow", win)!;
-            Assert.That(GetControlFromChildren<Control>(c => c.Name == "CameraAuthStatusLabel", camRow), Is.Not.Null,
-                "Camera auth status must be packed onto the same compact top bar as List/Map mode buttons.");
-            Assert.That(GetControlFromChildren<Control>(c => c.Name == "CameraAuthPanel", win), Is.Null,
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "CameraAuthStatusLabel", win, out _), Is.False,
+                "Camera auth status is shown via OS toast, not a persistent label.");
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "CameraRevokeAuthBtn", win, out _), Is.False,
+                "Camera Lock button was removed.");
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "ActiveCameraTitleLabel", win, out _), Is.False,
+                "Camera name is already shown in each feed tile.");
+            Assert.That(GetControlFromChildren<Control>(c => c.Name == "CameraListModeButton", camRow), Is.Not.Null,
+                "List/Map mode buttons live in the camera feed top bar.");
+            Assert.That(GetControlFromChildren<Control>(c => c.Name == "CameraViewModeToggleButton", camRow), Is.Not.Null);
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "CameraAuthPanel", win, out _), Is.False,
                 "Camera UI must no longer waste a separate vertical auth panel above the left column.");
         });
 
@@ -8394,6 +8455,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             compSys.CloseProgram(wsComp, camProg);
             Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
             fsSys.TryDeleteFile(wsDrive!.Value, "/bin/cameras.nte", wsFs!);
+            var secCard = SEntMan.SpawnEntity("SecurityIDCard", SEntMan.GetComponent<TransformComponent>(wsHost).Coordinates);
+            compSys.AuthenticateOsSession(wsComp, secCard, SPlayer);
             Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/downloader.nte", out var dUid, out _), Is.True);
             dlProg = dUid!.Value;
             compSys.SwitchActiveProgram(wsComp, dlProg);
@@ -8906,7 +8969,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcProgComp.AuthorizedTargetGuids.Add(apcGuid);
             apcProgComp.Locked = false;
             SEntMan.Dirty(apcProg, apcProgComp);
-            SEntMan.GetComponent<OsProgramComponent>(osProg).CurrentView = 3;
+            SEntMan.GetComponent<OsProgramComponent>(osProg).CurrentView = OsShellView.ActiveApp;
             SEntMan.Dirty(osProg, SEntMan.GetComponent<OsProgramComponent>(osProg));
         });
         await RunTicks(8);
@@ -8944,11 +9007,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcProgComp.AuthorizedTargetGuids.Add(apcGuid);
             apcProgComp.Locked = false;
             SEntMan.Dirty(apcProg, apcProgComp);
-            SEntMan.GetComponent<OsProgramComponent>(osProg).CurrentView = 3;
+            SEntMan.GetComponent<OsProgramComponent>(osProg).CurrentView = OsShellView.ActiveApp;
             SEntMan.Dirty(osProg, SEntMan.GetComponent<OsProgramComponent>(osProg));
         });
         await RunTicks(6);
-        await SendBui(ProgramUiKey.Key, new OsSetViewMessage(0), FromServer(osProg));
+        await SendBui(ProgramUiKey.Key, new OsSetViewMessage(OsShellView.Home), FromServer(osProg));
         await RunTicks(6);
         await Server.WaitAssertion(() =>
         {
@@ -9725,14 +9788,14 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(8);
 
-        // 1) OS-in-OS guard: placing /bin/pda_os.nte on a Desktop OS drive must NOT be launchable as a child app or listed in Apps!
+        // 1) OS-in-OS guard: placing /bin/pda_os.ntos on a Desktop OS drive must NOT be launchable as a child app or listed in Apps!
         await Server.WaitAssertion(() =>
         {
             Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
             Assert.That(fsSys.TryWriteFile(wsDrive!.Value, new ProgramVirtualFile
             {
                 Name = "pda_os",
-                Extension = "nte",
+                Extension = "ntos",
                 Directory = "/bin/",
                 Size = 163840,
                 ProgramId = "OxydPdaOsProgram",
@@ -9740,12 +9803,12 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 RamUsageMb = 24
             }, wsFs!), Is.True);
 
-            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/pda_os.nte", out _, out var osErr), Is.False,
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/pda_os.ntos", out _, out var osErr), Is.False,
                 "Running another OS executable inside a booted OS must be refused.");
             Assert.That(osErr, Does.Contain("operating system"));
 
             var (installed, _) = osSys.BuildProgramLists(wsComp, SEntMan.GetComponent<OxydComputerComponent>(wsComp));
-            Assert.That(installed.Any(p => p.FilePath == "/bin/pda_os.nte"), Is.False,
+            Assert.That(installed.Any(p => p.FilePath == "/bin/pda_os.ntos"), Is.False,
                 "Other OS kernels must not appear as launchable apps in the OS App Launcher.");
         });
 
@@ -9811,11 +9874,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var diskFs = SEntMan.GetComponent<FileSystemComponent>(jailbreakDisk);
-            Assert.That(fsSys.TryGetFile<ProgramVirtualFile>(jailbreakDisk, "/bin/jailbreak_os.nte", out var jbFile, diskFs), Is.True);
+            Assert.That(fsSys.TryGetFile<ProgramVirtualFile>(jailbreakDisk, "/bin/jailbreak_os.ntos", out var jbFile, diskFs), Is.True);
             Assert.That(fsSys.TryFindFileSystem(targetWsComp, out var tgtDrive, out var tgtFs), Is.True);
             Assert.That(fsSys.TryWriteFile(tgtDrive!.Value, jbFile!.Clone(), tgtFs!), Is.True);
 
-            Assert.That(compSys.TrySetBootExecutable(targetWsComp, "/bin/jailbreak_os.nte", out var bootMsg, rebootNow: true), Is.True, bootMsg);
+            Assert.That(compSys.TrySetBootExecutable(targetWsComp, "/bin/jailbreak_os.ntos", out var bootMsg, rebootNow: true), Is.True, bootMsg);
             Assert.That(compSys.IsJailbrokenOs(targetWsComp), Is.True, "Target workstation must boot into Jailbroken OS.");
             Assert.That(compSys.IsRemoteControlAllowed(targetWsComp), Is.False, "Jailbroken OS must disable all remote control.");
         });
@@ -10102,9 +10165,9 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 Directory = "/records/",
                 TableName = "station_records"
             };
-            stDb.Data["__station"] = "NSS Oxyd";
-            stDb.Data["rec_1"] = RecordsDbCodec.EncodeStationRecordRow(
-                "Clara Vance", "Engineer", "StationEngineer", "JobIconStationEngineer", 28, "Human", "Female", "FP-C1", "DNA-C1");
+            stDb.SetEntry("__station", "NSS Oxyd");
+            stDb.SetEntry("rec_1", RecordsDbCodec.EncodeStationRecordRow(
+                "Clara Vance", "Engineer", "StationEngineer", "JobIconStationEngineer", 28, "Human", "Female", "FP-C1", "DNA-C1"));
             fsSys.TryWriteFile(srvDrive!.Value, stDb, srvFs!);
 
             wsHost = SEntMan.SpawnEntity("OxydWorkstationComputer", coords);
@@ -10156,7 +10219,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             var win = GetWindow<ComputerDisplayWindow>();
             var noteUi = GetControlFromChildren<NotekeeperUiControl>(_ => true, win)!;
-            var editor = GetControlFromChildren<Robust.Client.UserInterface.Controls.TextEdit>(e => e.Name == "NotekeeperEditor", noteUi);
+            var editor = GetControlFromChildren<ContentTextEdit>(e => e.Name == "NotekeeperEditor", noteUi);
             Assert.That(editor, Is.Not.Null, "Notekeeper must use multiline TextEdit notepad.");
             var printBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(b => b.Name == "NotekeeperPrintButton", noteUi);
             Assert.That(printBtn, Is.Not.Null, "Notekeeper must always expose a Print button.");
@@ -10613,6 +10676,628 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
 
         await Client.WaitPost(() => { while (TryFindWindow<ComputerDisplayWindow>(out var w)) w.Close(); });
+        await RunTicks(4);
+    }
+
+    [Test]
+    public async Task TestThirteenFollowUpFixes()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var fsSys = Server.System<SharedFileSystemSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var cardSys = Server.System<Content.Server._Oxyd.Computers.Hardware.ComputerCardReaderSystem>();
+        var accessSys = Server.System<Content.Shared.Access.Systems.SharedAccessSystem>();
+        var dataServerSys = Server.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
+        var gridUid = SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid!.Value;
+
+        EntityUid routerHost = default;
+        EntityUid serverHost = default;
+        EntityUid serverComp = default;
+        EntityUid wsHost = default;
+        EntityUid wsComp = default;
+        EntityUid adminCard = default;
+        EntityUid dlProg = default;
+        EntityUid navProg = default;
+        EntityUid termProg = default;
+        EntityUid manifestProg = default;
+        EntityUid camProg = default;
+        EntityUid apcProg = default;
+        EntityUid atmosProg = default;
+        EntityUid noteProg = default;
+        EntityUid snifferProg = default;
+        EntityUid apcUid = default;
+        string serverGuid = string.Empty;
+        string apcGuid = string.Empty;
+
+        await Server.WaitAssertion(() =>
+        {
+            var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(SPlayer, coords);
+
+            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            powerSys.SetNeedsPower(routerHost, false);
+            compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _);
+
+            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            powerSys.SetNeedsPower(serverHost, false);
+            compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp);
+            serverGuid = routerSys.EnsureDeviceGuid(serverComp);
+
+            var srvOxyd = SEntMan.GetComponent<OxydComputerComponent>(serverComp);
+            srvOxyd.SshPassword = "vaultpass";
+
+            wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
+            powerSys.SetNeedsPower(wsHost, false);
+            compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp);
+
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
+            fsSys.TryDeleteFile(wsDrive!.Value, "/keys/sysadmin.acc", wsFs!);
+            fsSys.TryDeleteFile(wsDrive.Value, "/bin/nanotask.nte", wsFs);
+            fsSys.TryDeleteFile(wsDrive.Value, "/bin/packet_sniffer.nte", wsFs);
+            fsSys.TryDeleteFile(wsDrive.Value, "/bin/notekeeper.nte", wsFs);
+            fsSys.TryWriteFile(wsDrive.Value, new ProgramVirtualFile { Name = "notekeeper", Extension = "nte", Directory = "/bin/", ProgramId = "NotekeeperProgram", Title = "Notekeeper" }, wsFs);
+
+            Assert.That(fsSys.TryFindFileSystem(serverComp, out var srvDrive, out var srvFs), Is.True);
+            fsSys.TryWriteFile(srvDrive!.Value, new ProgramVirtualFile { Name = "nanotask", Extension = "nte", Directory = "/bin/", ProgramId = "NanoTaskProgram", Title = "NanoTask" }, srvFs!);
+            fsSys.TryWriteFile(srvDrive.Value, new ProgramVirtualFile { Name = "notekeeper", Extension = "nte", Directory = "/bin/", ProgramId = "NotekeeperProgram", Title = "Notekeeper" }, srvFs);
+            fsSys.TryWriteFile(srvDrive.Value, new ProgramVirtualFile { Name = "packet_sniffer", Extension = "nte", Directory = "/bin/", ProgramId = "OxydPacketSnifferProgram", Title = "Packet Sniffer" }, srvFs);
+
+            adminCard = SEntMan.SpawnEntity("PassengerIDCard", coords);
+            accessSys.TrySetTags(adminCard, new[]
+            {
+                new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Network"),
+                new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Engineering"),
+                new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Atmospherics"),
+                new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Security"),
+                new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Command"),
+                new ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin"),
+            });
+
+            var slotReader = cardSys.GetSlotReaders(wsComp)[0];
+            Assert.That(cardSys.TryInsertCard(slotReader, adminCard, SPlayer), Is.True);
+
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/downloader.nte", out var dUid, out var dErr, SPlayer), Is.True, dErr);
+            dlProg = dUid!.Value;
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+            compSys.SwitchActiveProgram(wsComp, dlProg);
+        });
+        await RunTicks(8);
+
+        // -----------------------------------------------------------------
+        // 1 & 2) Downloader persistent buttons across progress ticks, installed apps grayed at bottom (never "Re-Download"), and immediate lock on ID removal
+        // -----------------------------------------------------------------
+        Content.Client.UserInterface.Controls.ContentButton? snifferBtnBefore = null;
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var dlUi = GetControlFromChildren<DownloaderUiControl>(_ => true, win)!;
+            var rows = new List<Content.Client.UserInterface.Controls.ContentBoxContainer>();
+            CollectDescendants(dlUi, rows);
+
+            var allBtns = new List<Content.Client.UserInterface.Controls.ContentButton>();
+            CollectDescendants(dlUi, allBtns);
+            Assert.That(allBtns.Any(b => string.Equals(b.Text, "Re-Download", StringComparison.OrdinalIgnoreCase)), Is.False,
+                "Downloader must never display 'Re-Download'.");
+
+            var repoBtns = allBtns.Where(b => b.Text is "Download" or "Installed" or "Locked" or "Queued").ToList();
+            var firstInstalledIdx = repoBtns.FindIndex(b => b.Text == "Installed");
+            var lastAvailableIdx = repoBtns.FindLastIndex(b => b.Text == "Download");
+            Assert.That(firstInstalledIdx, Is.GreaterThanOrEqualTo(0), "Installed app must appear in Downloader list.");
+            Assert.That(lastAvailableIdx, Is.GreaterThanOrEqualTo(0));
+            Assert.That(firstInstalledIdx, Is.GreaterThan(lastAvailableIdx),
+                "Installed apps must sort to the bottom of the Downloader repository list.");
+
+            var installedBtn = repoBtns[firstInstalledIdx];
+            Assert.That(installedBtn.Disabled, Is.True);
+
+            var snifferRow = rows.First(r => r.Children.OfType<Content.Client.UserInterface.Controls.ContentLabel>()
+                .Any(l => (l.Text ?? string.Empty).Contains("Packet Sniffer", StringComparison.OrdinalIgnoreCase)));
+            snifferBtnBefore = snifferRow.Children.OfType<Content.Client.UserInterface.Controls.ContentButton>().First();
+            Assert.That(snifferBtnBefore.Text, Is.EqualTo("Download"));
+            Assert.That(snifferBtnBefore.Disabled, Is.False);
+        });
+
+        // Start a download and check button identity survives progress update ticks
+        await SendBui(ProgramUiKey.Key, new DownloaderActionMessage(DownloaderAction.DownloadItem, "/bin/nanotask.nte"), FromServer(dlProg));
+        await RunTicks(3);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var dlUi = GetControlFromChildren<DownloaderUiControl>(_ => true, win)!;
+            var rows = new List<Content.Client.UserInterface.Controls.ContentBoxContainer>();
+            CollectDescendants(dlUi, rows);
+            var snifferRow = rows.First(r => r.Children.OfType<Content.Client.UserInterface.Controls.ContentLabel>()
+                .Any(l => (l.Text ?? string.Empty).Contains("Packet Sniffer", StringComparison.OrdinalIgnoreCase)));
+            var snifferBtnAfter = snifferRow.Children.OfType<Content.Client.UserInterface.Controls.ContentButton>().First();
+            Assert.That(ReferenceEquals(snifferBtnBefore, snifferBtnAfter), Is.True,
+                "Downloader must update rows in-place during progress ticks so clicks do not go missing.");
+        });
+
+        // Eject ID card -> Downloader immediately revokes access to Packet Sniffer ("Locked")
+        await Server.WaitAssertion(() =>
+        {
+            var slotReader = cardSys.GetSlotReaders(wsComp)[0];
+            Assert.That(cardSys.TryEjectCard(slotReader, SPlayer), Is.True);
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var dlUi = GetControlFromChildren<DownloaderUiControl>(_ => true, win)!;
+            var rows = new List<Content.Client.UserInterface.Controls.ContentBoxContainer>();
+            CollectDescendants(dlUi, rows);
+            var snifferRow = rows.First(r => r.Children.OfType<Content.Client.UserInterface.Controls.ContentLabel>()
+                .Any(l => (l.Text ?? string.Empty).Contains("Packet Sniffer", StringComparison.OrdinalIgnoreCase)));
+            var snifferBtn = snifferRow.Children.OfType<Content.Client.UserInterface.Controls.ContentButton>().First();
+            Assert.That(snifferBtn.Text, Is.EqualTo("Locked"),
+                "Removing ID card must immediately revoke downloadable access in Downloader.");
+            Assert.That(snifferBtn.Disabled, Is.True);
+        });
+
+        // -----------------------------------------------------------------
+        // 3) NetNavigator & general text controls: click-and-drag selection + copy-paste, buttons still unaffected
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            compSys.CloseProgram(wsComp, dlProg);
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/net_navigator.nte", out var nUid, out var nErr, SPlayer), Is.True, nErr);
+            navProg = nUid!.Value;
+            compSys.SwitchActiveProgram(wsComp, navProg);
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var navUi = GetControlFromChildren<NetNavigatorUiControl>(_ => true, win)!;
+            var guidLbl = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(
+                l => l.Name == "NetNavigatorGuidLabel", navUi)!;
+            Assert.That(guidLbl.Selectable, Is.True);
+            Assert.That(guidLbl.MouseFilter, Is.EqualTo(Control.MouseFilterMode.Pass));
+            Assert.That(guidLbl.DefaultCursorShape, Is.EqualTo(Control.CursorShape.IBeam));
+            guidLbl.SelectAll();
+            Assert.That(guidLbl.HasSelection, Is.True);
+            Assert.That(guidLbl.GetSelectedText(), Is.EqualTo(guidLbl.Text));
+
+            var searchInput = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLineEdit>(
+                e => e.Name == "NetNavigatorSearchInput", navUi)!;
+            searchInput.Text = "copy-test";
+            searchInput.SelectAll();
+            Assert.That(searchInput.GetSelectedText(), Is.EqualTo("copy-test"));
+
+            var probeBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
+                b => b.Name == "NetNavigatorProbeButton", navUi)!;
+            Assert.That(probeBtn.Label.MouseFilter, Is.EqualTo(Control.MouseFilterMode.Ignore),
+                "Labels inside interactive buttons must stay MouseFilterMode.Ignore.");
+        });
+
+        // -----------------------------------------------------------------
+        // 4) DataServer remote SSH requires BOTH Password AND SystemAdmin access
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            compSys.CloseProgram(wsComp, navProg);
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/terminal.nte", out var tUid, out var tErr, SPlayer), Is.True, tErr);
+            termProg = tUid!.Value;
+            compSys.SwitchActiveProgram(wsComp, termProg);
+        });
+        await RunTicks(6);
+
+        // No SystemAdmin, valid password -> denied
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ssh {serverGuid}"), FromServer(termProg));
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("vaultpass"), FromServer(termProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            var tComp = SEntMan.GetComponent<TerminalProgramComponent>(termProg);
+            Assert.That(tComp.ConnectedRemoteGuid, Is.Null);
+            Assert.That(tComp.History.Any(h => h.Contains("System Administrator", StringComparison.OrdinalIgnoreCase)), Is.True);
+
+            // Grant SystemAdmin via ID card insertion
+            var slotReader = cardSys.GetSlotReaders(wsComp)[0];
+            Assert.That(cardSys.TryInsertCard(slotReader, adminCard, SPlayer), Is.True);
+        });
+
+        // SystemAdmin, wrong password -> denied
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ssh {serverGuid}"), FromServer(termProg));
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("wrongpass"), FromServer(termProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<TerminalProgramComponent>(termProg).ConnectedRemoteGuid, Is.Null);
+        });
+
+        // SystemAdmin + valid password -> succeeds!
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ssh {serverGuid}"), FromServer(termProg));
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("vaultpass"), FromServer(termProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<TerminalProgramComponent>(termProg).ConnectedRemoteGuid, Is.EqualTo(serverGuid));
+        });
+
+        // -----------------------------------------------------------------
+        // 5) Crew Manifest includes live crew on station even when DataServer started prefilled
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            compSys.CloseProgram(wsComp, termProg);
+
+            // Attach a real station entity to gridUid and spawn a living crew member on the station after DataServer initialized empty [WAITING] slots
+            var stationUid = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            SEntMan.System<MetaDataSystem>().SetEntityName(stationUid, "NSS FollowUp");
+            SEntMan.EnsureComponent<Content.Shared.Station.Components.StationDataComponent>(stationUid);
+            SEntMan.EnsureComponent<Content.Shared.StationRecords.Components.StationRecordsComponent>(stationUid);
+            Server.System<Content.Server.Station.Systems.ServerStationSystem>().AddGridToStation(stationUid, gridUid);
+
+            dataServerSys.EnsureInitialRecordSlotsPrefilled(serverHost);
+
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            var stationCrewMob = SEntMan.SpawnEntity("MobHuman", coords);
+            SEntMan.System<MetaDataSystem>().SetEntityName(stationCrewMob, "Marcus Vance");
+            var invSys = SEntMan.System<Content.Shared.Inventory.InventorySystem>();
+            var crewSuit = SEntMan.SpawnEntity("ClothingUniformJumpsuitColorGrey", coords);
+            invSys.TryEquip(stationCrewMob, crewSuit, "jumpsuit", silent: true, force: true);
+            var crewIdCard = SEntMan.SpawnEntity("PassengerIDCard", coords);
+            SEntMan.System<Content.Shared.Access.Systems.SharedIdCardSystem>().TryChangeFullName(crewIdCard, "Marcus Vance");
+            Assert.That(invSys.TryEquip(stationCrewMob, crewIdCard, "id", silent: true, force: true), Is.True);
+
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/crew_manifest.nte", out var mUid, out var mErr, SPlayer), Is.True, mErr);
+            manifestProg = mUid!.Value;
+        });
+        await RunSeconds(1.0f);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var manUi = GetControlFromChildren<CrewManifestUiControl>(_ => true, win)!;
+            var names = new List<Content.Client.UserInterface.Controls.ContentLabel>();
+            CollectDescendants(manUi, names);
+            Assert.That(names.Any(l => l.Name == "CrewManifestNameLabel" && (l.Text ?? string.Empty).Contains("Marcus Vance")), Is.True,
+                "Crew Manifest must include live crew present on the station.");
+        });
+
+        // -----------------------------------------------------------------
+        // 6, 7, 8) Camera/APC/Atmos remove persistent auth status/Lock labels & show OS toast popup on open when unauthorized; Camera mode bar moved
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            compSys.CloseProgram(wsComp, manifestProg);
+            var slotReader = cardSys.GetSlotReaders(wsComp)[0];
+            cardSys.TryEjectCard(slotReader, SPlayer);
+
+            // Install cameras, apc_control, atmos_control, packet_sniffer on wsDrive
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
+            fsSys.TryWriteFile(wsDrive!.Value, new ProgramVirtualFile { Name = "cameras", Extension = "nte", Directory = "/bin/", ProgramId = "SurveillanceCameraProgram", Title = "Surveillance Cameras" }, wsFs!);
+            fsSys.TryWriteFile(wsDrive.Value, new ProgramVirtualFile { Name = "apc_control", Extension = "nte", Directory = "/bin/", ProgramId = "OxydApcControlProgram", Title = "APC Control" }, wsFs);
+            fsSys.TryWriteFile(wsDrive.Value, new ProgramVirtualFile { Name = "atmos_control", Extension = "nte", Directory = "/bin/", ProgramId = "OxydAtmosControlProgram", Title = "Atmos Control" }, wsFs);
+            fsSys.TryWriteFile(wsDrive.Value, new ProgramVirtualFile { Name = "packet_sniffer", Extension = "nte", Directory = "/bin/", ProgramId = "OxydPacketSnifferProgram", Title = "Packet Sniffer" }, wsFs);
+
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/cameras.nte", out var cUid, out var cErr, SPlayer), Is.True, cErr);
+            camProg = cUid!.Value;
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var camRow = GetControlFromChildren<Control>(c => c.Name == "CameraViewModeRow", win)!;
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "CameraAuthStatusLabel", win, out _), Is.False);
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "CameraRevokeAuthBtn", win, out _), Is.False);
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "ActiveCameraTitleLabel", win, out _), Is.False);
+            Assert.That(GetControlFromChildren<Control>(c => c.Name == "CameraListModeButton", camRow), Is.Not.Null);
+            Assert.That(GetControlFromChildren<Control>(c => c.Name == "CameraViewModeToggleButton", camRow), Is.Not.Null);
+            Assert.That(win.ToastOverlay.ActiveToastCount, Is.GreaterThanOrEqualTo(1),
+                "Opening Surveillance Camera unauthorized must emit an OS toast popup.");
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            compSys.CloseProgram(wsComp, camProg);
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/apc_control.nte", out var aUid, out var aErr, SPlayer), Is.True, aErr);
+            apcProg = aUid!.Value;
+        });
+        await RunTicks(6);
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "ApcRemoteAuthRow", win, out _), Is.False);
+            Assert.That(win.ToastOverlay.ActiveToastCount, Is.GreaterThanOrEqualTo(1));
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            compSys.CloseProgram(wsComp, apcProg);
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/atmos_control.nte", out var atUid, out var atErr, SPlayer), Is.True, atErr);
+            atmosProg = atUid!.Value;
+        });
+        await RunTicks(6);
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(TryGetControlFromChildren<Control>(c => c.Name == "AtmosRemoteAuthRow", win, out _), Is.False);
+            Assert.That(win.ToastOverlay.ActiveToastCount, Is.GreaterThanOrEqualTo(1));
+        });
+
+        // -----------------------------------------------------------------
+        // 9 & 10) Crew Monitor Map Mode single sync text & 48x16 vital icon aspect ratio
+        // -----------------------------------------------------------------
+        await Client.WaitPost(() => { while (TryFindWindow<ComputerDisplayWindow>(out var w)) w.Close(); });
+        await RunTicks(4);
+
+        EntityUid crewHost = default;
+        EntityUid crewComp = default;
+        await Server.WaitPost(() =>
+        {
+            compSys.CloseProgram(wsComp, camProg);
+            compSys.CloseProgram(wsComp, apcProg);
+            compSys.CloseProgram(wsComp, atmosProg);
+
+            var cCoords = SEntMan.GetCoordinates(TargetCoords);
+            crewHost = SEntMan.SpawnEntity("ComputerCrewMonitoring", cCoords);
+            powerSys.SetNeedsPower(crewHost, false);
+            compSys.EnsureComputerBoundToHost((crewHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(crewHost)), out crewComp);
+
+            var crewMob = SEntMan.SpawnEntity("MobHuman", cCoords);
+            var sensorItem = SEntMan.SpawnEntity("ClothingUniformJumpsuitColorGrey", cCoords);
+            SEntMan.EnsureComponent<Content.Shared.Medical.SuitSensors.SuitSensorComponent>(sensorItem);
+            SEntMan.System<Content.Shared.Inventory.InventorySystem>().TryEquip(crewMob, sensorItem, "jumpsuit", silent: true, force: true);
+            SEntMan.System<Content.Server.Medical.SuitSensors.SuitSensorSystem>()
+                .SetSensor(sensorItem, Content.Shared.Medical.SuitSensors.SuitSensorMode.SensorCords);
+
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(SPlayer, cCoords);
+            compSys.OpenComputerForActor(crewComp, SPlayer);
+        });
+        await RunTicks(10);
+
+        Content.Client.UserInterface.Controls.ContentButton? crewMapBtn = null;
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var crewUi = GetControlFromChildren<CrewMonitorUiControl>(_ => true, win)!;
+            var textures = new List<Content.Client.UserInterface.Controls.ContentTextureRect>();
+            CollectDescendants(crewUi, textures);
+            Assert.That(textures.Any(t => t.DisplaySize == new Vector2(48f, 16f)), Is.True,
+                "Crew Monitor alive/health RSI icon must be sized 48x16 (3:1 ratio, not squished).");
+
+            crewMapBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
+                b => b.Name == "CrewViewModeToggleButton", crewUi)!;
+        });
+        await ClickViaHitTest(crewMapBtn!);
+        await RunTicks(4);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var crewUi = GetControlFromChildren<CrewMonitorUiControl>(_ => true, win)!;
+            var selLabel = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(
+                l => l.Name == "CrewMonitorSelectedLabel", crewUi)!;
+            Assert.That(selLabel.Visible, Is.False, "Map Mode must hide CrewMonitorSelectedLabel to prevent duplicate sync text.");
+
+            var visibleLabels = new List<Content.Client.UserInterface.Controls.ContentLabel>();
+            CollectDescendants(crewUi, visibleLabels);
+            var syncCount = visibleLabels.Count(l => l.VisibleInTree && (l.Text ?? string.Empty).Contains("Auto-syncing", StringComparison.OrdinalIgnoreCase));
+            Assert.That(syncCount, Is.EqualTo(1), "Crew Monitor Map Mode must display 'Auto-syncing' only once.");
+            win.Close();
+        });
+        await RunTicks(4);
+
+        // -----------------------------------------------------------------
+        // 11) Notekeeper /sys/system.log edit authorization (Error toast vs SystemAdmin edit preserved across LogSystemActivity)
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(SPlayer, SEntMan.GetComponent<TransformComponent>(wsHost).Coordinates);
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/notekeeper.nte", out var npUid, out var npErr, SPlayer), Is.True, npErr);
+            noteProg = npUid!.Value;
+            compSys.SwitchActiveProgram(wsComp, noteProg);
+        });
+        await RunTicks(6);
+
+        await SendBui(ProgramUiKey.Key, new NotekeeperActionMessage(NotekeeperUiAction.OpenFile, "/sys/system.log"), FromServer(noteProg));
+        await SendBui(ProgramUiKey.Key, new NotekeeperActionMessage(NotekeeperUiAction.SaveFile, "/sys/system.log", "TAMPER_SHOULD_FAIL"), FromServer(noteProg));
+        await RunTicks(6);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
+            fsSys.TryGetFile<TextVirtualFile>(wsDrive!.Value, "/sys/system.log", out var logFile, wsFs);
+            Assert.That(logFile?.TextContent ?? string.Empty, Does.Not.Contain("TAMPER_SHOULD_FAIL"),
+                "Notekeeper must deny editing /sys/system.log without SystemAdmin or Jailbroken OS.");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(win.ToastOverlay.ActiveToastCount, Is.GreaterThanOrEqualTo(1),
+                "Denied file modification in Notekeeper must emit an OS error toast.");
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var slotReader = cardSys.GetSlotReaders(wsComp)[0];
+            Assert.That(cardSys.TryInsertCard(slotReader, adminCard, SPlayer), Is.True);
+        });
+        await RunTicks(4);
+
+        await SendBui(ProgramUiKey.Key, new NotekeeperActionMessage(NotekeeperUiAction.SaveFile, "/sys/system.log", "ADMIN_EDITED_ENTRY"), FromServer(noteProg));
+        await RunTicks(6);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
+            fsSys.LogSystemActivity(wsDrive!.Value, "VERIFY", "Post-edit append check", comp: wsFs);
+            Assert.That(fsSys.TryGetFile<TextVirtualFile>(wsDrive.Value, "/sys/system.log", out var logFile, wsFs), Is.True);
+            var logText = logFile!.TextContent;
+            Assert.That(logText, Does.Contain("ADMIN_EDITED_ENTRY"),
+                "SystemAdmin edit to /sys/system.log must persist and NOT be clobbered by subsequent LogSystemActivity calls.");
+            Assert.That(logText, Does.Contain("Post-edit append check"));
+        });
+
+        // -----------------------------------------------------------------
+        // 12) Packet Sniffer shows plain command sink UI for APC toggle_breaker and toggles APC breaker
+        // -----------------------------------------------------------------
+        bool initialBreaker = false;
+        string togglePacketId = string.Empty;
+        await Server.WaitAssertion(() =>
+        {
+            compSys.CloseProgram(wsComp, noteProg);
+
+            apcUid = SEntMan.SpawnEntity("APCBasic", SEntMan.GetCoordinates(TargetCoords));
+            compSys.EnsureComputerBoundToHost((apcUid, SEntMan.GetComponent<EmbeddedComputerHostComponent>(apcUid)), out var apcCompUid);
+            apcGuid = routerSys.EnsureDeviceGuid(apcCompUid);
+            initialBreaker = SEntMan.GetComponent<ApcComponent>(apcUid).MainBreakerEnabled;
+
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/apc_control.nte", out var aUid, out var aErr, SPlayer), Is.True, aErr);
+            apcProg = aUid!.Value;
+            compSys.SwitchActiveProgram(wsComp, apcProg);
+        });
+        await RunTicks(6);
+
+        await SendBui(ProgramUiKey.Key, new ApcControlActionMessage(ApcControlAction.SelectTarget, apcGuid), FromServer(apcProg));
+        await SendBui(ProgramUiKey.Key, new ApcControlActionMessage(ApcControlAction.ToggleBreaker), FromServer(apcProg));
+        await RunTicks(6);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ApcComponent>(apcUid).MainBreakerEnabled, Is.EqualTo(!initialBreaker));
+
+            var routerComp = SEntMan.GetComponent<NetworkRouterComponent>(routerHost);
+            var cmdPkt = routerComp.RecordedPackets.LastOrDefault(p =>
+                p.Protocol.StartsWith("DEVLINK:", StringComparison.OrdinalIgnoreCase) &&
+                p.EditableEntries.TryGetValue("Command", out var c) &&
+                string.Equals(c, "toggle_breaker", StringComparison.OrdinalIgnoreCase));
+            Assert.That(cmdPkt, Is.Not.Null, "Router must record APC toggle_breaker DeviceLink packet.");
+            togglePacketId = cmdPkt!.PacketId;
+            Assert.That(togglePacketId, Is.Not.Null.And.Not.Empty, "Recorded DeviceLink packet must have a unique PacketId.");
+
+            compSys.CloseProgram(wsComp, apcProg);
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/packet_sniffer.nte", out var sUid, out var sErr, SPlayer), Is.True, sErr);
+            snifferProg = sUid!.Value;
+            compSys.SwitchActiveProgram(wsComp, snifferProg);
+        });
+        await RunTicks(8);
+
+        Content.Client.UserInterface.Controls.ContentButton? editCmdBtn = null;
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var snifferUi = GetControlFromChildren<PacketSnifferUiControl>(_ => true, win)!;
+            var rows = new List<Content.Client.UserInterface.Controls.ContentBoxContainer>();
+            CollectDescendants(snifferUi, rows);
+            var targetRow = rows.FirstOrDefault(r =>
+                r.Children.OfType<Content.Client.UserInterface.Controls.ContentButton>().Any(b => b.Name == "SnifferEditPacketButton") &&
+                r.Children.OfType<Content.Client.UserInterface.Controls.ContentLabel>().Any(l => (l.Text ?? string.Empty).Contains("toggle_breaker", StringComparison.OrdinalIgnoreCase)));
+            Assert.That(targetRow, Is.Not.Null, "PacketSniffer UI must list editable toggle_breaker packet.");
+            editCmdBtn = targetRow!.Children.OfType<Content.Client.UserInterface.Controls.ContentButton>()
+                .First(b => b.Name == "SnifferEditPacketButton");
+        });
+        await ClickViaHitTest(editCmdBtn!);
+        await RunTicks(3);
+
+        Content.Client.UserInterface.Controls.ContentButton? transmitCmdBtn = null;
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var snifferUi = GetControlFromChildren<PacketSnifferUiControl>(_ => true, win)!;
+            var cmdBox = GetControlFromChildren<Control>(c => c.Name == "SnifferCommandEditorBox", snifferUi)!;
+            Assert.That(cmdBox.Visible, Is.True, "PacketSniffer must show dedicated Command Sink editor box for DEVLINK command packets.");
+            var summaryLbl = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(
+                l => l.Name == "SnifferCommandSummaryLabel", snifferUi)!;
+            Assert.That(summaryLbl.Text, Does.Contain("toggle_breaker").And.Contain("ApcCommandSink"));
+            var cmdInput = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLineEdit>(
+                e => e.Name == "SnifferEditCommandInput", snifferUi)!;
+            Assert.That(cmdInput.Text, Is.EqualTo("toggle_breaker"));
+            transmitCmdBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
+                b => b.Name == "SnifferTransmitModifiedButton", snifferUi)!;
+        });
+
+        await ClickViaHitTest(transmitCmdBtn!);
+        await RunSeconds(1.0f);
+
+        await Server.WaitAssertion(() =>
+        {
+            var snifferStatus = SEntMan.GetComponent<PacketSnifferProgramComponent>(snifferProg).StatusMessage;
+            Assert.That(SEntMan.GetComponent<ApcComponent>(apcUid).MainBreakerEnabled, Is.EqualTo(initialBreaker),
+                $"Transmitting toggle_breaker via Packet Sniffer to ApcCommandSink must toggle the APC breaker back. Status='{snifferStatus}'");
+        });
+
+        // -----------------------------------------------------------------
+        // 13) Terminal `view` command switches foreground app view on bare-metal (non-OS) computer
+        // -----------------------------------------------------------------
+        await Client.WaitPost(() => { while (TryFindWindow<ComputerDisplayWindow>(out var w)) w.Close(); });
+        await RunTicks(4);
+
+        EntityUid bareTermProg = default;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out var wsDrive, out var wsFs), Is.True);
+            foreach (var p in wsFs!.Files.Keys.ToList())
+            {
+                if (p.EndsWith(".nte", StringComparison.OrdinalIgnoreCase) ||
+                    p.EndsWith(".ntos", StringComparison.OrdinalIgnoreCase))
+                {
+                    fsSys.TryDeleteFile(wsDrive!.Value, p, wsFs);
+                }
+            }
+
+            Assert.That(fsSys.TryWriteFile(wsDrive!.Value, new ProgramVirtualFile { Name = "terminal", Extension = "nte", Directory = "/bin/", ProgramId = "OxydTerminalProgram", Title = "Terminal" }, wsFs), Is.True);
+            Assert.That(fsSys.TryWriteFile(wsDrive.Value, new ProgramVirtualFile { Name = "crew_manifest", Extension = "nte", Directory = "/bin/", ProgramId = "CrewManifestProgram", Title = "Crew Manifest" }, wsFs), Is.True);
+
+            Assert.That(compSys.TrySetBootExecutable(wsComp, "/bin/terminal.nte", out var bootMsg, rebootNow: false), Is.True, bootMsg);
+            compSys.RebootComputer(wsComp);
+            var wsOxyd = SEntMan.GetComponent<OxydComputerComponent>(wsComp);
+            Assert.That(wsOxyd.IsBooted, Is.True);
+            bareTermProg = wsOxyd.BootProgram!.Value;
+            Assert.That(SEntMan.HasComponent<TerminalProgramComponent>(bareTermProg), Is.True);
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(GetControlFromChildren<TerminalUiControl>(_ => true, win), Is.Not.Null,
+                "Bare-metal computer booted into terminal.nte must mount TerminalUiControl.");
+        });
+
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("run /bin/crew_manifest.nte"), FromServer(bareTermProg));
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(GetControlFromChildren<CrewManifestUiControl>(_ => true, win), Is.Not.Null,
+                "Running crew_manifest from bare-metal terminal must mount CrewManifestUiControl onto ComputerDisplayWindow.");
+        });
+
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("view terminal"), FromServer(bareTermProg));
+        await RunTicks(6);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(GetControlFromChildren<TerminalUiControl>(_ => true, win), Is.Not.Null,
+                "`view terminal` on bare-metal computer must switch screen view back to TerminalUiControl.");
+        });
+
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("view crew_manifest"), FromServer(bareTermProg));
+        await RunTicks(6);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(GetControlFromChildren<CrewManifestUiControl>(_ => true, win), Is.Not.Null,
+                "`view crew_manifest` on bare-metal computer must switch screen view back to CrewManifestUiControl.");
+            win.Close();
+        });
         await RunTicks(4);
     }
 }

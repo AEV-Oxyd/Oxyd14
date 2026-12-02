@@ -39,8 +39,10 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly List<Control> _runningAppTabs = new();
     private readonly ContentLabel _clockBadgeLabel;
     private readonly ContentButton _topEjectDiskBtn;
+    private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthLogoutBtn;
     private bool _hasOsAuth;
+    private string _nextAccPath = string.Empty;
 
     private readonly ContentScrollContainer _desktopScroll;
     private readonly ContentLabel _desktopTitleLabel;
@@ -127,7 +129,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             IconSize = new Vector2(15, 15),
             Pressed = true
         };
-        _homeTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(0));
+        _homeTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.Home));
 
         _systemTabBtn = new ContentButton
         {
@@ -136,7 +138,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             Icon = _icons.TryLoadTexture(IconSystem),
             IconSize = new Vector2(15, 15)
         };
-        _systemTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(2));
+        _systemTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.System));
 
         _unifiedTabBar.AddChild(_homeTabBtn);
         _unifiedTabBar.AddChild(_systemTabBtn);
@@ -159,6 +161,17 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         };
         _topEjectDiskBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("eject_disk"));
         rightBar.AddChild(_topEjectDiskBtn);
+
+        _osAccBtn = new ContentButton
+        {
+            Name = "OsAccSelectorButton",
+            Text = "Key",
+            ToolTip = "Select .acc access keyfile for OS session",
+            Visible = false,
+            VerticalAlignment = VAlignment.Center
+        };
+        _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("select_acc", _nextAccPath));
+        rightBar.AddChild(_osAccBtn);
 
         _osAuthLogoutBtn = new ContentButton
         {
@@ -466,16 +479,16 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         _lastState = state;
         _activeChildNet = state.ActiveChildProgram;
 
-        // Treat legacy view 1 (separate Apps) identically to view 0 (merged Desktop + Apps).
-        var activeView = state.CurrentView == 1 ? 0 : state.CurrentView;
-        if (activeView == 3 && state.ActiveChildProgram == null)
-            activeView = 0;
+        var activeView = state.CurrentView;
+        if (activeView == OsShellView.ActiveApp && state.ActiveChildProgram == null)
+            activeView = OsShellView.Home;
 
-        _desktopScroll.Visible = activeView == 0;
-        _systemView.Visible = activeView == 2;
-        _childViewport.Visible = activeView == 3;
+        _desktopScroll.Visible = activeView == OsShellView.Home;
+        _systemView.Visible = activeView == OsShellView.System;
+        _childViewport.Visible = activeView == OsShellView.ActiveApp;
 
         _topEjectDiskBtn.Visible = !string.IsNullOrWhiteSpace(state.InsertedDiskName);
+        _nextAccPath = UpdateAccSelectorButton(_osAccBtn, state.Hardware);
         _hasOsAuth = !string.IsNullOrWhiteSpace(state.OsAuthLabel);
         if (_hasOsAuth)
         {
@@ -518,10 +531,66 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         SyncVisibleChildProgram();
     }
 
-    private void RebuildUnifiedTabBar(OsUiState state, int activeView)
+    internal static string UpdateAccSelectorButton(ContentButton btn, OsHardwareSummaryDto hw)
     {
-        _homeTabBtn.Pressed = activeView == 0;
-        _systemTabBtn.Pressed = activeView == 2;
+        if (hw.AvailableAccFiles.Count == 0)
+        {
+            btn.Visible = false;
+            return string.Empty;
+        }
+
+        btn.Visible = true;
+        var selected = hw.SelectedAccFile;
+        var currentIdx = -1;
+        if (!string.IsNullOrWhiteSpace(selected))
+        {
+            for (var i = 0; i < hw.AvailableAccFiles.Count; i++)
+            {
+                if (string.Equals(hw.AvailableAccFiles[i], selected, StringComparison.OrdinalIgnoreCase))
+                {
+                    currentIdx = i;
+                    break;
+                }
+            }
+        }
+
+        string nextPath;
+        if (hw.AvailableAccFiles.Count == 1 && currentIdx == 0)
+            nextPath = string.Empty;
+        else
+            nextPath = hw.AvailableAccFiles[(currentIdx + 1) % hw.AvailableAccFiles.Count];
+
+        if (!string.IsNullOrWhiteSpace(selected))
+        {
+            var shortName = selected.StartsWith("disk:", StringComparison.OrdinalIgnoreCase)
+                ? $"disk:{GetVirtualFileName(selected[5..])}"
+                : GetVirtualFileName(selected);
+            btn.Text = $"Key: {shortName}";
+            btn.Pressed = true;
+            btn.ToolTip = $"Active OS .acc key: {selected}\nAvailable: {string.Join(", ", hw.AvailableAccFiles)}\nClick to cycle/clear";
+        }
+        else
+        {
+            btn.Text = $"Keys ({hw.AvailableAccFiles.Count})";
+            btn.Pressed = false;
+            btn.ToolTip = $"Select OS .acc access key ({string.Join(", ", hw.AvailableAccFiles)})";
+        }
+
+        return nextPath;
+    }
+
+    private static string GetVirtualFileName(string vfsPath)
+    {
+        var slashIdx = vfsPath.LastIndexOf('/');
+        var backslashIdx = vfsPath.LastIndexOf('\\');
+        var sepIdx = Math.Max(slashIdx, backslashIdx);
+        return sepIdx >= 0 ? vfsPath[(sepIdx + 1)..] : vfsPath;
+    }
+
+    private void RebuildUnifiedTabBar(OsUiState state, OsShellView activeView)
+    {
+        _homeTabBtn.Pressed = activeView == OsShellView.Home;
+        _systemTabBtn.Pressed = activeView == OsShellView.System;
 
         foreach (var oldTab in _runningAppTabs)
         {
@@ -535,7 +604,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             if (prog.IsBootProgram || prog.RunningEntity is not { } rEnt)
                 continue;
 
-            var isFocused = activeView == 3 && prog.RunningEntity == state.ActiveChildProgram;
+            var isFocused = activeView == OsShellView.ActiveApp && prog.RunningEntity == state.ActiveChildProgram;
             var tabPill = CreateRunningAppTabPill(
                 prog.Name,
                 _icons.ResolveProgramIcon(prog),
@@ -587,6 +656,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         var tabBtn = new ContentButton
         {
             Text = name,
+            ToolTip = disabled ? $"{name} (locked)" : $"Switch to {name}",
             Icon = icon,
             IconSize = iconSize,
             IconModulate = Color.White,
@@ -603,6 +673,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             var closeBtn = new ContentButton
             {
                 Text = "x",
+                ToolTip = $"Close {name}",
                 MinWidth = 20,
                 Disabled = disabled,
                 Borderless = true,
@@ -636,6 +707,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
                 MinWidth = 178f,
                 MaxWidth = 210f,
                 RectClipContent = true,
+                ToolTip = $"{exec.Name} ({exec.FilePath}) — {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRamQb(exec.RamUsageMb)} RAM",
                 PanelOverride = new StyleBoxFlat
                 {
                     BackgroundColor = exec.IsRunning ? Color.FromHex("#112638") : Color.FromHex("#0D1723"),
@@ -807,6 +879,20 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             };
             ejId.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("eject_id"));
             _slotActionsWrap.AddChild(ejId);
+        }
+
+        foreach (var accPath in hw.AvailableAccFiles)
+        {
+            var isSelected = string.Equals(accPath, hw.SelectedAccFile, StringComparison.OrdinalIgnoreCase);
+            var chip = new ContentButton
+            {
+                Text = $"Key: {accPath}",
+                Pressed = isSelected,
+                ToolTip = isSelected ? $"Clear active key {accPath}" : $"Authenticate OS session with {accPath}"
+            };
+            var captured = accPath;
+            chip.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("select_acc", isSelected ? string.Empty : captured));
+            _slotActionsWrap.AddChild(chip);
         }
 
         PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);
@@ -1068,12 +1154,11 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ProgramIconResolver _icons;
     private readonly ContentWrapContainer _topTabBar;
     private readonly ContentLabel _clockBadgeLabel;
+    private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthBtn;
     private bool _hasOsAuth;
+    private string _nextAccPath = string.Empty;
     private int _lastStationSeconds = -1;
-    private readonly ContentButton _simpleControllerTabBtn;
-    private readonly ContentButton _simpleTerminalTabBtn;
-    private readonly ContentButton _appViewBtn;
     private readonly ContentButton _listViewBtn;
     private readonly ContentButton _linkViewBtn;
     private readonly List<Control> _inlineRunningTabs = new();
@@ -1085,11 +1170,8 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentLabel _embeddedComponentsHeaderLabel;
     private readonly ContentBoxContainer _embeddedComponentsContainer;
     private readonly ContentBoxContainer _portsContainer;
-    private readonly HardwareLockOverlayControl _lockOverlay;
     private readonly Dictionary<EntityUid, ProgramUiControl> _mountedChildren = new();
     private NetEntity? _activeChildNet;
-    private NetEntity? _defaultAppRunningEnt;
-    private NetEntity? _terminalRunningEnt;
     private string _defaultAppPath = ApcAppPath;
 
     public EmbeddedOsUiControl()
@@ -1140,42 +1222,19 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
             VerticalSeparation = 4
         };
 
-        _simpleControllerTabBtn = new ContentButton { Name = "ApcTabControllerButton", Text = "Controller", MinWidth = 84, Visible = false };
-        _simpleControllerTabBtn.OnPressed += _ =>
-        {
-            if (_defaultAppRunningEnt is { } ent)
-                SendProgramMessage(new EmbeddedOsSwitchProgramMessage(ent));
-            else
-                SendProgramMessage(new EmbeddedOsLaunchProgramMessage(_defaultAppPath));
-        };
-
-        _simpleTerminalTabBtn = new ContentButton { Name = "ApcTabTerminalButton", Text = "Terminal", MinWidth = 84, Visible = false };
-        _simpleTerminalTabBtn.OnPressed += _ =>
-        {
-            if (_terminalRunningEnt is { } ent)
-                SendProgramMessage(new EmbeddedOsSwitchProgramMessage(ent));
-            else
-                SendProgramMessage(new EmbeddedOsLaunchProgramMessage(TerminalAppPath));
-        };
-
-        _appViewBtn = new ContentButton { Text = "Console", MinWidth = 72 };
-        _appViewBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsSetViewMessage(0));
-
-        _listViewBtn = new ContentButton { Text = "Apps", MinWidth = 60 };
-        _listViewBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsSetViewMessage(1));
+        _listViewBtn = new ContentButton { Name = "TabHomeButton", Text = "Apps", MinWidth = 60 };
+        _listViewBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsSetViewMessage(OsShellView.Home));
 
         _linkViewBtn = new ContentButton
         {
+            Name = "TabSystemButton",
             Text = "System",
             Icon = _icons.TryLoadTexture(IconSystem),
             IconSize = new Vector2(14, 14),
             MinWidth = 76
         };
-        _linkViewBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsSetViewMessage(2));
+        _linkViewBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsSetViewMessage(OsShellView.System));
 
-        _topTabBar.AddChild(_simpleControllerTabBtn);
-        _topTabBar.AddChild(_simpleTerminalTabBtn);
-        _topTabBar.AddChild(_appViewBtn);
         _topTabBar.AddChild(_listViewBtn);
         _topTabBar.AddChild(_linkViewBtn);
 
@@ -1212,6 +1271,16 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         };
         embClockBox.AddChild(_clockBadgeLabel);
 
+        _osAccBtn = new ContentButton
+        {
+            Name = "EmbeddedOsAccSelectorButton",
+            Text = "Key",
+            ToolTip = "Select .acc access keyfile for OS session",
+            Visible = false,
+            VerticalAlignment = VAlignment.Center
+        };
+        _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("select_acc", _nextAccPath));
+
         _osAuthBtn = new ContentButton
         {
             Name = "EmbeddedOsAuthButton",
@@ -1237,6 +1306,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         shutDownBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsShutDownMessage());
 
         barRow.AddChild(_topTabBar);
+        barRow.AddChild(_osAccBtn);
         barRow.AddChild(_osAuthBtn);
         barRow.AddChild(embClockBox);
         barRow.AddChild(shutDownBtn);
@@ -1317,13 +1387,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         _portsView.AddChild(pScroll);
         root.AddChild(_portsView);
 
-        _lockOverlay = new HardwareLockOverlayControl
-        {
-            Visible = false
-        };
-
         AddChild(root);
-        AddChild(_lockOverlay);
         UpdateEmbeddedClock(force: true);
     }
 
@@ -1356,37 +1420,21 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
 
         _activeChildNet = state.ActiveChildProgram;
         var hw = state.Hardware;
-        var isSimpleTwoTabMode = state.IsDedicatedPanel;
 
         if (!string.IsNullOrWhiteSpace(state.DefaultAppPath))
             _defaultAppPath = state.DefaultAppPath;
 
-        _defaultAppRunningEnt = null;
-        _terminalRunningEnt = null;
-        foreach (var rp in state.RunningPrograms)
-        {
-            if (rp.IsBootProgram || rp.RunningEntity is not { } rEnt)
-                continue;
+        var activeView = state.CurrentView;
+        if (activeView == OsShellView.ActiveApp && state.ActiveChildProgram == null)
+            activeView = OsShellView.Home;
 
-            if (string.Equals(rp.FilePath, _defaultAppPath, StringComparison.OrdinalIgnoreCase))
-                _defaultAppRunningEnt = rEnt;
-            else if (string.Equals(rp.FilePath, TerminalAppPath, StringComparison.OrdinalIgnoreCase))
-                _terminalRunningEnt = rEnt;
-        }
-
-        // Hardware lock overlay is rendered at the ComputerDisplayWindow level for all hosts.
-        _lockOverlay.Visible = false;
-
+        _nextAccPath = OsUiControl.UpdateAccSelectorButton(_osAccBtn, hw);
         _hasOsAuth = !string.IsNullOrWhiteSpace(state.OsAuthLabel);
-        if (isSimpleTwoTabMode)
-        {
-            _osAuthBtn.Visible = false;
-        }
-        else if (_hasOsAuth)
+        if (_hasOsAuth)
         {
             _osAuthBtn.Visible = true;
             _osAuthBtn.Text = $"Logout: {state.OsAuthLabel}";
-            _osAuthBtn.Disabled = false;
+            _osAuthBtn.Disabled = state.IsHostLocked;
             _osAuthBtn.ToolTip = "Clear active OS user authentication session";
         }
         else if (hw.HasInsertedIdCard)
@@ -1397,7 +1445,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         {
             _osAuthBtn.Visible = true;
             _osAuthBtn.Text = "Swipe ID";
-            _osAuthBtn.Disabled = !hw.HasIdSlot;
+            _osAuthBtn.Disabled = state.IsHostLocked || !hw.HasIdSlot;
             _osAuthBtn.ToolTip = hw.HasIdSlot
                 ? "Swipe ID card to authenticate OS session"
                 : "No ID card reader installed";
@@ -1405,44 +1453,14 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
 
         ClearInlineRunningTabs();
 
-        if (isSimpleTwoTabMode)
-        {
-            // Simplified controller layout (APC, AirAlarm, Autolathe): strictly 2 tabs (Controller & Terminal), no hardware stats bar.
-            var terminalActive = _terminalRunningEnt != null && state.ActiveChildProgram == _terminalRunningEnt;
-
-            _simpleControllerTabBtn.Visible = true;
-            _simpleTerminalTabBtn.Visible = true;
-            _simpleControllerTabBtn.Pressed = !terminalActive;
-            _simpleTerminalTabBtn.Pressed = terminalActive;
-            _simpleControllerTabBtn.Disabled = state.IsHostLocked;
-            _simpleTerminalTabBtn.Disabled = state.IsHostLocked;
-
-            _appViewBtn.Visible = false;
-            _listViewBtn.Visible = false;
-            _linkViewBtn.Visible = false;
-
-            _childViewport.Visible = true;
-            _appsView.Visible = false;
-            _portsView.Visible = false;
-
-            SyncVisibleChildProgram();
-            return;
-        }
-
-        _simpleControllerTabBtn.Visible = false;
-        _simpleTerminalTabBtn.Visible = false;
-        _appViewBtn.Visible = false; // Running apps live directly inline on the single tab bar!
-        _listViewBtn.Visible = true;
-        _linkViewBtn.Visible = true;
-
-        _listViewBtn.Pressed = state.CurrentView == 1;
-        _linkViewBtn.Pressed = state.CurrentView == 2;
+        _listViewBtn.Pressed = activeView == OsShellView.Home;
+        _linkViewBtn.Pressed = activeView == OsShellView.System;
         _listViewBtn.Disabled = state.IsHostLocked;
         _linkViewBtn.Disabled = state.IsHostLocked;
 
-        _childViewport.Visible = state.CurrentView == 0;
-        _appsView.Visible = state.CurrentView == 1;
-        _portsView.Visible = state.CurrentView == 2;
+        _appsView.Visible = activeView == OsShellView.Home;
+        _portsView.Visible = activeView == OsShellView.System;
+        _childViewport.Visible = activeView == OsShellView.ActiveApp;
 
         // Add running app tabs inline on the SAME single bar with their icons
         foreach (var rp in state.RunningPrograms)
@@ -1450,7 +1468,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
             if (rp.IsBootProgram || rp.RunningEntity is not { } ent)
                 continue;
 
-            var isFocused = state.CurrentView == 0 && state.ActiveChildProgram == ent;
+            var isFocused = activeView == OsShellView.ActiveApp && state.ActiveChildProgram == ent;
             var canClose = !string.Equals(rp.FilePath, _defaultAppPath, StringComparison.OrdinalIgnoreCase);
             var tabPill = OsUiControl.CreateRunningAppTabPill(
                 rp.Name,

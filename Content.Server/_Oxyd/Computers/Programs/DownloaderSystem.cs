@@ -74,6 +74,19 @@ public sealed partial class DownloaderSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnFileSystemChanged(Entity<DownloaderProgramComponent> ent, ref FileSystemChangedEvent args)
+    {
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
+            return;
+
+        // Avoid recursive rebuild spam on system.log activity entries emitted during transfers.
+        if (args.Path.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        UpdateUi(ent.Owner, compUid, ent.Comp, ent.Comp.LastActor);
+    }
+
+    [SubscribeLocalEvent]
     private void OnTerminated(Entity<DownloaderProgramComponent> ent, ref ProgramTerminatedEvent args)
     {
         _bandwidth.CancelTransfersForProgram(ent.Owner, "Downloader closed.");
@@ -98,10 +111,12 @@ public sealed partial class DownloaderSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
+            _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateUi(ent.Owner, compUid, ent.Comp, args.Actor);
             return;
         }
 
+        var sendToast = true;
         switch (args.Action)
         {
             case DownloaderAction.Refresh:
@@ -110,6 +125,7 @@ public sealed partial class DownloaderSystem : EntitySystem
 
             case DownloaderAction.SelectCategory:
                 ent.Comp.CurrentCategory = string.IsNullOrWhiteSpace(args.Parameter) ? "All" : args.Parameter;
+                sendToast = false;
                 break;
 
             case DownloaderAction.DownloadItem:
@@ -131,12 +147,27 @@ public sealed partial class DownloaderSystem : EntitySystem
                 break;
         }
 
+        if (sendToast)
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
+
         UpdateUi(ent.Owner, compUid, ent.Comp, args.Actor);
     }
 
-    private bool CanDownloadFile(EntityUid compUid, EntityUid? actor, VirtualFile file, out List<string> requiredLabels)
+    private bool CanDownloadFile(
+        EntityUid compUid,
+        EntityUid? actor,
+        EntityUid serverHostOrComp,
+        VirtualFile file,
+        out List<string> requiredLabels)
     {
         requiredLabels = new List<string>();
+        var serverAuthorized = _dataServer.IsClientAuthenticatedToServer(compUid, serverHostOrComp);
+        if (!serverAuthorized && !_dataServer.IsFilePublicAccess(serverHostOrComp, file))
+        {
+            requiredLabels.Add("Server Auth");
+            return false;
+        }
+
         if (file is not ProgramVirtualFile pvf ||
             string.IsNullOrWhiteSpace(pvf.ProgramId) ||
             !_proto.TryIndex<EntityPrototype>(pvf.ProgramId, out var progProto) ||
@@ -185,7 +216,13 @@ public sealed partial class DownloaderSystem : EntitySystem
             return;
         }
 
-        if (!isUpload && !CanDownloadFile(compUid, actor, sourceFile, out var requiredLabels))
+        if (isUpload && !_dataServer.IsClientAuthenticatedToServer(compUid, srvHostUid))
+        {
+            dlComp.StatusMessage = "Upload denied: remote authentication to target server is required.";
+            return;
+        }
+
+        if (!isUpload && !CanDownloadFile(compUid, actor, srvHostUid, sourceFile, out var requiredLabels))
         {
             dlComp.StatusMessage = $"Download denied: requires {string.Join(" / ", requiredLabels)} access.";
             return;
@@ -300,6 +337,7 @@ public sealed partial class DownloaderSystem : EntitySystem
                 }
 
                 UpdateUi(progUid, compUid, c, c.LastActor);
+                _computer.SendProgramActionToast(progUid, c.StatusMessage, c.LastActor);
             },
             OnAborted = (t, reason) =>
             {
@@ -308,6 +346,7 @@ public sealed partial class DownloaderSystem : EntitySystem
 
                 c.StatusMessage = reason;
                 UpdateUi(progUid, compUid, c, c.LastActor);
+                _computer.SendProgramActionToast(progUid, c.StatusMessage, c.LastActor);
             }
         };
 
@@ -358,7 +397,7 @@ public sealed partial class DownloaderSystem : EntitySystem
                 var downloaded = localFs != null && localFs.Files.ContainsKey(path);
                 var protoId = file is ProgramVirtualFile pf ? pf.ProgramId : string.Empty;
                 var title = file is ProgramVirtualFile pfTitle && !string.IsNullOrEmpty(pfTitle.Title) ? pfTitle.Title : $"{file.Name}.{file.Extension}";
-                var hasAccess = CanDownloadFile(compUid, effectiveActor, file, out var reqLabels);
+                var hasAccess = CanDownloadFile(compUid, effectiveActor, srvUid, file, out var reqLabels);
                 var reqSummary = reqLabels.Count > 0 ? string.Join(" / ", reqLabels) : string.Empty;
 
                 items.Add(new RepositoryItemDto(
@@ -378,6 +417,12 @@ public sealed partial class DownloaderSystem : EntitySystem
         {
             dlComp.StatusMessage = err;
         }
+
+        items.Sort((a, b) =>
+        {
+            var cmp = a.IsDownloaded.CompareTo(b.IsDownloaded);
+            return cmp != 0 ? cmp : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+        });
 
         var localUploadables = new List<LocalUploadCandidateDto>();
         if (localFs != null)

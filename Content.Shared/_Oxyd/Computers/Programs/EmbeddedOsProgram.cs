@@ -3,14 +3,11 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent]
 public sealed partial class EmbeddedOsProgramComponent : Component
 {
-    /// <summary>
-    /// 0 = Active Child Program, 1 = System & Program Launcher, 2 = Mirrored DeviceLink Ports, 3 = Terminal/Settings.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public int CurrentView;
+    [DataField]
+    public OsShellView CurrentView = OsShellView.ActiveApp;
 
     [DataField]
     public bool DefaultAppLaunched;
@@ -23,7 +20,7 @@ public sealed class EmbeddedOsUiState : BoundUserInterfaceState
     public string Subtitle { get; }
     public string HostName { get; }
     public string DeviceGuid { get; }
-    public int CurrentView { get; }
+    public OsShellView CurrentView { get; }
     public NetEntity? ActiveChildProgram { get; }
     public List<OsProgramEntryDto> InstalledExecutables { get; }
     public List<OsProgramEntryDto> RunningPrograms { get; }
@@ -32,7 +29,6 @@ public sealed class EmbeddedOsUiState : BoundUserInterfaceState
     public bool HasLock { get; }
     public bool IsHostLocked { get; }
     public string? DefaultAppPath { get; }
-    public bool IsDedicatedPanel { get; }
     public string? OsAuthLabel { get; }
 
     public EmbeddedOsUiState(
@@ -40,7 +36,7 @@ public sealed class EmbeddedOsUiState : BoundUserInterfaceState
         string subtitle,
         string hostName,
         string deviceGuid,
-        int currentView,
+        OsShellView currentView,
         NetEntity? activeChildProgram,
         List<OsProgramEntryDto> installedExecutables,
         List<OsProgramEntryDto> runningPrograms,
@@ -49,7 +45,6 @@ public sealed class EmbeddedOsUiState : BoundUserInterfaceState
         bool hasLock = false,
         bool isHostLocked = false,
         string? defaultAppPath = null,
-        bool isDedicatedPanel = false,
         string? osAuthLabel = null)
     {
         Title = title;
@@ -65,7 +60,6 @@ public sealed class EmbeddedOsUiState : BoundUserInterfaceState
         HasLock = hasLock;
         IsHostLocked = isHostLocked;
         DefaultAppPath = defaultAppPath;
-        IsDedicatedPanel = isDedicatedPanel;
         OsAuthLabel = osAuthLabel;
     }
 }
@@ -73,11 +67,11 @@ public sealed class EmbeddedOsUiState : BoundUserInterfaceState
 [Serializable, NetSerializable]
 public sealed class EmbeddedOsSetViewMessage : BoundUserInterfaceMessage
 {
-    public int ViewIndex { get; }
+    public OsShellView View { get; }
 
-    public EmbeddedOsSetViewMessage(int viewIndex)
+    public EmbeddedOsSetViewMessage(OsShellView view)
     {
-        ViewIndex = viewIndex;
+        View = view;
     }
 }
 

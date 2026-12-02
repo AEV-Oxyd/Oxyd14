@@ -1,24 +1,23 @@
-using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentPause, AutoGenerateComponentState]
+[RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class NanoTaskProgramComponent : Component
 {
     public const string DefaultTasksFilePath = "/tasks/tasks.tsk";
 
-    [DataField, AutoNetworkedField, AutoPausedField]
+    [DataField, AutoPausedField]
     public TimeSpan NextPrintAllowedAfter = TimeSpan.Zero;
 
     [DataField]
     public TimeSpan PrintDelay = TimeSpan.FromSeconds(5);
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class NanoTaskPrintedComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public NanoTaskItem? Task;
 }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared.Preferences;
 using Content.Shared.Security;
 using Robust.Shared.GameStates;
@@ -11,15 +12,15 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 // STATION RECORDS MANAGER (/bin/station_records.nte -> /records/station_records.db)
 // =============================================================================
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class StationRecordsProgramComponent : Component
 {
     public const string CacheFilePath = "/records/station_records.db";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string SelectedKey = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string StatusMessage = string.Empty;
 }
 
@@ -151,15 +152,15 @@ public sealed class StationRecordsUiState : BoundUserInterfaceState
 // CRIMINAL RECORDS MANAGER (/bin/criminal_records.nte -> /records/criminal_records.db)
 // =============================================================================
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class CriminalRecordsProgramComponent : Component
 {
     public const string CacheFilePath = "/records/criminal_records.db";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string SelectedKey = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string StatusMessage = string.Empty;
 }
 
@@ -306,6 +307,83 @@ public static class RecordsDbCodec
             .Trim();
     }
 
+    public const string WaitingSlotValue = "[WAITING]";
+    public const int DefaultPrefilledRecordSlots = 16;
+
+    public static bool IsSlotKey(string? key)
+    {
+        return !string.IsNullOrWhiteSpace(key) &&
+               int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var slotNum) &&
+               slotNum >= 1;
+    }
+
+    public static bool IsRecordRowKey(string? key, string legacyPrefix)
+    {
+        if (string.IsNullOrWhiteSpace(key) || key.StartsWith("__", StringComparison.Ordinal))
+            return false;
+
+        return IsSlotKey(key) || key.StartsWith(legacyPrefix, StringComparison.Ordinal);
+    }
+
+    public static bool IsWaitingSlotValue(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ||
+               string.Equals(value.Trim(), WaitingSlotValue, StringComparison.Ordinal);
+    }
+
+    public static void EnsurePrefilledSlots(DatabaseVirtualFile db, int slotCount = DefaultPrefilledRecordSlots)
+    {
+        var count = Math.Max(1, slotCount);
+        for (var i = 1; i <= count; i++)
+        {
+            var key = i.ToString(CultureInfo.InvariantCulture);
+            if (!db.Data.ContainsKey(key))
+                db.SetEntry(key, WaitingSlotValue);
+        }
+    }
+
+    public static string AllocateRecordSlotKey(
+        IReadOnlyDictionary<string, string> data,
+        int minPrefilledSlots = DefaultPrefilledRecordSlots)
+    {
+        var maxSlot = minPrefilledSlots;
+        foreach (var k in data.Keys)
+        {
+            if (int.TryParse(k, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > maxSlot)
+                maxSlot = n;
+        }
+
+        for (var i = 1; i <= maxSlot; i++)
+        {
+            var key = i.ToString(CultureInfo.InvariantCulture);
+            if (!data.TryGetValue(key, out var val) || IsWaitingSlotValue(val))
+                return key;
+        }
+
+        return (maxSlot + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    public static string? FindMatchingSlotKey(
+        IReadOnlyDictionary<string, string> data,
+        string name,
+        string legacyPrefix)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+
+        var prefixMatch = name + "\t";
+        foreach (var (k, v) in data)
+        {
+            if (!IsRecordRowKey(k, legacyPrefix) || IsWaitingSlotValue(v))
+                continue;
+
+            if (v.StartsWith(prefixMatch, StringComparison.OrdinalIgnoreCase))
+                return k;
+        }
+
+        return null;
+    }
+
     public static string EncodeStationRecordRow(
         string name,
         string jobTitle,
@@ -336,6 +414,12 @@ public static class RecordsDbCodec
         string criminalStatus,
         out StationRecordEntryDto entry)
     {
+        if (IsWaitingSlotValue(raw))
+        {
+            entry = default!;
+            return false;
+        }
+
         var cols = raw.Split('\t');
         if (cols.Length < 2)
         {
@@ -392,6 +476,12 @@ public static class RecordsDbCodec
 
     public static bool TryDecodeCriminalRecordRow(string key, string raw, out CriminalRecordEntryDto entry)
     {
+        if (IsWaitingSlotValue(raw))
+        {
+            entry = default!;
+            return false;
+        }
+
         var cols = raw.Split('\t');
         if (cols.Length < 3)
         {

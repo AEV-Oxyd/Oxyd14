@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Hardware;
@@ -20,7 +21,7 @@ namespace Content.Server._Oxyd.Computers.Hardware;
 /// hardware module gains or loses its retained ID card.
 /// </summary>
 [ByRefEvent]
-public readonly record struct ComputerCardReaderChangedEvent(EntityUid ComputerUid);
+public readonly record struct ComputerCardReaderChangedEvent(EntityUid ComputerUid, bool CardRemoved = false);
 
 /// <summary>
 /// Owns every way a computer reads ID cards. Programs never read cards from the world themselves:
@@ -69,16 +70,19 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
             }
         }
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModule, out var idSlot1) &&
-            idSlot1.Item is { Valid: true } p1)
+        if (TryComp<ItemSlotsComponent>(compUid, out var compSlots))
         {
-            TryAddReader(p1);
-        }
+            if (_itemSlots.TryGetSlot((compUid, compSlots), ModularComputerComponent.SlotIdModule, out var idSlot1) &&
+                idSlot1.Item is { Valid: true } p1)
+            {
+                TryAddReader(p1);
+            }
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) &&
-            idSlot2.Item is { Valid: true } p2)
-        {
-            TryAddReader(p2);
+            if (_itemSlots.TryGetSlot((compUid, compSlots), ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) &&
+                idSlot2.Item is { Valid: true } p2)
+            {
+                TryAddReader(p2);
+            }
         }
 
         foreach (var part in _computer.GetInstalledHardwareEntities(compUid).OrderBy(p => p.Id))
@@ -103,11 +107,18 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
 
     public bool HasReaders(EntityUid compUid) => GetReaders(compUid).Count > 0;
 
+    private bool TryGetSlotSafe(EntityUid uid, string slotId, [NotNullWhen(true)] out ItemSlot? slot)
+    {
+        slot = null;
+        return TryComp<ItemSlotsComponent>(uid, out var slots) &&
+               _itemSlots.TryGetSlot((uid, slots), slotId, out slot);
+    }
+
     public bool TryGetRetainedCard(Entity<ComputerIdCardSlotModuleComponent> reader, out EntityUid card)
     {
         card = EntityUid.Invalid;
         if (reader.Comp.Mode != ComputerCardReaderMode.Slot ||
-            !_itemSlots.TryGetSlot(reader.Owner, reader.Comp.CardSlotId, out var slot) ||
+            !TryGetSlotSafe(reader.Owner, reader.Comp.CardSlotId, out var slot) ||
             slot.Item is not { Valid: true } item ||
             !Exists(item) ||
             !_idCardQuery.HasComp(item))
@@ -160,7 +171,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
             return false;
 
         return reader.Comp.Mode == ComputerCardReaderMode.Slot &&
-               _itemSlots.TryGetSlot(reader.Owner, reader.Comp.CardSlotId, out var slot) &&
+               TryGetSlotSafe(reader.Owner, reader.Comp.CardSlotId, out var slot) &&
                slot.Item == null &&
                _itemSlots.TryInsert(reader.Owner, slot, card, user);
     }
@@ -168,7 +179,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
     public bool TryEjectCard(Entity<ComputerIdCardSlotModuleComponent> reader, EntityUid? user, EntityUid? dropNear = null)
     {
         if (reader.Comp.Mode != ComputerCardReaderMode.Slot ||
-            !_itemSlots.TryGetSlot(reader.Owner, reader.Comp.CardSlotId, out var slot) ||
+            !TryGetSlotSafe(reader.Owner, reader.Comp.CardSlotId, out var slot) ||
             slot.Item == null)
         {
             return false;
@@ -203,8 +214,8 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
 
         var r0 = slots[0];
         var r1 = slots[1];
-        if (!_itemSlots.TryGetSlot(r0.Owner, r0.Comp.CardSlotId, out var s0) ||
-            !_itemSlots.TryGetSlot(r1.Owner, r1.Comp.CardSlotId, out var s1))
+        if (!TryGetSlotSafe(r0.Owner, r0.Comp.CardSlotId, out var s0) ||
+            !TryGetSlotSafe(r1.Owner, r1.Comp.CardSlotId, out var s1))
         {
             return false;
         }
@@ -258,11 +269,12 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
                 }
             }
 
-            if ((pda.IdSlot.Item ?? pda.ContainedId) is { Valid: true } pdaCard &&
-                Exists(pdaCard) &&
-                _idCardQuery.HasComp(pdaCard))
+            var pdaCard = pda.IdSlot.ContainerSlot != null ? pda.IdSlot.Item : pda.ContainedId;
+            if (pdaCard is { Valid: true } validPdaCard &&
+                Exists(validPdaCard) &&
+                _idCardQuery.HasComp(validPdaCard))
             {
-                card = pdaCard;
+                card = validPdaCard;
                 return true;
             }
         }
@@ -279,10 +291,10 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         if (!_readerQuery.HasComp(moduleUid))
             return false;
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModule, out var idSlot1) && idSlot1.Item == null)
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModule, out var idSlot1) && idSlot1.Item == null)
             return _itemSlots.TryInsert(compUid, idSlot1, moduleUid, user);
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) && idSlot2.Item == null)
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) && idSlot2.Item == null)
             return _itemSlots.TryInsert(compUid, idSlot2, moduleUid, user);
 
         return false;
@@ -300,7 +312,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         if (reader.Mode == ComputerCardReaderMode.Slot && TryGetRetainedCard((moduleUid, reader), out _))
             TryEjectCard((moduleUid, reader), user, dropNear);
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModule, out var idSlot1) && idSlot1.Item == moduleUid)
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModule, out var idSlot1) && idSlot1.Item == moduleUid)
         {
             if (user is { } a1 && _itemSlots.TryEjectToHands(compUid, idSlot1, a1))
                 return true;
@@ -312,7 +324,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
             }
         }
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) && idSlot2.Item == moduleUid)
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) && idSlot2.Item == moduleUid)
         {
             if (user is { } a2 && _itemSlots.TryEjectToHands(compUid, idSlot2, a2))
                 return true;
@@ -429,41 +441,56 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
 
         _audio.PlayPvs(SwipeSound, args.HostUid);
 
-        if (!retained)
-            _computer.AuthenticateOsSession(ent.Owner, cardUid, args.User, ent.Comp);
-
         var targetProg = ent.Comp.ActiveProgram is { Valid: true } activeProg && Exists(activeProg)
             ? activeProg
             : ent.Comp.BootProgram;
+
+        var skipOsSessionAuth = targetProg is { Valid: true } tp &&
+                                TryComp<ProgramComponent>(tp, out var tpComp) &&
+                                tpComp.PerTargetSwipeAuth;
+
+        if (!retained && !skipOsSessionAuth)
+            _computer.AuthenticateOsSession(ent.Owner, cardUid, args.User, ent.Comp);
 
         var scanned = new ProgramCardScannedEvent(ent.Owner, args.HostUid, cardUid, args.User, chosen.Value.Owner, retained);
         if (targetProg is { Valid: true } progUid && Exists(progUid))
             RaiseLocalEvent(progUid, ref scanned);
 
-        if (!scanned.Handled && !retained && !string.IsNullOrWhiteSpace(ent.Comp.OsAuthLabel))
+        if (!scanned.Handled && !retained && !skipOsSessionAuth && !string.IsNullOrWhiteSpace(ent.Comp.OsAuthLabel))
             _popup.PopupEntity($"Authenticated: {ent.Comp.OsAuthLabel}", args.HostUid, args.User);
     }
 
     [SubscribeLocalEvent]
     private void OnCardInserted(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntInsertedIntoContainerMessage args)
     {
-        NotifyReaderChanged(ent.Owner);
+        NotifyReaderChanged(ent.Owner, cardRemoved: false);
     }
 
     [SubscribeLocalEvent]
     private void OnCardRemoved(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntRemovedFromContainerMessage args)
     {
-        NotifyReaderChanged(ent.Owner);
+        NotifyReaderChanged(ent.Owner, cardRemoved: _idCardQuery.HasComp(args.Entity));
     }
 
-    private void NotifyReaderChanged(EntityUid readerUid)
+    private void NotifyReaderChanged(EntityUid readerUid, bool cardRemoved = false)
     {
-        var parent = Transform(readerUid).ParentUid;
-        if (!parent.IsValid() || !_computerQuery.TryComp(parent, out var comp))
-            return;
+        EntityUid compUid;
+        OxydComputerComponent? comp;
+        if (_computer.GetComputerOfHardware(readerUid, out var resolved) && resolved != null)
+        {
+            compUid = resolved.Value.Owner;
+            comp = resolved.Value.Comp;
+        }
+        else
+        {
+            var parent = Transform(readerUid).ParentUid;
+            if (!parent.IsValid() || !_computerQuery.TryComp(parent, out comp))
+                return;
+            compUid = parent;
+        }
 
-        var ev = new ComputerCardReaderChangedEvent(parent);
-        RaiseLocalEvent(parent, ref ev);
+        var ev = new ComputerCardReaderChangedEvent(compUid, cardRemoved);
+        RaiseLocalEvent(compUid, ref ev);
         foreach (var prog in comp.RunningPrograms.ToList())
         {
             if (Exists(prog))

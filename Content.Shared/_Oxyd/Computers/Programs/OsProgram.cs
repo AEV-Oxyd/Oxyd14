@@ -4,14 +4,19 @@ using Robust.Shared.Utility;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[Serializable, NetSerializable]
+public enum OsShellView : byte
+{
+    Home = 0,
+    System = 1,
+    ActiveApp = 2
+}
+
+[RegisterComponent, NetworkedComponent]
 public sealed partial class OsProgramComponent : Component
 {
-    /// <summary>
-    /// Persistent desktop view preference: 0 = Home, 1 = Programs, 2 = Hardware & Links, 3 = Active App.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public int CurrentView;
+    [DataField]
+    public OsShellView CurrentView = OsShellView.Home;
 }
 
 [Serializable, NetSerializable]
@@ -105,6 +110,8 @@ public sealed class OsHardwareSummaryDto
     public float BatteryCharge { get; }
     public float BatteryMaxCharge { get; }
     public bool HasInsertedIdCard { get; }
+    public List<string> AvailableAccFiles { get; }
+    public string? SelectedAccFile { get; }
 
     public OsHardwareSummaryDto(
         int cpuMhz,
@@ -131,7 +138,9 @@ public sealed class OsHardwareSummaryDto
         bool hasBattery = false,
         float batteryCharge = 0f,
         float batteryMaxCharge = 0f,
-        bool hasInsertedIdCard = false)
+        bool hasInsertedIdCard = false,
+        List<string>? availableAccFiles = null,
+        string? selectedAccFile = null)
     {
         CpuMhz = cpuMhz;
         CpuLoadPercent = cpuLoadPercent;
@@ -158,6 +167,8 @@ public sealed class OsHardwareSummaryDto
         BatteryCharge = batteryCharge;
         BatteryMaxCharge = batteryMaxCharge;
         HasInsertedIdCard = hasInsertedIdCard;
+        AvailableAccFiles = availableAccFiles ?? new List<string>();
+        SelectedAccFile = selectedAccFile;
     }
 }
 
@@ -171,7 +182,7 @@ public sealed class OsUiState : BoundUserInterfaceState
     public string? OwnerJob { get; }
     public string? InsertedDiskName { get; }
     public bool FlashlightOn { get; }
-    public int CurrentView { get; }
+    public OsShellView CurrentView { get; }
     public NetEntity? ActiveChildProgram { get; }
     public List<OsProgramEntryDto> InstalledExecutables { get; }
     public List<OsProgramEntryDto> RunningPrograms { get; }
@@ -187,7 +198,7 @@ public sealed class OsUiState : BoundUserInterfaceState
         string? ownerJob,
         string? insertedDiskName,
         bool flashlightOn,
-        int currentView,
+        OsShellView currentView,
         NetEntity? activeChildProgram,
         List<OsProgramEntryDto> installedExecutables,
         List<OsProgramEntryDto> runningPrograms,
@@ -215,11 +226,11 @@ public sealed class OsUiState : BoundUserInterfaceState
 [Serializable, NetSerializable]
 public sealed class OsSetViewMessage : BoundUserInterfaceMessage
 {
-    public int ViewIndex { get; }
+    public OsShellView View { get; }
 
-    public OsSetViewMessage(int viewIndex)
+    public OsSetViewMessage(OsShellView view)
     {
-        ViewIndex = viewIndex;
+        View = view;
     }
 }
 

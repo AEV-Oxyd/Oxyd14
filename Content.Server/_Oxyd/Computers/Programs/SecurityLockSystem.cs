@@ -103,7 +103,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
             ent.Comp.IsSystemAdminAuthorized = true;
             ent.Comp.AuthorizedByLabel = label;
             ent.Comp.StatusMessage = $"Authorized ({label}).";
-            Dirty(ent);
             LogSecurityEvent(compUid, $"Security Lock authorized by System Admin ({label}).");
         }
 
@@ -117,7 +116,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
 
         ent.Comp.IsSystemAdminAuthorized = false;
         ent.Comp.AuthorizedByLabel = string.Empty;
-        Dirty(ent);
     }
 
     private void OnBuiOpened(Entity<SecurityLockProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -136,7 +134,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -163,7 +160,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
                 ent.Comp.StatusMessage = "Access denied: System Admin access required.";
             }
 
-            Dirty(ent);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -174,7 +170,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
             !ent.Comp.IsSystemAdminAuthorized)
         {
             ent.Comp.StatusMessage = "System Admin authorization required to modify lock settings.";
-            Dirty(ent);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -325,7 +320,7 @@ public sealed partial class SecurityLockSystem : EntitySystem
                 break;
         }
 
-        Dirty(ent);
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
         UpdateUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -493,7 +488,8 @@ public sealed partial class SecurityLockSystem : EntitySystem
             }
         }
 
-        if (_itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
+        if (TryComp<ItemSlotsComponent>(compUid, out var compSlots) &&
+            _itemSlots.TryGetSlot((compUid, compSlots), ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
             diskSlot.Item is { Valid: true } slotDisk &&
             Exists(slotDisk) &&
             TryComp<FileSystemComponent>(slotDisk, out diskFs))
@@ -521,16 +517,7 @@ public sealed partial class SecurityLockSystem : EntitySystem
             ? MetaData(hm).EntityName
             : MetaData(compUid).EntityName;
 
-        var accessOptions = new List<SecurityLockAccessOptionDto>();
-        foreach (var proto in _proto.EnumeratePrototypes<AccessLevelPrototype>()
-                     .OrderBy(p => p.GetAccessLevelName(), StringComparer.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(proto.ID))
-                continue;
-
-            var isSel = comp.RequiredAccessTags.Contains(proto.ID);
-            accessOptions.Add(new SecurityLockAccessOptionDto(proto.ID, proto.GetAccessLevelName(), isSel));
-        }
+        var selectedAccessTags = new List<ProtoId<AccessLevelPrototype>>(comp.RequiredAccessTags);
 
         var keyFiles = new List<SecurityLockKeyFileDto>();
         if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null && fs != null)
@@ -576,7 +563,7 @@ public sealed partial class SecurityLockSystem : EntitySystem
             comp.LockKeyLabel,
             comp.LockKeyId,
             comp.LockRequiresAllAccess,
-            accessOptions,
+            selectedAccessTags,
             keyFiles,
             hasDisk,
             diskName,

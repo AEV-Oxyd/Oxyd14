@@ -1,15 +1,14 @@
-using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentPause, AutoGenerateComponentState]
+[RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class NotekeeperProgramComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string CurrentFilePath = "/notes/shift_notes.txt";
 
-    [DataField, AutoNetworkedField, AutoPausedField]
+    [DataField, AutoPausedField]
     public TimeSpan NextPrintAllowedAfter = TimeSpan.Zero;
 
     [DataField]

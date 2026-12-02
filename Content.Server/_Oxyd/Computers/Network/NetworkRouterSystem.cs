@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using Content.Server._Oxyd.Computers.Cameras;
 using Content.Server._Oxyd.Computers.Programs;
 using Content.Server._Oxyd.Computers.ScreenSharing;
@@ -15,6 +16,7 @@ using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.Servers;
 using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Components;
 using Content.Shared.DeviceLinking.Events;
@@ -25,7 +27,10 @@ using Content.Shared.Lock;
 using Content.Shared.Power;
 using Content.Shared.SurveillanceCamera.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.GameStates;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Map.Enumerators;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -47,12 +52,14 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private ChunkEntitySystem _chunkEntities = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private OxydCameraSystem _cameras = default!;
+    [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 #if DEBUG
     [Dependency] private PowerReceiverSystem _power = default!;
@@ -64,6 +71,12 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<NetworkRouterComponent> _routerQuery = default!;
+    [Dependency] private EntityQuery<NetworkChunkComponent> _netChunkQuery = default!;
+    [Dependency] private EntityQuery<RegisteredRouterChunksComponent> _regRouterQuery = default!;
+    [Dependency] private EntityQuery<RegisteredEndpointChunkComponent> _regEndpointQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
+    [Dependency] private EntityQuery<SurveillanceCameraComponent> _camQuery = default!;
     [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
     [Dependency] private EntityQuery<DeviceLinkSinkComponent> _sinkQuery = default!;
 
@@ -76,10 +89,15 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 #endif
 
     private const float RouterLookupRange = 512f;
+    private const float MobileEndpointPollInterval = 1.0f;
     private const int MaxDnsEntries = 64;
     private const int MaxBlacklistEntries = 128;
     private const int MaxSnifferPayloadChars = 8192;
     private const int MaxSnifferEntryCount = 64;
+
+    private readonly HashSet<EntityUid> _unindexedRouters = new();
+    private readonly HashSet<EntityUid> _unindexedCameras = new();
+    private float _mobilePollAccum;
 
 #if DEBUG
     private EntityUid _debugRouter;
@@ -110,6 +128,139 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             subs.Event<NetNavigatorActionMessage>(OnNetNavigatorUiMessage);
         });
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        _mobilePollAccum += frameTime;
+        if (_mobilePollAccum < MobileEndpointPollInterval)
+            return;
+
+        _mobilePollAccum = 0f;
+        var curTime = _timing.CurTime;
+        var mobileQuery = EntityQueryEnumerator<ActiveMobileNetworkEndpointComponent, OxydComputerComponent>();
+        while (mobileQuery.MoveNext(out var compUid, out var mobile, out _))
+        {
+            if (curTime < mobile.NextUpdate)
+                continue;
+
+            mobile.NextUpdate = curTime + TimeSpan.FromSeconds(MobileEndpointPollInterval);
+
+            var carrier = GetCarrierEntity(compUid);
+            if ((_xformQuery.TryComp(carrier, out var xform) && xform.Anchored && xform.GridUid != null) ||
+                !HasActiveNetworkCard(compUid))
+            {
+                RemCompDeferred<ActiveMobileNetworkEndpointComponent>(compUid);
+                RefreshEndpointChunkIndex(compUid);
+                continue;
+            }
+
+            var router = FindNearestRouter(compUid);
+            mobile.LastRouter = router?.Owner;
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
+    {
+        _unindexedRouters.Clear();
+        _unindexedCameras.Clear();
+#if DEBUG
+        _debugRouter = EntityUid.Invalid;
+        _ensuringDebugRouter = false;
+#endif
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterStartup(Entity<NetworkRouterComponent> ent, ref ComponentStartup args)
+    {
+        RefreshRouterChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterAnchorChanged(Entity<NetworkRouterComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        RefreshRouterChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterParentChanged(Entity<NetworkRouterComponent> ent, ref EntParentChangedMessage args)
+    {
+        RefreshRouterChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterTerminating(Entity<NetworkRouterComponent> ent, ref EntityTerminatingEvent args)
+    {
+        UnregisterRouterFromChunks(ent.Owner);
+        _unindexedRouters.Remove(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterShutdown(Entity<NetworkRouterComponent> ent, ref ComponentShutdown args)
+    {
+        UnregisterRouterFromChunks(ent.Owner);
+        _unindexedRouters.Remove(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEndpointCompStartup(Entity<OxydComputerComponent> ent, ref ComponentStartup args)
+    {
+        RefreshEndpointChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEndpointCompHardwareChanged(Entity<OxydComputerComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        RefreshEndpointChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEndpointCompTerminating(Entity<OxydComputerComponent> ent, ref EntityTerminatingEvent args)
+    {
+        UnregisterEndpointFromChunk(ent.Owner);
+        RemCompDeferred<ActiveMobileNetworkEndpointComponent>(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostAnchorChanged(Entity<EmbeddedComputerHostComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        if (ent.Comp.ComputerEntity is { } cUid && Exists(cUid))
+            RefreshEndpointChunkIndex(cUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostParentChanged(Entity<EmbeddedComputerHostComponent> ent, ref EntParentChangedMessage args)
+    {
+        if (ent.Comp.ComputerEntity is { } cUid && Exists(cUid))
+            RefreshEndpointChunkIndex(cUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraEndpointStartup(Entity<SurveillanceCameraComponent> ent, ref ComponentStartup args)
+    {
+        RefreshEndpointChunkIndex(ent.Owner, isCamera: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraEndpointAnchorChanged(Entity<SurveillanceCameraComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        RefreshEndpointChunkIndex(ent.Owner, isCamera: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraEndpointParentChanged(Entity<SurveillanceCameraComponent> ent, ref EntParentChangedMessage args)
+    {
+        RefreshEndpointChunkIndex(ent.Owner, isCamera: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCameraEndpointTerminating(Entity<SurveillanceCameraComponent> ent, ref EntityTerminatingEvent args)
+    {
+        UnregisterEndpointFromChunk(ent.Owner);
+        _unindexedCameras.Remove(ent.Owner);
     }
 
 #if DEBUG
@@ -211,13 +362,6 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     }
 
 #if DEBUG
-    [SubscribeLocalEvent]
-    private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
-    {
-        _debugRouter = EntityUid.Invalid;
-        _ensuringDebugRouter = false;
-    }
-
     /// <summary>
     /// Returns true if any non-debug DataServer entity exists and has an operational network interface.
     /// </summary>
@@ -381,6 +525,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             UpdateNetNavigatorUi(ent.Owner);
             return;
         }
@@ -390,6 +535,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             case NetNavigatorAction.Probe:
                 RunNetNavigatorProbe(ent.Owner, ent.Comp);
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
                 return;
 
             case NetNavigatorAction.ToggleLocalDiscoverable:
@@ -397,9 +543,11 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 {
                     cComp.NetworkDiscoverable = !cComp.NetworkDiscoverable;
                     Dirty(compUid, cComp);
-                    ent.Comp.StatusMessage = cComp.NetworkDiscoverable
+                    var toggleMsg = cComp.NetworkDiscoverable
                         ? "Local device discoverability enabled (visible to network probes)."
                         : "Local device discoverability disabled (hidden from network probes).";
+                    ent.Comp.StatusMessage = toggleMsg;
+                    _computer.SendProgramActionToast(ent.Owner, toggleMsg, msg.Actor);
                 }
                 RunNetNavigatorProbe(ent.Owner, ent.Comp);
                 return;
@@ -711,6 +859,18 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return;
         }
 
+        var isDataServer = TryComp<DataServerComponent>(compUid, out var srvComp) ||
+                           (hostUid is { Valid: true } srvHost && TryComp(srvHost, out srvComp));
+        if (isDataServer && srvComp != null && !srvComp.AllowRemoteAuth)
+        {
+            var hasRemoteCred = !string.IsNullOrEmpty(comp.SshPassword) ||
+                                !string.IsNullOrEmpty(comp.LockPassword) ||
+                                !string.IsNullOrEmpty(comp.LockKeySecret);
+            authRequired = true;
+            authSummary = hasRemoteCred ? "PASS + ADMIN" : "LOCAL ONLY";
+            return;
+        }
+
         var methods = new List<string>();
         var hasPassword = !string.IsNullOrEmpty(comp.LockPassword) || !string.IsNullOrEmpty(comp.SshPassword);
         var hasKey = !string.IsNullOrEmpty(comp.LockKeySecret);
@@ -743,6 +903,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             UpdateRouterProgramUi(ent.Owner);
             return;
         }
@@ -752,6 +913,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (router == null)
         {
             ent.Comp.StatusMessage = "ERROR: No active Network Router found.";
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             UpdateRouterProgramUi(ent.Owner);
             return;
         }
@@ -760,6 +922,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (msg.Action != RouterUiAction.Refresh && !isRouterHost)
         {
             ent.Comp.StatusMessage = "Access denied: Router administration must be performed directly on the Station Network Router.";
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             UpdateRouterProgramUi(ent.Owner);
             return;
         }
@@ -827,6 +990,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 ent.Comp.StatusMessage = "Cleared router packet buffer.";
                 break;
         }
+
+        if (msg.Action != RouterUiAction.Refresh)
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
 
         UpdateRouterProgramUi(ent.Owner);
     }
@@ -1210,11 +1376,16 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         ComputerPacket compPkt;
         if (isDeviceLinkCommandPacket)
         {
-            var resolvedCmd = modifiedEntries.TryGetValue("Command", out var editedCmd) && !string.IsNullOrWhiteSpace(editedCmd)
+            var rawCommandLine = modifiedEntries.TryGetValue("Command", out var editedCmd) && !string.IsNullOrWhiteSpace(editedCmd)
                 ? editedCmd.Trim()
                 : captured.Parameters.TryGetValue("Command", out var origCmd) && !string.IsNullOrWhiteSpace(origCmd)
                     ? origCmd.Trim()
                     : "status";
+
+            var spaceIdx = rawCommandLine.IndexOf(' ');
+            var resolvedCmd = spaceIdx > 0 ? rawCommandLine[..spaceIdx].Trim() : rawCommandLine;
+            var inlineArg = spaceIdx > 0 ? rawCommandLine[(spaceIdx + 1)..].Trim() : string.Empty;
+
             if (resolvedCmd.Equals("vfs_packet_write", StringComparison.OrdinalIgnoreCase))
             {
                 snifferComp.StatusMessage = "Blocked: cannot forge 'vfs_packet_write' via DeviceLink command packet.";
@@ -1222,6 +1393,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             }
 
             compPkt = new ComputerPacket(resolvedCmd);
+            if (!string.IsNullOrEmpty(inlineArg) && !modifiedEntries.ContainsKey("Argument"))
+                compPkt.Set("Argument", inlineArg);
+
             foreach (var (k, v) in modifiedEntries)
             {
                 if (k.Equals("Command", StringComparison.OrdinalIgnoreCase) || k.Equals("SinkPort", StringComparison.OrdinalIgnoreCase))
@@ -1229,13 +1403,26 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 compPkt.Set(k, v);
             }
 
+            if (Exists(msg.Actor))
+                compPkt.SetReference("Actor", msg.Actor);
+
+            if (_computer.IsJailbrokenOs(compUid) ||
+                _computer.CheckProgramTargetAccess(compUid, sinkOwnerUid, out _) ||
+                (Exists(msg.Actor) && _accessReader.IsAllowed(msg.Actor, sinkOwnerUid)))
+            {
+                compPkt.SetReference("RemoteAuthorizedComputer", compUid);
+            }
+
             modPkt.Protocol = $"DEVLINK:{sinkPortProto.Id}";
             modPkt.Parameters["SinkPort"] = sinkPortProto.Id;
             modPkt.Parameters["Command"] = resolvedCmd;
+            var effectiveArg = compPkt.GetString("Argument", string.Empty);
+            if (!string.IsNullOrEmpty(effectiveArg))
+                modPkt.Parameters["Argument"] = effectiveArg;
             var argsText = compPkt.Data.Count > 0
                 ? $" [{string.Join(", ", compPkt.Data.Select(kv => $"{kv.Key}={kv.Value}"))}]"
                 : string.Empty;
-            modPkt.PayloadSummary = $"Packet sent to {sinkPortProto.Id} ({resolvedCmd}){argsText}";
+            modPkt.PayloadSummary = $"Sends '{resolvedCmd}' -> {sinkPortProto.Id}{argsText}";
         }
         else
         {
@@ -1301,7 +1488,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                     _deviceLink.InvokeDirect(compUid, sinkOwnerUid, sinkPortProto, compPkt);
                     if (Exists(progUid) && TryComp<PacketSnifferProgramComponent>(progUid, out var sc))
                     {
-                        sc.StatusMessage = $"Delivered {modPkt.Protocol} packet -> [{destGuid}]:{sinkPortProto.Id} (REMOTE, {modifiedEntries.Count} entries).";
+                        sc.StatusMessage = isDeviceLinkCommandPacket
+                            ? $"Sent command '{compPkt.PacketType}' -> [{destGuid}]:{sinkPortProto.Id} (REMOTE)."
+                            : $"Delivered {modPkt.Protocol} packet -> [{destGuid}]:{sinkPortProto.Id} (REMOTE, {modifiedEntries.Count} entries).";
                         UpdatePacketSnifferUi(progUid);
                     }
                     RefreshAllPacketSniffers();
@@ -1326,8 +1515,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         _deviceLink.EnsureSourcePort(compUid, PortComputerCommandSender);
         _deviceLink.InvokeDirect(compUid, sinkOwnerUid, sinkPortProto, compPkt);
 
-        snifferComp.StatusMessage =
-            $"Sent {modPkt.Protocol} packet -> [{destGuid}]:{sinkPortProto.Id} (LOCAL, {modifiedEntries.Count} entries).";
+        snifferComp.StatusMessage = isDeviceLinkCommandPacket
+            ? $"Sent command '{compPkt.PacketType}' -> [{destGuid}]:{sinkPortProto.Id} (LOCAL)."
+            : $"Sent {modPkt.Protocol} packet -> [{destGuid}]:{sinkPortProto.Id} (LOCAL, {modifiedEntries.Count} entries).";
         RefreshAllPacketSniffers();
     }
 
@@ -1475,18 +1665,19 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                         jobIcon = mCols[1];
                 }
 
-                data[$"row_{idx++}"] = $"{charName.Trim()}\t{jobTitle.Trim()}\t{jobProto}\t{jobIcon}";
+                data[(idx + 1).ToString()] = $"{charName.Trim()}\t{jobTitle.Trim()}\t{jobProto}\t{jobIcon}";
+                idx++;
             }
 
-            var updated = new DatabaseVirtualFile
+            var updated = new DatabaseVirtualFile(data)
             {
                 Name = "crew_manifest",
                 Extension = "db",
                 Directory = "/records/",
                 TableName = "crew_manifest",
-                Data = data,
                 Size = Math.Max(128, data.Count * 64)
             };
+            RecordsDbCodec.EnsurePrefilledSlots(updated);
 
             if (!_fileSystem.TryWriteFile(driveUid.Value, updated, fs))
             {
@@ -1528,13 +1719,12 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 data[$"rec_{idx++}"] = $"{charName.Trim()}\t{jobTitle}\t{statusStr}\t{reason}\t{initiator}";
             }
 
-            var updated = new DatabaseVirtualFile
+            var updated = new DatabaseVirtualFile(data)
             {
                 Name = "wanted_list",
                 Extension = "db",
                 Directory = "/records/",
                 TableName = "wanted_list",
-                Data = data,
                 Size = Math.Max(128, data.Count * 64)
             };
 
@@ -1575,13 +1765,12 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 data[$"art_{idx++}"] = $"{title.Trim()}\t{author}\t{ticks}\t{content.Replace('\t', ' ')}";
             }
 
-            var updated = new DatabaseVirtualFile
+            var updated = new DatabaseVirtualFile(data)
             {
                 Name = "articles",
                 Extension = "db",
                 Directory = "/news/",
                 TableName = "station_news",
-                Data = data,
                 Size = Math.Max(128, data.Count * 128)
             };
 
@@ -1624,13 +1813,12 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             var dbData = new Dictionary<string, string>(pkt.EditableEntries);
             if (markTampered)
                 dbData["__tampered"] = "1";
-            genericFile = new DatabaseVirtualFile
+            genericFile = new DatabaseVirtualFile(dbData)
             {
                 Name = fName,
                 Extension = fExt,
                 Directory = dir,
                 TableName = fName,
-                Data = dbData,
                 Size = Math.Max(128, dbData.Count * 64)
             };
         }
@@ -1735,27 +1923,320 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         return false;
     }
 
+    private EntityUid GetCarrierEntity(EntityUid uid)
+    {
+        if (_computerQuery.TryComp(uid, out var comp) && comp.HostMachine is { Valid: true } hm && Exists(hm))
+            return hm;
+        return uid;
+    }
+
+    public void RefreshRouterChunkIndex(EntityUid routerUid)
+    {
+        UnregisterRouterFromChunks(routerUid);
+        _unindexedRouters.Remove(routerUid);
+
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid) || _debugFallbackQuery.HasComp(routerUid))
+            return;
+
+        if (!_xformQuery.TryComp(routerUid, out var xform))
+            return;
+
+        if (!xform.Anchored || xform.GridUid is not { Valid: true } gridUid || !_gridQuery.TryComp(gridUid, out var grid))
+        {
+            _unindexedRouters.Add(routerUid);
+            return;
+        }
+
+        var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
+        var rangeSq = RouterLookupRange * RouterLookupRange;
+        var reg = EnsureComp<RegisteredRouterChunksComponent>(routerUid);
+        var enumerator = new ChunkIndicesEnumerator(localPos, RouterLookupRange, ChunkEntitySystem.ChunkSize);
+
+        while (enumerator.MoveNext(out var chunkIdxNullable))
+        {
+            var chunkIdx = chunkIdxNullable.Value;
+            if (!_mapSystem.HasChunk(gridUid, grid, chunkIdx))
+                continue;
+
+            var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
+            var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
+            var clamped = Vector2.Clamp(localPos, chunkMin, chunkMax);
+            if ((clamped - localPos).LengthSquared() > rangeSq)
+                continue;
+
+            var chunkEnt = _chunkEntities.GetOrCreateChunk(gridUid, chunkIdx);
+            EnsureComp<NetworkChunkComponent>(chunkEnt.Owner).StaticRouters.Add(routerUid);
+            reg.Chunks.Add((gridUid, chunkIdx));
+        }
+    }
+
+    private void UnregisterRouterFromChunks(EntityUid routerUid)
+    {
+        if (!_regRouterQuery.TryComp(routerUid, out var reg))
+            return;
+
+        foreach (var (gridUid, chunkIdx) in reg.Chunks)
+        {
+            if (!_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt))
+                continue;
+
+            if (_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+            {
+                netChunk.StaticRouters.Remove(routerUid);
+                CleanupEmptyNetworkChunk(chunkEnt.Value.Owner, netChunk);
+            }
+        }
+
+        reg.Chunks.Clear();
+    }
+
+    public void RefreshEndpointChunkIndex(EntityUid endpointOrCompUid, bool isCamera = false)
+    {
+        var entityUid = isCamera ? endpointOrCompUid : UnwrapComputerEntity(endpointOrCompUid);
+        UnregisterEndpointFromChunk(entityUid);
+        if (isCamera)
+            _unindexedCameras.Remove(entityUid);
+
+        if (!Exists(entityUid) || TerminatingOrDeleted(entityUid))
+            return;
+
+        if (!isCamera && _debugFallbackQuery.HasComp(entityUid))
+            return;
+
+        var carrier = isCamera ? entityUid : GetCarrierEntity(entityUid);
+        if (!_xformQuery.TryComp(carrier, out var xform))
+            return;
+
+        if (xform.Anchored && xform.GridUid is { Valid: true } gridUid && _gridQuery.TryComp(gridUid, out var grid))
+        {
+            if (!isCamera)
+                RemCompDeferred<ActiveMobileNetworkEndpointComponent>(entityUid);
+
+            var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
+            var chunkIdx = ChunkEntitySystem.GetChunkIndices(localPos);
+            if (_mapSystem.HasChunk(gridUid, grid, chunkIdx))
+            {
+                var chunkEnt = _chunkEntities.GetOrCreateChunk(gridUid, chunkIdx);
+                var netChunk = EnsureComp<NetworkChunkComponent>(chunkEnt.Owner);
+                if (isCamera)
+                    netChunk.StaticCameras.Add(entityUid);
+                else
+                    netChunk.StaticEndpoints.Add(entityUid);
+
+                var regEp = EnsureComp<RegisteredEndpointChunkComponent>(entityUid);
+                regEp.GridUid = gridUid;
+                regEp.Chunk = chunkIdx;
+                regEp.IsCamera = isCamera;
+
+                EnsureCoveringRoutersRegisteredOnChunk(gridUid, chunkIdx, netChunk);
+            }
+            else if (isCamera)
+            {
+                _unindexedCameras.Add(entityUid);
+            }
+            return;
+        }
+
+        if (isCamera)
+        {
+            _unindexedCameras.Add(entityUid);
+        }
+        else if (HasActiveNetworkCard(entityUid))
+        {
+            var mobile = EnsureComp<ActiveMobileNetworkEndpointComponent>(entityUid);
+            mobile.LastRouter = FindNearestRouter(entityUid)?.Owner;
+        }
+        else
+        {
+            RemCompDeferred<ActiveMobileNetworkEndpointComponent>(entityUid);
+        }
+    }
+
+    private void UnregisterEndpointFromChunk(EntityUid entityUid)
+    {
+        if (!_regEndpointQuery.TryComp(entityUid, out var reg))
+            return;
+
+        if (_chunkEntities.TryGetChunk(reg.GridUid, reg.Chunk, out var chunkEnt) &&
+            _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+        {
+            if (reg.IsCamera)
+                netChunk.StaticCameras.Remove(entityUid);
+            else
+                netChunk.StaticEndpoints.Remove(entityUid);
+
+            CleanupEmptyNetworkChunk(chunkEnt.Value.Owner, netChunk);
+        }
+
+        RemCompDeferred<RegisteredEndpointChunkComponent>(entityUid);
+    }
+
+    private void EnsureCoveringRoutersRegisteredOnChunk(EntityUid gridUid, Vector2i chunkIdx, NetworkChunkComponent netChunk)
+    {
+        var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
+        var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
+        var rangeSq = RouterLookupRange * RouterLookupRange;
+
+        var routerQuery = EntityQueryEnumerator<NetworkRouterComponent, TransformComponent>();
+        while (routerQuery.MoveNext(out var rUid, out _, out var rXform))
+        {
+            if (_debugFallbackQuery.HasComp(rUid) || !rXform.Anchored || rXform.GridUid != gridUid)
+                continue;
+
+            if (netChunk.StaticRouters.Contains(rUid))
+                continue;
+
+            var rLocal = Vector2.Transform(_transform.GetWorldPosition(rXform), _transform.GetInvWorldMatrix(gridUid));
+            var clamped = Vector2.Clamp(rLocal, chunkMin, chunkMax);
+            if ((clamped - rLocal).LengthSquared() <= rangeSq)
+            {
+                netChunk.StaticRouters.Add(rUid);
+                EnsureComp<RegisteredRouterChunksComponent>(rUid).Chunks.Add((gridUid, chunkIdx));
+            }
+        }
+    }
+
+    private void CleanupEmptyNetworkChunk(EntityUid chunkUid, NetworkChunkComponent netChunk)
+    {
+        if (netChunk.StaticRouters.Count > 0 || netChunk.StaticEndpoints.Count > 0 || netChunk.StaticCameras.Count > 0)
+            return;
+
+        RemComp<NetworkChunkComponent>(chunkUid);
+        if (TryComp<ChunkEntityComponent>(chunkUid, out var ce))
+            _chunkEntities.TryRemoveChunk((chunkUid, ce, MetaData(chunkUid)));
+    }
+
+    public List<Entity<NetworkRouterComponent>> GetRoutersCoveringEntity(EntityUid origin, float maxRange = RouterLookupRange)
+    {
+        var results = new List<Entity<NetworkRouterComponent>>();
+        var carrier = GetCarrierEntity(origin);
+        if (!Exists(carrier) || TerminatingOrDeleted(carrier))
+            return results;
+
+        var originCoords = _transform.GetMapCoordinates(carrier);
+        if (originCoords.MapId == MapId.Nullspace)
+            return results;
+
+        var maxRangeSq = maxRange * maxRange;
+        var seen = new HashSet<EntityUid>();
+
+        void TryAddRouter(EntityUid rUid)
+        {
+            if (!seen.Add(rUid) || _debugFallbackQuery.HasComp(rUid) || !_routerQuery.TryComp(rUid, out var rComp))
+                return;
+
+            if (!IsRouterOperational(rUid))
+                return;
+
+            var rCoords = _transform.GetMapCoordinates(rUid);
+            if (rCoords.MapId != originCoords.MapId)
+                return;
+
+            if ((rCoords.Position - originCoords.Position).LengthSquared() <= maxRangeSq)
+                results.Add((rUid, rComp));
+        }
+
+        if (_xformQuery.TryComp(carrier, out var xform) && xform.GridUid is { Valid: true } gridUid)
+        {
+            var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
+            var chunkIdx = ChunkEntitySystem.GetChunkIndices(localPos);
+            if (_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) &&
+                _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+            {
+                foreach (var rUid in netChunk.StaticRouters)
+                    TryAddRouter(rUid);
+            }
+        }
+
+        foreach (var rUid in _unindexedRouters)
+            TryAddRouter(rUid);
+
+        if (results.Count == 0)
+        {
+            var routerEnum = EntityQueryEnumerator<NetworkRouterComponent>();
+            while (routerEnum.MoveNext(out var rUid, out _))
+                TryAddRouter(rUid);
+        }
+
+        return results;
+    }
+
+    public List<Entity<SurveillanceCameraComponent>> GetChunkCamerasForRouter(
+        Entity<NetworkRouterComponent> router,
+        float maxRange = RouterLookupRange,
+        EntityUid? fallbackOrigin = null)
+    {
+        var result = new List<Entity<SurveillanceCameraComponent>>();
+        var rCoords = _transform.GetMapCoordinates(router.Owner);
+        var refCoords = rCoords;
+        var seen = new HashSet<EntityUid>();
+        var rangeSq = maxRange * maxRange;
+
+        void TryAddCamera(EntityUid camUid)
+        {
+            if (!seen.Add(camUid) || !Exists(camUid) || TerminatingOrDeleted(camUid) || !_camQuery.TryComp(camUid, out var camComp))
+                return;
+
+            if (refCoords.MapId != MapId.Nullspace)
+            {
+                var cCoords = _transform.GetMapCoordinates(camUid);
+                if (cCoords.MapId != refCoords.MapId || (cCoords.Position - refCoords.Position).LengthSquared() > rangeSq)
+                    return;
+            }
+
+            result.Add((camUid, camComp));
+        }
+
+        if (rCoords.MapId == MapId.Nullspace && fallbackOrigin is { Valid: true } fbOrigin && Exists(fbOrigin))
+        {
+            var fbCarrier = GetCarrierEntity(fbOrigin);
+            refCoords = _transform.GetMapCoordinates(fbCarrier);
+            if (_xformQuery.TryComp(fbCarrier, out var fbXform) && fbXform.GridUid is { Valid: true } fbGridUid)
+            {
+                var fbLocalPos = Vector2.Transform(_transform.GetWorldPosition(fbXform), _transform.GetInvWorldMatrix(fbGridUid));
+                var chunkEnum = _chunkEntities.GetChunksInRange(fbGridUid, fbLocalPos, maxRange);
+                while (chunkEnum.MoveNext(out var chunkEnt))
+                {
+                    if (!_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+                        continue;
+
+                    foreach (var camUid in netChunk.StaticCameras)
+                        TryAddCamera(camUid);
+                }
+            }
+        }
+        else if (_regRouterQuery.TryComp(router.Owner, out var reg))
+        {
+            foreach (var (gridUid, chunkIdx) in reg.Chunks)
+            {
+                if (!_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) ||
+                    !_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+                {
+                    continue;
+                }
+
+                foreach (var camUid in netChunk.StaticCameras)
+                    TryAddCamera(camUid);
+            }
+        }
+
+        foreach (var camUid in _unindexedCameras)
+            TryAddCamera(camUid);
+
+        return result;
+    }
+
     public Entity<NetworkRouterComponent>? FindNearestRouter(EntityUid origin)
     {
-        var originCoords = _transform.GetMapCoordinates(origin);
+        var carrier = GetCarrierEntity(origin);
+        var originCoords = _transform.GetMapCoordinates(carrier);
         Entity<NetworkRouterComponent>? best = null;
         var bestDist = float.MaxValue;
 
         if (originCoords.MapId != MapId.Nullspace)
         {
-            var candidates = _lookup.GetEntitiesInRange<NetworkRouterComponent>(
-                originCoords,
-                RouterLookupRange,
-                LookupFlags.All | LookupFlags.Approximate);
-
-            foreach (var rEnt in candidates)
+            foreach (var rEnt in GetRoutersCoveringEntity(origin))
             {
-                if (_debugFallbackQuery.HasComp(rEnt.Owner))
-                    continue;
-
-                if (!IsRouterOperational(rEnt.Owner))
-                    continue;
-
                 var dist = (_transform.GetMapCoordinates(rEnt.Owner).Position - originCoords.Position).LengthSquared();
                 if (dist < bestDist)
                 {
@@ -1873,18 +2354,37 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 #endif
 
         router.Comp.ConnectedDevices.Clear();
-        var compQuery = EntityQueryEnumerator<OxydComputerComponent>();
-        while (compQuery.MoveNext(out var uid, out _))
+
+        void TryRegisterEndpoint(EntityUid epCompUid)
         {
-            if (_debugFallbackQuery.TryComp(uid, out var marker) && !marker.IsServer)
-                continue;
+            if (!Exists(epCompUid) || TerminatingOrDeleted(epCompUid) || !HasActiveNetworkCard(epCompUid))
+                return;
 
-            if (!HasActiveNetworkCard(uid))
-                continue;
-
-            var guid = EnsureDeviceGuid(uid);
+            var guid = EnsureDeviceGuid(epCompUid);
             if (!router.Comp.ConnectedDevices.Contains(guid))
                 router.Comp.ConnectedDevices.Add(guid);
+        }
+
+        if (_regRouterQuery.TryComp(router.Owner, out var reg))
+        {
+            foreach (var (gridUid, chunkIdx) in reg.Chunks)
+            {
+                if (!_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) ||
+                    !_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+                {
+                    continue;
+                }
+
+                foreach (var epUid in netChunk.StaticEndpoints)
+                    TryRegisterEndpoint(epUid);
+            }
+        }
+
+        var mobileQuery = EntityQueryEnumerator<ActiveMobileNetworkEndpointComponent, OxydComputerComponent>();
+        while (mobileQuery.MoveNext(out var mobileCompUid, out var mobile, out _))
+        {
+            if (mobile.LastRouter == router.Owner || FindNearestRouter(mobileCompUid)?.Owner == router.Owner)
+                TryRegisterEndpoint(mobileCompUid);
         }
 
         var srvQuery = EntityQueryEnumerator<DataServerComponent>();

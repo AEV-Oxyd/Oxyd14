@@ -87,24 +87,18 @@ public sealed partial class AccessEncoderSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnOsAuthChanged(Entity<AccessEncoderProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+    {
+        UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
     private void OnCardReaderChanged(Entity<AccessEncoderProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
     {
         if (TryGetEncoderSlotCard(args.ComputerUid, out var card, out _))
             PopulateFromCard(ent.Comp, card);
 
         UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnHostContainerInserted(Entity<EmbeddedComputerHostComponent> ent, ref EntInsertedIntoContainerMessage args)
-    {
-        RefreshHostEncoderPrograms(ent, cardInserted: true);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnHostContainerRemoved(Entity<EmbeddedComputerHostComponent> ent, ref EntRemovedFromContainerMessage args)
-    {
-        RefreshHostEncoderPrograms(ent, cardInserted: false);
     }
 
     [SubscribeLocalEvent]
@@ -133,6 +127,7 @@ public sealed partial class AccessEncoderSystem : EntitySystem
 
         PopulateFromCard(ent.Comp, scanned.Card);
         ent.Comp.StatusMessage = $"Read ID Slot card ({ent.Comp.LastCardName}): {ent.Comp.LastCardAccessTags.Count} access codes.";
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, scanned.User);
         UpdateUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -145,6 +140,7 @@ public sealed partial class AccessEncoderSystem : EntitySystem
         if (TryGetEncoderSlotCard(compUid, out var card, out _) && string.IsNullOrWhiteSpace(ent.Comp.LastCardName))
             PopulateFromCard(ent.Comp, card);
 
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
         UpdateUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -156,6 +152,7 @@ public sealed partial class AccessEncoderSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
+            _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -165,7 +162,8 @@ public sealed partial class AccessEncoderSystem : EntitySystem
             case AccessEncoderAction.Refresh:
                 if (TryGetEncoderSlotCard(compUid, out var refreshCard, out _))
                     PopulateFromCard(ent.Comp, refreshCard);
-                break;
+                UpdateUi(ent.Owner, compUid, ent.Comp);
+                return;
 
             case AccessEncoderAction.ToggleCardSlot:
                 HandleToggleSlot(ent.Comp, compUid, args.Actor);
@@ -221,23 +219,8 @@ public sealed partial class AccessEncoderSystem : EntitySystem
                 break;
         }
 
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
         UpdateUi(ent.Owner, compUid, ent.Comp);
-    }
-
-    private void RefreshHostEncoderPrograms(Entity<EmbeddedComputerHostComponent> host, bool cardInserted)
-    {
-        if (host.Comp.ComputerEntity is not { } compUid || !_computerQuery.TryComp(compUid, out var comp))
-            return;
-
-        foreach (var progUid in comp.RunningPrograms)
-        {
-            if (TryComp<AccessEncoderProgramComponent>(progUid, out var enc))
-            {
-                if (cardInserted && TryGetEncoderSlotCard(compUid, out var card, out _))
-                    PopulateFromCard(enc, card);
-                UpdateUi(progUid, compUid, enc);
-            }
-        }
     }
 
     private void HandleToggleSlot(AccessEncoderProgramComponent comp, EntityUid compUid, EntityUid actor)
@@ -475,9 +458,7 @@ internal static class IdCardProgramHelpers
                 filesByPath[acc.FullPath] = acc;
         }
 
-        if (itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            entMan.TryGetComponent<FileSystemComponent>(diskUid, out var diskFs))
+        if (TryResolveDiskFileSystem(compUid, itemSlots, entMan, out var diskUid, out var diskFs))
         {
             foreach (var acc in fileSystem.GetFilesByType<AccessCodesVirtualFile>(diskUid, diskFs))
             {
@@ -487,6 +468,40 @@ internal static class IdCardProgramHelpers
         }
 
         return filesByPath.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static bool TryResolveDiskFileSystem(
+        EntityUid compUid,
+        ItemSlotsSystem itemSlots,
+        IEntityManager entMan,
+        out EntityUid diskUid,
+        [NotNullWhen(true)] out FileSystemComponent? diskFs)
+    {
+        diskUid = EntityUid.Invalid;
+        diskFs = null;
+
+        if (entMan.TryGetComponent<ItemSlotsComponent>(compUid, out var compSlots) &&
+            itemSlots.TryGetSlot((compUid, compSlots), ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
+            diskSlot.Item is { Valid: true } modDisk &&
+            entMan.TryGetComponent(modDisk, out diskFs))
+        {
+            diskUid = modDisk;
+            return true;
+        }
+
+        if (entMan.TryGetComponent<OxydComputerComponent>(compUid, out var comp) &&
+            comp.HostMachine is { Valid: true } hostUid &&
+            entMan.TryGetComponent<PdaComponent>(hostUid, out var pda))
+        {
+            var pdaDisk = pda.DiskSlot.Item ?? pda.ContainedDisk;
+            if (pdaDisk is { Valid: true } pd && entMan.TryGetComponent(pd, out diskFs))
+            {
+                diskUid = pd;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static bool TryGetAccFile(
@@ -518,9 +533,7 @@ internal static class IdCardProgramHelpers
             return true;
         }
 
-        if (itemSlots.TryGetSlot(compUid, ModularComputerComponent.SlotDiskModule, out var diskSlot) &&
-            diskSlot.Item is { Valid: true } diskUid &&
-            entMan.TryGetComponent<FileSystemComponent>(diskUid, out var diskFs) &&
+        if (TryResolveDiskFileSystem(compUid, itemSlots, entMan, out var diskUid, out var diskFs) &&
             fileSystem.TryGetFile(diskUid, normalized, out accFile, diskFs))
         {
             return true;

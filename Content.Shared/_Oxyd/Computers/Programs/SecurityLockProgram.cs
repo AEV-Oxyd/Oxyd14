@@ -1,4 +1,5 @@
-using Robust.Shared.GameStates;
+using Content.Shared.Access;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
@@ -7,10 +8,10 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Security Lock application (/bin/security_lock.nte) allowing users to lock a computer
 /// behind a password, a key-based password (.key file), and/or a configurable set of ID access tags.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class SecurityLockProgramComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string StatusMessage = string.Empty;
 
     /// <summary>
@@ -18,10 +19,10 @@ public sealed partial class SecurityLockProgramComponent : Component
     /// before configuring or toggling software security locks.
     /// Automatically cleared on close/deactivation.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool IsSystemAdminAuthorized;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string AuthorizedByLabel = string.Empty;
 }
 
@@ -50,21 +51,6 @@ public sealed class SecurityLockKeyFileDto
 }
 
 [Serializable, NetSerializable]
-public sealed class SecurityLockAccessOptionDto
-{
-    public string AccessId { get; }
-    public string DisplayName { get; }
-    public bool IsSelected { get; }
-
-    public SecurityLockAccessOptionDto(string accessId, string displayName, bool isSelected)
-    {
-        AccessId = accessId;
-        DisplayName = displayName;
-        IsSelected = isSelected;
-    }
-}
-
-[Serializable, NetSerializable]
 public sealed class SecurityLockUiState : BoundUserInterfaceState
 {
     public string DeviceGuid { get; }
@@ -75,7 +61,7 @@ public sealed class SecurityLockUiState : BoundUserInterfaceState
     public string KeyLabel { get; }
     public string KeyId { get; }
     public bool RequireAllAccess { get; }
-    public List<SecurityLockAccessOptionDto> AccessOptions { get; }
+    public List<ProtoId<AccessLevelPrototype>> SelectedAccessTags { get; }
     public List<SecurityLockKeyFileDto> KeyFiles { get; }
     public bool HasInsertedDisk { get; }
     public string? InsertedDiskName { get; }
@@ -97,7 +83,7 @@ public sealed class SecurityLockUiState : BoundUserInterfaceState
         string keyLabel,
         string keyId,
         bool requireAllAccess,
-        List<SecurityLockAccessOptionDto> accessOptions,
+        List<ProtoId<AccessLevelPrototype>> selectedAccessTags,
         List<SecurityLockKeyFileDto> keyFiles,
         bool hasInsertedDisk,
         string? insertedDiskName,
@@ -118,7 +104,7 @@ public sealed class SecurityLockUiState : BoundUserInterfaceState
         KeyLabel = keyLabel;
         KeyId = keyId;
         RequireAllAccess = requireAllAccess;
-        AccessOptions = accessOptions;
+        SelectedAccessTags = selectedAccessTags;
         KeyFiles = keyFiles;
         HasInsertedDisk = hasInsertedDisk;
         InsertedDiskName = insertedDiskName;

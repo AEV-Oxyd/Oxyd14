@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using Content.Server.Power.Components;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Hardware;
@@ -6,6 +7,7 @@ using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared.DeviceNetwork;
 using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.DeviceNetwork.Events;
+using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -22,21 +24,26 @@ public readonly record struct RouterPacketRecordedEvent(NetworkDataPacket Packet
 public sealed partial class NetworkBandwidthSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private ChunkEntitySystem _chunkEntities = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedDeviceGuidSystem _guid = default!;
 
     [Dependency] private EntityQuery<NetworkBandwidthComponent> _bwQuery = default!;
     [Dependency] private EntityQuery<NetworkRouterComponent> _routerQuery = default!;
+    [Dependency] private EntityQuery<NetworkChunkComponent> _netChunkQuery = default!;
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _powerQuery = default!;
     [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
+    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
     private const float RouterLookupRange = 512f;
     private const int DefaultRouterFallbackBps = 65536;
     private static readonly TimeSpan ProgressNotifyInterval = TimeSpan.FromSeconds(0.15);
+
+    private readonly Dictionary<EntityUid, int> _senderTransferCounts = new();
+    private readonly Dictionary<EntityUid, int> _receiverTransferCounts = new();
 
     public override void Update(float frameTime)
     {
@@ -131,6 +138,22 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
     private void UpdateRouterTransferQueues(float frameTime, TimeSpan curTime)
     {
+        _senderTransferCounts.Clear();
+        _receiverTransferCounts.Clear();
+
+        var countQuery = EntityQueryEnumerator<ActiveRouterTransferQueueComponent, NetworkRouterComponent>();
+        while (countQuery.MoveNext(out var countRouterUid, out var countQueue, out _))
+        {
+            if (countQueue.Transfers.Count == 0 || !IsRouterHostOperational(countRouterUid))
+                continue;
+
+            foreach (var xfer in countQueue.Transfers)
+            {
+                _senderTransferCounts[xfer.SourceCompUid] = _senderTransferCounts.GetValueOrDefault(xfer.SourceCompUid) + 1;
+                _receiverTransferCounts[xfer.TargetCompUid] = _receiverTransferCounts.GetValueOrDefault(xfer.TargetCompUid) + 1;
+            }
+        }
+
         var queueQuery = EntityQueryEnumerator<ActiveRouterTransferQueueComponent, NetworkRouterComponent>();
         while (queueQuery.MoveNext(out var routerUid, out var queue, out var router))
         {
@@ -151,7 +174,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             var routerMaxBps = _bwQuery.TryComp(routerCompUid, out var rBw) && rBw.MaxBps > 0
                 ? rBw.MaxBps
                 : DefaultRouterFallbackBps;
-            var activeCount = Math.Max(1, queue.Transfers.Count);
+            var activeCount = queue.Transfers.Count;
             var routerShareBps = Math.Max(1, routerMaxBps / activeCount);
 
             var routerDirty = false;
@@ -166,7 +189,14 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                     continue;
                 }
 
-                var pairRate = GetEffectiveTransferRateBps(xfer.SourceCompUid, xfer.TargetCompUid, routerUid);
+                var senderConcurrency = _senderTransferCounts.GetValueOrDefault(xfer.SourceCompUid, 1);
+                var receiverConcurrency = _receiverTransferCounts.GetValueOrDefault(xfer.TargetCompUid, 1);
+                var pairRate = GetEffectiveTransferRateBps(
+                    xfer.SourceCompUid,
+                    xfer.TargetCompUid,
+                    routerUid,
+                    senderConcurrency,
+                    receiverConcurrency);
                 var effectiveRate = Math.Min(pairRate, routerShareBps);
                 if (effectiveRate <= 0)
                 {
@@ -504,6 +534,9 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
     public void LogPacketToSpecificRouter(Entity<NetworkRouterComponent> router, NetworkDataPacket pkt)
     {
+        if (string.IsNullOrEmpty(pkt.PacketId))
+            pkt.PacketId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+
         var routerCompUid = UnwrapComputerEntity(router.Owner);
         if (_bwQuery.TryComp(router.Owner, out var rBw))
             StorePacket(router.Owner, pkt, rBw);
@@ -548,13 +581,22 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         Dirty(compUid, comp);
     }
 
-    public int GetEffectiveTransferRateBps(EntityUid senderUid, EntityUid receiverUid, EntityUid? explicitRouterHost = null)
+    public int GetEffectiveTransferRateBps(
+        EntityUid senderUid,
+        EntityUid receiverUid,
+        EntityUid? explicitRouterHost = null,
+        int senderConcurrency = 1,
+        int receiverConcurrency = 1)
     {
         var sComp = UnwrapComputerEntity(senderUid);
         var rComp = UnwrapComputerEntity(receiverUid);
 
-        var up = _bwQuery.TryComp(sComp, out var sBw) && sBw.MaxUploadBps > 0 ? sBw.MaxUploadBps : 0;
-        var down = _bwQuery.TryComp(rComp, out var rBw) && rBw.MaxBps > 0 ? rBw.MaxBps : 0;
+        var up = _bwQuery.TryComp(sComp, out var sBw) && sBw.MaxUploadBps > 0
+            ? Math.Max(1, sBw.MaxUploadBps / Math.Max(1, senderConcurrency))
+            : 0;
+        var down = _bwQuery.TryComp(rComp, out var rBw) && rBw.MaxBps > 0
+            ? Math.Max(1, rBw.MaxBps / Math.Max(1, receiverConcurrency))
+            : 0;
 
         if (up <= 0 || down <= 0)
             return 0;
@@ -641,23 +683,59 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         if (!Exists(origin) || TerminatingOrDeleted(origin))
             return null;
 
-        var originCoords = _transform.GetMapCoordinates(origin);
+        var carrier = _computerQuery.TryComp(origin, out var ox) && ox.HostMachine is { Valid: true } hm && Exists(hm)
+            ? hm
+            : origin;
+        var originCoords = _transform.GetMapCoordinates(carrier);
         Entity<NetworkRouterComponent>? best = null;
-        var bestDist = float.MaxValue;
+        var bestDistSq = RouterLookupRange * RouterLookupRange;
 
         if (originCoords.MapId != MapId.Nullspace)
         {
-            var nearby = _lookup.GetEntitiesInRange<NetworkRouterComponent>(originCoords, RouterLookupRange, LookupFlags.All | LookupFlags.Approximate);
-            foreach (var rEnt in nearby)
+            if (_xformQuery.TryComp(carrier, out var xform) && xform.GridUid is { Valid: true } gridUid)
             {
-                if (!IsRouterHostOperational(rEnt.Owner))
-                    continue;
-
-                var dist = (_transform.GetMapCoordinates(rEnt.Owner).Position - originCoords.Position).Length();
-                if (dist < bestDist)
+                var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
+                var chunkIdx = ChunkEntitySystem.GetChunkIndices(localPos);
+                if (_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) &&
+                    _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
                 {
-                    bestDist = dist;
-                    best = rEnt;
+                    foreach (var rUid in netChunk.StaticRouters)
+                    {
+                        if (!_routerQuery.TryComp(rUid, out var rComp) || !IsRouterHostOperational(rUid))
+                            continue;
+
+                        var rCoords = _transform.GetMapCoordinates(rUid);
+                        if (rCoords.MapId != originCoords.MapId)
+                            continue;
+
+                        var distSq = (rCoords.Position - originCoords.Position).LengthSquared();
+                        if (distSq <= bestDistSq)
+                        {
+                            bestDistSq = distSq;
+                            best = (rUid, rComp);
+                        }
+                    }
+                }
+            }
+
+            if (best == null)
+            {
+                var rQuery = EntityQueryEnumerator<NetworkRouterComponent>();
+                while (rQuery.MoveNext(out var rUid, out var rComp))
+                {
+                    if (HasComp<RegisteredRouterChunksComponent>(rUid) || !IsRouterHostOperational(rUid))
+                        continue;
+
+                    var rCoords = _transform.GetMapCoordinates(rUid);
+                    if (rCoords.MapId != originCoords.MapId)
+                        continue;
+
+                    var distSq = (rCoords.Position - originCoords.Position).LengthSquared();
+                    if (distSq <= bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        best = (rUid, rComp);
+                    }
                 }
             }
         }

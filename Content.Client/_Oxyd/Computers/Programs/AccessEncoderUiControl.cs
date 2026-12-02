@@ -353,6 +353,7 @@ public sealed class AccessEncoderUiControl : ProgramUiControl
         _lockBanner.Visible = false;
 
         _statusLabel.Text = state.StatusMessage;
+        _statusLabel.Visible = false;
 
         if (!state.HasIdSlotHardware)
         {

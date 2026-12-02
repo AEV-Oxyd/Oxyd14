@@ -29,7 +29,7 @@ public sealed class NotekeeperUiControl : ProgramUiControl
 {
     private readonly ContentWrapContainer _fileBar;
     private readonly ContentLineEdit _newNameInput;
-    private readonly TextEdit _editor;
+    private readonly ContentTextEdit _editor;
     private readonly ContentButton _saveBtn;
     private readonly ContentButton _printBtn;
     private readonly ContentButton _delBtn;
@@ -40,6 +40,7 @@ public sealed class NotekeeperUiControl : ProgramUiControl
     private bool _hasUnsavedEdits;
     private bool _suppressEditorChanged;
     private bool _hasLoadedOnce;
+    private bool _awaitingServerSync;
 
     public NotekeeperUiControl()
     {
@@ -89,7 +90,12 @@ public sealed class NotekeeperUiControl : ProgramUiControl
         _printBtn.OnPressed += _ => SubmitPrint();
 
         _delBtn = new ContentButton { Name = "NotekeeperDeleteButton", Text = "Delete", MinWidth = 60 };
-        _delBtn.OnPressed += _ => SendProgramMessage(new NotekeeperActionMessage(NotekeeperUiAction.DeleteFile, _currentPath));
+        _delBtn.OnPressed += _ =>
+        {
+            _hasUnsavedEdits = false;
+            _awaitingServerSync = true;
+            SendProgramMessage(new NotekeeperActionMessage(NotekeeperUiAction.DeleteFile, _currentPath));
+        };
 
         toolbarRow.AddChild(_newNameInput);
         toolbarRow.AddChild(createBtn);
@@ -123,7 +129,7 @@ public sealed class NotekeeperUiControl : ProgramUiControl
             }
         };
 
-        _editor = new TextEdit
+        _editor = new ContentTextEdit
         {
             Name = "NotekeeperEditor",
             HorizontalExpand = true,
@@ -157,7 +163,7 @@ public sealed class NotekeeperUiControl : ProgramUiControl
     {
         var text = Rope.Collapse(_editor.TextRope);
         _hasUnsavedEdits = false;
-        _lastServerContent = text;
+        _awaitingServerSync = true;
         SendProgramMessage(new NotekeeperActionMessage(NotekeeperUiAction.SaveFile, _currentPath, text));
     }
 
@@ -192,9 +198,9 @@ public sealed class NotekeeperUiControl : ProgramUiControl
         var serverChanged = !string.Equals(_lastServerContent, state.FileContent, StringComparison.Ordinal);
 
         _currentPath = state.CurrentFilePath;
-        _editor.Editable = state.HasHardDrive && !state.IsReadOnly;
-        _saveBtn.Disabled = !state.HasHardDrive || state.IsReadOnly;
-        _delBtn.Disabled = !state.HasHardDrive || state.IsReadOnly;
+        _editor.Editable = state.HasHardDrive;
+        _saveBtn.Disabled = !state.HasHardDrive;
+        _delBtn.Disabled = !state.HasHardDrive;
 
         _printBtn.Disabled = !state.HasHardDrive || !state.HasPrinterModule;
         _printBtn.ToolTip = !state.HasHardDrive
@@ -203,12 +209,13 @@ public sealed class NotekeeperUiControl : ProgramUiControl
                 ? "Print current note to paper."
                 : "Paper printer module required.";
 
-        if (switchedFile || (!_hasUnsavedEdits && serverChanged))
+        if (_awaitingServerSync || switchedFile || (!_hasUnsavedEdits && serverChanged))
         {
             SetEditorText(state.FileContent);
             _loadedPath = state.CurrentFilePath;
             _lastServerContent = state.FileContent;
             _hasUnsavedEdits = false;
+            _awaitingServerSync = false;
             _hasLoadedOnce = true;
         }
         else if (serverChanged)
@@ -219,12 +226,14 @@ public sealed class NotekeeperUiControl : ProgramUiControl
         if (!state.HasHardDrive)
         {
             _statusLabel.Text = "No Hard Drive installed";
+            _statusLabel.Visible = true;
         }
         else
         {
             var roTag = state.IsReadOnly ? " [READ ONLY]" : _hasUnsavedEdits ? " [MODIFIED]" : string.Empty;
             var msgSuffix = !string.IsNullOrWhiteSpace(state.StatusMessage) ? $" — {state.StatusMessage}" : string.Empty;
             _statusLabel.Text = $"{state.CurrentFilePath}{roTag}{msgSuffix}";
+            _statusLabel.Visible = false;
         }
 
         _fileBar.RemoveAllChildren();
@@ -1200,7 +1209,7 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
 
         _lastState = state;
         _statusLabel.Text = state.StatusMessage;
-        _statusLabel.Visible = !string.IsNullOrWhiteSpace(state.StatusMessage);
+        _statusLabel.Visible = false;
         _statusLabel.FontColorOverride = state.IsAuthenticated ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166");
 
         _bankAuthStatusLabel.Text = state.IsAuthenticated
@@ -1518,6 +1527,7 @@ public sealed class CrewMonitorUiControl : ProgramUiControl
         _listModeBtn.Pressed = !mapMode;
         _mapModeBtn.Pressed = mapMode;
         _listScroll.Visible = !mapMode;
+        _selectedInfoLabel.Visible = !mapMode;
         _mapSelector.Visible = mapMode;
         if (mapMode)
             _mapSelector.RequestFit();
@@ -1627,7 +1637,8 @@ public sealed class CrewMonitorUiControl : ProgramUiControl
                 var vitalIcon = new ContentTextureRect
                 {
                     Texture = ResolveHealthRsiTexture(s),
-                    DisplaySize = new Vector2(28f, 16f),
+                    DisplaySize = new Vector2(48f, 16f),
+                    MinSize = new Vector2(48f, 16f),
                     VerticalAlignment = VAlignment.Center
                 };
                 row.AddChild(vitalIcon);
@@ -1727,6 +1738,7 @@ public sealed class CrewMonitorUiControl : ProgramUiControl
             ? $"Selected: {selectedEntry.Name} ({selectedEntry.JobTitle}) | {(!selectedEntry.IsAlive ? "DEAD" : selectedEntry.IsCritical ? "CRIT" : "ALIVE")} | Dmg: {selectedEntry.TotalDamage} | Pos: {selectedEntry.CoordinatesText}"
             : $"Auto-syncing suit sensors ({markers.Count} with coordinates).";
         _selectedInfoLabel.Text = summary;
+        _selectedInfoLabel.Visible = !_mapMode;
         _mapSelector.SetMarkers(markers, summary, state.StationGrid);
     }
 }
@@ -1868,6 +1880,7 @@ public sealed class CommsConsoleUiControl : ProgramUiControl
                 ? "NETWORK OFFLINE — Active Station Network Router connection required."
                 : "COMMAND AUTHORIZATION REQUIRED — Swipe Command ID card to unlock.";
             _statusLabel.Text = state.StatusMessage;
+            _statusLabel.Visible = false;
             _alertLevelsWrap.RemoveAllChildren();
             return;
         }
@@ -1875,6 +1888,7 @@ public sealed class CommsConsoleUiControl : ProgramUiControl
         _authorizedBody.Visible = true;
         _lockedBanner.Visible = false;
         _statusLabel.Text = $"Current Alert: {state.CurrentAlertLevel.ToUpperInvariant()} | {state.StatusMessage}";
+        _statusLabel.Visible = false;
         _broadcastBtn.Disabled = false;
 
         _alertLevelsWrap.RemoveAllChildren();

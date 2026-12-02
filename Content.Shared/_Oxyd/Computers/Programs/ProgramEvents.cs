@@ -72,6 +72,12 @@ public record struct ComputerCardPresentedEvent(EntityUid ComputerUid, EntityUid
 }
 
 /// <summary>
+/// Raised locally on a computer's BootProgram whenever the active foreground child program changes or closes.
+/// </summary>
+[ByRefEvent]
+public readonly record struct OsActiveChildChangedEvent(EntityUid ComputerUid, EntityUid? ActiveChildProgram);
+
+/// <summary>
 /// Raised on the active program of a computer after an ID card was read by card scanner / card slot hardware.
 /// Programs must only act on swiped / inserted cards through this event.
 /// </summary>

@@ -60,6 +60,13 @@ public sealed partial class ProgramComponent : Component
     public bool IsJailbrokenOs;
 
     /// <summary>
+    /// When true, swiping an ID card on physical reader hardware while this program is active
+    /// scopes authorization to the program's selected target rather than starting a computer-wide OS session.
+    /// </summary>
+    [DataField]
+    public bool PerTargetSwipeAuth;
+
+    /// <summary>
     /// Access levels permitted to download this program from a station Data Server repository.
     /// Empty means publicly downloadable; non-empty requires ANY listed access (or SystemAdmin).
     /// </summary>

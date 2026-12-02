@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Content.Server._Oxyd.Computers.Servers;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Network;
@@ -15,6 +16,7 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     [Dependency] private SharedDeviceGuidSystem _guid = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
+    [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private OxydComputerSystem _computer = default!;
 
     private const int MaxRemotePayloadChars = 32768;
@@ -44,15 +46,23 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     {
         var uid = ent.Owner;
         var comp = ent.Comp;
-        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true))
-            return;
-
         if (!_fileSystem.TryFindFileSystem(uid, out var driveUid, out var fsComp))
             return;
 
         var cleanPath = SharedFileSystemSystem.NormalizePath(args.Data.TargetPath);
         if (!_fileSystem.TryGetFile<VirtualFile>(driveUid.Value, cleanPath, out var file, fsComp))
             return;
+
+        if (_dataServer.TryGetDataServer(uid, out _))
+        {
+            var isPublic = _dataServer.IsFilePublicAccess(uid, file);
+            if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: !isPublic, allowDataServerPublicRead: isPublic, args.Sender))
+                return;
+        }
+        else if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
+        {
+            return;
+        }
 
         if (_fileSystem.IsCopyProtectedBlueprint(file))
             return;
@@ -61,17 +71,7 @@ public sealed partial class NetworkCommandSystem : EntitySystem
         if (file is AccessCodesVirtualFile accFile && accFile.IsEncrypted)
             return;
 
-        var content = file switch
-        {
-            TextVirtualFile txt => txt.TextContent,
-            DatabaseVirtualFile db => string.Join("\n", db.Data.Select(kv => $"{kv.Key}={kv.Value}")),
-            RecipeBlueprintFile bp => bp.Recipes.Count > 0
-                ? string.Join(",", bp.Recipes.Select(r => r.Id))
-                : bp.Recipe?.Id ?? string.Empty,
-            ProgramVirtualFile prog => $"program:{prog.ProgramId}:{prog.Title}",
-            AccessCodesVirtualFile acc => $"access:{acc.OwnerName}:{string.Join(",", acc.AccessTags.Select(t => t.Id))}",
-            _ => string.Empty
-        };
+        var content = file.ToNetworkPayloadString();
 
         var senderAddr = args.SenderAddress;
         var freq = args.Frequency;
@@ -129,7 +129,7 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     {
         var uid = ent.Owner;
         var comp = ent.Comp;
-        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true))
+        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
             return;
 
         if (!_fileSystem.TryFindFileSystem(uid, out var driveUid, out var fsComp))
@@ -187,7 +187,7 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     {
         var uid = ent.Owner;
         var comp = ent.Comp;
-        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true))
+        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
         {
             var denied = new FileDeleteResponsePayload
             {
@@ -230,7 +230,7 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     {
         var uid = ent.Owner;
         var comp = ent.Comp;
-        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true))
+        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
         {
             var err = new RemoteControlResponsePayload
             {
@@ -252,9 +252,18 @@ public sealed partial class NetworkCommandSystem : EntitySystem
         _deviceNet.SendPacket(uid, args.SenderAddress, ref ack, args.Frequency);
     }
 
-    private bool ValidateRemotePacketAccess(EntityUid uid, OxydComputerComponent comp, string? authToken, bool requirePassword)
+    private bool ValidateRemotePacketAccess(
+        EntityUid uid,
+        OxydComputerComponent comp,
+        string? authToken,
+        bool requirePassword,
+        bool allowDataServerPublicRead = false,
+        EntityUid? sender = null)
     {
-        if (!comp.IsBooted || comp.NetworkWireCut || !_computer.IsRemoteControlAllowed(uid, comp))
+        if (!comp.IsBooted || comp.NetworkWireCut)
+            return false;
+
+        if (!allowDataServerPublicRead && !_computer.IsRemoteControlAllowed(uid, comp))
             return false;
 
         if (!_router.HasActiveNetworkCard(uid) || !_router.IsNetworkConnected(uid))
@@ -262,6 +271,18 @@ public sealed partial class NetworkCommandSystem : EntitySystem
 
         if (_computer.IsHostLocked(uid, comp))
             return false;
+
+        if (_dataServer.TryGetDataServer(uid, out _) && !allowDataServerPublicRead)
+        {
+            if (!_dataServer.CanAuthenticateRemotely(uid))
+                return false;
+
+            if (sender is { Valid: true } s && _dataServer.IsClientAuthenticatedToServer(s, uid))
+                return true;
+        }
+
+        if (allowDataServerPublicRead)
+            return true;
 
         if (OxydComputerSystem.HasSoftwareLockConfigured(comp))
         {
@@ -276,6 +297,11 @@ public sealed partial class NetworkCommandSystem : EntitySystem
         else if (requirePassword && comp.RemoteLocked)
         {
             return false;
+        }
+        else if (_dataServer.TryGetDataServer(uid, out _))
+        {
+            // DataServer RPC uploads/deletes/control require an authenticated client session when no password lock matched.
+            return sender is { Valid: true } s && _dataServer.IsClientAuthenticatedToServer(s, uid);
         }
 
         return true;

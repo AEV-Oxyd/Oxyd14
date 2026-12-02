@@ -21,4 +21,24 @@ public sealed partial class DataServerComponent : Component
 
     [DataField, AutoNetworkedField]
     public bool AcceptsPublicReads = true;
+
+    /// <summary>
+    /// Whether remote clients are permitted to authenticate/SSH to this DataServer.
+    /// Defaults to false so DataServers cannot be remotely authed to or uploaded to unless explicitly enabled.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool AllowRemoteAuth = false;
+
+    /// <summary>
+    /// Number of prefilled slot keys ("1", "2", ... => "[WAITING]") maintained in DataServer record databases.
+    /// </summary>
+    [DataField]
+    public int PrefilledRecordSlots = 16;
+
+    /// <summary>
+    /// Tracks whether initial prefilled record slot databases have been generated at MapInit
+    /// so admin deletions of /records/*.db are never resurrected automatically.
+    /// </summary>
+    [DataField]
+    public bool RecordSlotsPrefilled;
 }

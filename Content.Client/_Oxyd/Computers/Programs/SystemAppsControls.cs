@@ -102,6 +102,7 @@ public sealed class FileBrowserUiControl : ProgramUiControl
 
         _pathLabel.Text = $"{state.CurrentDirectory} | HDD: {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(state.StorageUsedBytes)} / {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(state.StorageTotalBytes)}";
         _statusLabel.Text = state.HasHardDrive ? state.StatusMessage : "NO HARD DRIVE INSTALLED";
+        _statusLabel.Visible = !state.HasHardDrive;
         _ejectDiskBtn.Visible = state.HasDisk;
 
         if (!string.IsNullOrEmpty(state.ViewedFileName))
@@ -196,10 +197,46 @@ public sealed class FileBrowserUiControl : ProgramUiControl
 
 public sealed class DownloaderUiControl : ProgramUiControl
 {
+    private sealed class QueueRowWidgets
+    {
+        public required ContentBoxContainer Row;
+        public required ContentLabel Label;
+        public required ContentButton CancelBtn;
+    }
+
+    private sealed class RepoRowWidgets
+    {
+        public required ContentBoxContainer Row;
+        public required ContentLabel Label;
+        public required ContentButton DownloadBtn;
+    }
+
+    private sealed class UploadRowWidgets
+    {
+        public required ContentBoxContainer Row;
+        public required ContentLabel Label;
+        public required ContentButton UploadBtn;
+    }
+
     private readonly ContentLabel _headerLabel;
     private readonly ContentLabel _statusLabel;
     private readonly ContentButton _cancelBtn;
-    private readonly ContentBoxContainer _listContainer;
+
+    private readonly ContentBoxContainer _repoSection;
+    private readonly ContentLabel _repoOfflineLabel;
+    private readonly ContentBoxContainer _repoRowsBox;
+    private readonly Dictionary<string, RepoRowWidgets> _repoRows = new(StringComparer.OrdinalIgnoreCase);
+    private List<string> _repoOrder = new();
+
+    private readonly ContentBoxContainer _queueSection;
+    private readonly ContentLabel _queueHeaderLabel;
+    private readonly ContentBoxContainer _queueRowsBox;
+    private readonly Dictionary<string, QueueRowWidgets> _queueRows = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly ContentBoxContainer _uploadSection;
+    private readonly ContentBoxContainer _uploadRowsBox;
+    private readonly Dictionary<string, UploadRowWidgets> _uploadRows = new(StringComparer.OrdinalIgnoreCase);
+    private List<string> _uploadOrder = new();
 
     public DownloaderUiControl()
     {
@@ -242,8 +279,30 @@ public sealed class DownloaderUiControl : ProgramUiControl
         root.AddChild(catRow);
 
         var scroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true };
-        _listContainer = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        scroll.AddChild(_listContainer);
+        var listContainer = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
+
+        _repoSection = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
+        _repoSection.AddChild(new ContentLabel { Text = "--- REMOTE SERVER REPOSITORY ---", FontColorOverride = Color.FromHex("#00D4FF") });
+        _repoOfflineLabel = new ContentLabel { Text = "Data server unreachable.", FontColorOverride = Color.FromHex("#FF6666"), Visible = false };
+        _repoRowsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
+        _repoSection.AddChild(_repoOfflineLabel);
+        _repoSection.AddChild(_repoRowsBox);
+        listContainer.AddChild(_repoSection);
+
+        _queueSection = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, Margin = new Thickness(0, 8, 0, 0), Visible = false };
+        _queueHeaderLabel = new ContentLabel { Text = "--- TRANSFER QUEUE (0) ---", FontColorOverride = Color.FromHex("#FFE066") };
+        _queueRowsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
+        _queueSection.AddChild(_queueHeaderLabel);
+        _queueSection.AddChild(_queueRowsBox);
+        listContainer.AddChild(_queueSection);
+
+        _uploadSection = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, Margin = new Thickness(0, 8, 0, 2), Visible = false };
+        _uploadSection.AddChild(new ContentLabel { Text = "--- UPLOAD LOCAL FILES TO SERVER ---", FontColorOverride = Color.FromHex("#00FF88") });
+        _uploadRowsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
+        _uploadSection.AddChild(_uploadRowsBox);
+        listContainer.AddChild(_uploadSection);
+
+        scroll.AddChild(listContainer);
         root.AddChild(scroll);
 
         AddChild(root);
@@ -256,6 +315,7 @@ public sealed class DownloaderUiControl : ProgramUiControl
 
         _headerLabel.Text = $"Server: {state.ServerName} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.DownloadBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.UploadBps)} | {(state.IsServerOnline ? "ONLINE" : "OFFLINE")}";
         _statusLabel.Text = state.StatusMessage;
+        _statusLabel.Visible = false;
         _cancelBtn.Visible = state.ActiveTransfers.Count > 0;
         _cancelBtn.Text = state.ActiveTransfers.Count > 1 ? $"Cancel All ({state.ActiveTransfers.Count})" : "Cancel Transfer";
 
@@ -263,96 +323,170 @@ public sealed class DownloaderUiControl : ProgramUiControl
             state.ActiveTransfers.Where(t => !t.IsUpload).Select(t => t.Path),
             StringComparer.OrdinalIgnoreCase);
 
-        _listContainer.RemoveAllChildren();
-        if (state.ActiveTransfers.Count > 0)
-        {
-            _listContainer.AddChild(new ContentLabel
-            {
-                Text = $"--- TRANSFER QUEUE ({state.ActiveTransfers.Count}) ---",
-                FontColorOverride = Color.FromHex("#FFE066")
-            });
-            foreach (var xfer in state.ActiveTransfers)
-            {
-                var xferPath = xfer.Path;
-                var qRow = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 2) };
-                qRow.AddChild(new ContentLabel
-                {
-                    Text = $"{(xfer.IsUpload ? "UP" : "DL")} {xfer.Path} — {xfer.Percent}% ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(xfer.TransferredBytes)} / {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(xfer.TotalBytes)})",
-                    HorizontalExpand = true,
-                    FontColorOverride = Color.FromHex("#B8F2FF")
-                });
-                var cancelOneBtn = new ContentButton { Text = "Cancel", MinWidth = 68 };
-                cancelOneBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.CancelItem, xferPath));
-                qRow.AddChild(cancelOneBtn);
-                _listContainer.AddChild(qRow);
-            }
-        }
+        // 1. Update Remote Repository rows in-place (preserving button instances across progress ticks,
+        // moving installed items to the bottom grayed out).
+        _repoOfflineLabel.Visible = !state.IsServerOnline;
+        _repoRowsBox.Visible = state.IsServerOnline;
 
-        _listContainer.AddChild(new ContentLabel { Text = "--- REMOTE SERVER REPOSITORY ---", FontColorOverride = Color.FromHex("#00D4FF"), Margin = new Thickness(0, state.ActiveTransfers.Count > 0 ? 6 : 0, 0, 0) });
+        if (state.IsServerOnline)
+        {
+            var sortedItems = state.Items
+                .OrderBy(i => i.IsDownloaded)
+                .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
-        if (!state.IsServerOnline)
-        {
-            _listContainer.AddChild(new ContentLabel { Text = "Data server unreachable.", FontColorOverride = Color.FromHex("#FF6666") });
-        }
-        else
-        {
-            foreach (var item in state.Items)
+            var newOrder = new List<string>(sortedItems.Count);
+            foreach (var item in sortedItems)
             {
                 var itemPath = item.RemotePath;
+                newOrder.Add(itemPath);
                 var isQueued = activeDownloadPaths.Contains(itemPath);
                 var reqTip = string.IsNullOrEmpty(item.RequiredAccessSummary)
                     ? null
                     : $"Required Access: {item.RequiredAccessSummary}";
 
-                var row = new ContentBoxContainer
+                if (!_repoRows.TryGetValue(itemPath, out var widgets))
                 {
-                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                    HorizontalExpand = true,
-                    Margin = new Thickness(0, 2),
-                    MouseFilter = MouseFilterMode.Pass,
-                    ToolTip = reqTip
-                };
-                row.AddChild(new ContentLabel
-                {
-                    Text = $"{item.Name} [{item.Category}] ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(item.Size)})",
-                    HorizontalExpand = true,
-                    MouseFilter = MouseFilterMode.Pass,
-                    ToolTip = reqTip,
-                    FontColorOverride = item.HasDownloadAccess ? Color.White : Color.FromHex("#9A8888")
-                });
+                    var row = new ContentBoxContainer
+                    {
+                        Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                        HorizontalExpand = true,
+                        Margin = new Thickness(0, 2),
+                        MouseFilter = MouseFilterMode.Pass
+                    };
+                    var lbl = new ContentLabel
+                    {
+                        HorizontalExpand = true,
+                        MouseFilter = MouseFilterMode.Pass
+                    };
+                    var dlBtn = new ContentButton { MinWidth = 90 };
+                    var capturedPath = itemPath;
+                    dlBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.DownloadItem, capturedPath));
+                    row.AddChild(lbl);
+                    row.AddChild(dlBtn);
 
-                var dlBtn = new ContentButton
-                {
-                    Text = !item.HasDownloadAccess
-                        ? "Locked"
-                        : isQueued
-                            ? "Queued"
-                            : item.IsDownloaded
-                                ? "Re-Download"
-                                : "Download",
-                    Disabled = !item.HasDownloadAccess || isQueued,
-                    ToolTip = reqTip,
-                    MinWidth = 90
-                };
-                dlBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.DownloadItem, itemPath));
-                row.AddChild(dlBtn);
-                _listContainer.AddChild(row);
+                    widgets = new RepoRowWidgets { Row = row, Label = lbl, DownloadBtn = dlBtn };
+                    _repoRows[itemPath] = widgets;
+                }
+
+                widgets.Row.ToolTip = reqTip;
+                widgets.Label.ToolTip = reqTip;
+                widgets.Label.Text = item.IsDownloaded
+                    ? $"{item.Name} [{item.Category}] ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(item.Size)}) [INSTALLED]"
+                    : $"{item.Name} [{item.Category}] ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(item.Size)})";
+                widgets.Label.FontColorOverride = item.IsDownloaded
+                    ? Color.FromHex("#6C7A86")
+                    : !item.HasDownloadAccess
+                        ? Color.FromHex("#9A8888")
+                        : Color.White;
+
+                widgets.DownloadBtn.Text = isQueued
+                    ? "Queued"
+                    : item.IsDownloaded
+                        ? "Installed"
+                        : !item.HasDownloadAccess
+                            ? "Locked"
+                            : "Download";
+                widgets.DownloadBtn.Disabled = item.IsDownloaded || !item.HasDownloadAccess || isQueued;
+                widgets.DownloadBtn.ToolTip = reqTip;
+            }
+
+            // Prune rows no longer in the filtered repository list.
+            var newOrderSet = new HashSet<string>(newOrder, StringComparer.OrdinalIgnoreCase);
+            foreach (var staleKey in _repoRows.Keys.Where(k => !newOrderSet.Contains(k)).ToList())
+            {
+                if (_repoRows.Remove(staleKey, out var stale) && stale.Row.Parent == _repoRowsBox)
+                    _repoRowsBox.RemoveChild(stale.Row);
+            }
+
+            if (!newOrder.SequenceEqual(_repoOrder, StringComparer.OrdinalIgnoreCase))
+            {
+                _repoRowsBox.RemoveAllChildren();
+                foreach (var key in newOrder)
+                    _repoRowsBox.AddChild(_repoRows[key].Row);
+                _repoOrder = newOrder;
             }
         }
 
-        if (state.LocalUploadables.Count > 0)
-        {
-            _listContainer.AddChild(new ContentLabel { Text = "--- UPLOAD LOCAL FILES TO SERVER ---", FontColorOverride = Color.FromHex("#00FF88"), Margin = new Thickness(0, 8, 0, 2) });
-            foreach (var local in state.LocalUploadables)
-            {
-                var row = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 2) };
-                row.AddChild(new ContentLabel { Text = $"{local.Path} ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(local.Size)})", HorizontalExpand = true });
+        // 2. Update active transfer queue rows in-place.
+        _queueSection.Visible = state.ActiveTransfers.Count > 0;
+        _queueHeaderLabel.Text = $"--- TRANSFER QUEUE ({state.ActiveTransfers.Count}) ---";
 
-                var upBtn = new ContentButton { Text = "Upload", MinWidth = 75 };
-                upBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.UploadFile, local.Path));
-                row.AddChild(upBtn);
-                _listContainer.AddChild(row);
+        var activeQueueKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var xfer in state.ActiveTransfers)
+        {
+            var qKey = $"{(xfer.IsUpload ? "UP" : "DL")}:{xfer.Path}";
+            activeQueueKeys.Add(qKey);
+
+            if (!_queueRows.TryGetValue(qKey, out var qWidgets))
+            {
+                var capturedPath = xfer.Path;
+                var qRow = new ContentBoxContainer
+                {
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    Margin = new Thickness(0, 2)
+                };
+                var qLbl = new ContentLabel
+                {
+                    HorizontalExpand = true,
+                    FontColorOverride = Color.FromHex("#B8F2FF")
+                };
+                var cancelOneBtn = new ContentButton { Text = "Cancel", MinWidth = 68 };
+                cancelOneBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.CancelItem, capturedPath));
+                qRow.AddChild(qLbl);
+                qRow.AddChild(cancelOneBtn);
+
+                qWidgets = new QueueRowWidgets { Row = qRow, Label = qLbl, CancelBtn = cancelOneBtn };
+                _queueRows[qKey] = qWidgets;
+                _queueRowsBox.AddChild(qRow);
             }
+
+            qWidgets.Label.Text = $"{(xfer.IsUpload ? "UP" : "DL")} {xfer.Path} — {xfer.Percent}% ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(xfer.TransferredBytes)} / {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(xfer.TotalBytes)})";
+        }
+
+        foreach (var staleKey in _queueRows.Keys.Where(k => !activeQueueKeys.Contains(k)).ToList())
+        {
+            if (_queueRows.Remove(staleKey, out var stale) && stale.Row.Parent == _queueRowsBox)
+                _queueRowsBox.RemoveChild(stale.Row);
+        }
+
+        // 3. Update local uploadable rows in-place.
+        _uploadSection.Visible = state.LocalUploadables.Count > 0;
+        var newUploadOrder = new List<string>(state.LocalUploadables.Count);
+        foreach (var local in state.LocalUploadables)
+        {
+            newUploadOrder.Add(local.Path);
+            if (!_uploadRows.TryGetValue(local.Path, out var uWidgets))
+            {
+                var capturedPath = local.Path;
+                var row = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 2) };
+                var lbl = new ContentLabel { HorizontalExpand = true };
+                var upBtn = new ContentButton { Text = "Upload", MinWidth = 75 };
+                upBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.UploadFile, capturedPath));
+                row.AddChild(lbl);
+                row.AddChild(upBtn);
+
+                uWidgets = new UploadRowWidgets { Row = row, Label = lbl, UploadBtn = upBtn };
+                _uploadRows[local.Path] = uWidgets;
+            }
+
+            uWidgets.Label.Text = $"{local.Path} ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(local.Size)})";
+        }
+
+        var uploadSet = new HashSet<string>(newUploadOrder, StringComparer.OrdinalIgnoreCase);
+        foreach (var staleKey in _uploadRows.Keys.Where(k => !uploadSet.Contains(k)).ToList())
+        {
+            if (_uploadRows.Remove(staleKey, out var stale) && stale.Row.Parent == _uploadRowsBox)
+                _uploadRowsBox.RemoveChild(stale.Row);
+        }
+
+        if (!newUploadOrder.SequenceEqual(_uploadOrder, StringComparer.OrdinalIgnoreCase))
+        {
+            _uploadRowsBox.RemoveAllChildren();
+            foreach (var key in newUploadOrder)
+                _uploadRowsBox.AddChild(_uploadRows[key].Row);
+            _uploadOrder = newUploadOrder;
         }
     }
 }
@@ -473,6 +607,7 @@ public sealed class RouterUiControl : ProgramUiControl
 
         _headerLabel.Text = $"ROUTER [{state.RouterGuid}] | {(state.IsPowered ? "ONLINE" : "OFFLINE")} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.BandwidthBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.UploadBps)}";
         _statusLabel.Text = state.StatusMessage;
+        _statusLabel.Visible = false;
         _contentList.RemoveAllChildren();
 
         _contentList.AddChild(new ContentLabel { Text = $"CONNECTED DEVICES ({state.ConnectedDevices.Count}):", FontColorOverride = Color.FromHex("#00D4FF") });
@@ -523,7 +658,12 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
     private readonly ContentLabel _editorHeaderLabel;
     private readonly ContentLineEdit _editTargetInput;
     private readonly ContentLineEdit _editSinkPortInput;
+    private readonly ContentBoxContainer _commandEditorBox;
+    private readonly ContentLabel _commandSummaryLabel;
+    private readonly ContentLineEdit _editCommandInput;
+    private readonly ContentScrollContainer _editEntriesScroll;
     private readonly ContentBoxContainer _editEntriesContainer;
+    private readonly ContentBoxContainer _editAddRow;
     private readonly ContentLineEdit _newEntryKeyInput;
     private readonly ContentLineEdit _newEntryValInput;
 
@@ -531,6 +671,7 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
     private bool _relevantOnly = true;
     private bool _selectedSinkIsHost = true;
     private string? _editingPacketId;
+    private bool _editingIsCommandPacket;
     private string _editingSourceGuid = string.Empty;
     private string _editingProtocol = string.Empty;
     private string _editingFilePath = string.Empty;
@@ -701,10 +842,53 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
         targetRow.AddChild(_editTargetInput);
         targetRow.AddChild(new ContentLabel { Text = "Sink Port:", WordWrap = false, FontColorOverride = Color.FromHex("#88CCCC") });
         _editSinkPortInput = new ContentLineEdit { Name = "SnifferEditSinkPortInput", MinWidth = 148, Text = "MachineCommandReceiver", PlaceHolder = "Sink Port ID..." };
+        _editSinkPortInput.OnTextChanged += _ => UpdateCommandSummaryText();
         targetRow.AddChild(_editSinkPortInput);
         edRoot.AddChild(targetRow);
 
-        var edScroll = new ContentScrollContainer { HorizontalExpand = true, MaxHeight = 140 };
+        _commandEditorBox = new ContentBoxContainer
+        {
+            Name = "SnifferCommandEditorBox",
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4,
+            Visible = false
+        };
+        _commandSummaryLabel = new ContentLabel
+        {
+            Name = "SnifferCommandSummaryLabel",
+            Text = "Plainly sends command string to sink port.",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#66EEAA")
+        };
+        _commandEditorBox.AddChild(_commandSummaryLabel);
+
+        var cmdRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        cmdRow.AddChild(new ContentLabel
+        {
+            Text = "Command:",
+            MinWidth = 110,
+            WordWrap = false,
+            FontColorOverride = Color.FromHex("#FFE066"),
+            VerticalAlignment = VAlignment.Center
+        });
+        _editCommandInput = new ContentLineEdit
+        {
+            Name = "SnifferEditCommandInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Command string (e.g. toggle_breaker)..."
+        };
+        _editCommandInput.OnTextChanged += _ => UpdateCommandSummaryText();
+        cmdRow.AddChild(_editCommandInput);
+        _commandEditorBox.AddChild(cmdRow);
+        edRoot.AddChild(_commandEditorBox);
+
+        _editEntriesScroll = new ContentScrollContainer { HorizontalExpand = true, MaxHeight = 140 };
         _editEntriesContainer = new ContentBoxContainer
         {
             Name = "SnifferEditEntriesContainer",
@@ -712,10 +896,10 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
             HorizontalExpand = true,
             SeparationOverride = 3
         };
-        edScroll.AddChild(_editEntriesContainer);
-        edRoot.AddChild(edScroll);
+        _editEntriesScroll.AddChild(_editEntriesContainer);
+        edRoot.AddChild(_editEntriesScroll);
 
-        var addRow = new ContentBoxContainer
+        _editAddRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
@@ -735,10 +919,10 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
             _newEntryValInput.Text = string.Empty;
             RebuildEditorRows();
         };
-        addRow.AddChild(_newEntryKeyInput);
-        addRow.AddChild(_newEntryValInput);
-        addRow.AddChild(addEntryBtn);
-        edRoot.AddChild(addRow);
+        _editAddRow.AddChild(_newEntryKeyInput);
+        _editAddRow.AddChild(_newEntryValInput);
+        _editAddRow.AddChild(addEntryBtn);
+        edRoot.AddChild(_editAddRow);
 
         var edActions = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
         var sendSinkBtn = new ContentButton { Name = "SnifferTransmitModifiedButton", Text = "Send Packet to Sink Port" };
@@ -767,12 +951,24 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
         AddChild(root);
     }
 
+    private void UpdateCommandSummaryText()
+    {
+        var cmd = (_editCommandInput.Text ?? string.Empty).Trim();
+        var port = (_editSinkPortInput.Text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(port))
+            port = "CommandSink";
+        _commandSummaryLabel.Text = $"Sends plain command \"{cmd}\" -> {port}";
+    }
+
     private void OpenEditor(NetworkDataPacket pkt)
     {
         _editingPacketId = pkt.PacketId;
         _editingSourceGuid = pkt.SourceAddress;
         _editingProtocol = pkt.Protocol;
         _editingFilePath = pkt.FilePath;
+        _editingIsCommandPacket = string.IsNullOrWhiteSpace(pkt.FilePath) &&
+                                  (pkt.Protocol.StartsWith("DEVLINK:", StringComparison.OrdinalIgnoreCase) ||
+                                   pkt.Parameters.ContainsKey("Command"));
 
         var targetAddr = pkt.TargetAddress ?? string.Empty;
         var colonIdx = targetAddr.IndexOf(':');
@@ -796,17 +992,45 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
             _editingEntries[k] = v;
         }
 
+        _commandEditorBox.Visible = _editingIsCommandPacket;
+        _editEntriesScroll.Visible = !_editingIsCommandPacket;
+        _editAddRow.Visible = !_editingIsCommandPacket;
+
+        if (_editingIsCommandPacket)
+        {
+            var baseCmd = pkt.EditableEntries.TryGetValue("Command", out var ec) && !string.IsNullOrWhiteSpace(ec)
+                ? ec.Trim()
+                : pkt.Parameters.TryGetValue("Command", out var pc) && !string.IsNullOrWhiteSpace(pc)
+                    ? pc.Trim()
+                    : string.Empty;
+            var baseArg = pkt.EditableEntries.TryGetValue("Argument", out var ea) && !string.IsNullOrWhiteSpace(ea)
+                ? ea.Trim()
+                : pkt.Parameters.TryGetValue("Argument", out var pa) && !string.IsNullOrWhiteSpace(pa)
+                    ? pa.Trim()
+                    : string.Empty;
+            _editCommandInput.Text = string.IsNullOrWhiteSpace(baseArg) ? baseCmd : $"{baseCmd} {baseArg}";
+            UpdateCommandSummaryText();
+        }
+        else
+        {
+            RebuildEditorRows();
+        }
+
         _editorHeaderLabel.Text = string.IsNullOrWhiteSpace(pkt.FilePath)
             ? $"EDIT [{pkt.PacketId}] {pkt.Protocol} | Src: {pkt.SourceAddress}"
             : $"EDIT [{pkt.PacketId}] {pkt.Protocol} ({pkt.FilePath}) | Src: {pkt.SourceAddress}";
         _editorPanel.Visible = true;
-        RebuildEditorRows();
     }
 
     private void CloseEditor()
     {
         _editingPacketId = null;
+        _editingIsCommandPacket = false;
         _editorPanel.Visible = false;
+        _commandEditorBox.Visible = false;
+        _editEntriesScroll.Visible = true;
+        _editAddRow.Visible = true;
+        _editCommandInput.Text = string.Empty;
         _entryEditors.Clear();
         _editingEntries.Clear();
         _editEntriesContainer.RemoveAllChildren();
@@ -877,8 +1101,20 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
         if (string.IsNullOrEmpty(_editingPacketId))
             return;
 
-        SyncEditorsToDictionary();
-        var payloadDict = new Dictionary<string, string>(_editingEntries);
+        Dictionary<string, string> payloadDict;
+        if (_editingIsCommandPacket)
+        {
+            payloadDict = new Dictionary<string, string>(_editingEntries)
+            {
+                ["Command"] = (_editCommandInput.Text ?? string.Empty).Trim()
+            };
+        }
+        else
+        {
+            SyncEditorsToDictionary();
+            payloadDict = new Dictionary<string, string>(_editingEntries);
+        }
+
         SendProgramMessage(new PacketSnifferActionMessage(
             PacketSnifferAction.ModifyAndTransmitPacket,
             sourceGuid: _editingSourceGuid,
@@ -1254,6 +1490,7 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
 
         var tsStr = state.LastProbeTime is { } ts ? $" [{ts:hh\\:mm\\:ss}]" : string.Empty;
         _statusLabel.Text = $"{state.StatusMessage}{tsStr}";
+        _statusLabel.Visible = false;
         _statusLabel.FontColorOverride = state.IsOnline ? Color.FromHex("#77D4B0") : Color.FromHex("#FFD166");
 
         RebuildDeviceTable();

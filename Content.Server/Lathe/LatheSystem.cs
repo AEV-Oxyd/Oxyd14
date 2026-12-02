@@ -105,21 +105,17 @@ namespace Content.Server.Lathe
             SubscribeLocalEvent<LatheComponent, SignalReceivedEvent>(OnSignalReceived);
             SubscribeLocalEvent<LatheComponent, SignalReceivedEvent<ComputerDeviceLinkPayload>>(OnComputerDeviceLinkSignal);
             SubscribeLocalEvent<LatheComponent, SignalReceivedEvent<ComputerPacket>>(OnComputerPacketSignal);
-            SubscribeLocalEvent<FileSystemChangedEvent>(OnFileSystemChanged);
-        } 
+            SubscribeLocalEvent<LatheComponent, FileSystemChangedEvent>(OnFileSystemChanged);
+        }
 
-        private void OnFileSystemChanged(ref FileSystemChangedEvent args)
+        private void OnFileSystemChanged(Entity<LatheComponent> ent, ref FileSystemChangedEvent args)
         {
-            var query = EntityQueryEnumerator<LatheComponent>();
-            while (query.MoveNext(out var latheUid, out var latheComp))
-            {
-                if (latheComp.SelectedRecipeId == null)
-                    continue;
+            if (ent.Comp.SelectedRecipeId == null)
+                return;
 
-                var prevSelected = latheComp.SelectedRecipeId;
-                if (!ValidateSelectedRecipe(latheUid, latheComp) && prevSelected != null)
-                    UpdateUserInterfaceState(latheUid, latheComp);
-            }
+            var prevSelected = ent.Comp.SelectedRecipeId;
+            if (!ValidateSelectedRecipe(ent.Owner, ent.Comp) && prevSelected != null)
+                UpdateUserInterfaceState(ent.Owner, ent.Comp);
         }
 
         private void OnSignalReceived(Entity<LatheComponent> ent, ref SignalReceivedEvent args)

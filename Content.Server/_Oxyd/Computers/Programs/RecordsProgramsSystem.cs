@@ -135,7 +135,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason, checkHostLock: false))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, blockReason, msg.Actor);
             return;
         }
@@ -143,7 +143,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (_computer.IsHostLocked(compUid))
         {
             ent.Comp.StatusMessage = "Console locked. Swipe an authorized ID card to unlock.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -156,7 +156,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
             case StationRecordsAction.Select:
                 ent.Comp.SelectedKey = msg.Key;
-                Dirty(ent);
                 SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
 
@@ -176,7 +175,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (!CanModifyStationRecords(compUid, msg.Actor))
         {
             ent.Comp.StatusMessage = "Access denied: Head of Personnel authorization required to edit records.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -192,7 +191,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 out var netErr))
         {
             ent.Comp.StatusMessage = $"Write failed: {netErr}";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -204,16 +203,20 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
         if (msg.Action == StationRecordsAction.DeleteEntry)
         {
-            if (string.IsNullOrWhiteSpace(targetKey) || !hostCopy.Data.TryGetValue(targetKey, out var oldVal))
+            if (string.IsNullOrWhiteSpace(targetKey) ||
+                !hostCopy.Data.TryGetValue(targetKey, out var oldVal) ||
+                RecordsDbCodec.IsWaitingSlotValue(oldVal))
             {
                 ent.Comp.StatusMessage = "Record not found.";
-                Dirty(ent);
                 SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
             }
 
             affectedName = oldVal.Split('\t')[0];
-            hostCopy.Data.Remove(targetKey);
+            if (RecordsDbCodec.IsSlotKey(targetKey))
+                hostCopy.SetEntry(targetKey, RecordsDbCodec.WaitingSlotValue);
+            else
+                hostCopy.RemoveEntry(targetKey);
             actionSummary = $"Deleted record '{affectedName}'.";
             if (ent.Comp.SelectedKey == targetKey)
                 ent.Comp.SelectedKey = string.Empty;
@@ -224,7 +227,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             if (string.IsNullOrWhiteSpace(cleanName))
             {
                 ent.Comp.StatusMessage = "Name cannot be empty.";
-                Dirty(ent);
                 SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
             }
@@ -235,17 +237,16 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
             if (msg.Action == StationRecordsAction.CreateEntry || string.IsNullOrWhiteSpace(targetKey) || !hostCopy.Data.ContainsKey(targetKey))
             {
-                var nextIdx = FindNextKey(hostCopy.Data, "rec_");
-                targetKey = $"rec_{nextIdx}";
+                targetKey = RecordsDbCodec.AllocateRecordSlotKey(hostCopy.Data);
             }
-            else if (hostCopy.Data.TryGetValue(targetKey, out var existingRaw))
+            else if (hostCopy.Data.TryGetValue(targetKey, out var existingRaw) && !RecordsDbCodec.IsWaitingSlotValue(existingRaw))
             {
                 var cols = existingRaw.Split('\t');
                 if (cols.Length > 2) existingProto = cols[2];
                 if (cols.Length > 3) existingIcon = cols[3];
             }
 
-            hostCopy.Data[targetKey] = RecordsDbCodec.EncodeStationRecordRow(
+            hostCopy.SetEntry(targetKey, RecordsDbCodec.EncodeStationRecordRow(
                 cleanName,
                 cleanJob,
                 existingProto,
@@ -254,7 +255,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 string.IsNullOrWhiteSpace(msg.Species) ? "Human" : msg.Species,
                 string.IsNullOrWhiteSpace(msg.Gender) ? "Epicene" : msg.Gender,
                 msg.Fingerprint,
-                msg.Dna);
+                msg.Dna));
 
             affectedName = cleanName;
             affectedJob = cleanJob;
@@ -269,7 +270,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (router == null)
         {
             ent.Comp.StatusMessage = "Write failed: No active Station Network Router.";
-            Dirty(ent);
             SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -299,7 +299,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 if (!_dataServer.TryWriteRecordCopyToHost(compUid, "StationRecordsService", StationRecordsProgramComponent.CacheFilePath, hostCopy, out _, out var writeErr))
                 {
                     liveComp.StatusMessage = $"Write failed: {writeErr}";
-                    Dirty(progUid, liveComp);
                     SendStationRecordsFromLocalCache(progUid, compUid, liveComp, false, liveComp.StatusMessage, actor);
                     return;
                 }
@@ -308,7 +307,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 WriteLocalCache(compUid, hostCopy);
 
                 liveComp.StatusMessage = actionSummary;
-                Dirty(progUid, liveComp);
+                _computer.SendProgramActionToast(progUid, actionSummary, actor);
                 SendStationRecordsFromLocalCache(progUid, compUid, liveComp, true, actionSummary, actor);
             },
             OnAborted = (_, reason) =>
@@ -316,7 +315,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 if (!Exists(progUid) || !TryComp<StationRecordsProgramComponent>(progUid, out var liveComp))
                     return;
                 liveComp.StatusMessage = $"Write aborted: {reason}";
-                Dirty(progUid, liveComp);
+                _computer.SendProgramActionToast(progUid, liveComp.StatusMessage, actor);
                 SendStationRecordsFromLocalCache(progUid, compUid, liveComp, false, liveComp.StatusMessage, actor);
             }
         };
@@ -324,13 +323,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (_bandwidth.EnqueueRouterTransfer(router.Value, transfer))
         {
             ent.Comp.StatusMessage = "Uploading record update...";
-            Dirty(ent);
             SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
         }
         else
         {
             ent.Comp.StatusMessage = "Write failed: Network route rejected.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
         }
     }
@@ -352,16 +350,16 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             return;
         }
 
-        var matchKey = manifestCopy.Data
-            .Where(kv => kv.Key.StartsWith("row_") && kv.Value.StartsWith(name + "\t", StringComparison.OrdinalIgnoreCase))
-            .Select(kv => kv.Key)
-            .FirstOrDefault();
+        var matchKey = RecordsDbCodec.FindMatchingSlotKey(manifestCopy.Data, name, "row_");
 
         if (deleted)
         {
             if (matchKey == null)
                 return;
-            manifestCopy.Data.Remove(matchKey);
+            if (RecordsDbCodec.IsSlotKey(matchKey))
+                manifestCopy.SetEntry(matchKey, RecordsDbCodec.WaitingSlotValue);
+            else
+                manifestCopy.RemoveEntry(matchKey);
         }
         else
         {
@@ -389,8 +387,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 }
             }
 
-            var writeKey = matchKey ?? $"row_{FindNextKey(manifestCopy.Data, "row_")}";
-            manifestCopy.Data[writeKey] = $"{RecordsDbCodec.SanitizeField(name)}\t{RecordsDbCodec.SanitizeField(job)}\t{proto}\t{icon}";
+            var writeKey = matchKey ?? RecordsDbCodec.AllocateRecordSlotKey(manifestCopy.Data);
+            manifestCopy.SetEntry(writeKey, $"{RecordsDbCodec.SanitizeField(name)}\t{RecordsDbCodec.SanitizeField(job)}\t{proto}\t{icon}");
         }
 
         manifestCopy.Size = Math.Max(128, manifestCopy.Data.Count * 64);
@@ -444,7 +442,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                             return;
                         WriteLocalCache(compUid, serverCopy);
                         liveComp.StatusMessage = $"Synced from {serverName}.";
-                        Dirty(progUid, liveComp);
                         SendStationRecordsFromLocalCache(progUid, compUid, liveComp, true, liveComp.StatusMessage, actor);
                     },
                     OnAborted = (_, reason) =>
@@ -452,7 +449,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                         if (!Exists(progUid) || !TryComp<StationRecordsProgramComponent>(progUid, out var liveComp))
                             return;
                         liveComp.StatusMessage = $"Sync failed ({reason}) — showing local cache.";
-                        Dirty(progUid, liveComp);
                         SendStationRecordsFromLocalCache(progUid, compUid, liveComp, false, liveComp.StatusMessage, actor);
                     }
                 };
@@ -478,7 +474,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         }
 
         comp.StatusMessage = statusMsg;
-        Dirty(progUid, comp);
         SendStationRecordsFromLocalCache(progUid, compUid, comp, online, statusMsg, actor);
     }
 
@@ -523,7 +518,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         {
             foreach (var (k, v) in crimDb.Data)
             {
-                if (!k.StartsWith("crim_"))
+                if (!RecordsDbCodec.IsRecordRowKey(k, "crim_") || RecordsDbCodec.IsWaitingSlotValue(v))
                     continue;
                 if (RecordsDbCodec.TryDecodeCriminalRecordRow(k, v, out var cDto))
                     crimStatusByName[cDto.Name] = cDto.Status.ToString();
@@ -539,7 +534,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
             foreach (var (k, v) in db.Data.OrderBy(kv => kv.Key, StringComparer.Ordinal))
             {
-                if (!k.StartsWith("rec_"))
+                if (!RecordsDbCodec.IsRecordRowKey(k, "rec_") || RecordsDbCodec.IsWaitingSlotValue(v))
                     continue;
 
                 var firstCol = v.Split('\t')[0];
@@ -624,7 +619,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason, checkHostLock: false))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, blockReason, msg.Actor);
             return;
         }
@@ -632,7 +627,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (_computer.IsHostLocked(compUid))
         {
             ent.Comp.StatusMessage = "Console locked. Swipe an authorized ID card to unlock.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -645,7 +640,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
             case CriminalRecordsAction.Select:
                 ent.Comp.SelectedKey = msg.Key;
-                Dirty(ent);
                 SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
 
@@ -665,7 +659,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (!CanModifyCriminalRecords(compUid, msg.Actor))
         {
             ent.Comp.StatusMessage = "Access denied: requires Security clearance or an unlocked Criminal Records console.";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -681,7 +675,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 out var netErr))
         {
             ent.Comp.StatusMessage = $"Write failed: {netErr}";
-            Dirty(ent);
+            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -691,7 +685,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             !RecordsDbCodec.TryDecodeCriminalRecordRow(msg.Key, rawRow, out var cur))
         {
             ent.Comp.StatusMessage = "Select a valid personnel record first.";
-            Dirty(ent);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -716,7 +709,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             if (string.IsNullOrWhiteSpace(note))
             {
                 ent.Comp.StatusMessage = "Enter a crime history note first.";
-                Dirty(ent);
                 SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
             }
@@ -730,7 +722,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             if (msg.HistoryIndex < 0 || msg.HistoryIndex >= newHistory.Count)
             {
                 ent.Comp.StatusMessage = "Invalid history entry.";
-                Dirty(ent);
                 SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
             }
@@ -739,15 +730,14 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             summary = $"Removed history entry for {cur.Name}.";
         }
 
-        hostCopy.Data[msg.Key] = RecordsDbCodec.EncodeCriminalRecordRow(
-            cur.Name, cur.JobTitle, newStatus, newReason, newInitiator, newHistory);
+        hostCopy.SetEntry(msg.Key, RecordsDbCodec.EncodeCriminalRecordRow(
+            cur.Name, cur.JobTitle, newStatus, newReason, newInitiator, newHistory));
         hostCopy.Size = hostCopy.CalculateRealSize(_proto);
 
         var router = _router.FindNearestRouter(compUid);
         if (router == null)
         {
             ent.Comp.StatusMessage = "Write failed: No active Station Network Router.";
-            Dirty(ent);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
             return;
         }
@@ -782,7 +772,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 if (!_dataServer.TryWriteRecordCopyToHost(compUid, "StationRecordsService", CriminalRecordsProgramComponent.CacheFilePath, hostCopy, out _, out var writeErr))
                 {
                     liveComp.StatusMessage = $"Write failed: {writeErr}";
-                    Dirty(progUid, liveComp);
                     SendCriminalRecordsFromLocalCache(progUid, compUid, liveComp, false, liveComp.StatusMessage, actor);
                     return;
                 }
@@ -793,7 +782,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
                 liveComp.SelectedKey = targetKey;
                 liveComp.StatusMessage = summary;
-                Dirty(progUid, liveComp);
+                _computer.SendProgramActionToast(progUid, summary, actor);
                 SendCriminalRecordsFromLocalCache(progUid, compUid, liveComp, true, summary, actor);
             },
             OnAborted = (_, reason) =>
@@ -801,7 +790,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 if (!Exists(progUid) || !TryComp<CriminalRecordsProgramComponent>(progUid, out var liveComp))
                     return;
                 liveComp.StatusMessage = $"Write aborted: {reason}";
-                Dirty(progUid, liveComp);
+                _computer.SendProgramActionToast(progUid, liveComp.StatusMessage, actor);
                 SendCriminalRecordsFromLocalCache(progUid, compUid, liveComp, false, liveComp.StatusMessage, actor);
             }
         };
@@ -810,13 +799,11 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         {
             ent.Comp.SelectedKey = msg.Key;
             ent.Comp.StatusMessage = "Uploading security record update...";
-            Dirty(ent);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
         }
         else
         {
             ent.Comp.StatusMessage = "Write failed: Network route rejected.";
-            Dirty(ent);
             SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
         }
     }
@@ -827,7 +814,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         var idx = 0;
         foreach (var (k, v) in criminalDb.Data.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
-            if (!k.StartsWith("crim_"))
+            if (!RecordsDbCodec.IsRecordRowKey(k, "crim_") || RecordsDbCodec.IsWaitingSlotValue(v))
                 continue;
             if (!RecordsDbCodec.TryDecodeCriminalRecordRow(k, v, out var dto))
                 continue;
@@ -837,13 +824,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             wantedData[$"rec_{idx++}"] = $"{dto.Name}\t{dto.JobTitle}\t{dto.Status}\t{dto.Reason}\t{dto.Initiator}";
         }
 
-        var wantedFile = new DatabaseVirtualFile
+        var wantedFile = new DatabaseVirtualFile(wantedData)
         {
             Name = "wanted_list",
             Extension = "db",
             Directory = "/records/",
             TableName = "wanted_list",
-            Data = wantedData,
             Size = Math.Max(128, wantedData.Count * 64)
         };
         _dataServer.TryWriteRecordCopyToHost(compUid, "StationRecordsService", WantedListProgramComponent.CacheFilePath, wantedFile, out _, out _);
@@ -926,7 +912,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                             return;
                         WriteLocalCache(compUid, serverCopy);
                         liveComp.StatusMessage = $"Synced from {serverName}.";
-                        Dirty(progUid, liveComp);
                         SendCriminalRecordsFromLocalCache(progUid, compUid, liveComp, true, liveComp.StatusMessage, actor);
                     },
                     OnAborted = (_, reason) =>
@@ -934,7 +919,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                         if (!Exists(progUid) || !TryComp<CriminalRecordsProgramComponent>(progUid, out var liveComp))
                             return;
                         liveComp.StatusMessage = $"Sync failed ({reason}) — showing local cache.";
-                        Dirty(progUid, liveComp);
                         SendCriminalRecordsFromLocalCache(progUid, compUid, liveComp, false, liveComp.StatusMessage, actor);
                     }
                 };
@@ -960,7 +944,6 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         }
 
         comp.StatusMessage = statusMsg;
-        Dirty(progUid, comp);
         SendCriminalRecordsFromLocalCache(progUid, compUid, comp, online, statusMsg, actor);
     }
 
@@ -1001,7 +984,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             ts = db.LastModified;
             foreach (var (k, v) in db.Data.OrderBy(kv => kv.Key, StringComparer.Ordinal))
             {
-                if (!k.StartsWith("crim_"))
+                if (!RecordsDbCodec.IsRecordRowKey(k, "crim_") || RecordsDbCodec.IsWaitingSlotValue(v))
                     continue;
                 if (RecordsDbCodec.TryDecodeCriminalRecordRow(k, v, out var dto))
                 {
@@ -1126,7 +1109,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         {
             foreach (var (k, v) in localDb.Data)
             {
-                if (!k.StartsWith("rec_"))
+                if (!RecordsDbCodec.IsRecordRowKey(k, "rec_") || RecordsDbCodec.IsWaitingSlotValue(v))
                     continue;
                 if (RecordsDbCodec.TryDecodeStationRecordRow(k, v, "None", out var stDto) && !string.IsNullOrWhiteSpace(stDto.Name))
                     map[stDto.Name] = (stDto.Species, stDto.Gender, stDto.Age);
@@ -1137,7 +1120,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         {
             foreach (var (k, v) in hostStDb.Data)
             {
-                if (!k.StartsWith("rec_"))
+                if (!RecordsDbCodec.IsRecordRowKey(k, "rec_") || RecordsDbCodec.IsWaitingSlotValue(v))
                     continue;
                 if (RecordsDbCodec.TryDecodeStationRecordRow(k, v, "None", out var stDto) && !string.IsNullOrWhiteSpace(stDto.Name))
                     map[stDto.Name] = (stDto.Species, stDto.Gender, stDto.Age);
@@ -1185,27 +1168,11 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 return !_lock.IsLocked(hostUid);
         }
 
-        foreach (var cardUid in _computer.GetInsertedIdCards(compUid))
-        {
-            var tags = _accessReader.FindAccessTags(cardUid);
-            if (tags.Contains(SecurityAccess) || tags.Contains(CommandAccess))
-                return true;
-        }
-
-        if (_fileSystem.TryFindFileSystem(compUid, out _, out var fs))
-        {
-            foreach (var f in fs.Files.Values)
-            {
-                if (f is AccessCodesVirtualFile acc &&
-                    !acc.IsEncrypted &&
-                    (acc.AccessTags.Contains(SecurityAccess) || acc.AccessTags.Contains(CommandAccess)))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return _computer.CheckProgramAccess(
+            compUid,
+            new[] { SecurityAccess, CommandAccess },
+            out _,
+            comp: comp);
     }
 
     private void WriteLocalCache(EntityUid compUid, DatabaseVirtualFile serverCopy)
@@ -1214,8 +1181,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             return;
 
         var localFile = (DatabaseVirtualFile) serverCopy.Clone();
-        localFile.Data.Remove("__tampered");
-        localFile.Data.Remove("__source_hash");
+        localFile.RemoveEntry("__tampered");
+        localFile.RemoveEntry("__source_hash");
         _fileSystem.TryWriteFile(driveUid.Value, localFile, fs);
     }
 
@@ -1224,7 +1191,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         var editable = new Dictionary<string, string>();
         foreach (var (k, v) in db.Data)
         {
-            if (k.StartsWith("rec_"))
+            if (RecordsDbCodec.IsRecordRowKey(k, "rec_") && !RecordsDbCodec.IsWaitingSlotValue(v))
                 editable[k] = v;
         }
 
@@ -1250,7 +1217,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         var editable = new Dictionary<string, string>();
         foreach (var (k, v) in db.Data)
         {
-            if (k.StartsWith("crim_"))
+            if (RecordsDbCodec.IsRecordRowKey(k, "crim_") && !RecordsDbCodec.IsWaitingSlotValue(v))
                 editable[k] = v;
         }
 
@@ -1271,7 +1238,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         };
     }
 
-    private static int FindNextKey(Dictionary<string, string> data, string prefix)
+    private static int FindNextKey(IReadOnlyDictionary<string, string> data, string prefix)
     {
         var max = -1;
         foreach (var k in data.Keys)

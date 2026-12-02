@@ -9,14 +9,11 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Provides a pocket-first dashboard for PDA hardware slots, station status, utilities,
 /// quick-launch apps, and full child program hosting.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent]
 public sealed partial class PdaOsProgramComponent : Component
 {
-    /// <summary>
-    /// 0 = Home (Round time, Owner/ID & VFS Apps), 1 = Device & Hardware, 2 = Active App.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public int CurrentView;
+    [DataField]
+    public OsShellView CurrentView = OsShellView.Home;
 }
 
 [Serializable, NetSerializable]
@@ -38,7 +35,7 @@ public sealed class PdaOsUiState : BoundUserInterfaceState
     public bool HasRinger { get; }
     public bool HasInstrument { get; }
     public bool HasUplinkUnlocked { get; }
-    public int CurrentView { get; }
+    public OsShellView CurrentView { get; }
     public NetEntity? ActiveChildProgram { get; }
     public List<OsProgramEntryDto> InstalledExecutables { get; }
     public List<OsProgramEntryDto> RunningPrograms { get; }
@@ -63,7 +60,7 @@ public sealed class PdaOsUiState : BoundUserInterfaceState
         bool hasRinger,
         bool hasInstrument,
         bool hasUplinkUnlocked,
-        int currentView,
+        OsShellView currentView,
         NetEntity? activeChildProgram,
         List<OsProgramEntryDto> installedExecutables,
         List<OsProgramEntryDto> runningPrograms,
@@ -100,11 +97,11 @@ public sealed class PdaOsUiState : BoundUserInterfaceState
 [Serializable, NetSerializable]
 public sealed class PdaOsSetViewMessage : BoundUserInterfaceMessage
 {
-    public int ViewIndex { get; }
+    public OsShellView View { get; }
 
-    public PdaOsSetViewMessage(int viewIndex)
+    public PdaOsSetViewMessage(OsShellView view)
     {
-        ViewIndex = viewIndex;
+        View = view;
     }
 }
 

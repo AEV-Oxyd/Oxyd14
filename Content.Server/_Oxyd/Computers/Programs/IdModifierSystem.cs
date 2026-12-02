@@ -108,6 +108,7 @@ public sealed partial class IdModifierSystem : EntitySystem
             ent.Comp.StatusMessage = $"Updated ID slot ({MetaData(scanned.Card).EntityName}).";
         }
 
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, scanned.User);
         UpdateUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -117,6 +118,7 @@ public sealed partial class IdModifierSystem : EntitySystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
         UpdateUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -128,6 +130,7 @@ public sealed partial class IdModifierSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
+            _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -136,7 +139,8 @@ public sealed partial class IdModifierSystem : EntitySystem
         {
             case IdModifierAction.Refresh:
                 ent.Comp.StatusMessage = "ID Modifier state refreshed.";
-                break;
+                UpdateUi(ent.Owner, compUid, ent.Comp);
+                return;
 
             case IdModifierAction.TogglePrivilegedSlot:
                 HandleToggleSlot(ent.Comp, compUid, args.Actor, slotIndex: 0);
@@ -196,6 +200,7 @@ public sealed partial class IdModifierSystem : EntitySystem
                 break;
         }
 
+        _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
         UpdateUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -538,7 +543,7 @@ public sealed partial class IdModifierSystem : EntitySystem
         var slot2Label = slot2Occupied ? MetaData(targetCard).EntityName : string.Empty;
 
         var accFiles = IdCardProgramHelpers.CollectAccFiles(compUid, _itemSlots, _fileSystem, EntityManager, out _, out _);
-        ResolvePrivilegedAuthority(comp, compUid, out var privTags, out var privOwner);
+        var hasAuth = ResolvePrivilegedAuthority(comp, compUid, out var privTags, out var privOwner);
 
         var targetCardName = string.Empty;
         var targetFullName = string.Empty;
@@ -549,11 +554,14 @@ public sealed partial class IdModifierSystem : EntitySystem
         if (slot2Occupied && _idCardQuery.TryComp(targetCard, out var tId))
         {
             targetCardName = MetaData(targetCard).EntityName;
-            targetFullName = tId.FullName ?? string.Empty;
-            targetJobTitle = tId.LocalizedJobTitle ?? string.Empty;
-            targetJobProto = tId.JobPrototype?.Id ?? string.Empty;
-            if (_accessQuery.TryComp(targetCard, out var accComp))
-                targetTags = accComp.Tags.Select(t => t.Id).OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList();
+            if (hasAuth)
+            {
+                targetFullName = tId.FullName ?? string.Empty;
+                targetJobTitle = tId.LocalizedJobTitle ?? string.Empty;
+                targetJobProto = tId.JobPrototype?.Id ?? string.Empty;
+                if (_accessQuery.TryComp(targetCard, out var accComp))
+                    targetTags = accComp.Tags.Select(t => t.Id).OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList();
+            }
         }
 
         var state = new IdModifierUiState(

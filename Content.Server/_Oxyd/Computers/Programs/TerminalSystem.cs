@@ -1,12 +1,14 @@
 using System.Linq;
 using Content.Server._Oxyd.Computers.Network;
 using Content.Server._Oxyd.Computers.ScreenSharing;
+using Content.Server._Oxyd.Computers.Servers;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.ScreenSharing;
+using Content.Shared._Oxyd.Computers.Tools;
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
@@ -16,6 +18,12 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Computers.Programs;
+
+[RegisterComponent]
+public sealed partial class ActivePhysicalTerminalLinkComponent : Component
+{
+    public TimeSpan NextCheck;
+}
 
 /// <summary>
 /// Interactive NTOS shell, SSH client, network file transfer (scp/put),
@@ -29,6 +37,7 @@ public sealed partial class TerminalSystem : EntitySystem
     [Dependency] private SharedDeviceGuidSystem _guid = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
+    [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private ServerRemoteScreenSystem _remoteScreen = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private LockSystem _lock = default!;
@@ -38,6 +47,7 @@ public sealed partial class TerminalSystem : EntitySystem
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
+    [Dependency] private EntityQuery<PhysicalDebugControllerComponent> _debugControllerQuery = default!;
 
     private const int MaxPasswordLength = 64;
 
@@ -54,6 +64,55 @@ public sealed partial class TerminalSystem : EntitySystem
             subs.Event<BoundUIOpenedEvent>(OnBuiOpened);
             subs.Event<BoundUIClosedEvent>(OnBuiClosed);
         });
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<ActivePhysicalTerminalLinkComponent, TerminalProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var active, out var comp, out var prog))
+        {
+            if (now < active.NextCheck)
+                continue;
+
+            active.NextCheck = now + TimeSpan.FromSeconds(0.25);
+
+            if (!comp.IsPhysicalLink ||
+                comp.PhysicalTargetComputer is not { Valid: true } ||
+                prog.Computer is not { Valid: true } localCompUid ||
+                !Exists(localCompUid))
+            {
+                RemCompDeferred<ActivePhysicalTerminalLinkComponent>(progUid);
+                continue;
+            }
+
+            if (!IsPhysicalLinkActive(localCompUid, comp, out _, out var physErr))
+            {
+                DetachRemoteScreenSession(progUid, comp, forceDetachAll: true);
+                comp.IsPhysicalLink = false;
+                comp.PhysicalTargetComputer = null;
+                comp.ConnectedRemoteGuid = null;
+                comp.AwaitingPassword = false;
+                comp.PendingAuthGuid = null;
+                comp.PendingAuthUser = null;
+                comp.SshLocalMode = false;
+                comp.History.Add($"jtag: {physErr}");
+
+                if (_computerQuery.TryComp(localCompUid, out var localOxyd) &&
+                    localOxyd.HostMachine is { Valid: true } ctrlHost &&
+                    _debugControllerQuery.TryComp(ctrlHost, out var dbgCtrl) &&
+                    dbgCtrl.LinkedTargetComputer != null)
+                {
+                    dbgCtrl.LinkedTargetComputer = null;
+                    Dirty(ctrlHost, dbgCtrl);
+                }
+
+                RemCompDeferred<ActivePhysicalTerminalLinkComponent>(progUid);
+                UpdateTerminalUi(progUid);
+            }
+        }
     }
 
     [SubscribeLocalEvent]
@@ -79,6 +138,7 @@ public sealed partial class TerminalSystem : EntitySystem
     {
         DetachRemoteScreenSession(ent.Owner, ent.Comp);
         _bandwidth.CancelTransfersForProgram(ent.Owner);
+        RemCompDeferred<ActivePhysicalTerminalLinkComponent>(ent.Owner);
     }
 
     private void OnBuiOpened(Entity<TerminalProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -209,6 +269,7 @@ public sealed partial class TerminalSystem : EntitySystem
                     comp.AwaitingPassword = true;
                     comp.History.Add($"=== JTAG LINK: {targetName} [{targetGuid}] ===");
                     comp.History.Add($"diag@{targetGuid}'s password:");
+                    EnsureComp<ActivePhysicalTerminalLinkComponent>(progUid).NextCheck = _timing.CurTime + TimeSpan.FromSeconds(0.25);
                     UpdateTerminalUi(progUid);
                     message = $"Linked to {targetName} (authentication required).";
                     return true;
@@ -237,6 +298,7 @@ public sealed partial class TerminalSystem : EntitySystem
         comp.History.Add($"=== PHYSICAL DIAGNOSTIC LINK ESTABLISHED ===");
         comp.History.Add($"Connected via JTAG data port to {targetName} [{targetGuid}].");
         comp.History.Add("Type 'help' for commands, 'screen open' for live display, or 'exit' to disconnect.");
+        EnsureComp<ActivePhysicalTerminalLinkComponent>(progUid).NextCheck = _timing.CurTime + TimeSpan.FromSeconds(0.25);
         UpdateTerminalUi(progUid);
 
         message = $"Linked diagnostic terminal to {targetName} [{targetGuid}].";
@@ -339,7 +401,7 @@ public sealed partial class TerminalSystem : EntitySystem
         if (comp.AwaitingPassword)
         {
             comp.History.Add("********");
-            HandlePasswordAuth(ent.Owner, compUid, comp, input);
+            HandlePasswordAuth(ent.Owner, compUid, comp, input, args.Actor);
             UpdateTerminalUi(ent.Owner);
             return;
         }
@@ -370,7 +432,7 @@ public sealed partial class TerminalSystem : EntitySystem
         }
     }
 
-    private void HandlePasswordAuth(EntityUid progUid, EntityUid compUid, TerminalProgramComponent comp, string password)
+    private void HandlePasswordAuth(EntityUid progUid, EntityUid compUid, TerminalProgramComponent comp, string password, EntityUid actor)
     {
         comp.AwaitingPassword = false;
         var targetGuid = comp.PendingAuthGuid;
@@ -413,6 +475,21 @@ public sealed partial class TerminalSystem : EntitySystem
         if (!comp.IsPhysicalLink && !_computer.IsRemoteControlAllowed(targetUid, targetOxyd))
         {
             comp.History.Add($"ssh: connect to {targetGuid} refused (remote control disabled).");
+            return;
+        }
+
+        if (!comp.IsPhysicalLink && !_dataServer.CanAuthenticateRemotely(targetUid))
+        {
+            comp.History.Add($"ssh: connect to {targetGuid} refused (server disallows remote authentication).");
+            return;
+        }
+
+        if (!comp.IsPhysicalLink &&
+            _dataServer.TryGetDataServer(targetUid, out var targetDataServer) &&
+            !targetDataServer.Comp.AllowRemoteAuth &&
+            !_dataServer.HasSystemAdminAccess(compUid, actor))
+        {
+            comp.History.Add("Permission denied (Data Server requires System Administrator access + password).");
             return;
         }
 
@@ -463,6 +540,9 @@ public sealed partial class TerminalSystem : EntitySystem
         comp.SshLocalMode = false;
         comp.RemoteDirectory = "/";
 
+        if (_computerQuery.TryComp(compUid, out var localOxyd))
+            localOxyd.AuthenticatedRemoteServerGuids.Add(targetGuid);
+
         _router.RegisterActiveConnection(compUid, localGuid, targetGuid, "SSH", $"SSH ({user}@{targetGuid})");
 
         if (_fileSystem.TryFindFileSystem(compUid, out var localDrive, out _))
@@ -505,6 +585,7 @@ public sealed partial class TerminalSystem : EntitySystem
                 comp.History.Add("  cat <file> | write <f> <text>   - Inspect or edit text files");
                 comp.History.Add("  rm <file>                       - Delete file from hard drive");
                 comp.History.Add("  run <file.nte> | ps | kill <id> - Run/manage .nte program entities");
+                comp.History.Add("  view [app|pid|boot]             - Set screen foreground app (no OS needed)");
                 comp.History.Add("  hw | reboot                     - Inspect hardware / reboot computer");
                 comp.History.Add("  devlink [list|trigger|send]     - Manage mirrored DeviceLink ports");
                 comp.History.Add("  apc | atmos | lathe [...]       - Quick DeviceLink machine commands");
@@ -552,11 +633,11 @@ public sealed partial class TerminalSystem : EntitySystem
                 break;
 
             case "write" when parts.Length >= 3:
-                WriteTextFileCmd(compUid, ResolvePath(comp.CurrentDirectory, parts[1]), string.Join(" ", parts.Skip(2)), comp);
+                WriteTextFileCmd(compUid, compUid, ResolvePath(comp.CurrentDirectory, parts[1]), string.Join(" ", parts.Skip(2)), comp, actor);
                 break;
 
             case "rm" when parts.Length > 1:
-                DeleteFileCmd(compUid, ResolvePath(comp.CurrentDirectory, parts[1]), comp);
+                DeleteFileCmd(compUid, compUid, ResolvePath(comp.CurrentDirectory, parts[1]), comp, actor);
                 break;
 
             case "ps":
@@ -581,6 +662,12 @@ public sealed partial class TerminalSystem : EntitySystem
                     comp.History.Add($"Started {parts[1]} (PID {launched.Value.Id}).");
                 else
                     comp.History.Add($"exec: {runErr}");
+                break;
+
+            case "view":
+            case "fg":
+            case "show":
+                HandleViewCommand(compUid, comp, parts.Skip(1).ToArray(), actor);
                 break;
 
             case "reboot":
@@ -858,6 +945,7 @@ public sealed partial class TerminalSystem : EntitySystem
                 comp.History.Add($"Remote Commands on [{targetGuid}]:");
                 comp.History.Add("  ls | cd | pwd | cat | write | rm - Manage remote hard drive files");
                 comp.History.Add("  run <file.nte> | ps | kill <id>  - Run/stop remote .nte program entities");
+                comp.History.Add("  view [app|pid|boot]              - Set screen foreground app (no OS needed)");
                 comp.History.Add("  screen [open|close|info]         - Attach live remote GUI Screen View");
                 comp.History.Add("  auth [unlock|lock|status] [file] - Authorize lock via PDA ID or .acc file");
                 comp.History.Add("  scp / fetch <remoteFile>         - Download remote file to local HDD");
@@ -894,11 +982,11 @@ public sealed partial class TerminalSystem : EntitySystem
                 break;
 
             case "write" when parts.Length >= 3:
-                WriteTextFileCmd(targetUid, ResolvePath(comp.RemoteDirectory, parts[1]), string.Join(" ", parts.Skip(2)), comp);
+                WriteTextFileCmd(targetUid, localCompUid, ResolvePath(comp.RemoteDirectory, parts[1]), string.Join(" ", parts.Skip(2)), comp, actor);
                 break;
 
             case "rm" when parts.Length > 1:
-                DeleteFileCmd(targetUid, ResolvePath(comp.RemoteDirectory, parts[1]), comp);
+                DeleteFileCmd(targetUid, localCompUid, ResolvePath(comp.RemoteDirectory, parts[1]), comp, actor);
                 break;
 
             case "ps":
@@ -922,6 +1010,12 @@ public sealed partial class TerminalSystem : EntitySystem
                     comp.History.Add($"Launched '{parts[1]}' on [{targetGuid}] as PID {rLaunched.Value.Id}.");
                 else
                     comp.History.Add($"remote exec: {rErr}");
+                break;
+
+            case "view":
+            case "fg":
+            case "show":
+                HandleViewCommand(targetUid, comp, parts.Skip(1).ToArray(), actor);
                 break;
 
             case "hw":
@@ -1418,6 +1512,43 @@ public sealed partial class TerminalSystem : EntitySystem
             return;
         }
 
+        if (!_dataServer.CanAuthenticateRemotely(targetUid))
+        {
+            comp.History.Add($"ssh: connect to {resolvedGuid} refused (Data Server has no remote password configured; physical terminal required).");
+            return;
+        }
+
+        if (_dataServer.TryGetDataServer(targetUid, out var targetDataServer) && !targetDataServer.Comp.AllowRemoteAuth)
+        {
+            if (!_dataServer.HasRemoteCredentialsConfigured(targetUid))
+            {
+                comp.History.Add($"ssh: connect to {resolvedGuid} refused (Data Server requires a configured password + System Administrator access).");
+                return;
+            }
+
+            if (!_dataServer.HasSystemAdminAccess(localCompUid, actor))
+            {
+                comp.History.Add("ssh: Permission denied (Data Server remote access requires System Administrator access + password).");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(targetComp.LockKeySecret) &&
+                _computer.TryFindMatchingKeyFile(localCompUid, targetComp.LockKeySecret, includeLocalHdd: true, out var matchedDataKey))
+            {
+                comp.History.Add($"Authenticated to Data Server [{resolvedGuid}] via key file '{matchedDataKey}'.");
+                EstablishSshSession(progUid, localCompUid, comp, targetUid, resolvedGuid, targetUser);
+                return;
+            }
+
+            comp.AwaitingPassword = true;
+            comp.PendingAuthGuid = resolvedGuid;
+            comp.PendingAuthUser = targetUser;
+            comp.History.Add(!string.IsNullOrEmpty(targetComp.LockKeySecret)
+                ? $"{targetUser}@{resolvedGuid}'s password or key:"
+                : $"{targetUser}@{resolvedGuid}'s password:");
+            return;
+        }
+
         // If the target computer has a password, key-based password, or ID access lock configured,
         // ALWAYS require satisfying that lock BEFORE establishing an SSH session (never bypass a password lock!).
         if (OxydComputerSystem.HasSoftwareLockConfigured(targetComp))
@@ -1615,36 +1746,43 @@ public sealed partial class TerminalSystem : EntitySystem
             return;
         }
 
-        if (file is TextVirtualFile tf)
-            comp.History.Add(tf.TextContent);
-        else if (file is ProgramVirtualFile pf)
-            comp.History.Add($"[APP] {pf.Title} -> Entity={pf.ProgramId} Size={ComputerSizeFormat.FormatStorageQb(pf.Size)} RAM={pf.RamUsageMb}QB");
-        else if (file is DatabaseVirtualFile df)
-        {
-            foreach (var (k, v) in df.Data.Take(20))
-                comp.History.Add($"  {k}: {v}");
-        }
-        else if (file is TaskListVirtualFile tk)
-        {
-            foreach (var t in tk.Tasks)
-                comp.History.Add($"  [{(t.IsTaskDone ? "x" : " ")}] #{t.Id} {t.Description} ({t.TaskIsFor})");
-        }
-        else if (file is RecipeBlueprintFile bp)
-        {
-            comp.History.Add($"Recipes: {string.Join(", ", bp.GetAllRecipes())} (Uses={bp.RemainingUses?.ToString() ?? "inf"}, Enc={bp.IsEncrypted})");
-        }
-        else if (file is AccessCodesVirtualFile acc)
-        {
-            comp.History.Add($"[ACC] Holder: {acc.OwnerName}{(string.IsNullOrWhiteSpace(acc.JobTitle) ? "" : $" ({acc.JobTitle})")}");
-            comp.History.Add($"      Codes ({acc.AccessTags.Count}): {(acc.AccessTags.Count > 0 ? string.Join(", ", acc.AccessTags.Select(t => t.Id)) : "(none)")}");
-        }
+        var rendered = file.ToCatString(compUid, maxEntries: 20);
+        if (string.IsNullOrEmpty(rendered))
+            return;
+
+        foreach (var line in rendered.Split('\n'))
+            comp.History.Add(line);
     }
 
-    private void WriteTextFileCmd(EntityUid compUid, string path, string text, TerminalProgramComponent comp)
+    private bool CanModifyProtectedFile(EntityUid targetCompUid, EntityUid authCompUid, EntityUid actor, string path, VirtualFile? existing)
     {
-        if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
+        var isProtected = path.StartsWith("/sys/", StringComparison.OrdinalIgnoreCase) || (existing?.IsReadOnly == true);
+        if (!isProtected)
+            return true;
+
+        return _computer.IsJailbrokenOs(targetCompUid) ||
+               _computer.IsJailbrokenOs(authCompUid) ||
+               _computer.HasAnyAccessTag(authCompUid, actor, new[] { new ProtoId<AccessLevelPrototype>("SystemAdmin") }, out _, includeSystemAdmin: true);
+    }
+
+    private void WriteTextFileCmd(EntityUid targetCompUid, EntityUid authCompUid, string path, string text, TerminalProgramComponent comp, EntityUid actor)
+    {
+        if (!_fileSystem.TryFindFileSystem(targetCompUid, out var driveUid, out var fs))
         {
             comp.History.Add("write: No hard drive installed.");
+            return;
+        }
+
+        fs.Files.TryGetValue(path, out var existing);
+        if (!CanModifyProtectedFile(targetCompUid, authCompUid, actor, path, existing))
+        {
+            comp.History.Add($"write: Permission denied modifying '{path}' (requires System Administrator access or Jailbroken OS).");
+            return;
+        }
+
+        if (existing is { } rawExisting && rawExisting is not TextVirtualFile)
+        {
+            comp.History.Add($"write: '{path}' is not a text file.");
             return;
         }
 
@@ -1655,25 +1793,61 @@ public sealed partial class TerminalSystem : EntitySystem
         var name = dot > 0 ? fullName[..dot] : fullName;
         var ext = dot > 0 ? fullName[(dot + 1)..] : "txt";
 
-        var ok = _fileSystem.TryWriteFile(driveUid.Value, new TextVirtualFile
+        var preserveRo = existing?.IsReadOnly == true && !path.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase);
+        if (existing != null)
+            existing.IsReadOnly = false;
+
+        var newFile = new TextVirtualFile
         {
             Name = name,
             Extension = ext,
             Directory = dir,
             TextContent = text,
-            Size = Math.Max(32, text.Length)
-        }, fs);
+            Size = Math.Max(32, text.Length),
+            IsReadOnly = preserveRo
+        };
+
+        var ok = _fileSystem.TryWriteFile(driveUid.Value, newFile, fs);
+        if (ok && path.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase))
+        {
+            fs.LogEntries = null;
+            fs.LogHeader = null;
+        }
 
         comp.History.Add(ok ? $"Wrote {path}." : "write: Failed (read-only or full).");
     }
 
-    private void DeleteFileCmd(EntityUid compUid, string path, TerminalProgramComponent comp)
+    private void DeleteFileCmd(EntityUid targetCompUid, EntityUid authCompUid, string path, TerminalProgramComponent comp, EntityUid actor)
     {
-        if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) &&
-            _fileSystem.TryDeleteFile(driveUid.Value, path, fs))
+        if (!_fileSystem.TryFindFileSystem(targetCompUid, out var driveUid, out var fs))
+        {
+            comp.History.Add($"rm: Failed to delete '{path}' (no hard drive).");
+            return;
+        }
+
+        fs.Files.TryGetValue(path, out var existing);
+        if (!CanModifyProtectedFile(targetCompUid, authCompUid, actor, path, existing))
+        {
+            comp.History.Add($"rm: Permission denied deleting '{path}' (requires System Administrator access or Jailbroken OS).");
+            return;
+        }
+
+        if (existing != null)
+            existing.IsReadOnly = false;
+
+        if (_fileSystem.TryDeleteFile(driveUid.Value, path, fs))
+        {
+            if (path.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase))
+            {
+                fs.LogEntries = null;
+                fs.LogHeader = null;
+            }
             comp.History.Add($"Deleted {path}.");
+        }
         else
+        {
             comp.History.Add($"rm: Failed to delete '{path}'.");
+        }
     }
 
     private void AppendProcessList(EntityUid compUid, TerminalProgramComponent comp, string guid)
@@ -1681,13 +1855,109 @@ public sealed partial class TerminalSystem : EntitySystem
         if (!_computerQuery.TryComp(compUid, out var oxyd))
             return;
 
+        var viewed = oxyd.ActiveProgram ?? oxyd.BootProgram;
         comp.History.Add($"Processes on [{guid}] ({oxyd.RunningPrograms.Count}):");
         foreach (var pUid in oxyd.RunningPrograms)
         {
             if (!TryComp<ProgramComponent>(pUid, out var p))
                 continue;
-            comp.History.Add($"  {pUid.Id,-5} {p.Title,-20} {p.RamUsageMb,3}QB  {(p.IsBootProgram ? "[BOOT]" : "")} {p.ExecutablePath}");
+            var flags = (p.IsBootProgram ? " [BOOT]" : "") + (pUid == viewed ? " [VIEW]" : "");
+            comp.History.Add($"  {pUid.Id,-5} {p.Title,-20} {p.RamUsageMb,3}QB{flags,-15} {p.ExecutablePath}");
         }
+    }
+
+    private void HandleViewCommand(EntityUid targetCompUid, TerminalProgramComponent comp, string[] args, EntityUid actor)
+    {
+        if (!_computerQuery.TryComp(targetCompUid, out var oxyd))
+        {
+            comp.History.Add("view: Computer unavailable.");
+            return;
+        }
+
+        var current = oxyd.ActiveProgram ?? oxyd.BootProgram;
+        if (args.Length == 0)
+        {
+            var curTitle = current is { } curUid && TryComp<ProgramComponent>(curUid, out var curProg)
+                ? $"{curProg.Title} (PID {curUid.Id}, {curProg.ExecutablePath})"
+                : "(none)";
+            comp.History.Add($"Current view: {curTitle}");
+            AppendProcessList(targetCompUid, comp, _guid.GetGuid(targetCompUid));
+            comp.History.Add("Usage: view <app|pid|boot>");
+            return;
+        }
+
+        var query = string.Join(" ", args).Trim();
+        EntityUid matched = EntityUid.Invalid;
+
+        if ((query.Equals("boot", StringComparison.OrdinalIgnoreCase) ||
+             query.Equals("default", StringComparison.OrdinalIgnoreCase)) &&
+            oxyd.BootProgram is { } bootUid &&
+            Exists(bootUid))
+        {
+            matched = bootUid;
+        }
+        else if (int.TryParse(query, out var pid))
+        {
+            matched = oxyd.RunningPrograms.FirstOrDefault(p => p.Id == pid);
+        }
+        else
+        {
+            var normalizedBin = query.StartsWith("/", StringComparison.Ordinal)
+                ? query
+                : query.EndsWith(".nte", StringComparison.OrdinalIgnoreCase)
+                    ? $"/bin/{query}"
+                    : $"/bin/{query}.nte";
+
+            foreach (var pUid in oxyd.RunningPrograms)
+            {
+                if (!TryComp<ProgramComponent>(pUid, out var p))
+                    continue;
+
+                var fileName = p.ExecutablePath.Contains('/')
+                    ? p.ExecutablePath[(p.ExecutablePath.LastIndexOf('/') + 1)..]
+                    : p.ExecutablePath;
+                var stem = fileName.EndsWith(".nte", StringComparison.OrdinalIgnoreCase)
+                    ? fileName[..^4]
+                    : fileName;
+
+                if (p.ExecutablePath.Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                    p.ExecutablePath.Equals(normalizedBin, StringComparison.OrdinalIgnoreCase) ||
+                    fileName.Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                    stem.Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                    p.Title.Equals(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = pUid;
+                    break;
+                }
+            }
+
+            if (!matched.IsValid())
+            {
+                foreach (var pUid in oxyd.RunningPrograms)
+                {
+                    if (!TryComp<ProgramComponent>(pUid, out var p))
+                        continue;
+
+                    if (p.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        p.ExecutablePath.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matched = pUid;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!matched.IsValid() || !TryComp<ProgramComponent>(matched, out var matchedProg))
+        {
+            comp.History.Add($"view: No running program matching '{query}'. Run 'ps' to list active PIDs.");
+            return;
+        }
+
+        if (_computer.SwitchActiveProgram(targetCompUid, matched, oxyd, actor))
+            comp.History.Add($"Screen view set to '{matchedProg.Title}' (PID {matched.Id}, {matchedProg.ExecutablePath}).");
+        else
+            comp.History.Add($"view: Failed to switch display to '{query}'.");
     }
 
     private void AppendHardwareMetrics(EntityUid compUid, TerminalProgramComponent comp, string guid)

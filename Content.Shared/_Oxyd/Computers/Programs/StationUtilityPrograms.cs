@@ -52,15 +52,15 @@ public sealed class CrewManifestRefreshMessage : BoundUserInterfaceMessage;
 // News Reader Program (/news/articles.db)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class NewsReaderProgramComponent : Component
 {
     public const string CacheFilePath = "/news/articles.db";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool NotificationOn = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int ArticleNumber;
 }
 
@@ -152,12 +152,12 @@ public sealed class WantedListRefreshMessage : BoundUserInterfaceMessage;
 // NetProbe Program (/logs/netprobe.db)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class NetProbeProgramComponent : Component
 {
     public const string CacheFilePath = "/logs/netprobe.db";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int MaxSavedDevices = 9;
 
     [DataField]
@@ -199,12 +199,12 @@ public sealed class NetProbeClearMessage : BoundUserInterfaceMessage;
 // LogProbe Program (/logs/logprobe.db)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class LogProbeProgramComponent : Component
 {
     public const string CacheFilePath = "/logs/logprobe.db";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string EntityName = string.Empty;
 
     [DataField]

@@ -821,9 +821,9 @@
   - type: FileSystem
     maxStorageBytes: 8388608
     files:
-      "/bin/os.nte": !type:ProgramVirtualFile
+      "/bin/os.ntos": !type:ProgramVirtualFile
         name: os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 4096
         isReadOnly: false
@@ -906,9 +906,9 @@
   - type: FileSystem
     maxStorageBytes: 8388608
     files:
-      "/bin/pda_os.nte": !type:ProgramVirtualFile
+      "/bin/pda_os.ntos": !type:ProgramVirtualFile
         name: pda_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 4096
         isReadOnly: false
@@ -989,9 +989,9 @@
   - type: FileSystem
     maxStorageBytes: 67108864
     files:
-      "/bin/os.nte": !type:ProgramVirtualFile
+      "/bin/os.ntos": !type:ProgramVirtualFile
         name: os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 4096
         programId: OxydOsProgram
@@ -1064,13 +1064,13 @@
 - type: entity
   parent: ComputerPartHardDriveBasic
   id: ComputerPartHardDriveLathe
-  name: autolathe controller drive (604 QB)
+  name: autolathe controller drive (466 QB)
   description: Compact embedded fabrication storage drive with limited space for saving additional lathe blueprints.
   components:
   - type: ComputerHardDrive
-    capacityBytes: 618496
+    capacityBytes: 477184
   - type: FileSystem
-    maxStorageBytes: 618496
+    maxStorageBytes: 477184
     files:
       "/bin/lathe_control.nte": !type:ProgramVirtualFile
         name: lathe_control
@@ -1171,12 +1171,14 @@
   id: ComputerPartHardDriveRouter
   name: station network core drive
   components:
+  - type: ComputerHardDrive
+    capacityBytes: 16777216
   - type: FileSystem
     maxStorageBytes: 16777216
     files:
-      "/bin/netcore_os.nte": !type:ProgramVirtualFile
+      "/bin/netcore_os.ntos": !type:ProgramVirtualFile
         name: netcore_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 4096
         programId: OxydNetworkCoreOsProgram
@@ -1235,9 +1237,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1290,9 +1292,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1345,9 +1347,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1400,9 +1402,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1461,9 +1463,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1501,9 +1503,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1555,9 +1557,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1609,9 +1611,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1663,9 +1665,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1710,9 +1712,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1757,9 +1759,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1804,9 +1806,9 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
-      "/bin/embedded_os.nte": !type:ProgramVirtualFile
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 3072
         programId: OxydEmbeddedOsProgram
@@ -1851,9 +1853,9 @@
   - type: FileSystem
     maxStorageBytes: 134217728
     files:
-      "/bin/os.nte": !type:ProgramVirtualFile
+      "/bin/os.ntos": !type:ProgramVirtualFile
         name: os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 4096
         programId: OxydOsProgram
@@ -2030,9 +2032,9 @@
         size: 4096
         programId: SolarControlProgram
         title: "Solar Control"
-      "/bin/pda_os.nte": !type:ProgramVirtualFile
+      "/bin/pda_os.ntos": !type:ProgramVirtualFile
         name: pda_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 4096
         programId: OxydPdaOsProgram
@@ -2375,14 +2377,14 @@
   parent: BaseProgramDisk
   id: ProgramDiskPdaOs
   name: NTOS Pocket OS install disk
-  description: Contains pda_os.nte handheld PDA operating system.
+  description: Contains pda_os.ntos handheld PDA operating system.
   components:
   - type: FileSystem
     maxStorageBytes: 524288
     files:
-      "/bin/pda_os.nte": !type:ProgramVirtualFile
+      "/bin/pda_os.ntos": !type:ProgramVirtualFile
         name: pda_os
-        extension: nte
+        extension: ntos
         directory: /bin/
         size: 4096
         programId: OxydPdaOsProgram

@@ -57,20 +57,26 @@ public sealed partial class PdaOsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnDriveFileSystemChanged(ref Content.Shared._Oxyd.Computers.FileSystem.FileSystemChangedEvent args)
+    private void OnPdaOsFileSystemChanged(Entity<PdaOsProgramComponent> ent, ref Content.Shared._Oxyd.Computers.FileSystem.FileSystemChangedEvent args)
     {
-        if (!_computer.GetComputerOfHardware(args.DriveUid, out var computer))
-            return;
-        if (!TryComp<ComputerStatsComponent>(computer, out var stats))
-            return;
-        var comp = computer.Value.Comp;
-        if ((args.DriveUid.IsValid() && stats.PrimaryDriveUid != args.DriveUid) || !comp.IsBooted || comp.BootProgram is not { Valid: true } bootUid)
+        UpdatePdaOsUi(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPdaOsActiveChildChanged(Entity<PdaOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
+    {
+        if (args.ActiveChildProgram != null)
         {
-            return;
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
+            Dirty(ent);
+        }
+        else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+        {
+            ent.Comp.CurrentView = OsShellView.Home;
+            Dirty(ent);
         }
 
-        if (HasComp<PdaOsProgramComponent>(bootUid))
-            UpdatePdaOsUi(bootUid);
+        UpdatePdaOsUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -103,7 +109,7 @@ public sealed partial class PdaOsSystem : EntitySystem
             return;
 
         var prevView = ent.Comp.CurrentView;
-        var nextView = Math.Clamp(args.ViewIndex, 0, 2);
+        var nextView = args.View;
         ent.Comp.CurrentView = nextView;
         Dirty(ent);
 
@@ -114,12 +120,12 @@ public sealed partial class PdaOsSystem : EntitySystem
             activeProg != ent.Owner &&
             Exists(activeProg))
         {
-            if (prevView == 2 && nextView != 2)
+            if (prevView == OsShellView.ActiveApp && nextView != OsShellView.ActiveApp)
             {
                 var deactEv = new ProgramDeactivatedEvent(compUid, activeProg);
                 RaiseLocalEvent(activeProg, ref deactEv);
             }
-            else if (prevView != 2 && nextView == 2)
+            else if (prevView != OsShellView.ActiveApp && nextView == OsShellView.ActiveApp)
             {
                 var actEv = new ProgramActivatedEvent(compUid, activeProg);
                 RaiseLocalEvent(activeProg, ref actEv);
@@ -137,10 +143,14 @@ public sealed partial class PdaOsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out _, args.Actor))
+        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out var launchErr, args.Actor))
         {
-            ent.Comp.CurrentView = 2;
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
+        }
+        else if (!string.IsNullOrWhiteSpace(launchErr))
+        {
+            _computer.SendComputerToast(compUid, launchErr, ComputerToastSeverity.Error, "PDA OS", args.Actor);
         }
 
         UpdatePdaOsUi(ent.Owner);
@@ -157,7 +167,7 @@ public sealed partial class PdaOsSystem : EntitySystem
         if (TryGetEntity(args.ProgramEntity, out var target) &&
             _computer.SwitchActiveProgram(compUid, target.Value, actor: args.Actor))
         {
-            ent.Comp.CurrentView = 2;
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
         }
 
@@ -177,9 +187,9 @@ public sealed partial class PdaOsSystem : EntitySystem
 
         if (_computerQuery.TryComp(compUid, out var comp) &&
             (comp.ActiveProgram == null || comp.ActiveProgram == ent.Owner) &&
-            ent.Comp.CurrentView == 2)
+            ent.Comp.CurrentView == OsShellView.ActiveApp)
         {
-            ent.Comp.CurrentView = 0;
+            ent.Comp.CurrentView = OsShellView.Home;
             Dirty(ent);
         }
 
@@ -194,9 +204,7 @@ public sealed partial class PdaOsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        var pkt = new ComputerPacket(args.Action);
-        pkt.Set("Argument", args.Argument);
-        _computer.SendPacketToHost(compUid, "MachineCommandReceiver", pkt, args.Actor);
+        _osPrograms.HandleSharedHardwareAction(compUid, args.Actor, args.Action, args.Argument, "PDA OS");
         UpdatePdaOsUi(ent.Owner);
     }
 
@@ -231,7 +239,7 @@ public sealed partial class PdaOsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        _computer.ClearOsSession(compUid);
+        _osPrograms.HandleSharedHardwareAction(compUid, args.Actor, "logout_auth", string.Empty, "PDA OS");
         UpdatePdaOsUi(ent.Owner);
     }
 
@@ -301,12 +309,12 @@ public sealed partial class PdaOsSystem : EntitySystem
                 if (pda.PaiSlot.Item is { Valid: true } pai && Exists(pai))
                     paiName = MetaData(pai).EntityName;
 
-                var diskUid = pda.DiskSlot.Item ?? pda.ContainedDisk;
-                if (diskUid is { Valid: true } disk && Exists(disk))
-                    diskName = MetaData(disk).EntityName;
+                if (_computer.TryGetInsertedDisk(compUid, out _, out _, out var insDiskName))
+                    diskName = insDiskName;
             }
         }
 
+        var authLabel = _computer.GetEffectiveOsAuthDisplayLabel(compUid, comp);
         var state = new PdaOsUiState(
             comp.HostTitle,
             comp.HostSubtitle,
@@ -330,7 +338,7 @@ public sealed partial class PdaOsSystem : EntitySystem
             running,
             ports,
             hwSummary,
-            string.IsNullOrWhiteSpace(comp.OsAuthLabel) ? null : comp.OsAuthLabel);
+            string.IsNullOrWhiteSpace(authLabel) ? null : authLabel);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
             _ui.SetUiState(progUid, ProgramUiKey.Key, state);

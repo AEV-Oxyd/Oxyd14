@@ -116,18 +116,18 @@
     - type: FileSystem
       maxStorageBytes: 524288
       files:
-        "/bin/jailbreak_os.nte": !type:ProgramVirtualFile
+        "/bin/jailbreak_os.ntos": !type:ProgramVirtualFile
           name: jailbreak_os
-          extension: nte
+          extension: ntos
           directory: /bin/
           size: 196608
           programId: OxydJailbrokenOsProgram
           title: "NTOS Jailbreak"
           ramUsageMb: 32
           cpuUsagePercent: 5.0
-        "/bin/jailbreak_pda_os.nte": !type:ProgramVirtualFile
+        "/bin/jailbreak_pda_os.ntos": !type:ProgramVirtualFile
           name: jailbreak_pda_os
-          extension: nte
+          extension: ntos
           directory: /bin/
           size: 163840
           programId: OxydJailbrokenPdaOsProgram

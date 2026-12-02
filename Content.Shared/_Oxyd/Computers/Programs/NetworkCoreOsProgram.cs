@@ -3,25 +3,34 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
+[Serializable, NetSerializable]
+public enum NetworkCoreOsView : byte
+{
+    Core = 0,
+    Apps = 1,
+    System = 2,
+    ActiveApp = 3
+}
+
 /// <summary>
 /// Specialized boot operating system for <c>StationNetworkRouter</c> (the station network core).
 /// Automatically provisions and incrementally updates crew/station/criminal records on online
 /// Data Servers when players join or depart, while hosting Router Admin, Camera directory status,
 /// and system tools.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent]
 public sealed partial class NetworkCoreOsProgramComponent : Component
 {
-    [DataField, AutoNetworkedField]
-    public int CurrentTab;
+    [DataField]
+    public NetworkCoreOsView CurrentTab = NetworkCoreOsView.Core;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool AutoSyncRecords = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int AutoSyncCount;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string LastSyncSummary = "Core online — awaiting station events.";
 
     [DataField]
@@ -29,6 +38,12 @@ public sealed partial class NetworkCoreOsProgramComponent : Component
 
     [ViewVariables]
     public List<string> SyncLogs = new();
+
+    [ViewVariables]
+    public Dictionary<uint, string> ProvisionedRecordNames = new();
+
+    [ViewVariables]
+    public Dictionary<uint, string> ProvisionedSlotKeys = new();
 }
 
 [Serializable, NetSerializable]
@@ -41,7 +56,12 @@ public enum NetworkCoreOsAction : byte
     LaunchProgram,
     SwitchProgram,
     CloseProgram,
-    ShutDown
+    ShutDown,
+    SwipeAuth,
+    LogoutAuth,
+    SelectAcc,
+    EjectDisk,
+    InvokeDevicePort
 }
 
 [Serializable, NetSerializable]
@@ -51,17 +71,26 @@ public sealed class NetworkCoreOsActionMessage : BoundUserInterfaceMessage
     public int TabIndex { get; }
     public string ExecutablePath { get; }
     public NetEntity? ProgramEntity { get; }
+    public bool IsHostPort { get; }
+    public string Command { get; }
+    public string Argument { get; }
 
     public NetworkCoreOsActionMessage(
         NetworkCoreOsAction action,
         int tabIndex = 0,
         string executablePath = "",
-        NetEntity? programEntity = null)
+        NetEntity? programEntity = null,
+        bool isHostPort = false,
+        string command = "",
+        string argument = "")
     {
         Action = action;
         TabIndex = tabIndex;
         ExecutablePath = executablePath;
         ProgramEntity = programEntity;
+        IsHostPort = isHostPort;
+        Command = command;
+        Argument = argument;
     }
 }
 
@@ -70,7 +99,7 @@ public sealed class NetworkCoreOsUiState : BoundUserInterfaceState
 {
     public string HostName { get; }
     public string DeviceGuid { get; }
-    public int CurrentTab { get; }
+    public NetworkCoreOsView CurrentTab { get; }
     public bool AutoSyncRecords { get; }
     public int AutoSyncCount { get; }
     public string LastSyncSummary { get; }
@@ -86,11 +115,14 @@ public sealed class NetworkCoreOsUiState : BoundUserInterfaceState
     public List<OsProgramEntryDto> InstalledExecutables { get; }
     public List<OsProgramEntryDto> RunningPrograms { get; }
     public NetEntity? ActiveChildProgram { get; }
+    public List<MirroredDevicePortInfo> MirroredPorts { get; }
+    public string? OsAuthLabel { get; }
+    public string? InsertedDiskName { get; }
 
     public NetworkCoreOsUiState(
         string hostName,
         string deviceGuid,
-        int currentTab,
+        NetworkCoreOsView currentTab,
         bool autoSyncRecords,
         int autoSyncCount,
         string lastSyncSummary,
@@ -105,7 +137,10 @@ public sealed class NetworkCoreOsUiState : BoundUserInterfaceState
         List<string> syncLogs,
         List<OsProgramEntryDto> installedExecutables,
         List<OsProgramEntryDto> runningPrograms,
-        NetEntity? activeChildProgram)
+        NetEntity? activeChildProgram,
+        List<MirroredDevicePortInfo>? mirroredPorts = null,
+        string? osAuthLabel = null,
+        string? insertedDiskName = null)
     {
         HostName = hostName;
         DeviceGuid = deviceGuid;
@@ -125,5 +160,8 @@ public sealed class NetworkCoreOsUiState : BoundUserInterfaceState
         InstalledExecutables = installedExecutables;
         RunningPrograms = runningPrograms;
         ActiveChildProgram = activeChildProgram;
+        MirroredPorts = mirroredPorts ?? new List<MirroredDevicePortInfo>();
+        OsAuthLabel = osAuthLabel;
+        InsertedDiskName = insertedDiskName;
     }
 }

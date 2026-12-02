@@ -6,12 +6,13 @@ using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
+using Robust.Shared.IoC;
 
 namespace Content.Client.UserInterface.Controls;
 
 /// <summary>
 /// A line edit control derived from <see cref="ContentControl"/> that properly handles keyboard focus,
-/// typing, editing, and input relaying from remote screen streams.
+/// typing, text selection, clipboard copy/paste, and input relaying from remote screen streams.
 /// </summary>
 public class ContentLineEdit : ContentControl
 {
@@ -36,6 +37,7 @@ public class ContentLineEdit : ContentControl
             var old = _text;
             _text = value ?? string.Empty;
             _cursorPos = Math.Clamp(_cursorPos, 0, _text.Length);
+            _selectionAnchor = _cursorPos;
             if (old != _text)
             {
                 OnTextChanged?.Invoke(new LineEditEventArgs(this, _text));
@@ -86,9 +88,17 @@ public class ContentLineEdit : ContentControl
     }
 
     private int _cursorPos;
+    private int _selectionAnchor;
+    private bool _mouseSelecting;
     private float _drawOffset;
     private bool _caretBlink;
     private float _caretTimer;
+
+    public int CursorPosition => _cursorPos;
+    public int SelectionStart => Math.Min(_cursorPos, _selectionAnchor);
+    public int SelectionEnd => Math.Max(_cursorPos, _selectionAnchor);
+    public int SelectionLength => Math.Abs(_cursorPos - _selectionAnchor);
+    public bool HasSelection => _cursorPos != _selectionAnchor;
 
     public event Action<LineEditEventArgs>? OnTextEntered;
     public event Action<LineEditEventArgs>? OnTextChanged;
@@ -100,14 +110,91 @@ public class ContentLineEdit : ContentControl
         MouseFilter = MouseFilterMode.Stop;
         CanKeyboardFocus = true;
         KeyboardFocusOnClick = true;
+        DefaultCursorShape = CursorShape.IBeam;
         MinHeight = 24;
+    }
+
+    public string GetSelectedText()
+    {
+        if (!HasSelection || _text.Length == 0)
+            return string.Empty;
+
+        var start = Math.Clamp(SelectionStart, 0, _text.Length);
+        var end = Math.Clamp(SelectionEnd, start, _text.Length);
+        return _text[start..end];
+    }
+
+    public void SelectAll()
+    {
+        _selectionAnchor = 0;
+        _cursorPos = _text.Length;
+        ResetCaretBlink();
     }
 
     public void Clear()
     {
         Text = string.Empty;
         _cursorPos = 0;
+        _selectionAnchor = 0;
         _drawOffset = 0f;
+    }
+
+    private void SetTextPreservingSelection(string newText, int newCursor, int newAnchor)
+    {
+        var old = _text;
+        _text = newText;
+        _cursorPos = Math.Clamp(newCursor, 0, _text.Length);
+        _selectionAnchor = Math.Clamp(newAnchor, 0, _text.Length);
+        if (old != _text)
+        {
+            OnTextChanged?.Invoke(new LineEditEventArgs(this, _text));
+            InvalidateMeasure();
+        }
+    }
+
+    private void ReplaceSelection(string replacement)
+    {
+        var start = SelectionStart;
+        var end = SelectionEnd;
+        var nextText = _text[..start] + replacement + _text[end..];
+        var nextPos = start + replacement.Length;
+        SetTextPreservingSelection(nextText, nextPos, nextPos);
+    }
+
+    private int GetCharIndexAtLocalX(float localPixelX)
+    {
+        if (string.IsNullOrEmpty(_text))
+            return 0;
+
+        var font = ActiveFont;
+        var padding = 6f * UIScale;
+        var targetX = localPixelX - padding + _drawOffset;
+        if (targetX <= 0f)
+            return 0;
+
+        var accum = 0f;
+        var utf16Index = 0;
+        foreach (var rune in _text.EnumerateRunes())
+        {
+            var adv = 0f;
+            try
+            {
+                if (font.TryGetCharMetrics(rune, UIScale, out var metrics))
+                    adv = metrics.Advance;
+            }
+            catch (Exception)
+            {
+                // Skip unrasterizable glyph metrics.
+            }
+
+            if (targetX < accum + adv * 0.5f)
+                return utf16Index;
+
+            accum += adv;
+            utf16Index += rune.Utf16SequenceLength;
+        }
+
+        return _text.Length;
     }
 
     private void InvalidateAncestorPipSurface()
@@ -144,6 +231,7 @@ public class ContentLineEdit : ContentControl
     {
         base.KeyboardFocusExited();
 
+        _mouseSelecting = false;
         _caretBlink = false;
         Root?.Window?.TextInputStop();
         InvalidateAncestorPipSurface();
@@ -157,7 +245,10 @@ public class ContentLineEdit : ContentControl
         if (args.Function == EngineKeyFunctions.UIClick)
         {
             GrabKeyboardFocus();
-            _cursorPos = _text.Length;
+            var idx = GetCharIndexAtLocalX(args.RelativePixelPosition.X);
+            _cursorPos = idx;
+            _selectionAnchor = idx;
+            _mouseSelecting = true;
             ResetCaretBlink();
             args.Handle();
             return;
@@ -175,8 +266,120 @@ public class ContentLineEdit : ContentControl
             return;
         }
 
+        if (args.Function == EngineKeyFunctions.TextSelectAll)
+        {
+            SelectAll();
+            args.Handle();
+            return;
+        }
+
+        if (args.Function == EngineKeyFunctions.TextCopy)
+        {
+            var sel = GetSelectedText();
+            if (!string.IsNullOrEmpty(sel))
+                IoCManager.Resolve<IClipboardManager>().SetText(sel);
+            args.Handle();
+            return;
+        }
+
+        if (args.Function == EngineKeyFunctions.TextCut)
+        {
+            var sel = GetSelectedText();
+            if (!string.IsNullOrEmpty(sel))
+                IoCManager.Resolve<IClipboardManager>().SetText(sel);
+            if (_editable && HasSelection)
+            {
+                ReplaceSelection(string.Empty);
+                ResetCaretBlink();
+            }
+            args.Handle();
+            return;
+        }
+
+        if (args.Function == EngineKeyFunctions.TextCursorLeft || args.Function == EngineKeyFunctions.TextCursorSelectLeft)
+        {
+            var selecting = args.Function == EngineKeyFunctions.TextCursorSelectLeft;
+            if (!selecting && HasSelection)
+            {
+                _cursorPos = SelectionStart;
+                _selectionAnchor = _cursorPos;
+            }
+            else
+            {
+                if (_cursorPos > 0)
+                    _cursorPos--;
+                if (!selecting)
+                    _selectionAnchor = _cursorPos;
+            }
+            ResetCaretBlink();
+            args.Handle();
+            return;
+        }
+
+        if (args.Function == EngineKeyFunctions.TextCursorRight || args.Function == EngineKeyFunctions.TextCursorSelectRight)
+        {
+            var selecting = args.Function == EngineKeyFunctions.TextCursorSelectRight;
+            if (!selecting && HasSelection)
+            {
+                _cursorPos = SelectionEnd;
+                _selectionAnchor = _cursorPos;
+            }
+            else
+            {
+                if (_cursorPos < _text.Length)
+                    _cursorPos++;
+                if (!selecting)
+                    _selectionAnchor = _cursorPos;
+            }
+            ResetCaretBlink();
+            args.Handle();
+            return;
+        }
+
+        if (args.Function == EngineKeyFunctions.TextCursorBegin || args.Function == EngineKeyFunctions.TextCursorSelectBegin)
+        {
+            _cursorPos = 0;
+            if (args.Function == EngineKeyFunctions.TextCursorBegin)
+                _selectionAnchor = _cursorPos;
+            ResetCaretBlink();
+            args.Handle();
+            return;
+        }
+
+        if (args.Function == EngineKeyFunctions.TextCursorEnd || args.Function == EngineKeyFunctions.TextCursorSelectEnd)
+        {
+            _cursorPos = _text.Length;
+            if (args.Function == EngineKeyFunctions.TextCursorEnd)
+                _selectionAnchor = _cursorPos;
+            ResetCaretBlink();
+            args.Handle();
+            return;
+        }
+
         if (!_editable)
             return;
+
+        if (args.Function == EngineKeyFunctions.TextPaste)
+        {
+            async void DoPaste()
+            {
+                var clipboard = IoCManager.Resolve<IClipboardManager>();
+                var clipText = await clipboard.GetText();
+                if (Disposed || !Editable || string.IsNullOrEmpty(clipText))
+                    return;
+
+                var filtered = new string(clipText.Where(c => !char.IsControl(c)).ToArray());
+                if (string.IsNullOrEmpty(filtered))
+                    return;
+
+                ReplaceSelection(filtered);
+                ResetCaretBlink();
+            }
+
+            DoPaste();
+            args.Handle();
+            return;
+        }
 
         if (args.Function == EngineKeyFunctions.TextSubmit || args.Function == EngineKeyFunctions.TextNewline)
         {
@@ -188,11 +391,14 @@ public class ContentLineEdit : ContentControl
 
         if (args.Function == EngineKeyFunctions.TextBackspace)
         {
-            if (_cursorPos > 0 && _text.Length > 0)
+            if (HasSelection)
+            {
+                ReplaceSelection(string.Empty);
+            }
+            else if (_cursorPos > 0 && _text.Length > 0)
             {
                 var nextPos = _cursorPos - 1;
-                Text = _text.Remove(nextPos, 1);
-                _cursorPos = nextPos;
+                SetTextPreservingSelection(_text.Remove(nextPos, 1), nextPos, nextPos);
             }
             ResetCaretBlink();
             args.Handle();
@@ -201,31 +407,31 @@ public class ContentLineEdit : ContentControl
 
         if (args.Function == EngineKeyFunctions.TextDelete)
         {
-            if (_cursorPos < _text.Length)
+            if (HasSelection)
             {
-                Text = _text.Remove(_cursorPos, 1);
+                ReplaceSelection(string.Empty);
+            }
+            else if (_cursorPos < _text.Length)
+            {
+                SetTextPreservingSelection(_text.Remove(_cursorPos, 1), _cursorPos, _cursorPos);
             }
             ResetCaretBlink();
             args.Handle();
             return;
         }
+    }
 
-        if (args.Function == EngineKeyFunctions.TextCursorLeft)
-        {
-            if (_cursorPos > 0)
-                _cursorPos--;
-            ResetCaretBlink();
-            args.Handle();
+    protected override void MouseMove(GUIMouseMoveEventArgs args)
+    {
+        base.MouseMove(args);
+        if (!_mouseSelecting)
             return;
-        }
 
-        if (args.Function == EngineKeyFunctions.TextCursorRight)
+        var idx = GetCharIndexAtLocalX(args.RelativePixelPosition.X);
+        if (idx != _cursorPos)
         {
-            if (_cursorPos < _text.Length)
-                _cursorPos++;
+            _cursorPos = idx;
             ResetCaretBlink();
-            args.Handle();
-            return;
         }
     }
 
@@ -235,6 +441,7 @@ public class ContentLineEdit : ContentControl
 
         if (args.Function == EngineKeyFunctions.UIClick)
         {
+            _mouseSelecting = false;
             args.Handle();
         }
     }
@@ -250,9 +457,7 @@ public class ContentLineEdit : ContentControl
         if (string.IsNullOrEmpty(filtered))
             return;
 
-        var nextCursor = _cursorPos + filtered.Length;
-        Text = _text.Insert(_cursorPos, filtered);
-        _cursorPos = Math.Clamp(nextCursor, 0, _text.Length);
+        ReplaceSelection(filtered);
         ResetCaretBlink();
     }
 
@@ -351,6 +556,16 @@ public class ContentLineEdit : ContentControl
         }
         else
         {
+            if (hasFocus && HasSelection)
+            {
+                var selStart = Math.Clamp(SelectionStart, 0, _text.Length);
+                var selEnd = Math.Clamp(SelectionEnd, selStart, _text.Length);
+                var selStartX = padding + MeasureString(font, _text[..selStart]).X - _drawOffset;
+                var selEndX = padding + MeasureString(font, _text[..selEnd]).X - _drawOffset;
+                if (selEndX > selStartX)
+                    handle.DrawRect(new UIBox2(selStartX, 3, selEndX, PixelHeight - 3), Color.FromHex("#0088BB77"));
+            }
+
             handle.DrawString(font, new Vector2(padding - _drawOffset, textY), _text, UIScale, Color.FromHex("#E0F7FA"));
         }
 

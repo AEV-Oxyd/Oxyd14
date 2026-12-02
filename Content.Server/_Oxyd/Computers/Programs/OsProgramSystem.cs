@@ -36,9 +36,6 @@ public sealed partial class OsProgramSystem : EntitySystem
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
     [Dependency] private EntityQuery<PdaComponent> _pdaQuery = default!;
-    [Dependency] private EntityQuery<ApcComponent> _apcQuery = default!;
-    [Dependency] private EntityQuery<AirAlarmComponent> _airAlarmQuery = default!;
-    [Dependency] private EntityQuery<LatheComponent> _latheQuery = default!;
 
     public override void Initialize()
     {
@@ -69,46 +66,44 @@ public sealed partial class OsProgramSystem : EntitySystem
             subs.Event<EmbeddedOsShutDownMessage>(OnEmbeddedShutDown);
             subs.Event<EmbeddedOsSwipeAuthMessage>(OnEmbeddedSwipeAuth);
             subs.Event<EmbeddedOsLogoutAuthMessage>(OnEmbeddedLogoutAuth);
+            subs.Event<OsHardwareActionMessage>(OnEmbeddedHardwareAction);
         });
     }
 
     [SubscribeLocalEvent]
-    private void OnComputerHardwareChanged(Entity<OxydComputerComponent> ent, ref ComputerHardwareChangedEvent args)
+    private void OnOsHardwareChanged(Entity<OsProgramComponent> ent, ref ComputerHardwareChangedEvent args)
     {
-        if (ent.Comp.BootProgram is { } boot && Exists(boot))
-            UpdateOsUi(boot);
+        UpdateOsUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
-    private void OnComputerOsAuthChanged(Entity<OxydComputerComponent> ent, ref ComputerOsAuthChangedEvent args)
+    private void OnEmbeddedOsHardwareChanged(Entity<EmbeddedOsProgramComponent> ent, ref ComputerHardwareChangedEvent args)
     {
-        if (ent.Comp.BootProgram is { } boot && Exists(boot))
-            UpdateOsUi(boot);
+        UpdateOsUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
-    private void OnDriveFileSystemChanged(ref FileSystemChangedEvent args)
+    private void OnOsAuthChanged(Entity<OsProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
     {
-        var toUpdate = new List<EntityUid>();
-        var query = EntityQueryEnumerator<OxydComputerComponent, ComputerStatsComponent>();
-        while (query.MoveNext(out var compUid, out var comp, out var stats))
-        {
-            if ((args.DriveUid.IsValid() && stats.PrimaryDriveUid != args.DriveUid) ||
-                !comp.IsBooted ||
-                comp.BootProgram is not { Valid: true } bootUid)
-            {
-                continue;
-            }
+        UpdateOsUi(ent.Owner);
+    }
 
-            if (HasComp<OsProgramComponent>(bootUid) || HasComp<EmbeddedOsProgramComponent>(bootUid))
-                toUpdate.Add(bootUid);
-        }
+    [SubscribeLocalEvent]
+    private void OnEmbeddedOsAuthChanged(Entity<EmbeddedOsProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+    {
+        UpdateOsUi(ent.Owner);
+    }
 
-        foreach (var bootUid in toUpdate)
-        {
-            if (Exists(bootUid))
-                UpdateOsUi(bootUid);
-        }
+    [SubscribeLocalEvent]
+    private void OnOsFileSystemChanged(Entity<OsProgramComponent> ent, ref FileSystemChangedEvent args)
+    {
+        UpdateOsUi(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEmbeddedOsFileSystemChanged(Entity<EmbeddedOsProgramComponent> ent, ref FileSystemChangedEvent args)
+    {
+        UpdateOsUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -135,6 +130,33 @@ public sealed partial class OsProgramSystem : EntitySystem
         UpdateOsUi(ent.Owner);
     }
 
+    private void OnEmbeddedBuiOpened(Entity<EmbeddedOsProgramComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        UpdateOsUi(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOsActiveChildChanged(Entity<OsProgramComponent> ent, ref OsActiveChildChangedEvent args)
+    {
+        if (args.ActiveChildProgram != null)
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
+        else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+            ent.Comp.CurrentView = OsShellView.Home;
+        Dirty(ent);
+        UpdateOsUi(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEmbeddedActiveChildChanged(Entity<EmbeddedOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
+    {
+        if (args.ActiveChildProgram != null)
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
+        else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+            ent.Comp.CurrentView = OsShellView.Home;
+        Dirty(ent);
+        UpdateOsUi(ent.Owner);
+    }
+
     [SubscribeLocalEvent]
     private void OnEmbeddedStartup(Entity<EmbeddedOsProgramComponent> ent, ref ProgramStartupEvent args)
     {
@@ -144,6 +166,11 @@ public sealed partial class OsProgramSystem : EntitySystem
         {
             ent.Comp.DefaultAppLaunched = true;
             _computer.TryLaunchExecutable(args.ComputerUid, comp.EmbeddedDefaultAppPath, out _, out _);
+        }
+        else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+        {
+            ent.Comp.CurrentView = OsShellView.Home;
+            Dirty(ent);
         }
 
         UpdateOsUi(ent.Owner);
@@ -166,10 +193,8 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        // View 1 (legacy separate Apps tab) is merged into View 0 (Desktop & App Launcher).
         var prevView = ent.Comp.CurrentView;
-        var view = Math.Clamp(args.ViewIndex, 0, 3);
-        var nextView = view == 1 ? 0 : view;
+        var nextView = args.View;
         ent.Comp.CurrentView = nextView;
         Dirty(ent);
 
@@ -180,12 +205,12 @@ public sealed partial class OsProgramSystem : EntitySystem
             activeProg != ent.Owner &&
             Exists(activeProg))
         {
-            if (prevView == 3 && nextView != 3)
+            if (prevView == OsShellView.ActiveApp && nextView != OsShellView.ActiveApp)
             {
                 var deactEv = new ProgramDeactivatedEvent(compUid, activeProg);
                 RaiseLocalEvent(activeProg, ref deactEv);
             }
-            else if (prevView != 3 && nextView == 3)
+            else if (prevView != OsShellView.ActiveApp && nextView == OsShellView.ActiveApp)
             {
                 var actEv = new ProgramActivatedEvent(compUid, activeProg);
                 RaiseLocalEvent(activeProg, ref actEv);
@@ -203,10 +228,14 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out _, args.Actor))
+        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out var launchErr, args.Actor))
         {
-            ent.Comp.CurrentView = 3;
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
+        }
+        else if (!string.IsNullOrWhiteSpace(launchErr))
+        {
+            _computer.SendComputerToast(compUid, launchErr, ComputerToastSeverity.Error, "NTOS", args.Actor);
         }
         UpdateOsUi(ent.Owner);
     }
@@ -222,7 +251,7 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (TryGetEntity(args.ProgramEntity, out var target) &&
             _computer.SwitchActiveProgram(compUid, target.Value, actor: args.Actor))
         {
-            ent.Comp.CurrentView = 3;
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
         }
         UpdateOsUi(ent.Owner);
@@ -249,10 +278,52 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        var pkt = new ComputerPacket(args.Action);
-        pkt.Set("Argument", args.Argument);
-        _computer.SendPacketToHost(compUid, "MachineCommandReceiver", pkt, args.Actor);
+        HandleSharedHardwareAction(compUid, args.Actor, args.Action, args.Argument);
         UpdateOsUi(ent.Owner);
+    }
+
+    private void OnEmbeddedHardwareAction(Entity<EmbeddedOsProgramComponent> ent, ref OsHardwareActionMessage args)
+    {
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
+            return;
+
+        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
+            return;
+
+        HandleSharedHardwareAction(compUid, args.Actor, args.Action, args.Argument);
+        UpdateOsUi(ent.Owner);
+    }
+
+    public void HandleSharedHardwareAction(EntityUid compUid, EntityUid actor, string action, string argument, string sourceTitle = "NTOS")
+    {
+        switch (action)
+        {
+            case "eject_disk":
+                if (_computer.TryEjectInsertedDisk(compUid, actor, out var ejectMsg))
+                    _computer.SendComputerToast(compUid, string.IsNullOrWhiteSpace(ejectMsg) ? "Ejected data disk." : ejectMsg, ComputerToastSeverity.Info, sourceTitle, actor);
+                else if (!string.IsNullOrWhiteSpace(ejectMsg))
+                    _computer.SendComputerToast(compUid, ejectMsg, ComputerToastSeverity.Warning, sourceTitle, actor);
+                return;
+            case "select_acc":
+                var accOk = _computer.TrySelectOsAccFile(compUid, argument, out var accMsg);
+                if (!string.IsNullOrWhiteSpace(accMsg))
+                    _computer.SendComputerToast(compUid, accMsg, accOk ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning, sourceTitle, actor);
+                return;
+            case "swipe_auth":
+                var swipeOk = _computer.TryAuthenticateOsSessionFromActor(compUid, actor, out var swipeMsg);
+                if (!string.IsNullOrWhiteSpace(swipeMsg))
+                    _computer.SendComputerToast(compUid, swipeMsg, swipeOk ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning, sourceTitle, actor);
+                return;
+            case "logout_auth":
+                _computer.ClearOsSession(compUid);
+                _computer.SendComputerToast(compUid, "OS session logged out.", ComputerToastSeverity.Info, sourceTitle, actor);
+                return;
+            default:
+                var pkt = new ComputerPacket(action);
+                pkt.Set("Argument", argument);
+                _computer.SendPacketToHost(compUid, "MachineCommandReceiver", pkt, actor);
+                return;
+        }
     }
 
     private void OnOsInvokePort(Entity<OsProgramComponent> ent, ref OsInvokeDevicePortMessage args)
@@ -286,7 +357,7 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        _computer.ClearOsSession(compUid);
+        HandleSharedHardwareAction(compUid, args.Actor, "logout_auth", string.Empty, "NTOS");
         UpdateOsUi(ent.Owner);
     }
 
@@ -298,7 +369,7 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        _computer.TryAuthenticateOsSessionFromActor(compUid, args.Actor, out _);
+        HandleSharedHardwareAction(compUid, args.Actor, "swipe_auth", string.Empty, "NTOS");
         UpdateOsUi(ent.Owner);
     }
 
@@ -326,82 +397,16 @@ public sealed partial class OsProgramSystem : EntitySystem
         UpdateOsUi(ent.Owner);
     }
 
-    [SubscribeLocalEvent]
-    private void OnHostLockToggled(Entity<EmbeddedComputerHostComponent> ent, ref LockToggledEvent args)
-    {
-        if (ent.Comp.ComputerEntity is not { } compUid || !_computerQuery.TryComp(compUid, out var comp))
-            return;
-
-        if (args.Locked)
-        {
-            _computer.ClearOsSession(compUid, comp);
-            foreach (var progUid in comp.RunningPrograms.ToList())
-            {
-                if (progUid == comp.BootProgram || !Exists(progUid))
-                    continue;
-
-                var deactEv = new ProgramDeactivatedEvent(compUid, progUid);
-                RaiseLocalEvent(progUid, ref deactEv);
-            }
-        }
-
-        _computer.UpdateComputerDisplayUi(compUid, comp);
-
-        if (comp.BootProgram is not { } bootUid || !Exists(bootUid))
-            return;
-
-        if (args.Locked && TryComp<EmbeddedOsProgramComponent>(bootUid, out var embComp))
-        {
-            if (embComp.CurrentView != 0)
-            {
-                embComp.CurrentView = 0;
-                Dirty(bootUid, embComp);
-            }
-
-            var isTwoTabController =
-                string.Equals(comp.EmbeddedDefaultAppPath, "/bin/apc_control.nte", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(comp.EmbeddedDefaultAppPath, "/bin/lathe_control.nte", StringComparison.OrdinalIgnoreCase);
-            if (isTwoTabController)
-            {
-                foreach (var rUid in comp.RunningPrograms)
-                {
-                    if (_programQuery.TryComp(rUid, out var rProg) &&
-                        string.Equals(rProg.ExecutablePath, comp.EmbeddedDefaultAppPath, StringComparison.OrdinalIgnoreCase) &&
-                        comp.ActiveProgram != rUid)
-                    {
-                        _computer.SwitchActiveProgram(compUid, rUid);
-                        break;
-                    }
-                }
-            }
-        }
-
-        UpdateOsUi(bootUid);
-        _recordsPrograms.RefreshRecordsForHostLock(compUid, args.Locked);
-    }
-
-    private bool IsHostLocked(EntityUid compUid)
-    {
-        return _computerQuery.TryComp(compUid, out var comp) &&
-               comp.HostMachine is { } hm &&
-               _lock.IsLocked(hm);
-    }
-
-    private void OnEmbeddedBuiOpened(Entity<EmbeddedOsProgramComponent> ent, ref BoundUIOpenedEvent args)
-    {
-        UpdateOsUi(ent.Owner);
-    }
-
     private void OnEmbeddedSetView(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsSetViewMessage args)
     {
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _, checkHostLock: false))
             return;
 
-        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid && IsHostLocked(compUid))
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid && _computer.IsHostLocked(compUid))
         {
-            if (ent.Comp.CurrentView != 0)
+            if (ent.Comp.CurrentView != OsShellView.ActiveApp)
             {
-                ent.Comp.CurrentView = 0;
+                ent.Comp.CurrentView = OsShellView.ActiveApp;
                 Dirty(ent);
             }
             UpdateOsUi(ent.Owner);
@@ -409,7 +414,7 @@ public sealed partial class OsProgramSystem : EntitySystem
         }
 
         var prevView = ent.Comp.CurrentView;
-        var nextView = Math.Clamp(args.ViewIndex, 0, 3);
+        var nextView = args.View;
         ent.Comp.CurrentView = nextView;
         Dirty(ent);
 
@@ -420,12 +425,12 @@ public sealed partial class OsProgramSystem : EntitySystem
             activeProg != ent.Owner &&
             Exists(activeProg))
         {
-            if (prevView == 0 && nextView != 0)
+            if (prevView == OsShellView.ActiveApp && nextView != OsShellView.ActiveApp)
             {
                 var deactEv = new ProgramDeactivatedEvent(embCompUid, activeProg);
                 RaiseLocalEvent(activeProg, ref deactEv);
             }
-            else if (prevView != 0 && nextView == 0)
+            else if (prevView != OsShellView.ActiveApp && nextView == OsShellView.ActiveApp)
             {
                 var actEv = new ProgramActivatedEvent(embCompUid, activeProg);
                 RaiseLocalEvent(activeProg, ref actEv);
@@ -446,10 +451,14 @@ public sealed partial class OsProgramSystem : EntitySystem
             return;
         }
 
-        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out _, args.Actor))
+        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out var launchErr, args.Actor))
         {
-            ent.Comp.CurrentView = 0;
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
+        }
+        else if (!string.IsNullOrWhiteSpace(launchErr))
+        {
+            _computer.SendComputerToast(compUid, launchErr, ComputerToastSeverity.Error, "NTOS", args.Actor);
         }
         UpdateOsUi(ent.Owner);
     }
@@ -468,7 +477,7 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (TryGetEntity(args.ProgramEntity, out var target) &&
             _computer.SwitchActiveProgram(compUid, target.Value, actor: args.Actor))
         {
-            ent.Comp.CurrentView = 0;
+            ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
         }
         UpdateOsUi(ent.Owner);
@@ -549,10 +558,12 @@ public sealed partial class OsProgramSystem : EntitySystem
                 if (pda.ContainedId is { } idUid && TryComp<IdCardComponent>(idUid, out var idCard))
                     ownerJob = idCard.LocalizedJobTitle;
                 flashlightOn = pda.FlashlightOn;
-                if (pda.ContainedDisk is { } dUid && Exists(dUid))
-                    diskName = MetaData(dUid).EntityName;
             }
 
+            if (_computer.TryGetInsertedDisk(compUid, out _, out _, out var insDiskName))
+                diskName = insDiskName;
+
+            var authLabel = _computer.GetEffectiveOsAuthDisplayLabel(compUid, comp);
             var state = new OsUiState(
                 comp.HostTitle,
                 comp.HostSubtitle,
@@ -567,7 +578,7 @@ public sealed partial class OsProgramSystem : EntitySystem
                 running,
                 ports,
                 hwSummary,
-                string.IsNullOrWhiteSpace(comp.OsAuthLabel) ? null : comp.OsAuthLabel);
+                string.IsNullOrWhiteSpace(authLabel) ? null : authLabel);
 
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
                 _ui.SetUiState(progUid, ProgramUiKey.Key, state);
@@ -580,15 +591,14 @@ public sealed partial class OsProgramSystem : EntitySystem
 
             var hasLock = comp.HostMachine is { } lockHost && HasComp<LockComponent>(lockHost);
             var isHostLocked = hasLock && _lock.IsLocked(comp.HostMachine!.Value);
-            var isDedicatedPanel = comp.HostMachine is { } panelHost &&
-                                   (_apcQuery.HasComp(panelHost) || _airAlarmQuery.HasComp(panelHost) || _latheQuery.HasComp(panelHost));
+            var authLabel = _computer.GetEffectiveOsAuthDisplayLabel(compUid, comp);
 
             var state = new EmbeddedOsUiState(
                 comp.HostTitle,
                 comp.HostSubtitle,
                 hostName,
                 _router.EnsureDeviceGuid(compUid),
-                isHostLocked ? 0 : embComp.CurrentView,
+                isHostLocked ? OsShellView.ActiveApp : embComp.CurrentView,
                 activeChild,
                 installed,
                 running,
@@ -597,8 +607,7 @@ public sealed partial class OsProgramSystem : EntitySystem
                 hasLock,
                 isHostLocked,
                 comp.EmbeddedDefaultAppPath,
-                isDedicatedPanel,
-                string.IsNullOrWhiteSpace(comp.OsAuthLabel) ? null : comp.OsAuthLabel);
+                string.IsNullOrWhiteSpace(authLabel) ? null : authLabel);
 
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
                 _ui.SetUiState(progUid, ProgramUiKey.Key, state);
@@ -635,15 +644,11 @@ public sealed partial class OsProgramSystem : EntitySystem
         {
             foreach (var (path, file) in fs.Files)
             {
-                if (file is not ProgramVirtualFile pvf || !pvf.Extension.Equals("nte", StringComparison.OrdinalIgnoreCase))
+                if (file is not ProgramVirtualFile pvf || !SharedFileSystemSystem.IsAppExecutable(pvf))
                     continue;
 
                 runningByPath.TryGetValue(path, out var activeEnt);
                 var isBoot = comp.BootProgram == activeEnt && activeEnt.IsValid();
-
-                // Never offer other OS kernels as launchable child apps inside a running OS.
-                if (!isBoot && _computer.IsOperatingSystemExecutable(pvf.ProgramId))
-                    continue;
 
                 installed.Add(new OsProgramEntryDto(
                     activeEnt.IsValid() ? GetNetEntity(activeEnt) : null,
@@ -661,14 +666,15 @@ public sealed partial class OsProgramSystem : EntitySystem
         return (installed, running);
     }
 
-    internal OsHardwareSummaryDto BuildHardwareSummary(EntityUid compUid, OxydComputerComponent comp, ComputerStatsComponent stats)
+    public OsHardwareSummaryDto BuildHardwareSummary(EntityUid compUid, OxydComputerComponent comp, ComputerStatsComponent stats)
     {
         var hostName = comp.HostMachine is { } hm && Exists(hm)
             ? MetaData(hm).EntityName
             : MetaData(compUid).EntityName;
 
         var networkLabel = _router.GetConnectedNetworkLabel(compUid);
-        var installedComponents = BuildInstalledComponentsList(compUid, comp, networkLabel);
+        var installedComponents = BuildInstalledComponentsList(compUid, comp, stats, networkLabel);
+        var accFiles = _computer.GetAccessibleAccFiles(compUid).Select(a => a.Key).ToList();
 
         return new OsHardwareSummaryDto(
             stats.CpuFrequencyMhz,
@@ -695,40 +701,36 @@ public sealed partial class OsProgramSystem : EntitySystem
             stats.HasBattery,
             stats.BatteryCharge,
             stats.BatteryMaxCharge,
-            _computer.TryGetInsertedIdCard(compUid, out _));
+            !comp.OsSuppressInsertedIdCards && _computer.TryGetInsertedIdCard(compUid, out _),
+            accFiles,
+            comp.OsActiveAccFilePath);
     }
 
     private List<OsHardwareComponentDto> BuildInstalledComponentsList(
         EntityUid compUid,
         OxydComputerComponent comp,
+        ComputerStatsComponent stats,
         string? networkLabel)
     {
         var list = new List<OsHardwareComponentDto>();
         var visited = new HashSet<EntityUid>();
 
-        var orderedSlots = new (string SlotId, string SlotLabel)[]
+        if (TryComp<ItemSlotsComponent>(compUid, out var itemSlots))
         {
-            (ModularComputerComponent.SlotCpu, "CPU Slot"),
-            (ModularComputerComponent.SlotRam, "RAM Slot 1"),
-            (ModularComputerComponent.SlotRamSecondary, "RAM Slot 2"),
-            (ModularComputerComponent.SlotStorage, "Storage Bay"),
-            (ModularComputerComponent.SlotNetwork, "Network Bay"),
-            (ModularComputerComponent.SlotBattery, "Battery Bay"),
-            (ModularComputerComponent.SlotSensor, "Sensor Bay"),
-            (ModularComputerComponent.SlotIdModule, "ID Module 1"),
-            (ModularComputerComponent.SlotIdModuleSecondary, "ID Module 2"),
-            (ModularComputerComponent.SlotDiskModule, "Disk Module"),
-            (ModularComputerComponent.SlotPrinter, "Printer Bay")
-        };
-
-        foreach (var (slotId, slotLabel) in orderedSlots)
-        {
-            if (_itemSlots.TryGetSlot(compUid, slotId, out var slot) &&
-                slot.Item is { Valid: true } partUid &&
-                Exists(partUid) &&
-                !TerminatingOrDeleted(partUid) &&
-                visited.Add(partUid))
+            foreach (var (slotId, slot) in itemSlots.Slots)
             {
+                if (slot.Item is not { Valid: true } partUid ||
+                    !Exists(partUid) ||
+                    TerminatingOrDeleted(partUid) ||
+                    !visited.Add(partUid))
+                {
+                    continue;
+                }
+
+                var slotLabel = !string.IsNullOrWhiteSpace(slot.Name)
+                    ? (Loc.TryGetString(slot.Name, out var locName) ? locName : slot.Name)
+                    : slotId;
+
                 list.Add(DescribeHardwareComponent(partUid, slotLabel, comp, networkLabel));
             }
         }
@@ -738,6 +740,27 @@ public sealed partial class OsProgramSystem : EntitySystem
             if (visited.Add(partUid))
                 list.Add(DescribeHardwareComponent(partUid, "Expansion", comp, networkLabel));
         }
+
+        // Report missing must-have components explicitly when absent.
+        if (!stats.HasCpu)
+            list.Add(new OsHardwareComponentDto("CPU", "CPU", "Missing Processor", "Required to boot (POST 0x05)", "MISSING", false));
+
+        if (!stats.HasRam || stats.RamMb <= 0)
+            list.Add(new OsHardwareComponentDto("RAM", "RAM", "Missing Memory", "At least one RAM module required (POST 0x03)", "MISSING", false));
+
+        if (!stats.HasHardDrive)
+        {
+            list.Add(new OsHardwareComponentDto(
+                "Hard Drive",
+                "HDD",
+                comp.StorageWireCut ? "Storage Bus Severed" : "Missing Hard Drive",
+                comp.StorageWireCut ? "Storage wire cut" : "Bootable storage drive required",
+                comp.StorageWireCut ? "BUS FAULT" : "MISSING",
+                false));
+        }
+
+        if (comp.RequirePowerToBoot && !comp.IsPowered && (!stats.HasBattery || stats.BatteryCharge <= 0f))
+            list.Add(new OsHardwareComponentDto("Power", "PWR", "No Mains / Backup Battery", "External power or charged battery required", "FAULT", false));
 
         if (TryComp<ComputerDataPortComponent>(compUid, out var dataPort))
         {
@@ -832,7 +855,8 @@ public sealed partial class OsProgramSystem : EntitySystem
             string status;
             if (reader.Mode == ComputerCardReaderMode.Slot)
             {
-                if (_itemSlots.TryGetSlot(partUid, reader.CardSlotId, out var cardSlot) &&
+                if (TryComp<ItemSlotsComponent>(partUid, out var readerSlots) &&
+                    _itemSlots.TryGetSlot((partUid, readerSlots), reader.CardSlotId, out var cardSlot) &&
                     cardSlot.Item is { Valid: true } cardUid &&
                     Exists(cardUid))
                 {
