@@ -35,7 +35,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentLabel _clockBadgeLabel;
     private int _lastStationSeconds = -1;
 
-    private readonly ContentWrapContainer _unifiedNavBar;
+    private readonly ContentBoxContainer _unifiedNavBar;
     private readonly ContentButton _coreTabBtn;
     private readonly ContentButton _installedTabBtn;
     private readonly ContentButton _systemTabBtn;
@@ -45,7 +45,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentButton _osAuthBtn;
     private bool _hasOsAuth;
     private string _nextAccPath = string.Empty;
-    private readonly List<Control> _inlineRunningTabs = new();
+    private readonly OsActiveAppsBar _activeAppsBar;
 
     private readonly ContentBoxContainer _coreView;
     private readonly ContentLabel _dataServerLabel;
@@ -118,12 +118,12 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             SeparationOverride = 6
         };
 
-        _unifiedNavBar = new ContentWrapContainer
+        _unifiedNavBar = new ContentBoxContainer
         {
             Name = "NetworkCoreNavBar",
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            HorizontalSeparation = 4,
-            VerticalSeparation = 4
+            SeparationOverride = 4
         };
 
         _coreTabBtn = new ContentButton { Name = "NetCoreTabCoreBtn", Text = "Core & Sync", MinWidth = 92, Pressed = true };
@@ -135,20 +135,23 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         _systemTabBtn = new ContentButton
         {
             Name = "TabSystemButton",
-            Text = "System",
+            Text = string.Empty,
+            ToolTip = "System",
             Icon = _icons.TryLoadTexture(IconSystem),
-            IconSize = new Vector2(14, 14),
-            MinWidth = 74
+            IconSize = new Vector2(14, 14)
         };
         _systemTabBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SetTab, tabIndex: (int) NetworkCoreOsView.System));
 
         _refreshBtn = new ContentButton { Text = "Refresh", MinWidth = 66, ToolTip = "Refresh router directory and connected devices" };
         _refreshBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.Refresh));
 
+        _activeAppsBar = new OsActiveAppsBar();
+
         _unifiedNavBar.AddChild(_coreTabBtn);
         _unifiedNavBar.AddChild(_installedTabBtn);
         _unifiedNavBar.AddChild(_systemTabBtn);
         _unifiedNavBar.AddChild(_refreshBtn);
+        _unifiedNavBar.AddChild(_activeAppsBar);
 
         var rightBar = new ContentBoxContainer
         {
@@ -183,7 +186,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         _osAuthBtn = new ContentButton
         {
             Name = "NetCoreOsAuthButton",
-            Text = "Swipe ID",
+            Text = "Auth",
             ToolTip = "Swipe ID card to authenticate OS session",
             VerticalAlignment = VAlignment.Center
         };
@@ -520,9 +523,9 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         if (_hasOsAuth)
         {
             _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = $"Logout: {state.OsAuthLabel}";
+            _osAuthBtn.Text = OsUiControl.FormatAuthButtonName(state.OsAuthLabel!);
             _osAuthBtn.Disabled = false;
-            _osAuthBtn.ToolTip = "Clear active OS user authentication session";
+            _osAuthBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
         }
         else if (hw.HasInsertedIdCard)
         {
@@ -531,7 +534,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         else
         {
             _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = "Swipe ID";
+            _osAuthBtn.Text = "Auth";
             _osAuthBtn.Disabled = !hw.HasIdSlot;
             _osAuthBtn.ToolTip = hw.HasIdSlot
                 ? "Swipe ID card to authenticate OS session"
@@ -563,12 +566,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             });
         }
 
-        foreach (var old in _inlineRunningTabs)
-        {
-            if (!old.Disposed && old.Parent == _unifiedNavBar)
-                _unifiedNavBar.RemoveChild(old);
-        }
-        _inlineRunningTabs.Clear();
+        _activeAppsBar.ClearTabs();
 
         foreach (var rp in state.RunningPrograms)
         {
@@ -585,8 +583,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
                 onSelect: () => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SwitchProgram, programEntity: rEnt)),
                 onClose: () => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.CloseProgram, programEntity: rEnt)));
 
-            _inlineRunningTabs.Add(tabPill);
-            _unifiedNavBar.AddChild(tabPill);
+            _activeAppsBar.AddTab(tabPill);
         }
 
         RebuildAppsGrid(state);

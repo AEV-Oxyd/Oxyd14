@@ -41,10 +41,10 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ProgramIconResolver _icons;
     private readonly Dictionary<string, Texture?> _iconCache = new();
 
-    private readonly ContentWrapContainer _unifiedTabBar;
+    private readonly ContentBoxContainer _unifiedTabBar;
     private readonly ContentButton _homeTabBtn;
     private readonly ContentButton _deviceTabBtn;
-    private readonly List<Control> _runningAppTabs = new();
+    private readonly OsActiveAppsBar _activeAppsBar;
     private readonly ContentBoxContainer _utilitiesBar;
     private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthBtn;
@@ -122,19 +122,20 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             SeparationOverride = 4
         };
 
-        _unifiedTabBar = new ContentWrapContainer
+        _unifiedTabBar = new ContentBoxContainer
         {
             Name = "UnifiedTabBar",
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             VerticalAlignment = VAlignment.Stretch,
-            HorizontalSeparation = 4,
-            VerticalSeparation = 2
+            SeparationOverride = 4
         };
 
         _homeTabBtn = new ContentButton
         {
             Name = "TabHomeButton",
-            Text = "Home",
+            Text = string.Empty,
+            ToolTip = "Home",
             Icon = TryLoadIcon(IconHome),
             IconSize = new Vector2(14, 14),
             VerticalAlignment = VAlignment.Stretch,
@@ -146,7 +147,8 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         _deviceTabBtn = new ContentButton
         {
             Name = "TabDeviceButton",
-            Text = "Device",
+            Text = string.Empty,
+            ToolTip = "Device",
             Icon = TryLoadIcon(IconDevice),
             IconSize = new Vector2(14, 14),
             VerticalAlignment = VAlignment.Stretch,
@@ -154,8 +156,11 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         };
         _deviceTabBtn.OnPressed += _ => SendProgramMessage(new PdaOsSetViewMessage(OsShellView.System));
 
+        _activeAppsBar = new OsActiveAppsBar();
+
         _unifiedTabBar.AddChild(_homeTabBtn);
         _unifiedTabBar.AddChild(_deviceTabBtn);
+        _unifiedTabBar.AddChild(_activeAppsBar);
 
         _utilitiesBar = new ContentBoxContainer
         {
@@ -179,7 +184,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         _osAuthBtn = new ContentButton
         {
             Name = "PdaOsAuthButton",
-            Text = "Swipe ID",
+            Text = "Auth",
             ToolTip = "Swipe ID card to authenticate OS session",
             Visible = false,
             VerticalAlignment = VAlignment.Stretch,
@@ -561,9 +566,9 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         if (_hasOsAuth)
         {
             _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = $"Logout: {state.OsAuthLabel}";
+            _osAuthBtn.Text = OsUiControl.FormatAuthButtonName(state.OsAuthLabel!);
             _osAuthBtn.Disabled = false;
-            _osAuthBtn.ToolTip = "Clear active OS user authentication session";
+            _osAuthBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
         }
         else if (state.InsertedIdName != null)
         {
@@ -572,7 +577,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         else
         {
             _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = "Swipe ID";
+            _osAuthBtn.Text = "Auth";
             _osAuthBtn.Disabled = !state.Hardware.HasIdSlot;
             _osAuthBtn.ToolTip = state.Hardware.HasIdSlot
                 ? "Swipe ID card to authenticate OS session"
@@ -592,12 +597,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         _homeTabBtn.Pressed = activeView == OsShellView.Home;
         _deviceTabBtn.Pressed = activeView == OsShellView.System;
 
-        foreach (var oldTab in _runningAppTabs)
-        {
-            if (!oldTab.Disposed && oldTab.Parent == _unifiedTabBar)
-                _unifiedTabBar.RemoveChild(oldTab);
-        }
-        _runningAppTabs.Clear();
+        _activeAppsBar.ClearTabs();
 
         foreach (var prog in state.RunningPrograms)
         {
@@ -614,8 +614,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 onSelect: () => SendProgramMessage(new PdaOsSwitchProgramMessage(rEnt)),
                 onClose: () => SendProgramMessage(new PdaOsCloseProgramMessage(rEnt)));
 
-            _runningAppTabs.Add(tabPill);
-            _unifiedTabBar.AddChild(tabPill);
+            _activeAppsBar.AddTab(tabPill);
         }
     }
 

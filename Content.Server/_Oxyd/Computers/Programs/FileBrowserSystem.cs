@@ -59,36 +59,7 @@ public sealed partial class FileBrowserSystem : EntitySystem
     }
 
     private bool TryGetInsertedDisk(EntityUid compUid, out EntityUid diskUid, out FileSystemComponent? diskFs, out string diskName)
-    {
-        diskUid = EntityUid.Invalid;
-        diskFs = null;
-        diskName = "Data Disk";
-
-        if (!TryComp<OxydComputerComponent>(compUid, out var comp))
-            return false;
-
-        if (comp.HostMachine is { } hostUid &&
-            TryComp<PdaComponent>(hostUid, out var pda) &&
-            pda.ContainedDisk is { } pDisk &&
-            TryComp<FileSystemComponent>(pDisk, out diskFs))
-        {
-            diskUid = pDisk;
-            diskName = MetaData(pDisk).EntityName;
-            return true;
-        }
-
-        if (TryComp<ItemSlotsComponent>(compUid, out var compSlots) &&
-            _itemSlots.TryGetSlot((compUid, compSlots), ModularComputerComponent.SlotDiskModule, out var modSlot) &&
-            modSlot.Item is { } mDisk &&
-            TryComp<FileSystemComponent>(mDisk, out diskFs))
-        {
-            diskUid = mDisk;
-            diskName = MetaData(mDisk).EntityName;
-            return true;
-        }
-
-        return false;
-    }
+        => _computer.TryGetInsertedDisk(compUid, out diskUid, out diskFs, out diskName);
 
     private void OnUiAction(Entity<FileBrowserProgramComponent> ent, ref FileBrowserActionMessage args)
     {
@@ -222,9 +193,83 @@ public sealed partial class FileBrowserSystem : EntitySystem
                         _itemSlots.TryEject(hostUid, diskSlot, null, out _);
                 }
                 break;
+
+            case FileBrowserAction.MoveFileUp:
+            case FileBrowserAction.MoveFileDown:
+                ent.Comp.StatusMessage = MoveFileInView(
+                    compUid,
+                    args.Actor,
+                    cleanPath,
+                    ent.Comp,
+                    driveUid,
+                    fsComp,
+                    moveUp: args.Action == FileBrowserAction.MoveFileUp);
+                break;
         }
 
         UpdateUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private string MoveFileInView(
+        EntityUid compUid,
+        EntityUid actor,
+        string cleanPath,
+        FileBrowserProgramComponent comp,
+        EntityUid? hddDriveUid,
+        FileSystemComponent? hddFs,
+        bool moveUp)
+    {
+        EntityUid targetDrive;
+        FileSystemComponent targetFs;
+        if (comp.CurrentDirectory == "/disk/")
+        {
+            if (!TryGetInsertedDisk(compUid, out targetDrive, out var diskFs, out _) || diskFs == null)
+                return "No disk inserted.";
+            targetFs = diskFs;
+        }
+        else
+        {
+            if (hddDriveUid == null || hddFs == null)
+                return "No hard drive available.";
+            targetDrive = hddDriveUid.Value;
+            targetFs = hddFs;
+        }
+
+        if (!targetFs.Files.ContainsKey(cleanPath))
+            return $"File '{cleanPath}' not found.";
+
+        if (cleanPath.StartsWith("/sys/", StringComparison.OrdinalIgnoreCase) &&
+            !_computer.IsJailbrokenOs(compUid) &&
+            !_computer.HasAnyAccessTag(compUid, actor, new[] { new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin") }, out _, includeSystemAdmin: true))
+        {
+            return $"Permission denied reordering '{cleanPath}' (requires System Administrator access or Jailbroken OS).";
+        }
+
+        var showAll = comp.CurrentDirectory == "/" || comp.CurrentDirectory == "/disk/";
+        var curTrimmed = comp.CurrentDirectory.TrimEnd('/');
+        var visibleKeys = new List<string>();
+        foreach (var kv in targetFs.Files)
+        {
+            if (showAll || kv.Value.Directory.TrimEnd('/').Equals(curTrimmed, StringComparison.OrdinalIgnoreCase))
+                visibleKeys.Add(kv.Key);
+        }
+
+        var idx = visibleKeys.IndexOf(cleanPath);
+        if (idx < 0)
+            return $"File '{cleanPath}' not found in directory.";
+
+        var neighborIdx = moveUp ? idx - 1 : idx + 1;
+        if (neighborIdx < 0 || neighborIdx >= visibleKeys.Count)
+            return moveUp ? "Already at top." : "Already at bottom.";
+
+        var neighborPath = visibleKeys[neighborIdx];
+        var ok = moveUp
+            ? _fileSystem.TryMoveFileBefore(targetDrive, cleanPath, neighborPath, targetFs)
+            : _fileSystem.TryMoveFileAfter(targetDrive, cleanPath, neighborPath, targetFs);
+
+        return ok
+            ? $"Moved '{cleanPath}' {(moveUp ? "up" : "down")}."
+            : $"Failed to reorder '{cleanPath}'.";
     }
 
     private bool IsHeldOrWornByUser(EntityUid entity, EntityUid user)

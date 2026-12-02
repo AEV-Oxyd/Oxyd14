@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Content.Server._Oxyd.Computers.Network;
+using Content.Server.Chat.Managers;
 using Content.Server.CrewManifest;
 using Content.Server.MassMedia.Systems;
 using Content.Server.Power.EntitySystems;
@@ -27,6 +28,7 @@ using Content.Shared.StationRecords.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
 
 namespace Content.Server._Oxyd.Computers.Servers;
 
@@ -48,12 +50,16 @@ public sealed partial class DataServerSystem : EntitySystem
     [Dependency] private StationRecordsSystem _records = default!;
     [Dependency] private NewsSystem _news = default!;
     [Dependency] private SharedIdCardSystem _idCard = default!;
+    [Dependency] private IChatManager _chat = default!;
+    [Dependency] private IRobustRandom _random = default!;
 
     [Dependency] private EntityQuery<DataServerComponent> _serverQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<TerminalProgramComponent> _terminalQuery = default!;
 
     private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
+    private const string PasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private const int ShiftStartPasswordLength = 8;
 
 #if DEBUG
     private static readonly EntProtoId DebugDataServerPrototype = "BaseDataServer";
@@ -79,6 +85,44 @@ public sealed partial class DataServerSystem : EntitySystem
     private void OnDataServerMapInit(Entity<DataServerComponent> ent, ref MapInitEvent args)
     {
         EnsureInitialRecordSlotsPrefilled(ent.Owner, ent.Comp);
+        EnsureShiftStartPassword(ent.Owner);
+    }
+
+    public void EnsureShiftStartPassword(EntityUid serverHostOrComp)
+    {
+        EntityUid compUid;
+        if (TryComp<EmbeddedComputerHostComponent>(serverHostOrComp, out var host))
+        {
+            if (!_computer.EnsureComputerBoundToHost((serverHostOrComp, host), out compUid))
+                return;
+        }
+        else if (_computerQuery.HasComp(serverHostOrComp))
+        {
+            compUid = serverHostOrComp;
+        }
+        else
+        {
+            return;
+        }
+
+        if (!_computerQuery.TryComp(compUid, out var comp))
+            return;
+
+        if (!string.IsNullOrEmpty(comp.SshPassword) || !string.IsNullOrEmpty(comp.LockPassword))
+            return;
+
+        var chars = new char[ShiftStartPasswordLength];
+        for (var i = 0; i < chars.Length; i++)
+            chars[i] = PasswordAlphabet[_random.Next(PasswordAlphabet.Length)];
+
+        var password = new string(chars);
+        comp.SshPassword = password;
+        Dirty(compUid, comp);
+
+#if DEBUG
+        var guid = _router.EnsureDeviceGuid(compUid);
+        _chat.DispatchServerAnnouncement($"[DEBUG] Data Server '{MetaData(serverHostOrComp).EntityName}' [{guid}] password: {password}");
+#endif
     }
 
     public void EnsureInitialRecordSlotsPrefilled(EntityUid uid, DataServerComponent? srv = null)
@@ -1052,6 +1096,7 @@ public sealed partial class DataServerSystem : EntitySystem
         _debugServerComp = compUid;
         _meta.SetEntityName(compUid, DebugServerName);
         EnsureComp<DebugFallbackNetworkEntityComponent>(compUid).IsServer = true;
+        EnsureShiftStartPassword(_debugServerHost);
         if (TryComp<OxydComputerComponent>(compUid, out var comp))
         {
             comp.IsPowered = true;

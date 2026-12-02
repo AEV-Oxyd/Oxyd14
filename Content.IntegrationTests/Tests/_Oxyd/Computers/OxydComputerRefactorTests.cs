@@ -5693,6 +5693,93 @@ public sealed class OxydComputerRefactorTests : InteractionTest
     }
 
     [Test]
+    public async Task TestCameraSightingLogsOnEnterAndExitRange()
+    {
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var xformSys = Server.System<SharedTransformSystem>();
+
+        EntityUid camUid = default;
+        EntityUid subjectUid = default;
+        EntityUid gridUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            gridUid = SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid!.Value;
+            var mapSys = Server.System<SharedMapSystem>();
+            var grid = SEntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(gridUid);
+            var tile = new Tile(1);
+
+            for (var y = 0; y <= 15; y++)
+            {
+                mapSys.SetTile(gridUid, grid, new Robust.Shared.Maths.Vector2i(0, y), tile);
+                mapSys.SetTile(gridUid, grid, new Robust.Shared.Maths.Vector2i(1, y), tile);
+            }
+
+            camUid = SEntMan.SpawnEntity("SurveillanceCameraSecurity", new EntityCoordinates(gridUid, 0.5f, 2.5f));
+            powerSys.SetNeedsPower(camUid, false);
+
+            // Spawn outside both WitnessRange (8.5) and physics sensor edge (~8.85).
+            subjectUid = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(gridUid, 0.5f, 13.5f));
+            SEntMan.System<MetaDataSystem>().SetEntityName(subjectUid, "Patrol Subject");
+        });
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var logComp = SEntMan.GetComponent<SurveillanceCameraLogComponent>(camUid);
+            Assert.That(logComp.Entries.Any(e => e.Category == "SIGHT"), Is.False,
+                "Mob outside camera range must not be logged.");
+        });
+
+        // Step onto the outer edge of the physics sensor (8.7m away > 8.5m WitnessRange).
+        await Server.WaitPost(() =>
+            xformSys.SetCoordinates(subjectUid, new EntityCoordinates(gridUid, 0.5f, 11.2f)));
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<ActiveSeenByComponent>(subjectUid), Is.True,
+                "Mob touching camera vision fixture must gain ActiveSeenByComponent.");
+        });
+
+        // Move inside WitnessRange (4.0m away <= 8.5m) -> Update() must log "spotted in view."
+        await Server.WaitPost(() =>
+            xformSys.SetCoordinates(subjectUid, new EntityCoordinates(gridUid, 0.5f, 6.5f)));
+        await RunTicks(25);
+
+        await Server.WaitAssertion(() =>
+        {
+            var logComp = SEntMan.GetComponent<SurveillanceCameraLogComponent>(camUid);
+            Assert.That(logComp.Entries.Count(e => e.Category == "SIGHT" && e.Message == "Patrol Subject spotted in view."),
+                Is.EqualTo(1), "Camera must log when a mob enters its visible range.");
+        });
+
+        // Move outside camera range (11.0m away) -> must log "left view."
+        await Server.WaitPost(() =>
+            xformSys.SetCoordinates(subjectUid, new EntityCoordinates(gridUid, 0.5f, 13.5f)));
+        await RunTicks(35);
+
+        await Server.WaitAssertion(() =>
+        {
+            var logComp = SEntMan.GetComponent<SurveillanceCameraLogComponent>(camUid);
+            Assert.That(logComp.Entries.Count(e => e.Category == "SIGHT" && e.Message == "Patrol Subject left view."),
+                Is.EqualTo(1), "Camera must log when a mob leaves its range.");
+        });
+
+        // Re-enter range -> must log a second sighting.
+        await Server.WaitPost(() =>
+            xformSys.SetCoordinates(subjectUid, new EntityCoordinates(gridUid, 0.5f, 6.5f)));
+        await RunTicks(35);
+
+        await Server.WaitAssertion(() =>
+        {
+            var logComp = SEntMan.GetComponent<SurveillanceCameraLogComponent>(camUid);
+            Assert.That(logComp.Entries.Count(e => e.Category == "SIGHT" && e.Message == "Patrol Subject spotted in view."),
+                Is.EqualTo(2), "Camera must log again when a mob re-enters its range after leaving.");
+        });
+    }
+
+    [Test]
     public async Task TestWifiCameraAppExamineThroughCameraWitnessLogsAndMicUpgrade()
     {
         var compSys = Server.System<OxydComputerSystem>();
@@ -6128,14 +6215,14 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var osUi = GetControlFromChildren<OsUiControl>(_ => true, win);
             Assert.That(osUi, Is.Not.Null);
 
-            var tabBar = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentWrapContainer>(
+            var tabBar = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentBoxContainer>(
                 c => c.Name == "WorkstationUnifiedTabBar", osUi!);
             Assert.That(tabBar, Is.Not.Null, "Workstation OS must use a single unified top tab bar.");
 
             var tabBtns = new List<Content.Client.UserInterface.Controls.ContentButton>();
             CollectDescendants(tabBar!, tabBtns);
-            Assert.That(tabBtns.Any(b => b.Text == "Home"), Is.True, "Unified tab bar must contain Home tab.");
-            Assert.That(tabBtns.Any(b => b.Text == "System"), Is.True, "Unified tab bar must contain System tab.");
+            Assert.That(tabBtns.Any(b => b.Name == "TabHomeButton" && b.Icon != null), Is.True, "Unified tab bar must contain Home icon tab.");
+            Assert.That(tabBtns.Any(b => b.Name == "TabSystemButton" && b.Icon != null), Is.True, "Unified tab bar must contain System icon tab.");
             Assert.That(tabBtns.Any(b => b.Text == "Apps" || b.Text == "Ports"), Is.False,
                 "Old separate Apps and Ports tabs must be removed from Workstation OS.");
 
@@ -6164,11 +6251,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Client.WaitAssertion(() =>
         {
             var win = GetWindow<ComputerDisplayWindow>();
-            var tabBar = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentWrapContainer>(
+            var tabBar = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentBoxContainer>(
                 c => c.Name == "WorkstationUnifiedTabBar", win)!;
             var tabBtns = new List<Content.Client.UserInterface.Controls.ContentButton>();
             CollectDescendants(tabBar, tabBtns);
-            var runningTab = tabBtns.FirstOrDefault(b => b.Text != null && b.Text.Contains("Notekeeper", StringComparison.OrdinalIgnoreCase));
+            var runningTab = tabBtns.FirstOrDefault(b => b.ToolTip != null && b.ToolTip.Contains("Notekeeper", StringComparison.OrdinalIgnoreCase));
             Assert.That(runningTab, Is.Not.Null, "Running app tab must live inline inside the single unified tab bar.");
             Assert.That(runningTab!.Icon, Is.Not.Null, "Running app tab must render the app's icon.");
         });
@@ -10430,10 +10517,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 "Access Encoder must NOT accept OS-level swipe auth — it requires a live physical ID card.");
         });
 
-        // Item 6: Closing the computer window cleanly removes camera ActivePvsViewers AND clears OS session!
+        // Item 6: Closing the computer window cleanly removes camera ActivePvsViewers while preserving OS swipe auth!
         await Client.WaitPost(() => { while (TryFindWindow<ComputerDisplayWindow>(out var w)) w.Close(); });
         await RunTicks(8);
 
+        EntityUid bootProg = default;
         await Server.WaitAssertion(() =>
         {
             var camProgComp = SEntMan.GetComponent<SurveillanceCameraProgramComponent>(camProg);
@@ -10441,9 +10529,25 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var survComp = SEntMan.GetComponent<Content.Shared.SurveillanceCamera.Components.SurveillanceCameraComponent>(camUid);
             Assert.That(survComp.ActivePvsViewers, Does.Not.Contain(SPlayer),
                 "Closing camera UI must remove player from SurveillanceCameraComponent.ActivePvsViewers (PVS override cleanup).");
-            Assert.That(SEntMan.GetComponent<OxydComputerComponent>(wsComp).OsAuthAccessTags, Is.Empty,
-                "Closing computer UI when last viewer leaves must clear OS auth session.");
+            var cComp = SEntMan.GetComponent<OxydComputerComponent>(wsComp);
+            Assert.That(cComp.OsAuthAccessTags, Is.Not.Empty,
+                "Closing computer UI or walking out of range must NOT clear OS swipe auth session.");
+            bootProg = cComp.BootProgram!.Value;
+            compSys.OpenComputerForActor(wsComp, SPlayer);
         });
+        await RunTicks(6);
+
+        await SendBui(ProgramUiKey.Key, new OsLogoutAuthMessage(), FromServer(bootProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<OxydComputerComponent>(wsComp).OsAuthAccessTags, Is.Empty,
+                "Pressing the OS logout button must clear OS swipe auth session.");
+        });
+
+        await Client.WaitPost(() => { while (TryFindWindow<ComputerDisplayWindow>(out var w)) w.Close(); });
+        await RunTicks(4);
     }
 
     [Test]
@@ -11297,6 +11401,328 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(GetControlFromChildren<CrewManifestUiControl>(_ => true, win), Is.Not.Null,
                 "`view crew_manifest` on bare-metal computer must switch screen view back to CrewManifestUiControl.");
             win.Close();
+        });
+        await RunTicks(4);
+    }
+
+    [Test]
+    public async Task TestTerminalDiskPullFilePositionBootAndCompactTopBar()
+    {
+        var (_, wsComp) = SpawnWorkstation();
+        var fsSys = Server.System<SharedFileSystemSystem>();
+        var compSys = Server.System<OxydComputerSystem>();
+        var itemSlots = Server.System<ItemSlotsSystem>();
+
+        EntityUid pdaComp = default;
+        EntityUid pdaTermProg = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            compSys.RefreshComputerBootState(wsComp);
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var osUi = GetControlFromChildren<OsUiControl>(_ => true, win);
+            Assert.That(osUi, Is.Not.Null);
+
+            var homeBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(b => b.Name == "TabHomeButton", osUi!);
+            var sysBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(b => b.Name == "TabSystemButton", osUi!);
+            var authBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(b => b.Name == "OsAuthLogoutButton", osUi!);
+            Assert.That(homeBtn?.Text, Is.Empty);
+            Assert.That(homeBtn?.Icon, Is.Not.Null);
+            Assert.That(sysBtn?.Text, Is.Empty);
+            Assert.That(sysBtn?.Icon, Is.Not.Null);
+            Assert.That(authBtn?.Text, Is.EqualTo("Auth"));
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/terminal.nte", out _, out var err), Is.True, err);
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var pill = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentPanelContainer>(p => p.Name == "OsRunningAppTabPill", win);
+            Assert.That(pill, Is.Not.Null);
+            var btns = new List<Content.Client.UserInterface.Controls.ContentButton>();
+            CollectDescendants(pill!, btns);
+            Assert.That(btns[0].Text, Is.Empty);
+            Assert.That(btns[0].Icon, Is.Not.Null);
+            Assert.That(btns[0].ToolTip, Is.EqualTo("Terminal"));
+            win.Close();
+        });
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            var pdaUid = SEntMan.SpawnAtPosition("PassengerPDA", coords);
+            Assert.That(compSys.EnsureComputerBoundToHost((pdaUid, SEntMan.GetComponent<EmbeddedComputerHostComponent>(pdaUid)), out pdaComp), Is.True);
+
+            itemSlots.TryEject(pdaComp, ModularComputerComponent.SlotCpu, null, out _);
+            itemSlots.TryEject(pdaComp, ModularComputerComponent.SlotRam, null, out _);
+            Assert.That(compSys.TryInsertHardwarePartIntoSlot(pdaComp, SEntMan.SpawnAtPosition("ComputerPartCpuPdaUpgraded", coords)), Is.True);
+            Assert.That(compSys.TryInsertHardwarePartIntoSlot(pdaComp, SEntMan.SpawnAtPosition("ComputerPartRamPdaUpgraded", coords)), Is.True);
+            compSys.RecalculateHardwareStats(pdaComp);
+
+            var diskUid = SEntMan.SpawnAtPosition("OxydDataDiskJailbreakOs", coords);
+
+            Assert.That(itemSlots.TryInsert(pdaUid, PdaComponent.PdaDiskSlotId, diskUid, null), Is.True);
+
+            compSys.RefreshComputerBootState(pdaComp);
+            Assert.That(compSys.TryLaunchExecutable(pdaComp, "/bin/terminal.nte", out var pTerm, out var pErr), Is.True, pErr);
+            pdaTermProg = pTerm!.Value;
+            compSys.SwitchActiveProgram(pdaComp, pdaTermProg);
+            compSys.OpenComputerForActor(pdaComp, SPlayer);
+        });
+        await RunTicks(8);
+
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("disk pull /bin/jailbreak_os.ntos"), FromServer(pdaTermProg));
+        await RunTicks(4);
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("fpos /bin/jailbreak_os.ntos before /bin/pda_os.ntos"), FromServer(pdaTermProg));
+        await RunTicks(4);
+        await Server.WaitAssertion(() =>
+        {
+            var termHist = string.Join(" | ", SEntMan.GetComponent<TerminalProgramComponent>(pdaTermProg).History);
+            Assert.That(fsSys.TryFindFileSystem(pdaComp, out _, out var pdaFs), Is.True);
+            Assert.That(pdaFs!.Files.ContainsKey("/bin/jailbreak_os.ntos"), Is.True, $"Expected /bin/jailbreak_os.ntos on PDA HDD ({pdaFs.UsedStorageBytes}/{pdaFs.MaxStorageBytes} B). History: {termHist}");
+            Assert.That(fsSys.GetFilePosition(pdaFs, "/bin/jailbreak_os.ntos"), Is.LessThan(fsSys.GetFilePosition(pdaFs, "/bin/pda_os.ntos")), $"History: {termHist}");
+        });
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("reboot"), FromServer(pdaTermProg));
+        await RunTicks(10);
+
+        await Server.WaitAssertion(() =>
+        {
+            var oxyd = SEntMan.GetComponent<OxydComputerComponent>(pdaComp);
+            Assert.That(oxyd.IsBooted, Is.True, $"BootError: {oxyd.BootError}");
+            Assert.That(oxyd.BootProgram, Is.Not.Null);
+            Assert.That(SEntMan.GetComponent<ProgramComponent>(oxyd.BootProgram!.Value).IsJailbrokenOs, Is.True,
+                "Rebooting after pulling jailbreak_os.ntos and placing it before pda_os.ntos must boot into jailbreak_os.ntos.");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            Assert.That(GetControlFromChildren<OsUiControl>(_ => true, win), Is.Not.Null);
+            win.Close();
+        });
+        await RunTicks(4);
+    }
+
+    [Test]
+    public async Task TestAutolatheInsertedDiskExposedToDiskLs()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var fsSys = Server.System<SharedFileSystemSystem>();
+        var itemSlots = Server.System<ItemSlotsSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+
+        EntityUid latheUid = default;
+        EntityUid latheComp = default;
+        EntityUid diskUid = default;
+        EntityUid termProg = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            latheUid = SEntMan.SpawnAtPosition("Autolathe", coords);
+            powerSys.SetNeedsPower(latheUid, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((latheUid, SEntMan.GetComponent<EmbeddedComputerHostComponent>(latheUid)), out latheComp), Is.True);
+
+            diskUid = SEntMan.SpawnAtPosition("OxydDataDiskJailbreakOs", coords);
+            Assert.That(itemSlots.TryInsert(latheUid, SharedLatheSystem.diskSlot, diskUid, null), Is.True);
+
+            Assert.That(compSys.TryGetInsertedDisk(latheComp, out var resolvedDisk, out _, out _), Is.True,
+                "Autolathe inserted disk must be resolved by OxydComputerSystem.TryGetInsertedDisk.");
+            Assert.That(resolvedDisk, Is.EqualTo(diskUid));
+
+            Assert.That(fsSys.TryFindFileSystem(latheComp, out var hddUid, out var hddFs), Is.True);
+            fsSys.TryWriteFile(hddUid!.Value, new ProgramVirtualFile
+            {
+                Name = "terminal",
+                Directory = "/bin/",
+                Extension = "nte",
+                ProgramId = "OxydTerminalProgram",
+                Title = "Terminal"
+            }, hddFs);
+
+            compSys.RefreshComputerBootState(latheComp);
+            Assert.That(compSys.TryLaunchExecutable(latheComp, "/bin/terminal.nte", out var launchedTerm, out var err), Is.True, err);
+            termProg = launchedTerm!.Value;
+            compSys.SwitchActiveProgram(latheComp, termProg);
+            compSys.OpenComputerForActor(latheComp, SPlayer);
+        });
+        await RunTicks(6);
+
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("disk ls"), FromServer(termProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            var history = SEntMan.GetComponent<TerminalProgramComponent>(termProg).History;
+            var joined = string.Join("\n", history);
+            Assert.That(joined, Does.Contain("/bin/jailbreak_os.ntos"),
+                $"Expected 'disk ls' on Autolathe to list files from the inserted disk. History:\n{joined}");
+        });
+
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("disk eject"), FromServer(termProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(compSys.TryGetInsertedDisk(latheComp, out _, out _, out _), Is.False,
+                "Expected 'disk eject' on Autolathe to eject the inserted disk.");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            GetWindow<ComputerDisplayWindow>()?.Close();
+        });
+        await RunTicks(4);
+    }
+
+    [Test]
+    public async Task TestFileBrowserReorderTerminalHelpAndDataServerShiftPassword()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var fsSys = Server.System<SharedFileSystemSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var dataServerSys = Server.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
+
+        EntityUid wsHost = default;
+        EntityUid wsComp = default;
+        EntityUid serverHost = default;
+        EntityUid serverComp = default;
+        EntityUid fbProg = default;
+        EntityUid termProg = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+
+            wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
+            powerSys.SetNeedsPower(wsHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
+
+            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            powerSys.SetNeedsPower(serverHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp), Is.True);
+
+            var srvOxyd = SEntMan.GetComponent<OxydComputerComponent>(serverComp);
+            Assert.That(srvOxyd.SshPassword, Is.Not.Empty,
+                "BaseDataServer must be assigned a non-empty SshPassword at shift start (MapInit).");
+            Assert.That(srvOxyd.SoftwareLocked, Is.False,
+                "Shift-start SshPassword on BaseDataServer must not engage SoftwareLocked over hardware LockComponent.");
+
+            dataServerSys.EnsureDebugRepositoryServer();
+            var dbgQuery = SEntMan.EntityQueryEnumerator<Content.Server._Oxyd.Computers.Network.DebugFallbackNetworkEntityComponent, OxydComputerComponent>();
+            var foundDbgServer = false;
+            while (dbgQuery.MoveNext(out _, out var dbgMarker, out var dbgComp))
+            {
+                if (!dbgMarker.IsServer)
+                    continue;
+                foundDbgServer = true;
+                Assert.That(dbgComp.SshPassword, Is.Not.Empty,
+                    "Debug DataServer must also be assigned a non-empty SshPassword at shift start.");
+            }
+            Assert.That(foundDbgServer, Is.True, "Expected debug DataServer computer to exist.");
+
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out var driveUid, out var fs), Is.True);
+            fsSys.TryWriteFile(driveUid!.Value, new TextVirtualFile
+            {
+                Name = "alpha",
+                Extension = "txt",
+                Directory = "/notes/",
+                TextContent = "first"
+            }, fs);
+            fsSys.TryWriteFile(driveUid.Value, new TextVirtualFile
+            {
+                Name = "beta",
+                Extension = "txt",
+                Directory = "/notes/",
+                TextContent = "second"
+            }, fs);
+
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/file_browser.nte", out var fbUid, out var fbErr, SPlayer), Is.True, fbErr);
+            fbProg = fbUid!.Value;
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/terminal.nte", out var tUid, out var tErr, SPlayer), Is.True, tErr);
+            termProg = tUid!.Value;
+
+            var osFile = fs!.Files.First(kv => kv.Value.Extension == "ntos").Key;
+            Assert.That(compSys.TryLaunchExecutable(wsComp, osFile, out _, out var osErr, SPlayer), Is.False);
+            Assert.That(osErr, Does.Not.Contain("bootcfg"), "OS launch error must not suggest nonexistent 'bootcfg' command.");
+            Assert.That(osErr, Does.Contain("boot "), "OS launch error must suggest 'boot'.");
+
+            compSys.SwitchActiveProgram(wsComp, fbProg);
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+        });
+        await RunTicks(6);
+
+        // Verify FileBrowser UI renders ^ and v reorder buttons within viewport and reorders /notes/ files
+        await SendBui(ProgramUiKey.Key, new FileBrowserActionMessage(FileBrowserAction.ChangeDirectory, "/notes/"), FromServer(fbProg));
+        await RunTicks(4);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var fbUi = GetControlFromChildren<FileBrowserUiControl>(_ => true, win!);
+            Assert.That(fbUi, Is.Not.Null);
+            AssertAllVisibleChildrenWithinViewport(win!, fbUi!, "FileBrowserUiControl");
+
+            var disabledUpBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
+                b => b.Text == "^" && b.Disabled, fbUi!);
+            var enabledUpBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
+                b => b.Text == "^" && !b.Disabled, fbUi!);
+            Assert.That(disabledUpBtn, Is.Not.Null, "First file row must have a disabled '^' button.");
+            Assert.That(enabledUpBtn, Is.Not.Null, "Second file row must have an enabled '^' button.");
+        });
+
+        await SendBui(ProgramUiKey.Key, new FileBrowserActionMessage(FileBrowserAction.MoveFileUp, "/notes/beta.txt"), FromServer(fbProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out _, out var fs), Is.True);
+            var posAlpha = fsSys.GetFilePosition(fs!, "/notes/alpha.txt");
+            var posBeta = fsSys.GetFilePosition(fs!, "/notes/beta.txt");
+            Assert.That(posBeta, Is.LessThan(posAlpha), "MoveFileUp on /notes/beta.txt must place it before /notes/alpha.txt.");
+        });
+
+        await SendBui(ProgramUiKey.Key, new FileBrowserActionMessage(FileBrowserAction.MoveFileDown, "/notes/beta.txt"), FromServer(fbProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsComp, out _, out var fs), Is.True);
+            var posAlpha = fsSys.GetFilePosition(fs!, "/notes/alpha.txt");
+            var posBeta = fsSys.GetFilePosition(fs!, "/notes/beta.txt");
+            Assert.That(posAlpha, Is.LessThan(posBeta), "MoveFileDown on /notes/beta.txt must place it after /notes/alpha.txt.");
+        });
+
+        // Verify Terminal local help is concise and does not list remote-only scp/upload
+        await Server.WaitPost(() => compSys.SwitchActiveProgram(wsComp, termProg));
+        await RunTicks(4);
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("help"), FromServer(termProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            var history = SEntMan.GetComponent<TerminalProgramComponent>(termProg).History;
+            var joined = string.Join("\n", history);
+            Assert.That(joined, Does.Contain("NTOS Local Commands:"));
+            Assert.That(joined, Does.Not.Contain("scp / upload"));
+            Assert.That(joined, Does.Not.Contain("bootcfg"));
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            GetWindow<ComputerDisplayWindow>()?.Close();
         });
         await RunTicks(4);
     }

@@ -30,6 +30,7 @@ using Content.Shared.DeviceNetwork.Systems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
+using Content.Shared.Lathe;
 using Content.Shared.Lock;
 using Content.Shared.PDA;
 using Content.Shared.Popups;
@@ -100,6 +101,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     private static readonly ProtoId<SourcePortPrototype> PortMachineStatusSender = "MachineStatusSender";
     private static readonly ProtoId<SinkPortPrototype> PortMachineCommandReceiver = "MachineCommandReceiver";
     private static readonly SoundPathSpecifier OsSwipeSound = new("/Audio/Machines/id_swipe.ogg");
+    private static readonly string[] HostDiskSlotIds = ["disk_slot", SharedLatheSystem.diskSlot];
 
     [SubscribeLocalEvent]
     private void OnHostMapInit(Entity<EmbeddedComputerHostComponent> ent, ref MapInitEvent args)
@@ -1311,9 +1313,6 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         CloseChildProgramUisForActor(ent.Owner, args.Actor, ent.Comp);
         RevokeViewerPvsOverrides(ent.Owner, args.Actor, ent.Comp);
-
-        if (GetAllComputerViewers(ent.Owner, ent.Comp).Count == 0)
-            ClearOsSession(ent.Owner, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -1958,7 +1957,14 @@ public sealed partial class OxydComputerSystem : EntitySystem
         comp.BootError = string.Empty;
 
         // Force re-authentication on every clean boot whenever a password/key/ID lock is configured.
-        if (HasSoftwareLockConfigured(comp))
+        // DataServers have a shift-start SshPassword for remote SSH and use their hardware LockComponent for local access
+        // unless an explicit software lock (LockPassword/LockKeySecret/RequiredAccessTags) is configured.
+        var isDataServerSshOnly = comp.HostMachine is { } lockHostUid &&
+                                  HasComp<Content.Shared._Oxyd.Computers.Servers.DataServerComponent>(lockHostUid) &&
+                                  string.IsNullOrEmpty(comp.LockPassword) &&
+                                  string.IsNullOrEmpty(comp.LockKeySecret) &&
+                                  comp.RequiredAccessTags.Count == 0;
+        if (HasSoftwareLockConfigured(comp) && !isDataServerSshOnly)
             EngageSoftwareLock(compUid, comp);
 
         stats.IsBooted = true;
@@ -2119,7 +2125,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
         if (!TryResolveExecutable(fs, executablePathOrName, out var resolvedPath, out var execFile, allowOs: false))
         {
             if (TryResolveExecutable(fs, executablePathOrName, out var osPath, out _, allowOs: true))
-                error = $"'{osPath}' is an operating system kernel (.ntos) and cannot run as a child program. Use 'bootcfg {osPath}' to switch OS.";
+                error = $"'{osPath}' is an operating system kernel (.ntos) and cannot run as a child program. Use 'boot {osPath}' to switch OS.";
             else
                 error = $"Executable not found on hard drive: '{executablePathOrName}'.";
             return false;
@@ -2997,7 +3003,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
     /// <summary>
     /// Resolves any physical data disk inserted into the computer's modular disk bay,
-    /// its host PDA disk slot, or a host machine's <c>disk_slot</c>.
+    /// its host PDA disk slot, or a host machine's <c>disk_slot</c> / <c>disk</c> slot.
     /// </summary>
     public bool TryGetInsertedDisk(
         EntityUid compUid,
@@ -3053,14 +3059,17 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 }
             }
 
-            if (TryGetSlotSafe(hostUid, "disk_slot", out var hostDiskSlot) &&
-                hostDiskSlot.Item is { Valid: true } hostDisk &&
-                Exists(hostDisk) &&
-                TryComp<FileSystemComponent>(hostDisk, out diskFs))
+            foreach (var slotId in HostDiskSlotIds)
             {
-                diskUid = hostDisk;
-                diskName = MetaData(hostDisk).EntityName;
-                return true;
+                if (TryGetSlotSafe(hostUid, slotId, out var hostDiskSlot) &&
+                    hostDiskSlot.Item is { Valid: true } hostDisk &&
+                    Exists(hostDisk) &&
+                    TryComp<FileSystemComponent>(hostDisk, out diskFs))
+                {
+                    diskUid = hostDisk;
+                    diskName = MetaData(hostDisk).EntityName;
+                    return true;
+                }
             }
         }
 
@@ -3115,13 +3124,16 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 return true;
             }
 
-            if (TryGetSlotSafe(hostUid, "disk_slot", out var hostSlot) &&
-                hostSlot.Item is { Valid: true } hostDisk &&
-                _itemSlots.TryEjectToHands(hostUid, hostSlot, actor))
+            foreach (var slotId in HostDiskSlotIds)
             {
-                message = $"Ejected {MetaData(hostDisk).EntityName}.";
-                RaiseOsAuthChanged(compUid, comp);
-                return true;
+                if (TryGetSlotSafe(hostUid, slotId, out var hostSlot) &&
+                    hostSlot.Item is { Valid: true } hostDisk &&
+                    _itemSlots.TryEjectToHands(hostUid, hostSlot, actor))
+                {
+                    message = $"Ejected {MetaData(hostDisk).EntityName}.";
+                    RaiseOsAuthChanged(compUid, comp);
+                    return true;
+                }
             }
         }
 

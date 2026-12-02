@@ -68,6 +68,7 @@ public class ContentScrollContainer : ContentControl
 
     public bool IsVerticallyScrollable => VScrollEnabled && _lastMaxScrollY > 0.5f;
     public bool IsHorizontallyScrollable => HScrollEnabled && _lastMaxScrollX > 0.5f;
+    public float MaxScrollX => _lastMaxScrollX;
     public float MaxScrollY => _lastMaxScrollY;
 
     public ContentScrollContainer()

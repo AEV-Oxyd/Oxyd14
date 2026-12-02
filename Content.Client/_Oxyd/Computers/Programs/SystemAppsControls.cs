@@ -138,8 +138,9 @@ public sealed class FileBrowserUiControl : ProgramUiControl
             return;
         }
 
-        foreach (var file in visible)
+        for (var i = 0; i < visible.Count; i++)
         {
+            var file = visible[i];
             var dir = file.Directory.EndsWith('/') ? file.Directory : file.Directory + "/";
             var fullPath = $"{dir}{file.Name}.{file.Extension}";
             var isCopyProtected = file.Extension.Equals("lathe", StringComparison.OrdinalIgnoreCase) &&
@@ -159,6 +160,14 @@ public sealed class FileBrowserUiControl : ProgramUiControl
                 Text = $"{file.Name}.{file.Extension} ({Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(file.Size)}) [{file.LastModified:hh\\:mm\\:ss}]{flags}",
                 HorizontalExpand = true
             });
+
+            var upBtn = new ContentButton { Text = "^", MinWidth = 26, Margin = new Thickness(1, 0), Disabled = i == 0 };
+            upBtn.OnPressed += _ => SendProgramMessage(new FileBrowserActionMessage(FileBrowserAction.MoveFileUp, fullPath));
+            row.AddChild(upBtn);
+
+            var downBtn = new ContentButton { Text = "v", MinWidth = 26, Margin = new Thickness(1, 0), Disabled = i == visible.Count - 1 };
+            downBtn.OnPressed += _ => SendProgramMessage(new FileBrowserActionMessage(FileBrowserAction.MoveFileDown, fullPath));
+            row.AddChild(downBtn);
 
             var viewBtn = new ContentButton { Text = "View", MinWidth = 48, Margin = new Thickness(1, 0) };
             viewBtn.OnPressed += _ => SendProgramMessage(new FileBrowserActionMessage(FileBrowserAction.ViewFile, fullPath));

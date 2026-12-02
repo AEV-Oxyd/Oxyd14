@@ -135,7 +135,9 @@ public enum FileBrowserAction : byte
     CopyToDisk,
     CopyToInternal,
     CreateFile,
-    EjectDisk
+    EjectDisk,
+    MoveFileUp,
+    MoveFileDown
 }
 
 [Serializable, NetSerializable]

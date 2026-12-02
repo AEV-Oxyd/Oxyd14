@@ -433,6 +433,8 @@ public partial class SharedFileSystemSystem : EntitySystem
 
         if (comp.Files.Remove(normPath))
         {
+            // Rebuild dictionary so subsequent insertions always append at the end instead of reusing freed slots.
+            comp.Files = new Dictionary<string, VirtualFile>(comp.Files);
             RecalculateStorageUsage(comp);
             UpdateNetworkedHeaders(uid, comp);
             RaiseFileSystemChanged(uid, normPath);
@@ -440,6 +442,102 @@ public partial class SharedFileSystemSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Returns the 0-based position index of a file in the drive's ordered file table, or -1 if not found.
+    /// </summary>
+    public int GetFilePosition(FileSystemComponent comp, string fullPath)
+    {
+        var normPath = NormalizePath(fullPath);
+        var idx = 0;
+        foreach (var path in comp.Files.Keys)
+        {
+            if (path == normPath)
+                return idx;
+            idx++;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Moves an existing file to the specified 0-based position in the drive's ordered file table.
+    /// </summary>
+    public bool TrySetFilePosition(EntityUid uid, string fullPath, int targetIndex, FileSystemComponent? comp = null)
+    {
+        if (!Resolve(uid, ref comp))
+            return false;
+
+        var normPath = NormalizePath(fullPath);
+        if (!comp.Files.ContainsKey(normPath))
+            return false;
+
+        var ordered = comp.Files.ToList();
+        var currentIndex = ordered.FindIndex(kv => kv.Key == normPath);
+        if (currentIndex < 0)
+            return false;
+
+        var clampedTarget = Math.Clamp(targetIndex, 0, ordered.Count - 1);
+        if (currentIndex == clampedTarget)
+            return true;
+
+        var entry = ordered[currentIndex];
+        ordered.RemoveAt(currentIndex);
+        ordered.Insert(clampedTarget, entry);
+
+        var rebuilt = new Dictionary<string, VirtualFile>(ordered.Count);
+        foreach (var kv in ordered)
+            rebuilt[kv.Key] = kv.Value;
+
+        comp.Files = rebuilt;
+        UpdateNetworkedHeaders(uid, comp);
+        RaiseFileSystemChanged(uid, normPath);
+        return true;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="sourcePath"/> immediately before <paramref name="targetPath"/> in the drive's file table.
+    /// </summary>
+    public bool TryMoveFileBefore(EntityUid uid, string sourcePath, string targetPath, FileSystemComponent? comp = null)
+    {
+        if (!Resolve(uid, ref comp))
+            return false;
+
+        var normSrc = NormalizePath(sourcePath);
+        var normDst = NormalizePath(targetPath);
+        var srcIndex = GetFilePosition(comp, normSrc);
+        var dstIndex = GetFilePosition(comp, normDst);
+        if (srcIndex < 0 || dstIndex < 0)
+            return false;
+
+        if (srcIndex == dstIndex)
+            return true;
+
+        var newIndex = srcIndex < dstIndex ? dstIndex - 1 : dstIndex;
+        return TrySetFilePosition(uid, normSrc, newIndex, comp);
+    }
+
+    /// <summary>
+    /// Moves <paramref name="sourcePath"/> immediately after <paramref name="targetPath"/> in the drive's file table.
+    /// </summary>
+    public bool TryMoveFileAfter(EntityUid uid, string sourcePath, string targetPath, FileSystemComponent? comp = null)
+    {
+        if (!Resolve(uid, ref comp))
+            return false;
+
+        var normSrc = NormalizePath(sourcePath);
+        var normDst = NormalizePath(targetPath);
+        var srcIndex = GetFilePosition(comp, normSrc);
+        var dstIndex = GetFilePosition(comp, normDst);
+        if (srcIndex < 0 || dstIndex < 0)
+            return false;
+
+        if (srcIndex == dstIndex)
+            return true;
+
+        var newIndex = srcIndex < dstIndex ? dstIndex : dstIndex + 1;
+        return TrySetFilePosition(uid, normSrc, newIndex, comp);
     }
 
     private void RaiseFileSystemChanged(EntityUid driveUid, string normPath)

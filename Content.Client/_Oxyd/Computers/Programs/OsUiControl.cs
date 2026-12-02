@@ -33,10 +33,10 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly IGameTiming _timing;
     private readonly ProgramIconResolver _icons;
 
-    private readonly ContentWrapContainer _unifiedTabBar;
+    private readonly ContentBoxContainer _unifiedTabBar;
     private readonly ContentButton _homeTabBtn;
     private readonly ContentButton _systemTabBtn;
-    private readonly List<Control> _runningAppTabs = new();
+    private readonly OsActiveAppsBar _activeAppsBar;
     private readonly ContentLabel _clockBadgeLabel;
     private readonly ContentButton _topEjectDiskBtn;
     private readonly ContentButton _osAccBtn;
@@ -113,18 +113,19 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             SeparationOverride = 6
         };
 
-        _unifiedTabBar = new ContentWrapContainer
+        _unifiedTabBar = new ContentBoxContainer
         {
             Name = "WorkstationUnifiedTabBar",
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            HorizontalSeparation = 4,
-            VerticalSeparation = 4
+            SeparationOverride = 4
         };
 
         _homeTabBtn = new ContentButton
         {
             Name = "TabHomeButton",
-            Text = "Home",
+            Text = string.Empty,
+            ToolTip = "Home",
             Icon = _icons.TryLoadTexture(IconHome),
             IconSize = new Vector2(15, 15),
             Pressed = true
@@ -134,14 +135,18 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         _systemTabBtn = new ContentButton
         {
             Name = "TabSystemButton",
-            Text = "System",
+            Text = string.Empty,
+            ToolTip = "System",
             Icon = _icons.TryLoadTexture(IconSystem),
             IconSize = new Vector2(15, 15)
         };
         _systemTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.System));
 
+        _activeAppsBar = new OsActiveAppsBar();
+
         _unifiedTabBar.AddChild(_homeTabBtn);
         _unifiedTabBar.AddChild(_systemTabBtn);
+        _unifiedTabBar.AddChild(_activeAppsBar);
 
         var rightBar = new ContentBoxContainer
         {
@@ -176,7 +181,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         _osAuthLogoutBtn = new ContentButton
         {
             Name = "OsAuthLogoutButton",
-            Text = "Swipe ID",
+            Text = "Auth",
             ToolTip = "Swipe ID card to authenticate OS session",
             Visible = true,
             VerticalAlignment = VAlignment.Center
@@ -493,9 +498,9 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         if (_hasOsAuth)
         {
             _osAuthLogoutBtn.Visible = true;
-            _osAuthLogoutBtn.Text = $"Logout: {state.OsAuthLabel}";
+            _osAuthLogoutBtn.Text = FormatAuthButtonName(state.OsAuthLabel!);
             _osAuthLogoutBtn.Disabled = false;
-            _osAuthLogoutBtn.ToolTip = "Clear active OS user authentication session";
+            _osAuthLogoutBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
         }
         else if (state.Hardware.HasInsertedIdCard)
         {
@@ -504,7 +509,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         else
         {
             _osAuthLogoutBtn.Visible = true;
-            _osAuthLogoutBtn.Text = "Swipe ID";
+            _osAuthLogoutBtn.Text = "Auth";
             _osAuthLogoutBtn.Disabled = !state.Hardware.HasIdSlot;
             _osAuthLogoutBtn.ToolTip = state.Hardware.HasIdSlot
                 ? "Swipe ID card to authenticate OS session"
@@ -592,12 +597,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         _homeTabBtn.Pressed = activeView == OsShellView.Home;
         _systemTabBtn.Pressed = activeView == OsShellView.System;
 
-        foreach (var oldTab in _runningAppTabs)
-        {
-            if (!oldTab.Disposed && oldTab.Parent == _unifiedTabBar)
-                _unifiedTabBar.RemoveChild(oldTab);
-        }
-        _runningAppTabs.Clear();
+        _activeAppsBar.ClearTabs();
 
         foreach (var prog in state.RunningPrograms)
         {
@@ -614,9 +614,14 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
                 onSelect: () => SendProgramMessage(new OsSwitchProgramMessage(rEnt)),
                 onClose: () => SendProgramMessage(new OsCloseProgramMessage(rEnt)));
 
-            _runningAppTabs.Add(tabPill);
-            _unifiedTabBar.AddChild(tabPill);
+            _activeAppsBar.AddTab(tabPill);
         }
+    }
+
+    internal static string FormatAuthButtonName(string osAuthLabel)
+    {
+        var idx = osAuthLabel.IndexOf(" (", StringComparison.Ordinal);
+        return idx > 0 ? osAuthLabel[..idx] : osAuthLabel;
     }
 
     internal static ContentPanelContainer CreateRunningAppTabPill(
@@ -655,8 +660,8 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
 
         var tabBtn = new ContentButton
         {
-            Text = name,
-            ToolTip = disabled ? $"{name} (locked)" : $"Switch to {name}",
+            Text = icon != null ? string.Empty : name,
+            ToolTip = disabled ? $"{name} (locked)" : name,
             Icon = icon,
             IconSize = iconSize,
             IconModulate = Color.White,
@@ -664,7 +669,9 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             Disabled = disabled,
             Borderless = true
         };
-        tabBtn.Label.Margin = new Thickness(onClose != null ? 6 : 8, 4, onClose != null ? 4 : 8, 4);
+        tabBtn.Label.Margin = icon != null
+            ? new Thickness(2, 4, 0, 4)
+            : new Thickness(onClose != null ? 6 : 8, 4, onClose != null ? 4 : 8, 4);
         tabBtn.OnPressed += _ => onSelect();
         row.AddChild(tabBtn);
 
@@ -1147,12 +1154,13 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
     private const string AtmosAppPath = "/bin/atmos_control.nte";
     private const string LatheAppPath = "/bin/lathe_control.nte";
     private const string TerminalAppPath = "/bin/terminal.nte";
+    private const string IconHome = "/Textures/Interface/home.png";
     private const string IconSystem = "/Textures/Interface/VerbIcons/settings.svg.192dpi.png";
     private const string IconClock = "/Textures/Interface/VerbIcons/clock.svg.192dpi.png";
 
     private readonly IEntityManager _entMan;
     private readonly ProgramIconResolver _icons;
-    private readonly ContentWrapContainer _topTabBar;
+    private readonly ContentBoxContainer _topTabBar;
     private readonly ContentLabel _clockBadgeLabel;
     private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthBtn;
@@ -1161,7 +1169,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
     private int _lastStationSeconds = -1;
     private readonly ContentButton _listViewBtn;
     private readonly ContentButton _linkViewBtn;
-    private readonly List<Control> _inlineRunningTabs = new();
+    private readonly OsActiveAppsBar _activeAppsBar;
     private readonly ContentBoxContainer _childViewport;
     private readonly ContentBoxContainer _appsView;
     private readonly ContentBoxContainer _portsView;
@@ -1214,29 +1222,39 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
             }
         };
 
-        _topTabBar = new ContentWrapContainer
+        _topTabBar = new ContentBoxContainer
         {
             Name = "EmbeddedTabBar",
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            HorizontalSeparation = 4,
-            VerticalSeparation = 4
+            SeparationOverride = 4
         };
 
-        _listViewBtn = new ContentButton { Name = "TabHomeButton", Text = "Apps", MinWidth = 60 };
+        _listViewBtn = new ContentButton
+        {
+            Name = "TabHomeButton",
+            Text = string.Empty,
+            ToolTip = "Apps",
+            Icon = _icons.TryLoadTexture(IconHome),
+            IconSize = new Vector2(14, 14)
+        };
         _listViewBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsSetViewMessage(OsShellView.Home));
 
         _linkViewBtn = new ContentButton
         {
             Name = "TabSystemButton",
-            Text = "System",
+            Text = string.Empty,
+            ToolTip = "System",
             Icon = _icons.TryLoadTexture(IconSystem),
-            IconSize = new Vector2(14, 14),
-            MinWidth = 76
+            IconSize = new Vector2(14, 14)
         };
         _linkViewBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsSetViewMessage(OsShellView.System));
 
+        _activeAppsBar = new OsActiveAppsBar();
+
         _topTabBar.AddChild(_listViewBtn);
         _topTabBar.AddChild(_linkViewBtn);
+        _topTabBar.AddChild(_activeAppsBar);
 
         var barRow = new ContentBoxContainer
         {
@@ -1284,7 +1302,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         _osAuthBtn = new ContentButton
         {
             Name = "EmbeddedOsAuthButton",
-            Text = "Swipe ID",
+            Text = "Auth",
             ToolTip = "Swipe ID card to authenticate OS session",
             VerticalAlignment = VAlignment.Center
         };
@@ -1433,9 +1451,9 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         if (_hasOsAuth)
         {
             _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = $"Logout: {state.OsAuthLabel}";
+            _osAuthBtn.Text = OsUiControl.FormatAuthButtonName(state.OsAuthLabel!);
             _osAuthBtn.Disabled = state.IsHostLocked;
-            _osAuthBtn.ToolTip = "Clear active OS user authentication session";
+            _osAuthBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
         }
         else if (hw.HasInsertedIdCard)
         {
@@ -1444,7 +1462,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         else
         {
             _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = "Swipe ID";
+            _osAuthBtn.Text = "Auth";
             _osAuthBtn.Disabled = state.IsHostLocked || !hw.HasIdSlot;
             _osAuthBtn.ToolTip = hw.HasIdSlot
                 ? "Swipe ID card to authenticate OS session"
@@ -1479,8 +1497,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
                 onSelect: () => SendProgramMessage(new EmbeddedOsSwitchProgramMessage(ent)),
                 onClose: canClose ? () => SendProgramMessage(new EmbeddedOsCloseProgramMessage(ent)) : null);
 
-            _inlineRunningTabs.Add(tabPill);
-            _topTabBar.AddChild(tabPill);
+            _activeAppsBar.AddTab(tabPill);
         }
 
         var nicText = hw.HasNetworkCard
@@ -1587,12 +1604,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
 
     private void ClearInlineRunningTabs()
     {
-        foreach (var tab in _inlineRunningTabs)
-        {
-            if (!tab.Disposed && tab.Parent == _topTabBar)
-                _topTabBar.RemoveChild(tab);
-        }
-        _inlineRunningTabs.Clear();
+        _activeAppsBar.ClearTabs();
     }
 
     public void AttachChildProgram(EntityUid programUid, ProgramUiControl control)

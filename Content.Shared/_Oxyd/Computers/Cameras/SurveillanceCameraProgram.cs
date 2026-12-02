@@ -90,6 +90,9 @@ public sealed partial class SurveillanceCameraLogComponent : Component
     public HashSet<EntityUid> TrackedEntities = new();
 
     [ViewVariables]
+    public HashSet<EntityUid> VisibleMobs = new();
+
+    [ViewVariables]
     public Dictionary<EntityUid, TimeSpan> RecentSightings = new();
 }
 
