@@ -99,6 +99,8 @@ public sealed partial class OxydCameraSystem : EntitySystem
     private const float SightCheckIntervalSeconds = 0.25f;
     private const int MaxLiveAudioLines = 12;
     private const string CameraVisionFixtureId = "oxyd-camera-vision";
+    // dont duplicate in ram just use this to save up.
+    public const string CameraEMPString = "#$)$@##$U%^*@sfM!@$%^KGFD!@#";
 
     private static readonly SoundPathSpecifier DiskDumpSound = new("/Audio/Machines/terminal_insert_disc.ogg");
 
@@ -271,14 +273,13 @@ public sealed partial class OxydCameraSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCameraEmpPulse(Entity<SurveillanceCameraLogComponent> ent, ref EmpPulseEvent args)
     {
-        AppendCameraLog(ent, "ALERT", "EMP interference detected — video feed disrupted.", allowWhenUnpowered: true);
+        AppendCameraLog(ent, "ALERT", CameraEMPString, allowWhenUnpowered: true);
         RefreshCameraWitnessActive(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnCameraEmpRemoved(Entity<SurveillanceCameraLogComponent> ent, ref EmpDisabledRemovedEvent args)
     {
-        AppendCameraLog(ent, "SYS", "EMP interference cleared — resuming surveillance.");
         RefreshCameraWitnessActive(ent.Owner);
     }
 
@@ -990,7 +991,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
 
         var camName = Exists(ev.Camera) ? GetCameraDisplayName(ev.Camera) : "camera";
         DisconnectSingleCamera(ent, ev.Camera);
-        ent.Comp.StatusMessage = $"Camera signal lost: {camName} (deactivated or unpowered).";
+        ent.Comp.StatusMessage = $"Camera signal lost: {camName}.";
         Dirty(ent);
 
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
@@ -1046,7 +1047,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
             {
                 _computer.SendProgramActionToast(
                     ent.Owner,
-                    "Not authorized: authenticate via OS or swipe an authorized ID card to access cameras.",
+                    "Not authorized,log in.",
                     args.Actor,
                     ComputerToastSeverity.Warning);
             }

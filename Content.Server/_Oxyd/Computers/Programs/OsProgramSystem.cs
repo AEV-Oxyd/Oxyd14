@@ -753,8 +753,8 @@ public sealed partial class OsProgramSystem : EntitySystem
             list.Add(new OsHardwareComponentDto(
                 "Hard Drive",
                 "HDD",
-                comp.StorageWireCut ? "Storage Bus Severed" : "Missing Hard Drive",
-                comp.StorageWireCut ? "Storage wire cut" : "Bootable storage drive required",
+                comp.StorageWireCut ? "BUS ERROR" : "Missing Hard Drive",
+                comp.StorageWireCut ? "NO BUS" : "Bootable storage drive required",
                 comp.StorageWireCut ? "BUS FAULT" : "MISSING",
                 false));
         }
@@ -871,7 +871,7 @@ public sealed partial class OsProgramSystem : EntitySystem
             }
             else
             {
-                details = "Transient Swipe Scanner";
+                details = "ID Scanner";
                 status = "READY";
             }
 

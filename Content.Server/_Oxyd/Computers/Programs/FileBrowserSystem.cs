@@ -242,7 +242,7 @@ public sealed partial class FileBrowserSystem : EntitySystem
             !_computer.IsJailbrokenOs(compUid) &&
             !_computer.HasAnyAccessTag(compUid, actor, new[] { new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin") }, out _, includeSystemAdmin: true))
         {
-            return $"Permission denied reordering '{cleanPath}' (requires System Administrator access or Jailbroken OS).";
+            return $"Permission denied reordering '{cleanPath}' (requires System Administrator access).";
         }
 
         var showAll = comp.CurrentDirectory == "/" || comp.CurrentDirectory == "/disk/";
