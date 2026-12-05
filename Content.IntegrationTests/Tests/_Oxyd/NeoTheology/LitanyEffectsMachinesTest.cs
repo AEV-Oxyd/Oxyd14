@@ -143,8 +143,9 @@ public sealed class LitanyEffectsMachinesTest : GameTest
             caster = SpawnBearer(origin);
             _litany.TestingTreatAsActor(caster);
             door = SpawnPoweredDoor(HolyDoorProto, origin.Offset(new Vector2(1f, 0f)));
+            ProtoId<DamageTypePrototype> blunt = "Blunt";
             _damageable.TryChangeDamage(door,
-                new DamageSpecifier(SProtoMan.Index<DamageTypePrototype>("Blunt"), 5), true);
+                new DamageSpecifier(SProtoMan.Index(blunt), 5), true);
             SComp<NeoTheologyDoorComponent>(door).Broken = true;
             Assert.That(_doors.TrySetBoltDown((door, SComp<DoorBoltComponent>(door)), true), Is.True,
                 "Setup: the broken door must start bolted.");
@@ -159,7 +160,7 @@ public sealed class LitanyEffectsMachinesTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var pile = SSpawnAtPosition(BiomatterProto, origin);
-            _stack.SetCount((Entity<StackComponent?>) pile, PileSize);
+            _stack.SetCount((Entity<StackComponent>) pile, PileSize);
             var repair = _litany.TryBeginLitany(caster, RepairDoor, LitanyCastOrigin.ManualSpeech);
             Assert.That(repair.Success, Is.True, repair.Reason?.Id ?? "RepairDoor begin failed");
         });
@@ -256,10 +257,11 @@ public sealed class LitanyEffectsMachinesTest : GameTest
             _litany.TestingTreatAsActor(caster);
 
             door = SpawnPoweredDoor(HolyDoorProto, origin.Offset(new Vector2(1f, 0f)));
+            ProtoId<DamageTypePrototype> blunt = "Blunt";
             _damageable.TryChangeDamage(door,
-                new DamageSpecifier(SProtoMan.Index<DamageTypePrototype>("Blunt"), 5), true);
+                new DamageSpecifier(SProtoMan.Index(blunt), 5), true);
             pile = SSpawnAtPosition(BiomatterProto, origin);
-            _stack.SetCount((Entity<StackComponent?>) pile, PileSize);
+            _stack.SetCount((Entity<StackComponent>) pile, PileSize);
 
             Assert.That(DamageOf(door), Is.Not.EqualTo(FixedPoint2.Zero), "Setup: the door must be damaged.");
 
@@ -306,7 +308,7 @@ public sealed class LitanyEffectsMachinesTest : GameTest
             receiver.NeedsPower = false;
             receiver.Powered = true;
             var fuel = SSpawnAtPosition(BiomatterProto, origin);
-            _stack.SetCount((Entity<StackComponent?>) fuel, 10);
+            _stack.SetCount((Entity<StackComponent>) fuel, 10);
             Assert.That(_materialStorage.TryInsertMaterialEntity(generator, fuel, generator), Is.True,
                 "Setup: the biogenerator must have fuel to stay switched on.");
             Assert.That(SComp<FuelGeneratorComponent>(generator).On, Is.False,
@@ -505,7 +507,7 @@ public sealed class LitanyEffectsMachinesTest : GameTest
     private void Bank(EntityUid forge, EntityCoordinates coords, EntProtoId proto, int count)
     {
         var items = SSpawnAtPosition(proto, coords);
-        _stack.SetCount((Entity<StackComponent?>) items, count);
+        _stack.SetCount((Entity<StackComponent>) items, count);
 
         Assert.That(_materialStorage.TryInsertMaterialEntity(forge, items, forge), Is.True,
             $"Setup: banks {count} {proto} in the forge.");

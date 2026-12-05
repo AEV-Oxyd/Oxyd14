@@ -49,7 +49,6 @@ public sealed class LitanyCeremonyTest : GameTest
     [SidedDependency(Side.Server)] private readonly CruciformSystem _cruciform = default!;
     [SidedDependency(Side.Server)] private readonly CoreModuleSystem _modules = default!;
     [SidedDependency(Side.Server)] private readonly SharedSubdermalImplantSystem _implants = default!;
-    [SidedDependency(Side.Server)] private readonly IPrototypeManager _prototypes = default!;
     [SidedDependency(Side.Server)] private readonly IGameTiming _timing = default!;
 
     [Test]
@@ -398,7 +397,7 @@ public sealed class LitanyCeremonyTest : GameTest
         _litany.TestingHandleSpeech(new EntitySpokeEvent(speaker, phrase, null, null));
     }
 
-    private void AssertBuff(EntityUid body, string skill, int amount, string? why = null)
+    private void AssertBuff(EntityUid body, string skill, int amount, string why = null)
     {
         var skills = SComp<MobSkillComponent>(body);
         var actual = skills.skills.TryGetValue(skill, out var value) && value.Length > 1 ? value[1] : 0;

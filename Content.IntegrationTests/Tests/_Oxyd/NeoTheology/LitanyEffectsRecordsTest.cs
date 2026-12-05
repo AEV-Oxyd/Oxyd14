@@ -71,7 +71,7 @@ public sealed class LitanyEffectsRecordsTest : GameTest
         await Server.WaitAssertion(() =>
         {
             EntityUid? paper = null;
-            PaperComponent? paperComp = null;
+            PaperComponent paperComp = null;
             var papers = SEntMan.EntityQueryEnumerator<PaperComponent>();
             var paperCount = 0;
             while (papers.MoveNext(out var uid, out var comp))

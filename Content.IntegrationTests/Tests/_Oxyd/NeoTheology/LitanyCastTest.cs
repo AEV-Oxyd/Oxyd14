@@ -184,8 +184,9 @@ public sealed class LitanyCastTest : GameTest
             var phrase = _prototypes.Index(Relief).Phrase;
             var before = _cruciform.GetHoliness(body);
 
+            ProtoId<RadioChannelPrototype> commonChannel = "Common";
             _litany.TestingHandleSpeech(new EntitySpokeEvent(
-                body, phrase, _prototypes.Index<RadioChannelPrototype>("Common"), phrase));
+                body, phrase, _prototypes.Index(commonChannel), phrase));
 
             Assert.That(_litany.TestingPendingCount, Is.EqualTo(0));
             Assert.That(_cruciform.GetHoliness(body), Is.EqualTo(before));

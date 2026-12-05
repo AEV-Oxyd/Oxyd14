@@ -219,7 +219,7 @@ public sealed class CruciformForgeTest : GameTest
     private void Insert(EntityUid forge, EntityCoordinates coords, EntProtoId proto, int count)
     {
         var items = SSpawnAtPosition(proto, coords);
-        _stack.SetCount((Entity<StackComponent?>) items, count);
+        _stack.SetCount((Entity<StackComponent>) items, count);
 
         Assert.That(_material.TryInsertMaterialEntity(forge, items, forge), Is.True,
             $"Setup: banks {count} {proto} in the forge.");

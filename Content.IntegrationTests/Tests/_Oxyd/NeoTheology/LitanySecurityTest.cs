@@ -33,7 +33,6 @@ public sealed class LitanySecurityTest : GameTest
     [SidedDependency(Side.Server)] private readonly LitanySystem _litany = default!;
     [SidedDependency(Side.Server)] private readonly CruciformSystem _cruciform = default!;
     [SidedDependency(Side.Server)] private readonly SharedSubdermalImplantSystem _implants = default!;
-    [SidedDependency(Side.Server)] private readonly SharedHandsSystem _hands = default!;
     [SidedDependency(Side.Server)] private readonly IPrototypeManager _prototypes = default!;
 
     [Test]

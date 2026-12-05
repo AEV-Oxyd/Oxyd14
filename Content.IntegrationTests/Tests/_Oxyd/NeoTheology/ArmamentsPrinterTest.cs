@@ -146,7 +146,8 @@ public sealed class ArmamentsPrinterTest : GameTest
     [Test]
     public void EveryArmamentDiskRecipeIsPrintableOnOxydLathe()
     {
-        var latheProto = SProtoMan.Index<EntityPrototype>("OxydLathe");
+        EntProtoId latheId = "OxydLathe";
+        var latheProto = SProtoMan.Index(latheId);
         Assert.That(latheProto.TryComp<OxydStaticMaterialWhitelistComponent>(out var staticWl, SEntMan.ComponentFactory), Is.True);
         var accepted = new HashSet<ProtoId<MaterialPrototype>>();
         foreach (var recipeId in staticWl!.Recipes)

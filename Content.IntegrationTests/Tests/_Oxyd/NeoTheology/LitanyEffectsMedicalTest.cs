@@ -124,7 +124,6 @@ public sealed class LitanyEffectsMedicalTest : GameTest
     [SidedDependency(Side.Server)] private readonly IPrototypeManager _prototypes = default!;
     [SidedDependency(Side.Server)] private readonly DamageableSystem _damageable = default!;
     [SidedDependency(Side.Server)] private readonly SatiationSystem _satiation = default!;
-    [SidedDependency(Side.Server)] private readonly IGameTiming _timing = default!;
 
     [Test]
     public async Task Relief_InjectsAngelsBalmWithoutHealingWounds()

@@ -641,7 +641,7 @@ public sealed class LitanyEffectsSocialTest : SocialNoticeGameTest
     private string SetPerceivedName(EntityUid body, string rawName)
     {
         _meta.SetEntityName(body, rawName);
-        if (SEntMan.TryGetComponent(body, out IdentityComponent? identity) &&
+        if (SEntMan.TryGetComponent(body, out IdentityComponent identity) &&
             identity.IdentityEntitySlot?.ContainedEntity is { } ident)
         {
             _meta.SetEntityName(ident, rawName);

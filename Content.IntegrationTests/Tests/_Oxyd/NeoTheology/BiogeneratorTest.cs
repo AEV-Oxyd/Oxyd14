@@ -129,7 +129,7 @@ public sealed class BiogeneratorTest : GameTest
     private void Stock(EntityUid generator, EntityCoordinates coords, int count)
     {
         var items = SSpawnAtPosition(BiomatterProto, coords);
-        _stack.SetCount((Entity<StackComponent?>) items, count);
+        _stack.SetCount((Entity<StackComponent>) items, count);
 
         Assert.That(_material.TryInsertMaterialEntity(generator, items, generator), Is.True,
             $"Setup: banks {count} biomatter in the biogenerator.");

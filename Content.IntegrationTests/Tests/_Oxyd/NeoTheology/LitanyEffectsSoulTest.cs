@@ -14,7 +14,6 @@ using Content.Shared._Oxyd.NeoTheology.Components;
 using Content.Shared._Oxyd.Medical;
 using Content.Shared._Oxyd.NeoTheology.Effects;
 using Content.Shared._Oxyd.NeoTheology.Events;
-using Content.Shared._Oxyd.NeoTheology.Events;
 using Content.Shared.Cloning;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Containers.ItemSlots;
@@ -53,7 +52,6 @@ public sealed class LitanyEffectsSoulTest : GameTest
     [SidedDependency(Side.Server)] private readonly LitanySystem _litany = default!;
     [SidedDependency(Side.Server)] private readonly LitanyEffectSystem _effects = default!;
     [SidedDependency(Side.Server)] private readonly CruciformSystem _cruciform = default!;
-    [SidedDependency(Side.Server)] private readonly CoreModuleSystem _modules = default!;
     [SidedDependency(Side.Server)] private readonly SharedSubdermalImplantSystem _implants = default!;
     [SidedDependency(Side.Server)] private readonly ItemSlotsSystem _slots = default!;
     [SidedDependency(Side.Server)] private readonly MaterialStorageSystem _materialStorage = default!;

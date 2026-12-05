@@ -163,7 +163,8 @@ public sealed class LitanyReviewFixTest : SocialNoticeGameTest
         {
             var caster = Grant(map.GridCoords);
             var carp = SSpawnAtPosition("MobCarp", map.GridCoords.Offset(Vector2.UnitX));
-            Assert.That(_prototypes.Index<LitanyPrototype>("OxydLitanyRevealAdversaries").TargetMode, Is.EqualTo(LitanyTargetMode.Self));
+            ProtoId<LitanyPrototype> revealAdversariesId = "OxydLitanyRevealAdversaries";
+            Assert.That(_prototypes.Index(revealAdversariesId).TargetMode, Is.EqualTo(LitanyTargetMode.Self));
             _effects.TestingClearSocialNotices();
             _random.SetSeed(42); // Above the source's hidden 20% failure on this first roll.
             var reveal = new LitanyRevealAdversariesEvent(caster, false);
@@ -336,13 +337,16 @@ public sealed class LitanyReviewFixTest : SocialNoticeGameTest
             Assert.That(_cruciform.GetRegenerationPerSecond(caster), Is.GreaterThan(before));
             comp.RighteousLife = 100;
             Assert.That(_cruciform.GetRegenerationPerSecond(caster), Is.GreaterThan(before));
-            var drink = new ReagentMetabolizedEvent(_prototypes.Index<ReagentPrototype>("Beer"), "Digestion");
+            ProtoId<ReagentPrototype> beerId = "Beer";
+            var drink = new ReagentMetabolizedEvent(_prototypes.Index(beerId), "Digestion");
             SEntMan.EventBus.RaiseLocalEvent(caster, ref drink);
             Assert.That(comp.RighteousLife, Is.EqualTo(99.9f).Within(0.0001f));
-            var cahors = new ReagentMetabolizedEvent(_prototypes.Index<ReagentPrototype>("NTCahors"), "Digestion");
+            ProtoId<ReagentPrototype> cahorsId = "NTCahors";
+            var cahors = new ReagentMetabolizedEvent(_prototypes.Index(cahorsId), "Digestion");
             SEntMan.EventBus.RaiseLocalEvent(caster, ref cahors);
             Assert.That(comp.RighteousLife, Is.EqualTo(99.9f).Within(0.0001f));
-            var drug = new ReagentMetabolizedEvent(_prototypes.Index<ReagentPrototype>("SpaceDrugs"), "Bloodstream");
+            ProtoId<ReagentPrototype> spaceDrugsId = "SpaceDrugs";
+            var drug = new ReagentMetabolizedEvent(_prototypes.Index(spaceDrugsId), "Bloodstream");
             SEntMan.EventBus.RaiseLocalEvent(caster, ref drug);
             Assert.That(comp.RighteousLife, Is.EqualTo(99.4f).Within(0.0001f));
         });
@@ -367,7 +371,8 @@ public sealed class LitanyReviewFixTest : SocialNoticeGameTest
             var begin = _litany.TryBeginLitany(caster, "OxydLitanyDivineBlessing", LitanyCastOrigin.Book, book: book);
             Assert.That(begin.Success, Is.True, begin.Reason?.Id);
             var follower = SComp<CruciformBearerComponent>(caster);
-            var litany = _prototypes.Index<LitanyPrototype>("OxydLitanySuccour");
+            ProtoId<LitanyPrototype> succourId = "OxydLitanySuccour";
+            var litany = _prototypes.Index(succourId);
             follower.PersonalCooldowns[litany.CooldownKey] = _timing.CurTime + TimeSpan.FromSeconds(10);
             // Use an inquisitor for an entitled cooldown snapshot, rather than a priest-only entry.
             var inquisitor = Grant(map.GridCoords.Offset(Vector2.UnitX), "Inquisitor");

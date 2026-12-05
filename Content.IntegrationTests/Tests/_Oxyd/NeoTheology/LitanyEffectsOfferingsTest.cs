@@ -216,7 +216,7 @@ public sealed class LitanyEffectsOfferingsTest : GameTest
     private EntityUid SpawnBiomatter(EntityCoordinates coords, int count)
     {
         var stack = SSpawnAtPosition(BiomatterProto, coords);
-        _stack.SetCount((stack, (StackComponent?) null), count);
+        _stack.SetCount((stack, (StackComponent) null), count);
         return stack;
     }
 

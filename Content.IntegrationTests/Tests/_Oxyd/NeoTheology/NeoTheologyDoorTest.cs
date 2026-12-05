@@ -114,8 +114,11 @@ public sealed class NeoTheologyDoorTest : GameTest
         var door = SSpawnAtPosition(DoorProto, coords.Offset(new Vector2(2f, 0f)));
 
         if (damaged)
+        {
+            ProtoId<DamageTypePrototype> blunt = "Blunt";
             _damageable.TryChangeDamage(door,
-                new DamageSpecifier(SProtoMan.Index<DamageTypePrototype>("Blunt"), 5), true);
+                new DamageSpecifier(SProtoMan.Index(blunt), 5), true);
+        }
 
         return door;
     }
@@ -123,7 +126,7 @@ public sealed class NeoTheologyDoorTest : GameTest
     private EntityUid SpawnPile(EntityCoordinates coords, int count)
     {
         var pile = SSpawnAtPosition(BiomatterProto, coords);
-        _stack.SetCount((Entity<StackComponent?>) pile, count);
+        _stack.SetCount((Entity<StackComponent>) pile, count);
         return pile;
     }
 }

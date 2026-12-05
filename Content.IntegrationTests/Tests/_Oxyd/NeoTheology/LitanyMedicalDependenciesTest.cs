@@ -190,7 +190,8 @@ public sealed class LitanyMedicalDependenciesTest : GameTest
                 Assert.That(effects.TryValidateEffects(patient, litany, out var failure, [patient]), Is.False, id);
                 Assert.That(failure?.Id, Is.EqualTo("oxyd-litany-biological-rejection"), id);
             }
-            var relief = Server.ProtoMan.Index<LitanyPrototype>("OxydLitanyRelief");
+            ProtoId<LitanyPrototype> reliefId = "OxydLitanyRelief";
+            var relief = Server.ProtoMan.Index(reliefId);
             Assert.That(effects.TryValidateEffects(patient, relief, out _, [patient]), Is.True);
         });
     }

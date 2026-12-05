@@ -309,7 +309,7 @@ public sealed class LitanyChoiceTest : SocialNoticeGameTest
             new BeginLitanyMessage(litany, revision));
     }
 
-    private LitanyActionResult Submit(EntityUid actor, string requestId, List<string> tokens, string? text = null)
+    private LitanyActionResult Submit(EntityUid actor, string requestId, List<string> tokens, string text = null)
         => _litany.TestingSubmitChoices(actor, requestId, tokens, text);
 
     /// <summary>A living active caster with the test actor flag and a full cruciform.</summary>

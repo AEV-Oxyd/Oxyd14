@@ -30,7 +30,6 @@ public sealed class CruciformReaderTest : GameTest
 
     public override PoolSettings PoolSettings => PsDisconnected;
 
-    [SidedDependency(Side.Server)] private readonly CoreModuleSystem _modules = default!;
     [SidedDependency(Side.Server)] private readonly CruciformSystem _cruciform = default!;
     [SidedDependency(Side.Server)] private readonly SharedSubdermalImplantSystem _implants = default!;
     [SidedDependency(Side.Server)] private readonly ItemSlotsSystem _slots = default!;

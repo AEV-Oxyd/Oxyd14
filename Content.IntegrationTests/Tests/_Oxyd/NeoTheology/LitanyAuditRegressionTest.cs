@@ -209,7 +209,8 @@ public sealed class LitanyAuditRegressionTest : GameTest
             // The target must stand on a tile to stay parented to the grid and rotate with it.
             Server.System<SharedMapSystem>().SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(1, 0), new Tile(1));
             var target = Bearer(coords.Offset(new Vector2(1, 0)));
-            var litany = _prototypes.Index<LitanyPrototype>("OxydLitanyConfirmation");
+            ProtoId<LitanyPrototype> confirmationId = "OxydLitanyConfirmation";
+            var litany = _prototypes.Index(confirmationId);
             Assert.That(_litany.TryResolveTargets(caster, litany, out var before, out _), Is.True);
             Assert.That(before, Does.Contain(target));
             _transform.SetLocalRotation(map.GridCoords.EntityId, Angle.FromDegrees(90));

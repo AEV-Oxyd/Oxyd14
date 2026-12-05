@@ -56,7 +56,6 @@ public sealed class LitanyEffectsConstructionTest : GameTest
     [SidedDependency(Side.Server)] private readonly SharedStackSystem _stack = default!;
     [SidedDependency(Side.Server)] private readonly SharedSubdermalImplantSystem _implants = default!;
     [SidedDependency(Side.Server)] private readonly SatiationSystem _satiation = default!;
-    [SidedDependency(Side.Server)] private readonly IGameTiming _timing = default!;
 
     [Test]
     public async Task DivineGuidance_BookChoiceOffersEveryBlueprintAndDescribesTheChosenOne()
@@ -220,7 +219,7 @@ public sealed class LitanyEffectsConstructionTest : GameTest
     private EntityUid SpawnExactStack(string proto, ProtoId<StackPrototype> stackType, int amount, EntityCoordinates coords)
     {
         var stack = SSpawnAtPosition(proto, coords);
-        Assert.That(SEntMan.TryGetComponent(stack, out StackComponent? component), Is.True);
+        Assert.That(SEntMan.TryGetComponent(stack, out StackComponent component), Is.True);
         _stack.SetCount(stack, amount, component);
         Assert.That(component!.StackTypeId, Is.EqualTo(stackType));
         return stack;
@@ -285,7 +284,7 @@ public sealed class LitanyEffectsConstructionTest : GameTest
     /// <summary>Removes the environment drift the other litany suites also strip.</summary>
     private void StabilizeNeeds(EntityUid body)
     {
-        if (SEntMan.TryGetComponent(body, out SatiationComponent? satiation))
+        if (SEntMan.TryGetComponent(body, out SatiationComponent satiation))
         {
             var sat = new Entity<SatiationComponent>(body, satiation);
             if (_satiation.GetMaximumValue(sat, SatiationSystem.Hunger) is { } maxH)
