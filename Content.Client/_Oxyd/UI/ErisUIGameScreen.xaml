@@ -12,6 +12,7 @@
     xmlns:inventory="clr-namespace:Content.Client.UserInterface.Systems.Inventory.Widgets"
     xmlns:ui="clr-namespace:Content.Client._Oxyd.UI"
     xmlns:oxyd="clr-namespace:Content.Client._Oxyd"
+    xmlns:client="clr-namespace:Content.Client"
     VerticalExpand="True"
     HorizontalExpand="True"
     VerticalAlignment="Top"
@@ -33,6 +34,9 @@
                     <ui:GridMapping Name="inventory" MinWidth="256" MinHeight="256" VerticalExpand="True">
                        <ui:OxTag tag="inventory"/>
                     </ui:GridMapping>
+                    <client:StatusBar Name="StatusBar" Access="Public">
+                        <ui:OxTag tag="StatusBar"/>
+                    </client:StatusBar>
                 </VBox>
             </PanelContainer>
             <PanelContainer Name="ViewportContainer" HorizontalExpand="True" VerticalExpand="True" SizeFlagsStretchRatio="1.82" MinWidth="512" MinHeight="512">
