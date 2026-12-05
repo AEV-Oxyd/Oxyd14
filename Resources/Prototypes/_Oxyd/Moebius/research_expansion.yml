@@ -171,8 +171,12 @@
   description: Mental Imprinter.
   components:
   - type: Sprite
-    sprite: Objects/Tools/multitool.rsi
-    state: red-unlit
+    sprite: Oxyd/erisported/eris_devices.rsi
+    state: mental_imprinter
   - type: OxydMentalImprinter
+  - type: UserInterface
+    interfaces:
+      enum.OxydMentalImprinterUiKey.Key:
+        type: OxydMentalImprinterBoundUserInterface
   - type: Item
     size: Small

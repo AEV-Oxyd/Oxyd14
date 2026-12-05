@@ -36,6 +36,15 @@ public sealed class OxydAccountsDbBoundUserInterface : BoundUserInterface
         if (state is OxydAccountsDbUiState s)
             _window?.UpdateState(s);
     }
+
+    // Account balances are per-actor data sent as a private message — the shared
+    // state can't carry them without leaking to unauthorized viewers.
+    protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+    {
+        base.ReceiveMessage(message);
+        if (message is OxydAccountsDbStateMessage stateMessage)
+            _window?.UpdateState(stateMessage.State);
+    }
 }
 
 public sealed class OxydAccountsDbWindow : FancyWindow

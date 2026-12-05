@@ -44,6 +44,15 @@ public sealed class OxydTradeBoundUserInterface : BoundUserInterface
             _window?.UpdateState(s);
     }
 
+    // The balance is per-session data sent as a per-actor message — the shared
+    // state can't carry it without leaking to every bystander with the window open.
+    protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+    {
+        base.ReceiveMessage(message);
+        if (message is OxydTradeSessionMessage session)
+            _window?.UpdateSession(session);
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -85,6 +94,11 @@ public sealed partial class OxydTradeWindow : FancyWindow
     private LineEdit? _accountPin;
 
     private OxydTradeState? _state;
+    private int _sessionBalance;
+    private bool _isSessionActor;
+    private bool _sessionHasAccount;
+    private int? _sessionAccountNumber;
+    private string _sessionAccountName = string.Empty;
     private string _tab = "Goods";
 
     public OxydTradeWindow()
@@ -99,6 +113,18 @@ public sealed partial class OxydTradeWindow : FancyWindow
         Rebuild();
     }
 
+    /// <summary>Per-actor session info (server -> this viewer only).</summary>
+    public void UpdateSession(OxydTradeSessionMessage session)
+    {
+        _sessionBalance = session.Balance;
+        _isSessionActor = session.IsSessionActor;
+        _sessionHasAccount = session.HasAccount;
+        _sessionAccountNumber = session.AccountNumber;
+        _sessionAccountName = session.AccountName;
+        if (_state != null)
+            Rebuild();
+    }
+
     private void Rebuild()
     {
         Content.RemoveAllChildren();
@@ -106,10 +132,10 @@ public sealed partial class OxydTradeWindow : FancyWindow
 
         // ---- Header (Eris: account / beacons / balance strip) ----
         var header = new BoxContainer { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 6 };
-        header.AddChild(new ErisLink(s.HasAccount ? "✓Account" : "Account"));
+        header.AddChild(new ErisLink(_sessionHasAccount ? "✓Account" : "Account"));
         header.AddChild(new Label { Text = s.ReceivingBeacon, FontColorOverride = ErisNanoColors.LabelText });
         header.AddChild(new Label { Text = s.SendingBeacon, FontColorOverride = ErisNanoColors.LabelText });
-        var bal = new ErisItemLabel($"Balance: {s.Balance}cr");
+        var bal = new ErisItemLabel(_isSessionActor ? $"Balance: {_sessionBalance}cr" : "Balance: —");
         header.AddChild(bal);
         Content.AddChild(ErisCandystripe.Wrap(header, 0));
 
@@ -119,7 +145,7 @@ public sealed partial class OxydTradeWindow : FancyWindow
             var accountRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 6 };
             accountRow.AddChild(new Label
             {
-                Text = s.AccountNumber is { } acct ? $"Account #{acct} {s.AccountName}" : "No account",
+                Text = _sessionAccountNumber is { } acct ? $"Account #{acct} {_sessionAccountName}" : "No account",
                 FontColorOverride = ErisNanoColors.LabelText,
                 HorizontalExpand = true,
             });

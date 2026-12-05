@@ -172,10 +172,11 @@ namespace Content.Server.Chemistry.EntitySystems
             if (storedContainer == EntityUid.Invalid)
                 return;
 
-            // OXYD: log the beaker/cartridge eject with its actor.
-            _adminLogger.Add(LogType.Action, LogImpact.Low,
-                $"{ToPrettyString(message.Actor):user} ejected {ToPrettyString(storedContainer)} from {ToPrettyString(reagentDispenser.Owner)}");
-            _handsSystem.TryPickupAnyHand(message.Actor, storedContainer);
+            // OXYD: log the beaker/cartridge eject with its actor — only when the
+            // pickup actually succeeds, otherwise the log claims an eject that didn't happen.
+            if (_handsSystem.TryPickupAnyHand(message.Actor, storedContainer))
+                _adminLogger.Add(LogType.Action, LogImpact.Low,
+                    $"{ToPrettyString(message.Actor):user} ejected {ToPrettyString(storedContainer)} from {ToPrettyString(reagentDispenser.Owner)}");
         }
 
         private void OnClearContainerSolutionMessage(Entity<ReagentDispenserComponent> reagentDispenser, ref ReagentDispenserClearContainerSolutionMessage message)

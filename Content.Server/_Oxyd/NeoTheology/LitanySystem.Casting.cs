@@ -30,6 +30,19 @@ public sealed partial class LitanySystem
     [Dependency] private ExamineSystemShared _examine = default!;
     [Dependency] private MobStateSystem _mobState = default!;
 
+    /// <summary>
+    /// Modes that succeed with zero candidates. These broadcast to "whoever is
+    /// eligible" rather than selecting a specific target, so an empty list is a valid
+    /// outcome (Eris Entreaty always succeeds, even with no other followers).
+    /// Every mode not listed here fails closed on zero candidates.
+    /// </summary>
+    private static readonly FrozenSet<LitanyTargetMode> EmptyTolerantModes = new HashSet<LitanyTargetMode>
+    {
+        LitanyTargetMode.StationFollower,
+        LitanyTargetMode.GlobalFollower,
+        LitanyTargetMode.FrontTile,
+    }.ToFrozenSet();
+
     private bool StartCastDoAfter(PendingLitanyCast cast, TimeSpan delay, bool requireBook)
     {
         var args = new DoAfterArgs(
@@ -650,19 +663,6 @@ public sealed partial class LitanySystem
 
         return true;
     }
-
-    /// <summary>
-    /// Modes that succeed with zero candidates. These broadcast to "whoever is
-    /// eligible" rather than selecting a specific target, so an empty list is a valid
-    /// outcome (Eris Entreaty always succeeds, even with no other followers).
-    /// Every mode not listed here fails closed on zero candidates.
-    /// </summary>
-    private static readonly FrozenSet<LitanyTargetMode> EmptyTolerantModes = new HashSet<LitanyTargetMode>
-    {
-        LitanyTargetMode.StationFollower,
-        LitanyTargetMode.GlobalFollower,
-        LitanyTargetMode.FrontTile,
-    }.ToFrozenSet();
 
     /// <summary>
     /// Resolves the target candidates for a litany's <see cref="LitanyTargetMode"/>.

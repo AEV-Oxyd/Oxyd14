@@ -321,6 +321,16 @@ public sealed partial class OxydTradeSystem : EntitySystem
             }
         }
 
+        // Product ids come from station YAML — refuse to charge for anything that can't spawn.
+        foreach (var line in order.Lines)
+        {
+            if (!_protos.TryIndex<EntityPrototype>(line.Product, out _))
+            {
+                error = $"Invalid product: {line.Product}";
+                return false;
+            }
+        }
+
         if (isGuild)
         {
             if (!_economy.TryAdjust(guild.AccountNumber, -order.Cost, $"Trade buy {order.OrderId}", "TradeBeacon"))
@@ -357,19 +367,26 @@ public sealed partial class OxydTradeSystem : EntitySystem
             }
         }
 
+        // Mark fulfilled before spawning: a spawn failure must not leave a paid,
+        // retryable order that would double-charge on the next attempt.
+        order.Fulfilled = true;
         foreach (var line in order.Lines)
         {
             var st = _stations[line.StationId];
             var good = st.Goods[line.Product];
-            good.Stock -= line.Amount;
-            st.Wealth += line.Price * line.Amount;
-            st.Favor = Math.Min(st.Favor + line.Price * line.Amount, st.FavorMax);
+            var delivered = 0;
 
             for (var i = 0; i < line.Amount; i++)
+            {
                 Spawn(line.Product, dropAt);
+                good.Stock -= 1;
+                delivered++;
+            }
+
+            st.Wealth += line.Price * delivered;
+            st.Favor = Math.Min(st.Favor + line.Price * delivered, st.FavorMax);
         }
 
-        order.Fulfilled = true;
         LogEntry("Shipping", requester.OwnerName, order.ContentsSummary, total);
         return true;
     }
@@ -414,6 +431,16 @@ public sealed partial class OxydTradeSystem : EntitySystem
             return false;
         }
 
+        // Same guard as TryFulfillOrder — never charge for a product that can't spawn.
+        foreach (var product in taken.Keys)
+        {
+            if (!_protos.TryIndex<EntityPrototype>(product, out _))
+            {
+                error = $"Invalid product: {product}";
+                return false;
+            }
+        }
+
         if (!_economy.TryAdjust(account, -total, $"Trade order {station.Name}", terminal))
         {
             error = "Insufficient funds";
@@ -454,12 +481,18 @@ public sealed partial class OxydTradeSystem : EntitySystem
         }
 
         var xform = Transform(beacon);
-        var nearby = _lookup.GetEntitiesInRange(xform.Coordinates, range);
+        var beaconParent = xform.ParentUid;
+        // Uncontained only: the default flags also return items inside lockers, bags,
+        // pockets and worn containers, which must never be deleted for an export.
+        var nearby = _lookup.GetEntitiesInRange(xform.Coordinates, range, LookupFlags.Uncontained);
         // Group by prototype id
         var byProto = new Dictionary<string, List<EntityUid>>();
         foreach (var ent in nearby)
         {
-            if (ent == beacon)
+            if (ent == beacon || EntityManager.IsQueuedForDeletion(ent) || HasComp<MobStateComponent>(ent))
+                continue;
+            var itemXform = Transform(ent);
+            if (itemXform.Anchored || itemXform.ParentUid != beaconParent)
                 continue;
             var proto = MetaData(ent).EntityPrototype?.ID;
             if (proto == null)
@@ -491,6 +524,12 @@ public sealed partial class OxydTradeSystem : EntitySystem
                     continue;
 
                 var take = offer.AmountRemaining;
+                var price = offer.Price;
+
+                // Credit before deleting: a failed payout must not destroy goods unpaid.
+                if (!CreditOfferPayout(payoutAccount, station.Name, price, slaveCut))
+                    continue;
+
                 for (var i = 0; i < take; i++)
                 {
                     var uid = items[i];
@@ -499,32 +538,11 @@ public sealed partial class OxydTradeSystem : EntitySystem
                 }
 
                 items.RemoveRange(0, take);
-                var price = offer.Price;
                 offer.AmountRemaining = 0;
                 station.Wealth += price;
                 station.Favor = Math.Min(station.Favor + price, station.FavorMax);
                 paidTotal += price;
                 any = true;
-
-                if (slaveCut)
-                {
-                    var guild = _economy.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild);
-                    var guildCut = (int)MathF.Floor(price * 0.2f);
-                    var slaveCutAmt = price - guildCut;
-                    if (guild != null && guild.AccountNumber != payoutAccount)
-                    {
-                        _economy.TrySilentAdjust(guild.AccountNumber, guildCut, "Trade offer Guild cut", station.Name);
-                        _economy.TrySilentAdjust(payoutAccount, slaveCutAmt, "Trade offer", station.Name);
-                    }
-                    else
-                    {
-                        _economy.TrySilentAdjust(payoutAccount, price, "Trade offer", station.Name);
-                    }
-                }
-                else
-                {
-                    _economy.TrySilentAdjust(payoutAccount, price, "Trade offer", station.Name);
-                }
             }
         }
 
@@ -536,6 +554,32 @@ public sealed partial class OxydTradeSystem : EntitySystem
 
         LogEntry("Special Offer", payout.OwnerName, string.Join(", ", invoice), paidTotal);
         return true;
+    }
+
+    /// <summary>Pays out one fulfilled offer, applying the Guild cut for slave exports.
+    /// Returns false when the money could not be moved (e.g. fund-cap saturation) so the
+    /// caller can leave the goods and the offer untouched.</summary>
+    private bool CreditOfferPayout(int payoutAccount, string stationName, int price, bool slaveCut)
+    {
+        if (!slaveCut)
+            return _economy.TrySilentAdjust(payoutAccount, price, "Trade offer", stationName);
+
+        var guild = _economy.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild);
+        var guildCut = (int)MathF.Floor(price * 0.2f);
+        var slaveCutAmt = price - guildCut;
+        if (guild == null || guild.AccountNumber == payoutAccount)
+            return _economy.TrySilentAdjust(payoutAccount, price, "Trade offer", stationName);
+
+        if (!_economy.TrySilentAdjust(guild.AccountNumber, guildCut, "Trade offer Guild cut", stationName))
+            return false;
+
+        if (_economy.TrySilentAdjust(payoutAccount, slaveCutAmt, "Trade offer", stationName))
+            return true;
+
+        // The seller's adjust failed after the Guild cut landed — reverse it so the
+        // cut isn't collected for a sale that didn't pay out.
+        _economy.TrySilentAdjust(guild.AccountNumber, -guildCut, "Trade offer Guild cut refund", stationName);
+        return false;
     }
 
     /// <summary>Eris export: everything else lying on the sending beacon is sold at its

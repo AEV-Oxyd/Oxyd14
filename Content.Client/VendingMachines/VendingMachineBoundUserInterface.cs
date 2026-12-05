@@ -5,6 +5,7 @@ using Robust.Client.UserInterface;
 using Robust.Shared.Input;
 using System.Linq;
 using Content.Shared.VendingMachines.Components;
+using Content.Shared._Oxyd.Economy;
 
 namespace Content.Client.VendingMachines;
 
@@ -22,6 +23,11 @@ public sealed class VendingMachineBoundUserInterface(EntityUid owner, Enum uiKey
 
         _menu = this.CreateWindowCenteredLeft<VendingMachineMenu>();
         _menu.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
+
+        // Eris vendors price every product — show the server-configured price per item.
+        if (EntMan.TryGetComponent<OxydVendorEarningsComponent>(Owner, out var earnings))
+            _menu.PriceFor = id => earnings.GetPrice(id);
+
         _menu.OnItemSelected += OnItemSelected;
         Refresh();
     }
@@ -61,7 +67,13 @@ public sealed class VendingMachineBoundUserInterface(EntityUid owner, Enum uiKey
         if (selectedItem == null)
             return;
 
-        SendPredictedMessage(new VendingMachineEjectMessage(selectedItem.Type, selectedItem.ID));
+        // Eris vendors are server-authoritative: payment is validated against
+        // account/server data, so the eject must not be client-predicted.
+        var msg = new VendingMachineEjectMessage(selectedItem.Type, selectedItem.ID);
+        if (EntMan.HasComponent<OxydVendorEarningsComponent>(Owner))
+            SendMessage(msg);
+        else
+            SendPredictedMessage(msg);
     }
 
     protected override void Dispose(bool disposing)

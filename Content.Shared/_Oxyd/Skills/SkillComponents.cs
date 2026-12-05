@@ -58,3 +58,35 @@ public sealed partial class OxydMentalImprinterComponent : Component
     /// the doubled boost and halved sanity toll.</summary>
     [DataField] public int LowSkillThreshold = 15;
 }
+
+// ---------------- Mental imprinter skill picker (Eris input() dialog) ----------------
+
+[Serializable, NetSerializable]
+public enum OxydMentalImprinterUiKey : byte
+{
+    Key,
+}
+
+[Serializable, NetSerializable]
+public sealed class OxydMentalImprinterState : BoundUserInterfaceState
+{
+    public List<OxydMentalImprinterSkill> Skills = new();
+}
+
+[Serializable, NetSerializable]
+public sealed class OxydMentalImprinterSkill
+{
+    public string Id = string.Empty;
+    public string Name = string.Empty;
+    /// <summary>The user's current base value for this skill.</summary>
+    public int Base;
+    /// <summary>What an imprint would grant (doubled on the low-skill path).</summary>
+    public int Gain;
+    public bool Boosted;
+}
+
+[Serializable, NetSerializable]
+public sealed class OxydMentalImprinterSelectMessage : BoundUserInterfaceMessage
+{
+    public string SkillId = string.Empty;
+}

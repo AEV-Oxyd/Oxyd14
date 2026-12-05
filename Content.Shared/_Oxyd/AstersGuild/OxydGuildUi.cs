@@ -68,11 +68,6 @@ public sealed class OxydTradeRequestEntry
 [Serializable, NetSerializable]
 public sealed class OxydTradeState : BoundUserInterfaceState
 {
-    public int Balance;
-    public bool HasAccount = true;
-    /// <summary>Account the console buys with and is paid into.</summary>
-    public int? AccountNumber;
-    public string AccountName = string.Empty;
     public string ReceivingBeacon = string.Empty; // "✓Receiving Beacon: <loc>" or "No"
     public string SendingBeacon = string.Empty;
     public List<OxydTradeStationEntry> Stations = new();
@@ -165,6 +160,23 @@ public sealed class OxydTradeCompleteRequestMessage : BoundUserInterfaceMessage
 }
 
 // ATM UI types live in Content.Shared._Oxyd.Economy (Eris economy+PDA port).
+
+/// <summary>Server -> a specific actor's trade window: their session balance. The shared
+/// <see cref="OxydTradeState"/> can't carry per-actor data and the balance must not leak
+/// to bystanders with the window open.</summary>
+[Serializable, NetSerializable]
+public sealed class OxydTradeSessionMessage : BoundUserInterfaceMessage
+{
+    /// <summary>Balance of the console's logged-in account — only sent to the session actor.</summary>
+    public int Balance;
+    /// <summary>True when this viewer is the actor who PIN-logged the console.</summary>
+    public bool IsSessionActor;
+    /// <summary>Which account the console is logged into — per-actor like the balance,
+    /// so co-viewers never see another session's account number or name.</summary>
+    public bool HasAccount;
+    public int? AccountNumber;
+    public string AccountName = string.Empty;
+}
 
 /// <summary>Point the console at a different account (Eris trade program account login).</summary>
 [Serializable, NetSerializable]

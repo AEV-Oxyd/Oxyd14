@@ -18,8 +18,31 @@
     stackType: OxydCredits
     count: 1
   - type: Sprite
-    sprite: Objects/Economy/cash.rsi
-    state: cash
+    sprite: Oxyd/erisported/eris_cash.rsi
+    layers:
+    - state: cash1000
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
+    - state: cash1000
+      visible: false
   - type: Item
 
 - type: entity

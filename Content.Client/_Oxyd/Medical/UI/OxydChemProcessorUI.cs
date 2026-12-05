@@ -20,8 +20,6 @@ public sealed class OxydChemProcessorBoundUserInterface : BoundUserInterface
         if (_window != null)
             return;
         _window = this.CreateWindow<OxydChemProcessorWindow>();
-        _window.TargetSet += (id, target) =>
-            SendMessage(new OxydChemProcessorSetTargetMessage { Reagent = id, TargetBeaker = target });
         _window.StartRequested += () => SendMessage(new OxydChemProcessorStartMessage());
         _window.DurationSet += seconds =>
             SendMessage(new OxydChemProcessorSetDurationMessage { Seconds = seconds });

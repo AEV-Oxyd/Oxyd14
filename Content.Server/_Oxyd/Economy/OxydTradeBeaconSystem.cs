@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Shared._Oxyd.Economy;
 using Content.Shared.Interaction;
@@ -16,12 +17,6 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-
-    }
-
     [SubscribeLocalEvent]
     private void OnSendOpened(Entity<OxydTradeBeaconSendingComponent> ent, ref BoundUIOpenedEvent args)
         => PushSending(ent);
@@ -33,9 +28,9 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSendLink(Entity<OxydTradeBeaconSendingComponent> ent, ref OxydTradeBeaconLinkMessage args)
     {
-        if (!_economy.TryGetAccount(args.AccountNumber, out _))
+        if (!TryLinkAccount(ent.Comp.LinkedAccountNumber, args.Actor, args.AccountNumber, out var linkErr))
         {
-            PushSending(ent, error: "Unknown account");
+            PushSending(ent, error: linkErr);
             return;
         }
 
@@ -47,9 +42,9 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRecvLink(Entity<OxydTradeBeaconReceivingComponent> ent, ref OxydTradeBeaconLinkMessage args)
     {
-        if (!_economy.TryGetAccount(args.AccountNumber, out _))
+        if (!TryLinkAccount(ent.Comp.LinkedAccountNumber, args.Actor, args.AccountNumber, out var linkErr))
         {
-            PushReceiving(ent, error: "Unknown account");
+            PushReceiving(ent, error: linkErr);
             return;
         }
 
@@ -120,11 +115,53 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
         if (!TryComp<OxydBankIdComponent>(card, out var bank))
             return;
 
+        if (!TryLinkAccount(ent.Comp.LinkedAccountNumber, args.User, bank.AccountNumber, out var linkErr))
+        {
+            _popup.PopupEntity(linkErr, ent, args.User);
+            return;
+        }
+
         ent.Comp.LinkedAccountNumber = bank.AccountNumber;
         Dirty(ent);
         _popup.PopupEntity($"Linked account #{bank.AccountNumber}.", ent, args.User);
         PushSending(ent, status: $"Linked #{bank.AccountNumber}");
         args.Handled = true;
+    }
+
+    /// <summary>Account linking is ownership-checked: the target must be an account the
+    /// actor controls, and a beacon already paying out to another account can only be
+    /// retargeted by someone who controls that payout — otherwise anyone could hijack
+    /// a department beacon's export money.</summary>
+    private bool TryLinkAccount(int? current, EntityUid actor, int accountNumber, [NotNullWhen(false)] out string? error)
+    {
+        error = null;
+        if (!_economy.TryGetAccount(accountNumber, out _))
+        {
+            error = "Unknown account";
+            return false;
+        }
+
+        if (!ActorControlsAccount(actor, accountNumber))
+        {
+            error = "Not your account";
+            return false;
+        }
+
+        // null/0 means unset; a beacon already paying another account can only be
+        // retargeted by someone who controls that payout.
+        if (current is > 0 && current != accountNumber && !ActorControlsAccount(actor, current.Value))
+        {
+            error = "Beacon already pays another account";
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool ActorControlsAccount(EntityUid actor, int accountNumber)
+    {
+        var accounts = FulfillerAccounts(actor);
+        return accounts != null && accounts.Contains(accountNumber);
     }
 
     private void ResolvePayout(int? linked, out OxydMoneyAccountData? acct, out string? error)

@@ -23,6 +23,7 @@ using Content.Shared.DragDrop;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
+using Content.Shared.Power.EntitySystems;
 using Content.Shared.Verbs;
 using Robust.Server.Containers;
 using Robust.Server.GameObjects;
@@ -49,11 +50,22 @@ public sealed partial class OxydMedicalScannerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnScannerInteract(Entity<OxydScannerItemComponent> ent, ref AfterInteractEvent args)
     {
-        if (args.Handled || args.Target is not { } patient || !HasComp<BodyComponent>(patient))
+        if (args.Handled || args.Target is not { } target)
+            return;
+
+        // Eris bodyscanner: using the scanner on an occupied pod scans the patient inside.
+        if (HasComp<OxydScannerPodComponent>(target))
+        {
+            if (OxydScannerPodSystem.FindOccupant(EntityManager, target) is not { } occupant)
+                return;
+            target = occupant;
+        }
+
+        if (!HasComp<BodyComponent>(target))
             return;
 
         args.Handled = true;
-        OpenScanUi(args.User, patient);
+        OpenScanUi(args.User, target);
     }
 
     /// <summary>The BUI lives on the patient; each scan diagnoses every organ, unlocking
@@ -468,5 +480,137 @@ public sealed partial class OxydIvDripSystem : EntitySystem
                     $"with {moved}u from {ToPrettyString(beaker):used}");
             }
         }
+    }
+}
+
+/// <summary>
+/// Ports Eris adv_med.dm bodyscanner: a powered pod that holds one living patient.
+/// Players climb in themselves (move_inside verb) or are placed inside by another
+/// crew member dragging them onto the pod; the occupant exits via the pod's verb.
+/// The handheld scanner can then be used on the pod to scan the occupant.
+/// </summary>
+public sealed partial class OxydScannerPodSystem : EntitySystem
+{
+    [Dependency] private ContainerSystem _container = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private DoAfterSystem _doAfter = default!;
+    [Dependency] private MobStateSystem _mobs = default!;
+    [Dependency] private SharedPowerReceiverSystem _receiver = default!;
+
+    /// <summary>Eris MouseDrop_T: placing a patient inside takes a few seconds.</summary>
+    private static readonly TimeSpan InsertDelay = TimeSpan.FromSeconds(2.5f);
+
+    [SubscribeLocalEvent]
+    private void OnInit(Entity<OxydScannerPodComponent> ent, ref ComponentInit args)
+        => _container.EnsureContainer<Container>(ent, OxydScannerPodComponent.OccupantContainerId);
+
+    private Container OccupantContainer(EntityUid uid)
+        => _container.EnsureContainer<Container>(uid, OxydScannerPodComponent.OccupantContainerId);
+
+    /// <summary>The mob inside the pod, or null. Shared with the scanner item handler.</summary>
+    public static EntityUid? FindOccupant(EntityManager entMan, EntityUid pod)
+    {
+        if (!entMan.TryGetComponent<ContainerManagerComponent>(pod, out var mgr) ||
+            !mgr.Containers.TryGetValue(OxydScannerPodComponent.OccupantContainerId, out var cont))
+            return null;
+        return cont.ContainedEntities.Count > 0 ? cont.ContainedEntities[0] : null;
+    }
+
+    private bool CanEnter(EntityUid user, EntityUid pod)
+    {
+        // Eris: living carbon only — no abiotic load, no dead bodies.
+        if (!HasComp<BodyComponent>(user) || !_mobs.IsAlive(user))
+            return false;
+        if (HasComp<BuckleComponent>(user))
+            return false;
+        if (!_receiver.IsPowered(pod))
+            return false;
+        return FindOccupant(EntityManager, pod) == null;
+    }
+
+    private void TryEnter(EntityUid user, EntityUid pod)
+    {
+        if (!CanEnter(user, pod))
+            return;
+        _container.Insert(user, OccupantContainer(pod));
+        _appearance.SetData(pod, OxydMachineVisuals.Occupied, true);
+    }
+
+    private void TryExit(EntityUid pod)
+    {
+        if (FindOccupant(EntityManager, pod) is not { } occupant)
+            return;
+        _container.Remove(occupant, OccupantContainer(pod));
+        _transform.SetCoordinates(occupant, Transform(pod).Coordinates);
+        _appearance.SetData(pod, OxydMachineVisuals.Occupied, false);
+    }
+
+    [SubscribeLocalEvent]
+    private void AddPodVerbs(Entity<OxydScannerPodComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+    {
+        if (!args.CanInteract)
+            return;
+
+        var occupant = FindOccupant(EntityManager, ent);
+        if (occupant == null)
+        {
+            var user = args.User;
+            if (!CanEnter(user, ent))
+                return;
+            args.Verbs.Add(new InteractionVerb
+            {
+                Act = () => TryEnter(user, ent),
+                Text = Loc.GetString("oxyd-medical-scannerpod-verb-enter"),
+            });
+        }
+        else if (occupant == args.User)
+        {
+            args.Verbs.Add(new InteractionVerb
+            {
+                Act = () => TryExit(ent),
+                Text = Loc.GetString("oxyd-medical-scannerpod-verb-exit"),
+            });
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCanDropOntoPod(Entity<OxydScannerPodComponent> ent, ref CanDropTargetEvent args)
+    {
+        if (args.Handled || args.Dragged == ent.Owner || FindOccupant(EntityManager, ent) != null)
+            return;
+        if (!CanEnter(args.Dragged, ent))
+            return;
+        args.CanDrop = true;
+        args.Handled = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDropOntoPod(Entity<OxydScannerPodComponent> ent, ref DragDropTargetEvent args)
+    {
+        if (args.Handled || args.Dragged == ent.Owner || FindOccupant(EntityManager, ent) != null)
+            return;
+        if (!CanEnter(args.Dragged, ent))
+            return;
+
+        args.Handled = true;
+        _popup.PopupEntity(Loc.GetString("oxyd-medical-scannerpod-inserting",
+            ("patient", Name(args.Dragged))), ent, args.User);
+        _doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, args.User, InsertDelay, new OxydScannerPodDoAfterEvent(),
+            ent, target: args.Dragged, used: ent)
+        {
+            BreakOnDamage = true,
+            BreakOnMove = true,
+        });
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPodDoAfter(Entity<OxydScannerPodComponent> ent, ref OxydScannerPodDoAfterEvent args)
+    {
+        if (args.Handled || args.Cancelled || args.Target is not { } patient)
+            return;
+        args.Handled = true;
+        TryEnter(patient, ent);
     }
 }

@@ -101,7 +101,18 @@
   components:
   - type: Sprite
     sprite: _Oxyd/Technomancer/omni_devices.rsi
-    state: filter
+    layers:
+    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+      state: pipeTrinaryConnectors
+      map: ["enum.PipeVisualLayers.Pipe"]
+    - state: filter
+      map: ["enum.SubfloorLayers.FirstLayer", "enabled"]
+  - type: GenericVisualizer
+    visuals:
+      enum.FilterVisuals.Enabled:
+        enabled:
+          True: { state: filter_glow }
+          False: { state: filter }
 - type: entity
   parent: GasMixer
   id: OxydOmniMixer
@@ -111,7 +122,18 @@
   components:
   - type: Sprite
     sprite: _Oxyd/Technomancer/omni_devices.rsi
-    state: mixer
+    layers:
+    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+      state: pipeTrinaryConnectors
+      map: ["enum.PipeVisualLayers.Pipe"]
+    - state: mixer
+      map: ["enum.SubfloorLayers.FirstLayer", "enabled"]
+  - type: GenericVisualizer
+    visuals:
+      enum.FilterVisuals.Enabled:
+        enabled:
+          True: { state: mixer_glow }
+          False: { state: mixer }
 
 # Pumps/valves — Eris-named stock devices (§7 pump/valve skins).
 - type: entity
@@ -171,7 +193,7 @@
   id: OxydCompressedMatter
   name: materials-oxyd-compressed-matter
   stackEntity: OxydCompressedMatterSingle
-  icon: { sprite: Objects/Materials/Sheets/metal.rsi, state: steel }
+  icon: { sprite: Oxyd/erisported/eris_devices.rsi, state: compressed_matter }
   color: '#5a6a7a'
   price: 0.1
 - type: entity
@@ -187,8 +209,8 @@
     stackType: OxydCompressedMatterStack
     count: 1
   - type: Sprite
-    sprite: Objects/Materials/Sheets/metal.rsi
-    state: steel
+    sprite: Oxyd/erisported/eris_devices.rsi
+    state: compressed_matter
 - type: stack
   parent: BaseMediumStack
   id: OxydCompressedMatterStack

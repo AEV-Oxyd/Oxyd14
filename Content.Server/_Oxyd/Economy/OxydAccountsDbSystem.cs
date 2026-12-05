@@ -205,44 +205,57 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
         return _access.IsAllowed(user, console);
     }
 
+    /// <summary>Pushes a per-actor state to every viewer: balances and account details
+    /// only go to actors who pass <see cref="HasAccess"/>, and error/status text only to
+    /// the actor whose action produced it. The shared UI state is never used — it would
+    /// broadcast every account's balance to unauthorized viewers.</summary>
     private void PushState(Entity<OxydAccountsDbComponent> ent, EntityUid user, string? error = null, string? status = null)
     {
-        var state = new OxydAccountsDbUiState
+        foreach (var actor in _ui.GetActors(ent.Owner, OxydAccountsDbUiKey.Key))
         {
-            HasAccess = HasAccess(ent, user),
-            Creating = ent.Comp.Creating,
-            Error = error,
-            Status = status,
-            Accounts = _economy.EnumerateAccounts()
-                .OrderBy(a => a.AccountNumber)
-                .Select(a => new OxydAccountsDbAccountSummary
+            var hasAccess = HasAccess(ent, actor);
+            var state = new OxydAccountsDbUiState
+            {
+                HasAccess = hasAccess,
+                Creating = ent.Comp.Creating,
+                Error = actor == user ? error : null,
+                Status = actor == user ? status : null,
+            };
+
+            if (hasAccess)
+            {
+                state.Accounts = _economy.EnumerateAccounts()
+                    .OrderBy(a => a.AccountNumber)
+                    .Select(a => new OxydAccountsDbAccountSummary
+                    {
+                        AccountNumber = a.AccountNumber,
+                        OwnerName = a.OwnerName,
+                        Balance = a.Balance,
+                        Suspended = a.Suspended,
+                        IsDepartment = a.IsDepartment,
+                    })
+                    .ToList();
+
+                if (FundingAccount(ent) is { } funding)
                 {
-                    AccountNumber = a.AccountNumber,
-                    OwnerName = a.OwnerName,
-                    Balance = a.Balance,
-                    Suspended = a.Suspended,
-                    IsDepartment = a.IsDepartment,
-                })
-                .ToList(),
-        };
+                    state.FundingAccount = funding.AccountNumber;
+                    state.FundingName = funding.OwnerName;
+                }
 
-        if (FundingAccount(ent) is { } funding)
-        {
-            state.FundingAccount = funding.AccountNumber;
-            state.FundingName = funding.OwnerName;
+                if (ent.Comp.DetailAccount is { } num && _economy.TryGetAccount(num, out var detail))
+                {
+                    state.DetailAccount = detail.AccountNumber;
+                    state.DetailOwner = detail.OwnerName;
+                    state.DetailBalance = detail.Balance;
+                    state.DetailSuspended = detail.Suspended;
+                    state.DetailWage = detail.Wage;
+                    state.DetailEmployer = detail.Employer;
+                    state.Transactions = detail.Transactions.TakeLast(24).Reverse().ToList();
+                }
+            }
+
+            _ui.ServerSendUiMessage(ent.Owner, OxydAccountsDbUiKey.Key,
+                new OxydAccountsDbStateMessage { State = state }, actor);
         }
-
-        if (ent.Comp.DetailAccount is { } num && _economy.TryGetAccount(num, out var detail))
-        {
-            state.DetailAccount = detail.AccountNumber;
-            state.DetailOwner = detail.OwnerName;
-            state.DetailBalance = detail.Balance;
-            state.DetailSuspended = detail.Suspended;
-            state.DetailWage = detail.Wage;
-            state.DetailEmployer = detail.Employer;
-            state.Transactions = detail.Transactions.TakeLast(24).Reverse().ToList();
-        }
-
-        _ui.SetUiState(ent.Owner, OxydAccountsDbUiKey.Key, state);
     }
 }

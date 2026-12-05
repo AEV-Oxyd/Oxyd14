@@ -25,16 +25,16 @@ public sealed record MessageData(
 
     public int GetLanguageHash(HashSet<ProtoId<LanguagePrototype>> validLanguages)
     {
-        int hash = 0;
-        int hits = 0;
-        // Follow the order of the message blocks.
+        var hash = 0;
+        // Follow the order of the message blocks. Every understood language must be
+        // folded in: containedLanguages repeats a language once per block, so an
+        // early break on occurrence count aliases different listeners onto the same
+        // builtMessages key and serves them the wrong language's rendering.
         foreach (var lang in containedLanguages)
         {
             if (!validLanguages.Contains(lang))
                 continue;
             hash = (hash * 397) ^ lang.Id.GetHashCode();
-            if (++hits >= validLanguages.Count)
-                break;
         }
 
         return hash;
@@ -56,10 +56,5 @@ public sealed record MessageData(
         }
         builtMessages[key] = sb.ToString();
         return sb.ToString();
-    }
-
-    public string GetMessage(int key)
-    {
-        return builtMessages[key];
     }
 }

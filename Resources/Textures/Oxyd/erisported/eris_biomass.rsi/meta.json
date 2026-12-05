@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "license": "CC-BY-SA-3.0",
+ "copyright": "States taken from CEV-Eris, converted via Tools/eris_dmi.py.",
+ "size": {
+  "x": 32,
+  "y": 32
+ },
+ "states": [
+  {
+   "name": "biocan"
+  },
+  {
+   "name": "biocan_panel"
+  }
+ ]
+}

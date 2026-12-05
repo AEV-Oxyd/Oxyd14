@@ -21,6 +21,7 @@ namespace Content.Server._Oxyd.NeoTheology;
 public sealed partial class LitanySystem
 {
     [Dependency] private SharedStunSystem _stun = default!;
+    [Dependency] private NeoTheologyWorldSystem _world = default!;
 
     /// <summary>Profile data drives clergy gating — <see cref="NeoTheologyClearance.Clergy"/>, not a hard-coded profile list.</summary>
     private bool IsClergy(CruciformComponent cruciform)
@@ -348,8 +349,6 @@ public sealed partial class LitanySystem
     {
         return TryComp(starter, out ceremony);
     }
-
-    [Dependency] private NeoTheologyWorldSystem _world = default!;
 
     [SubscribeLocalEvent]
     private void OnSanctifyArea(Entity<CruciformBearerComponent> ent, ref LitanySanctifyAreaEvent args)

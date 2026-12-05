@@ -95,6 +95,15 @@ public sealed class OxydArtistBenchUiState : BoundUserInterfaceState
     public string? Status;
 }
 
+/// <summary>Server -> one actor's bench window. Insight/isArtist/canCreate are per-user,
+/// so the state is sent as a private message — the shared UI state would let the last
+/// pusher's values overwrite every other viewer's.</summary>
+[Serializable, NetSerializable]
+public sealed class OxydArtistBenchStateMessage : BoundUserInterfaceMessage
+{
+    public OxydArtistBenchUiState State = default!;
+}
+
 [Serializable, NetSerializable]
 public sealed class OxydArtistBenchCreateMessage : BoundUserInterfaceMessage
 {

@@ -8,7 +8,9 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
+using Content.Shared.UserInterface;
 using Content.Shared.Verbs;
+using Robust.Server.GameObjects;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Skill;
@@ -16,9 +18,9 @@ namespace Content.Server._Oxyd.Skill;
 /// <summary>
 /// Eris mental_imprinter.dm: use the imprinter to pick one of the six skills,
 /// gain +5 (or +10 when the base stat is at/below STAT_LEVEL_BASIC) at a
-/// heavy sanity toll, and consume the device. The verb menu is the port of
-/// Eris's input() picker. Eris gates on a living user with no eye covering;
-/// those checks are preserved.
+/// heavy sanity toll, and consume the device. Using the item opens the skill
+/// picker window (Eris input() dialog); the verb menu remains as a shortcut.
+/// Eris gates on a living user with no eye covering; those checks are preserved.
 /// </summary>
 public sealed partial class OxydMentalImprinterSystem : EntitySystem
 {
@@ -27,6 +29,7 @@ public sealed partial class OxydMentalImprinterSystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 
     [SubscribeLocalEvent]
@@ -82,13 +85,52 @@ public sealed partial class OxydMentalImprinterSystem : EntitySystem
         QueueDel(ent);
     }
 
-    /// <summary>Plain use without a skill pick just explains the verbs.</summary>
+    /// <summary>Eris input() picker: using the imprinter opens the skill window.</summary>
     [SubscribeLocalEvent]
     private void OnUseInHand(Entity<OxydMentalImprinterComponent> ent, ref UseInHandEvent args)
     {
         if (args.Handled)
             return;
         args.Handled = true;
-        _popup.PopupEntity("Choose a skill from the imprinter's verbs.", args.User, args.User);
+        OpenPicker(ent, args.User);
+    }
+
+    private void OpenPicker(Entity<OxydMentalImprinterComponent> ent, EntityUid user)
+    {
+        _ui.SetUi(ent.Owner, OxydMentalImprinterUiKey.Key,
+            new InterfaceData("OxydMentalImprinterBoundUserInterface", 0f, false));
+        _ui.SetUiState(ent.Owner, OxydMentalImprinterUiKey.Key, BuildState(ent, user));
+        _ui.OpenUi(ent.Owner, OxydMentalImprinterUiKey.Key, user);
+    }
+
+    private OxydMentalImprinterState BuildState(Entity<OxydMentalImprinterComponent> ent, EntityUid user)
+    {
+        var state = new OxydMentalImprinterState();
+        TryComp<MobSkillComponent>(user, out var mobSkills);
+        foreach (var skill in _proto.EnumeratePrototypes<SkillPrototype>()
+                     .OrderBy(s => s.name, StringComparer.Ordinal))
+        {
+            var baseValue = mobSkills?.skills.TryGetValue(skill.ID, out var stat) == true ? stat[0] : 0;
+            var boosted = baseValue <= ent.Comp.LowSkillThreshold;
+            state.Skills.Add(new OxydMentalImprinterSkill
+            {
+                Id = skill.ID,
+                Name = skill.name,
+                Base = baseValue,
+                Gain = boosted ? ent.Comp.BoostedGain : ent.Comp.NormalGain,
+                Boosted = boosted,
+            });
+        }
+        return state;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSelectSkill(Entity<OxydMentalImprinterComponent> ent, ref OxydMentalImprinterSelectMessage args)
+    {
+        var user = args.Actor;
+        if (!_proto.TryIndex<SkillPrototype>(args.SkillId, out var skill))
+            return;
+        _ui.CloseUi(ent.Owner, OxydMentalImprinterUiKey.Key, user);
+        Imprint(ent, user, skill.ID);
     }
 }

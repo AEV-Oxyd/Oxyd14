@@ -1,8 +1,6 @@
 using Content.Server.Stack;
 using Content.Shared._Oxyd.Economy;
 using Content.Shared.Interaction;
-using Content.Shared.Inventory;
-using Content.Shared.PDA;
 using Content.Shared.Popups;
 using Content.Shared.Stacks;
 using Robust.Server.GameObjects;
@@ -14,12 +12,12 @@ namespace Content.Server._Oxyd.Economy;
 public sealed partial class OxydAtmSystem : EntitySystem
 {
     private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
+    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StackSystem _stacks = default!;
-    [Dependency] private InventorySystem _inventory = default!;
 
     // Eris ATMs stay logged in until someone presses Logout. Walking away
     // leaves the session open for whoever uses the machine next.
@@ -95,7 +93,7 @@ public sealed partial class OxydAtmSystem : EntitySystem
             return false;
         }
 
-        _stacks.SpawnAtPosition(amount, CreditStack, Transform(ent).Coordinates);
+        _stacks.SpawnAtPosition(amount, OxydCreditStack, Transform(ent).Coordinates);
         _popup.PopupEntity($"Dispensed {amount}cr.", ent, actor);
         PushState(ent);
         return true;
@@ -150,7 +148,8 @@ public sealed partial class OxydAtmSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnInteractUsing(Entity<OxydAtmComponent> ent, ref InteractUsingEvent args)
     {
-        if (!TryComp(args.Used, out StackComponent? stack) || stack.StackTypeId != CreditStack.Id)
+        if (!TryComp(args.Used, out StackComponent? stack)
+            || (stack.StackTypeId != CreditStack.Id && stack.StackTypeId != OxydCreditStack.Id))
             return;
 
         if (ent.Comp.SessionAccount is not { } acct)
@@ -196,22 +195,5 @@ public sealed partial class OxydAtmSystem : EntitySystem
         }
 
         _ui.SetUiState(ent.Owner, OxydAtmUiKey.Key, state);
-    }
-
-    private bool TryFindBankId(EntityUid user, out int account)
-    {
-        account = 0;
-        if (!_inventory.TryGetSlotEntity(user, "id", out var idUid))
-            return false;
-
-        var card = idUid.Value;
-        if (TryComp<PdaComponent>(idUid, out var pda) && pda.ContainedId != null)
-            card = pda.ContainedId.Value;
-
-        if (!TryComp<OxydBankIdComponent>(card, out var bank))
-            return false;
-
-        account = bank.AccountNumber;
-        return true;
     }
 }

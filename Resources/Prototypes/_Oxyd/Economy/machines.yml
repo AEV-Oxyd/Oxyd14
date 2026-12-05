@@ -31,8 +31,8 @@
   description: Club till. Open the drawer, drop Credits, then bank the till.
   components:
   - type: Sprite
-    sprite: Objects/Misc/briefcase.rsi
-    state: briefcase_black
+    sprite: Oxyd/erisported/eris_pos.rsi
+    state: register_idle
   - type: Item
     size: Normal
   - type: OxydCashRegister
@@ -45,8 +45,8 @@
   description: Portable charge terminal. Activate to set amount, swipe Credits or ID to pay.
   components:
   - type: Sprite
-    sprite: Objects/Devices/station_map.rsi
-    state: icon
+    sprite: Oxyd/erisported/eris_pos.rsi
+    state: eftpos
   - type: Item
     size: Small
   - type: OxydEftpos
@@ -126,6 +126,7 @@
   name: accounts uplink terminal
   suffix: Open access
   description: HoP banking console (open access for QA).
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     sprite: Structures/Machines/computers.rsi

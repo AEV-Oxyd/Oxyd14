@@ -42,6 +42,9 @@ public sealed partial class EyeOfTheProtectorSystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
+    private const float EyeUiRefresh = 1f;
+    private float _eyeUiAccum;
+
     [SubscribeLocalEvent]
     private void OnActivityChanged(ref CruciformActivityChangedEvent args)
     {
@@ -59,10 +62,16 @@ public sealed partial class EyeOfTheProtectorSystem : EntitySystem
         return true;
     }
 
-    /// <summary>P3.7: push a read-only status snapshot when the Eye's UI is opened.</summary>
+    /// <summary>P3.7: push a read-only status snapshot when the Eye's UI is opened.
+    /// Eris gates the Eye's UI to the faithful — non-cruciform users get it slammed shut.</summary>
     [SubscribeLocalEvent]
     private void OnUiOpened(Entity<EyeOfTheProtectorComponent> ent, ref AfterActivatableUIOpenEvent args)
     {
+        if (!TryComp<CruciformBearerComponent>(args.User, out var bearer) || bearer.Cruciform == null)
+        {
+            _ui.CloseUi(ent.Owner, EyeOfTheProtectorUiKey.Key, args.User);
+            return;
+        }
         PushEyeState(ent);
     }
 
@@ -174,9 +183,6 @@ public sealed partial class EyeOfTheProtectorSystem : EntitySystem
     {
         TryPurchaseFromEye(uid, args.Actor, args.ArmamentId);
     }
-
-    private const float EyeUiRefresh = 1f;
-    private float _eyeUiAccum;
 
     public override void Update(float frameTime)
     {

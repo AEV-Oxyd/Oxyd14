@@ -150,3 +150,10 @@ oxyd-armament-purger = Purger plasma cannon
 oxyd-eotp-threat = You feel an evil presence lurking in { $location }.
 oxyd-eotp-calm = You feel a wave of calm pass over you. The Angels are watching with their benevolent Eye.
 oxyd-litany-ceremony-started = The rite begins. Followers nearby may join by speaking its opening phrase.
+
+oxyd-neotheology-shelter-scanning = The Last Shelter scans deep space for a cruciform. It's will take a while...
+oxyd-neotheology-shelter-recharge = The Last Shelter needs time to recharge!
+oxyd-neotheology-shelter-offer = The Last Shelter offers to clone you as an NT disciple! Accept its offer from your action bar within 60 seconds.
+oxyd-neotheology-shelter-cloned = The Last Shelter has found the lost cruciform. Now this fate of the disciple rests in your hands.
+oxyd-neotheology-shelter-recovered = The Last Shelter has found the lost cruciform. Now this fate of the disciple rests in your hands.
+oxyd-neotheology-shelter-empty = The Last Shelter can't find any working cruciforms. You can try to use it again later.

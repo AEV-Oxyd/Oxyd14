@@ -13,13 +13,16 @@ namespace Content.Shared._Oxyd.AstersGuild;
 [RegisterComponent]
 public sealed partial class OxydTradeConsoleComponent : Component
 {
-    /// <summary>Department whose account the console uses until someone logs in another.</summary>
-    [DataField]
-    public string DefaultDepartment = "Guild";
-
-    /// <summary>Account the console buys with and is paid into. Null = <see cref="DefaultDepartment"/>.</summary>
+    /// <summary>Account the console buys with and is paid into. Only meaningful while
+    /// <see cref="SessionActor"/> is set — spending requires that actor's session.</summary>
     [ViewVariables]
     public int? Account;
+
+    /// <summary>The actor who PIN-logged this console. Only they may mutate console
+    /// state or spend from <see cref="Account"/>; cleared when their window closes.
+    /// Server-only (this component is not networked).</summary>
+    [ViewVariables]
+    public EntityUid SessionActor = EntityUid.Invalid;
 
     /// <summary>Eris preset/trade_orders: crew-side console — Order Requests tab gains a
     /// submit-request form instead of showing only the merchant queue.</summary>

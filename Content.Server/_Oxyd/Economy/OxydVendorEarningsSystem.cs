@@ -1,10 +1,13 @@
-using Content.Server.VendingMachines;
+using Content.Server.Stack;
 using Content.Shared._Oxyd.Economy;
+using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.Emag.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.PDA;
 using Content.Shared.Popups;
+using Content.Shared.Power.EntitySystems;
 using Content.Shared.Stacks;
 using Content.Shared.VendingMachines;
 using Content.Shared.VendingMachines.Components;
@@ -18,18 +21,20 @@ namespace Content.Server._Oxyd.Economy;
 public sealed partial class OxydVendorEarningsSystem : EntitySystem
 {
     private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
+    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private SharedStackSystem _stacks = default!;
+    [Dependency] private StackSystem _stacks = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
-    [Dependency] private VendingMachineSystem _vending = default!;
+    [Dependency] private AccessReaderSystem _accessReader = default!;
+    [Dependency] private SharedPowerReceiverSystem _receiver = default!;
 
     [SubscribeLocalEvent]
     private void OnEjectAttempt(Entity<OxydVendorEarningsComponent> ent, ref VendingMachineEjectAttemptEvent args)
     {
-        var price = ent.Comp.DefaultPrice;
+        var price = ent.Comp.GetPrice(args.ItemId);
         var dest = ResolveDest(ent.Comp);
         if (dest == 0)
         {
@@ -38,6 +43,17 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
 
             args.Cancelled = true;
             args.Reason = "Vendor has no earnings account.";
+            _popup.PopupEntity(args.Reason, ent, args.User);
+            return;
+        }
+
+        // The buyer is charged before the earnings account is credited — make sure the
+        // destination can actually receive the money first, or the sale vaporizes it.
+        if (ent.Comp.RequirePayment &&
+            (!_economy.TryGetAccount(dest, out var destAcc) || destAcc.Suspended))
+        {
+            args.Cancelled = true;
+            args.Reason = "Vendor account unavailable.";
             _popup.PopupEntity(args.Reason, ent, args.User);
             return;
         }
@@ -58,33 +74,53 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
             return;
         }
 
-        _economy.TryAdjust(dest, price, $"Vendor sale {args.ItemId}", "Vending");
+        if (!_economy.TryAdjust(dest, price, $"Vendor sale {args.ItemId}", "Vending"))
+        {
+            RefundBuyer(args.User, price);
+            args.Cancelled = true;
+            args.Reason = "Vendor account unavailable.";
+            _popup.PopupEntity(args.Reason, ent, args.User);
+            return;
+        }
+
         _popup.PopupEntity($"Charged {price}cr.", ent, args.User);
     }
 
-    /// <summary>Mirror of AuthorizedVend's gates: in-stock entry, not already
-    /// ejecting, unbroken, and the user is allowed through the access reader.</summary>
+    /// <summary>Mirror of the real vend path (AuthorizedVend → TryEjectVendorItem →
+    /// GetEntry): in-stock entry for the requested inventory type — including its
+    /// fallback to the regular inventory — an eject component present and idle, an
+    /// unbroken machine, and the user allowed through the access reader.</summary>
     private bool VendWillSucceed(Entity<OxydVendorEarningsComponent> ent, in VendingMachineEjectAttemptEvent args)
     {
-        if (!TryComp<VendingMachineComponent>(ent, out var vend) || vend.Broken)
+        if (!TryComp<VendingMachineComponent>(ent, out var vend) || vend.Broken || !_receiver.IsPowered(ent.Owner))
             return false;
 
-        if (TryComp<VendingMachineEjectComponent>(ent, out var eject) && eject.Ejecting)
+        // AuthorizedVend returns silently without an eject component — that is a
+        // no-vend, so it must be a no-charge here too.
+        if (!TryComp<VendingMachineEjectComponent>(ent, out var eject) || eject.Ejecting)
             return false;
 
-        Dictionary<string, VendingMachineInventoryEntry>? inv = args.Type switch
+        // GetEntry falls back to the regular inventory when the machine lacks the
+        // requested inventory type; mirror that or crafted messages vend for free.
+        var entry = args.Type switch
         {
-            InventoryType.Emagged => HasComp<EmaggedComponent>(ent) ? vend.EmaggedInventory : null,
-            InventoryType.Contraband => vend.Contraband ? vend.ContrabandInventory : null,
-            _ => vend.Inventory,
+            InventoryType.Emagged when HasComp<EmaggedComponent>(ent) => vend.EmaggedInventory.GetValueOrDefault(args.ItemId),
+            InventoryType.Contraband when vend.Contraband => vend.ContrabandInventory.GetValueOrDefault(args.ItemId),
+            _ => vend.Inventory.GetValueOrDefault(args.ItemId),
         };
 
-        if (inv == null || !inv.TryGetValue(args.ItemId, out var entry) || entry.Amount <= 0)
+        if (entry == null || entry.Amount <= 0)
             return false;
 
-        // Same gate the vending system uses — emagged machines authorize anyone,
-        // so those vends still get charged rather than coming out free.
-        return _vending.IsAuthorized(ent.Owner, args.User, vend);
+        // Same gate IsAuthorized applies, minus its popup/Deny side effects — the
+        // real check runs once inside AuthorizedVend after this attempt.
+        if (ent.Owner == args.User)
+            return true;
+
+        if (!TryComp<AccessReaderComponent>(ent, out var accessReader))
+            return true;
+
+        return _accessReader.IsAllowed(args.User, ent.Owner, accessReader) || HasComp<EmaggedComponent>(ent);
     }
 
     private int ResolveDest(OxydVendorEarningsComponent comp)
@@ -99,20 +135,24 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
     {
         error = null;
 
-        if (_hands.GetActiveItem(user) is { } held &&
-            TryComp<StackComponent>(held, out var stack) &&
-            stack.StackTypeId == CreditStack.Id)
+        var held = _hands.GetActiveItem(user);
+        var holdingCredits = false;
+        var heldCount = 0;
+        if (held != null &&
+            TryComp<StackComponent>(held.Value, out var stack) &&
+            (stack.StackTypeId == CreditStack.Id || stack.StackTypeId == OxydCreditStack.Id))
         {
-            if (stack.Count < price)
-            {
-                error = $"Need {price}cr in hand.";
-                return false;
-            }
+            holdingCredits = true;
+            heldCount = stack.Count;
+        }
 
-            if (stack.Count == price)
-                QueueDel(held);
+        // A partial credit stack doesn't block paying from the account instead.
+        if (holdingCredits && heldCount >= price)
+        {
+            if (heldCount == price)
+                QueueDel(held!.Value);
             else
-                _stacks.SetCount(held, stack.Count - price);
+                _stacks.SetCount(held!.Value, heldCount - price);
             return true;
         }
 
@@ -125,8 +165,21 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
             return false;
         }
 
-        error = "Hold credits or wear a linked ID.";
+        error = holdingCredits ? $"Need {price}cr in hand." : "Hold credits or wear a linked ID.";
         return false;
+    }
+
+    /// <summary>Best-effort reversal of <see cref="TryChargeBuyer"/> for the rare case the
+    /// earnings account rejects the credit after the buyer was already charged.</summary>
+    private void RefundBuyer(EntityUid user, int price)
+    {
+        if (TryGetPersonalAccount(user, out var acct))
+        {
+            _economy.TryAdjust(acct, price, "Vendor refund", "Vending");
+            return;
+        }
+
+        _stacks.SpawnAtPosition(price, OxydCreditStack, Transform(user).Coordinates);
     }
 
     private bool TryGetPersonalAccount(EntityUid user, out int account)

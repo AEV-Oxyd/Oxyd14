@@ -266,8 +266,9 @@
           HasSoul: {visible: true, state: morgue_body}
 
 # ---------------------------------------------------------------------------
-# Body scanner pod (Eris adv_med scanner): non-interactive shell for flavor;
-# the scanner UI itself rides the handheld item + proxy below.
+# Body scanner pod (Eris adv_med bodyscanner): powered pod that swallows one
+# living patient for scanning — self-enter verb, drag-in do-after, occupant
+# exit verb. The handheld scanner item targets the pod to scan the occupant.
 # ---------------------------------------------------------------------------
 - type: entity
   parent: [ BaseMachinePowered ]
@@ -277,10 +278,27 @@
   components:
   - type: Sprite
     sprite: Oxyd/erisported/eris_sleeper.rsi
-    state: scanner_empty
+    layers:
+    - state: scanner_empty
+      map: ["enum.OxydMachineVisualLayers.Base"]
+    - state: scanner_occupied
+      map: ["enum.OxydMachineVisualLayers.Occupied"]
+      visible: false
+  - type: OxydScannerPod
+  - type: ContainerContainer
+    containers:
+      oxyd_scanner_occupant: !type:Container
+        occludes: false
+        showEnts: false
   - type: ApcPowerReceiver
     powerLoad: 250
   - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.OxydMachineVisuals.Occupied:
+        enum.OxydMachineVisualLayers.Occupied:
+          True: { visible: true }
+          False: { visible: false }
   - type: InteractionOutline
   - type: Clickable
 
@@ -349,6 +367,15 @@
 # ChemMaster 3000 (Eris chem_master): engine ChemMaster skinned with the Eris
 # mixer0/mixer1 sprites; nopower base + powered overlay + loaded overlay.
 # ---------------------------------------------------------------------------
+- type: soundCollection
+  id: OxydMachineInsert
+  files:
+  - /Audio/Effects/metal_slam1.ogg
+  - /Audio/Effects/metal_slam2.ogg
+  - /Audio/Effects/metal_slam3.ogg
+  - /Audio/Effects/metal_slam4.ogg
+  - /Audio/Effects/metal_slam5.ogg
+
 - type: entity
   parent: ChemMaster
   id: OxydChemMaster
@@ -365,6 +392,26 @@
   - type: Icon
     sprite: Oxyd/erisported/eris_chemmachines.rsi
     state: mixer0
+  - type: ItemSlots
+    slots:
+      beakerSlot:
+        whitelist:
+          components:
+          - FitsInDispenser
+        blacklist:
+          tags:
+          - Bottle
+        insertSound:
+          collection: OxydMachineInsert
+        ejectSound:
+          collection: OxydMachineInsert
+        predictedInsert: false
+      outputSlot:
+        whitelistFailPopup: chem-master-component-cannot-put-entity-message
+        whitelist:
+          tags:
+          - Bottle
+          - PillCanister
 
 # Organ bioprinter: stock lathe. Meat inserts as Meaterial; recipes print organs.
 - type: entity

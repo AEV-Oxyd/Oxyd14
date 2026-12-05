@@ -18,18 +18,12 @@ namespace Content.Server._Oxyd.Economy;
 public sealed partial class OxydPosDevicesSystem : EntitySystem
 {
     private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
+    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private StackSystem _stacks = default!;
     [Dependency] private InventorySystem _inventory = default!;
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-
-    }
 
     private int ResolveLinkedAccount(int linked, string departmentId)
     {
@@ -54,7 +48,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRegisterUsing(Entity<OxydCashRegisterComponent> ent, ref InteractUsingEvent args)
     {
-        if (!TryComp(args.Used, out StackComponent? stack) || stack.StackTypeId != CreditStack.Id)
+        if (!TryComp(args.Used, out StackComponent? stack) || (stack.StackTypeId != CreditStack.Id && stack.StackTypeId != OxydCreditStack.Id))
             return;
 
         if (!ent.Comp.DrawerOpen)
@@ -190,7 +184,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
         }
 
         // Pay with cash stack
-        if (TryComp(args.Used, out StackComponent? stack) && stack.StackTypeId == CreditStack.Id)
+        if (TryComp(args.Used, out StackComponent? stack) && (stack.StackTypeId == CreditStack.Id || stack.StackTypeId == OxydCreditStack.Id))
         {
             if (stack.Count < ent.Comp.Charge)
             {
@@ -256,7 +250,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnTipUsing(Entity<OxydTipJarComponent> ent, ref InteractUsingEvent args)
     {
-        if (!TryComp(args.Used, out StackComponent? stack) || stack.StackTypeId != CreditStack.Id)
+        if (!TryComp(args.Used, out StackComponent? stack) || (stack.StackTypeId != CreditStack.Id && stack.StackTypeId != OxydCreditStack.Id))
             return;
 
         ent.Comp.Stored += stack.Count;
@@ -278,7 +272,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
         var amount = ent.Comp.Stored;
         ent.Comp.Stored = 0;
         Dirty(ent);
-        _stacks.SpawnAtPosition(amount, CreditStack, Transform(ent).Coordinates);
+        _stacks.SpawnAtPosition(amount, OxydCreditStack, Transform(ent).Coordinates);
         _popup.PopupEntity($"You empty {amount}cr from the tip jar.", ent, args.User);
         args.Handled = true;
     }

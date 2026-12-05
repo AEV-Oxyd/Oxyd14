@@ -1,10 +1,10 @@
 using System.Linq;
 using System.Numerics;
-using System.Text;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Economy;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Maths;
 using static Robust.Client.UserInterface.Controls.BoxContainer;
 
 namespace Content.Client._Oxyd.Economy;
@@ -30,24 +30,41 @@ public sealed class OxydArtistBenchBoundUserInterface : BoundUserInterface
         if (state is OxydArtistBenchUiState s)
             _window?.UpdateState(s);
     }
+
+    protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+    {
+        base.ReceiveMessage(message);
+        if (message is OxydArtistBenchStateMessage stateMessage)
+            _window?.UpdateState(stateMessage.State);
+    }
 }
 
+/// <summary>
+/// Eris artist_bench.tmpl layout: materials panel, "Model Oddity" block with
+/// tier-colored stats (Overwhelming/Strong/Medium/Weak), and a Create Art button.
+/// Artists get an insight spend field (Eris input() prompt); everyone else
+/// spends all insight automatically.
+/// </summary>
 public sealed class OxydArtistBenchWindow : FancyWindow
 {
     public event Action<float>? OnCreate;
 
-    private readonly Label _status = new();
+    private static readonly Color StatOverwhelming = new(1f, 0.84f, 0f);   // gold
+    private static readonly Color StatStrong = new(0.9f, 0.2f, 0.2f);      // red
+    private static readonly Color StatMedium = new(0.2f, 0.8f, 0.2f);      // green
+    private static readonly Color StatWeak = new(0.3f, 0.5f, 1f);          // blue
+
+    private readonly VBox _materialsBox = new() { SeparationOverride = 2 };
+    private readonly VBox _oddityBox = new() { SeparationOverride = 2 };
     private readonly Label _error = new() { Visible = false };
-    private readonly Label _materials = new();
-    private readonly Label _oddity = new();
-    private readonly Label _perk = new();
+    private readonly Label _status = new();
     private readonly LineEdit _insight = new() { PlaceHolder = "Insight to invest", MinWidth = 120 };
-    private readonly Button _create = new() { Text = "Create artwork" };
+    private readonly Button _create = new() { Text = "Create Art" };
 
     public OxydArtistBenchWindow()
     {
         Title = "Artist's bench";
-        SetSize = new Vector2(420, 320);
+        SetSize = new Vector2(420, 340);
 
         var root = new BoxContainer
         {
@@ -58,10 +75,23 @@ public sealed class OxydArtistBenchWindow : FancyWindow
             HorizontalExpand = true,
         };
         root.AddChild(_status);
-        root.AddChild(_perk);
-        root.AddChild(_materials);
-        root.AddChild(_oddity);
         root.AddChild(_error);
+
+        root.AddChild(new Label { Text = "Materials:" });
+        root.AddChild(new ScrollContainer
+        {
+            VerticalExpand = true,
+            MaxHeight = 120,
+            Children = { _materialsBox },
+        });
+
+        root.AddChild(new Label { Text = "Model Oddity:" });
+        root.AddChild(new ScrollContainer
+        {
+            VerticalExpand = true,
+            MaxHeight = 140,
+            Children = { _oddityBox },
+        });
 
         var row = new BoxContainer { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 4 };
         row.AddChild(_insight);
@@ -75,38 +105,67 @@ public sealed class OxydArtistBenchWindow : FancyWindow
         ContentsContainer.AddChild(root);
     }
 
+    private static Color StatColor(int level) => level switch
+    {
+        >= 10 => StatOverwhelming,
+        >= 6 => StatStrong,
+        >= 3 => StatMedium,
+        >= 1 => StatWeak,
+        _ => Color.Gray,
+    };
+
+    private static string StatTier(int level) => level switch
+    {
+        >= 10 => "Overwhelming",
+        >= 6 => "Strong",
+        >= 3 => "Medium",
+        >= 1 => "Weak",
+        _ => "None",
+    };
+
     public void UpdateState(OxydArtistBenchUiState state)
     {
         _error.Visible = state.Error != null;
         _error.Text = state.Error ?? string.Empty;
-        _status.Text = state.Status
-                       ?? $"Insight {state.Insight:0} (min {state.MinInsight:0}, max {state.MaxInsight:0})";
+        _status.Text = state.Status ?? string.Empty;
+        _status.Visible = !string.IsNullOrEmpty(state.Status);
 
-        _perk.Text = state.IsArtist
-            ? "Artist perk: choose how much insight to invest."
-            : "No artist perk: creating spends all insight and taxes skills.";
-
-        var matSb = new StringBuilder($"Materials (need {state.MinMaterial} each): ");
+        _materialsBox.RemoveAllChildren();
+        foreach (var kv in state.Materials.OrderBy(kv => kv.Key))
+        {
+            _materialsBox.AddChild(new Label
+            {
+                Text = $"{kv.Key}: {kv.Value} (min {state.MinMaterial})",
+            });
+        }
         if (state.Materials.Count == 0)
-            matSb.Append("none");
-        else
-            matSb.Append(string.Join(", ", state.Materials.Select(kv => $"{kv.Key}={kv.Value}")));
-        _materials.Text = matSb.ToString();
+            _materialsBox.AddChild(new Label { Text = "none inserted", FontColorOverride = Color.Gray });
 
+        _oddityBox.RemoveAllChildren();
         if (state.OddityName == null)
-            _oddity.Text = "Oddity: empty (artists insert one for inspiration weights)";
+        {
+            _oddityBox.AddChild(new Label { Text = "none", FontColorOverride = Color.Gray });
+        }
         else
         {
-            var stats = state.OddityStats.Count == 0
-                ? "no stats"
-                : string.Join(", ", state.OddityStats.Select(kv => $"{kv.Key}:{kv.Value}"));
-            _oddity.Text = $"Oddity: {state.OddityName} ({stats})";
+            _oddityBox.AddChild(new Label { Text = state.OddityName });
+            _oddityBox.AddChild(new Label { Text = "Stats:" });
+            foreach (var kv in state.OddityStats.OrderByDescending(kv => kv.Value))
+            {
+                _oddityBox.AddChild(new Label
+                {
+                    Text = $"{StatTier(kv.Value)} aspect of {kv.Key} ({kv.Value})",
+                    FontColorOverride = StatColor(kv.Value),
+                });
+            }
         }
 
-        _insight.Visible = state.IsArtist;
-        _create.Text = state.IsArtist ? "Create artwork" : "Create (spend all insight)";
+        // Eris input(): artists with insight > min pick a spend; others use it all.
+        _insight.Visible = state.IsArtist && state.Insight > state.MinInsight;
+        if (_insight.Visible && string.IsNullOrWhiteSpace(_insight.Text))
+            _insight.Text = ((int)MathF.Max(state.MinInsight,
+                MathF.Min(state.Insight, state.MaxInsight))).ToString();
         _create.Disabled = !state.CanCreate;
-        if (state.IsArtist && string.IsNullOrWhiteSpace(_insight.Text))
-            _insight.Text = ((int)MathF.Max(state.MinInsight, MathF.Min(state.Insight, state.MaxInsight))).ToString();
+        _create.Text = state.IsArtist ? "Create Art" : "Create Art (all insight)";
     }
 }

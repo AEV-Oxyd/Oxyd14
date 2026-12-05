@@ -139,7 +139,7 @@
   parent: BaseItem
   id: OxydNtLastShelter
   name: Last Shelter
-  description: A scanner that recovers a loose lost cruciform once every fifteen minutes. It never removes an implanted or contained cruciform.
+  description: Powerful scanner that can teleport a cruciforms of pilgrims lost in this sector of space.
   components:
   - type: LastShelter
   - type: NeoTheologyFactionItem
@@ -148,3 +148,26 @@
     state: last_shelter
   - type: StaticPrice
     price: 20000
+
+# Eris last_shelter.dm request_player(): ghosts offered the NT-disciple clone get this
+# temporary action; the first to press it inside the timeout wins the cruciform.
+- type: entity
+  parent: BaseAction
+  id: OxydNtLastShelterOfferAction
+  name: Last Shelter Offer
+  description: The Last Shelter offers to clone you as an NT disciple.
+  components:
+  - type: Action
+    checkCanInteract: false
+  - type: Sprite
+    sprite: Oxyd/NeoTheology/faction_items.rsi
+    layers:
+    - state: last_shelter
+  - type: InstantAction
+    event: !type:LastShelterOfferActionEvent
+
+# Eris get_cruciform() mind branch body: a plain human with randomized appearance;
+# the artifact system rolls every skill into the ADEPT..PROF band afterwards.
+- type: randomHumanoidSettings
+  id: OxydNtLastShelterDisciple
+  parent: EventHumanoid

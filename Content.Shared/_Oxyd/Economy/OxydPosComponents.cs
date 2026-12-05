@@ -100,13 +100,22 @@ public sealed partial class OxydVendorEarningsComponent : Component
     [DataField, AutoNetworkedField]
     public int LinkedAccountNumber;
 
-    /// <summary>Credits charged per vend when item has no StaticPrice.</summary>
+    /// <summary>Credits charged per vend when item has no price override.</summary>
     [DataField, AutoNetworkedField]
     public int DefaultPrice = 50;
+
+    /// <summary>Eris vending product.price: per-item overrides keyed by entity prototype id.
+    /// Missing or non-positive entries fall back to <see cref="DefaultPrice"/>.</summary>
+    [DataField, AutoNetworkedField]
+    public Dictionary<string, int> ItemPrices = new();
 
     /// <summary>If true, unpaid ejects are blocked.</summary>
     [DataField, AutoNetworkedField]
     public bool RequirePayment = true;
+
+    /// <summary>Eris product.price resolution.</summary>
+    public int GetPrice(string itemId)
+        => ItemPrices.TryGetValue(itemId, out var price) && price > 0 ? price : DefaultPrice;
 }
 
 [Serializable, NetSerializable]

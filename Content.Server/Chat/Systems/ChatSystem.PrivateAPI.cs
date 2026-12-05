@@ -71,7 +71,7 @@ public sealed partial class ChatSystem
                 if (!finalMessages.ContainsKey(usingKey))
                 {
                     finalMessages[usingKey] = new string[2];
-                    finalMessages[usingKey][0] = msg.GetMessage(lang.understanding, out _);
+                    finalMessages[usingKey][0] = TransformSpeech(msg.speaker, FormattedMessage.RemoveMarkupOrThrow(msg.GetMessage(lang.understanding, out _)));
                     finalMessages[usingKey][1] = Loc.GetString(speech.Bold ? "chat-manager-entity-say-bold-wrap-message" : "chat-manager-entity-say-wrap-message",
                         ("entityName", name),
                         ("verb", Loc.GetString(_random.Pick(speech.SpeechVerbStrings))),

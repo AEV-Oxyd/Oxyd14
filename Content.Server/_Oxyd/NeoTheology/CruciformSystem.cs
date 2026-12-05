@@ -41,6 +41,23 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
     [Dependency] private NeoTheologyWorldSystem _world = default!;
     [Dependency] private NeoTheologyFoundationSystem _foundation = default!;
 
+    /// <summary>Modules implied by a profile id. One table, no switch statements elsewhere.</summary>
+    private static readonly ProtoId<CoreModulePrototype>[] SpecializationModules =
+    [
+        NeoTheologyPrototypes.AcolyteModule,
+        NeoTheologyPrototypes.AgrolyteModule,
+        NeoTheologyPrototypes.CustodianModule,
+    ];
+
+    /// <summary>Selected rules prototype, re-resolved when prototypes reload.</summary>
+    private NeoTheologyRulesPrototype? _rules;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        _rules = ResolveRules();
+    }
+
     /// <summary>
     /// Epiphany bridge: the shared litany effect cannot call this server system, so it
     /// raises <see cref="LitanyActivateCruciformEvent"/> on the target body. <c>Handled</c>
@@ -508,6 +525,14 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
     }
 
     /// <summary>
+    /// Eris last_shelter.dm: a cruciform cloned for a ghost is born activated
+    /// (cruciform.activated = TRUE) while still loose, waiting for a believer
+    /// to implant it. Reincarnation then restores the saved soul on activation.
+    /// </summary>
+    public void ActivateLooseCruciform(EntityUid cruciform, CruciformComponent comp) =>
+        SetActive(cruciform, comp, true);
+
+    /// <summary>
     /// Spawns, implants and activates a cruciform on <paramref name="body"/> with the given
     /// profile. No-op when the body is already a bearer, so job respawns and admin healing
     /// cannot double-implant.
@@ -687,14 +712,6 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
                clearance >= required;
     }
 
-    /// <summary>Modules implied by a profile id. One table, no switch statements elsewhere.</summary>
-    private static readonly ProtoId<CoreModulePrototype>[] SpecializationModules =
-    [
-        NeoTheologyPrototypes.AcolyteModule,
-        NeoTheologyPrototypes.AgrolyteModule,
-        NeoTheologyPrototypes.CustodianModule,
-    ];
-
     private double AdvanceHoliness(Entity<CruciformComponent> ent, EntityUid body)
     {
         var now = _timing.CurTime;
@@ -858,9 +875,6 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
         return false;
     }
 
-    /// <summary>Selected rules prototype, re-resolved when prototypes reload.</summary>
-    private NeoTheologyRulesPrototype? _rules;
-
     public NeoTheologyRulesPrototype? GetRules()
     {
         return _rules;
@@ -886,12 +900,6 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
         }
 
         return selected;
-    }
-
-    public override void Initialize()
-    {
-        base.Initialize();
-        _rules = ResolveRules();
     }
 
     public double GetDebitTolerance()

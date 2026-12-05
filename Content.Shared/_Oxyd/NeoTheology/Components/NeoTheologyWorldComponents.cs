@@ -67,6 +67,17 @@ public sealed partial class LastShelterComponent : Component
 {
     [DataField] public TimeSpan Cooldown = TimeSpan.FromMinutes(15);
     public TimeSpan NextRecovery;
+
+    /// <summary>Eris request_timeout: how long ghosts have to accept the clone offer.</summary>
+    [DataField] public TimeSpan OfferDuration = TimeSpan.FromSeconds(60);
+    /// <summary>Set while a clone offer is outstanding; null when no offer is pending.</summary>
+    public TimeSpan? OfferExpires;
+    /// <summary>The player who activated the shelter and will receive the cruciform.</summary>
+    public EntityUid? OfferUser;
+    /// <summary>First accept wins; further action presses are ignored.</summary>
+    public bool OfferAccepted;
+    /// <summary>Ghost entity -> granted offer action entity, for cleanup on expiry/accept.</summary>
+    public Dictionary<EntityUid, EntityUid> OfferActions = new();
 }
 
 [RegisterComponent]

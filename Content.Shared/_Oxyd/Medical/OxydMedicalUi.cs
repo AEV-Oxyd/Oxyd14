@@ -449,8 +449,6 @@ public sealed class OxydChemProcessorReagent
     public string Id = string.Empty;
     public string Name = string.Empty;
     public float Volume;
-    /// <summary>Centrifuge: which beaker it should be isolated into (0-2), -1 = leave.</summary>
-    public int TargetBeaker = -1;
 }
 
 [Serializable, NetSerializable]
@@ -460,13 +458,6 @@ public sealed class OxydChemProcessorBeaker
     public float Volume;
     public float MaxVolume;
     public List<OxydChemProcessorReagent> Contents = new();
-}
-
-[Serializable, NetSerializable]
-public sealed class OxydChemProcessorSetTargetMessage : BoundUserInterfaceMessage
-{
-    public string Reagent = string.Empty;
-    public int TargetBeaker;
 }
 
 [Serializable, NetSerializable]
@@ -507,6 +498,12 @@ public sealed partial class OxydAutopsyDoAfterEvent : SimpleDoAfterEvent
 /// action like injectors use).</summary>
 [Serializable, NetSerializable]
 public sealed partial class OxydIvAttachDoAfterEvent : SimpleDoAfterEvent
+{
+}
+
+/// <summary>Drag-a-patient-into-the-scanner-pod do-after (Eris MouseDrop_T).</summary>
+[Serializable, NetSerializable]
+public sealed partial class OxydScannerPodDoAfterEvent : SimpleDoAfterEvent
 {
 }
 

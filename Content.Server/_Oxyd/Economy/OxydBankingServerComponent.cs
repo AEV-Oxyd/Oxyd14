@@ -1,5 +1,7 @@
 using Content.Shared._Oxyd.Economy;
 using Content.Shared.Cargo.Prototypes;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Economy;
@@ -32,6 +34,11 @@ public sealed partial class OxydBankingServerComponent : Component
     /// <summary>Account number to the mob that holds it, for the character-window balance.</summary>
     [ViewVariables]
     public Dictionary<int, EntityUid> Holders = new();
+
+    /// <summary>Personal account number to the player's stable user id, so a respawned
+    /// body can reclaim the account orphaned on the old body. Server-only.</summary>
+    [ViewVariables]
+    public Dictionary<int, NetUserId> AccountOwners = new();
 
     [ViewVariables]
     public int NextAccountNumber;

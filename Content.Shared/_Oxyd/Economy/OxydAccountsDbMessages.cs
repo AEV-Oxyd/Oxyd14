@@ -37,6 +37,15 @@ public sealed class OxydAccountsDbUiState : BoundUserInterfaceState
     public string? Status;
 }
 
+/// <summary>Server -> a specific actor's Accounts DB window. The account list carries
+/// balances, so state is delivered per-actor instead of through the shared UI state —
+/// otherwise every viewer (including unauthorized ones) would receive them.</summary>
+[Serializable, NetSerializable]
+public sealed class OxydAccountsDbStateMessage : BoundUserInterfaceMessage
+{
+    public OxydAccountsDbUiState State = default!;
+}
+
 [Serializable, NetSerializable]
 public sealed class OxydAccountsDbSelectMessage : BoundUserInterfaceMessage
 {

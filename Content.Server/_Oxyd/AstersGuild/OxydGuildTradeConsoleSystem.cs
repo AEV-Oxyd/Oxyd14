@@ -105,13 +105,31 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
         return offers;
     }
 
+    /// <summary>The account the console is logged into, for display. Spending goes
+    /// through <see cref="SessionAccount"/> which additionally binds it to the actor.</summary>
     private OxydMoneyAccountData? ConsoleAccount(OxydTradeConsoleComponent comp)
     {
         if (comp.Account is { } number)
             return _economy.TryGetAccount(number, out var acc) ? acc : null;
 
-        return _economy.FindDepartmentAccount(comp.DefaultDepartment);
+        return null;
     }
+
+    /// <summary>The logged-in account, but only for the actor who PIN-logged the
+    /// console — the component is shared, so without this anyone could spend the
+    /// session account (or the old department fallback) without authentication.</summary>
+    private OxydMoneyAccountData? SessionAccount(OxydTradeConsoleComponent comp, EntityUid actor)
+    {
+        if (comp.SessionActor != actor || comp.Account is not { } number)
+            return null;
+
+        return _economy.TryGetAccount(number, out var acc) && !acc.Suspended ? acc : null;
+    }
+
+    /// <summary>Console mutations (cart, station, saved carts, request queue) require
+    /// the logged-in actor's session; browsing state stays open to everyone.</summary>
+    private static bool HasSession(OxydTradeConsoleComponent comp, EntityUid actor)
+        => comp.SessionActor == actor;
 
     private bool BeaconCheck(out string receiving, out string sending)
     {
@@ -132,10 +150,6 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
         var account = ConsoleAccount(comp);
         var s = new OxydTradeState
         {
-            Balance = account?.Balance ?? 0,
-            HasAccount = account != null,
-            AccountNumber = account?.AccountNumber,
-            AccountName = account?.OwnerName ?? string.Empty,
             ReceivingBeacon = recv,
             SendingBeacon = send,
             SelectedStation = comp.SelectedStation,
@@ -216,11 +230,43 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 
         s.Log.AddRange(comp.Log);
         _ui.SetUiState(uid, OxydTradeUiKey.Key, s);
+
+        // Account identity and balance are per-session data — the shared state would
+        // leak them to every bystander with the window open, so they go out as a
+        // per-actor message that only the logged-in actor receives real values for.
+        foreach (var actor in _ui.GetActors(uid, OxydTradeUiKey.Key))
+        {
+            var isSession = comp.SessionActor == actor;
+            _ui.ServerSendUiMessage(uid, OxydTradeUiKey.Key,
+                new OxydTradeSessionMessage
+                {
+                    Balance = isSession ? account?.Balance ?? 0 : 0,
+                    IsSessionActor = isSession,
+                    HasAccount = isSession && account != null,
+                    AccountNumber = isSession ? account?.AccountNumber : null,
+                    AccountName = isSession ? account?.OwnerName ?? string.Empty : string.Empty,
+                }, actor);
+        }
+    }
+
+    /// <summary>Closing the window logs the console out — walking away must not leave
+    /// a spendable session for the next person at the machine.</summary>
+    [SubscribeLocalEvent]
+    private void OnClosed(Entity<OxydTradeConsoleComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (ent.Comp.SessionActor == args.Actor)
+        {
+            ent.Comp.SessionActor = EntityUid.Invalid;
+            ent.Comp.Account = null;
+        }
     }
 
     [SubscribeLocalEvent]
     private void OnSetAccount(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeSetAccountMessage msg)
     {
+        if (ent.Comp.RequestConsole)
+            return;
+
         if (!_economy.TryLogin(msg.AccountNumber, msg.Pin, out var acc, "TradeConsole", msg.Actor))
         {
             ent.Comp.Log.Add($"[Account] login to #{msg.AccountNumber} failed");
@@ -228,7 +274,9 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
             return;
         }
 
+        // Single session per console: a new login takes over from whoever was logged in.
         ent.Comp.Account = acc.AccountNumber;
+        ent.Comp.SessionActor = msg.Actor;
         ent.Comp.Log.Add($"[Account] now using #{acc.AccountNumber} {acc.OwnerName}");
         PushState(ent);
     }
@@ -236,6 +284,9 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSelectStation(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeSelectStationMessage msg)
     {
+        if (!HasSession(ent.Comp, msg.Actor))
+            return;
+
         var stations = StationList();
         if (msg.Index < 0 || msg.Index >= stations.Count || !stations[msg.Index].Discovered)
             return;
@@ -249,6 +300,9 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSelectCategory(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeSelectCategoryMessage msg)
     {
+        if (!HasSession(ent.Comp, msg.Actor))
+            return;
+
         ent.Comp.Category = msg.Category;
         PushState(ent);
     }
@@ -256,7 +310,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCartAdjust(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeCartAdjustMessage msg)
     {
-        if (SelectedStation(ent.Comp) is not { } st)
+        if (!HasSession(ent.Comp, msg.Actor) || SelectedStation(ent.Comp) is not { } st)
             return;
 
         var goods = st.Goods.Values.ToList();
@@ -276,6 +330,9 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnResetCart(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeResetCartMessage msg)
     {
+        if (!HasSession(ent.Comp, msg.Actor))
+            return;
+
         ent.Comp.Cart.Clear();
         PushState(ent);
     }
@@ -287,12 +344,21 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     {
         var comp = ent.Comp;
         // Crew request consoles only file requests — they can't spend.
-        if (comp.RequestConsole || comp.Cart.Count == 0 || SelectedStation(comp) is not { } st)
+        if (comp.RequestConsole || comp.Cart.Count == 0 || SelectedStation(comp) is not { } st ||
+            !HasSession(comp, msg.Actor))
             return;
 
-        if (ConsoleAccount(comp) is not { } account)
+        if (SessionAccount(comp, msg.Actor) is not { } account)
         {
-            comp.Log.Add("[Order] no account");
+            comp.Log.Add("[Order] not logged in");
+            PushState(ent);
+            return;
+        }
+
+        // Resolve the receiving beacon before charging — goods must have somewhere to go.
+        if (NearestReceivingBeacon(ent.Owner) is not { } dropBeacon)
+        {
+            comp.Log.Add("[Order] no receiving beacon");
             PushState(ent);
             return;
         }
@@ -312,8 +378,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
             return;
         }
 
-        var dropAt = EntityQueryEnumerator<EconomyBeaconRecv>().MoveNext(out var beacon, out _) ? beacon : ent.Owner;
-        var at = Transform(dropAt).Coordinates;
+        var at = Transform(dropBeacon).Coordinates;
 
         // Eris delivers a shipping crate on the receiving beacon (order.dm).
         var crate = Spawn(TradeCrate, at);
@@ -346,7 +411,9 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
             return;
 
         var offers = OpenOffers();
-        if (msg.OfferId < 0 || msg.OfferId >= offers.Count || ConsoleAccount(comp) is not { } account)
+        if (msg.OfferId < 0 || msg.OfferId >= offers.Count ||
+            !HasSession(comp, msg.Actor) ||
+            SessionAccount(comp, msg.Actor) is not { } account)
             return;
 
         var (station, offer) = offers[msg.OfferId];
@@ -363,6 +430,25 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 
         comp.Log.Add($"[Offer] {station.Name}: {offer.Name} x{offer.AmountOriginal} — +{paid}cr");
         PushState(ent);
+    }
+
+    private EntityUid? NearestReceivingBeacon(EntityUid console)
+    {
+        EntityUid? beacon = null;
+        var bestDist = float.MaxValue;
+        var myPos = _transform.GetWorldPosition(console);
+        var query = EntityQueryEnumerator<EconomyBeaconRecv, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var xform))
+        {
+            var d = (_transform.GetWorldPosition(xform) - myPos).LengthSquared();
+            if (d >= bestDist)
+                continue;
+
+            bestDist = d;
+            beacon = uid;
+        }
+
+        return beacon;
     }
 
     private EntityUid? NearestSendingBeacon(EntityUid console)
@@ -389,7 +475,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     private void OnSaveCart(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeSaveCartMessage msg)
     {
         var comp = ent.Comp;
-        if (comp.Cart.Count == 0 || string.IsNullOrWhiteSpace(msg.Name) || SelectedStation(comp) is not { } st)
+        if (!HasSession(comp, msg.Actor) || comp.Cart.Count == 0 || string.IsNullOrWhiteSpace(msg.Name) || SelectedStation(comp) is not { } st)
             return;
 
         var name = msg.Name.Trim();
@@ -408,7 +494,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     private void OnLoadCart(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeLoadCartMessage msg)
     {
         var comp = ent.Comp;
-        if (msg.Index < 0 || msg.Index >= comp.SavedCarts.Count)
+        if (!HasSession(comp, msg.Actor) || msg.Index < 0 || msg.Index >= comp.SavedCarts.Count)
             return;
 
         var saved = comp.SavedCarts[msg.Index];
@@ -427,7 +513,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDeleteSavedCart(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeDeleteSavedCartMessage msg)
     {
-        if (msg.Index < 0 || msg.Index >= ent.Comp.SavedCarts.Count)
+        if (!HasSession(ent.Comp, msg.Actor) || msg.Index < 0 || msg.Index >= ent.Comp.SavedCarts.Count)
             return;
 
         ent.Comp.SavedCarts.RemoveAt(msg.Index);
@@ -453,7 +539,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCompleteRequest(Entity<OxydTradeConsoleComponent> ent, ref OxydTradeCompleteRequestMessage msg)
     {
-        if (ent.Comp.RequestConsole)
+        if (ent.Comp.RequestConsole || !HasSession(ent.Comp, msg.Actor))
             return;
 
         var id = msg.Id;

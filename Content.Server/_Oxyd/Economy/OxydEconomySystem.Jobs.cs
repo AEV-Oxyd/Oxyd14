@@ -3,6 +3,7 @@ using Content.Shared.Access.Components;
 using Content.Server.Chat.Managers;
 using Content.Shared.Chat;
 using Content.Shared.GameTicking;
+using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Content.Shared.PDA;
 using Content.Shared.Roles;
@@ -42,15 +43,7 @@ public sealed partial class OxydEconomySystem
         personal.Balance = account.Balance;
         personal.OwnerName = account.OwnerName;
 
-        if (eco.DepartmentAccountAccess && employer != null)
-        {
-            var dept = FindDepartmentAccount(employer);
-            if (dept != null)
-            {
-                personal.DepartmentAccountNumber = dept.AccountNumber;
-                personal.DepartmentPin = dept.Pin;
-            }
-        }
+        LinkDepartmentAccess(personal, eco);
 
         Dirty(mob, personal);
         LinkIdCard(mob, account.AccountNumber);
@@ -67,12 +60,111 @@ public sealed partial class OxydEconomySystem
     [SubscribeLocalEvent]
     private void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent args)
     {
+        EnsureAccountOwnership(args.Mob, args.Player.UserId, args.JobId);
+
         if (!TryComp<OxydPersonalAccountComponent>(args.Mob, out var personal) ||
             personal.PendingPinMessage is not { } msg)
             return;
 
         personal.PendingPinMessage = null;
         _chatManager.ChatMessageToOne(ChatChannel.Server, msg, msg, args.Mob, false, args.Player.Channel);
+    }
+
+    /// <summary>Copies the job's department account access onto the personal account component.</summary>
+    private void LinkDepartmentAccess(OxydPersonalAccountComponent personal, OxydJobEconomyPrototype eco)
+    {
+        if (!eco.DepartmentAccountAccess || eco.Employer == null)
+            return;
+
+        var dept = FindDepartmentAccount(eco.Employer);
+        if (dept == null)
+            return;
+
+        personal.DepartmentAccountNumber = dept.AccountNumber;
+        personal.DepartmentPin = dept.Pin;
+    }
+
+    /// <summary>
+    /// Binds the player's money account to their new body. A respawn creates a fresh
+    /// account in <see cref="SetupAccountForJob"/> while the previous one stays orphaned
+    /// on the dead body — restore the old account (balance, PIN, history) and retire the
+    /// fresh spawn grant instead of silently resetting the player. First spawns just
+    /// record ownership so later respawns can find the account again.
+    /// </summary>
+    private void EnsureAccountOwnership(EntityUid mob, NetUserId userId, string? jobId)
+    {
+        var bank = Bank.Comp;
+        var orphan = FindOrphanedAccount(bank, userId, mob);
+
+        if (orphan != null)
+        {
+            var oldAcc = orphan.Value.Account;
+            if (TryComp<OxydPersonalAccountComponent>(mob, out var existing) &&
+                existing.AccountNumber != oldAcc.AccountNumber)
+            {
+                // The fresh account SetupAccountForJob just made is retired — its spawn
+                // grant goes with it so respawning can't mint a new balance each time.
+                bank.Accounts.Remove(existing.AccountNumber);
+                bank.Holders.Remove(existing.AccountNumber);
+                bank.AccountOwners.Remove(existing.AccountNumber);
+            }
+
+            var personal = EnsureComp<OxydPersonalAccountComponent>(mob);
+            personal.AccountNumber = oldAcc.AccountNumber;
+            personal.Balance = oldAcc.Balance;
+            personal.OwnerName = oldAcc.OwnerName;
+            personal.DepartmentAccountNumber = null;
+            personal.DepartmentPin = null;
+
+            // Same job-economy resolution as SetupAccountForJob — jobs without their
+            // own entry fall back to Default, or relinking would drop department access.
+            if (jobId != null &&
+                _protos.TryIndex<JobPrototype>(jobId, out var job))
+            {
+                var eco = _protos.TryIndex<OxydJobEconomyPrototype>(job.ID, out var jobEco)
+                    ? jobEco
+                    : _protos.Index(DefaultJobEconomy);
+                LinkDepartmentAccess(personal, eco);
+            }
+
+            Dirty(mob, personal);
+            bank.Holders[oldAcc.AccountNumber] = mob;
+            LinkIdCard(mob, oldAcc.AccountNumber);
+
+            var msg = $"Account #{oldAcc.AccountNumber} PIN {oldAcc.Pin}";
+            if (personal.DepartmentAccountNumber is { } d)
+                msg += $" | Dept #{d} PIN {personal.DepartmentPin}";
+            personal.PendingPinMessage = msg;
+            return;
+        }
+
+        if (TryComp<OxydPersonalAccountComponent>(mob, out var held) &&
+            bank.Accounts.TryGetValue(held.AccountNumber, out var heldAcc) &&
+            !heldAcc.IsDepartment)
+        {
+            bank.AccountOwners.TryAdd(held.AccountNumber, userId);
+        }
+    }
+
+    /// <summary>The player's personal account that no live player-controlled body holds.</summary>
+    private (int Number, OxydMoneyAccountData Account)? FindOrphanedAccount(
+        OxydBankingServerComponent bank, NetUserId userId, EntityUid mob)
+    {
+        foreach (var (number, acc) in bank.Accounts)
+        {
+            if (acc.IsDepartment ||
+                !bank.AccountOwners.TryGetValue(number, out var owner) ||
+                owner != userId)
+                continue;
+
+            if (bank.Holders.TryGetValue(number, out var holder) &&
+                (holder == mob || (holder.Valid && !Deleted(holder) && HasComp<ActorComponent>(holder))))
+                continue;
+
+            return (number, acc);
+        }
+
+        return null;
     }
 
     private int ComputeSpawnBalance(OxydJobEconomyPrototype eco)

@@ -15,22 +15,8 @@ public sealed partial class TaxQuicklyCartridgeSystem : EntitySystem
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private IPrototypeManager _protos = default!;
 
-    // Session keyed by loader uid
     // Session lives on the loader via OxydTaxQuicklySessionComponent — cleans up
     // with the entity and never leaks between rounds.
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-    }
-
-
-    [SubscribeLocalEvent]
-    private void OnShutdown(Entity<TaxQuicklyCartridgeComponent> ent, ref ComponentShutdown args)
-    {
-        // Sessions are on loader; ignore.
-    }
 
     [SubscribeLocalEvent]
     private void OnReady(EntityUid uid, TaxQuicklyCartridgeComponent component, CartridgeUiReadyEvent args)

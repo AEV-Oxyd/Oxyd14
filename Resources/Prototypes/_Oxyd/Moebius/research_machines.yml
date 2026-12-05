@@ -59,8 +59,8 @@
   description: Destructive Analyzer.
   components:
   - type: Sprite
-    sprite: Structures/Machines/artifact_analyzer.rsi
-    state: icon
+    sprite: Oxyd/erisported/destructive_analyzer.rsi
+    state: d_analyzer
   - type: OxydDestructiveAnalyzer
   - type: OxydRdLinkable
     kind: Analyzer
@@ -75,6 +75,14 @@
   - type: ApcPowerReceiver
     powerLoad: 300
   - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.OxydAnalyzerVisuals.State:
+        enum.OxydMachineVisualLayers.Base:
+          Empty: { state: d_analyzer }
+          Loading: { state: d_analyzer_la }
+          Loaded: { state: d_analyzer_l }
+          Processing: { state: d_analyzer_process }
   - type: InteractionOutline
   - type: Clickable
 

@@ -39,11 +39,6 @@ public sealed partial class OxydArtistBenchSystem : EntitySystem
     [Dependency] private MetaDataSystem _meta = default!;
     [Dependency] private OxydArtworkTextSystem _artwork = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-    }
-
     [SubscribeLocalEvent]
     private void OnOpened(Entity<OxydArtistBenchComponent> ent, ref BoundUIOpenedEvent args)
     {
@@ -53,8 +48,7 @@ public sealed partial class OxydArtistBenchSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMaterialsChanged(Entity<OxydArtistBenchComponent> ent, ref MaterialAmountChangedEvent args)
     {
-        foreach (var actor in _ui.GetActors(ent.Owner, OxydArtistBenchUiKey.Key))
-            PushState(ent, actor);
+        PushState(ent);
     }
 
     [SubscribeLocalEvent]
@@ -306,16 +300,13 @@ public sealed partial class OxydArtistBenchSystem : EntitySystem
 
     private void PushState(
         Entity<OxydArtistBenchComponent> ent,
-        EntityUid user,
+        EntityUid? user = null,
         string? error = null,
         string? status = null)
     {
-        var insight = 0f;
-        if (TryComp<SanityComponent>(user, out var sanity))
-            insight = sanity.Insight;
-
-        var isArtist = HasComp<OxydArtistPerkComponent>(user);
-        string? oddityName = null;
+        // Oddity/material display is bench-global, but insight/isArtist/canCreate are
+        // per-user — send each viewer their own state as a private message.
+        var oddityName = string.Empty;
         var oddityStats = new Dictionary<string, int>();
         var oddityUid = _slots.GetItemOrNull(ent.Owner, ent.Comp.OdditySlotId);
         if (oddityUid is { } odUid)
@@ -338,22 +329,28 @@ public sealed partial class OxydArtistBenchSystem : EntitySystem
                 enoughMats = false;
         }
 
-        var canCreate = insight >= ent.Comp.MinInsight && enoughMats;
-
-        var state = new OxydArtistBenchUiState
+        foreach (var actor in _ui.GetActors(ent.Owner, OxydArtistBenchUiKey.Key))
         {
-            Insight = insight,
-            MinInsight = ent.Comp.MinInsight,
-            MaxInsight = Math.Min(ent.Comp.MaxInsightPerWork, Math.Max(insight, ent.Comp.MinInsight)),
-            IsArtist = isArtist,
-            CanCreate = canCreate,
-            OddityName = oddityName,
-            OddityStats = oddityStats,
-            Materials = materials,
-            MinMaterial = ent.Comp.MinMaterial,
-            Error = error,
-            Status = status,
-        };
-        _ui.SetUiState(ent.Owner, OxydArtistBenchUiKey.Key, state);
+            var insight = 0f;
+            if (TryComp<SanityComponent>(actor, out var sanity))
+                insight = sanity.Insight;
+
+            var state = new OxydArtistBenchUiState
+            {
+                Insight = insight,
+                MinInsight = ent.Comp.MinInsight,
+                MaxInsight = Math.Min(ent.Comp.MaxInsightPerWork, Math.Max(insight, ent.Comp.MinInsight)),
+                IsArtist = HasComp<OxydArtistPerkComponent>(actor),
+                CanCreate = insight >= ent.Comp.MinInsight && enoughMats,
+                OddityName = oddityName.Length > 0 ? oddityName : null,
+                OddityStats = oddityStats,
+                Materials = materials,
+                MinMaterial = ent.Comp.MinMaterial,
+                Error = actor == user ? error : null,
+                Status = actor == user ? status : null,
+            };
+            _ui.ServerSendUiMessage(ent.Owner, OxydArtistBenchUiKey.Key,
+                new OxydArtistBenchStateMessage { State = state }, actor);
+        }
     }
 }

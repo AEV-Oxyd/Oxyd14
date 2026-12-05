@@ -37,21 +37,17 @@ public sealed partial class TechnomancerMachinesSystem : EntitySystem
     private void OnPulsarInit(Entity<OxydPulsarComponent> ent, ref MapInitEvent args)
     {
         if (ent.Comp.Beams.Count == 0)
-            RegenBeams(ent.Comp);
+            RegenBeams(ent.Owner, ent.Comp);
     }
 
-    private void RegenBeams(OxydPulsarComponent comp)
+    private void RegenBeams(EntityUid uid, OxydPulsarComponent comp)
     {
         // Eris ship effect re-rolls beam origin points on the PULSAR grid.
         comp.Beams.Clear();
         var n = _rand.Next(1, 3);
         for (var i = 0; i < n; i++)
             comp.Beams.Add(new Vector2i(_rand.Next(comp.GridSize), _rand.Next(comp.GridSize)));
-        DirtyField();
-    }
-
-    private void DirtyField()
-    {
+        Dirty(uid, comp);
     }
 
     [SubscribeLocalEvent]
@@ -89,11 +85,6 @@ public sealed partial class TechnomancerMachinesSystem : EntitySystem
     }
 
     // --- Power bridge (Eris: disconnect/reconnect + RECONNECT_CD) ---
-
-    [SubscribeLocalEvent]
-    private void OnBridgeInit(Entity<OxydPulsarBridgeComponent> ent, ref MapInitEvent args)
-    {
-    }
 
     [SubscribeLocalEvent]
     private void OnBridgeToggle(Entity<OxydPulsarBridgeComponent> ent, ref OxydPulsarBridgeToggleMessage msg)
@@ -279,13 +270,13 @@ public sealed partial class TechnomancerMachinesSystem : EntitySystem
         var pulsarList = new List<(EntityUid, OxydPulsarComponent)>();
         while (pulsars.MoveNext(out var pu, out var pc0))
             pulsarList.Add((pu, pc0));
-        foreach (var (_, c) in pulsarList)
+        foreach (var (pu, c) in pulsarList)
         {
             // Eris: orbit decayed → satellite drifts off beam and power drops.
             c.OrbitDecaySeconds = Math.Max(0f, c.OrbitDecaySeconds - dt);
             if (c.OrbitDecaySeconds <= 0f)
             {
-                RegenBeams(c);
+                RegenBeams(pu, c);
                 c.OrbitDecaySeconds = 900f;
             }
         }

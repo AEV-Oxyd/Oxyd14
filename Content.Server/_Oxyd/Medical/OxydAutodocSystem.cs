@@ -14,6 +14,8 @@ using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.DragDrop;
 using Content.Shared.Interaction;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Popups;
 using Content.Shared.Stacks;
@@ -206,8 +208,29 @@ public sealed partial class OxydAutodocSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void AddEjectVerb(EntityUid uid, OxydAutodocComponent comp, GetVerbsEvent<AlternativeVerb> args)
+    private void AddVerbs(EntityUid uid, OxydAutodocComponent comp, GetVerbsEvent<AlternativeVerb> args)
     {
+        // Eris verb/move_inside: climb in yourself when the pod is free.
+        if (args.CanInteract && !comp.Operating && BodySlot(uid).ContainedEntity == null &&
+            HasComp<BodyComponent>(args.User) &&
+            (!TryComp<MobStateComponent>(args.User, out var mobState) || mobState.CurrentState == MobState.Alive))
+        {
+            args.Verbs.Add(new AlternativeVerb
+            {
+                Act = () =>
+                {
+                    if (comp.Operating || BodySlot(uid).ContainedEntity != null ||
+                        !HasComp<BodyComponent>(args.User))
+                        return;
+
+                    _container.Insert(args.User, BodySlot(uid));
+                    comp.Notes.Clear();
+                    PushState(uid, comp);
+                },
+                Text = Loc.GetString("oxyd-medical-autodoc-verb-enter"),
+            });
+        }
+
         // Eris: locked = processor.active — can't eject mid-procedure.
         if (comp.Operating || BodySlot(uid).ContainedEntity == null)
             return;

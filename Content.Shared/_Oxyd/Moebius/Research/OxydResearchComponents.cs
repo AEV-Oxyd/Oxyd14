@@ -23,6 +23,16 @@ public sealed partial class OxydRdConsoleComponent : Component
     [DataField, AutoNetworkedField]
     public Dictionary<string, int> TreeLevels = new();
 
+    /// <summary>Eris saved_tech_levels: every (tree, level) pair the analyzer has
+    /// already scored, regardless of the current unlocked level.</summary>
+    [DataField, AutoNetworkedField]
+    public Dictionary<string, HashSet<int>> AnalyzedLevels = new();
+
+    /// <summary>Eris saved_object_types: prototype ids already deconstructed —
+    /// repeats only ever award the 1-point floor.</summary>
+    [DataField, AutoNetworkedField]
+    public HashSet<string> AnalyzedTypes = new();
+
     /// <summary>Unlocked oxydTechNode ids (Eris researched_nodes).</summary>
     [DataField, AutoNetworkedField]
     public HashSet<string> UnlockedNodes = new();
@@ -81,6 +91,27 @@ public sealed partial class OxydDestructiveAnalyzerComponent : Component
 
     /// <summary>Console that ordered the running deconstruction.</summary>
     public EntityUid? PendingConsole;
+
+    /// <summary>Eris flick(): time the load animation (d_analyzer_la) holds before
+    /// settling on the loaded sprite.</summary>
+    public TimeSpan SpriteStateUntil;
+}
+
+/// <summary>Appearance key driving the destructive analyzer sprite
+/// (Eris d_analyzer / d_analyzer_l / d_analyzer_la / d_analyzer_process).</summary>
+[Serializable, NetSerializable]
+public enum OxydAnalyzerVisuals : byte
+{
+    State,
+}
+
+[Serializable, NetSerializable]
+public enum OxydAnalyzerState : byte
+{
+    Empty,
+    Loading,
+    Loaded,
+    Processing,
 }
 
 /// <summary>Eris origin_tech on items: tech tree -> level this object advances

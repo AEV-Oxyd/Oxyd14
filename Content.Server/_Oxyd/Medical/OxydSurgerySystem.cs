@@ -57,11 +57,25 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
 
     private const string ImplantContainerId = "oxyd-surgery-implants";
     private static readonly ProtoId<TagPrototype> CableCoilTag = "CableCoil";
+
+    /// <summary>Eris required_stat = STAT_BIO: the skill surgery rolls against.</summary>
+    private static readonly ProtoId<SkillPrototype> SurgerySkill = "Bio";
+
+    /// <summary>Reference "expert" skill level (Eris STAT_LEVEL_GODLIKE analogue).</summary>
+    private const int SkillExpertLevel = 100;
+
+    /// <summary>Patient pain adds up to +50% operation time at SevereThreshold.</summary>
+    private const float PainDurationScale = 0.5f;
+
+    /// <summary>Skill shaves up to 25% off operation time at expert level.</summary>
+    private const float SkillDurationScale = 0.25f;
+
+    /// <summary>Low-quality tools add up to +40% operation time vs a perfect tool.</summary>
+    private const float QualityDurationScale = 0.4f;
 
     private record struct OrganEntry(EntityUid Uid, OrganComponent Organ, OxydOrganSurgeryComponent Surg)
     {
@@ -402,21 +416,6 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     };
 
     // ---- Eris scaling: pain level, surgeon skill (STAT_BIO) and tool quality ----
-
-    /// <summary>Eris required_stat = STAT_BIO: the skill surgery rolls against.</summary>
-    private static readonly ProtoId<SkillPrototype> SurgerySkill = "Bio";
-
-    /// <summary>Reference "expert" skill level (Eris STAT_LEVEL_GODLIKE analogue).</summary>
-    private const int SkillExpertLevel = 100;
-
-    /// <summary>Patient pain adds up to +50% operation time at SevereThreshold.</summary>
-    private const float PainDurationScale = 0.5f;
-
-    /// <summary>Skill shaves up to 25% off operation time at expert level.</summary>
-    private const float SkillDurationScale = 0.25f;
-
-    /// <summary>Low-quality tools add up to +40% operation time vs a perfect tool.</summary>
-    private const float QualityDurationScale = 0.4f;
 
     /// <summary>Effective skill level (base + buffs) on a mob; 0 when unknown.</summary>
     private int SkillLevel(EntityUid mob)

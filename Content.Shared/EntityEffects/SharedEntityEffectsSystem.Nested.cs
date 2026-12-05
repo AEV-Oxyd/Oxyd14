@@ -13,7 +13,7 @@ public sealed partial class SharedEntityEffectsSystem
     public void TryApplyEffect(EntityUid target, [ForbidLiteral] ProtoId<EntityEffectPrototype> id, float scale = 1f, EntityUid? user = null)
     {
         var proto = ProtoMan.Index(id);
-        if (_condition.TryConditions(target, proto.Conditions))
+        if (_condition.TryConditions(target, proto.Conditions, user))
             ApplyEffects(target, proto.Effects, scale, user);
     }
 }

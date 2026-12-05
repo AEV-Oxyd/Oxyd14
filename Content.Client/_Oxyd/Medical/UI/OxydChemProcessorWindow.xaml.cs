@@ -22,7 +22,6 @@ namespace Content.Client._Oxyd.Medical.UI;
 [GenerateTypedNameReferences]
 public sealed partial class OxydChemProcessorWindow : FancyWindow
 {
-    public event Action<string, int>? TargetSet;
     public event Action? StartRequested;
     public event Action<float>? DurationSet;
     public event Action<bool>? RunningSet;
@@ -39,6 +38,9 @@ public sealed partial class OxydChemProcessorWindow : FancyWindow
     public void UpdateState(OxydChemProcessorState state)
     {
         Content.RemoveAllChildren();
+        Title = Loc.GetString(state.Mode == OxydChemProcessorMode.Electrolyzer
+            ? "oxyd-electrolyzer-window-title"
+            : "oxyd-centrifuge-window-title");
         switch (state.Mode)
         {
             case OxydChemProcessorMode.Centrifuge:
@@ -89,7 +91,8 @@ public sealed partial class OxydChemProcessorWindow : FancyWindow
         Content.AddChild(new ErisSubLabel(Loc.GetString("oxyd-processor-sep-rating",
             ("count", OxydChemProcessorComponent.SeparationBeakerCount))));
 
-        // Main beaker contents: name (Nu) + target-beaker dropdown.
+        // Main beaker contents: name + volume. Eris lets separate_solution pick the
+        // destination beaker automatically — there is no per-reagent target picker.
         var mainBox = new ErisStatusBox { HorizontalExpand = true, VerticalExpand = true };
         var mainContent = new BoxContainer
         {
@@ -112,31 +115,11 @@ public sealed partial class OxydChemProcessorWindow : FancyWindow
         {
             foreach (var reagent in state.MainContents)
             {
-                var row = new BoxContainer
-                {
-                    Orientation = LayoutOrientation.Horizontal,
-                    SeparationOverride = 6,
-                };
-                row.AddChild(new Label
+                mainContent.AddChild(new Label
                 {
                     Text = $"{reagent.Name} ({reagent.Volume:0.#}u)",
                     FontColorOverride = ErisSurgeryColors.Text,
-                    HorizontalExpand = true,
                 });
-                var option = new OptionButton();
-                for (var i = -1; i < OxydChemProcessorComponent.SeparationBeakerCount; i++)
-                {
-                    var label = i < 0
-                        ? Loc.GetString("oxyd-processor-leave")
-                        : Loc.GetString("oxyd-processor-beaker-n", ("n", i + 1));
-                    option.AddItem(label, i + 1);
-                }
-                option.TrySelectId(reagent.TargetBeaker + 1);
-                option.Disabled = state.Working;
-                var id = reagent.Id;
-                option.OnItemSelected += args => TargetSet?.Invoke(id, args.Id - 1);
-                row.AddChild(option);
-                mainContent.AddChild(row);
             }
         }
         Content.AddChild(mainBox);

@@ -57,17 +57,12 @@ public sealed partial class OxydBorerSystem : EntitySystem
     /// <summary>Eris "sugar" — host blood sugar makes the borer docile.</summary>
     private static readonly ProtoId<Content.Shared.Chemistry.Reagent.ReagentPrototype> Sugar = "Sugar";
 
-    public override void Initialize()
-    {
-        // Standalone abilities: alt verbs on the potential victim/host, shown to nearby borers
-        // (BodyComponent+InteractionVerb is already claimed by OxydSurgerySystem).
-        // In-host abilities: self verbs on the borer (it cannot click the host from inside).
-
-    }
-
     // ------------------------------------------------------------------
     // Verbs
     // ------------------------------------------------------------------
+    // Standalone abilities: alt verbs on the potential victim/host, shown to nearby borers
+    // (BodyComponent+InteractionVerb is already claimed by OxydSurgerySystem).
+    // In-host abilities: self verbs on the borer (it cannot click the host from inside).
 
     [SubscribeLocalEvent]
     private void AddTargetVerbs(EntityUid uid, BodyComponent comp, GetVerbsEvent<AlternativeVerb> args)
@@ -630,6 +625,8 @@ public sealed partial class OxydBorerSystem : EntitySystem
 
     public override void Update(float frameTime)
     {
+        base.Update(frameTime);
+
         var query = EntityQueryEnumerator<OxydBorerComponent, MobStateComponent>();
         while (query.MoveNext(out var uid, out var comp, out var mobState))
         {

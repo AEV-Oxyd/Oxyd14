@@ -1,0 +1,38 @@
+{
+ "version": 1,
+ "license": "CC-BY-SA-3.0",
+ "copyright": "States taken from CEV-Eris (https://github.com/discordia-space/CEV-Eris), converted for SS14 via Tools/eris_dmi.py.",
+ "size": {
+  "x": 32,
+  "y": 32
+ },
+ "states": [
+  {
+   "name": "cash1"
+  },
+  {
+   "name": "cash5"
+  },
+  {
+   "name": "cash10"
+  },
+  {
+   "name": "cash20"
+  },
+  {
+   "name": "cash50"
+  },
+  {
+   "name": "cash100"
+  },
+  {
+   "name": "cash200"
+  },
+  {
+   "name": "cash500"
+  },
+  {
+   "name": "cash1000"
+  }
+ ]
+}

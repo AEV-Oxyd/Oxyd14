@@ -243,13 +243,6 @@ public sealed partial class LitanyWindow : FancyWindow
         UpdateBusyPresentation();
     }
 
-    public override void Close()
-    {
-        // Closing is deliberately not cancellation. The explicit Cancel button
-        // is the only client action that emits CancelLitany.
-        base.Close();
-    }
-
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);

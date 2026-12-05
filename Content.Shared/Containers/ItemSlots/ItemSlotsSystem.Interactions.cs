@@ -98,10 +98,14 @@ public sealed partial class ItemSlotsSystem
             return;
         }
 
-        if (!_handsSystem.TryDrop(args.User, args.Used))
+        slots.Sort(SortEmpty);
+
+        // If the selected slot opts out of prediction, let the server perform the insert.
+        if (_netMan.IsClient && !slots[0].PredictedInsert)
             return;
 
-        slots.Sort(SortEmpty);
+        if (!_handsSystem.TryDrop(args.User, args.Used))
+            return;
 
         foreach (var slot in slots)
         {
@@ -127,7 +131,7 @@ public sealed partial class ItemSlotsSystem
 
         if (args.TryEject && slot.HasItem && !slot.DisableEject)
             TryEjectToHands(ent, slot, args.Actor, true);
-        else if (args.TryInsert && !slot.HasItem)
+        else if (args.TryInsert && !slot.HasItem && (_netMan.IsServer || slot.PredictedInsert))
             TryInsertFromHand(ent, slot, args.Actor);
     }
 }

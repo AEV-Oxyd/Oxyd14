@@ -150,8 +150,8 @@
     storageLimit: 1000
   - type: Appearance
   - type: Sprite
-    sprite: Structures/Storage/tanks.rsi
-    state: generictank-1
+    sprite: Oxyd/erisported/eris_biomass.rsi
+    state: biocan
 
 # P2.14: the obelisk's aura (P2.13). Observation payout is a no-op until Phase 3's Eye lands.
 - type: entity

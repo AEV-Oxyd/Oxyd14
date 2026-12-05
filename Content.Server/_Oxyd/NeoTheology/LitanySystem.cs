@@ -30,15 +30,6 @@ namespace Content.Server._Oxyd.NeoTheology;
 /// </summary>
 public sealed partial class LitanySystem : EntitySystem
 {
-    public const int MaxRequestsPerSecond = 5;
-    public static readonly TimeSpan CastGrace = TimeSpan.FromSeconds(5);
-
-    /// <summary>How long a book cast waits for the caster's choice before it expires.</summary>
-    public static readonly TimeSpan ChoiceTimeout = TimeSpan.FromSeconds(30);
-
-    /// <summary>Server limit for a Sending message, matching the client edit limit.</summary>
-    public const int MaxChoicePlainTextLength = 512;
-
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
     [Dependency] private ChatSystem _chat = default!;
@@ -52,7 +43,21 @@ public sealed partial class LitanySystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SanitySystem _sanity = default!;
 
+    public const int MaxRequestsPerSecond = 5;
+    public static readonly TimeSpan CastGrace = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a book cast waits for the caster's choice before it expires.</summary>
+    public static readonly TimeSpan ChoiceTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>Server limit for a Sending message, matching the client edit limit.</summary>
+    public const int MaxChoicePlainTextLength = 512;
+
     private ulong _requestNonce;
+
+    /// <summary>Armed only via the internal testing API — an admin <c>addcomp</c> of
+    /// <see cref="LitanyTestingActorComponent"/> alone cannot fake a player cast.
+    /// </summary>
+    private bool _testingActorsArmed;
 
     /// <summary>
     /// Round-global litany state lives on a dedicated nullspace entity so nothing about
@@ -132,11 +137,6 @@ public sealed partial class LitanySystem : EntitySystem
     {
         GlobalState.Cooldowns.Clear();
     }
-
-    /// <summary>Armed only via the internal testing API — an admin <c>addcomp</c> of
-    /// <see cref="LitanyTestingActorComponent"/> alone cannot fake a player cast.
-    /// </summary>
-    private bool _testingActorsArmed;
 
     /// <summary>
     /// Integration-test helper so disconnected fixtures can exercise player-only

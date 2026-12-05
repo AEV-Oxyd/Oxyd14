@@ -26,9 +26,9 @@
     activeModeProtoId: HyposprayInjectMode
   - type: SolutionContainerVisuals
     maxFillLevels: 1
-    fillBaseName: autoinjector
+    fillBaseName: autoinjector_fill
     solutionName: hypospray
-    emptySpriteName: autoinjector0
+    emptySpriteName: autoinjector_fill0
   - type: Appearance
 
 - type: entity

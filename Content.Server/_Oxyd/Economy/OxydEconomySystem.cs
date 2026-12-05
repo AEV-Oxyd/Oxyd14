@@ -245,6 +245,12 @@ public sealed partial class OxydEconomySystem : EntitySystem
             return false;
         }
 
+        if (from == to)
+        {
+            error = "Cannot transfer to the same account";
+            return false;
+        }
+
         if (!Bank.Comp.Accounts.TryGetValue(from, out var src) || !Bank.Comp.Accounts.TryGetValue(to, out var dst))
         {
             error = "Unknown account";
@@ -382,6 +388,12 @@ public sealed partial class OxydEconomySystem : EntitySystem
         if (!Bank.Comp.Accounts.TryGetValue(destinationAccount, out _))
         {
             error = "Destination missing";
+            return false;
+        }
+
+        if (destinationAccount == number)
+        {
+            error = "Destination must be a different account";
             return false;
         }
 

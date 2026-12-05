@@ -1,9 +1,11 @@
 using System.Linq;
 using Content.Shared._Oxyd.Medical;
 using Content.Shared.Chemistry.Components;
+using Content.Shared.Examine;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.UserInterface;
@@ -11,6 +13,7 @@ using Content.Shared.Verbs;
 using Robust.Server.Containers;
 using Robust.Server.GameObjects;
 using Robust.Shared.Containers;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -23,6 +26,10 @@ namespace Content.Server._Oxyd.Medical;
 /// </summary>
 public sealed partial class OxydChemProcessorSystem : EntitySystem
 {
+    private const float SeparationUnitsPerTick = 0.15f;
+    private static readonly TimeSpan StatePushInterval = TimeSpan.FromSeconds(0.25);
+    private static readonly ProtoId<MixingCategoryPrototype> ElectrolysisCategory = "Electrolysis";
+
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
@@ -58,6 +65,34 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
 
     private void OnContainerChanged(EntityUid uid, OxydChemProcessorComponent comp, ContainerModifiedMessage args)
         => PushState(uid, comp);
+
+    /// <summary>Eris examine: lists the loaded beakers and their contents.</summary>
+    [SubscribeLocalEvent]
+    private void OnExamine(EntityUid uid, OxydChemProcessorComponent comp, ExaminedEvent args)
+    {
+        if (!args.IsInDetailsRange)
+            return;
+
+        if (Slot(uid, OxydChemProcessorComponent.MainBeakerId).ContainedEntity is { } main &&
+            _solutions.TryGetSolution(main, "beaker", out _, out var mainSol) && mainSol.Volume > 0)
+        {
+            args.PushMarkup(Loc.GetString("oxyd-medical-processor-examine-main",
+                ("contents", string.Join(", ", mainSol.Contents.Select(c =>
+                    $"{(_prototypes.TryIndex<ReagentPrototype>(c.Reagent.Prototype, out var p) ? p.LocalizedName : c.Reagent.Prototype)} ({c.Quantity.Float():0.#}u)")))));
+        }
+
+        var sepLines = new List<string>();
+        for (var i = 0; i < OxydChemProcessorComponent.SeparationBeakerCount; i++)
+        {
+            if (Slot(uid, SepId(i)).ContainedEntity is not { } sep ||
+                !_solutions.TryGetSolution(sep, "beaker", out _, out var s) || s.Volume <= 0)
+                continue;
+            sepLines.Add($"{i + 1}: {string.Join(", ", s.Contents.Select(c =>
+                $"{(_prototypes.TryIndex<ReagentPrototype>(c.Reagent.Prototype, out var p) ? p.LocalizedName : c.Reagent.Prototype)} ({c.Quantity.Float():0.#}u)"))}");
+        }
+        if (sepLines.Count > 0)
+            args.PushMarkup(Loc.GetString("oxyd-medical-processor-examine-sep", ("contents", string.Join("; ", sepLines))));
+    }
 
     /// <summary>Main beaker first, then the first free separation slot (Eris insert order).</summary>
     private string? FindFreeSlot(EntityUid uid)
@@ -102,15 +137,6 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
             Act = () => _container.Insert(used, Slot(uid, slotId)),
             Text = Loc.GetString("oxyd-medical-processor-insert-beaker"),
         });
-    }
-
-    [SubscribeLocalEvent]
-    private void OnSetTarget(EntityUid uid, OxydChemProcessorComponent comp, OxydChemProcessorSetTargetMessage args)
-    {
-        if (comp.Mode != OxydChemProcessorMode.Centrifuge || comp.Working)
-            return;
-        comp.Targets[args.Reagent] = args.TargetBeaker;
-        PushState(uid, comp);
     }
 
     /// <summary>First loaded separation beaker (Eris' single secondary), or null.</summary>
@@ -195,20 +221,28 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
         var query = EntityQueryEnumerator<OxydChemProcessorComponent>();
         while (query.MoveNext(out var uid, out var comp))
         {
-            if (!comp.Working || _timing.CurTime < comp.WorkEnd)
+            if (!comp.Working)
+                continue;
+
+            // Eris centrifuge Process(): separate_solution runs every tick while the
+            // spin cycle is active — gradual tick-based sorting, not a one-shot move.
+            if (comp.Mode == OxydChemProcessorMode.Centrifuge)
+            {
+                SeparateTick(uid, comp);
+                if (_timing.CurTime >= comp.NextStatePush)
+                {
+                    comp.NextStatePush = _timing.CurTime + StatePushInterval;
+                    PushState(uid, comp);
+                }
+            }
+
+            if (_timing.CurTime < comp.WorkEnd)
                 continue;
 
             comp.Working = false;
             _appearance.SetData(uid, OxydMachineVisuals.Working, false);
-            switch (comp.Mode)
-            {
-                case OxydChemProcessorMode.Centrifuge:
-                    RunCentrifuge(uid, comp);
-                    break;
-                case OxydChemProcessorMode.Electrolyzer:
-                    RunElectrolyzer(uid, comp);
-                    break;
-            }
+            if (comp.Mode == OxydChemProcessorMode.Electrolyzer)
+                RunElectrolyzer(uid, comp);
 
             // Eris electrolyzer: while switched "On" keep cycling until the main beaker
             // has no decomposable reagent left (or the separation beaker is gone/full).
@@ -219,6 +253,7 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
             {
                 var anyWork = contSol.Contents.Any(r => _prototypes.EnumeratePrototypes<ReactionPrototype>()
                     .Any(rx => rx.Products.ContainsKey(r.Reagent.Prototype) &&
+                               rx.MixingCategories?.Contains(ElectrolysisCategory) == true &&
                                rx.Reactants.Count(p => !p.Value.Catalyst) >= 2));
                 if (anyWork)
                 {
@@ -237,26 +272,77 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
         }
     }
 
-    private void RunCentrifuge(EntityUid uid, OxydChemProcessorComponent comp)
+    /// <summary>
+    /// Eris reagent_containers.dm separate_solution(): for every non-master reagent in the
+    /// main beaker, move up to <see cref="SeparationUnitsPerTick"/> units per tick, shared
+    /// across the loaded separation beakers in slot order. A beaker only accepts a reagent
+    /// it already holds (or any reagent while empty), so each beaker ends up holding a
+    /// single reagent. The master reagent (largest volume, Eris get_master_reagent_id)
+    /// stays in the main beaker.
+    /// </summary>
+    private void SeparateTick(EntityUid uid, OxydChemProcessorComponent comp)
     {
         if (Slot(uid, OxydChemProcessorComponent.MainBeakerId).ContainedEntity is not { } main ||
             !_solutions.TryGetSolution(main, "beaker", out var mainEnt, out var mainSol))
             return;
 
-        foreach (var (reagent, target) in comp.Targets)
+        // Eris: nothing to separate when the main beaker holds a single reagent.
+        if (mainSol.Contents.Count <= 1)
+            return;
+
+        var accepting = new List<(Entity<SolutionComponent> Ent, Solution Sol)>();
+        for (var i = 0; i < OxydChemProcessorComponent.SeparationBeakerCount; i++)
         {
-            if (target < 0 || target >= OxydChemProcessorComponent.SeparationBeakerCount)
-                continue;
-            if (Slot(uid, SepId(target)).ContainedEntity is not { } sep ||
-                !_solutions.TryGetSolution(sep, "beaker", out var sepEnt, out var sepSol))
+            if (Slot(uid, SepId(i)).ContainedEntity is { } sep &&
+                _solutions.TryGetSolution(sep, "beaker", out var sEnt, out var s) &&
+                s.AvailableVolume > 0)
+            {
+                accepting.Add((sEnt.Value, s));
+            }
+        }
+        if (accepting.Count == 0)
+            return;
+
+        ReagentId? master = null;
+        var masterVolume = float.MinValue;
+        foreach (var (id, qty) in mainSol.Contents)
+        {
+            if (qty.Float() > masterVolume)
+            {
+                masterVolume = qty.Float();
+                master = id;
+            }
+        }
+        if (master == null)
+            return;
+
+        foreach (var (reagent, qty) in mainSol.Contents.ToList())
+        {
+            if (reagent == master)
                 continue;
 
-            var qty = mainSol.GetTotalPrototypeQuantity(reagent);
-            if (qty <= 0)
-                continue;
+            var remaining = SeparationUnitsPerTick;
+            var available = qty.Float();
+            foreach (var (sepEnt, sepSol) in accepting)
+            {
+                if (remaining <= 0)
+                    break;
+                var free = sepSol.AvailableVolume.Float();
+                if (free <= 0)
+                    continue;
+                if (sepSol.Contents.Count > 0 && !sepSol.Contents.Any(c => c.Reagent == reagent))
+                    continue;
 
-            var moved = _solutions.RemoveReagent(mainEnt.Value, reagent, Math.Min(qty.Float(), sepSol.AvailableVolume.Float()));
-            _solutions.TryAddReagent(sepEnt.Value, reagent, moved);
+                var amount = Math.Min(free, Math.Min(remaining, available));
+                if (amount <= 0)
+                    continue;
+                var moved = _solutions.RemoveReagent(mainEnt.Value, reagent, amount);
+                if (moved <= FixedPoint2.Zero)
+                    continue;
+                _solutions.TryAddReagent(sepEnt, reagent, moved, out var accepted);
+                remaining -= accepted.Float();
+                available -= accepted.Float();
+            }
         }
     }
 
@@ -277,10 +363,13 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
             return;
 
         // One reagent per work cycle — Eris decomposes only the first reagent with a recipe.
+        // Eris supports_decomposition_by_electrolysis: only Electrolysis-category
+        // breakdown recipes qualify, not arbitrary synthesis reactions.
         foreach (var (reagentId, qty) in sol.Contents.ToArray())
         {
             var reaction = _prototypes.EnumeratePrototypes<ReactionPrototype>()
-                .FirstOrDefault(r => r.Products.ContainsKey(reagentId.Prototype));
+                .FirstOrDefault(r => r.Products.ContainsKey(reagentId.Prototype) &&
+                                     r.MixingCategories?.Contains(ElectrolysisCategory) == true);
             if (reaction == null)
                 continue;
 
@@ -330,7 +419,6 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
                         ? p.LocalizedName
                         : reagent.Prototype,
                     Volume = qty.Float(),
-                    TargetBeaker = comp.Targets.TryGetValue(reagent.Prototype, out var t) ? t : -1,
                 });
             }
         }

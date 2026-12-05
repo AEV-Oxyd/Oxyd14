@@ -16,6 +16,8 @@ namespace Content.Server._Oxyd.NeoTheology;
 
 public sealed partial class LitanySystem
 {
+    [Dependency] private IPrototypeManager _prototypes = default!;
+
     private uint _publicCatalogRevision = 1;
 
     private void RefreshOpenViewers()
@@ -130,9 +132,6 @@ public sealed partial class LitanySystem
     {
         return HandleBeginLitany(book, actor, message);
     }
-
-    /// <summary>Designation labels and message text live on the server; the client only forwards tokens.</summary>
-    [Dependency] private IPrototypeManager _prototypes = default!;
 
     [SubscribeLocalEvent]
     private void OnBookUiOpened(Entity<LitanyBookComponent> book, ref BoundUIOpenedEvent args)

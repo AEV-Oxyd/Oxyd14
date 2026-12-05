@@ -189,12 +189,11 @@ public sealed partial class OxydChemProcessorComponent : Component
     [DataField]
     public OxydChemProcessorMode Mode = OxydChemProcessorMode.Centrifuge;
 
-    /// <summary>reagent id -> separation beaker index (0-2), -1 leaves it in the main beaker.</summary>
-    [DataField]
-    public Dictionary<string, int> Targets = new();
-
     [DataField, AutoNetworkedField]
     public bool Working;
+
+    /// <summary>Server-side throttle for pushing UI state while a centrifuge spin is running.</summary>
+    public TimeSpan NextStatePush;
 
     /// <summary>Eris electrolyzer: when on, restarts the work cycle automatically
     /// while there is still a decomposable reagent in the main beaker.</summary>
@@ -302,6 +301,14 @@ public sealed partial class OxydMorgueTrayComponent : Component
 [RegisterComponent]
 public sealed partial class OxydScannerItemComponent : Component
 {
+}
+
+/// <summary>Eris adv_med.dm bodyscanner: powered pod that swallows one living
+/// patient (self-enter or dragged in) so they can be scanned while inside.</summary>
+[RegisterComponent]
+public sealed partial class OxydScannerPodComponent : Component
+{
+    public static readonly string OccupantContainerId = "oxyd_scanner_occupant";
 }
 
 /// <summary>Eris organ bioprinter: stores biomass, prints replacement organs.</summary>

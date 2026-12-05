@@ -4,6 +4,7 @@ using System.Linq;
 // autopsy_scanner, explosion_watcher, points disks).
 using Content.Server.Materials;
 using Content.Shared._Oxyd.Moebius.Research;
+using Content.Shared.Construction.Components;
 using Content.Shared.DeviceLinking.Components;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Containers.ItemSlots;
@@ -32,6 +33,21 @@ public sealed partial class OxydResearchSystem
 
     public override void Update(float frameTime)
     {
+        // Eris flick(): settle the load animation into the loaded sprite.
+        var flick = EntityQueryEnumerator<OxydDestructiveAnalyzerComponent>();
+        while (flick.MoveNext(out var daUid, out var daComp))
+        {
+            if (daComp.SpriteStateUntil != default && _timing.CurTime >= daComp.SpriteStateUntil)
+            {
+                daComp.SpriteStateUntil = default;
+                _appearance.SetData(daUid, OxydAnalyzerVisuals.State,
+                    _slots.GetItemOrNull(daUid, InputSlot) != null
+                        ? OxydAnalyzerState.Loaded
+                        : OxydAnalyzerState.Empty);
+                Dirty(daUid, daComp);
+            }
+        }
+
         var q = EntityQueryEnumerator<OxydActiveAnalyzerComponent, OxydDestructiveAnalyzerComponent>();
         while (q.MoveNext(out var da, out _, out var comp))
         {
@@ -59,8 +75,22 @@ public sealed partial class OxydResearchSystem
     [SubscribeLocalEvent]
     private void OnDaInsert(Entity<OxydDestructiveAnalyzerComponent> ent, ref EntInsertedIntoContainerMessage args)
     {
+        if (args.Container.ID != InputSlot)
+            return;
+        // Eris: loading flicks d_analyzer_la, then settles on d_analyzer_l.
+        ent.Comp.SpriteStateUntil = _timing.CurTime + TimeSpan.FromSeconds(0.9);
+        _appearance.SetData(ent.Owner, OxydAnalyzerVisuals.State, OxydAnalyzerState.Loading);
+        _audio.PlayPvs("/Audio/Machines/terminal_insert_disc.ogg", ent.Owner);
         foreach (var console in FindConsolesLinkedTo(ent.Owner))
             UpdateUi(console);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDaRemove(Entity<OxydDestructiveAnalyzerComponent> ent, ref EntRemovedFromContainerMessage args)
+    {
+        if (args.Container.ID != InputSlot || ent.Comp.Busy)
+            return;
+        _appearance.SetData(ent.Owner, OxydAnalyzerVisuals.State, OxydAnalyzerState.Empty);
     }
 
     /// <summary>R&D consoles device-linked to this sink — resolved through
@@ -98,6 +128,8 @@ public sealed partial class OxydResearchSystem
         daComp.PendingItem = item.Value;
         daComp.PendingConsole = ent.Owner;
         EnsureComp<OxydActiveAnalyzerComponent>(daUid);
+        _appearance.SetData(daUid, OxydAnalyzerVisuals.State, OxydAnalyzerState.Processing);
+        _audio.PlayPvs("/Audio/Machines/spinning.ogg", daUid);
         // Lock the input slot while Busy — an ejected item could be merged into a
         // stack (Busy never cleared, analyzer stuck) or kept and then deleted
         // from a player's hand while still awarding points.
@@ -114,6 +146,11 @@ public sealed partial class OxydResearchSystem
         comp.PendingConsole = null;
         RemComp<OxydActiveAnalyzerComponent>(da);
         _slots.SetLock(da, InputSlot, false);
+        // The item stays loaded until finish_deconstructing deletes it (Eris).
+        _appearance.SetData(da, OxydAnalyzerVisuals.State,
+            _slots.GetItemOrNull(da, InputSlot) != null
+                ? OxydAnalyzerState.Loaded
+                : OxydAnalyzerState.Empty);
         Dirty(da, comp);
     }
 
@@ -129,33 +166,47 @@ public sealed partial class OxydResearchSystem
             Del(item);
             return;
         }
-        // Eris get_object_research_value: new tech levels grant big point chunks;
-        // already-known levels refund 1 point.
-        if (TryComp<OxydOriginTechComponent>(item, out var origin))
+        // Eris get_object_research_value + do_research_object: a prototype already
+        // deconstructed only ever pays the 1-point floor; per-(tree, level) repeats
+        // pay 10% (0 for boards); an item with no new tech is capped at 400.
+        var protoId = MetaData(item).EntityPrototype?.ID ?? "";
+        if (TryComp<OxydOriginTechComponent>(item, out var origin) && origin.Techs.Count > 0
+            && !console.AnalyzedTypes.Contains(protoId))
         {
-            foreach (var (tree, level) in origin.Techs)
+            var techs = origin.Techs;
+            var isBoard = HasComp<MachineBoardComponent>(item);
+            var points = 0;
+            var hasNewTech = false;
+            foreach (var (tree, level) in techs)
             {
                 console.TreeLevels.TryGetValue(tree, out var cur);
                 if (level > cur)
-                {
-                    // PointValue lives on the tree prototype (research_trees.yml).
-                    var value = _proto.TryIndex<OxydTechTreePrototype>(tree, out var treeProto)
-                        ? treeProto.PointValue
-                        : 250;
-                    console.Points += value;
                     console.TreeLevels[tree] = level;
+                var treePoints = _proto.TryIndex<OxydTechTreePrototype>(tree, out var treeProto)
+                    ? treeProto.PointValue
+                    : 250;
+                if (!console.AnalyzedLevels.TryGetValue(tree, out var seen))
+                    console.AnalyzedLevels[tree] = seen = new HashSet<int>();
+                if (seen.Contains(level))
+                {
+                    if (!isBoard)
+                        points += (int)(level * treePoints * 0.1f);
                 }
                 else
                 {
-                    console.Points += 1;
+                    seen.Add(level);
+                    points += level * treePoints;
+                    hasNewTech = true;
                 }
             }
+            console.Points += hasNewTech ? points : Math.Min(points, 400);
         }
         else
         {
-            // Eris DA still returns materials for objects with no origin_tech.
             console.Points += 1;
         }
+        // Eris do_research_object records every deconstructed type.
+        console.AnalyzedTypes.Add(protoId);
         // Eris DA refunds material sheets to the analyzer output.
         if (TryComp<PhysicalCompositionComponent>(item, out var phys))
         {
@@ -175,6 +226,7 @@ public sealed partial class OxydResearchSystem
         }
         Dirty(consoleUid, console);
         Del(item);
+        _appearance.SetData(da, OxydAnalyzerVisuals.State, OxydAnalyzerState.Empty);
         UpdateUi((consoleUid, console));
         var consoleEnt = new Entity<OxydRdConsoleComponent>(consoleUid, console);
         UpdateUi(consoleEnt);

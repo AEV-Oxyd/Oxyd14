@@ -24,6 +24,16 @@ public sealed partial class ArmamentsPrinterSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
 
+    /// <summary>How far from the eye a printer may sit and still host its shop.</summary>
+    private const float PrinterScanRadius = 25f;
+
+    /// <summary>
+    /// NanoUI auto-refresh equivalent: the open-time state push races the client window and is
+    /// dropped, so re-push once a second while the interface stays open (points/debits stay live).
+    /// </summary>
+    private const float UiRefresh = 1f;
+    private float _uiAccum;
+
     /// <summary>
     /// OrderArmaments bridge (Eris <c>rituals/priest.dm:492-520</c>): the priest opens the shop
     /// from the machine; Eris opened the EOTP's own armory UI, the fork's shop is this printer
@@ -39,9 +49,6 @@ public sealed partial class ArmamentsPrinterSystem : EntitySystem
         OnLitanyOpenArmaments(printer, Comp<ArmamentsPrinterComponent>(printer), ref forwarded);
         args.Handled = forwarded.Handled;
     }
-
-    /// <summary>How far from the eye a printer may sit and still host its shop.</summary>
-    private const float PrinterScanRadius = 25f;
 
     /// <summary>The nearest operational printer near the eye. The shop UI lives on the printer.</summary>
 
@@ -92,13 +99,6 @@ public sealed partial class ArmamentsPrinterSystem : EntitySystem
     {
         UpdateUi(uid);
     }
-
-    /// <summary>
-    /// NanoUI auto-refresh equivalent: the open-time state push races the client window and is
-    /// dropped, so re-push once a second while the interface stays open (points/debits stay live).
-    /// </summary>
-    private const float UiRefresh = 1f;
-    private float _uiAccum;
 
     public override void Update(float frameTime)
     {

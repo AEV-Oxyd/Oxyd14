@@ -147,6 +147,7 @@ oxyd-sleeper-chem-alkysine = Alkysine
 oxyd-sleeper-chem-antitoxin = Anti-toxin
 oxyd-sleeper-chem-dexalin = Dexalin
 oxyd-medical-sleeper-verb-insert = Get inside
+oxyd-medical-autodoc-verb-enter = Enter Autodoc
 oxyd-medical-sleeper-verb-eject = Eject occupant
 oxyd-medical-sleeper-verb-insert-beaker = Insert beaker
 oxyd-medical-sleeper-chem-max = Patient is saturated with {$chem}.
@@ -209,6 +210,8 @@ oxyd-medical-scan-embedded = embedded objects ({$count})
 
 ## Chem processor UI
 oxyd-processor-window-title = Chemical Processor
+oxyd-centrifuge-window-title = Centrifuge
+oxyd-electrolyzer-window-title = Electrolyzer
 oxyd-processor-mode-centrifuge = Centrifuge
 oxyd-processor-mode-electrolyzer = Electrolyzer
 oxyd-processor-no-beaker = Insert a beaker into the main slot.
@@ -221,6 +224,8 @@ oxyd-processor-eject = Eject
 oxyd-processor-eject-main = Eject main beaker
 oxyd-medical-processor-insert-beaker = Insert beaker
 oxyd-medical-processor-need-sep-beaker = The electrolyzer needs a separation beaker!
+oxyd-medical-processor-examine-main = It contains a main beaker: {$contents}.
+oxyd-medical-processor-examine-sep = It contains separation beakers: {$contents}.
 
 ## IV drip
 oxyd-medical-iv-verb-insert-beaker = Attach beaker
@@ -231,6 +236,11 @@ oxyd-medical-iv-verb-detach = Detach from patient
 oxyd-medical-iv-attaching = You start attaching the drip to {THE($patient)}…
 oxyd-medical-iv-attached = You attach the drip to {THE($patient)}.
 oxyd-medical-iv-detached = You detach the drip.
+
+## Body scanner pod
+oxyd-medical-scannerpod-verb-enter = Enter scanner pod
+oxyd-medical-scannerpod-verb-exit = Exit scanner pod
+oxyd-medical-scannerpod-inserting = You start placing {THE($patient)} into the scanner pod…
 
 ## Stasis bag
 oxyd-medical-stasis-seal = Seal inside
