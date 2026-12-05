@@ -12,13 +12,9 @@ namespace Content.Shared._Oxyd.Technomancer;
 [RegisterComponent, NetworkedComponent]
 public sealed partial class OxydRconComponent : Component;
 
-/// <summary>
-/// Eris atmos_control modular program as a fixed console — lists every air
-/// alarm with area + status (Eris atmos_control.tmpl, fixed-console Adapt
-/// per blueprint §7/§11).
-/// </summary>
-[RegisterComponent, NetworkedComponent]
-public sealed partial class OxydAtmosConsoleComponent : Component;
+/// <summary>Active marker attached while at least one RCON UI is open.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveRconUiComponent : Component;
 
 /// <summary>
 /// Eris /obj/machinery/autolathe/nanoforge — consumes items into compressed
@@ -66,24 +62,8 @@ public sealed partial class OxydRpdComponent : Component
     public EntProtoId PipeProto = "GasPipeStraight";
 }
 
-/// <summary>
-/// Eris engineering design disk Adapt (technomancers.dm ARK/IJIRO/ESPO/LAT
-/// disks) — carrying a set of design descriptions; Use in hand reads them
-/// out. Oxyd's research/lathe model doesn't license-by-disk, so the disks
-/// are self-describing reference items.
-/// </summary>
-[RegisterComponent, NetworkedComponent]
-public sealed partial class OxydDesignDiskComponent : Component
-{
-    [DataField]
-    public List<string> Designs = new();
-}
-
 [Serializable, NetSerializable]
 public enum OxydRconUiKey : byte { Key }
-
-[Serializable, NetSerializable]
-public enum OxydAtmosUiKey : byte { Key }
 
 [Serializable, NetSerializable]
 public enum OxydForgeUiKey : byte { Key }
@@ -108,24 +88,9 @@ public sealed class RconRow
 [Serializable, NetSerializable]
 public sealed class OxydRconToggleMessage : BoundUserInterfaceMessage
 {
-    public NetEntity Entity;
+    public NetEntity Target;
     public string Field = "";      // "input" | "output" | "breaker"
     public bool Value;
-}
-
-[Serializable, NetSerializable]
-public sealed class OxydAtmosUiState : BoundUserInterfaceState
-{
-    public List<AtmosRow> Rows = new();
-}
-
-[Serializable, NetSerializable]
-public sealed class AtmosRow
-{
-    public NetEntity Entity;
-    public string Name = "";
-    public string Area = "";
-    public string Status = "";
 }
 
 [Serializable, NetSerializable]

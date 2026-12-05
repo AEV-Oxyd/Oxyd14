@@ -1,14 +1,7 @@
 using System.Linq;
-using Content.Server._Oxyd.Ntos;
-using Content.Server._Oxyd.Pda;
 using Content.Server._Oxyd.SanityInsightAndResting;
 using Content.Shared._Oxyd.Sanity;
-using Content.Shared.DeviceLinking.Components;
-using Content.Shared.Medical.HealthAnalyzer;
 using Content.Shared._Oxyd.Economy;
-using Content.Shared._Oxyd.Pda;
-using Content.Shared.Containers.ItemSlots;
-using Content.Shared.DeviceLinking;
 using Content.Shared.Materials;
 using Content.Shared.Mobs.Components;
 using Robust.Shared.Map;
@@ -73,9 +66,6 @@ public sealed partial class EconomyDebugCommand
 
             if (mode is "all" or "trade")
                 RunTrade(run, actor.Value);
-
-            if (mode is "all" or "pda" or "ntos" or "hw")
-                RunPdaNtos(run, actor.Value);
         }
         catch (Exception e)
         {
@@ -377,98 +367,5 @@ public sealed partial class EconomyDebugCommand
         run.Check("trade.beacon-recv-proto",
             IoCManager.Resolve<IPrototypeManager>().HasIndex<EntityPrototype>("OxydTradeBeaconReceiving"),
             null);
-    }
-
-    private void RunPdaNtos(QaRun run, EntityUid actor)
-    {
-        var coords = Transform(actor).Coordinates;
-        var protos = IoCManager.Resolve<IPrototypeManager>();
-        var slots = GetSys<ItemSlotsSystem>();
-        var modSys = GetSys<OxydModularPdaSystem>();
-        var email = GetSys<OxydEmailSystem>();
-        var chat = GetSys<OxydNtChatSystem>();
-
-        foreach (var id in new[]
-                 {
-                     "OxydPdaClub", "OxydPdaArtist", "OxydPdaGuild", "OxydPdaChurch",
-                     "OxydTaxQuicklyCartridge", "OxydTradeOrdersCartridge",
-                     "OxydRecordsCartridge", "OxydBountyCartridge",
-                     "OxydEmailCartridge", "OxydNtChatCartridge",
-                     "OxydHwSignaller", "OxydHwScannerMedical", "OxydHwScannerPrice",
-                     "OxydHwCpuAdv", "OxydHwHddAdvanced", "OxydHwNetAdvanced",
-                 })
-        {
-            run.Check($"pda.proto.{id}", protos.HasIndex<EntityPrototype>(id), null);
-        }
-
-        var club = Spawn("OxydPdaClub", coords);
-        run.Check("pda.club-modular", HasComp<OxydModularPdaComponent>(club), EntityManager.ToPrettyString(club));
-        var mod = Comp<OxydModularPdaComponent>(club);
-        modSys.Recalculate((club, mod));
-        run.Check("pda.hw-report", !string.IsNullOrWhiteSpace(modSys.DescribeHardware((club, mod))),
-            modSys.DescribeHardware((club, mod)));
-
-        if (slots.GetItemOrNull(club, OxydModularPdaComponent.PeripheralSlotId) is { } oldPer)
-        {
-            slots.TryEject(club, OxydModularPdaComponent.PeripheralSlotId, null, out _);
-            Del(oldPer);
-        }
-
-        var signal = Spawn("OxydHwSignaller", coords);
-        run.Check("pda.install-signaller",
-            slots.TryInsert(club, OxydModularPdaComponent.PeripheralSlotId, signal, null), null);
-        modSys.Recalculate((club, mod));
-        run.Check("pda.signaller-flag", mod.HasSignaller, null);
-        run.Check("pda.signaller-comp",
-            HasComp<SignallerComponent>(club) && HasComp<DeviceLinkSourceComponent>(club), null);
-
-        slots.TryEject(club, OxydModularPdaComponent.PeripheralSlotId, null, out var ejected);
-        if (ejected != null)
-            Del(ejected.Value);
-
-        var med = Spawn("OxydHwScannerMedical", coords);
-        run.Check("pda.install-medscan",
-            slots.TryInsert(club, OxydModularPdaComponent.PeripheralSlotId, med, null), null);
-        modSys.Recalculate((club, mod));
-        run.Check("pda.medscan-kind", mod.ActiveScanner == OxydScannerKind.Medical, $"{mod.ActiveScanner}");
-        run.Check("pda.medscan-comp", HasComp<HealthAnalyzerComponent>(club), null);
-
-        slots.TryEject(club, OxydModularPdaComponent.PeripheralSlotId, null, out ejected);
-        if (ejected != null)
-            Del(ejected.Value);
-
-        var priceHw = Spawn("OxydHwScannerPrice", coords);
-        slots.TryInsert(club, OxydModularPdaComponent.PeripheralSlotId, priceHw, null);
-        modSys.Recalculate((club, mod));
-        var target = Spawn("OxydArtworkStatue", coords);
-        var ev = new Content.Shared.Interaction.AfterInteractEvent(actor, club, target, Transform(target).Coordinates, true);
-        EntityManager.EventBus.RaiseLocalEvent(club, ev);
-        run.Check("pda.pricescan-buffer",
-            mod.ActiveScanner == OxydScannerKind.Price && (mod.ScanBuffer?.Contains("PRICE") ?? false),
-            mod.ScanBuffer);
-
-        var loginA = $"qa{Environment.TickCount % 100000}a";
-        var loginB = $"qa{Environment.TickCount % 100000}b";
-        run.Check("ntos.email-register-a", email.TryRegister(loginA, "pw", out var err), err);
-        run.Check("ntos.email-register-b", email.TryRegister(loginB, "pw", out err), err);
-        run.Check("ntos.email-login", email.TryLogin(club, loginA, "pw", out err), err);
-        run.Check("ntos.email-send",
-            email.TrySend($"{loginA}@nt.mail", $"{loginB}@nt.mail", "QA", "hello", out err), err);
-        run.Check("ntos.email-inbox",
-            email.GetInbox(loginB).Any(m => m.Subject == "QA"), null);
-
-        var artistPda = Spawn("OxydPdaArtist", coords);
-        chat.GetOrSetName(club, "QaAlice");
-        chat.GetOrSetName(artistPda, "QaBob");
-        var general = chat.ListChannels().FirstOrDefault(c => c.Title == "General");
-        run.Check("ntos.chat-general", general != null, null);
-        if (general != null)
-        {
-            run.Check("ntos.chat-join", chat.TryJoin(club, general.Id, out err), err);
-            chat.TryJoin(artistPda, general.Id, out _);
-            run.Check("ntos.chat-speak", chat.TrySpeak(club, "qa-ping", out err), err);
-            run.Check("ntos.chat-msg",
-                chat.GetChannel(general.Id)?.Messages.Any(m => m.Contains("qa-ping")) == true, null);
-        }
     }
 }

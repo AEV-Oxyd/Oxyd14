@@ -405,7 +405,6 @@
           collection: OxydMachineInsert
         ejectSound:
           collection: OxydMachineInsert
-        predictedInsert: false
       outputSlot:
         whitelistFailPopup: chem-master-component-cannot-put-entity-message
         whitelist:

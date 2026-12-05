@@ -299,55 +299,6 @@ public sealed class OxydAutodocEjectCreditsMessage : BoundUserInterfaceMessage
 {
 }
 
-// ---------------- MIRC (Moebius Internal Reagent Catalogue) ----------------
-// Ports Eris modular_computers/.../medical/chem_catalog.dm: a PDA program that lists
-// the Moebius reagents and how to mix them.
-
-[Serializable, NetSerializable]
-public sealed class OxydMircUiState : BoundUserInterfaceState
-{
-    public List<OxydMircEntry> Entries = new();
-}
-
-[Serializable, NetSerializable]
-public sealed class OxydMircEntry
-{
-    public string Id = string.Empty;
-    public string Name = string.Empty;
-    public string Description = string.Empty;
-    /// <summary>Pre-formatted recipe lines, e.g. "20u Hydrogen + 10u Oxygen".</summary>
-    public List<string> Recipes = new();
-
-    // Eris catalog entry spec block (catalog_entry_reagent.tmpl).
-    /// <summary>Reagent group shown as Eris "Type" (Add/Drug/Medicine...).</summary>
-    public string Type = string.Empty;
-    /// <summary>Physical phase at STP derived from melting/boiling points (Liquid/Solid/Gas).</summary>
-    public string Phase = string.Empty;
-    /// <summary>Substance color as #RRGGBB for the color swatch.</summary>
-    public string ColorHex = "#FFFFFF";
-    /// <summary>Bloodstream metabolism rate in u/s (Eris metabolism field).</summary>
-    public float Metabolism;
-    /// <summary>NSA contribution while metabolising (Eris nerve_system_accumulation). -1 = none.</summary>
-    public float Nsa = -1f;
-    /// <summary>Addiction threshold in units. -1 = non-addictive.</summary>
-    public float AddictionThreshold = -1f;
-    /// <summary>Addiction chance per metabolise. -1 = non-addictive.</summary>
-    public float AddictionChance = -1f;
-    /// <summary>Taste description (flavor name) or empty.</summary>
-    public string Taste = string.Empty;
-    /// <summary>Reactions this reagent takes part in as a reactant (Eris "Takes part in
-    /// reactions"); each links back to the produced catalog entry.</summary>
-    public List<OxydMircLink> UsedIn = new();
-}
-
-/// <summary>A catalog link: display text + the entry it jumps to (null = plain text).</summary>
-[Serializable, NetSerializable]
-public sealed class OxydMircLink
-{
-    public string Label = string.Empty;
-    public string? EntryId;
-}
-
 /// <summary>Eris cryo cell: On/Off toggle for the pod (stock SS14 pods are always-on
 /// once powered; the Eris cell is switched explicitly).</summary>
 [Serializable, NetSerializable]

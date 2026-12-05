@@ -34,46 +34,6 @@
   - type: ActivatableUI
     key: enum.OxydRconUiKey.Key
 
-# Atmos control console — Eris atmos_control.tmpl as fixed console (§7/§11).
-- type: entity
-  parent: OxydRconConsole
-  id: OxydAtmosConsole
-  name: atmos console
-  description: Atmos Console.
-  suffix: Atmos Control
-  components:
-  - type: Sprite
-    state: auth_off
-  - type: OxydAtmosConsole
-  - type: UserInterface
-    interfaces:
-      enum.OxydAtmosUiKey.Key:
-        type: OxydAtmosBui
-  - type: ActivatableUI
-    key: enum.OxydAtmosUiKey.Key
-
-# Air alarm — Eris /obj/machinery/alarm reskin on stock AirAlarm (§7).
-- type: entity
-  parent: AirAlarm
-  id: OxydAirAlarm
-  name: air alarm
-  description: Air Alarm.
-  suffix: Eris
-  components:
-  - type: Sprite
-    sprite: _Oxyd/Technomancer/monitors.rsi
-    layers:
-    - state: alarm0
-    - state: alarm0
-      shader: unshaded
-      map: ["airAlarmState"]
-    - state: alarm_build2
-      map: ["enum.WiresVisualLayers.MaintenancePanel"]
-  - type: UserInterface
-    interfaces:
-      enum.SharedAirAlarmInterfaceKey.Key:
-        type: OxydAirAlarmBui
-
 # Gas canister — Eris /obj/machinery/portable_atmospherics/canister reskin (§7).
 - type: entity
   parent: GasCanister

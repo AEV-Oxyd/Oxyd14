@@ -23,7 +23,7 @@ public sealed class OxydRconBui : BoundUserInterface
         if (_window != null)
             return;
         _window = this.CreateWindow<OxydRconWindow>();
-        _window.Toggled += (ent, field, val) => SendMessage(new OxydRconToggleMessage { Entity = ent, Field = field, Value = val });
+        _window.Toggled += (ent, field, val) => SendMessage(new OxydRconToggleMessage { Target = ent, Field = field, Value = val });
         _window.OnClose += Close;
     }
 

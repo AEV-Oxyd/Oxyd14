@@ -1,17 +1,11 @@
-using Content.Server.Atmos.Monitor.Components;
-using Content.Server.Popups;
 using Content.Server.Power.Components;
-using Content.Server.Power.EntitySystems;
 using Content.Server.Power.SMES;
 using Content.Shared._Oxyd.Technomancer;
 using Content.Shared._Oxyd.Technomancer.Components;
-using Content.Shared.Containers;
 using Content.Shared.Interaction;
-using Content.Shared.Interaction.Events;
-using Content.Shared.Power.EntitySystems;
 using Content.Shared.Materials;
-using Content.Shared.Power;
 using Content.Shared.Power.Components;
+using Content.Shared.Power.EntitySystems;
 using Content.Shared.Stacks;
 using Content.Shared.Tools.Components;
 using Robust.Server.GameObjects;
@@ -22,28 +16,55 @@ using Robust.Shared.Timing;
 namespace Content.Server._Oxyd.Technomancer;
 
 /// <summary>
-/// Server systems for the second Technomancer wave — Eris rcon_console.dm
-/// (remote SMES/breaker control), atmos_control.tmpl (air-alarm monitor list),
-/// autolathe.dm nanoforge (items -> compressed matter), tools/mods mod items,
-/// and the IJIRO RPD + engineering design disks.
+/// Server systems for Technomancer extras — Eris rcon_console.dm
+/// (remote SMES/breaker control), autolathe.dm nanoforge (items -> compressed matter),
+/// and tool mod items.
 /// </summary>
 public sealed partial class TechnomancerExtrasSystem : EntitySystem
 {
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private IPrototypeManager _proto = default!;
-    [Dependency] private SharedTransformSystem _xform = default!;
     [Dependency] private SharedBatterySystem _battery = default!;
-    [Dependency] private PopupSystem _popup = default!;
+    [Dependency] private SharedStackSystem _stack = default!;
+
+    private static readonly EntProtoId CompressedMatterProto = "OxydCompressedMatterSingle";
 
     private TimeSpan _nextPush = TimeSpan.Zero;
+
+    public override void Update(float frameTime)
+    {
+        var now = _timing.CurTime;
+        if (now < _nextPush)
+            return;
+
+        _nextPush = now + TimeSpan.FromSeconds(3);
+        var rcon = EntityQueryEnumerator<OxydActiveRconUiComponent, OxydRconComponent>();
+        while (rcon.MoveNext(out var uid, out _, out var comp))
+        {
+            if (!_ui.IsUiOpen(uid, OxydRconUiKey.Key))
+            {
+                RemCompDeferred<OxydActiveRconUiComponent>(uid);
+                continue;
+            }
+
+            PushRcon((uid, comp));
+        }
+    }
 
     // ---- RCON (Eris rcon_console.dm: SMES rows + breaker rows) ----
 
     [SubscribeLocalEvent]
     private void OnRconOpened(Entity<OxydRconComponent> ent, ref BoundUIOpenedEvent args)
     {
+        EnsureComp<OxydActiveRconUiComponent>(ent.Owner);
         PushRcon(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRconClosed(Entity<OxydRconComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (!_ui.IsUiOpen(ent.Owner, OxydRconUiKey.Key))
+            RemComp<OxydActiveRconUiComponent>(ent.Owner);
     }
 
     private void PushRcon(Entity<OxydRconComponent> ent)
@@ -94,7 +115,7 @@ public sealed partial class TechnomancerExtrasSystem : EntitySystem
     {
         // The client names the target, so only act on what this console lists:
         // SMES units and breaker boxes on the console's own map.
-        if (!TryGetEntity(msg.Entity, out var maybeTarget) || maybeTarget is not { } target ||
+        if (!TryGetEntity(msg.Target, out var maybeTarget) || maybeTarget is not { } target ||
             !Exists(target) || !OnConsoleMap(ent.Owner, target))
             return;
         switch (msg.Field)
@@ -115,27 +136,6 @@ public sealed partial class TechnomancerExtrasSystem : EntitySystem
                 break;
         }
         PushRcon(ent);
-    }
-
-    // ---- Atmos control console (Eris atmos_control.tmpl alarm list) ----
-
-    [SubscribeLocalEvent]
-    private void OnAtmosOpened(Entity<OxydAtmosConsoleComponent> ent, ref BoundUIOpenedEvent args)
-    {
-        var state = new OxydAtmosUiState();
-        var alarms = EntityQueryEnumerator<AirAlarmComponent>();
-        while (alarms.MoveNext(out var uid, out var alarm))
-        {
-            var pos = _xform.GetMapCoordinates(uid);
-            state.Rows.Add(new AtmosRow
-            {
-                Entity = GetNetEntity(uid),
-                Name = MetaData(uid).EntityName,
-                Area = $"grid {pos.MapId} ({pos.Position.X:0},{pos.Position.Y:0})",
-                Status = alarm.State.ToString(),
-            });
-        }
-        _ui.SetUiState(ent.Owner, OxydAtmosUiKey.Key, state);
     }
 
     // ---- Nanoforge (Eris autolathe.dm /obj/machinery/autolathe/nanoforge) ----
@@ -172,8 +172,8 @@ public sealed partial class TechnomancerExtrasSystem : EntitySystem
             return;
         var sheets = ent.Comp.StoredMatter / 10;
         ent.Comp.StoredMatter -= sheets * 10;
-        var stack = Spawn("OxydCompressedMatterSingle", Transform(ent.Owner).Coordinates);
-        EntityManager.System<SharedStackSystem>().SetCount(stack, sheets);
+        var stack = Spawn(CompressedMatterProto, Transform(ent.Owner).Coordinates);
+        _stack.SetCount(stack, sheets);
         PushForge(ent);
         Dirty(ent);
     }
@@ -201,44 +201,5 @@ public sealed partial class TechnomancerExtrasSystem : EntitySystem
         modded.AppliedQualities.Add(ent.Comp.GrantsQuality.Id);
         QueueDel(ent.Owner);
         args.Handled = true;
-    }
-
-    // ---- Design disks (readout of licensed designs) ----
-
-    [SubscribeLocalEvent]
-    private void OnDiskUse(Entity<OxydDesignDiskComponent> ent, ref UseInHandEvent args)
-    {
-        foreach (var d in ent.Comp.Designs)
-            _popup.PopupEntity(d, args.User, args.User);
-        args.Handled = true;
-    }
-
-    public override void Update(float frameTime)
-    {
-        var now = _timing.CurTime;
-        if (now < _nextPush)
-            return;
-        _nextPush = now + TimeSpan.FromSeconds(3);
-        var rcon = EntityQueryEnumerator<OxydRconComponent>();
-        while (rcon.MoveNext(out var uid, out var comp))
-            PushRcon((uid, comp));
-        var atmos = EntityQueryEnumerator<OxydAtmosConsoleComponent>();
-        while (atmos.MoveNext(out var uid, out var comp))
-        {
-            var state = new OxydAtmosUiState();
-            var alarms = EntityQueryEnumerator<AirAlarmComponent>();
-            while (alarms.MoveNext(out var auid, out var alarm))
-            {
-                var pos = _xform.GetMapCoordinates(auid);
-                state.Rows.Add(new AtmosRow
-                {
-                    Entity = GetNetEntity(auid),
-                    Name = MetaData(auid).EntityName,
-                    Area = $"grid {pos.MapId} ({pos.Position.X:0},{pos.Position.Y:0})",
-                    Status = alarm.State.ToString(),
-                });
-            }
-            _ui.SetUiState(uid, OxydAtmosUiKey.Key, state);
-        }
     }
 }

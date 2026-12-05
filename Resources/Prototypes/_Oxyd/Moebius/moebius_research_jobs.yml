@@ -34,7 +34,7 @@
   equipment:
     jumpsuit: erisport_moebius_expedition_overseers_jumpsuit
     outerClothing: erisport_labcoat
-    id: OxydMoebiusPDA
+    id: RnDPDA
 
 - type: startingGear
   id: MoebiusOverseerChameleonOutfit
@@ -62,7 +62,7 @@
   equipment:
     jumpsuit: erisport_moebius_scientists_jumpsuit
     outerClothing: erisport_moebius_scientist_labcoat
-    id: OxydMoebiusPDA
+    id: SciencePDA
     belt: OxydScienceTool
 
 - type: startingGear
@@ -90,7 +90,7 @@
   id: MoebiusRoboticistGear
   equipment:
     jumpsuit: erisport_roboticists_jumpsuit
-    id: OxydMoebiusPDA
+    id: SciencePDA
     belt: ClothingBeltUtility
 
 - type: startingGear
@@ -117,7 +117,7 @@
   id: MoebiusPsychiatristGear
   equipment:
     jumpsuit: erisport_moebius_psychologists_turtleneck
-    id: OxydMoebiusPDA
+    id: PsychologistPDA
 
 - type: startingGear
   id: MoebiusPsychiatristChameleonOutfit

@@ -223,16 +223,6 @@ public sealed partial class ItemSlot
     [Access(typeof(ItemSlotsSystem), Other = AccessPermissions.ReadWriteExecute)]
     public bool Swap = true;
 
-    /// <summary>
-    /// Whether standard insertion interactions into this slot are predicted on the client.
-    /// </summary>
-    /// <remarks>
-    /// When false, clients will not predict the insert (or its sound); the server performs it
-    /// authoritatively once the interaction message arrives.
-    /// </remarks>
-    [DataField]
-    public bool PredictedInsert = true;
-
     public string? ID => ContainerSlot?.ID;
 
     // Convenience properties

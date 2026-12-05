@@ -36,7 +36,7 @@ public sealed class TechnomancerCommand : ToolshedCommand
     [
         "OxydSmesUnit", "OxydBreakerBox", "OxydPulsarConsole",
         "OxydPulsarPowerBridge", "OxydPulsarFuelTank", "OxydShipShieldGenerator",
-        "OxydRconConsole", "OxydAtmosConsole", "OxydAirAlarm",
+        "OxydRconConsole",
         "OxydCanister", "OxydOmniFilter", "OxydOmniMixer",
         "OxydTermoPump", "OxydTermoVolumePump", "OxydPassiveValve",
         "OxydNanoforge",
@@ -47,8 +47,7 @@ public sealed class TechnomancerCommand : ToolshedCommand
         "OxydDuctTape", "OxydCombiDriver", "OxydArmatureCutter",
         "OxydPneumaticCrowbar", "OxydPoweredHammer", "OxydWelderAdv",
         "OxydToolModComplicator",
-        "OxydRapidConstructionDevice", "OxydDesignDiskArk",
-        "OxydDesignDiskIjiro", "OxydCompressedMatterSingle",
+        "OxydRapidConstructionDevice", "OxydCompressedMatterSingle",
     ];
 
     /// <summary>
@@ -240,7 +239,7 @@ public sealed class TechnomancerCommand : ToolshedCommand
                 var target = new EntityUid(int.Parse(a[1]));
                 var rmsg = new OxydRconToggleMessage { Field = a[2], Value = a[3] == "on" };
                 rmsg.Actor = actor ?? uid;
-                rmsg.Entity = man.GetNetEntity(target);
+                rmsg.Target = man.GetNetEntity(target);
                 man.EventBus.RaiseLocalEvent(uid, rmsg);
                 ctx.WriteLine($"{uid}: rcon {a[2]}={a[3]} on {target}");
                 break;
