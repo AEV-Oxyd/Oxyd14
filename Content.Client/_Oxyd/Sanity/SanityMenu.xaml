@@ -1,9 +1,10 @@
 <controls:SanityMenu
     xmlns="https://spacestation14.io"
-    xmlns:controls="clr-namespace:Content.Client._Oxyd.Sanity">
+    xmlns:controls="clr-namespace:Content.Client._Oxyd.Sanity"
+    xmlns:ui="clr-namespace:Content.Client._Oxyd.UI">
     <VBox>
         <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/sanity.png"/>
+            <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/sanity.png"/>
             <VBox>
                 <Label Text="Sanity"/>
                 <Label Text="Represents your character's wellbeing.Low sanity makes you susceptible to breakdowns."/>
@@ -12,7 +13,7 @@
             </VBox>
         </HBox>
         <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/insight.png"/>
+            <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/insight.png"/>
             <VBox>
                 <Label Text="Insight"/>
                 <Label Text="Represents your learnings and observations from experience."/>
@@ -21,7 +22,7 @@
             </VBox>
         </HBox>
         <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/style.png"/>
+            <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/style.png"/>
             <VBox>
                 <Label Text="Style"/>
                 <Label Text="Represents how stylish your character is. Good clothes do more than make you look good"/>
@@ -30,7 +31,7 @@
             </VBox>
         </HBox>
         <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/desire.png"/>
+            <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/desire.png"/>
             <VBox>
                 <Label Text="Desire"/>
                 <Label Text="Once you gain insight you will need to fulfill a desire to cash in on it."/>

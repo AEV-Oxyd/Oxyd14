@@ -247,6 +247,9 @@ binds:
 - function: OpenInventoryMenu
   type: State
   key: I
+- function: ZoneSelectorDrag
+  type: State
+  key: Alt
 - function: SmartEquipBackpack
   type: State
   key: B

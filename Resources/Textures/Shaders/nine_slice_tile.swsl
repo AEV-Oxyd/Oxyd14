@@ -1,0 +1,10 @@
+// Repeats a sub-rectangle of the bound texture across the drawn quad.
+// The quad's UVs are expected to run past the sub-rectangle; they are wrapped back into it here.
+// innerStart: lowest UV of the sub-rectangle. innerSize: UV extent of the sub-rectangle.
+uniform highp vec2 innerStart;
+uniform highp vec2 innerSize;
+
+void fragment() {
+    highp vec2 uv = innerStart + mod(UV - innerStart, innerSize);
+    COLOR = zTexture(uv);
+}
