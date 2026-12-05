@@ -1,9 +1,8 @@
 using Content.Server._Oxyd.SanityInsightAndResting;
-using Content.Shared._Oxyd.Sanity;
 using Content.Server.Cargo.Components;
 using Content.Shared._Oxyd.Economy;
+using Content.Shared._Oxyd.Sanity;
 using Content.Shared._Oxyd.Skills;
-using Content.Shared.Cargo.Components;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Materials;
 using Content.Shared.Popups;
@@ -17,6 +16,16 @@ namespace Content.Server._Oxyd.Economy;
 /// <summary>Eris artist_bench — materials, insight, oddity inspiration, artist perk.</summary>
 public sealed partial class OxydArtistBenchSystem : EntitySystem
 {
+    [Dependency] private UserInterfaceSystem _ui = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SanitySystem _sanity = default!;
+    [Dependency] private SharedMaterialStorageSystem _materials = default!;
+    [Dependency] private ItemSlotsSystem _slots = default!;
+    [Dependency] private SharedSkillSystem _skills = default!;
+    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private MetaDataSystem _meta = default!;
+    [Dependency] private OxydArtworkTextSystem _artwork = default!;
+
     private static readonly ProtoId<SkillPrototype> SkillRob = "Rob";
     private static readonly ProtoId<SkillPrototype> SkillVig = "Vig";
     private static readonly ProtoId<SkillPrototype> SkillTgh = "Tgh";
@@ -28,16 +37,6 @@ public sealed partial class OxydArtistBenchSystem : EntitySystem
     [
         SkillRob, SkillVig, SkillTgh, SkillCog, SkillMec, SkillBio,
     ];
-
-    [Dependency] private UserInterfaceSystem _ui = default!;
-    [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private SanitySystem _sanity = default!;
-    [Dependency] private SharedMaterialStorageSystem _materials = default!;
-    [Dependency] private ItemSlotsSystem _slots = default!;
-    [Dependency] private SharedSkillSystem _skills = default!;
-    [Dependency] private IRobustRandom _random = default!;
-    [Dependency] private MetaDataSystem _meta = default!;
-    [Dependency] private OxydArtworkTextSystem _artwork = default!;
 
     [SubscribeLocalEvent]
     private void OnOpened(Entity<OxydArtistBenchComponent> ent, ref BoundUIOpenedEvent args)
@@ -121,9 +120,6 @@ public sealed partial class OxydArtistBenchSystem : EntitySystem
 
         var staticPrice = EnsureComp<StaticPriceComponent>(art);
         staticPrice.Price = price;
-
-        var overrideSell = EnsureComp<OverrideSellComponent>(art);
-        overrideSell.OverrideAccount = OxydEconomyConstants.EmployerGuild;
 
         var artwork = EnsureComp<OxydArtworkComponent>(art);
         artwork.InsightInvested = used;

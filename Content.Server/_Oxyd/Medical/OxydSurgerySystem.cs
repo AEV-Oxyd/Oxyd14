@@ -59,11 +59,12 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
 
-    private const string ImplantContainerId = "oxyd-surgery-implants";
     private static readonly ProtoId<TagPrototype> CableCoilTag = "CableCoil";
 
     /// <summary>Eris required_stat = STAT_BIO: the skill surgery rolls against.</summary>
     private static readonly ProtoId<SkillPrototype> SurgerySkill = "Bio";
+
+    private const string ImplantContainerId = "oxyd-surgery-implants";
 
     /// <summary>Reference "expert" skill level (Eris STAT_LEVEL_GODLIKE analogue).</summary>
     private const int SkillExpertLevel = 100;
@@ -272,11 +273,19 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         return false;
     }
 
-    // Eris do_surgery: map the clicked tool straight onto the applicable step for the best organ.
+    // Eris do_surgery: map the clicked tool straight onto the applicable step for the best organ,
+    // preferring the surgeon's targeted zone (Eris zone_sel) before falling back to other organs.
     private bool TryDirectStep(EntityUid user, EntityUid patient, EntityUid toolEnt,
         OxydSurgeryToolComponent? tool, OxydSurgeryTool tools)
     {
         var organs = GetOrganEntries(patient);
+        if (TryComp<OxydBodyTargetingComponent>(user, out var targeting))
+        {
+            var zone = targeting.TargetedZone;
+            organs = organs
+                .OrderByDescending(o => o.Organ.Category == zone)
+                .ToList();
+        }
 
         OrganEntry FirstExternal(Func<OxydOrganSurgeryComponent, bool> pred) =>
             organs.FirstOrDefault(o => _wounds.IsExternal(o.Organ) && !o.Surg.Robotic && pred(o.Surg));
@@ -451,13 +460,13 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         // this organ blocks a second surgeon's step on it.
         if (surg.RunningStep != null)
         {
-            _popup.PopupEntity("That organ is already being operated on.", surgeon, surgeon);
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-surgery-busy"), surgeon, surgeon);
             return;
         }
         // Reviewer: the tool must still be held when the step starts.
         if (tool is { } held && !_hands.IsHolding(surgeon, held))
         {
-            _popup.PopupEntity("You're not holding that tool anymore.", surgeon, surgeon);
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-surgery-tool-dropped"), surgeon, surgeon);
             return;
         }
         // Eris: duration scales with patient pain, surgeon skill and tool quality.
@@ -506,7 +515,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         if (s.Tool is { } rec && !_hands.IsHolding(args.Actor, rec))
             s.Tool = HeldStepItem(args.Actor);
         var tools = ToolFlagsOf(s.Tool);
-        if (!AvailableSteps(tools, s.Tool, organComp, surg,
+        if (!AvailableSteps(tools, organComp, surg,
                 s.Tool is { } held && IsTransplantItem(held),
                 s.Tool is { } h2 && CanImplant(h2)).Contains(args.Step))
             return;
@@ -590,7 +599,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         if ((itemStep && tool == null) ||
             (needed != OxydSurgeryTool.None && (HeldToolFlags(surgeon) & needed) == 0))
         {
-            _popup.PopupEntity("You're not holding the right tool anymore.", surgeon, surgeon);
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-surgery-wrong-tool"), surgeon, surgeon);
             return;
         }
         var toolComp = tool is { } t2 ? CompOrNull<OxydSurgeryToolComponent>(t2) : null;
@@ -599,10 +608,13 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         // (e.g. a held organ) — Eris rolls the required tool's quality instead,
         // so take the best surgical quality across the surgeon's hands.
         var quality = toolComp?.Quality ?? BestHeldToolQuality(surgeon);
-        // Eris use_tool_extended(required_stat): skill shifts the success roll too.
+        // Eris use_tool_extended(required_stat): skill and patient pain shift the success roll.
         var skillBonus = (int) Math.Clamp(SkillLevel(surgeon) / 10f, -15, 20);
+        var painPenalty = TryComp<PainComponent>(patient, out var pain) && pain.SevereThreshold > 0
+            ? (int) Math.Clamp(pain.CurrentPain / pain.SevereThreshold * 20f, 0f, 30f)
+            : 0;
         var chance = Math.Clamp(quality - StepDifficulty(args.Step) - (args.SelfSurgery ? 20 : 0)
-            + skillBonus, 5, 95);
+            - painPenalty + skillBonus, 5, 95);
         var success = _random.Prob(chance / 100f);
 
         InflictAgony(surgeon, patient, args.Step);
@@ -639,6 +651,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         if (surg.Incision != OxydIncisionStage.None)
             surg.Clamped = false;
         Dirty(organ, surg);
+        _wounds.SyncActiveState(organ, surg);
 
         _damage.TryChangeDamage(patient, new DamageSpecifier { DamageDict = { ["Slash"] = 6 } },
             ignoreResistances: true);
@@ -785,6 +798,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         }
 
         Dirty(organ, surg);
+        _wounds.SyncActiveState(organ, surg);
         return false;
     }
 
@@ -955,7 +969,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
             var efficiency = Math.Clamp(
                 (OxydOrganSurgeryComponent.OrganMaxDamage - surg.OrganDamage) /
                 OxydOrganSurgeryComponent.OrganMaxDamage * 100f, 0f, 100f);
-            var steps = AvailableSteps(state.HeldTools, s.Tool, organ, surg,
+            var steps = AvailableSteps(state.HeldTools, organ, surg,
                 s.Tool is { } held && IsTransplantItem(held),
                 s.Tool is { } h2 && CanImplant(h2));
             var entry = new OxydSurgeryOrganEntry
@@ -1128,7 +1142,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         _ => OxydSurgeryTool.None,
     };
 
-    private List<OxydSurgeryStep> AvailableSteps(OxydSurgeryTool tools, EntityUid? heldItem,
+    private List<OxydSurgeryStep> AvailableSteps(OxydSurgeryTool tools,
         OrganComponent organ, OxydOrganSurgeryComponent surg, bool heldOrgan = false,
         bool implantable = false)
     {

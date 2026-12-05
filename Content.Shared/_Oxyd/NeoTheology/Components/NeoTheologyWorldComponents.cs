@@ -80,6 +80,10 @@ public sealed partial class LastShelterComponent : Component
     public Dictionary<EntityUid, EntityUid> OfferActions = new();
 }
 
+/// <summary>Active marker attached to a Last Shelter while a ghost clone offer is pending.</summary>
+[RegisterComponent]
+public sealed partial class ActiveLastShelterOfferComponent : Component;
+
 [RegisterComponent]
 public sealed partial class NeoTheologyObjectiveComponent : Component
 {

@@ -156,9 +156,15 @@ public sealed partial class OxydSleeperWindow : FancyWindow
 
             var units = new ErisSubLabel(Loc.GetString("oxyd-sleeper-in-patient",
                 ("units", (int) chem.InPatient)));
-            units.SetWidth = 110f;
+            units.SetWidth = 95f;
             units.ClipText = true;
             row.AddChild(units);
+
+            var stored = new ErisSubLabel(Loc.GetString("oxyd-sleeper-stored",
+                ("units", (int) chem.Stored)));
+            stored.SetWidth = 80f;
+            stored.ClipText = true;
+            row.AddChild(stored);
 
             row.AddChild(new Control { HorizontalExpand = true });
 

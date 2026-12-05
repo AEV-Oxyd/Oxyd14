@@ -17,13 +17,13 @@ namespace Content.Server._Oxyd.Economy;
 /// </summary>
 public sealed partial class OxydPosDevicesSystem : EntitySystem
 {
-    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
-    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
-
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private StackSystem _stacks = default!;
     [Dependency] private InventorySystem _inventory = default!;
+
+    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
+    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     private int ResolveLinkedAccount(int linked, string departmentId)
     {

@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.Linq;
 using Content.Server._Oxyd.Medical;
 using Content.Shared._Oxyd.Medical;
@@ -38,13 +37,6 @@ namespace Content.Server._Oxyd.NeoTheology;
 /// </summary>
 public sealed partial class NeoTheologyFoundationSystem : EntitySystem
 {
-    private const float ShedBluntPerStack = 20f;
-    private const int AtheistHeatMin = 5, AtheistHeatMax = 25;
-    private const int EjectCellularMin = 55, EjectCellularMax = 60;
-    private const int EjectAsphyxiationMin = 100, EjectAsphyxiationMax = 150;
-    private const int EjectHeatMin = 100, EjectHeatMax = 175;
-    private const int EjectRadiationMin = 40, EjectRadiationMax = 60;
-
     [Dependency] private CruciformSystem _cruciform = default!;
     [Dependency] private LitanyEffectSystem _effects = default!;
     [Dependency] private CruciformUpgradeSystem _upgrades = default!;
@@ -61,6 +53,13 @@ public sealed partial class NeoTheologyFoundationSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedProjectileSystem _projectiles = default!;
     [Dependency] private IRobustRandom _random = default!;
+
+    private const float ShedBluntPerStack = 20f;
+    private const int AtheistHeatMin = 5, AtheistHeatMax = 25;
+    private const int EjectCellularMin = 55, EjectCellularMax = 60;
+    private const int EjectAsphyxiationMin = 100, EjectAsphyxiationMax = 150;
+    private const int EjectHeatMin = 100, EjectHeatMax = 175;
+    private const int EjectRadiationMin = 40, EjectRadiationMax = 60;
 
 
     /// <summary>
@@ -190,16 +189,19 @@ public sealed partial class NeoTheologyFoundationSystem : EntitySystem
 
         var xform = Transform(ent.Owner);
         var found = false;
-        foreach (var (mob, faction) in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(xform.Coordinates, 14f))
+        var hostileFactions = _cruciform.GetHostileFactions();
+        if (hostileFactions.Count > 0)
         {
-            if (_mobState.IsDead(mob) || HasComp<HumanoidProfileComponent>(mob) || HasComp<CruciformBearerComponent>(mob))
-                continue;
-            if (_cruciform.GetRules() is not { } rules ||
-                !_factions.IsMemberOfAny((mob, faction), rules.HostileFactions))
-                continue;
+            foreach (var (mob, faction) in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(xform.Coordinates, 14f))
+            {
+                if (_mobState.IsDead(mob) || HasComp<HumanoidProfileComponent>(mob) || HasComp<CruciformBearerComponent>(mob))
+                    continue;
+                if (!_factions.IsMemberOfAny((mob, faction), hostileFactions))
+                    continue;
 
-            found = true;
-            break;
+                found = true;
+                break;
+            }
         }
 
         if (found)

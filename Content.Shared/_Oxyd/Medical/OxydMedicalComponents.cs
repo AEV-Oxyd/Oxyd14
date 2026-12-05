@@ -66,13 +66,43 @@ public sealed partial class OxydNsaComponent : Component
     public TimeSpan NextUpdate;
 }
 
-/// <summary>Sleeper: stasis bed with a fixed injection menu (Eris Sleeper.dm). Bed occupancy uses the
-/// standard machine container; chems are injected straight into the occupant's bloodstream.</summary>
+/// <summary>Active marker attached while a mob has non-zero NSA load or active tolerance.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveNsaComponent : Component;
+
+/// <summary>Active marker attached while a sleeper has an open UI or active dialysis.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveSleeperComponent : Component;
+
+/// <summary>Active marker attached while an autodoc is actively operating.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveAutodocComponent : Component;
+
+/// <summary>Active marker attached while a centrifuge or electrolyzer is spinning.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveChemProcessorComponent : Component;
+
+/// <summary>Active marker attached to a body at risk of anoxic/brain organ death.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveOrganDeathComponent : Component;
+
+/// <summary>Active marker attached to an organ with active bleeding or splinted fracture healing.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveWoundComponent : Component;
+
+/// <summary>Active marker attached to an inflamed appendix.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveAppendixComponent : Component;
+
+/// <summary>Sleeper: stasis bed with a fixed injection menu pulling from internal chemical storage
+/// (Eris Sleeper.dm). Bed occupancy uses the standard machine container; chems are pulled from
+/// the sleeper's internal reservoir into the occupant's bloodstream.</summary>
 [RegisterComponent]
 public sealed partial class OxydSleeperComponent : Component
 {
     public static readonly string BodyContainerId = "oxyd_sleeper_body";
     public static readonly string BeakerContainerId = "oxyd_sleeper_beaker";
+    public static readonly string StorageSolutionName = "oxyd_sleeper_storage";
 
     /// <summary>Eris sleeper chem menu (6 slots).</summary>
     [DataField]
@@ -87,11 +117,6 @@ public sealed partial class OxydSleeperComponent : Component
     /// beaker; auto-stops when the beaker fills or is removed.</summary>
     [DataField]
     public float DialysisRate = 3f;
-
-    /// <summary>Energy drained from the sleeper's battery per reagent unit injected
-    /// (Eris use_power(amount * CHEM_SYNTH_ENERGY) — chems are synthesized, not free).</summary>
-    [DataField]
-    public float ChemPowerCost = 30f;
 
     /// <summary>Whether dialysis is currently running (Eris `filtering`).</summary>
     public bool Filtering;
@@ -232,6 +257,10 @@ public sealed partial class OxydIvDripComponent : Component
     /// <summary>Whether to draw blood out of the patient instead of injecting.</summary>
     [DataField, AutoNetworkedField]
     public bool DrainMode;
+
+    /// <summary>Whether the IV stand is wheeled on rollers and follows the attached target.</summary>
+    [DataField]
+    public bool OnRollers = true;
 }
 
 /// <summary>Present on an IV drip only while a line is attached — keeps the
@@ -246,6 +275,14 @@ public sealed partial class OxydActiveIvDripComponent : Component
     /// <summary>User who attached the line (admin-log/consent trail).</summary>
     [DataField, AutoNetworkedField]
     public NetEntity AttachedBy;
+}
+
+/// <summary>Present on a patient (or their buckled rollerbed) while an IV drip is attached,
+/// enabling event-driven roller following on MoveEvent.</summary>
+[RegisterComponent]
+public sealed partial class OxydIvAttachedTargetComponent : Component
+{
+    public HashSet<EntityUid> Drips = new();
 }
 
 /// <summary>Stasis bag (Eris stasis_bag.dm): one-use bodybag that halts a patient's deterioration.</summary>
@@ -309,30 +346,6 @@ public sealed partial class OxydScannerItemComponent : Component
 public sealed partial class OxydScannerPodComponent : Component
 {
     public static readonly string OccupantContainerId = "oxyd_scanner_occupant";
-}
-
-/// <summary>Eris organ bioprinter: stores biomass, prints replacement organs.</summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentPause]
-public sealed partial class OxydBioprinterComponent : Component
-{
-    /// <summary>Stored biomass (Eris stored_matter). Round-start preload mirrors Eris (200).</summary>
-    [DataField]
-    public int StoredMatter = 200;
-
-    [DataField]
-    public int MaxMatter = 300;
-
-    /// <summary>A blood sample was injected (Eris loaded_dna). Cosmetic parity flag.</summary>
-    [DataField]
-    public bool HasBloodSample;
-
-    /// <summary>Busy printing an organ.</summary>
-    [DataField]
-    public bool Working;
-
-    /// <summary>When the current print finishes (Eris working animation window).</summary>
-    [AutoPausedField]
-    public TimeSpan NextFinish;
 }
 
 /// <summary>Eris appendix.dm: spontaneous appendicitis - inflamed counter ticks

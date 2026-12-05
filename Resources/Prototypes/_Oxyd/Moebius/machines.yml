@@ -38,15 +38,27 @@
         type: OxydSleeperBoundUserInterface
   - type: ApcPowerReceiver
     powerLoad: 400
-  # Eris synthesizes chems on injection and charges power per unit; the battery
-  # buffer is what each injection drains (recharges from the APC net).
-  - type: Battery
-    netsync: false
-    maxCharge: 30000
-    startingCharge: 30000
-  - type: ApcPowerReceiverBattery
-    idleLoad: 50
-    batteryRechargeRate: 500
+  # Internal chemical reservoir — injections pull from here rather than
+  # creating chemicals out of thin air; refillable with beakers/jugs.
+  - type: SolutionContainerManager
+    solutions:
+      oxyd_sleeper_storage:
+        maxVol: 300
+        reagents:
+        - ReagentId: OxydMedSynthInaprovaline
+          Quantity: 50
+        - ReagentId: ChloralHydrate
+          Quantity: 50
+        - ReagentId: OxydMedParacetamol
+          Quantity: 50
+        - ReagentId: Dylovene
+          Quantity: 50
+        - ReagentId: Dexalin
+          Quantity: 50
+        - ReagentId: Tricordrazine
+          Quantity: 50
+  - type: RefillableSolution
+    solution: oxyd_sleeper_storage
   - type: Appearance
   - type: GenericVisualizer
     visuals:

@@ -24,11 +24,11 @@ public sealed partial class AltarSystem : EntitySystem
     [Dependency] private PaperSystem _paper = default!;
     [Dependency] private NeoTheologyMachineSystem _machines = default!;
 
-    /// <summary>How far from the caster an altar still counts as theirs — the litany's own reach.</summary>
-    private const float RitualReach = 1.5f;
-
     /// <summary>Paper the baptismal record is printed on.</summary>
     private static readonly EntProtoId BaptismalRecordPaper = "Paper";
+
+    /// <summary>How far from the caster an altar still counts as theirs — the litany's own reach.</summary>
+    private const float RitualReach = 1.5f;
 
     /// <summary>
     /// BaptismalRecord bridge (Eris <c>rituals/priest.dm:213-230</c>): a paper listing the

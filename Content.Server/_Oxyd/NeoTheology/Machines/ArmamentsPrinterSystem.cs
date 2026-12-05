@@ -34,6 +34,24 @@ public sealed partial class ArmamentsPrinterSystem : EntitySystem
     private const float UiRefresh = 1f;
     private float _uiAccum;
 
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        _uiAccum += frameTime;
+        if (_uiAccum < UiRefresh)
+            return;
+        _uiAccum = 0f;
+
+        var query = EntityQueryEnumerator<ActiveArmamentsUiComponent, ArmamentsPrinterComponent, UserInterfaceComponent>();
+        while (query.MoveNext(out var uid, out _, out _, out var ui))
+        {
+            if (_ui.IsUiOpen((uid, ui), ArmamentsPrinterUiKey.Key))
+                UpdateUi(uid);
+            else
+                RemComp<ActiveArmamentsUiComponent>(uid);
+        }
+    }
+
     /// <summary>
     /// OrderArmaments bridge (Eris <c>rituals/priest.dm:492-520</c>): the priest opens the shop
     /// from the machine; Eris opened the EOTP's own armory UI, the fork's shop is this printer
@@ -95,25 +113,19 @@ public sealed partial class ArmamentsPrinterSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnUiOpened(EntityUid uid, ArmamentsPrinterComponent component, AfterActivatableUIOpenEvent args)
+    private void OnUiOpened(EntityUid uid, ArmamentsPrinterComponent component, BoundUIOpenedEvent args)
     {
+        if (args.UiKey is not ArmamentsPrinterUiKey.Key)
+            return;
+        EnsureComp<ActiveArmamentsUiComponent>(uid);
         UpdateUi(uid);
     }
 
-    public override void Update(float frameTime)
+    [SubscribeLocalEvent]
+    private void OnUiClosed(EntityUid uid, ArmamentsPrinterComponent component, BoundUIClosedEvent args)
     {
-        base.Update(frameTime);
-        _uiAccum += frameTime;
-        if (_uiAccum < UiRefresh)
-            return;
-        _uiAccum = 0f;
-
-        var query = EntityQueryEnumerator<ArmamentsPrinterComponent, UserInterfaceComponent>();
-        while (query.MoveNext(out var uid, out _, out var ui))
-        {
-            if (_ui.IsUiOpen((uid, ui), ArmamentsPrinterUiKey.Key))
-                UpdateUi(uid);
-        }
+        if (args.UiKey is ArmamentsPrinterUiKey.Key && !_ui.IsUiOpen(uid, ArmamentsPrinterUiKey.Key))
+            RemComp<ActiveArmamentsUiComponent>(uid);
     }
 
     [SubscribeLocalEvent]
@@ -149,8 +161,6 @@ public sealed partial class ArmamentsPrinterSystem : EntitySystem
             var cost = eyeComp is not null ? _eye.GetCost(eyeComp, armament) : armament.GetCost(0);
             entries.Add(new ArmamentEntry(
                 armament.ID,
-                Loc.GetString(armament.Name),
-                armament.Desc is { } desc ? Loc.GetString(desc) : string.Empty,
                 cost,
                 eyeComp is not null && eyeComp.ArmamentsPoints >= cost));
         }

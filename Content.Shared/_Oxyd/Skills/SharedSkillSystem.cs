@@ -14,6 +14,44 @@ public abstract partial class SharedSkillSystem : EntitySystem
     [Dependency] protected IGameTiming timing = default!;
     [Dependency] protected EntityQuery<MobSkillComponent> sq = default!;
 
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        var now = timing.CurTime;
+        var iter = EntityQueryEnumerator<ActiveSkillBuffComponent, MobSkillComponent>();
+        while (iter.MoveNext(out var uid, out _, out var comp))
+        {
+            var hadUpdate = false;
+            var anyTimed = false;
+            foreach (var (_, buffs) in comp.buffSources)
+            {
+                foreach (var (_, data) in buffs)
+                {
+                    var oldC = data.Count;
+                    data.RemoveAll(buff => buff.expires < now);
+                    hadUpdate |= data.Count != oldC;
+                    if (!anyTimed)
+                    {
+                        foreach (var b in data)
+                        {
+                            if (b.expires < TimeSpan.MaxValue)
+                            {
+                                anyTimed = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (hadUpdate)
+                RecalculateBuffs((uid, comp));
+
+            if (!anyTimed)
+                RemComp<ActiveSkillBuffComponent>(uid);
+        }
+    }
+
     public void ModifySkill(Entity<MobSkillComponent> ent, ProtoId<SkillPrototype> skill, int amount)
     {
         ent.Comp.skills[skill][0] += amount;
@@ -78,6 +116,8 @@ public abstract partial class SharedSkillSystem : EntitySystem
             ent.Comp.buffSources[skill][id] = new();
         var buff = new MobSkillComponent.BuffData() { amount = amount, expires = expires is null ? TimeSpan.MaxValue : expires.Value };
         ent.Comp.buffSources[skill][id].Add(buff);
+        if (buff.expires < TimeSpan.MaxValue)
+            EnsureComp<ActiveSkillBuffComponent>(ent);
         RecalculateBuffs(ent);
         return buff;
     }
@@ -96,12 +136,16 @@ public abstract partial class SharedSkillSystem : EntitySystem
             if (old.amount == amount)
             {
                 old.expires = expires ?? TimeSpan.MaxValue;
+                if (old.expires < TimeSpan.MaxValue)
+                    EnsureComp<ActiveSkillBuffComponent>(ent);
             }
             return old;
         }
         ent.Comp.buffSources[skill][id].Clear();
         var buff = new MobSkillComponent.BuffData() { amount = amount, expires = expires ?? TimeSpan.MaxValue};
         ent.Comp.buffSources[skill][id].Add(buff);
+        if (buff.expires < TimeSpan.MaxValue)
+            EnsureComp<ActiveSkillBuffComponent>(ent);
         RecalculateBuffs(ent);
         return buff;
     }
@@ -142,29 +186,6 @@ public abstract partial class SharedSkillSystem : EntitySystem
         }
         Dirty(ent);
         RaiseLocalEvent(ent, new SkillsRecalculatedEvent(), broadcast: true);
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        var iter = EntityQueryEnumerator<MobSkillComponent>();
-        foreach (var instance in iter)
-        {
-            var hadUpdate = false;
-            foreach (var (_, buffs) in instance.Comp.buffSources)
-            {
-                foreach (var (key, data) in buffs)
-                {
-                    var oldC = data.Count;
-                    data.RemoveAll(buff => buff.expires < timing.CurTime);
-                    hadUpdate |= data.Count != oldC;
-                }
-                
-            }
-            if(hadUpdate)
-                RecalculateBuffs(instance);
-
-        }
     }
 }
 

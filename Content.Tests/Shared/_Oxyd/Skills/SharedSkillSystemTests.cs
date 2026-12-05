@@ -20,7 +20,15 @@ public sealed class SharedSkillSystemTests : ContentUnitTest
     private TestSkillSystem _skillSystem = default!;
     private TimeSpan _currentTime;
 
-    protected override Type[] ExtraComponents => new[] { typeof(MobSkillComponent) };
+    protected override Type[] ExtraComponents => new[] { typeof(MobSkillComponent), typeof(ActiveSkillBuffComponent) };
+
+    protected override void OverrideIoC()
+    {
+        base.OverrideIoC();
+        var timing = new Mock<IGameTiming>();
+        timing.SetupGet(value => value.CurTime).Returns(() => _currentTime);
+        IoCManager.Instance!.RegisterInstance<IGameTiming>(timing.Object, overwrite: true);
+    }
 
     [OneTimeSetUp]
     public void OneTimeSetup()
@@ -38,11 +46,8 @@ public sealed class SharedSkillSystemTests : ContentUnitTest
 
         _entityManager = IoCManager.Resolve<IEntityManager>();
 
-        var timing = new Mock<IGameTiming>();
-        timing.SetupGet(value => value.CurTime).Returns(() => _currentTime);
-
         _skillSystem = new TestSkillSystem();
-        _skillSystem.Configure((EntityManager) _entityManager, _prototypeManager, timing.Object);
+        IoCManager.Resolve<IEntitySystemManager>().DependencyCollection.InjectDependencies(_skillSystem);
     }
 
     [SetUp]
@@ -171,13 +176,5 @@ public sealed class SharedSkillSystemTests : ContentUnitTest
         return (uid, component);
     }
 
-    private sealed class TestSkillSystem : SharedSkillSystem
-    {
-        public void Configure(EntityManager entityManager, IPrototypeManager prototypeManager, IGameTiming timing)
-        {
-            EntityManager = entityManager;
-            ProtoMan = prototypeManager;
-            this.timing = timing;
-        }
-    }
+    private sealed class TestSkillSystem : SharedSkillSystem;
 }

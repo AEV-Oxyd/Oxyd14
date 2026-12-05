@@ -26,13 +26,13 @@ public sealed partial class NeoTheologyDoorSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedStackSystem _stack = default!;
 
+    private static readonly ProtoId<StackPrototype> BiomatterStack = NeoTheologyPrototypes.BiomatterStack;
+
     /// <summary>Eris <c>REPAIR_DOOR_AMOUNT</c>: biomatter needed to repair one holy door.</summary>
     public const int RepairCost = 10;
 
     /// <summary>How far off a scanned tile a biomatter stack still counts as lying on it.</summary>
     private const float ScanRadius = 0.6f;
-
-    private static readonly ProtoId<StackPrototype> BiomatterStack = NeoTheologyPrototypes.BiomatterStack;
 
     [SubscribeLocalEvent]
     private void OnDamaged(EntityUid uid, NeoTheologyDoorComponent component, DamageDealtEvent args)

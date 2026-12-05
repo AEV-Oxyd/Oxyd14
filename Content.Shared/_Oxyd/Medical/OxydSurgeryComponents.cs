@@ -71,6 +71,10 @@ public sealed partial class OxydOrganSurgeryComponent : Component
     [AutoPausedField]
     public TimeSpan NextDecay;
 
+    /// <summary>Time until which direct oxygenation chemicals halt out-of-body metabolic decay.</summary>
+    [AutoPausedField]
+    public TimeSpan OxygenatedUntil;
+
     /// <summary>Display cap for the health bar on an organ (Eris organ.max_damage ~ 60).</summary>
     public const float OrganMaxDamage = 60f;
 

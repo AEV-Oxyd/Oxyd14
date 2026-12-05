@@ -89,6 +89,10 @@
         - MachineLayer
   - type: Anchorable
   - type: OxydPulsar
+  - type: DeviceLinkSource
+    range: 12
+    ports:
+    - OxydPulsarConsole
   - type: UserInterface
     interfaces:
       enum.OxydPulsarUiKey.Key:
@@ -122,6 +126,9 @@
         - MachineLayer
   - type: Anchorable
   - type: OxydPulsarBridge
+  - type: DeviceLinkSink
+    ports:
+    - OxydPulsarBridge
   # Backing store is effectively infinite while the satellite is on beam —
   # Eris PULSAR_100_POWER * effective% flows as long as Connected.
   - type: Battery

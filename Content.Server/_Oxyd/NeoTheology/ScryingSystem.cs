@@ -29,7 +29,27 @@ public sealed partial class ScryingSystem : EntitySystem
     {
         base.Initialize();
         _players.PlayerStatusChanged += OnPlayerStatusChanged;
+    }
 
+    public override void Shutdown()
+    {
+        _players.PlayerStatusChanged -= OnPlayerStatusChanged;
+        base.Shutdown();
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<ScryingSessionComponent>();
+        while (query.MoveNext(out var uid, out var session))
+        {
+            if (now >= session.EndsAt || TerminatingOrDeleted(session.Target) ||
+                EntityManager.IsQueuedForDeletion(session.Target) ||
+                session.Marker is not { } marker || TerminatingOrDeleted(marker))
+                RemCompDeferred<ScryingSessionComponent>(uid);
+        }
     }
 
     /// <summary>
@@ -43,12 +63,6 @@ public sealed partial class ScryingSystem : EntitySystem
         args.Handled = args.ValidateOnly
             ? CanStartSession(args.Caster, args.Target)
             : TryStartSession(args.Caster, args.Target, args.Duration);
-    }
-
-    public override void Shutdown()
-    {
-        _players.PlayerStatusChanged -= OnPlayerStatusChanged;
-        base.Shutdown();
     }
 
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
@@ -85,21 +99,6 @@ public sealed partial class ScryingSystem : EntitySystem
         return !TerminatingOrDeleted(caster) && !TerminatingOrDeleted(target) &&
                HasComp<EyeComponent>(caster) && !_mobState.IsDead(caster) &&
                !HasComp<ScryingSessionComponent>(caster);
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<ScryingSessionComponent>();
-        while (query.MoveNext(out var uid, out var session))
-        {
-            if (now >= session.EndsAt || TerminatingOrDeleted(session.Target) ||
-                EntityManager.IsQueuedForDeletion(session.Target) ||
-                session.Marker is not { } marker || TerminatingOrDeleted(marker))
-                RemCompDeferred<ScryingSessionComponent>(uid);
-        }
     }
 
     /// <summary>

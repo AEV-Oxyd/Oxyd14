@@ -24,12 +24,7 @@ public sealed partial class OxydBodyTargetingSystem : EntitySystem
         "LegLeft", "LegRight", "FootLeft", "FootRight",
     };
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<MobStateComponent, MapInitEvent>(OnMobMapInit);
-    }
-
+    [SubscribeLocalEvent]
     private void OnMobMapInit(EntityUid uid, MobStateComponent comp, MapInitEvent args)
     {
         EnsureComp<OxydBodyTargetingComponent>(uid);

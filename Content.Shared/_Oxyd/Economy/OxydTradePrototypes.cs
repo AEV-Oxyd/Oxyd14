@@ -46,7 +46,7 @@ public sealed partial class OxydTradeOfferEntry
 }
 
 /// <summary>Discovered trade beacon / station catalog (Eris trade_station).</summary>
-[Prototype("oxydTradeStation")]
+[Prototype]
 public sealed partial class OxydTradeStationPrototype : IPrototype
 {
     [IdDataField]

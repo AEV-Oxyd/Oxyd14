@@ -15,3 +15,7 @@ public sealed partial class BioreactorComponent : Component
 
     [DataField, AutoNetworkedField] public bool ChamberBreached;
 }
+
+/// <summary>Active marker attached while a bioreactor console BUI is open.</summary>
+[RegisterComponent]
+public sealed partial class ActiveBioreactorUiComponent : Component;

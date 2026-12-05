@@ -1,23 +1,22 @@
-using Content.Shared.Damage.Components;
 using System.Linq;
+using Content.Server.Atmos.Components;
 using Content.Shared._Oxyd.Medical;
 using Content.Shared.Administration.Logs;
-using Content.Shared.Database;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Events;
-using Content.Shared.Containers.ItemSlots;
-using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Database;
 using Content.Shared.DragDrop;
 using Content.Shared.Interaction;
-using Content.Shared.Item;
+using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Popups;
-using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
+using Content.Shared.Tag;
 using Content.Shared.UserInterface;
 using Content.Shared.Verbs;
 using Robust.Server.Containers;
@@ -28,8 +27,9 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._Oxyd.Medical;
 
 /// <summary>
-/// Ports the Eris sleeper pod (machinery/Sleeper.dm): occupied via drag/verb, injects from a
-/// fixed chem menu into the occupant's bloodstream, with a beaker slot for dialysis output.
+/// Ports the Eris sleeper pod (machinery/Sleeper.dm): occupied via drag/verb, injects from an
+/// internal chemical storage reservoir into the occupant's bloodstream, with a beaker slot for
+/// dialysis output.
 /// </summary>
 public sealed partial class OxydSleeperSystem : EntitySystem
 {
@@ -43,9 +43,36 @@ public sealed partial class OxydSleeperSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private OxydWoundSystem _wounds = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
-    [Dependency] private SharedBatterySystem _battery = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private TagSystem _tag = default!;
+    [Dependency] private SharedPowerReceiverSystem _power = default!;
+
+    private static readonly ProtoId<TagPrototype> HardsuitTag = "Hardsuit";
+
+    private const float RefreshInterval = 1.5f;
 
     private float _refreshRemaining;
+
+    public override void Update(float frameTime)
+    {
+        _refreshRemaining -= frameTime;
+        if (_refreshRemaining > 0)
+            return;
+        _refreshRemaining = RefreshInterval;
+
+        var query = EntityQueryEnumerator<OxydActiveSleeperComponent, OxydSleeperComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp))
+        {
+            RunDialysis(uid, comp);
+
+            var uiOpen = _ui.IsUiOpen(uid, OxydSleeperUiKey.Key);
+            if (uiOpen)
+                PushState(uid, comp);
+
+            if (!comp.Filtering && !uiOpen)
+                RemComp<OxydActiveSleeperComponent>(uid);
+        }
+    }
 
     [SubscribeLocalEvent]
     private void OnInit(EntityUid uid, OxydSleeperComponent comp, ComponentInit args)
@@ -59,6 +86,14 @@ public sealed partial class OxydSleeperSystem : EntitySystem
 
     private ContainerSlot BeakerSlot(EntityUid uid) =>
         _container.EnsureContainer<ContainerSlot>(uid, OxydSleeperComponent.BeakerContainerId);
+
+    private void UpdateActiveState(EntityUid uid, OxydSleeperComponent comp)
+    {
+        if (comp.Filtering || _ui.IsUiOpen(uid, OxydSleeperUiKey.Key))
+            EnsureComp<OxydActiveSleeperComponent>(uid);
+        else
+            RemComp<OxydActiveSleeperComponent>(uid);
+    }
 
     [SubscribeLocalEvent]
     private void OnCanDropOn(EntityUid uid, OxydSleeperComponent comp, ref CanDropTargetEvent args)
@@ -143,8 +178,17 @@ public sealed partial class OxydSleeperSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnUiOpen(EntityUid uid, OxydSleeperComponent comp, AfterActivatableUIOpenEvent args)
-        => PushState(uid, comp);
+    private void OnUiOpen(EntityUid uid, OxydSleeperComponent comp, BoundUIOpenedEvent args)
+    {
+        UpdateActiveState(uid, comp);
+        PushState(uid, comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnUiClosed(EntityUid uid, OxydSleeperComponent comp, BoundUIClosedEvent args)
+    {
+        UpdateActiveState(uid, comp);
+    }
 
     [SubscribeLocalEvent]
     private void OnEntInserted(EntityUid uid, OxydSleeperComponent comp, EntInsertedIntoContainerMessage args)
@@ -160,7 +204,45 @@ public sealed partial class OxydSleeperSystem : EntitySystem
         if (BodySlot(uid).ContainedEntity == null || BeakerSlot(uid).ContainedEntity == null)
             comp.Filtering = false;
         _appearance.SetData(uid, OxydMachineVisuals.Occupied, BodySlot(uid).ContainedEntity != null);
+        UpdateActiveState(uid, comp);
         PushState(uid, comp);
+    }
+
+    /// <summary>
+    /// Eris sleeper injectability check: refuses injection when the occupant has no injectable
+    /// bloodstream, an event veto cancels it, or BOTH chest (outerClothing) and head slots are
+    /// sealed with pressure-protective / hardsuit armor.
+    /// </summary>
+    private bool IsInjectionBlocked(EntityUid user, EntityUid sleeper, EntityUid occupant, out string? message)
+    {
+        message = null;
+
+        if (!_solutions.TryGetInjectableSolution(occupant, out _, out _))
+        {
+            message = Loc.GetString("oxyd-medical-sleeper-blocked");
+            return true;
+        }
+
+        var injectEv = new TargetBeforeInjectEvent(user, sleeper, occupant);
+        RaiseLocalEvent(occupant, ref injectEv);
+        if (injectEv.Cancelled)
+        {
+            message = injectEv.OverrideMessage ?? Loc.GetString("injector-component-blocked-user");
+            return true;
+        }
+
+        var chestSealed = _inventory.TryGetSlotEntity(occupant, "outerClothing", out var outer) &&
+            (HasComp<PressureProtectionComponent>(outer.Value) || _tag.HasTag(outer.Value, HardsuitTag));
+        var headSealed = _inventory.TryGetSlotEntity(occupant, "head", out var head) &&
+            (HasComp<PressureProtectionComponent>(head.Value) || _tag.HasTag(head.Value, HardsuitTag));
+
+        if (chestSealed && headSealed)
+        {
+            message = Loc.GetString("oxyd-medical-sleeper-blocked");
+            return true;
+        }
+
+        return false;
     }
 
     [SubscribeLocalEvent]
@@ -168,6 +250,12 @@ public sealed partial class OxydSleeperSystem : EntitySystem
     {
         if (BodySlot(uid).ContainedEntity is not { } occupant)
             return;
+
+        if (!_power.IsPowered(uid))
+        {
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-sleeper-no-power"), uid, args.Actor);
+            return;
+        }
 
         var chem = comp.Chems.FirstOrDefault(c => c.Reagent == args.Reagent);
         if (chem == null)
@@ -177,15 +265,14 @@ public sealed partial class OxydSleeperSystem : EntitySystem
                 out var solEnt, out var sol))
             return;
 
+        var chemDisplay = chem.Name != null ? Loc.GetString(chem.Name) : chem.Reagent;
         var inPatient = sol.GetTotalPrototypeQuantity(chem.Reagent).Float();
         if (inPatient >= chem.MaxInPatient)
         {
-            _popup.PopupEntity(Loc.GetString("oxyd-medical-sleeper-chem-max",
-                ("chem", chem.Name != null ? Loc.GetString(chem.Name) : chem.Reagent)), uid, uid);
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-sleeper-chem-max", ("chem", chemDisplay)),
+                uid, args.Actor);
             return;
         }
-
-        var dose = Math.Min(args.Dose > 0 ? args.Dose : chem.Dose, chem.Dose);
 
         // Eris gates the chem buttons on the occupant being alive; a corpse
         // can't be injected (stale BUI state could still send the message).
@@ -195,29 +282,35 @@ public sealed partial class OxydSleeperSystem : EntitySystem
             return;
         }
 
-        // Same veto injectors give: jugsuits/implants that block injections
-        // refuse the sleeper's synthesized dose too.
-        var injectEv = new TargetBeforeInjectEvent(args.Actor, uid, occupant);
-        RaiseLocalEvent(occupant, ref injectEv);
-        if (injectEv.Cancelled)
+        if (IsInjectionBlocked(args.Actor, uid, occupant, out var blockMessage))
         {
-            _popup.PopupEntity(injectEv.OverrideMessage ?? Loc.GetString("injector-component-blocked-user"),
+            _popup.PopupEntity(blockMessage ?? Loc.GetString("oxyd-medical-sleeper-blocked"),
+                uid, args.Actor, PopupType.SmallCaution);
+            return;
+        }
+
+        // Pull from the sleeper's internal chemical reservoir rather than synthesizing out of thin air.
+        if (!_solutions.TryGetSolution(uid, OxydSleeperComponent.StorageSolutionName,
+                out var storageEnt, out var storageSol))
+            return;
+
+        var stored = storageSol.GetTotalPrototypeQuantity(chem.Reagent).Float();
+        if (stored <= 0f)
+        {
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-sleeper-chem-empty", ("chem", chemDisplay)),
                 uid, args.Actor);
             return;
         }
 
-        // Eris charges power for synthesized chems; the sleeper's battery
-        // buffer pays for each dose and recharges from the APC net.
-        if (!TryComp<BatteryComponent>(uid, out var battery) ||
-            !_battery.TryUseCharge((uid, battery), dose * comp.ChemPowerCost))
-        {
-            _popup.PopupEntity(Loc.GetString("oxyd-medical-sleeper-no-power"), uid, args.Actor);
+        var requestedDose = Math.Min(args.Dose > 0 ? args.Dose : chem.Dose, chem.Dose);
+        var actualDose = Math.Min(requestedDose, stored);
+        var removed = _solutions.RemoveReagent(storageEnt.Value, chem.Reagent, actualDose);
+        if (removed <= 0)
             return;
-        }
 
-        _solutions.TryAddReagent(solEnt.Value, chem.Reagent, dose);
+        _solutions.TryAddReagent(solEnt.Value, chem.Reagent, removed);
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
-            $"{ToPrettyString(args.Actor):user} injected {dose}u of {chem.Reagent} into {ToPrettyString(occupant):target} via {ToPrettyString(uid)}");
+            $"{ToPrettyString(args.Actor):user} injected {removed}u of {chem.Reagent} into {ToPrettyString(occupant):target} via {ToPrettyString(uid)}");
         PushState(uid, comp);
     }
 
@@ -234,6 +327,7 @@ public sealed partial class OxydSleeperSystem : EntitySystem
         comp.Filtering = false;
         if (BeakerSlot(uid).ContainedEntity is { } beaker)
             _container.Remove(beaker, BeakerSlot(uid));
+        UpdateActiveState(uid, comp);
     }
 
     [SubscribeLocalEvent]
@@ -243,6 +337,7 @@ public sealed partial class OxydSleeperSystem : EntitySystem
         comp.Filtering = !comp.Filtering
                          && BodySlot(uid).ContainedEntity != null
                          && BeakerSlot(uid).ContainedEntity != null;
+        UpdateActiveState(uid, comp);
         PushState(uid, comp);
     }
 
@@ -284,6 +379,8 @@ public sealed partial class OxydSleeperSystem : EntitySystem
     {
         var state = new OxydSleeperState();
         var occupant = BodySlot(uid).ContainedEntity;
+        var storageSol = _solutions.TryGetSolution(uid, OxydSleeperComponent.StorageSolutionName,
+            out _, out var storage) ? storage : null;
 
         if (occupant is { } occ)
         {
@@ -323,16 +420,23 @@ public sealed partial class OxydSleeperSystem : EntitySystem
             foreach (var chem in comp.Chems)
             {
                 var inPatient = bloodSol?.GetTotalPrototypeQuantity(chem.Reagent).Float() ?? 0f;
+                var stored = storageSol?.GetTotalPrototypeQuantity(chem.Reagent).Float() ?? 0f;
+                var chemDisplay = chem.Name != null ? Loc.GetString(chem.Name) : chem.Reagent;
+                string? disabledReason = null;
+                if (stored <= 0f)
+                    disabledReason = Loc.GetString("oxyd-medical-sleeper-chem-empty", ("chem", chemDisplay));
+                else if (inPatient >= chem.MaxInPatient)
+                    disabledReason = Loc.GetString("oxyd-medical-sleeper-chem-saturated");
+
                 state.Chems.Add(new OxydSleeperChem
                 {
                     Reagent = chem.Reagent,
                     Name = chem.Name ?? chem.Reagent,
                     InPatient = inPatient,
+                    Stored = stored,
                     DoseSize = chem.Dose,
-                    Enabled = inPatient < chem.MaxInPatient && _mobs.IsAlive(occ),
-                    DisabledReason = inPatient >= chem.MaxInPatient
-                        ? Loc.GetString("oxyd-medical-sleeper-chem-saturated")
-                        : null,
+                    Enabled = stored > 0f && inPatient < chem.MaxInPatient && _mobs.IsAlive(occ),
+                    DisabledReason = disabledReason,
                 });
             }
         }
@@ -351,22 +455,5 @@ public sealed partial class OxydSleeperSystem : EntitySystem
         state.FilterAvailable = state.HasOccupant && state.HasBeaker;
 
         _ui.SetUiState(uid, OxydSleeperUiKey.Key, state);
-    }
-
-    public override void Update(float frameTime)
-    {
-        _refreshRemaining -= frameTime;
-        if (_refreshRemaining > 0)
-            return;
-        _refreshRemaining = 1.5f;
-
-        var query = EntityQueryEnumerator<OxydSleeperComponent>();
-        while (query.MoveNext(out var uid, out var comp))
-        {
-            RunDialysis(uid, comp);
-            if (BodySlot(uid).ContainedEntity == null && !_ui.IsUiOpen(uid, OxydSleeperUiKey.Key))
-                continue;
-            PushState(uid, comp);
-        }
     }
 }

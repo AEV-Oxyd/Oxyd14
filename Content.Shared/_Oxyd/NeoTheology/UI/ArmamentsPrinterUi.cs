@@ -10,23 +10,19 @@ public enum ArmamentsPrinterUiKey : byte
 
 /// <summary>
 /// One purchasable armament, priced for the shop that is asking (the armaments printer or the
-/// Eye of the Protector's own armory). The name is already resolved server-side so the client
-/// never has to know the prototype.
+/// Eye of the Protector's own armory). Static name and description are resolved locally on the
+/// client from <see cref="ArmamentPrototype"/> rather than sent over the network.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class ArmamentEntry
 {
     public string Id { get; }
-    public string Name { get; }
-    public string Description { get; }
     public int Cost { get; }
     public bool Affordable { get; }
 
-    public ArmamentEntry(string id, string name, string description, int cost, bool affordable)
+    public ArmamentEntry(string id, int cost, bool affordable)
     {
         Id = id;
-        Name = name;
-        Description = description;
         Cost = cost;
         Affordable = affordable;
     }

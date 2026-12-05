@@ -44,13 +44,14 @@ public sealed partial class LitanySystem : EntitySystem
     [Dependency] private SanitySystem _sanity = default!;
 
     public const int MaxRequestsPerSecond = 5;
+
+    /// <summary>Server limit for a Sending message, matching the client edit limit.</summary>
+    public const int MaxChoicePlainTextLength = 512;
+
     public static readonly TimeSpan CastGrace = TimeSpan.FromSeconds(5);
 
     /// <summary>How long a book cast waits for the caster's choice before it expires.</summary>
     public static readonly TimeSpan ChoiceTimeout = TimeSpan.FromSeconds(30);
-
-    /// <summary>Server limit for a Sending message, matching the client edit limit.</summary>
-    public const int MaxChoicePlainTextLength = 512;
 
     private ulong _requestNonce;
 
@@ -73,13 +74,23 @@ public sealed partial class LitanySystem : EntitySystem
         }
     }
 
-    private LitanyGlobalStateComponent EnsureGlobalState()
-    {
-        var ent = Spawn(null, MapCoordinates.Nullspace);
-        return EnsureComp<LitanyGlobalStateComponent>(ent);
-    }
-
     private Dictionary<string, TimeSpan> GlobalCooldowns => GlobalState.Cooldowns;
+
+    internal int TestingPendingCount
+    {
+        get
+        {
+            // Component removal is deferred to end-of-tick; cleared casts don't count.
+            var count = 0;
+            var query = EntityQueryEnumerator<LitanyPendingCastComponent>();
+            while (query.MoveNext(out _, out var pending))
+            {
+                if (!pending.Cast.Cleared)
+                    count++;
+            }
+            return count;
+        }
+    }
 
     public override void Initialize()
     {
@@ -100,6 +111,20 @@ public sealed partial class LitanySystem : EntitySystem
         });
     }
 
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        ExpireStaleCasts();
+        ExpireCeremonies();
+        RefreshOpenViewers();
+    }
+
+    private LitanyGlobalStateComponent EnsureGlobalState()
+    {
+        var ent = Spawn(null, MapCoordinates.Nullspace);
+        return EnsureComp<LitanyGlobalStateComponent>(ent);
+    }
+
     [SubscribeLocalEvent]
     private void OnLitanySanityDelta(Entity<SanityComponent> ent, ref LitanySanityDeltaEvent args)
     {
@@ -108,14 +133,6 @@ public sealed partial class LitanySystem : EntitySystem
 
         _sanity.ApplySanityDelta(ent, SanitySource.Belief, args.Amount);
         args.Handled = true;
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        ExpireStaleCasts();
-        ExpireCeremonies();
-        RefreshOpenViewers();
     }
 
     /// <summary>
@@ -176,22 +193,6 @@ public sealed partial class LitanySystem : EntitySystem
 
         cast = null;
         return false;
-    }
-
-    internal int TestingPendingCount
-    {
-        get
-        {
-            // Component removal is deferred to end-of-tick; cleared casts don't count.
-            var count = 0;
-            var query = EntityQueryEnumerator<LitanyPendingCastComponent>();
-            while (query.MoveNext(out _, out var pending))
-            {
-                if (!pending.Cast.Cleared)
-                    count++;
-            }
-            return count;
-        }
     }
 
     /// <summary>

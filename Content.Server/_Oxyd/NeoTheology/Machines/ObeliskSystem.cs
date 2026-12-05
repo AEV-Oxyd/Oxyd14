@@ -155,7 +155,7 @@ public sealed partial class ObeliskSystem : EntitySystem
                 _factions.IsMemberOfAny((target, faction),
                     obelisk.HostileFactions.Count > 0
                         ? (IEnumerable<ProtoId<NpcFactionPrototype>>) obelisk.HostileFactions
-                        : _cruciform.GetRules()?.HostileFactions ?? new List<ProtoId<NpcFactionPrototype>>()) &&
+                        : _cruciform.GetHostileFactions()) &&
                 _damageable.TryChangeDamage(target, obelisk.HostileDamage, origin: uid))
             {
                 hit++;

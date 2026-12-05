@@ -18,9 +18,19 @@ public sealed partial class BioreactorSystem
     private float _consoleAccum;
 
     [SubscribeLocalEvent]
-    private void OnBioreactorUiOpened(Entity<BioreactorComponent> ent, ref AfterActivatableUIOpenEvent args)
+    private void OnBioreactorUiOpened(Entity<BioreactorComponent> ent, ref BoundUIOpenedEvent args)
     {
+        if (args.UiKey is not BioreactorConsoleUiKey.Key)
+            return;
+        EnsureComp<ActiveBioreactorUiComponent>(ent);
         PushConsoleState(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnBioreactorUiClosed(Entity<BioreactorComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (args.UiKey is BioreactorConsoleUiKey.Key && !_ui.IsUiOpen(ent.Owner, BioreactorConsoleUiKey.Key))
+            RemComp<ActiveBioreactorUiComponent>(ent);
     }
 
     private void PushConsoleState(Entity<BioreactorComponent> ent)
@@ -44,11 +54,13 @@ public sealed partial class BioreactorSystem
             return;
         _consoleAccum = 0f;
 
-        var query = EntityQueryEnumerator<BioreactorComponent, UserInterfaceComponent>();
-        while (query.MoveNext(out var uid, out var reactor, out var ui))
+        var query = EntityQueryEnumerator<ActiveBioreactorUiComponent, BioreactorComponent, UserInterfaceComponent>();
+        while (query.MoveNext(out var uid, out _, out var reactor, out var ui))
         {
             if (_ui.IsUiOpen((uid, ui), BioreactorConsoleUiKey.Key))
                 PushConsoleState((uid, reactor));
+            else
+                RemComp<ActiveBioreactorUiComponent>(uid);
         }
     }
 }

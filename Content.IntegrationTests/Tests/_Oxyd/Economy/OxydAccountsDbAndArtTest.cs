@@ -7,7 +7,6 @@ using Content.Shared._Oxyd.Sanity;
 using Content.Server.Cargo.Components;
 using Content.Shared._Oxyd.Economy;
 using Content.Shared._Oxyd.Skills;
-using Content.Shared.Cargo.Components;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Materials;
 using Robust.Shared.GameObjects;
@@ -92,8 +91,6 @@ public sealed class OxydAccountsDbAndArtTest : GameTest
 
             Assert.That(found, Is.Not.Null);
             Assert.That(entMan.GetComponent<StaticPriceComponent>(found!.Value).Price, Is.EqualTo(price));
-            Assert.That(entMan.GetComponent<OverrideSellComponent>(found.Value).OverrideAccount.Id,
-                Is.EqualTo(OxydEconomyConstants.EmployerGuild));
 
             entMan.DeleteEntity(found.Value);
             entMan.DeleteEntity(benchUid);

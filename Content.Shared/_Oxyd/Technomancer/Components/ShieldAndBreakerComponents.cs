@@ -12,7 +12,7 @@ namespace Content.Shared._Oxyd.Technomancer.Components;
 public sealed partial class OxydShipShieldComponent : Component
 {
     [DataField, AutoNetworkedField]
-    public bool Running;
+    public bool IsRunning;
 
     [DataField, AutoNetworkedField]
     public float Integrity = 1500f;
@@ -40,6 +40,18 @@ public sealed partial class OxydShipShieldComponent : Component
     [DataField]
     public float UpkeepWattsPerUnit = 50f;
 }
+
+/// <summary>Active marker attached while a ship shield generator is running.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveShipShieldComponent : Component;
+
+/// <summary>Active marker attached while a Technomancer machine has an open BUI.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveTechnomancerUiComponent : Component;
+
+/// <summary>Active marker attached while a pulsar power bridge is cooling down or connected.</summary>
+[RegisterComponent]
+public sealed partial class OxydActivePulsarBridgeComponent : Component;
 
 /// Eris shield mode table (modes.dm) — name/desc/multiplier, hacked-only subset.
 public static class OxydShieldModes

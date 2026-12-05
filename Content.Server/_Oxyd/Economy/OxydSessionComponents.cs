@@ -1,3 +1,5 @@
+using Content.Shared._Oxyd.Economy;
+
 namespace Content.Server._Oxyd.Economy;
 
 /// <summary>

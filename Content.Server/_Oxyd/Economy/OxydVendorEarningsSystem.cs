@@ -20,9 +20,6 @@ namespace Content.Server._Oxyd.Economy;
 /// </summary>
 public sealed partial class OxydVendorEarningsSystem : EntitySystem
 {
-    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
-    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
-
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StackSystem _stacks = default!;
@@ -30,6 +27,9 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private SharedPowerReceiverSystem _receiver = default!;
+
+    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
+    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     [SubscribeLocalEvent]
     private void OnEjectAttempt(Entity<OxydVendorEarningsComponent> ent, ref VendingMachineEjectAttemptEvent args)

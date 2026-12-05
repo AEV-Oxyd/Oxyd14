@@ -72,11 +72,21 @@ public sealed partial class OxydDeepDrillComponent : Component
     [DataField]
     public List<EntProtoId> Ores = new();
 
-    public bool Running;
+    public bool Active;
+
     [DataField]
     public float OreEvery = 10f;
+
     public float Accum;
 }
+
+/// <summary>Active marker component attached while an <see cref="OxydDeepDrillComponent"/> is running.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveDeepDrillComponent : Component;
+
+/// <summary>Active marker component attached while a trade console BUI is open.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveTradeConsoleUiComponent : Component;
 
 /// <summary>Visual-state keys for Asters Guild machine sprites.</summary>
 [Serializable, NetSerializable]

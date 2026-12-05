@@ -129,6 +129,10 @@ public sealed partial class OxydOriginTechComponent : Component
 [RegisterComponent]
 public sealed partial class OxydActiveAnalyzerComponent : Component;
 
+/// <summary>Marker on a destructive analyzer while a brief load flick animation is settling.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveAnalyzerVisualComponent : Component;
+
 /// <summary>Eris /obj/item/device/science_tool: scans an object with origin_tech
 /// and stores a data block the R&D console uploads for points.</summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]

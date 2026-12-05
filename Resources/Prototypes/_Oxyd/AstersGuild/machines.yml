@@ -17,6 +17,10 @@
     - state: supply
       map: ["enum.OxydGuildVisualLayers.Base"]
   - type: OxydTradeConsole
+  - type: DeviceLinkSource
+    range: 30
+    ports:
+    - OxydTradeConsole
   - type: ActivatableUI
     key: enum.OxydTradeUiKey.Key
   - type: ActivatableUIRequiresPower

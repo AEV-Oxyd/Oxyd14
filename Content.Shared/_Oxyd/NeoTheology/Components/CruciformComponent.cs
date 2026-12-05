@@ -121,3 +121,7 @@ public sealed partial class CruciformComponent : Component
         DamageDict = { ["Blunt"] = -1f / 3f, ["Slash"] = -1f / 3f, ["Piercing"] = -1f / 3f, ["Heat"] = -1f },
     };
 }
+
+/// <summary>Active marker attached to an implanted, active cruciform while purity / channeling ticks apply.</summary>
+[RegisterComponent]
+public sealed partial class ActiveCruciformComponent : Component;

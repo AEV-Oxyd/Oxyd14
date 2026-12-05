@@ -18,3 +18,7 @@ public sealed partial class ArmamentsPrinterComponent : Component
     [DataField]
     public float Range = 3f;
 }
+
+/// <summary>Active marker attached while an armaments printer BUI is open.</summary>
+[RegisterComponent]
+public sealed partial class ActiveArmamentsUiComponent : Component;

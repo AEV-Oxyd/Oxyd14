@@ -45,17 +45,6 @@ namespace Content.Shared._Oxyd.NeoTheology.Effects;
 /// </summary>
 public sealed partial class LitanyEffectSystem : EntitySystem
 {
-    /// <summary>Eris soul_hunger nutrition delta; Oxyd routes through SatiationSystem Hunger.</summary>
-    public const float SoulHungerNutritionAmount = 100f;
-
-    /// <summary>Review: there is no such thing as a permanent buff — litany-granted stat
-    /// changes always time out after fifteen minutes.</summary>
-    public static readonly TimeSpan LitanyBuffDuration = TimeSpan.FromMinutes(15);
-
-    /// <summary>Eris cruciform sense view range; catalog range must match.</summary>
-    public const float CruciformSenseRangeMeters = 7f;
-
-
     [Dependency] private SharedCruciformSystem _cruciform = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private DamageableSystem _damageable = default!;
@@ -71,12 +60,22 @@ public sealed partial class LitanyEffectSystem : EntitySystem
     [Dependency] private StationSystem _stations = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
-    [Dependency] private IRobustRandom _random = default!;
     [Dependency] private Content.Shared.Power.EntitySystems.SharedPowerReceiverSystem _power = default!;
     [Dependency] private SharedEntityEffectsSystem _entityEffects = default!;
     [Dependency] private SharedEntityConditionsSystem _conditions = default!;
+    [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
+
+    /// <summary>Eris soul_hunger nutrition delta; Oxyd routes through SatiationSystem Hunger.</summary>
+    public const float SoulHungerNutritionAmount = 100f;
+
+    /// <summary>Eris cruciform sense view range; catalog range must match.</summary>
+    public const float CruciformSenseRangeMeters = 7f;
+
+    /// <summary>Review: there is no such thing as a permanent buff — litany-granted stat
+    /// changes always time out after fifteen minutes.</summary>
+    public static readonly TimeSpan LitanyBuffDuration = TimeSpan.FromMinutes(15);
 
     /// <summary>OXYD test-only: integration fixtures subscribe to verify notice delivery.</summary>
     public event Action<EntityUid, string>? SocialNotice;

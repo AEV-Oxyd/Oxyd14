@@ -31,6 +31,39 @@ public sealed partial class NtHolinessPanelSystem : EntitySystem
     private ErisSpecRow? _row;
     private ErisBar? _bar;
 
+    public override void Update(float frameTime)
+    {
+        var cruciform = _player.LocalEntity is { } player &&
+                        TryComp<CruciformBearerComponent>(player, out var bearer)
+            ? bearer.Cruciform
+            : null;
+
+        // Backstop: a bearer already present at join arrives before LocalEntity attaches, so
+        // neither the collect nor the startup path can add the row — ensure it lazily instead.
+        if (cruciform is not null && !RowExists())
+        {
+            RaiseLocalEvent(new AddToPanel(Category, BuildRow()));
+            _panels.refreshContent(Category);
+        }
+
+        if (_row is null || _bar is null)
+            return;
+
+        if (cruciform is not { } entity || !TryComp<CruciformComponent>(entity, out var comp))
+        {
+            _row.Visible = false;
+            return;
+        }
+
+        _row.Visible = true;
+        // The server settles comp.Holiness lazily without dirtying it — extrapolate
+        // regen locally instead of rendering the (frozen) networked value.
+        var holiness = NeoTheologyHoliness.Extrapolate(comp, _timing.CurTime);
+        var max = Math.Max(1.0, comp.MaxHoliness);
+        _bar.SetValue((float)(holiness / max), ErisNanoColors.BarDefault,
+            $"{holiness:0} / {comp.MaxHoliness:0}");
+    }
+
     [SubscribeLocalEvent]
     private void OnPanelRequest(Entity<CruciformBearerComponent> ent, ref CollectEntityPanels ev)
     {
@@ -77,38 +110,5 @@ public sealed partial class NtHolinessPanelSystem : EntitySystem
     {
         _row = null;
         _bar = null;
-    }
-
-    public override void Update(float frameTime)
-    {
-        var cruciform = _player.LocalEntity is { } player &&
-                        TryComp<CruciformBearerComponent>(player, out var bearer)
-            ? bearer.Cruciform
-            : null;
-
-        // Backstop: a bearer already present at join arrives before LocalEntity attaches, so
-        // neither the collect nor the startup path can add the row — ensure it lazily instead.
-        if (cruciform is not null && !RowExists())
-        {
-            RaiseLocalEvent(new AddToPanel(Category, BuildRow()));
-            _panels.refreshContent(Category);
-        }
-
-        if (_row is null || _bar is null)
-            return;
-
-        if (cruciform is not { } entity || !TryComp<CruciformComponent>(entity, out var comp))
-        {
-            _row.Visible = false;
-            return;
-        }
-
-        _row.Visible = true;
-        // The server settles comp.Holiness lazily without dirtying it — extrapolate
-        // regen locally instead of rendering the (frozen) networked value.
-        var holiness = NeoTheologyHoliness.Extrapolate(comp, _timing.CurTime);
-        var max = Math.Max(1.0, comp.MaxHoliness);
-        _bar.SetValue((float)(holiness / max), ErisNanoColors.BarDefault,
-            $"{holiness:0} / {comp.MaxHoliness:0}");
     }
 }

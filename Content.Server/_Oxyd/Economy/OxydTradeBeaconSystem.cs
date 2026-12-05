@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Content.Shared._Oxyd.AstersGuild;
 using Content.Shared._Oxyd.Economy;
+using Content.Shared.DeviceLinking.Components;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Robust.Server.GameObjects;
@@ -62,7 +64,7 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
             return;
         }
 
-        ResolvePayout(ent.Comp.LinkedAccountNumber, out var acct, out var err);
+        ResolvePayout(ent.Owner, ent.Comp.LinkedAccountNumber, out var acct, out var err);
         if (err != null || acct == null)
         {
             PushSending(ent, error: err ?? "Link an account");
@@ -164,10 +166,24 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
         return accounts != null && accounts.Contains(accountNumber);
     }
 
-    private void ResolvePayout(int? linked, out OxydMoneyAccountData? acct, out string? error)
+    private void ResolvePayout(EntityUid beacon, int? linked, out OxydMoneyAccountData? acct, out string? error)
     {
         acct = null;
         error = null;
+
+        // Eris pallet/beacon sales pay the account linked to the device-linked trade console program first.
+        if (TryComp<DeviceLinkSinkComponent>(beacon, out var sink))
+        {
+            foreach (var source in sink.LinkedSources)
+            {
+                if (TryComp<OxydTradeConsoleComponent>(source, out var console) &&
+                    console.Account is { } consoleAcct &&
+                    _economy.TryGetAccount(consoleAcct, out acct) &&
+                    !acct.Suspended)
+                    return;
+            }
+        }
+
         if (linked is { } num && _economy.TryGetAccount(num, out acct))
             return;
 

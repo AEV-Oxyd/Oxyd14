@@ -26,6 +26,10 @@ public sealed partial class  MobSkillComponent : Component
     }
 }
 
+/// <summary>Active marker attached to a mob while it has active timed skill buffs.</summary>
+[RegisterComponent]
+public sealed partial class ActiveSkillBuffComponent : Component;
+
 [RegisterComponent]
 public sealed partial class SkillOnEatComponent : Component
 {
@@ -57,6 +61,9 @@ public sealed partial class OxydMentalImprinterComponent : Component
     /// <summary>Eris STAT_LEVEL_BASIC: base stats at or below this qualify for
     /// the doubled boost and halved sanity toll.</summary>
     [DataField] public int LowSkillThreshold = 15;
+
+    /// <summary>Guards against double-activation before QueueDel executes.</summary>
+    public bool Spent;
 }
 
 // ---------------- Mental imprinter skill picker (Eris input() dialog) ----------------

@@ -6,7 +6,7 @@ namespace Content.Shared._Oxyd.Economy;
 /// <summary>
 /// Per-job economy wiring. <see cref="ID"/> matches the <c>JobPrototype</c> id.
 /// </summary>
-[Prototype("oxydJobEconomy")]
+[Prototype]
 public sealed partial class OxydJobEconomyPrototype : IPrototype
 {
     [IdDataField]

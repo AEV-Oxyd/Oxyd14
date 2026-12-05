@@ -45,6 +45,44 @@ public sealed partial class EyeOfTheProtectorSystem : EntitySystem
     private const float EyeUiRefresh = 1f;
     private float _eyeUiAccum;
 
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        // Re-push the read-only snapshot once a second while any Eye window is open — the
+        // open-time push can race the client's window creation and leave labels empty.
+        _eyeUiAccum += frameTime;
+        if (_eyeUiAccum >= EyeUiRefresh)
+        {
+            _eyeUiAccum = 0f;
+            var uiQuery = EntityQueryEnumerator<ActiveEyeUiComponent, EyeOfTheProtectorComponent, UserInterfaceComponent>();
+            while (uiQuery.MoveNext(out var uid, out _, out var comp, out var ui))
+            {
+                if (_ui.IsUiOpen((uid, ui), EyeOfTheProtectorUiKey.Key))
+                    PushEyeState((uid, comp));
+                else
+                    RemComp<ActiveEyeUiComponent>(uid);
+            }
+        }
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<EyeOfTheProtectorComponent>();
+        while (query.MoveNext(out var uid, out var eye))
+        {
+            if (!_machines.IsOperational(uid))
+                continue;
+
+            UpdatePower(uid, eye);
+            ForgetOneObservation(uid, eye);
+
+            if (now < eye.NextScan)
+                continue;
+
+            eye.NextScan = now + eye.ScanInterval;
+            Scan(uid, eye);
+        }
+    }
+
     [SubscribeLocalEvent]
     private void OnActivityChanged(ref CruciformActivityChangedEvent args)
     {
@@ -72,7 +110,15 @@ public sealed partial class EyeOfTheProtectorSystem : EntitySystem
             _ui.CloseUi(ent.Owner, EyeOfTheProtectorUiKey.Key, args.User);
             return;
         }
+        EnsureComp<ActiveEyeUiComponent>(ent);
         PushEyeState(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnUiClosed(Entity<EyeOfTheProtectorComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (args.UiKey is EyeOfTheProtectorUiKey.Key && !_ui.IsUiOpen(ent.Owner, EyeOfTheProtectorUiKey.Key))
+            RemComp<ActiveEyeUiComponent>(ent);
     }
 
     private void PushEyeState(Entity<EyeOfTheProtectorComponent> ent)
@@ -100,8 +146,6 @@ public sealed partial class EyeOfTheProtectorSystem : EntitySystem
             var cost = GetCost(comp, armament);
             entries.Add(new ArmamentEntry(
                 armament.ID,
-                Loc.GetString(armament.Name),
-                armament.Desc is { } desc ? Loc.GetString(desc) : string.Empty,
                 cost,
                 comp.ArmamentsPoints >= cost));
         }
@@ -182,42 +226,6 @@ public sealed partial class EyeOfTheProtectorSystem : EntitySystem
     private void OnPurchaseMessage(EntityUid uid, EyeOfTheProtectorComponent component, PurchaseArmamentMessage args)
     {
         TryPurchaseFromEye(uid, args.Actor, args.ArmamentId);
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        // Re-push the read-only snapshot once a second while any Eye window is open — the
-        // open-time push can race the client's window creation and leave labels empty.
-        _eyeUiAccum += frameTime;
-        if (_eyeUiAccum >= EyeUiRefresh)
-        {
-            _eyeUiAccum = 0f;
-            var uiQuery = EntityQueryEnumerator<EyeOfTheProtectorComponent, UserInterfaceComponent>();
-            while (uiQuery.MoveNext(out var uid, out var comp, out var ui))
-            {
-                if (_ui.IsUiOpen((uid, ui), EyeOfTheProtectorUiKey.Key))
-                    PushEyeState((uid, comp));
-            }
-        }
-
-        var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<EyeOfTheProtectorComponent>();
-        while (query.MoveNext(out var uid, out var eye))
-        {
-            if (!_machines.IsOperational(uid))
-                continue;
-
-            UpdatePower(uid, eye);
-            ForgetOneObservation(uid, eye);
-
-            if (now < eye.NextScan)
-                continue;
-
-            eye.NextScan = now + eye.ScanInterval;
-            Scan(uid, eye);
-        }
     }
 
     public void AddObservation(EntityUid eye, float amount)

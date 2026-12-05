@@ -58,6 +58,7 @@ public sealed partial class OxydResuscitateEntityEffectSystem : EntityEffectSyst
         {
             OxydWoundSystem.AddOrganDamage(h.Surgery, args.Effect.HeartDamage * args.Scale);
             Dirty(h.Uid, h.Surgery);
+            _wounds.SyncActiveState(h.Uid, h.Surgery);
         }
 
         if (!_mobState.IsDead(uid))
@@ -106,7 +107,7 @@ public sealed partial class OxydResuscitateEntityEffectSystem : EntityEffectSyst
 
         // Eris remove_self(60): the dose burns itself out on a successful revive.
         if (_solutions.TryGetSolution(uid, BloodstreamComponent.DefaultBloodSolutionName,
-                out var bloodEnt, out var blood))
+                out var bloodEnt, out _))
         {
             _solutions.RemoveReagent(bloodEnt.Value, args.Effect.ResuscitatorReagent,
                 args.Effect.ReviveDrain);

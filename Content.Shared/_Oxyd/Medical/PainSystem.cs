@@ -26,6 +26,32 @@ public sealed partial class PainSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private ISharedPlayerManager _player = default!;
 
+    public override void Update(float frameTime)
+    {
+        // Runs on both sides: temporary pain decay and the slowdown it causes are predicted,
+        // with the server's state overriding whatever the client computed.
+        var client = _net.IsClient;
+        if (client && !_timing.IsFirstTimePredicted)
+            return;
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<PainComponent>();
+        while (query.MoveNext(out var uid, out var pain))
+        {
+            // The client only decays pain for its own predicted mob.
+            if (client && uid != _player.LocalEntity)
+                continue;
+
+            pain.TemporaryPain = Math.Max(0, pain.TemporaryPain - pain.RecoveryPerSecond * frameTime);
+
+            if (now < pain.NextUpdate)
+                continue;
+
+            pain.NextUpdate = now + TimeSpan.FromSeconds(pain.UpdateInterval);
+            Refresh((uid, pain));
+        }
+    }
+
     [SubscribeLocalEvent]
     private void OnAnalgesicApplied(Entity<AnalgesicComponent> ent, ref StatusEffectAppliedEvent args)
     {
@@ -98,32 +124,6 @@ public sealed partial class PainSystem : EntitySystem
 
         pain.Numb = numb;
         Refresh((uid, pain));
-    }
-
-    public override void Update(float frameTime)
-    {
-        // Runs on both sides: temporary pain decay and the slowdown it causes are predicted,
-        // with the server's state overriding whatever the client computed.
-        var client = _net.IsClient;
-        if (client && !_timing.IsFirstTimePredicted)
-            return;
-
-        var now = _timing.CurTime;
-        var query = EntityQueryEnumerator<PainComponent>();
-        while (query.MoveNext(out var uid, out var pain))
-        {
-            // The client only decays pain for its own predicted mob.
-            if (client && uid != _player.LocalEntity)
-                continue;
-
-            pain.TemporaryPain = Math.Max(0, pain.TemporaryPain - pain.RecoveryPerSecond * frameTime);
-
-            if (now < pain.NextUpdate)
-                continue;
-
-            pain.NextUpdate = now + TimeSpan.FromSeconds(pain.UpdateInterval);
-            Refresh((uid, pain));
-        }
     }
 
     private float AnalgesicStrength(EntityUid uid)

@@ -60,7 +60,9 @@
   components:
   - type: Sprite
     sprite: Oxyd/erisported/destructive_analyzer.rsi
-    state: d_analyzer
+    layers:
+    - state: d_analyzer
+      map: ["enum.OxydMachineVisualLayers.Base"]
   - type: OxydDestructiveAnalyzer
   - type: OxydRdLinkable
     kind: Analyzer

@@ -22,6 +22,21 @@ public sealed partial class BiogeneratorSystem : EntitySystem
     [Dependency] private GeneratorSystem _generator = default!;
     [Dependency] private NeoTheologyMachineSystem _machines = default!;
 
+    public override void Update(float frameTime)
+    {
+        UpdateConsoles(frameTime);
+
+        // Fouling derates the stock generator's target power; everything else (burn rate,
+        // supplier state, fuel exhaustion) is GeneratorSystem's own tick.
+        var query = EntityQueryEnumerator<BiogeneratorComponent, FuelGeneratorComponent>();
+        while (query.MoveNext(out var uid, out var bio, out var fuel))
+        {
+            var target = fuel.MaxTargetPower * (1f - Math.Clamp(bio.Dirtiness, 0f, 1f));
+            if (Math.Abs(fuel.TargetPower - target) > 1f)
+                _generator.SetFuelGeneratorTargetPower(uid, target, fuel);
+        }
+    }
+
     /// <summary>
     /// Eris <c>power_biogen_awake</c>: switches the machine on or off. The generator carries a
     /// single on flag, so the ritual is a toggle rather than Eris'
@@ -46,20 +61,5 @@ public sealed partial class BiogeneratorSystem : EntitySystem
     private void OnLitanyToggleBiogenerator(Entity<BiogeneratorComponent> ent, ref LitanyToggleBiogeneratorEvent args)
     {
         args.Handled = TryToggle(ent.Owner, ent.Comp);
-    }
-
-    public override void Update(float frameTime)
-    {
-        UpdateConsoles(frameTime);
-
-        // Fouling derates the stock generator's target power; everything else (burn rate,
-        // supplier state, fuel exhaustion) is GeneratorSystem's own tick.
-        var query = EntityQueryEnumerator<BiogeneratorComponent, FuelGeneratorComponent>();
-        while (query.MoveNext(out var uid, out var bio, out var fuel))
-        {
-            var target = fuel.MaxTargetPower * (1f - Math.Clamp(bio.Dirtiness, 0f, 1f));
-            if (Math.Abs(fuel.TargetPower - target) > 1f)
-                _generator.SetFuelGeneratorTargetPower(uid, target, fuel);
-        }
     }
 }

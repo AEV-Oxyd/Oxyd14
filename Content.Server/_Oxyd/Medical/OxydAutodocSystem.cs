@@ -56,6 +56,53 @@ public sealed partial class OxydAutodocSystem : EntitySystem
     private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
     private static readonly ProtoId<DamageTypePrototype> PoisonDamage = "Poison";
 
+    public override void Update(float frameTime)
+    {
+        var query = EntityQueryEnumerator<OxydActiveAutodocComponent, OxydAutodocComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp))
+        {
+            if (!comp.Operating)
+            {
+                RemComp<OxydActiveAutodocComponent>(uid);
+                continue;
+            }
+
+            if (BodySlot(uid).ContainedEntity is not { } occupant || TerminatingOrDeleted(occupant))
+            {
+                comp.Operating = false;
+                comp.Notes.Clear();
+                _appearance.SetData(uid, OxydMachineVisuals.Working, false);
+                RemComp<OxydActiveAutodocComponent>(uid);
+                Dirty(uid, comp);
+                continue;
+            }
+
+            var now = _timing.CurTime;
+            if (now < comp.NextOpTime)
+                continue;
+
+            // First note that still has picked ops; Eris advances one operation per tick.
+            var note = comp.Notes.FirstOrDefault(n => n.Picked.Count > 0);
+            if (note == null)
+            {
+                comp.Operating = false;
+                _appearance.SetData(uid, OxydMachineVisuals.Working, false);
+                _popup.PopupEntity(Loc.GetString("oxyd-medical-autodoc-done"), uid, PopupType.Small);
+                RemComp<OxydActiveAutodocComponent>(uid);
+                Dirty(uid, comp);
+                PushState(uid, comp);
+                continue;
+            }
+
+            comp.NextOpTime = now + TimeSpan.FromSeconds(comp.StepDuration);
+            var op = note.Picked.First();
+            _adminLogger.Add(LogType.Action, LogImpact.Medium,
+                $"{ToPrettyString(uid):actor} autodoc applied {op} to {ToPrettyString(occupant):target} (dose {note.Picked.Count})");
+            ProcessOp(uid, comp, occupant, note, op);
+            PushState(uid, comp);
+        }
+    }
+
     private float Group(EntityUid patient, HashSet<ProtoId<DamageTypePrototype>> types)
     {
         if (!TryComp<DamageableComponent>(patient, out var dmg))
@@ -337,17 +384,19 @@ public sealed partial class OxydAutodocSystem : EntitySystem
 
     private void StartProcessing(EntityUid uid, OxydAutodocComponent comp, int cost)
     {
-        if (cost <= 0)
+        var pickedCount = comp.Notes.Sum(n => n.Picked.Count);
+        if (pickedCount <= 0)
         {
             _popup.PopupEntity(Loc.GetString("oxyd-medical-autodoc-nothing"), uid, PopupType.Small);
             return;
         }
-        if (!Charge(uid, comp, cost))
+        if (cost > 0 && !Charge(uid, comp, cost))
             return;
 
         comp.Operating = true;
-        comp.OpsTotal = comp.Notes.Sum(n => n.Picked.Count);
+        comp.OpsTotal = pickedCount;
         comp.NextOpTime = _timing.CurTime + TimeSpan.FromSeconds(comp.StepDuration);
+        EnsureComp<OxydActiveAutodocComponent>(uid);
         _appearance.SetData(uid, OxydMachineVisuals.Working, true);
         Dirty(uid, comp);
         PushState(uid, comp);
@@ -358,6 +407,7 @@ public sealed partial class OxydAutodocSystem : EntitySystem
     {
         // Eris stop(): halts the run and clears the picked operations.
         comp.Operating = false;
+        RemComp<OxydActiveAutodocComponent>(uid);
         _appearance.SetData(uid, OxydMachineVisuals.Working, false);
         foreach (var note in comp.Notes)
             note.Picked.Clear();
@@ -385,48 +435,6 @@ public sealed partial class OxydAutodocSystem : EntitySystem
     }
 
     // ---------------- Processing ----------------
-
-    public override void Update(float frameTime)
-    {
-        var query = EntityQueryEnumerator<OxydAutodocComponent>();
-        while (query.MoveNext(out var uid, out var comp))
-        {
-            if (!comp.Operating)
-                continue;
-
-            if (BodySlot(uid).ContainedEntity is not { } occupant || TerminatingOrDeleted(occupant))
-            {
-                comp.Operating = false;
-                comp.Notes.Clear();
-                _appearance.SetData(uid, OxydMachineVisuals.Working, false);
-                Dirty(uid, comp);
-                continue;
-            }
-
-            var now = _timing.CurTime;
-            if (now < comp.NextOpTime)
-                continue;
-
-            // First note that still has picked ops; Eris advances one operation per tick.
-            var note = comp.Notes.FirstOrDefault(n => n.Picked.Count > 0);
-            if (note == null)
-            {
-                comp.Operating = false;
-                _appearance.SetData(uid, OxydMachineVisuals.Working, false);
-                _popup.PopupEntity(Loc.GetString("oxyd-medical-autodoc-done"), uid, PopupType.Small);
-                Dirty(uid, comp);
-                PushState(uid, comp);
-                continue;
-            }
-
-            comp.NextOpTime = now + TimeSpan.FromSeconds(comp.StepDuration);
-            var op = note.Picked.First();
-            _adminLogger.Add(LogType.Action, LogImpact.Medium,
-                $"{ToPrettyString(uid):actor} autodoc applied {op} to {ToPrettyString(occupant):target} (dose {note.Picked.Count})");
-            ProcessOp(uid, comp, occupant, note, op);
-            PushState(uid, comp);
-        }
-    }
 
     /// <summary>Eris process_note(): one operation dose; clears the op when its job is done.</summary>
     private void ProcessOp(EntityUid uid, OxydAutodocComponent comp, EntityUid patient,
@@ -518,6 +526,7 @@ public sealed partial class OxydAutodocSystem : EntitySystem
                         break;
                 }
                 Dirty(organUid, surg);
+                _wounds.SyncActiveState(organUid, surg);
                 break;
         }
     }

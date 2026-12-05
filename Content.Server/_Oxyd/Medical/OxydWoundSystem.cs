@@ -1,14 +1,12 @@
 using System.Linq;
 using Content.Shared._Oxyd.Medical;
-using Content.Shared.Damage.Systems;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
-using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Systems;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
-using Content.Shared.Chemistry.EntitySystems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
@@ -26,98 +24,15 @@ public sealed partial class OxydWoundSystem : EntitySystem
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private OxydOrganDeathSystem _organDeath = default!;
 
-    private float _updateRemaining;
     private const float UpdateInterval = 2f;
 
     /// <summary>Brute delta at or above this can fracture an unarmoured external organ.</summary>
     private const float FractureThreshold = 12f;
     private const float FractureChance = 0.5f;
 
-    /// <summary>External/body-wall organs take attributable wound damage;
-    /// the flag lives on the organ category prototype (organ_categories.yml).</summary>
-    public bool IsExternal(OrganComponent organ) =>
-        organ.Category is { } cat &&
-        _prototypes.TryIndex<OrganCategoryPrototype>(cat, out var proto) && proto.External;
-
-    /// <summary>All organs of a body together with their surgery state (lazily ensured).</summary>
-    public List<(EntityUid Uid, OrganComponent Organ, OxydOrganSurgeryComponent Surgery)> GetOrgans(EntityUid body)
-    {
-        var list = new List<(EntityUid, OrganComponent, OxydOrganSurgeryComponent)>();
-        var query = EntityQueryEnumerator<OrganComponent>();
-        while (query.MoveNext(out var uid, out var organ))
-        {
-            if (organ.Body != body)
-                continue;
-            var surg = EnsureComp<OxydOrganSurgeryComponent>(uid);
-            list.Add((uid, organ, surg));
-        }
-        return list;
-    }
-
-    /// <summary>
-    /// Eris get_pulse(): dead - PULSE_NONE, critical - PULSE_THREADY, a heart organ
-    /// damaged past a fifth of its cap - irregular, otherwise PULSE_NORM.
-    /// </summary>
-    public OxydPulse ClassifyPulse(EntityUid body, bool critical, bool dead)
-    {
-        if (dead)
-            return OxydPulse.None;
-        if (critical)
-            return OxydPulse.Thready;
-        foreach (var (_, organ, surg) in GetOrgans(body))
-        {
-            if (organ.Category is { } cat && cat.Id == OxydOrganCategories.Heart &&
-                surg.OrganDamage >= OxydOrganSurgeryComponent.OrganMaxDamage * 0.2f)
-                return OxydPulse.Irregular;
-        }
-        return OxydPulse.Norm;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnBodyDamaged(EntityUid uid, BodyComponent comp, DamageDealtEvent args)
-    {
-        if (_mobs.IsDead(uid))
-            return;
-
-        var delta = args.Damage;
-        var brute = OxydDamageTypes.Sum(delta, OxydDamageTypes.Brute);
-        var burn = OxydDamageTypes.Sum(delta, OxydDamageTypes.Burn);
-        var incoming = brute + burn * 0.5f;
-        if (incoming < 3f)
-            return;
-
-        var externals = GetOrgans(uid).Where(o => IsExternal(o.Organ)).ToList();
-        if (externals.Count == 0)
-            return;
-
-        // Eris zone_sel: the attacker's targeted zone picks which external
-        // organ takes the hit; untargeted attackers fall back to random.
-        var pool = externals;
-        if (args.Origin is { } origin &&
-            TryComp<OxydBodyTargetingComponent>(origin, out var targeting))
-        {
-            var zoned = externals.Where(o => o.Organ.Category == targeting.TargetedZone).ToList();
-            if (zoned.Count > 0)
-                pool = zoned;
-        }
-
-        var (orgUid, organ, surg) = _random.Pick(pool);
-        surg.BruteDamage += brute * 0.35f;
-        surg.BurnDamage += burn * 0.5f * 0.35f;
-        surg.OrganDamage = surg.BruteDamage + surg.BurnDamage;
-
-        if (brute >= FractureThreshold && !surg.Fractured && _random.Prob(FractureChance))
-        {
-            surg.Fractured = true;
-            surg.Splinted = false;
-            _popup.PopupEntity(Loc.GetString("oxyd-medical-fracture",
-                ("organ", Name(orgUid))), uid, uid);
-        }
-
-        // Damage pools and Fractured are networked fields: sync every mutation, not just fractures.
-        Dirty(orgUid, surg);
-    }
+    private float _updateRemaining;
 
     public override void Update(float frameTime)
     {
@@ -126,11 +41,14 @@ public sealed partial class OxydWoundSystem : EntitySystem
             return;
         _updateRemaining = UpdateInterval;
 
-        var query = EntityQueryEnumerator<OxydOrganSurgeryComponent>();
-        while (query.MoveNext(out var uid, out var surg))
+        var query = EntityQueryEnumerator<OxydActiveWoundComponent, OxydOrganSurgeryComponent>();
+        while (query.MoveNext(out var uid, out _, out var surg))
         {
             if (!TryComp<OrganComponent>(uid, out var organ) || organ.Body is not { } body)
+            {
+                RemComp<OxydActiveWoundComponent>(uid);
                 continue;
+            }
 
             var dirty = false;
 
@@ -161,7 +79,134 @@ public sealed partial class OxydWoundSystem : EntitySystem
 
             if (dirty)
                 Dirty(uid, surg);
+
+            if (!NeedsActiveTick(surg))
+                RemComp<OxydActiveWoundComponent>(uid);
         }
+    }
+
+    /// <summary>External/body-wall organs take attributable wound damage;
+    /// the flag lives on the organ category prototype (organ_categories.yml).</summary>
+    public bool IsExternal(OrganComponent organ) =>
+        organ.Category is { } cat &&
+        _prototypes.TryIndex<OrganCategoryPrototype>(cat, out var proto) && proto.External;
+
+    /// <summary>True when an organ inside a body requires per-tick wound processing.</summary>
+    public static bool NeedsActiveTick(OxydOrganSurgeryComponent surg) =>
+        surg.Incision != OxydIncisionStage.None ||
+        surg.WoundBleedRate > 0f ||
+        surg.Fractured ||
+        surg.OrganDamage > 0f;
+
+    /// <summary>Ensures or clears <see cref="OxydActiveWoundComponent"/> for an organ.</summary>
+    public void SyncActiveState(EntityUid organUid, OxydOrganSurgeryComponent surg)
+    {
+        if (TerminatingOrDeleted(organUid))
+            return;
+
+        if (TryComp<OrganComponent>(organUid, out var organ) && organ.Body != null && NeedsActiveTick(surg))
+            EnsureComp<OxydActiveWoundComponent>(organUid);
+        else
+            RemComp<OxydActiveWoundComponent>(organUid);
+    }
+
+    /// <summary>All organs of a body together with their surgery state (lazily ensured),
+    /// read directly from <see cref="BodyComponent.Organs"/> rather than scanning the world.</summary>
+    public List<(EntityUid Uid, OrganComponent Organ, OxydOrganSurgeryComponent Surgery)> GetOrgans(EntityUid body)
+    {
+        var list = new List<(EntityUid, OrganComponent, OxydOrganSurgeryComponent)>();
+        if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
+            return list;
+
+        foreach (var uid in bodyComp.Organs.ContainedEntities)
+        {
+            if (!TryComp<OrganComponent>(uid, out var organ))
+                continue;
+            var surg = EnsureComp<OxydOrganSurgeryComponent>(uid);
+            list.Add((uid, organ, surg));
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// Eris get_pulse(): dead - PULSE_NONE, critical - PULSE_THREADY, a heart organ
+    /// damaged past a fifth of its cap - irregular, otherwise PULSE_NORM.
+    /// </summary>
+    public OxydPulse ClassifyPulse(EntityUid body, bool critical, bool dead)
+    {
+        if (dead)
+            return OxydPulse.None;
+        if (critical)
+            return OxydPulse.Thready;
+        foreach (var (_, organ, surg) in GetOrgans(body))
+        {
+            if (organ.Category is { } cat && cat.Id == OxydOrganCategories.Heart &&
+                surg.OrganDamage >= OxydOrganSurgeryComponent.OrganMaxDamage * 0.2f)
+                return OxydPulse.Irregular;
+        }
+        return OxydPulse.Norm;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOrganInserted(Entity<OxydOrganSurgeryComponent> ent, ref OrganGotInsertedEvent args)
+    {
+        SyncActiveState(ent.Owner, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOrganRemoved(Entity<OxydOrganSurgeryComponent> ent, ref OrganGotRemovedEvent args)
+    {
+        if (!TerminatingOrDeleted(ent.Owner))
+            RemComp<OxydActiveWoundComponent>(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnBodyDamaged(EntityUid uid, BodyComponent comp, DamageDealtEvent args)
+    {
+        _organDeath.EnsureActive(uid);
+
+        if (_mobs.IsDead(uid))
+            return;
+
+        var delta = args.Damage;
+        var brute = OxydDamageTypes.Sum(delta, OxydDamageTypes.Brute);
+        var burn = OxydDamageTypes.Sum(delta, OxydDamageTypes.Burn);
+        var incoming = brute + burn * 0.5f;
+        if (incoming < 3f)
+            return;
+
+        var externals = GetOrgans(uid).Where(o => IsExternal(o.Organ)).ToList();
+        if (externals.Count == 0)
+            return;
+
+        // Eris zone_sel: the attacker's targeted zone picks which external
+        // organ takes the hit; untargeted attackers fall back to random.
+        var pool = externals;
+        if (args.Origin is { } origin &&
+            TryComp<OxydBodyTargetingComponent>(origin, out var targeting))
+        {
+            var zoned = externals.Where(o => o.Organ.Category == targeting.TargetedZone).ToList();
+            if (zoned.Count > 0)
+                pool = zoned;
+        }
+
+        var (orgUid, _, surg) = _random.Pick(pool);
+        surg.BruteDamage += brute * 0.35f;
+        surg.BurnDamage += burn * 0.5f * 0.35f;
+        surg.OrganDamage = surg.BruteDamage + surg.BurnDamage;
+
+        if (brute >= FractureThreshold && !surg.Fractured && _random.Prob(FractureChance))
+        {
+            surg.Fractured = true;
+            surg.Splinted = false;
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-fracture",
+                ("organ", Name(orgUid))), uid, uid);
+        }
+
+        // Damage pools and Fractured are networked fields: sync every mutation, not just fractures.
+        Dirty(orgUid, surg);
+        SyncActiveState(orgUid, surg);
     }
 
     /// <summary>Marks every organ of the body diagnosed (medical scanner / full scan, Eris autodiagnose).</summary>
@@ -184,6 +229,7 @@ public sealed partial class OxydWoundSystem : EntitySystem
         {
             ReduceOrganDamage(surg, amount);
             Dirty(orgUid, surg);
+            SyncActiveState(orgUid, surg);
         }
     }
 
@@ -219,6 +265,7 @@ public sealed partial class OxydWoundSystem : EntitySystem
         surg.Fractured = false;
         surg.Splinted = false;
         Dirty(orgUid, surg);
+        SyncActiveState(orgUid, surg);
         if (TryComp<PainComponent>(body, out var pain))
             pain.TemporaryPain += 15f;
         _popup.PopupEntity(Loc.GetString("oxyd-medical-bone-mended"), body, body);

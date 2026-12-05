@@ -2,10 +2,10 @@ using System.Linq;
 using Content.Server._Oxyd.SanityInsightAndResting;
 using Content.Shared._Oxyd.Sanity;
 using Content.Shared._Oxyd.Skills;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
-using Content.Shared.Mobs;
-using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.UserInterface;
@@ -30,12 +30,14 @@ public sealed partial class OxydMentalImprinterSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 
     [SubscribeLocalEvent]
     private void OnGetVerbs(Entity<OxydMentalImprinterComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
     {
-        if (!args.CanAccess || !args.CanInteract)
+        if (!args.CanAccess || !args.CanInteract || ent.Comp.Spent)
             return;
 
         var user = args.User;
@@ -54,12 +56,15 @@ public sealed partial class OxydMentalImprinterSystem : EntitySystem
     /// <summary>Direct imprint for toolshed/QA; same path the verbs take.</summary>
     public void Imprint(Entity<OxydMentalImprinterComponent> ent, EntityUid user, ProtoId<SkillPrototype> skill)
     {
+        if (ent.Comp.Spent || TerminatingOrDeleted(ent.Owner))
+            return;
+
         if (!TryComp<MobSkillComponent>(user, out var mobSkills))
         {
             _popup.PopupEntity("Your mind rejects the imprint.", user, user);
             return;
         }
-        if (!TryComp<MobStateComponent>(user, out var mobState) || mobState.CurrentState != MobState.Alive)
+        if (!_mobState.IsAlive(user))
         {
             _popup.PopupEntity("You are in no state to receive an imprint.", user, user);
             return;
@@ -70,6 +75,8 @@ public sealed partial class OxydMentalImprinterSystem : EntitySystem
             _popup.PopupEntity("You can't focus the imprint through eyewear.", user, user);
             return;
         }
+
+        ent.Comp.Spent = true;
 
         var boosted = mobSkills.skills.TryGetValue(skill, out var stat) && stat[0] <= ent.Comp.LowSkillThreshold;
         var gain = boosted ? ent.Comp.BoostedGain : ent.Comp.NormalGain;
@@ -89,7 +96,7 @@ public sealed partial class OxydMentalImprinterSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnUseInHand(Entity<OxydMentalImprinterComponent> ent, ref UseInHandEvent args)
     {
-        if (args.Handled)
+        if (args.Handled || ent.Comp.Spent)
             return;
         args.Handled = true;
         OpenPicker(ent, args.User);
@@ -128,6 +135,11 @@ public sealed partial class OxydMentalImprinterSystem : EntitySystem
     private void OnSelectSkill(Entity<OxydMentalImprinterComponent> ent, ref OxydMentalImprinterSelectMessage args)
     {
         var user = args.Actor;
+        if (ent.Comp.Spent || TerminatingOrDeleted(ent.Owner))
+            return;
+        if (!_hands.IsHolding(user, ent.Owner) &&
+            !_transform.InRange(user, ent.Owner, SharedInteractionSystem.InteractionRange))
+            return;
         if (!_proto.TryIndex<SkillPrototype>(args.SkillId, out var skill))
             return;
         _ui.CloseUi(ent.Owner, OxydMentalImprinterUiKey.Key, user);

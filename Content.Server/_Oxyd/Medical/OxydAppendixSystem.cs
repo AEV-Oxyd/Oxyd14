@@ -18,13 +18,13 @@ namespace Content.Server._Oxyd.Medical;
 /// </summary>
 public sealed partial class OxydAppendixSystem : EntitySystem
 {
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private VomitSystem _vomit = default!;
     [Dependency] private PainSystem _pain = default!;
+    [Dependency] private OxydWoundSystem _wounds = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
-    private const float StingStage = 0f;
     private const float DamageStage = 200f;
     private const float VomitStage = 400f;
     private const float RuptureStage = 600f;
@@ -37,16 +37,14 @@ public sealed partial class OxydAppendixSystem : EntitySystem
             return;
         _nextTick = _timing.CurTime + TimeSpan.FromSeconds(2);
 
-        var query = EntityQueryEnumerator<OxydAppendixComponent, OrganComponent>();
-        while (query.MoveNext(out var uid, out var app, out var organ))
+        var query = EntityQueryEnumerator<OxydActiveAppendixComponent, OxydAppendixComponent, OrganComponent>();
+        while (query.MoveNext(out var uid, out _, out var app, out var organ))
         {
-            if (organ.Body is not { } body)
+            if (organ.Body is not { } body || app.Inflamed <= 0f)
+            {
+                RemComp<OxydActiveAppendixComponent>(uid);
                 continue;
-
-            // Eris spontaneous_appendicitis is a disabled one-mob event, not a per-organ
-            // roll. A healthy appendix stays quiet until something sets Inflamed.
-            if (app.Inflamed <= 0f)
-                continue;
+            }
 
             // OXYD: tick-scheduled rolls use a predicted stream keyed on the organ
             // so they don't shift the global RNG sequence mid-frame.
@@ -63,6 +61,7 @@ public sealed partial class OxydAppendixSystem : EntitySystem
                 var surg = EnsureComp<OxydOrganSurgeryComponent>(uid);
                 OxydWoundSystem.AddOrganDamage(surg, 10f);
                 Dirty(uid, surg);
+                _wounds.SyncActiveState(uid, surg);
                 _pain.AddPain(body, 1f);
                 _popup.PopupEntity(Loc.GetString("oxyd-appendix-wince"), body, body, PopupType.SmallCaution);
             }
@@ -82,5 +81,15 @@ public sealed partial class OxydAppendixSystem : EntitySystem
                 QueueDel(uid); // Eris removed()+qdel: the organ dies and vanishes.
             }
         }
+    }
+
+    /// <summary>Starts appendicitis inflammation on an appendix organ and activates ticking.</summary>
+    public void Inflame(EntityUid appendix, float initial = 1f)
+    {
+        if (!TryComp<OxydAppendixComponent>(appendix, out var app) || initial <= 0f)
+            return;
+
+        app.Inflamed = Math.Max(app.Inflamed, initial);
+        EnsureComp<OxydActiveAppendixComponent>(appendix);
     }
 }

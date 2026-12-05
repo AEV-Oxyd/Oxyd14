@@ -19,9 +19,19 @@ public sealed partial class BiogeneratorSystem
     private float _consoleAccum;
 
     [SubscribeLocalEvent]
-    private void OnBiogeneratorUiOpened(Entity<BiogeneratorComponent> ent, ref AfterActivatableUIOpenEvent args)
+    private void OnBiogeneratorUiOpened(Entity<BiogeneratorComponent> ent, ref BoundUIOpenedEvent args)
     {
+        if (args.UiKey is not BiogeneratorConsoleUiKey.Key)
+            return;
+        EnsureComp<ActiveBiogeneratorUiComponent>(ent);
         PushConsoleState(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnBiogeneratorUiClosed(Entity<BiogeneratorComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (args.UiKey is BiogeneratorConsoleUiKey.Key && !_ui.IsUiOpen(ent.Owner, BiogeneratorConsoleUiKey.Key))
+            RemComp<ActiveBiogeneratorUiComponent>(ent);
     }
 
     private void PushConsoleState(Entity<BiogeneratorComponent> ent)
@@ -52,11 +62,13 @@ public sealed partial class BiogeneratorSystem
             return;
         _consoleAccum = 0f;
 
-        var query = EntityQueryEnumerator<BiogeneratorComponent, UserInterfaceComponent>();
-        while (query.MoveNext(out var uid, out var bio, out var ui))
+        var query = EntityQueryEnumerator<ActiveBiogeneratorUiComponent, BiogeneratorComponent, UserInterfaceComponent>();
+        while (query.MoveNext(out var uid, out _, out var bio, out var ui))
         {
             if (_ui.IsUiOpen((uid, ui), BiogeneratorConsoleUiKey.Key))
                 PushConsoleState((uid, bio));
+            else
+                RemComp<ActiveBiogeneratorUiComponent>(uid);
         }
     }
 }

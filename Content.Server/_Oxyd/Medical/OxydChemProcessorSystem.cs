@@ -26,17 +26,81 @@ namespace Content.Server._Oxyd.Medical;
 /// </summary>
 public sealed partial class OxydChemProcessorSystem : EntitySystem
 {
-    private const float SeparationUnitsPerTick = 0.15f;
-    private static readonly TimeSpan StatePushInterval = TimeSpan.FromSeconds(0.25);
-    private static readonly ProtoId<MixingCategoryPrototype> ElectrolysisCategory = "Electrolysis";
-
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private ContainerSystem _container = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+
+    private static readonly ProtoId<MixingCategoryPrototype> ElectrolysisCategory = "Electrolysis";
+
+    private const float SeparationUnitsPerTick = 0.15f;
+
+    private static readonly TimeSpan StatePushInterval = TimeSpan.FromSeconds(0.25);
+
+    public override void Update(float frameTime)
+    {
+        var query = EntityQueryEnumerator<OxydActiveChemProcessorComponent, OxydChemProcessorComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp))
+        {
+            if (!comp.Working)
+            {
+                RemComp<OxydActiveChemProcessorComponent>(uid);
+                continue;
+            }
+
+            // Eris centrifuge Process(): separate_solution runs every tick while the
+            // spin cycle is active — gradual tick-based sorting, not a one-shot move.
+            if (comp.Mode == OxydChemProcessorMode.Centrifuge)
+            {
+                SeparateTick(uid, comp);
+                if (_timing.CurTime >= comp.NextStatePush)
+                {
+                    comp.NextStatePush = _timing.CurTime + StatePushInterval;
+                    PushState(uid, comp);
+                }
+            }
+
+            if (_timing.CurTime < comp.WorkEnd)
+                continue;
+
+            comp.Working = false;
+            _appearance.SetData(uid, OxydMachineVisuals.Working, false);
+            if (comp.Mode == OxydChemProcessorMode.Electrolyzer)
+                RunElectrolyzer(uid, comp);
+
+            // Eris electrolyzer: while switched "On" keep cycling until the main beaker
+            // has no decomposable reagent left (or the separation beaker is gone/full).
+            if (comp.Continuous && comp.Mode == OxydChemProcessorMode.Electrolyzer &&
+                Slot(uid, OxydChemProcessorComponent.MainBeakerId).ContainedEntity is { } contMain &&
+                _solutions.TryGetSolution(contMain, "beaker", out _, out var contSol) &&
+                FindSepBeaker(uid, out _) != null)
+            {
+                var anyWork = contSol.Contents.Any(r => _prototypes.EnumeratePrototypes<ReactionPrototype>()
+                    .Any(rx => rx.Products.ContainsKey(r.Reagent.Prototype) &&
+                               rx.MixingCategories?.Contains(ElectrolysisCategory) == true &&
+                               rx.Reactants.Count(p => !p.Value.Catalyst) >= 2));
+                if (anyWork)
+                {
+                    comp.Working = true;
+                    _appearance.SetData(uid, OxydMachineVisuals.Working, true);
+                    comp.WorkEnd = _timing.CurTime + TimeSpan.FromSeconds(comp.WorkDuration);
+                }
+                else
+                    comp.Continuous = false;
+            }
+            else if (comp.Mode == OxydChemProcessorMode.Electrolyzer && !comp.Working)
+                comp.Continuous = false;
+
+            if (!comp.Working)
+                RemComp<OxydActiveChemProcessorComponent>(uid);
+
+            Dirty(uid, comp);
+            PushState(uid, comp);
+        }
+    }
 
     [SubscribeLocalEvent]
     private void OnInit(EntityUid uid, OxydChemProcessorComponent comp, ComponentInit args)
@@ -158,17 +222,23 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStart(EntityUid uid, OxydChemProcessorComponent comp, OxydChemProcessorStartMessage args)
     {
+        TryStart(uid, comp, args.Actor);
+    }
+
+    private void TryStart(EntityUid uid, OxydChemProcessorComponent comp, EntityUid actor)
+    {
         if (comp.Working || Slot(uid, OxydChemProcessorComponent.MainBeakerId).ContainedEntity == null)
             return;
 
         // Eris electrolyzer needs a separation beaker for the overflow reactants.
         if (comp.Mode == OxydChemProcessorMode.Electrolyzer && FindSepBeaker(uid, out _) == null)
         {
-            _popup.PopupEntity(Loc.GetString("oxyd-medical-processor-need-sep-beaker"), uid, args.Actor);
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-processor-need-sep-beaker"), uid, actor);
             return;
         }
 
         comp.Working = true;
+        EnsureComp<OxydActiveChemProcessorComponent>(uid);
         _appearance.SetData(uid, OxydMachineVisuals.Working, true);
         comp.WorkEnd = _timing.CurTime + TimeSpan.FromSeconds(comp.WorkDuration);
         Dirty(uid, comp);
@@ -195,7 +265,7 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
         comp.Continuous = args.Running;
         Dirty(uid, comp);
         if (args.Running)
-            OnStart(uid, comp, new OxydChemProcessorStartMessage());
+            TryStart(uid, comp, args.Actor);
         PushState(uid, comp);
     }
 
@@ -214,62 +284,6 @@ public sealed partial class OxydChemProcessorSystem : EntitySystem
             _container.Remove(beaker, Slot(uid, slotId));
 
         PushState(uid, comp);
-    }
-
-    public override void Update(float frameTime)
-    {
-        var query = EntityQueryEnumerator<OxydChemProcessorComponent>();
-        while (query.MoveNext(out var uid, out var comp))
-        {
-            if (!comp.Working)
-                continue;
-
-            // Eris centrifuge Process(): separate_solution runs every tick while the
-            // spin cycle is active — gradual tick-based sorting, not a one-shot move.
-            if (comp.Mode == OxydChemProcessorMode.Centrifuge)
-            {
-                SeparateTick(uid, comp);
-                if (_timing.CurTime >= comp.NextStatePush)
-                {
-                    comp.NextStatePush = _timing.CurTime + StatePushInterval;
-                    PushState(uid, comp);
-                }
-            }
-
-            if (_timing.CurTime < comp.WorkEnd)
-                continue;
-
-            comp.Working = false;
-            _appearance.SetData(uid, OxydMachineVisuals.Working, false);
-            if (comp.Mode == OxydChemProcessorMode.Electrolyzer)
-                RunElectrolyzer(uid, comp);
-
-            // Eris electrolyzer: while switched "On" keep cycling until the main beaker
-            // has no decomposable reagent left (or the separation beaker is gone/full).
-            if (comp.Continuous && comp.Mode == OxydChemProcessorMode.Electrolyzer &&
-                Slot(uid, OxydChemProcessorComponent.MainBeakerId).ContainedEntity is { } contMain &&
-                _solutions.TryGetSolution(contMain, "beaker", out _, out var contSol) &&
-                FindSepBeaker(uid, out _) != null)
-            {
-                var anyWork = contSol.Contents.Any(r => _prototypes.EnumeratePrototypes<ReactionPrototype>()
-                    .Any(rx => rx.Products.ContainsKey(r.Reagent.Prototype) &&
-                               rx.MixingCategories?.Contains(ElectrolysisCategory) == true &&
-                               rx.Reactants.Count(p => !p.Value.Catalyst) >= 2));
-                if (anyWork)
-                {
-                    comp.Working = true;
-                    _appearance.SetData(uid, OxydMachineVisuals.Working, true);
-                    comp.WorkEnd = _timing.CurTime + TimeSpan.FromSeconds(comp.WorkDuration);
-                }
-                else
-                    comp.Continuous = false;
-            }
-            else if (comp.Mode == OxydChemProcessorMode.Electrolyzer && !comp.Working)
-                comp.Continuous = false;
-
-            Dirty(uid, comp);
-            PushState(uid, comp);
-        }
     }
 
     /// <summary>

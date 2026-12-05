@@ -26,7 +26,9 @@
   - type: Sprite
     drawdepth: SmallObjects
     sprite: Oxyd/erisported/eris_bodybags.rsi
-    state: stasis_open
+    layers:
+    - state: stasis_open
+      map: ["enum.OxydMachineVisualLayers.Base"]
   - type: Icon
     sprite: Oxyd/erisported/eris_bodybags.rsi
     state: stasis_folded
@@ -49,6 +51,28 @@
   - type: OxydOrganStasis
   - type: Pullable
   - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.OxydMachineVisuals.Occupied:
+        enum.OxydMachineVisualLayers.Base:
+          True: { state: stasis_full }
+          False: { state: stasis_open }
+
+- type: entity
+  parent: BaseItem
+  id: OxydErisStasisBagUsed
+  name: used stasis bag
+  description: A spent, torn stasis bag. It can no longer hold a stasis field.
+  components:
+  - type: Sprite
+    drawdepth: SmallObjects
+    sprite: Oxyd/erisported/eris_bodybags.rsi
+    state: stasis_used
+  - type: Icon
+    sprite: Oxyd/erisported/eris_bodybags.rsi
+    state: stasis_used
+  - type: Item
+    size: Normal
 
 # Eris body bag (reuses the native foldable body bag mechanics).
 - type: entity

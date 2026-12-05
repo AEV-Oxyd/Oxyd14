@@ -2,10 +2,14 @@ using System.Linq;
 using Content.Server._Oxyd.Economy;
 using Content.Shared._Oxyd.AstersGuild;
 using Content.Shared._Oxyd.Economy;
+using Content.Shared.DeviceLinking;
+using Content.Shared.DeviceLinking.Components;
+using Content.Shared.DeviceLinking.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.Storage.Components;
 using Robust.Server.GameObjects;
 using Robust.Shared.Containers;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using EconomyBeaconRecv = Content.Shared._Oxyd.Economy.OxydTradeBeaconReceivingComponent;
@@ -15,50 +19,49 @@ using OfferEntry = Content.Shared._Oxyd.AstersGuild.OxydTradeOfferEntry;
 
 namespace Content.Server._Oxyd.AstersGuild;
 
+/// <summary>Singleton round state entity component for crew trade requests.</summary>
+[RegisterComponent]
+public sealed partial class OxydGuildRequestsStateComponent : Component
+{
+    public List<OxydGuildRequest> Requests = new();
+    public int NextRequestId;
+}
+
+/// <summary>One crew order request on the merchant queue (Eris trade_orders).</summary>
+public sealed class OxydGuildRequest
+{
+    public int Id;
+    public string Item = string.Empty;
+    public int Amount;
+    public string From = string.Empty;
+}
+
 /// <summary>
 /// Server backend for the Asters trade console — ports the Eris trade program
-/// (code/controllers/subsystems/trade.dm). Stations, goods and offers are the
+/// (code/controllers/subsystems/trade.dm). Stations, goods and offers live in
 /// <see cref="OxydTradeStationPrototype"/> YAML, run by <see cref="OxydTradeSystem"/>; this
-/// system only drives the console window. The console spends from and is paid into the
-/// account it is logged into, which starts as its department's account.
+/// system drives the console window and links nearby trade beacons via DeviceLinkSystem.
+/// Spending requires an authenticated PIN session; linked sending beacons pay into the
+/// console's linked account.
 /// </summary>
 public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 {
-    private static readonly EntProtoId TradeCrate = "OxydTradeCrate";
-
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private OxydTradeSystem _trade = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    /// <summary>One crew order request on the merchant queue (Eris trade_orders).
-    /// Typed in by players at runtime, so there is nothing to put in YAML.</summary>
-    private sealed class Request
-    {
-        public int Id;
-        public string Item = string.Empty;
-        public int Amount;
-        public string From = string.Empty;
-    }
+    private static readonly EntProtoId TradeCrate = "OxydTradeCrate";
+    private static readonly ProtoId<SourcePortPrototype> TradeConsolePort = "OxydTradeConsole";
+    private static readonly ProtoId<SinkPortPrototype> TradeBeaconPort = "OxydTradeBeacon";
 
-    private readonly List<Request> _requests = new();
-    private int _nextRequestId;
+    private const float UpdateInterval = 1f;
+
+    private Entity<OxydGuildRequestsStateComponent>? _requestsState;
     private float _updateTimer;
-
-    [SubscribeLocalEvent]
-    private void OnRoundCleanup(RoundRestartCleanupEvent ev)
-    {
-        _requests.Clear();
-        _nextRequestId = 0;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnOpened(Entity<OxydTradeConsoleComponent> ent, ref BoundUIOpenedEvent args)
-    {
-        PushState(ent);
-    }
 
     public override void Update(float frameTime)
     {
@@ -67,10 +70,106 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
         if (_updateTimer > 0)
             return;
 
-        _updateTimer = 1f;
-        var query = EntityQueryEnumerator<OxydTradeConsoleComponent>();
-        while (query.MoveNext(out var uid, out var comp))
+        _updateTimer = UpdateInterval;
+        var query = EntityQueryEnumerator<OxydActiveTradeConsoleUiComponent, OxydTradeConsoleComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp))
+        {
+            if (!_ui.IsUiOpen(uid, OxydTradeUiKey.Key))
+            {
+                RemComp<OxydActiveTradeConsoleUiComponent>(uid);
+                continue;
+            }
             PushState((uid, comp));
+        }
+    }
+
+    private Entity<OxydGuildRequestsStateComponent> EnsureRequestsState()
+    {
+        if (_requestsState is { } cached && !TerminatingOrDeleted(cached))
+            return cached;
+
+        var query = EntityQueryEnumerator<OxydGuildRequestsStateComponent>();
+        if (query.MoveNext(out var existing, out var existingComp))
+        {
+            _requestsState = (existing, existingComp);
+            return _requestsState.Value;
+        }
+
+        var uid = Spawn(null, MapCoordinates.Nullspace);
+        var comp = EnsureComp<OxydGuildRequestsStateComponent>(uid);
+        _requestsState = (uid, comp);
+        return _requestsState.Value;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRoundCleanup(RoundRestartCleanupEvent ev)
+    {
+        if (_requestsState is { } state && !TerminatingOrDeleted(state))
+            Del(state);
+        _requestsState = null;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnConsoleMapInit(Entity<OxydTradeConsoleComponent> ent, ref MapInitEvent args)
+    {
+        if (!ent.Comp.RequestConsole)
+            AutoLinkConsoleBeacons(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSendBeaconMapInit(Entity<EconomyBeaconSend> ent, ref MapInitEvent args)
+        => AutoLinkBeaconToConsoles(ent.Owner);
+
+    [SubscribeLocalEvent]
+    private void OnRecvBeaconMapInit(Entity<EconomyBeaconRecv> ent, ref MapInitEvent args)
+        => AutoLinkBeaconToConsoles(ent.Owner);
+
+    [SubscribeLocalEvent]
+    private void OnOpened(Entity<OxydTradeConsoleComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        EnsureComp<OxydActiveTradeConsoleUiComponent>(ent);
+        PushState(ent);
+    }
+
+    private void AutoLinkConsoleBeacons(EntityUid console)
+    {
+        if (!TryComp<DeviceLinkSourceComponent>(console, out var source))
+            return;
+
+        var cxform = Transform(console);
+        var sendQuery = EntityQueryEnumerator<EconomyBeaconSend, DeviceLinkSinkComponent, TransformComponent>();
+        while (sendQuery.MoveNext(out var beacon, out _, out var sink, out var bxform))
+        {
+            if (TerminatingOrDeleted(beacon))
+                continue;
+            if (cxform.Coordinates.TryDistance(EntityManager, bxform.Coordinates, out var dist) && dist <= source.Range)
+                _deviceLink.SaveLinks(null, (console, source), (beacon, sink), [new DeviceLink(TradeConsolePort, TradeBeaconPort)]);
+        }
+
+        var recvQuery = EntityQueryEnumerator<EconomyBeaconRecv, DeviceLinkSinkComponent, TransformComponent>();
+        while (recvQuery.MoveNext(out var beacon, out _, out var sink, out var bxform))
+        {
+            if (TerminatingOrDeleted(beacon))
+                continue;
+            if (cxform.Coordinates.TryDistance(EntityManager, bxform.Coordinates, out var dist) && dist <= source.Range)
+                _deviceLink.SaveLinks(null, (console, source), (beacon, sink), [new DeviceLink(TradeConsolePort, TradeBeaconPort)]);
+        }
+    }
+
+    private void AutoLinkBeaconToConsoles(EntityUid beacon)
+    {
+        if (!TryComp<DeviceLinkSinkComponent>(beacon, out var sink))
+            return;
+
+        var bxform = Transform(beacon);
+        var query = EntityQueryEnumerator<OxydTradeConsoleComponent, DeviceLinkSourceComponent, TransformComponent>();
+        while (query.MoveNext(out var console, out var comp, out var source, out var cxform))
+        {
+            if (comp.RequestConsole || TerminatingOrDeleted(console))
+                continue;
+            if (bxform.Coordinates.TryDistance(EntityManager, cxform.Coordinates, out var dist) && dist <= source.Range)
+                _deviceLink.SaveLinks(null, (console, source), (beacon, sink), [new DeviceLink(TradeConsolePort, TradeBeaconPort)]);
+        }
     }
 
     /// <summary>Stations in a fixed order so UI indices stay valid between states.</summary>
@@ -157,7 +256,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
             IsRequestConsole = comp.RequestConsole,
         };
 
-        foreach (var r in _requests)
+        foreach (var r in EnsureRequestsState().Comp.Requests)
         {
             s.Requests.Add(new OxydTradeRequestEntry
             {
@@ -249,16 +348,17 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
         }
     }
 
-    /// <summary>Closing the window logs the console out — walking away must not leave
-    /// a spendable session for the next person at the machine.</summary>
+    /// <summary>Closing the window clears the interactive spending session so the next
+    /// bystander must authenticate with a PIN; the linked payout account remains recorded
+    /// for device-linked sending beacons (receiving only).</summary>
     [SubscribeLocalEvent]
     private void OnClosed(Entity<OxydTradeConsoleComponent> ent, ref BoundUIClosedEvent args)
     {
         if (ent.Comp.SessionActor == args.Actor)
-        {
             ent.Comp.SessionActor = EntityUid.Invalid;
-            ent.Comp.Account = null;
-        }
+
+        if (!_ui.IsUiOpen(ent.Owner, OxydTradeUiKey.Key))
+            RemComp<OxydActiveTradeConsoleUiComponent>(ent.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -434,6 +534,15 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 
     private EntityUid? NearestReceivingBeacon(EntityUid console)
     {
+        if (TryComp<DeviceLinkSourceComponent>(console, out var source))
+        {
+            foreach (var sink in _deviceLink.GetLinkedSinks((console, source), TradeConsolePort))
+            {
+                if (!TerminatingOrDeleted(sink) && HasComp<EconomyBeaconRecv>(sink))
+                    return sink;
+            }
+        }
+
         EntityUid? beacon = null;
         var bestDist = float.MaxValue;
         var myPos = _transform.GetWorldPosition(console);
@@ -453,6 +562,15 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 
     private EntityUid? NearestSendingBeacon(EntityUid console)
     {
+        if (TryComp<DeviceLinkSourceComponent>(console, out var source))
+        {
+            foreach (var sink in _deviceLink.GetLinkedSinks((console, source), TradeConsolePort))
+            {
+                if (!TerminatingOrDeleted(sink) && HasComp<EconomyBeaconSend>(sink))
+                    return sink;
+            }
+        }
+
         EntityUid? beacon = null;
         var bestDist = float.MaxValue;
         var myPos = _transform.GetWorldPosition(console);
@@ -542,12 +660,13 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
         if (ent.Comp.RequestConsole || !HasSession(ent.Comp, msg.Actor))
             return;
 
+        var reqState = EnsureRequestsState().Comp;
         var id = msg.Id;
-        var r = _requests.Find(x => x.Id == id);
+        var r = reqState.Requests.Find(x => x.Id == id);
         if (r == null)
             return;
 
-        _requests.Remove(r);
+        reqState.Requests.Remove(r);
         ent.Comp.Log.Add($"[Request] fulfilled: {r.Item} x{r.Amount}");
         PushState(ent);
     }
@@ -561,16 +680,17 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 
     private void AddRequest(string item, int amount, string from)
     {
-        _requests.Add(new Request
+        var reqState = EnsureRequestsState().Comp;
+        reqState.Requests.Add(new OxydGuildRequest
         {
-            Id = _nextRequestId++,
+            Id = reqState.NextRequestId++,
             Item = item,
             Amount = Math.Clamp(amount, 1, 50),
             From = from,
         });
 
-        var query = EntityQueryEnumerator<OxydTradeConsoleComponent>();
-        while (query.MoveNext(out var uid, out var comp))
+        var query = EntityQueryEnumerator<OxydActiveTradeConsoleUiComponent, OxydTradeConsoleComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp))
             PushState((uid, comp));
     }
 }

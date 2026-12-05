@@ -25,6 +25,12 @@ namespace Content.Server._Oxyd.NeoTheology;
 /// </summary>
 public sealed partial class NtUplinkSystem : EntitySystem
 {
+    [Dependency] private SharedMindSystem _mind = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private StoreSystem _store = default!;
+    [Dependency] private UserInterfaceSystem _ui = default!;
+
     /// <summary>
     /// Store preset prototype copied onto the cruciform on first uplink use: the uplink
     /// catalog plus the NeoTheology category.
@@ -33,12 +39,6 @@ public sealed partial class NtUplinkSystem : EntitySystem
 
     private static readonly ProtoId<CoreModulePrototype> UplinkModule = "OxydNtModuleUplink";
     private static readonly ProtoId<CurrencyPrototype> Telecrystal = "Telecrystal";
-
-    [Dependency] private SharedMindSystem _mind = default!;
-    [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
-    [Dependency] private StoreSystem _store = default!;
-    [Dependency] private UserInterfaceSystem _ui = default!;
 
     /// <summary>The module install hook from <see cref="CoreModuleBehaviorSystem"/>.</summary>
     public void OnUplinkInstalled(EntityUid cruciform)

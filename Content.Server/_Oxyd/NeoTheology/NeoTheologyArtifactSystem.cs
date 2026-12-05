@@ -61,9 +61,10 @@ public sealed partial class NeoTheologyArtifactSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
 
-    [SubscribeLocalEvent]
-    private void OnSealUsed(Entity<NeoTheologySealComponent> ent, ref OddityUsedEvent args) =>
-        EnsureComp<HolyLightComponent>(args.user);
+    private static readonly ProtoId<LanguagePrototype> Latin = "Latin";
+
+    private const string OfferActionPrototype = "OxydNtLastShelterOfferAction";
+    private const string DiscipleSettingsPrototype = "OxydNtLastShelterDisciple";
 
     public override void Update(float frameTime)
     {
@@ -79,13 +80,22 @@ public sealed partial class NeoTheologyArtifactSystem : EntitySystem
                     _damage.TryChangeDamage(target, targetCruciform.HolyLightHealing * light.Healing);
         }
 
-        var shelters = EntityQueryEnumerator<LastShelterComponent>();
-        while (shelters.MoveNext(out var uid, out var shelter))
+        var shelters = EntityQueryEnumerator<ActiveLastShelterOfferComponent, LastShelterComponent>();
+        while (shelters.MoveNext(out var uid, out _, out var shelter))
         {
-            if (shelter.OfferExpires is { } expires && _timing.CurTime >= expires)
+            if (shelter.OfferExpires is not { } expires)
+            {
+                RemComp<ActiveLastShelterOfferComponent>(uid);
+                continue;
+            }
+            if (_timing.CurTime >= expires)
                 ExpireOffer((uid, shelter));
         }
     }
+
+    [SubscribeLocalEvent]
+    private void OnSealUsed(Entity<NeoTheologySealComponent> ent, ref OddityUsedEvent args) =>
+        EnsureComp<HolyLightComponent>(args.user);
 
     [SubscribeLocalEvent]
     private void OnSwordDamage(Entity<SwordOfTruthComponent> ent, ref GetMeleeDamageEvent args)
@@ -163,10 +173,6 @@ public sealed partial class NeoTheologyArtifactSystem : EntitySystem
         args.Handled = true;
     }
 
-    private const string OfferActionPrototype = "OxydNtLastShelterOfferAction";
-    private const string DiscipleSettingsPrototype = "OxydNtLastShelterDisciple";
-    private static readonly ProtoId<LanguagePrototype> Latin = "Latin";
-
     [SubscribeLocalEvent]
     private void OnShelterUse(Entity<LastShelterComponent> ent, ref UseInHandEvent args)
     {
@@ -218,6 +224,8 @@ public sealed partial class NeoTheologyArtifactSystem : EntitySystem
 
         if (!offered)
             ExpireOffer(ent); // Eris: request_player() returns null -> lost cruciforms.
+        else
+            EnsureComp<ActiveLastShelterOfferComponent>(ent);
     }
 
     [SubscribeLocalEvent]
@@ -225,8 +233,8 @@ public sealed partial class NeoTheologyArtifactSystem : EntitySystem
     {
         var performer = args.Performer;
         var action = args.Action.Owner;
-        var query = EntityQueryEnumerator<LastShelterComponent>();
-        while (query.MoveNext(out var uid, out var comp))
+        var query = EntityQueryEnumerator<ActiveLastShelterOfferComponent, LastShelterComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp))
         {
             if (comp.OfferExpires is not { } expires || _timing.CurTime >= expires || comp.OfferAccepted ||
                 !comp.OfferActions.TryGetValue(performer, out var granted) || granted != action)
@@ -250,6 +258,7 @@ public sealed partial class NeoTheologyArtifactSystem : EntitySystem
         comp.OfferUser = null;
         comp.OfferExpires = null;
         comp.OfferAccepted = false;
+        RemComp<ActiveLastShelterOfferComponent>(ent);
 
         EntityUid? mindId = null;
         string? ckey = null;
@@ -348,6 +357,7 @@ public sealed partial class NeoTheologyArtifactSystem : EntitySystem
         ent.Comp.OfferUser = null;
         ent.Comp.OfferExpires = null;
         ent.Comp.OfferAccepted = false;
+        RemComp<ActiveLastShelterOfferComponent>(ent);
         ClearOfferActions(ent.Comp);
         DeliverRecoveredOrFail(ent, user);
     }

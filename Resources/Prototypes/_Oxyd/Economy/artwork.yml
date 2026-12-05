@@ -1,4 +1,4 @@
-# Eris artist_bench outputs — priced + OverrideSell Guild
+# Eris artist_bench outputs — priced artwork items sold through the trade program.
 
 - type: entity
   parent: BaseItem
@@ -13,8 +13,6 @@
     size: Normal
   - type: StaticPrice
     price: 50
-  - type: OverrideSell
-    overrideAccount: Guild
   - type: OxydArtwork
     artKind: statue
 
@@ -31,8 +29,6 @@
     size: Small
   - type: StaticPrice
     price: 120
-  - type: OverrideSell
-    overrideAccount: Guild
   - type: OxydArtwork
     artKind: oddity
   - type: Oddity
@@ -53,8 +49,6 @@
     size: Small
   - type: StaticPrice
     price: 80
-  - type: OverrideSell
-    overrideAccount: Guild
   - type: OxydArtwork
     artKind: toolmod
 
@@ -71,8 +65,6 @@
     size: Small
   - type: StaticPrice
     price: 90
-  - type: OverrideSell
-    overrideAccount: Guild
   - type: OxydArtwork
     artKind: gunPart
 
@@ -89,7 +81,5 @@
     size: Small
   - type: StaticPrice
     price: 85
-  - type: OverrideSell
-    overrideAccount: Guild
   - type: OxydArtwork
     artKind: armorPart

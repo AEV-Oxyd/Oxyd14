@@ -22,8 +22,8 @@ namespace Content.Server._Oxyd.Medical;
 /// Ports the Eris operating computer (machinery/computer/Operating.dm): a console that
 /// reports the vitals of the patient buckled to a device-linked operating table —
 /// status, critical health, damage bars, blood level, pulse. Links are created
-/// automatically when a table is placed near a computer, when a computer is placed
-/// near tables, and when a patient is strapped to a table (DeviceLinkSystem).
+/// automatically when an unlinked table or computer is placed near an unlinked partner
+/// (DeviceLinkSystem), without overwriting existing adjacent pairs.
 /// </summary>
 public sealed partial class OxydOperatingComputerSystem : EntitySystem
 {
@@ -41,7 +41,21 @@ public sealed partial class OxydOperatingComputerSystem : EntitySystem
     private static readonly ProtoId<SourcePortPrototype> OpComputerPort = "OxydOpComputer";
     private static readonly ProtoId<SinkPortPrototype> OpTablePort = "OxydOpTable";
 
+    private const float RefreshInterval = 1f;
+
     private float _refreshRemaining;
+
+    public override void Update(float frameTime)
+    {
+        _refreshRemaining -= frameTime;
+        if (_refreshRemaining > 0)
+            return;
+        _refreshRemaining = RefreshInterval;
+
+        var query = EntityQueryEnumerator<OxydOperatingComputerComponent, OxydActiveInterfaceComponent>();
+        while (query.MoveNext(out var uid, out _, out _))
+            PushState(uid);
+    }
 
     [SubscribeLocalEvent]
     private void OnUiOpen(Entity<OxydOperatingComputerComponent> ent, ref BoundUIOpenedEvent args)
@@ -70,40 +84,106 @@ public sealed partial class OxydOperatingComputerSystem : EntitySystem
     private void OnComputerMapInit(Entity<OxydOperatingComputerComponent> ent, ref MapInitEvent args)
         => AutoLinkComputer(ent.Owner);
 
-    /// <summary>Link every operating computer in range of this table.</summary>
+    private bool HasValidLinkedTable(EntityUid computer, DeviceLinkSourceComponent source)
+    {
+        var cxform = Transform(computer);
+        foreach (var table in _deviceLink.GetLinkedSinks((computer, source), OpComputerPort))
+        {
+            if (TerminatingOrDeleted(table) || !HasComp<OxydOperatingTableComponent>(table))
+                continue;
+            if (cxform.Coordinates.TryDistance(EntityManager, Transform(table).Coordinates, out var dist)
+                && dist <= source.Range)
+                return true;
+        }
+        return false;
+    }
+
+    private bool HasValidLinkedComputer(EntityUid table, DeviceLinkSinkComponent tableSink)
+    {
+        var txform = Transform(table);
+        foreach (var sourceUid in tableSink.LinkedSources)
+        {
+            if (TerminatingOrDeleted(sourceUid) ||
+                !HasComp<OxydOperatingComputerComponent>(sourceUid) ||
+                !TryComp<DeviceLinkSourceComponent>(sourceUid, out var source))
+                continue;
+            if (txform.Coordinates.TryDistance(EntityManager, Transform(sourceUid).Coordinates, out var dist)
+                && dist <= source.Range)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Link this table to the nearest unlinked operating computer in range,
+    /// without disturbing existing computer/table pairs.</summary>
     private void AutoLinkTable(EntityUid table)
     {
         if (!TryComp<DeviceLinkSinkComponent>(table, out var tableSink))
             return;
+        if (HasValidLinkedComputer(table, tableSink))
+            return;
+
         var tableXform = Transform(table);
+        EntityUid? bestComp = null;
+        DeviceLinkSourceComponent? bestSource = null;
+        var bestDist = float.MaxValue;
+
         var query = EntityQueryEnumerator<DeviceLinkSourceComponent, OxydOperatingComputerComponent, TransformComponent>();
         while (query.MoveNext(out var compUid, out var source, out _, out var cxform))
         {
             if (TerminatingOrDeleted(compUid))
                 continue;
-            if (!tableXform.Coordinates.TryDistance(EntityManager, cxform.Coordinates, out var dist)
-                || dist > source.Range)
+            if (HasValidLinkedTable(compUid, source))
                 continue;
-            _deviceLink.SaveLinks(null, (compUid, source), (table, tableSink),
+            if (!tableXform.Coordinates.TryDistance(EntityManager, cxform.Coordinates, out var dist)
+                || dist > source.Range || dist >= bestDist)
+                continue;
+
+            bestDist = dist;
+            bestComp = compUid;
+            bestSource = source;
+        }
+
+        if (bestComp is { } chosen && bestSource != null)
+        {
+            _deviceLink.SaveLinks(null, (chosen, bestSource), (table, tableSink),
                 [new DeviceLink(OpComputerPort, OpTablePort)]);
         }
     }
 
-    /// <summary>Link every operating table in range of this computer.</summary>
+    /// <summary>Link this computer to the nearest unlinked operating table in range,
+    /// without overwriting an existing valid link or stealing another computer's table.</summary>
     private void AutoLinkComputer(EntityUid computer)
     {
         if (!TryComp<DeviceLinkSourceComponent>(computer, out var source))
             return;
+        if (HasValidLinkedTable(computer, source))
+            return;
+
         var cxform = Transform(computer);
+        EntityUid? bestTable = null;
+        DeviceLinkSinkComponent? bestSink = null;
+        var bestDist = float.MaxValue;
+
         var query = EntityQueryEnumerator<DeviceLinkSinkComponent, OxydOperatingTableComponent, TransformComponent>();
         while (query.MoveNext(out var table, out var sink, out _, out var txform))
         {
             if (TerminatingOrDeleted(table))
                 continue;
-            if (!cxform.Coordinates.TryDistance(EntityManager, txform.Coordinates, out var dist)
-                || dist > source.Range)
+            if (HasValidLinkedComputer(table, sink))
                 continue;
-            _deviceLink.SaveLinks(null, (computer, source), (table, sink),
+            if (!cxform.Coordinates.TryDistance(EntityManager, txform.Coordinates, out var dist)
+                || dist > source.Range || dist >= bestDist)
+                continue;
+
+            bestDist = dist;
+            bestTable = table;
+            bestSink = sink;
+        }
+
+        if (bestTable is { } chosen && bestSink != null)
+        {
+            _deviceLink.SaveLinks(null, (computer, source), (chosen, bestSink),
                 [new DeviceLink(OpComputerPort, OpTablePort)]);
         }
     }
@@ -188,17 +268,5 @@ public sealed partial class OxydOperatingComputerSystem : EntitySystem
         }
 
         _ui.SetUiState(uid, OxydOperatingComputerUiKey.Key, state);
-    }
-
-    public override void Update(float frameTime)
-    {
-        _refreshRemaining -= frameTime;
-        if (_refreshRemaining > 0)
-            return;
-        _refreshRemaining = 1f;
-
-        var query = EntityQueryEnumerator<OxydOperatingComputerComponent, OxydActiveInterfaceComponent>();
-        while (query.MoveNext(out var uid, out _, out _))
-            PushState(uid);
     }
 }

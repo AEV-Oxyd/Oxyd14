@@ -14,3 +14,7 @@ public sealed partial class OxydSlimeExtractorComponent : Component
     /// <summary>Remaining extractions before the tool empties.</summary>
     [DataField] public int Uses = 3;
 }
+
+/// <summary>Marker attached to a dead slime once its specimen core has been extracted.</summary>
+[RegisterComponent]
+public sealed partial class OxydSlimeExtractedComponent : Component;

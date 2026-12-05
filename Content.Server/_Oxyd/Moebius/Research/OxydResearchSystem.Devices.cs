@@ -33,17 +33,21 @@ public sealed partial class OxydResearchSystem
 
     public override void Update(float frameTime)
     {
-        // Eris flick(): settle the load animation into the loaded sprite.
-        var flick = EntityQueryEnumerator<OxydDestructiveAnalyzerComponent>();
-        while (flick.MoveNext(out var daUid, out var daComp))
+        // Eris flick(): settle the load animation into the loaded sprite (active marker only).
+        var flick = EntityQueryEnumerator<OxydActiveAnalyzerVisualComponent, OxydDestructiveAnalyzerComponent>();
+        while (flick.MoveNext(out var daUid, out _, out var daComp))
         {
-            if (daComp.SpriteStateUntil != default && _timing.CurTime >= daComp.SpriteStateUntil)
+            if (daComp.SpriteStateUntil == default || _timing.CurTime >= daComp.SpriteStateUntil)
             {
                 daComp.SpriteStateUntil = default;
-                _appearance.SetData(daUid, OxydAnalyzerVisuals.State,
-                    _slots.GetItemOrNull(daUid, InputSlot) != null
-                        ? OxydAnalyzerState.Loaded
-                        : OxydAnalyzerState.Empty);
+                RemCompDeferred<OxydActiveAnalyzerVisualComponent>(daUid);
+                if (!daComp.Busy)
+                {
+                    _appearance.SetData(daUid, OxydAnalyzerVisuals.State,
+                        _slots.GetItemOrNull(daUid, InputSlot) != null
+                            ? OxydAnalyzerState.Loaded
+                            : OxydAnalyzerState.Empty);
+                }
                 Dirty(daUid, daComp);
             }
         }
@@ -79,6 +83,7 @@ public sealed partial class OxydResearchSystem
             return;
         // Eris: loading flicks d_analyzer_la, then settles on d_analyzer_l.
         ent.Comp.SpriteStateUntil = _timing.CurTime + TimeSpan.FromSeconds(0.9);
+        EnsureComp<OxydActiveAnalyzerVisualComponent>(ent.Owner);
         _appearance.SetData(ent.Owner, OxydAnalyzerVisuals.State, OxydAnalyzerState.Loading);
         _audio.PlayPvs("/Audio/Machines/terminal_insert_disc.ogg", ent.Owner);
         foreach (var console in FindConsolesLinkedTo(ent.Owner))
@@ -228,8 +233,6 @@ public sealed partial class OxydResearchSystem
         Del(item);
         _appearance.SetData(da, OxydAnalyzerVisuals.State, OxydAnalyzerState.Empty);
         UpdateUi((consoleUid, console));
-        var consoleEnt = new Entity<OxydRdConsoleComponent>(consoleUid, console);
-        UpdateUi(consoleEnt);
     }
 
     private EntityUid? FindAnalyzerWithItem(Entity<OxydRdConsoleComponent> ent)
@@ -466,13 +469,9 @@ public sealed partial class OxydResearchSystem
         {
             Screen = (OxydRdScreen) ent.Comp.Screen,
             Points = ent.Comp.Points,
+            TreeLevels = new Dictionary<string, int>(ent.Comp.TreeLevels),
+            UnlockedNodes = new HashSet<string>(ent.Comp.UnlockedNodes),
         };
-        foreach (var tree in _proto.EnumeratePrototypes<OxydTechTreePrototype>())
-        {
-            ent.Comp.TreeLevels.TryGetValue(tree.ID, out var lvl);
-            state.Trees.Add(new OxydRdTreeInfo { Id = tree.ID, Name = Loc.GetString(tree.Name), Level = lvl, Color = tree.Color, Shown = tree.Shown });
-        }
-        state.Trees.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.Ordinal));
 
         // analyzer card
         foreach (var dev in GetLinkedDevices(ent.Owner))
@@ -543,44 +542,12 @@ public sealed partial class OxydResearchSystem
             state.Designs.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.Ordinal));
         }
 
-        // trees screen
+        // trees screen — only the selected tree id is networked; the cached
+        // tech tree/node prototypes live in OxydTechTreeCacheSystem on both sides.
         var selTree = ent.Comp.SelectedTree;
         if (string.IsNullOrEmpty(selTree))
-            selTree = state.Trees.Count > 0 ? state.Trees[0].Id : null;
+            selTree = _techCache.Trees.Count > 0 ? _techCache.Trees[0].ID : null;
         state.SelectedTree = selTree;
-        if (selTree != null)
-        {
-            foreach (var node in _proto.EnumeratePrototypes<OxydTechNodePrototype>())
-            {
-                if (node.Tree != selTree)
-                    continue;
-                var info = new OxydRdNodeInfo { Id = node.ID, Name = Loc.GetString(node.Name),
-                    Desc = node.Description != null ? Loc.GetString(node.Description.Value) : string.Empty,
-                    Cost = node.Cost, X = node.PosX, Y = node.PosY,
-                    Icon = string.IsNullOrEmpty(node.IconHint) ? "rd" : node.IconHint,
-                    Requires = node.RequiredNodes.Select(id => id.Id).ToList() };
-                var prereqsMet = true;
-                foreach (var req in node.RequiredNodes)
-                {
-                    var met = ent.Comp.UnlockedNodes.Contains(req.Id);
-                    var reqName = _proto.TryIndex<OxydTechNodePrototype>(req.Id, out var r) ? Loc.GetString(r.Name) : req.Id;
-                    info.Prereqs.Add(new OxydRdReqInfo { Name = reqName, Met = met });
-                    if (!met)
-                    {
-                        prereqsMet = false;
-                        info.Missing.Add(reqName);
-                    }
-                }
-                if (ent.Comp.UnlockedNodes.Contains(node.ID))
-                    info.State = 2;
-                else
-                    info.State = prereqsMet && ent.Comp.Points >= node.Cost ? 1 : 0;
-                foreach (var recipe in node.UnlocksRecipes)
-                    info.Unlocks.Add(_proto.TryIndex(recipe, out var rp) ? Loc.GetString(rp.Name ?? recipe.Id) : recipe.Id);
-                state.Nodes.Add(info);
-            }
-            state.Nodes.Sort((a, b) => a.Cost != b.Cost ? a.Cost - b.Cost : string.Compare(a.Name, b.Name, StringComparison.Ordinal));
-        }
 
         // disk slot
         var disk = _slots.GetItemOrNull(ent.Owner, DiskSlot);

@@ -22,18 +22,29 @@ public sealed partial class LitanySystem
 
     private void RefreshOpenViewers()
     {
-        var books = EntityQueryEnumerator<LitanyBookComponent>();
-        while (books.MoveNext(out var book, out var bookComp))
+        var books = EntityQueryEnumerator<ActiveLitanyBookViewersComponent, LitanyBookComponent>();
+        while (books.MoveNext(out var book, out _, out var bookComp))
         {
+            if (bookComp.Viewers.Count == 0)
+            {
+                RemComp<ActiveLitanyBookViewersComponent>(book);
+                continue;
+            }
             foreach (var actor in bookComp.Viewers.ToArray())
             {
                 if (TerminatingOrDeleted(actor))
+                {
+                    bookComp.Viewers.Remove(actor);
+                    bookComp.LastSent.Remove(actor);
                     continue;
+                }
                 var signature = ComputeViewerSignature(actor);
                 if (bookComp.LastSent.TryGetValue(actor, out var last) && last == signature)
                     continue;
                 SendViewerSnapshot(book, actor);
             }
+            if (bookComp.Viewers.Count == 0)
+                RemComp<ActiveLitanyBookViewersComponent>(book);
         }
     }
 
@@ -426,8 +437,8 @@ public sealed partial class LitanySystem
             pending.Cast.Prompt is { } prompt)
             return prompt;
 
-        var books = EntityQueryEnumerator<LitanyBookComponent>();
-        while (books.MoveNext(out var book, out var bookComp))
+        var books = EntityQueryEnumerator<ActiveLitanyBookViewersComponent, LitanyBookComponent>();
+        while (books.MoveNext(out var book, out _, out var bookComp))
         {
             if (bookComp.Viewers.Contains(actor))
                 return book;
@@ -592,7 +603,10 @@ public sealed partial class LitanySystem
     private void RememberViewer(EntityUid book, EntityUid actor)
     {
         if (TryComp(book, out LitanyBookComponent? bookComp))
+        {
             bookComp.Viewers.Add(actor);
+            EnsureComp<ActiveLitanyBookViewersComponent>(book);
+        }
     }
 
     private void ClearViewerState(EntityUid book, EntityUid actor)
@@ -601,6 +615,8 @@ public sealed partial class LitanySystem
         {
             bookComp.Viewers.Remove(actor);
             bookComp.LastSent.Remove(actor);
+            if (bookComp.Viewers.Count == 0)
+                RemComp<ActiveLitanyBookViewersComponent>(book);
         }
 
         RemComp<LitanyTestingSnapshotComponent>(actor);

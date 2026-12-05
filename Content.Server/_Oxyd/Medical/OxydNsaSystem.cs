@@ -1,11 +1,11 @@
-using System.Linq;
 using Content.Shared._Oxyd.Medical;
 using Content.Shared.Bed.Sleep;
-using Content.Shared.Damage.Systems;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
+using Content.Shared.EntityEffects;
 using Content.Shared.Medical;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
@@ -17,29 +17,44 @@ using Robust.Shared.Timing;
 namespace Content.Server._Oxyd.Medical;
 
 /// <summary>
+/// Activates NSA tracking on any mob metabolising a reagent with an <see cref="Nsa"/> effect
+/// so players receive <see cref="OxydNsaComponent"/> automatically without adding it to every
+/// species prototype up front.
+/// </summary>
+public sealed partial class OxydNsaEntityEffectSystem : EntityEffectSystem<BloodstreamComponent, Nsa>
+{
+    [Dependency] private OxydNsaSystem _nsa = default!;
+
+    protected override void Effect(Entity<BloodstreamComponent> entity, ref EntityEffectEvent<Nsa> args)
+    {
+        _nsa.Activate(entity.Owner);
+    }
+}
+
+/// <summary>
 /// Nervous System Accumulation (Eris NSA). Each tick the load is rebuilt from the blood
 /// solution: every reagent with an <see cref="Nsa"/> effect contributes Value * quantity.
 /// Over the threshold the patient takes toxin damage until the load subsides.
 /// </summary>
 public sealed partial class OxydNsaSystem : EntitySystem
 {
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private MobStateSystem _mobs = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private VomitSystem _vomit = default!;
     [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private StatusEffectsSystem _statusEffects = default!;
     [Dependency] private OxydWoundSystem _wounds = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _prototypes = default!;
 
     public override void Update(float frameTime)
     {
-        var query = EntityQueryEnumerator<OxydNsaComponent>();
-        while (query.MoveNext(out var uid, out var comp))
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<OxydActiveNsaComponent, OxydNsaComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp))
         {
-            var now = _timing.CurTime;
             if (now < comp.NextUpdate)
                 continue;
             comp.NextUpdate = now + TimeSpan.FromSeconds(comp.UpdateInterval);
@@ -47,10 +62,12 @@ public sealed partial class OxydNsaSystem : EntitySystem
             if (_mobs.IsDead(uid))
                 continue;
 
+            var threshold = EffectiveThreshold(comp);
+            var previous = comp.Current;
             var contribution = ComputeContribution(uid);
-            var wasOver = comp.Current > EffectiveThreshold(comp, uid);
+            var wasOver = previous > threshold;
             comp.Current = contribution;
-            var isOver = comp.Current > EffectiveThreshold(comp, uid);
+            var isOver = comp.Current > threshold;
 
             if (isOver && !wasOver)
             {
@@ -60,15 +77,28 @@ public sealed partial class OxydNsaSystem : EntitySystem
 
             if (isOver)
             {
-                var excess = comp.Current - EffectiveThreshold(comp, uid);
+                var excess = comp.Current - threshold;
                 _damage.TryChangeDamage(uid, new DamageSpecifier
                 {
                     DamageDict = { ["Poison"] = Math.Min(excess / 20f, comp.OverloadToxinPerSecond) * comp.UpdateInterval },
                 }, ignoreResistances: true, interruptsDoAfters: false);
             }
 
-            Dirty(uid, comp);
+            if (MathF.Abs(comp.Current - previous) > 0.001f)
+                Dirty(uid, comp);
+
+            if (comp.Current <= 0f && comp.ToleranceUntil <= now)
+                RemComp<OxydActiveNsaComponent>(uid);
         }
+    }
+
+    /// <summary>Ensures a mob is tracked by the NSA update loop.</summary>
+    public void Activate(EntityUid uid)
+    {
+        if (TerminatingOrDeleted(uid))
+            return;
+        EnsureComp<OxydNsaComponent>(uid);
+        EnsureComp<OxydActiveNsaComponent>(uid);
     }
 
     /// <summary>Eris NSA overload onset: violent nausea, stun, forced sleep and
@@ -86,11 +116,12 @@ public sealed partial class OxydNsaSystem : EntitySystem
                 continue;
             OxydWoundSystem.AddOrganDamage(organ.Surgery, comp.OverloadHeartDamage);
             Dirty(organ.Uid, organ.Surgery);
+            _wounds.SyncActiveState(organ.Uid, organ.Surgery);
             break;
         }
     }
 
-    private float EffectiveThreshold(OxydNsaComponent comp, EntityUid uid)
+    private float EffectiveThreshold(OxydNsaComponent comp)
     {
         var bonus = comp.ToleranceUntil > _timing.CurTime ? comp.ToleranceBonus : 0f;
         return comp.Threshold + bonus;
@@ -122,6 +153,7 @@ public sealed partial class OxydNsaSystem : EntitySystem
     public void ApplyTolerance(EntityUid uid, float value, float duration)
     {
         var comp = EnsureComp<OxydNsaComponent>(uid);
+        EnsureComp<OxydActiveNsaComponent>(uid);
         comp.ToleranceBonus = Math.Max(comp.ToleranceBonus, value);
         comp.ToleranceUntil = _timing.CurTime + TimeSpan.FromSeconds(duration);
         Dirty(uid, comp);

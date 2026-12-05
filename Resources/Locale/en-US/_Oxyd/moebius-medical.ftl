@@ -122,6 +122,9 @@ oxyd-medical-surgery-start = You begin the procedure.
 oxyd-medical-surgery-success = You complete the procedure.
 oxyd-medical-surgery-fail = The procedure fails!
 oxyd-medical-surgery-malpractice = Your hand slips, mangling {THE($organ)}!
+oxyd-medical-surgery-busy = That organ is already being operated on.
+oxyd-medical-surgery-tool-dropped = You're not holding that tool anymore.
+oxyd-medical-surgery-wrong-tool = You're not holding the right tool anymore.
 oxyd-medical-diagnose-healthy = The organ appears healthy.
 oxyd-medical-diagnose-damage = The organ shows {$amount} damage.
 oxyd-medical-diagnose-fracture = Bones are fractured!
@@ -139,6 +142,7 @@ oxyd-sleeper-health = Health: {$health}
 oxyd-sleeper-beaker = Beaker: {$vol} / {$max}
 oxyd-sleeper-no-beaker = no beaker
 oxyd-sleeper-inject-chem = Inject {$name} ({$dose}u, {$current}u in patient)
+oxyd-sleeper-stored = {$stored}u stored
 oxyd-sleeper-eject = Eject patient
 oxyd-sleeper-eject-beaker = Eject beaker
 oxyd-sleeper-chem-inaprovaline = Inaprovaline
@@ -152,8 +156,10 @@ oxyd-medical-sleeper-verb-eject = Eject occupant
 oxyd-medical-sleeper-verb-insert-beaker = Insert beaker
 oxyd-medical-sleeper-chem-max = Patient is saturated with {$chem}.
 oxyd-medical-sleeper-chem-saturated = Cannot inject: bloodstream saturated.
+oxyd-medical-sleeper-chem-empty = The sleeper's {$chem} reservoir is empty.
+oxyd-medical-sleeper-blocked = Cannot inject: the occupant's sealed suit blocks the needles.
 oxyd-medical-sleeper-cannot-inject = The sleeper cannot inject a corpse.
-oxyd-medical-sleeper-no-power = The sleeper's power cell is too depleted to synthesize chemicals.
+oxyd-medical-sleeper-no-power = The sleeper is unpowered.
 
 ## Autodoc UI
 oxyd-autodoc-window-title = Autodoc Surgeon
@@ -496,30 +502,16 @@ oxyd-medical-iv-examine-no-vessel = There is no vessel.
 oxyd-medical-iv-examine-mode-inject = It's set to inject mode, transferring {$amount}u per tick.
 oxyd-medical-iv-examine-mode-draw = It's set to draw mode, transferring {$amount}u per tick.
 oxyd-medical-iv-forced-out = Something about {$patient} forces the IV line back out.
+oxyd-medical-iv-snapped = The IV line snaps loose from {$patient}!
+oxyd-medical-iv-suit-tear = The IV needle rips out as {$patient}'s sealed suit closes over it!
 
 ## Organ decay / transplant
 oxyd-organ-decayed = The decay has set in.
 oxyd-surgery-organ-decayed = This organ is too decayed to transplant.
 oxyd-surgery-organ-already-present = The patient already has {$organ}.
-
-## Organ bioprinter
-oxyd-bioprinter-window-title = Organ Bioprinter
-oxyd-bioprinter-matter = Stored biomass
-oxyd-bioprinter-sample-yes = Blood sample loaded.
-oxyd-bioprinter-sample-no = No blood sample loaded.
-oxyd-bioprinter-working = PRINTING ORGAN...
-oxyd-bioprinter-print = Print
-oxyd-bioprinter-printed = The bioprinter spits out a new organ.
-oxyd-bioprinter-no-matter = There is not enough matter in the printer.
-oxyd-bioprinter-biomass = The bioprinter processes the meat. Stored biomass: {$matter}
-oxyd-bioprinter-full = The biomass tank is full ({$max}).
-oxyd-bioprinter-sample-loaded = You inject the blood sample into the bioprinter.
-oxyd-bioprinter-organ-heart = Heart
-oxyd-bioprinter-organ-lungs = Lungs
-oxyd-bioprinter-organ-kidney = Kidney
-oxyd-bioprinter-organ-eyes = Eyes
-oxyd-bioprinter-organ-liver = Liver
-oxyd-bioprinter-organ-stomach = Stomach
+oxyd-organ-chem-oxygenated = You bathe {THE($organ)} in oxygenating solution.
+oxyd-organ-chem-repaired = You treat {THE($organ)} directly with medical reagents.
+oxyd-organ-chem-no-effect = Those reagents have no useful effect on {THE($organ)}.
 
 ## Resuscitator chem
 oxyd-reagent-resuscitator = resuscitator

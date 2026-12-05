@@ -9,12 +9,14 @@ using Content.Client.UserInterface.Controls;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Content.Shared._Oxyd.Moebius.Research;
+using Content.Shared.Lathe.Prototypes;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
 namespace Content.Client._Oxyd.Moebius.Research;
@@ -202,21 +204,23 @@ public sealed class OxydRdWindow : DefaultWindow
         tcol.AddChild(up);
         col.AddChild(tool);
 
-        // Tech tree level bars (Eris displayBar per tree).
+        // Tech tree level bars (Eris displayBar per tree, built from cached prototypes).
+        var cache = GetTechCache();
         var tp = new ErisPanel();
         var pcol = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 5 };
         tp.AddChild(pcol);
         pcol.AddChild(H("Technology Levels"));
-        var maxLvl = Math.Max(3, s.Trees.Count > 0 ? s.Trees.Max(t => t.Level) : 0);
-        foreach (var t in s.Trees)
+        var maxLvl = Math.Max(3, cache.Trees.Count > 0 ? cache.Trees.Max(t => s.TreeLevels.GetValueOrDefault(t.ID)) : 0);
+        foreach (var t in cache.Trees)
         {
             if (!t.Shown)
                 continue;
-            var row = new ErisSpecRow($"{t.Name}:");
+            var lvl = s.TreeLevels.GetValueOrDefault(t.ID);
+            var row = new ErisSpecRow($"{Loc.GetString(t.Name)}:");
             var bar = new ErisBar();
             bar.SetWidth = 220;
-            var frac = t.Level / (float) Math.Max(1, maxLvl);
-            bar.SetValue(frac, t.Color, $"{t.Level}");
+            var frac = lvl / (float) Math.Max(1, maxLvl);
+            bar.SetValue(frac, t.Color, $"{lvl}");
             row.AddValue(bar);
             pcol.AddChild(row);
         }
@@ -300,26 +304,50 @@ public sealed class OxydRdWindow : DefaultWindow
     private static readonly Color NodeSelected = Color.FromHex("#3333cc");
 
     private SpriteSystem? _sprites;
+    private OxydTechTreeCacheSystem? _techCache;
+    private IPrototypeManager? _protos;
+
+    private OxydTechTreeCacheSystem GetTechCache()
+        => _techCache ??= IoCManager.Resolve<IEntitySystemManager>().GetEntitySystem<OxydTechTreeCacheSystem>();
+
+    private IPrototypeManager GetProtos()
+        => _protos ??= IoCManager.Resolve<IPrototypeManager>();
+
+    private int ComputeNodeState(OxydTechNodePrototype node, OxydRdState s)
+    {
+        if (s.UnlockedNodes.Contains(node.ID))
+            return 2;
+        foreach (var req in node.RequiredNodes)
+        {
+            if (!s.UnlockedNodes.Contains(req.Id))
+                return 0;
+        }
+        return s.Points >= node.Cost ? 1 : 0;
+    }
 
     private void BuildTrees(BoxContainer col)
     {
         var s = _state!;
-        var current = s.Trees.FirstOrDefault(t => t.Id == s.SelectedTree);
+        var cache = GetTechCache();
+        var protos = GetProtos();
+        var current = cache.Trees.FirstOrDefault(t => t.ID == s.SelectedTree);
+        var currentLvl = current != null ? s.TreeLevels.GetValueOrDefault(current.ID) : 0;
         col.AddChild(new Label
         {
-            Text = $"Research points: {s.Points}    {current?.Name ?? "Tech"} level: {current?.Level ?? 0}",
+            Text = $"Research points: {s.Points}    {(current != null ? Loc.GetString(current.Name) : "Tech")} level: {currentLvl}",
             FontColorOverride = ErisSurgeryColors.Text,
         });
 
         var picker = new GridContainer { Columns = 3 };
-        foreach (var t in s.Trees)
+        foreach (var t in cache.Trees)
         {
             if (!t.Shown)
                 continue;
-            var l = new ErisLink($"{t.Name}  {t.Level}");
-            if (s.SelectedTree == t.Id)
+            var lvl = s.TreeLevels.GetValueOrDefault(t.ID);
+            var l = new ErisLink($"{Loc.GetString(t.Name)}  {lvl}");
+            if (s.SelectedTree == t.ID)
                 l.SetSelectedLook();
-            var id = t.Id;
+            var id = t.ID;
             l.OnPressed += _ => Msg(new OxydRdSelectTreeMessage { Tree = id });
             picker.AddChild(l);
         }
@@ -348,21 +376,22 @@ public sealed class OxydRdWindow : DefaultWindow
         map.AddChild(canvas);
         LayoutContainer.SetPosition(canvas, Vector2.Zero);
 
-        var byId = s.Nodes.ToDictionary(n => n.Id);
-        foreach (var node in s.Nodes)
+        var nodes = s.SelectedTree != null ? cache.GetNodes(s.SelectedTree) : Array.Empty<OxydTechNodePrototype>();
+        var byId = nodes.ToDictionary(n => n.ID);
+        foreach (var node in nodes)
         {
-            var ax = node.X * MapW;
-            var ay = (1f - node.Y) * MapH;
-            foreach (var req in node.Requires)
+            var ax = node.PosX * MapW;
+            var ay = (1f - node.PosY) * MapH;
+            foreach (var req in node.RequiredNodes)
             {
-                if (!byId.TryGetValue(req, out var from))
+                if (!byId.TryGetValue(req.Id, out var from))
                     continue;
-                AddElbow(map, new Vector2(from.X * MapW, (1f - from.Y) * MapH), new Vector2(ax, ay));
+                AddElbow(map, new Vector2(from.PosX * MapW, (1f - from.PosY) * MapH), new Vector2(ax, ay));
             }
         }
 
-        foreach (var node in s.Nodes)
-            AddNode(map, node);
+        foreach (var node in nodes)
+            AddNode(map, node, ComputeNodeState(node, s));
 
         split.AddChild(map);
 
@@ -381,47 +410,56 @@ public sealed class OxydRdWindow : DefaultWindow
         sideScroll.AddChild(side);
         split.AddChild(sideScroll);
 
-        var selected = s.Nodes.FirstOrDefault(n => n.Id == _selectedNode) ?? s.Nodes.FirstOrDefault();
+        var selected = nodes.FirstOrDefault(n => n.ID == _selectedNode) ?? nodes.FirstOrDefault();
         if (selected == null)
         {
             side.AddChild(WrapText("Select a technology.", ErisSurgeryColors.Text));
             return;
         }
 
-        _selectedNode = selected.Id;
-        side.AddChild(WrapText(selected.Name, ErisSurgeryColors.ItemLabelText));
-        side.AddChild(WrapText(string.IsNullOrEmpty(selected.Desc) ? "No description." : selected.Desc, ErisSurgeryColors.Text));
+        _selectedNode = selected.ID;
+        var selectedState = ComputeNodeState(selected, s);
+        side.AddChild(WrapText(Loc.GetString(selected.Name), ErisSurgeryColors.ItemLabelText));
+        var desc = selected.Description != null ? Loc.GetString(selected.Description.Value) : string.Empty;
+        side.AddChild(WrapText(string.IsNullOrEmpty(desc) ? "No description." : desc, ErisSurgeryColors.Text));
         side.AddChild(WrapText("Cost", ErisSurgeryColors.ItemLabelText));
         side.AddChild(WrapText($"{selected.Cost} Research Points", ErisSurgeryColors.Text));
         side.AddChild(WrapText("Requirements", ErisSurgeryColors.ItemLabelText));
-        if (selected.Prereqs.Count == 0)
+        if (selected.RequiredNodes.Count == 0)
             side.AddChild(WrapText("None", ErisSurgeryColors.LabelText));
-        foreach (var req in selected.Prereqs)
-            side.AddChild(WrapText(req.Name, req.Met ? Color.FromHex("#00FF00") : Color.FromHex("#FF4444")));
+        foreach (var req in selected.RequiredNodes)
+        {
+            var met = s.UnlockedNodes.Contains(req.Id);
+            var reqName = cache.NodesById.TryGetValue(req.Id, out var r) ? Loc.GetString(r.Name) : req.Id;
+            side.AddChild(WrapText(reqName, met ? Color.FromHex("#00FF00") : Color.FromHex("#FF4444")));
+        }
         side.AddChild(WrapText("Unlocks", ErisSurgeryColors.ItemLabelText));
-        if (selected.Unlocks.Count == 0)
+        if (selected.UnlocksRecipes.Count == 0)
             side.AddChild(WrapText("None", ErisSurgeryColors.LabelText));
-        foreach (var unlock in selected.Unlocks)
-            side.AddChild(WrapText(unlock, ErisSurgeryColors.Text));
+        foreach (var recipe in selected.UnlocksRecipes)
+        {
+            var unlockName = protos.TryIndex(recipe, out var rp) ? Loc.GetString(rp.Name ?? recipe.Id) : recipe.Id;
+            side.AddChild(WrapText(unlockName, ErisSurgeryColors.Text));
+        }
 
-        var research = new ErisLink(selected.State == 2 ? "Researched" : "Research");
-        if (selected.State != 1)
+        var research = new ErisLink(selectedState == 2 ? "Researched" : "Research");
+        if (selectedState != 1)
             research.SetDisabledLook();
-        var unlockId = selected.Id;
+        var unlockId = selected.ID;
         research.OnPressed += _ =>
         {
-            if (selected.State == 1)
+            if (selectedState == 1)
                 Msg(new OxydRdUnlockMessage { Node = unlockId });
         };
         side.AddChild(research);
     }
 
-    private void AddNode(LayoutContainer map, OxydRdNodeInfo node)
+    private void AddNode(LayoutContainer map, OxydTechNodePrototype node, int nodeState)
     {
-        var selected = _selectedNode == node.Id;
+        var selected = _selectedNode == node.ID;
         var bg = selected
             ? NodeSelected
-            : node.State switch
+            : nodeState switch
             {
                 2 => NodeResearched,
                 1 => NodeOpen,
@@ -430,16 +468,17 @@ public sealed class OxydRdWindow : DefaultWindow
         var button = new ContainerButton
         {
             SetSize = new Vector2(NodeSize, NodeSize),
-            ToolTip = node.Name,
+            ToolTip = Loc.GetString(node.Name),
             StyleBoxOverride = new StyleBoxFlat(bg)
             {
                 BorderColor = selected ? Color.White : Color.FromHex("#111118"),
                 BorderThickness = new Thickness(selected ? 2 : 1),
             },
         };
+        var iconState = string.IsNullOrEmpty(node.IconHint) ? "rd" : node.IconHint;
         var icon = new TextureRect
         {
-            Texture = NodeIcon(node.Icon),
+            Texture = NodeIcon(iconState),
             SetSize = new Vector2(32, 32),
             Stretch = TextureRect.StretchMode.KeepCentered,
             MouseFilter = Control.MouseFilterMode.Ignore,
@@ -447,7 +486,7 @@ public sealed class OxydRdWindow : DefaultWindow
             VerticalAlignment = Control.VAlignment.Center,
         };
         button.AddChild(icon);
-        var nid = node.Id;
+        var nid = node.ID;
         button.OnPressed += _ =>
         {
             _selectedNode = nid;
@@ -455,7 +494,7 @@ public sealed class OxydRdWindow : DefaultWindow
                 UpdateState(_state);
         };
         map.AddChild(button);
-        LayoutContainer.SetPosition(button, new Vector2(node.X * MapW - NodeSize / 2f, (1f - node.Y) * MapH - NodeSize / 2f));
+        LayoutContainer.SetPosition(button, new Vector2(node.PosX * MapW - NodeSize / 2f, (1f - node.PosY) * MapH - NodeSize / 2f));
     }
 
     private Texture? NodeIcon(string state)

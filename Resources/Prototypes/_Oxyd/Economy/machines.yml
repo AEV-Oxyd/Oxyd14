@@ -208,6 +208,9 @@
     - state: powered
       shader: unshaded
   - type: OxydTradeBeaconSending
+  - type: DeviceLinkSink
+    ports:
+    - OxydTradeBeacon
   - type: ActivatableUI
     key: enum.OxydTradeBeaconUiKey.Key
   - type: ActivatableUIRequiresPower
@@ -232,6 +235,9 @@
     layers:
     - state: bounty
   - type: OxydTradeBeaconReceiving
+  - type: DeviceLinkSink
+    ports:
+    - OxydTradeBeacon
   - type: ActivatableUI
     key: enum.OxydTradeBeaconUiKey.Key
   - type: ActivatableUIRequiresPower

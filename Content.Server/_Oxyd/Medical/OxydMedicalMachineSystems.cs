@@ -1,17 +1,10 @@
-using Content.Server.DoAfter;
-using Content.Shared.Administration.Logs;
-using Content.Shared.Database;
-using Content.Shared.Damage.Components;
-using Content.Shared.Damage.Prototypes;
-using Content.Shared.Damage.Systems;
-using Content.Shared.DoAfter;
-using Content.Shared.Examine;
 using System.Linq;
+using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
+using Content.Server.DoAfter;
 using Content.Shared._Oxyd.Medical;
+using Content.Shared.Administration.Logs;
 using Content.Shared.Atmos;
-using Content.Shared.Temperature.Components;
-using Robust.Shared.Prototypes;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
@@ -19,17 +12,27 @@ using Content.Shared.Buckle.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Events;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Database;
+using Content.Shared.DoAfter;
 using Content.Shared.DragDrop;
+using Content.Shared.Examine;
 using Content.Shared.Interaction;
+using Content.Shared.Inventory;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Power.EntitySystems;
+using Content.Shared.Tag;
+using Content.Shared.Temperature.Components;
 using Content.Shared.Verbs;
 using Robust.Server.Containers;
 using Robust.Server.GameObjects;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Medical;
@@ -166,9 +169,107 @@ public sealed partial class OxydIvDripSystem : EntitySystem
     [Dependency] private DoAfterSystem _doAfter = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private TagSystem _tag = default!;
+    [Dependency] private DamageableSystem _damage = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private OxydOrganDeathSystem _organDeath = default!;
+
+    private static readonly ProtoId<TagPrototype> HardsuitTag = "Hardsuit";
 
     /// <summary>Max distance the drip can be from the patient before the line detaches.</summary>
     private const float IvRange = 1.5f;
+
+    /// <summary>Max distance an unanchored wheeled IV drip can roll to follow a moving patient.</summary>
+    private const float RollerFollowRange = 3.5f;
+
+    /// <summary>Slash damage inflicted when a sealed suit is equipped over an attached IV needle.</summary>
+    private const float SuitTearSlashDamage = 5f;
+
+    public override void Update(float frameTime)
+    {
+        var query = EntityQueryEnumerator<OxydActiveIvDripComponent, OxydIvDripComponent>();
+        while (query.MoveNext(out var uid, out var active, out var comp))
+        {
+            var now = _timing.CurTime;
+            if (now < comp.NextTick)
+                continue;
+            comp.NextTick = now + TimeSpan.FromSeconds(comp.TickInterval);
+
+            var patient = GetEntity(active.AttachedTo);
+            if (TerminatingOrDeleted(patient))
+            {
+                ClearAttachment(uid, active);
+                continue;
+            }
+
+            var anchor = GetAnchor(patient);
+            if (!_transform.InRange(uid, anchor, IvRange))
+            {
+                ClearAttachment(uid, active);
+                _popup.PopupEntity(Loc.GetString("oxyd-medical-iv-snapped", ("patient", Name(patient))),
+                    uid, PopupType.SmallCaution);
+                continue;
+            }
+
+            // Clothing/implants that veto injections (hardsuits/voidsuits etc.) force the
+            // line back out — re-checked every tick so mid-infusion gear changes are caught.
+            if (IsInjectionBlocked(GetEntity(active.AttachedBy), uid, patient, out var suitSealed, out _))
+            {
+                ClearAttachment(uid, active);
+                if (suitSealed)
+                {
+                    _damage.TryChangeDamage(patient,
+                        new DamageSpecifier { DamageDict = { ["Slash"] = SuitTearSlashDamage } },
+                        ignoreResistances: true);
+                    _popup.PopupEntity(Loc.GetString("oxyd-medical-iv-suit-tear", ("patient", Name(patient))),
+                        patient, PopupType.MediumCaution);
+                }
+                else
+                {
+                    _popup.PopupEntity(Loc.GetString("oxyd-medical-iv-forced-out", ("patient", Name(patient))),
+                        uid, patient, PopupType.SmallCaution);
+                }
+                continue;
+            }
+
+            if (BeakerSlot(uid).ContainedEntity is not { } beaker ||
+                !_solutions.TryGetSolution(beaker, "beaker", out var beakerSolEnt, out var beakerSol) ||
+                !_solutions.TryGetSolution(patient, BloodstreamComponent.DefaultBloodSolutionName,
+                    out var bloodEnt, out var blood))
+                continue;
+
+            if (comp.DrainMode)
+            {
+                // Draw: pull blood out of the patient into the beaker. Capped by the
+                // beaker's free volume inside TryTransferSolution — nothing is lost.
+                var before = blood.Volume;
+                if (!_solutions.TryTransferSolution(beakerSolEnt.Value, blood, comp.TransferPerTick))
+                    continue;
+                // TryTransferSolution refreshes the destination; the source entity
+                // needs its own UpdateChemicals for the client to see it shrink.
+                _solutions.UpdateChemicals(bloodEnt.Value);
+                _organDeath.EnsureActive(patient);
+                var moved = before - blood.Volume;
+                _adminLogger.Add(LogType.ForceFeed, LogImpact.Low,
+                    $"{ToPrettyString(uid):using} drew {moved}u from {ToPrettyString(patient):target} " +
+                    $"into {ToPrettyString(beaker):used}");
+            }
+            else
+            {
+                // Inject: push beaker contents into the bloodstream, capped by the
+                // bloodstream's free volume so overflow can't delete reagents.
+                var before = beakerSol.Volume;
+                if (!_solutions.TryTransferSolution(bloodEnt.Value, beakerSol, comp.TransferPerTick))
+                    continue;
+                _solutions.UpdateChemicals(beakerSolEnt.Value);
+                var moved = before - beakerSol.Volume;
+                _adminLogger.Add(LogType.ForceFeed, LogImpact.Low,
+                    $"{ToPrettyString(uid):using} injected {ToPrettyString(patient):target} " +
+                    $"with {moved}u from {ToPrettyString(beaker):used}");
+            }
+        }
+    }
 
     /// <summary>Eris examine: reports the loaded tank and attached vessel + the mode.</summary>
     [SubscribeLocalEvent]
@@ -194,6 +295,147 @@ public sealed partial class OxydIvDripSystem : EntitySystem
     private void OnInit(EntityUid uid, OxydIvDripComponent comp, ComponentInit args)
     {
         _container.EnsureContainer<ContainerSlot>(uid, OxydIvDripComponent.BeakerContainerId);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnActiveShutdown(Entity<OxydActiveIvDripComponent> ent, ref ComponentShutdown args)
+    {
+        UnregisterTargets(ent.Owner, GetEntity(ent.Comp.AttachedTo));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPatientBuckled(Entity<OxydIvAttachedTargetComponent> ent, ref BuckledEvent args)
+    {
+        foreach (var drip in ent.Comp.Drips)
+            RegisterTarget(args.Strap.Owner, drip);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPatientUnbuckled(Entity<OxydIvAttachedTargetComponent> ent, ref UnbuckledEvent args)
+    {
+        foreach (var drip in ent.Comp.Drips)
+            UnregisterTarget(args.Strap.Owner, drip);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnAttachedTargetMove(Entity<OxydIvAttachedTargetComponent> ent, ref MoveEvent args)
+    {
+        if (ent.Comp.Drips.Count == 0)
+            return;
+
+        foreach (var dripUid in ent.Comp.Drips.ToArray())
+        {
+            if (TerminatingOrDeleted(dripUid) ||
+                !TryComp<OxydIvDripComponent>(dripUid, out var drip) ||
+                !TryComp<OxydActiveIvDripComponent>(dripUid, out var active))
+            {
+                UnregisterTarget(ent.Owner, dripUid);
+                continue;
+            }
+
+            var patient = GetEntity(active.AttachedTo);
+            if (TerminatingOrDeleted(patient))
+            {
+                ClearAttachment(dripUid, active);
+                continue;
+            }
+
+            var anchor = GetAnchor(patient);
+            if (anchor != ent.Owner)
+                continue;
+
+            var dripXform = Transform(dripUid);
+            var anchorXform = Transform(anchor);
+
+            if (dripXform.MapID == anchorXform.MapID && _transform.InRange(dripUid, anchor, IvRange))
+                continue;
+
+            // Unanchored wheeled IV stands roll behind the patient or rollerbed.
+            if (!dripXform.Anchored && drip.OnRollers &&
+                dripXform.MapID == anchorXform.MapID &&
+                _transform.InRange(dripUid, anchor, RollerFollowRange) &&
+                _interaction.InRangeUnobstructed(anchor, dripUid, RollerFollowRange))
+            {
+                var targetCoords = args.OldPosition.IsValid(EntityManager) &&
+                    args.OldPosition.TryDistance(EntityManager, args.NewPosition, out var stepDist) &&
+                    stepDist <= IvRange
+                    ? args.OldPosition
+                    : args.NewPosition;
+                _transform.SetCoordinates(dripUid, targetCoords);
+                continue;
+            }
+
+            ClearAttachment(dripUid, active);
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-iv-snapped", ("patient", Name(patient))),
+                dripUid, PopupType.SmallCaution);
+        }
+    }
+
+    private EntityUid GetAnchor(EntityUid patient)
+    {
+        if (TryComp<BuckleComponent>(patient, out var buckle) && buckle.BuckledTo is { } mounted)
+            return mounted;
+        return patient;
+    }
+
+    private void RegisterTarget(EntityUid target, EntityUid dripUid)
+    {
+        if (TerminatingOrDeleted(target))
+            return;
+        var marker = EnsureComp<OxydIvAttachedTargetComponent>(target);
+        marker.Drips.Add(dripUid);
+    }
+
+    private void UnregisterTarget(EntityUid target, EntityUid dripUid)
+    {
+        if (TerminatingOrDeleted(target) || !TryComp<OxydIvAttachedTargetComponent>(target, out var marker))
+            return;
+        marker.Drips.Remove(dripUid);
+        if (marker.Drips.Count == 0)
+            RemCompDeferred<OxydIvAttachedTargetComponent>(target);
+    }
+
+    private void UnregisterTargets(EntityUid dripUid, EntityUid patient)
+    {
+        if (!patient.IsValid() || TerminatingOrDeleted(patient))
+            return;
+        UnregisterTarget(patient, dripUid);
+        if (TryComp<BuckleComponent>(patient, out var buckle) && buckle.BuckledTo is { } mounted)
+            UnregisterTarget(mounted, dripUid);
+    }
+
+    private void ClearAttachment(EntityUid dripUid, OxydActiveIvDripComponent active)
+    {
+        var patient = GetEntity(active.AttachedTo);
+        UnregisterTargets(dripUid, patient);
+        RemComp<OxydActiveIvDripComponent>(dripUid);
+    }
+
+    private bool IsInjectionBlocked(EntityUid user, EntityUid dripUid, EntityUid patient,
+        out bool suitSealed, out string? overrideMessage)
+    {
+        suitSealed = false;
+        overrideMessage = null;
+
+        if (!_solutions.TryGetInjectableSolution(patient, out _, out _))
+            return true;
+
+        var injectEv = new TargetBeforeInjectEvent(user, dripUid, patient);
+        RaiseLocalEvent(patient, ref injectEv);
+        if (injectEv.Cancelled)
+        {
+            overrideMessage = injectEv.OverrideMessage;
+            return true;
+        }
+
+        if (_inventory.TryGetSlotEntity(patient, "outerClothing", out var outer) &&
+            (HasComp<PressureProtectionComponent>(outer.Value) || _tag.HasTag(outer.Value, HardsuitTag)))
+        {
+            suitSealed = true;
+            return true;
+        }
+
+        return false;
     }
 
     private ContainerSlot BeakerSlot(EntityUid uid) =>
@@ -233,10 +475,24 @@ public sealed partial class OxydIvDripSystem : EntitySystem
         if (HasComp<OxydActiveIvDripComponent>(uid) || !_transform.InRange(uid, patient, IvRange))
             return;
 
+        if (IsInjectionBlocked(args.User, uid, patient, out _, out var overrideMsg))
+        {
+            var userMessage = overrideMsg ?? Loc.GetString("injector-component-blocked-user");
+            var otherMessage = Loc.GetString("injector-component-blocked-other",
+                ("target", patient), ("user", args.User));
+            _popup.PopupEntity(userMessage, otherMessage, patient, args.User, PopupType.SmallCaution);
+            return;
+        }
+
         var active = EnsureComp<OxydActiveIvDripComponent>(uid);
         active.AttachedTo = GetNetEntity(patient);
         active.AttachedBy = GetNetEntity(args.User);
         Dirty(uid, active);
+
+        RegisterTarget(patient, uid);
+        if (TryComp<BuckleComponent>(patient, out var buckle) && buckle.BuckledTo is { } mounted)
+            RegisterTarget(mounted, uid);
+
         _popup.PopupEntity(Loc.GetString("oxyd-medical-iv-attached", ("patient", Name(patient))),
             uid, args.User);
         _adminLogger.Add(LogType.ForceFeed, LogImpact.Medium,
@@ -274,13 +530,11 @@ public sealed partial class OxydIvDripSystem : EntitySystem
         if (HasComp<OxydActiveIvDripComponent>(dripUid) || !_transform.InRange(dripUid, patient, IvRange))
             return;
 
-        // Mirror the stock injector: inject blockers (jugsuits etc.) veto the jab
+        // Mirror the stock injector: inject blockers (hardsuits/voidsuits etc.) veto the jab
         // before the do-after even starts.
-        var injectEv = new TargetBeforeInjectEvent(user, dripUid, patient);
-        RaiseLocalEvent(patient, ref injectEv);
-        if (injectEv.Cancelled)
+        if (IsInjectionBlocked(user, dripUid, patient, out _, out var overrideMsg))
         {
-            var userMessage = Loc.GetString("injector-component-blocked-user");
+            var userMessage = overrideMsg ?? Loc.GetString("injector-component-blocked-user");
             var otherMessage = Loc.GetString("injector-component-blocked-other",
                 ("target", patient), ("user", user));
             _popup.PopupEntity(userMessage, otherMessage, patient, user, PopupType.SmallCaution);
@@ -304,7 +558,10 @@ public sealed partial class OxydIvDripSystem : EntitySystem
         var previous = TryComp<OxydActiveIvDripComponent>(dripUid, out var active)
             ? GetEntity(active.AttachedTo)
             : (EntityUid?) null;
-        RemComp<OxydActiveIvDripComponent>(dripUid);
+        if (active != null)
+            ClearAttachment(dripUid, active);
+        else
+            RemComp<OxydActiveIvDripComponent>(dripUid);
         _popup.PopupEntity(Loc.GetString("oxyd-medical-iv-detached"), dripUid, user);
         if (previous is { } patient && !TerminatingOrDeleted(patient))
         {
@@ -403,84 +660,6 @@ public sealed partial class OxydIvDripSystem : EntitySystem
             Text = Loc.GetString("oxyd-medical-iv-verb-insert-beaker"),
         });
     }
-
-    public override void Update(float frameTime)
-    {
-        var query = EntityQueryEnumerator<OxydActiveIvDripComponent, OxydIvDripComponent>();
-        while (query.MoveNext(out var uid, out var active, out var comp))
-        {
-            var now = _timing.CurTime;
-            if (now < comp.NextTick)
-                continue;
-            comp.NextTick = now + TimeSpan.FromSeconds(comp.TickInterval);
-
-            var patient = GetEntity(active.AttachedTo);
-            if (TerminatingOrDeleted(patient))
-            {
-                RemComp<OxydActiveIvDripComponent>(uid);
-                continue;
-            }
-
-            // Rollers: a patient strapped to a wheeled bed keeps the line as
-            // long as the *bed* stays in range — rolling away doesn't snap it.
-            var anchor = patient;
-            if (TryComp<BuckleComponent>(patient, out var buckle) && buckle.BuckledTo is { } mounted)
-                anchor = mounted;
-            if (!_transform.InRange(uid, anchor, IvRange))
-            {
-                RemComp<OxydActiveIvDripComponent>(uid);
-                continue;
-            }
-
-            // Clothing/implants that veto injections (jugsuits etc.) force the
-            // line back out — re-checked every tick so mid-infusion gear
-            // changes are caught, not just the attach-time check.
-            var injectEv = new TargetBeforeInjectEvent(GetEntity(active.AttachedBy), uid, patient);
-            RaiseLocalEvent(patient, ref injectEv);
-            if (injectEv.Cancelled)
-            {
-                RemComp<OxydActiveIvDripComponent>(uid);
-                _popup.PopupEntity(Loc.GetString("oxyd-medical-iv-forced-out", ("patient", Name(patient))),
-                    uid, patient, PopupType.SmallCaution);
-                continue;
-            }
-
-            if (BeakerSlot(uid).ContainedEntity is not { } beaker ||
-                !_solutions.TryGetSolution(beaker, "beaker", out var beakerSolEnt, out var beakerSol) ||
-                !_solutions.TryGetSolution(patient, BloodstreamComponent.DefaultBloodSolutionName,
-                    out var bloodEnt, out var blood))
-                continue;
-
-            if (comp.DrainMode)
-            {
-                // Draw: pull blood out of the patient into the beaker. Capped by the
-                // beaker's free volume inside TryTransferSolution — nothing is lost.
-                var before = blood.Volume;
-                if (!_solutions.TryTransferSolution(beakerSolEnt.Value, blood, comp.TransferPerTick))
-                    continue;
-                // TryTransferSolution refreshes the destination; the source entity
-                // needs its own UpdateChemicals for the client to see it shrink.
-                _solutions.UpdateChemicals(bloodEnt.Value);
-                var moved = before - blood.Volume;
-                _adminLogger.Add(LogType.ForceFeed, LogImpact.Low,
-                    $"{ToPrettyString(uid):using} drew {moved}u from {ToPrettyString(patient):target} " +
-                    $"into {ToPrettyString(beaker):used}");
-            }
-            else
-            {
-                // Inject: push beaker contents into the bloodstream, capped by the
-                // bloodstream's free volume so overflow can't delete reagents.
-                var before = beakerSol.Volume;
-                if (!_solutions.TryTransferSolution(bloodEnt.Value, beakerSol, comp.TransferPerTick))
-                    continue;
-                _solutions.UpdateChemicals(beakerSolEnt.Value);
-                var moved = before - beakerSol.Volume;
-                _adminLogger.Add(LogType.ForceFeed, LogImpact.Low,
-                    $"{ToPrettyString(uid):using} injected {ToPrettyString(patient):target} " +
-                    $"with {moved}u from {ToPrettyString(beaker):used}");
-            }
-        }
-    }
 }
 
 /// <summary>
@@ -523,7 +702,7 @@ public sealed partial class OxydScannerPodSystem : EntitySystem
         // Eris: living carbon only — no abiotic load, no dead bodies.
         if (!HasComp<BodyComponent>(user) || !_mobs.IsAlive(user))
             return false;
-        if (HasComp<BuckleComponent>(user))
+        if (TryComp<BuckleComponent>(user, out var buckle) && buckle.Buckled)
             return false;
         if (!_receiver.IsPowered(pod))
             return false;

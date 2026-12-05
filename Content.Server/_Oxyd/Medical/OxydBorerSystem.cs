@@ -57,6 +57,62 @@ public sealed partial class OxydBorerSystem : EntitySystem
     /// <summary>Eris "sugar" — host blood sugar makes the borer docile.</summary>
     private static readonly ProtoId<Content.Shared.Chemistry.Reagent.ReagentPrototype> Sugar = "Sugar";
 
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var query = EntityQueryEnumerator<OxydBorerComponent, MobStateComponent>();
+        while (query.MoveNext(out var uid, out var comp, out var mobState))
+        {
+            var now = _timing.CurTime;
+            if (now < comp.NextUpdate)
+                continue;
+            comp.NextUpdate = now + TimeSpan.FromSeconds(comp.UpdateInterval);
+
+            if (mobState.CurrentState == MobState.Dead)
+                continue;
+
+            // Eris Life(): chems regen to the out-of-host cap; inside a host to the larger
+            // in-host cap, plus brute regen and the sugar-docility check.
+            var max = comp.Host != null ? comp.MaxChemicalsInHost : comp.MaxChemicals;
+            var regen = comp.Host != null ? comp.ChemRegenInHostPerSecond : comp.ChemRegenPerSecond;
+            if (comp.Chemicals < max)
+            {
+                comp.Chemicals = MathF.Min(max, comp.Chemicals + regen);
+                Dirty(uid, comp);
+            }
+
+            if (comp.Host is not { } host)
+                continue;
+
+            // Regenerate while nested (Eris adjustBruteLoss(-1) per Life tick).
+            _damage.TryChangeDamage(uid,
+                new DamageSpecifier(_proto.Index(comp.HostRegenDamageType), -comp.HostRegenBrutePerSecond),
+                ignoreResistances: true);
+
+            // Sugar in the host's bloodstream sedates the borer (docile) until it metabolizes away.
+            var docile = _solutions.TryGetSolution(host, BloodstreamComponent.DefaultBloodSolutionName,
+                             out _, out var blood) &&
+                         blood.GetTotalPrototypeQuantity(Sugar) > 0;
+
+            if (docile == comp.Docile)
+                continue;
+
+            comp.Docile = docile;
+            Dirty(uid, comp);
+            _popup.PopupEntity(
+                Loc.GetString(docile ? "oxyd-borer-docile-on" : "oxyd-borer-docile-off"),
+                uid, uid);
+
+            // Eris process_host(): docile forced-release of a controlled host.
+            if (docile && comp.Controlling)
+            {
+                _popup.PopupEntity(Loc.GetString("oxyd-borer-docile-control"), host, host, PopupType.LargeCaution);
+                DetachControl(uid, comp, host);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // Verbs
     // ------------------------------------------------------------------
@@ -619,62 +675,6 @@ public sealed partial class OxydBorerSystem : EntitySystem
                 borerComp.Host = null;
                 borerComp.Docile = false;
                 Dirty(borer, borerComp);
-            }
-        }
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        var query = EntityQueryEnumerator<OxydBorerComponent, MobStateComponent>();
-        while (query.MoveNext(out var uid, out var comp, out var mobState))
-        {
-            var now = _timing.CurTime;
-            if (now < comp.NextUpdate)
-                continue;
-            comp.NextUpdate = now + TimeSpan.FromSeconds(comp.UpdateInterval);
-
-            if (mobState.CurrentState == MobState.Dead)
-                continue;
-
-            // Eris Life(): chems regen to the out-of-host cap; inside a host to the larger
-            // in-host cap, plus brute regen and the sugar-docility check.
-            var max = comp.Host != null ? comp.MaxChemicalsInHost : comp.MaxChemicals;
-            var regen = comp.Host != null ? comp.ChemRegenInHostPerSecond : comp.ChemRegenPerSecond;
-            if (comp.Chemicals < max)
-            {
-                comp.Chemicals = MathF.Min(max, comp.Chemicals + regen);
-                Dirty(uid, comp);
-            }
-
-            if (comp.Host is not { } host)
-                continue;
-
-            // Regenerate while nested (Eris adjustBruteLoss(-1) per Life tick).
-            _damage.TryChangeDamage(uid,
-                new DamageSpecifier(_proto.Index(comp.HostRegenDamageType), -comp.HostRegenBrutePerSecond),
-                ignoreResistances: true);
-
-            // Sugar in the host's bloodstream sedates the borer (docile) until it metabolizes away.
-            var docile = _solutions.TryGetSolution(host, BloodstreamComponent.DefaultBloodSolutionName,
-                             out var bloodEnt, out var blood) &&
-                         blood.GetTotalPrototypeQuantity(Sugar) > 0;
-
-            if (docile == comp.Docile)
-                continue;
-
-            comp.Docile = docile;
-            Dirty(uid, comp);
-            _popup.PopupEntity(
-                Loc.GetString(docile ? "oxyd-borer-docile-on" : "oxyd-borer-docile-off"),
-                uid, uid);
-
-            // Eris process_host(): docile forced-release of a controlled host.
-            if (docile && comp.Controlling)
-            {
-                _popup.PopupEntity(Loc.GetString("oxyd-borer-docile-control"), host, host, PopupType.LargeCaution);
-                DetachControl(uid, comp, host);
             }
         }
     }

@@ -60,64 +60,18 @@ public sealed partial class AddictionSystem : EntitySystem
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    [SubscribeLocalEvent]
-    private void OnRejuvenate(EntityUid uid, AddictionComponent comp, RejuvenateEvent args)
-    {
-        comp.Reagents.Clear();
-    }
-
-    public void Expose(EntityUid uid, Addictive effect, float scale = 1f)
-    {
-        if (scale <= 0 || _mobs.IsDead(uid) ||
-            !_solutions.TryGetSolution(uid, BloodstreamComponent.DefaultBloodSolutionName, out _, out var blood))
-            return;
-
-        var quantity = blood.GetTotalPrototypeQuantity(effect.Reagent);
-        if (quantity <= 0)
-            return;
-
-        var comp = EnsureComp<AddictionComponent>(uid);
-        if (!comp.Reagents.TryGetValue(effect.Reagent, out var state))
-            comp.Reagents[effect.Reagent] = state = new ReagentDependence();
-
-        state.PeakDose = Content.Shared.FixedPoint.FixedPoint2.Max(state.PeakDose, quantity);
-        if (state.Progress != null || quantity >= effect.Threshold || _random.Prob(effect.AddictionChance * scale))
-            state.Progress = comp.DependenceStart;
-    }
-
-    /// <summary>Advances all dependencies. This does not remove reagents or cause immediate withdrawal damage.</summary>
-    public void AdvanceRecovery(EntityUid uid, int amount)
-    {
-        if (amount <= 0 || !TryComp<AddictionComponent>(uid, out var comp))
-            return;
-
-        foreach (var (reagent, state) in comp.Reagents.ToArray())
-        {
-            if (state.Progress == null)
-                continue;
-
-            state.Progress += amount;
-            if (state.Progress >= comp.RecoveryThreshold)
-                Recover((uid, comp), reagent);
-        }
-    }
-
-    private void Recover(Entity<AddictionComponent> ent, ProtoId<ReagentPrototype> reagent)
-    {
-        ent.Comp.Reagents.Remove(reagent);
-        if (TryComp<SanityComponent>(ent, out var sanity))
-            _sanity.ApplySanityDelta((ent, sanity), SanitySource.Chemical, ent.Comp.RecoverySanityDelta);
-
-        _popup.PopupEntity(Loc.GetString("oxyd-medical-addiction-recovered",
-            ("reagent", _prototypes.Index(reagent).LocalizedName)), ent, ent);
-    }
-
     public override void Update(float frameTime)
     {
         var now = _timing.CurTime;
         var query = EntityQueryEnumerator<AddictionComponent>();
         while (query.MoveNext(out var uid, out var comp))
         {
+            if (comp.Reagents.Count == 0)
+            {
+                RemComp<AddictionComponent>(uid);
+                continue;
+            }
+
             if (_mobs.IsDead(uid))
                 continue;
 
@@ -158,6 +112,65 @@ public sealed partial class AddictionSystem : EntitySystem
                             : comp.CravingSanityDelta);
                 }
             }
+
+            if (comp.Reagents.Count == 0)
+                RemComp<AddictionComponent>(uid);
         }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRejuvenate(EntityUid uid, AddictionComponent comp, RejuvenateEvent args)
+    {
+        comp.Reagents.Clear();
+        RemCompDeferred<AddictionComponent>(uid);
+    }
+
+    public void Expose(EntityUid uid, Addictive effect, float scale = 1f)
+    {
+        if (scale <= 0 || _mobs.IsDead(uid) ||
+            !_solutions.TryGetSolution(uid, BloodstreamComponent.DefaultBloodSolutionName, out _, out var blood))
+            return;
+
+        var quantity = blood.GetTotalPrototypeQuantity(effect.Reagent);
+        if (quantity <= 0)
+            return;
+
+        var comp = EnsureComp<AddictionComponent>(uid);
+        if (!comp.Reagents.TryGetValue(effect.Reagent, out var state))
+            comp.Reagents[effect.Reagent] = state = new ReagentDependence();
+
+        state.PeakDose = Content.Shared.FixedPoint.FixedPoint2.Max(state.PeakDose, quantity);
+        if (state.Progress != null || quantity >= effect.Threshold || _random.Prob(effect.AddictionChance * scale))
+            state.Progress = comp.DependenceStart;
+    }
+
+    /// <summary>Advances all dependencies. This does not remove reagents or cause immediate withdrawal damage.</summary>
+    public void AdvanceRecovery(EntityUid uid, int amount)
+    {
+        if (amount <= 0 || !TryComp<AddictionComponent>(uid, out var comp))
+            return;
+
+        foreach (var (reagent, state) in comp.Reagents.ToArray())
+        {
+            if (state.Progress == null)
+                continue;
+
+            state.Progress += amount;
+            if (state.Progress >= comp.RecoveryThreshold)
+                Recover((uid, comp), reagent);
+        }
+
+        if (comp.Reagents.Count == 0)
+            RemComp<AddictionComponent>(uid);
+    }
+
+    private void Recover(Entity<AddictionComponent> ent, ProtoId<ReagentPrototype> reagent)
+    {
+        ent.Comp.Reagents.Remove(reagent);
+        if (TryComp<SanityComponent>(ent, out var sanity))
+            _sanity.ApplySanityDelta((ent, sanity), SanitySource.Chemical, ent.Comp.RecoverySanityDelta);
+
+        _popup.PopupEntity(Loc.GetString("oxyd-medical-addiction-recovered",
+            ("reagent", _prototypes.Index(reagent).LocalizedName)), ent, ent);
     }
 }

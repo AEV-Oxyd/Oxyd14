@@ -1,18 +1,15 @@
 using System.Linq;
 using Content.Shared._Oxyd.Medical;
 using Content.Shared.Body;
-using Content.Shared.Damage.Systems;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
 using Content.Shared.DragDrop;
-using Content.Shared.Interaction;
-using Content.Shared.Mobs;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Robust.Server.Containers;
 using Robust.Shared.Containers;
-using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Medical;
 
@@ -24,6 +21,9 @@ public sealed partial class OxydStasisBagSystem : EntitySystem
 {
     [Dependency] private ContainerSystem _container = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
+
+    private static readonly EntProtoId UsedBagProto = "OxydErisStasisBagUsed";
 
     [SubscribeLocalEvent]
     private void OnInit(EntityUid uid, OxydStasisBagComponent comp, ComponentInit args)
@@ -93,7 +93,8 @@ public sealed partial class OxydStasisBagSystem : EntitySystem
         }
         _container.Insert(patient, BodySlot(uid));
         EnsureComp<OxydInStasisComponent>(patient);
-        _popup.PopupEntity(Loc.GetString("oxyd-medical-stasis-sealed"), uid, uid);
+        _appearance.SetData(uid, OxydMachineVisuals.Occupied, true);
+        _popup.PopupEntity(Loc.GetString("oxyd-medical-stasis-sealed", ("patient", Name(patient))), uid, uid);
     }
 
     private void Open(EntityUid uid, OxydStasisBagComponent comp)
@@ -104,12 +105,16 @@ public sealed partial class OxydStasisBagSystem : EntitySystem
             RemComp<OxydInStasisComponent>(occupant);
         }
 
-        // Eris stasis bags are non-reusable: opening leaves a spent bag behind
-        // (Eris spawns the used item) rather than deleting it.
+        _appearance.SetData(uid, OxydMachineVisuals.Occupied, false);
+
+        // Eris stasis bags are non-reusable: opening spawns the spent bag item and removes the fresh bag.
         if (comp.OneUse && !comp.Used)
         {
             comp.Used = true;
-            _popup.PopupEntity(Loc.GetString("oxyd-medical-stasis-discarded"), uid, uid);
+            var coords = Transform(uid).Coordinates;
+            var spent = Spawn(UsedBagProto, coords);
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-stasis-discarded"), spent, PopupType.Small);
+            QueueDel(uid);
         }
     }
 
@@ -126,6 +131,8 @@ public sealed partial class OxydStasisBagSystem : EntitySystem
     private void OnOccupantRemoved(EntityUid uid, OxydStasisBagComponent comp, EntRemovedFromContainerMessage args)
     {
         RemCompDeferred<OxydInStasisComponent>(args.Entity);
+        if (BodySlot(uid).ContainedEntities.Count == 0)
+            _appearance.SetData(uid, OxydMachineVisuals.Occupied, false);
     }
 
     /// <summary>A deleted bag frees its patient instead of leaving them permanently in stasis.</summary>

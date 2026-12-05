@@ -49,9 +49,19 @@ public sealed partial class OxydEconomySystem : EntitySystem
 
     public IReadOnlyDictionary<int, OxydMoneyAccountData> Accounts => Bank.Comp.Accounts;
 
-    public IEnumerable<OxydMoneyAccountData> EnumerateAccounts() => Bank.Comp.Accounts.Values;
-
     public TimeSpan NextPayday => Bank.Comp.NextPayday;
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        if (_bank is not { } bank || TerminatingOrDeleted(bank) || _timing.CurTime < bank.Comp.NextPayday)
+            return;
+
+        bank.Comp.NextPayday = _timing.CurTime + bank.Comp.PaydayInterval;
+        RunPayday();
+    }
+
+    public IEnumerable<OxydMoneyAccountData> EnumerateAccounts() => Bank.Comp.Accounts.Values;
 
     [SubscribeLocalEvent]
     private void OnRoundStarting(RoundStartingEvent ev)
@@ -107,16 +117,6 @@ public sealed partial class OxydEconomySystem : EntitySystem
                 canMakeAccounts: dept.CanMakeAccounts);
             ent.Comp.CargoSyncedBalance[acc.AccountNumber] = balance;
         }
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        if (_bank is not { } bank || TerminatingOrDeleted(bank) || _timing.CurTime < bank.Comp.NextPayday)
-            return;
-
-        bank.Comp.NextPayday = _timing.CurTime + bank.Comp.PaydayInterval;
-        RunPayday();
     }
 
     [SubscribeLocalEvent]
@@ -338,7 +338,8 @@ public sealed partial class OxydEconomySystem : EntitySystem
         return true;
     }
 
-    /// <summary>Copies the server balance onto the owner's networked component for the character window.</summary>
+    /// <summary>Copies the server balance onto the owner's component (server-side only;
+    /// Balance is not networked — only dirty when OwnerName changes).</summary>
     private void SyncDisplayedBalance(int number)
     {
         var bank = Bank.Comp;
@@ -348,8 +349,11 @@ public sealed partial class OxydEconomySystem : EntitySystem
             return;
 
         personal.Balance = acc.Balance;
-        personal.OwnerName = acc.OwnerName;
-        Dirty(holder, personal);
+        if (personal.OwnerName != acc.OwnerName)
+        {
+            personal.OwnerName = acc.OwnerName;
+            Dirty(holder, personal);
+        }
     }
 
     public bool TrySetSuspended(int number, bool suspended)

@@ -22,6 +22,10 @@ public sealed partial class LitanyBookComponent : Component
     public readonly Dictionary<EntityUid, LitanyViewerSignature> LastSent = new();
 }
 
+/// <summary>Active marker attached to a litany book while at least one viewer has its UI open.</summary>
+[RegisterComponent]
+public sealed partial class ActiveLitanyBookViewersComponent : Component;
+
 /// <summary>
 /// Cheap digest of what the viewer snapshot would contain. The book re-sends a
 /// snapshot only when any of these values change — the client extrapolates holiness

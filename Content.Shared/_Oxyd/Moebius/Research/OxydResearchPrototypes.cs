@@ -8,7 +8,7 @@ namespace Content.Shared._Oxyd.Moebius.Research;
 
 /// <summary>Eris /datum/tech: a research tree (engineering, biotech, ...).
 /// Holds a display name/color and whether it shows in the console.</summary>
-[Prototype("oxydTechTree")]
+[Prototype]
 public sealed partial class OxydTechTreePrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
@@ -29,7 +29,7 @@ public sealed partial class OxydTechTreePrototype : IPrototype
 
 /// <summary>Eris /datum/technology: one unlockable research node.
 /// Cost is paid in research points; prerequisites are other nodes.</summary>
-[Prototype("oxydTechNode")]
+[Prototype]
 public sealed partial class OxydTechNodePrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;

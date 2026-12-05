@@ -38,9 +38,6 @@ namespace Content.Server._Oxyd.NeoTheology;
 /// </remarks>
 public sealed partial class CoreModuleBehaviorSystem : EntitySystem
 {
-    private static readonly ProtoId<CoreModulePrototype> CloningModule = "OxydNtModuleCloning";
-    private static readonly ProtoId<CoreModulePrototype> UplinkModule = "OxydNtModuleUplink";
-
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private NtUplinkSystem _uplink = default!;
@@ -56,6 +53,9 @@ public sealed partial class CoreModuleBehaviorSystem : EntitySystem
     [Dependency] private BloodstreamSystem _bloodstream = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedRoleSystem _roles = default!;
+
+    private static readonly ProtoId<CoreModulePrototype> CloningModule = "OxydNtModuleCloning";
+    private static readonly ProtoId<CoreModulePrototype> UplinkModule = "OxydNtModuleUplink";
 
     [SubscribeLocalEvent]
     private void OnModuleInstalled(EntityUid cruciform, CruciformComponent comp, ref CoreModuleInstalledEvent args)

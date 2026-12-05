@@ -46,7 +46,7 @@ public sealed partial class OxydSideEffectsSystem : EntitySystem
                 continue;
 
             if (!_solutions.TryGetSolution(uid, BloodstreamComponent.DefaultBloodSolutionName,
-                    out var solEnt, out var blood))
+                    out _, out var blood))
                 continue;
 
             if (eval)

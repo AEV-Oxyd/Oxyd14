@@ -11,13 +11,13 @@ namespace Content.Server._Oxyd.Economy;
 /// <summary>Eris ATM against OxydMoneyAccount — Credit deposit/withdraw + PIN login.</summary>
 public sealed partial class OxydAtmSystem : EntitySystem
 {
-    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
-    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
-
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StackSystem _stacks = default!;
+
+    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
+    private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     // Eris ATMs stay logged in until someone presses Logout. Walking away
     // leaves the session open for whoever uses the machine next.

@@ -16,3 +16,7 @@ public sealed partial class BiogeneratorComponent : Component
     [DataField]
     public float Dirtiness;
 }
+
+/// <summary>Active marker attached while a biogenerator console BUI is open.</summary>
+[RegisterComponent]
+public sealed partial class ActiveBiogeneratorUiComponent : Component;

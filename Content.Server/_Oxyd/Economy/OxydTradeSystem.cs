@@ -2,13 +2,27 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Server.Cargo.Systems;
 using Content.Shared._Oxyd.Economy;
-using Content.Shared.Mobs.Components;
 using Content.Shared.GameTicking;
+using Content.Shared.Mobs.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Economy;
+
+/// <summary>Singleton round state entity component for <see cref="OxydTradeSystem"/>.</summary>
+[RegisterComponent]
+public sealed partial class OxydTradeStateComponent : Component
+{
+    public Dictionary<string, OxydTradeStationRuntime> Stations = new();
+    public List<OxydTradeOrderRuntime> Orders = new();
+    public List<OxydTradeLogRuntime> Logs = new();
+    public int NextOrderId = 1;
+    public int NextLogId = 1;
+    public bool Seeded;
+    public TimeSpan NextRestock;
+}
 
 /// <summary>
 /// Eris SStrade slice — discovered stations, cart, order queue, offers, export logs.
@@ -16,67 +30,75 @@ namespace Content.Server._Oxyd.Economy;
 /// </summary>
 public sealed partial class OxydTradeSystem : EntitySystem
 {
-    public const float HandlingFee = 0.1f;
-
-    [Dependency] private IPrototypeManager _protos = default!;
-    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private PricingSystem _pricing = default!;
+    [Dependency] private IPrototypeManager _protos = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IRobustRandom _random = default!;
 
-    private readonly Dictionary<string, OxydTradeStationRuntime> _stations = new();
-    private readonly List<OxydTradeOrderRuntime> _orders = new();
-    private readonly List<OxydTradeLogRuntime> _logs = new();
-    private int _nextOrderId = 1;
-    private int _nextLogId = 1;
-    private bool _seeded;
-    private TimeSpan _nextRestock;
+    public const float HandlingFee = 0.1f;
 
-    public IReadOnlyDictionary<string, OxydTradeStationRuntime> Stations => _stations;
-    public IReadOnlyList<OxydTradeOrderRuntime> Orders => _orders;
-    public IReadOnlyList<OxydTradeLogRuntime> Logs => _logs;
+    private static readonly TimeSpan RestockInterval = TimeSpan.FromMinutes(6);
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        _nextRestock = _timing.CurTime + TimeSpan.FromMinutes(6);
-    }
+    private Entity<OxydTradeStateComponent>? _state;
 
-    [SubscribeLocalEvent]
-    private void OnRoundCleanup(RoundRestartCleanupEvent ev)
-    {
-        _stations.Clear();
-        _orders.Clear();
-        _logs.Clear();
-        _nextOrderId = 1;
-        _nextLogId = 1;
-        _seeded = false;
-        _nextRestock = _timing.CurTime + TimeSpan.FromMinutes(6);
-    }
+    public IReadOnlyDictionary<string, OxydTradeStationRuntime> Stations => EnsureState().Comp.Stations;
+    public IReadOnlyList<OxydTradeOrderRuntime> Orders => EnsureState().Comp.Orders;
+    public IReadOnlyList<OxydTradeLogRuntime> Logs => EnsureState().Comp.Logs;
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
         EnsureSeeded();
-        if (_timing.CurTime < _nextRestock)
+        var state = EnsureState().Comp;
+        if (_timing.CurTime < state.NextRestock)
             return;
 
-        _nextRestock = _timing.CurTime + TimeSpan.FromMinutes(6);
+        state.NextRestock = _timing.CurTime + RestockInterval;
         RestockTick();
+    }
+
+    private Entity<OxydTradeStateComponent> EnsureState()
+    {
+        if (_state is { } cached && !TerminatingOrDeleted(cached))
+            return cached;
+
+        var query = EntityQueryEnumerator<OxydTradeStateComponent>();
+        if (query.MoveNext(out var existing, out var existingComp))
+        {
+            _state = (existing, existingComp);
+            return _state.Value;
+        }
+
+        var uid = Spawn(null, MapCoordinates.Nullspace);
+        var comp = EnsureComp<OxydTradeStateComponent>(uid);
+        comp.NextRestock = _timing.CurTime + RestockInterval;
+        _state = (uid, comp);
+        return _state.Value;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRoundCleanup(RoundRestartCleanupEvent ev)
+    {
+        if (_state is { } state && !TerminatingOrDeleted(state))
+            Del(state);
+        _state = null;
     }
 
     public void EnsureSeeded()
     {
-        if (_seeded)
+        var state = EnsureState().Comp;
+        if (state.Seeded)
             return;
 
         foreach (var proto in _protos.EnumeratePrototypes<OxydTradeStationPrototype>())
         {
-            if (!_stations.ContainsKey(proto.ID))
-                _stations[proto.ID] = CreateRuntime(proto);
+            if (!state.Stations.ContainsKey(proto.ID))
+                state.Stations[proto.ID] = CreateRuntime(proto);
         }
 
-        _seeded = true;
+        state.Seeded = true;
     }
 
     private OxydTradeStationRuntime CreateRuntime(OxydTradeStationPrototype proto)
@@ -124,7 +146,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
     }
 
     public bool TryGetStation(string id, [NotNullWhen(true)] out OxydTradeStationRuntime? station)
-        => _stations.TryGetValue(id, out station) && station.Discovered;
+        => EnsureState().Comp.Stations.TryGetValue(id, out station) && station.Discovered;
 
     /// <summary>Cart lives on the loader (PDA) so entity deletion cleans it up.</summary>
     public List<OxydTradeCartLineRuntime> GetCart(EntityUid loader)
@@ -229,9 +251,10 @@ public sealed partial class OxydTradeSystem : EntitySystem
         var isGuild = acct.IsDepartment && acct.DepartmentId == OxydEconomyConstants.EmployerGuild;
         var fee = isGuild ? 0 : (int)MathF.Ceiling(cost * HandlingFee);
 
+        var state = EnsureState().Comp;
         order = new OxydTradeOrderRuntime
         {
-            OrderId = $"order_{_nextOrderId++}",
+            OrderId = $"order_{state.NextOrderId++}",
             Reason = string.IsNullOrWhiteSpace(reason) ? "Trade order" : reason.Trim(),
             Cost = cost,
             Fee = fee,
@@ -240,7 +263,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
             Lines = cart.Select(c => c.Clone()).ToList(),
             CreatedAt = _timing.CurTime,
         };
-        _orders.Add(order);
+        state.Orders.Add(order);
         ClearCart(loader);
         LogEntry("Order", acct.OwnerName, order.ContentsSummary, cost + fee);
         return true;
@@ -249,7 +272,8 @@ public sealed partial class OxydTradeSystem : EntitySystem
     public bool TryCancelOrder(string orderId, int? actorAccount, [NotNullWhen(false)] out string? error)
     {
         error = null;
-        var order = _orders.FirstOrDefault(o => o.OrderId == orderId);
+        var state = EnsureState().Comp;
+        var order = state.Orders.FirstOrDefault(o => o.OrderId == orderId);
         if (order == null)
         {
             error = "Unknown order";
@@ -268,7 +292,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
             return false;
         }
 
-        _orders.Remove(order);
+        state.Orders.Remove(order);
         return true;
     }
 
@@ -280,7 +304,8 @@ public sealed partial class OxydTradeSystem : EntitySystem
         error = null;
         EnsureSeeded();
 
-        var order = _orders.FirstOrDefault(o => o.OrderId == orderId);
+        var state = EnsureState().Comp;
+        var order = state.Orders.FirstOrDefault(o => o.OrderId == orderId);
         if (order == null || order.Fulfilled)
         {
             error = "Order unavailable";
@@ -372,7 +397,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
         order.Fulfilled = true;
         foreach (var line in order.Lines)
         {
-            var st = _stations[line.StationId];
+            var st = state.Stations[line.StationId];
             var good = st.Goods[line.Product];
             var delivered = 0;
 
@@ -509,7 +534,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
         var any = false;
         var invoice = new List<string>();
 
-        foreach (var station in _stations.Values.Where(s => s.Discovered).Reverse())
+        foreach (var station in EnsureState().Comp.Stations.Values.Where(s => s.Discovered).Reverse())
         {
             if (only is { } stationFilter && stationFilter.Station != station.Id)
                 continue;
@@ -591,8 +616,8 @@ public sealed partial class OxydTradeSystem : EntitySystem
 
         var beaconParent = Transform(beacon).ParentUid;
         var paid = 0;
-        var invoice = new List<string>();
-        foreach (var ent in _lookup.GetEntitiesInRange(Transform(beacon).Coordinates, range))
+        var toSell = new List<(EntityUid Ent, string Name)>();
+        foreach (var ent in _lookup.GetEntitiesInRange(Transform(beacon).Coordinates, range, LookupFlags.Uncontained))
         {
             if (ent == beacon || EntityManager.IsQueuedForDeletion(ent) || HasComp<MobStateComponent>(ent))
                 continue;
@@ -606,14 +631,23 @@ public sealed partial class OxydTradeSystem : EntitySystem
                 continue;
 
             paid += price;
-            invoice.Add(MetaData(ent).EntityName);
-            QueueDel(ent);
+            toSell.Add((ent, MetaData(ent).EntityName));
         }
 
         if (paid <= 0)
             return 0;
 
-        _economy.TrySilentAdjust(payoutAccount, paid, "Trade export", "TradeBeacon");
+        // Credit before deleting: a failed payout must never destroy goods unpaid.
+        if (!_economy.TrySilentAdjust(payoutAccount, paid, "Trade export", "TradeBeacon"))
+            return 0;
+
+        var invoice = new List<string>(toSell.Count);
+        foreach (var (ent, name) in toSell)
+        {
+            invoice.Add(name);
+            QueueDel(ent);
+        }
+
         LogEntry("Export", payout.OwnerName, string.Join(", ", invoice), paid);
         return paid;
     }
@@ -621,14 +655,14 @@ public sealed partial class OxydTradeSystem : EntitySystem
     public void DiscoverStation(string id)
     {
         EnsureSeeded();
-        if (_stations.TryGetValue(id, out var st))
+        if (EnsureState().Comp.Stations.TryGetValue(id, out var st))
             st.Discovered = true;
     }
 
     public void RestockTick()
     {
         EnsureSeeded();
-        foreach (var st in _stations.Values)
+        foreach (var st in EnsureState().Comp.Stations.Values)
         {
             if (!st.Discovered)
                 continue;
@@ -641,7 +675,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
                 if (good.Stock >= 20)
                     continue;
                 var chance = good.Stock < 5 ? 100 : 15;
-                if (System.Random.Shared.Next(1, 101) > chance)
+                if (_random.Next(1, 101) > chance)
                     continue;
                 var unitCost = Math.Max(1, good.Price / 2);
                 var add = Math.Clamp(budget / unitCost, 1, 5);
@@ -671,6 +705,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
 
     private void LogEntry(string type, string account, string contents, int paid)
     {
+        var state = EnsureState().Comp;
         var prefix = type switch
         {
             "Shipping" => "S",
@@ -679,17 +714,17 @@ public sealed partial class OxydTradeSystem : EntitySystem
             "Order" => "O",
             _ => "X",
         };
-        _logs.Add(new OxydTradeLogRuntime
+        state.Logs.Add(new OxydTradeLogRuntime
         {
-            Id = $"{_nextLogId++}-{prefix}",
+            Id = $"{state.NextLogId++}-{prefix}",
             Type = type,
             Account = account,
             Contents = contents,
             Paid = paid,
             Time = _timing.CurTime,
         });
-        if (_logs.Count > 64)
-            _logs.RemoveRange(0, _logs.Count - 64);
+        if (state.Logs.Count > 64)
+            state.Logs.RemoveRange(0, state.Logs.Count - 64);
     }
 }
 

@@ -136,6 +136,10 @@ public sealed partial class EyeOfTheProtectorComponent : Component
     public string MiracleBuffId = "EyeOfTheProtector";
 }
 
+/// <summary>Active marker attached while an Eye of the Protector BUI is open.</summary>
+[RegisterComponent]
+public sealed partial class ActiveEyeUiComponent : Component;
+
 public enum NeoTheologyMiracle : byte
 {
     Alert, Inspiration, Oddity, StatBuff, Material, Energy,

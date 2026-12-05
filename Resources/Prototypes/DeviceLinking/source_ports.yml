@@ -192,3 +192,15 @@
   name: signal-port-name-oxyd-op-computer
   description: signal-port-description-oxyd-op-computer
   defaultLinks: [ OxydOpTable ]
+
+- type: sourcePort
+  id: OxydPulsarConsole
+  name: signal-port-name-oxyd-pulsar-console
+  description: signal-port-description-oxyd-pulsar-console
+  defaultLinks: [ OxydPulsarBridge ]
+
+- type: sourcePort
+  id: OxydTradeConsole
+  name: signal-port-name-oxyd-trade-console
+  description: signal-port-description-oxyd-trade-console
+  defaultLinks: [ OxydTradeBeacon ]

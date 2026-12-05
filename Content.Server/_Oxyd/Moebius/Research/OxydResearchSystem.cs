@@ -32,15 +32,16 @@ public sealed partial class OxydResearchSystem : EntitySystem
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
-
-    public const string DiskSlot = "disk";
-    public const string ToolSlot = "tool";
-    public const string InputSlot = "input";
+    [Dependency] private OxydTechTreeCacheSystem _techCache = default!;
 
     /// <summary>Eris console device-link port pair (range lives on
     /// DeviceLinkSourceComponent in research_machines.yml).</summary>
     private static readonly ProtoId<SourcePortPrototype> RdSourcePort = "OxydRdConsole";
     private static readonly ProtoId<SinkPortPrototype> RdSinkPort = "OxydRdDevice";
+
+    public const string DiskSlot = "disk";
+    public const string ToolSlot = "tool";
+    public const string InputSlot = "input";
 
     // ---- linkage (Eris rdconsole auto-link on init + "Rescan" verb) ----
     [SubscribeLocalEvent]

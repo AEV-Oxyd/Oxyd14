@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Linq;
 using Content.Server.GameTicking;
 using Content.Server._Oxyd.Framework.ViewCalc;
@@ -17,6 +18,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
+using Content.Shared.NPC.Prototypes;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -52,10 +54,49 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
     /// <summary>Selected rules prototype, re-resolved when prototypes reload.</summary>
     private NeoTheologyRulesPrototype? _rules;
 
+    /// <summary>Cached hostile faction set rebuilt whenever rules reload.</summary>
+    private FrozenSet<ProtoId<NpcFactionPrototype>> _hostileFactions = FrozenSet<ProtoId<NpcFactionPrototype>>.Empty;
+
     public override void Initialize()
     {
         base.Initialize();
-        _rules = ResolveRules();
+        ReloadRules();
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var query = EntityQueryEnumerator<ActiveCruciformComponent, CruciformComponent, SubdermalImplantComponent>();
+        while (query.MoveNext(out var cruciform, out _, out var component, out var implant))
+        {
+            // Holiness accrues lazily — settled by GetHoliness/TrySpend/Refund and the
+            // state transitions that change the rate — so the per-tick pass only runs
+            // purity and channeling roster recounts for living, active bearers.
+            if (!component.Active || implant.ImplantedEntity is not { } body ||
+                !TryGetLinkedBearer(body, cruciform, out _) || _mobStates.IsDead(body))
+            {
+                component.LastHolinessUpdate = _timing.CurTime;
+                RemComp<ActiveCruciformComponent>(cruciform);
+                continue;
+            }
+
+            if (_timing.CurTime >= component.NextPurity && !HasComp<GodbloodMutationComponent>(body))
+            {
+                component.NextPurity = _timing.CurTime + component.PurityInterval;
+                _foundation.Purify(body, cleanseMutation: true);
+            }
+
+            // Followers moving in or out of channeling range do not raise the activity
+            // event, so recount the roster on a slow schedule (Eris counts in-view
+            // followers, matching the range lookup used everywhere else).
+            if (component is { Active: true, Channeling: true } &&
+                _timing.CurTime >= component.NextRosterCheck)
+            {
+                component.NextRosterCheck = _timing.CurTime + component.RosterCheckInterval;
+                RecomputeRegeneration(component);
+            }
+        }
     }
 
     /// <summary>
@@ -129,44 +170,13 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
         args.Handled = GrantCruciform(args.Target, args.Profile);
     }
 
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        var query = EntityQueryEnumerator<CruciformComponent, SubdermalImplantComponent>();
-        while (query.MoveNext(out var cruciform, out var component, out var implant))
-        {
-            // Holiness accrues lazily — settled by GetHoliness/TrySpend/Refund and the
-            // state transitions that change the rate — so the per-tick pass only keeps
-            // the elapsed-time anchor sane for bearers that cannot accrue and runs
-            // purity on its own schedule.
-            if (!component.Active || implant.ImplantedEntity is not { } body ||
-                !TryGetLinkedBearer(body, cruciform, out _) || _mobStates.IsDead(body))
-            {
-                component.LastHolinessUpdate = _timing.CurTime;
-                continue;
-            }
-
-            if (_timing.CurTime >= component.NextPurity && !HasComp<GodbloodMutationComponent>(body))
-            {
-                component.NextPurity = _timing.CurTime + component.PurityInterval;
-                _foundation.Purify(body, cleanseMutation: true);
-            }
-
-            // Followers moving in or out of channeling range do not raise the activity
-            // event, so recount the roster on a slow schedule (Eris counts in-view
-            // followers, matching the range lookup used everywhere else).
-            if (component is { Active: true, Channeling: true } &&
-                _timing.CurTime >= component.NextRosterCheck)
-            {
-                component.NextRosterCheck = _timing.CurTime + component.RosterCheckInterval;
-                RecomputeRegeneration(component);
-            }
-        }
-    }
-
     private void SetActive(EntityUid implant, CruciformComponent comp, bool active)
     {
+        if (active && comp.ImplantedEntity is { } implanted && !_mobStates.IsDead(implanted))
+            EnsureComp<ActiveCruciformComponent>(implant);
+        else
+            RemComp<ActiveCruciformComponent>(implant);
+
         if (comp.Active == active)
             return;
         comp.Active = active;
@@ -201,7 +211,9 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
     /// </summary>
     public void RefreshUpgradeBehaviors(EntityUid body, CruciformComponent component)
     {
-        var desired = component.Upgrade is { } upgrade && TryComp<CruciformUpgradeAuraComponent>(upgrade, out var aura)
+        var desired = component.ImplantedEntity == body &&
+            component.Upgrade is { } upgrade &&
+            TryComp<CruciformUpgradeAuraComponent>(upgrade, out var aura)
             ? aura.Radius
             : 0f;
         if (desired > 0f || TryComp<ViewTickerComponent>(body, out _))
@@ -293,6 +305,8 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
             return;
 
         SetActive(ent.Owner, ent.Comp, false);
+        ent.Comp.ImplantedEntity = null;
+        RefreshUpgradeBehaviors(body, ent.Comp);
         if (bearer.Cruciform == ent.Owner)
         {
             bearer.Cruciform = null;
@@ -880,11 +894,24 @@ public sealed partial class CruciformSystem : SharedCruciformSystem
         return _rules;
     }
 
+    public FrozenSet<ProtoId<NpcFactionPrototype>> GetHostileFactions()
+    {
+        return _hostileFactions;
+    }
+
     [SubscribeLocalEvent]
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
         if (args.WasModified<NeoTheologyRulesPrototype>())
-            _rules = ResolveRules();
+            ReloadRules();
+    }
+
+    private void ReloadRules()
+    {
+        _rules = ResolveRules();
+        _hostileFactions = _rules is { HostileFactions.Count: > 0 }
+            ? _rules.HostileFactions.ToFrozenSet()
+            : FrozenSet<ProtoId<NpcFactionPrototype>>.Empty;
     }
 
     private NeoTheologyRulesPrototype? ResolveRules()

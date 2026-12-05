@@ -21,9 +21,6 @@ namespace Content.Server._Oxyd.NeoTheology;
 /// </summary>
 public sealed partial class CruciformUpgradeSystem : EntitySystem
 {
-    /// <summary>Container inside the cruciform implant that holds the installed attachment.</summary>
-    public const string UpgradeContainerId = "cruciform_upgrade";
-
     [Dependency] private CruciformSystem _cruciform = default!;
     [Dependency] private LitanyEffectSystem _effects = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
@@ -31,6 +28,9 @@ public sealed partial class CruciformUpgradeSystem : EntitySystem
     [Dependency] private CoreModuleSystem _modules = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+
+    /// <summary>Container inside the cruciform implant that holds the installed attachment.</summary>
+    public const string UpgradeContainerId = "cruciform_upgrade";
 
     [SubscribeLocalEvent]
     private void OnInstallCoreUpgrade(Entity<CruciformCoreUpgradeComponent> ent, ref AfterInteractEvent args)

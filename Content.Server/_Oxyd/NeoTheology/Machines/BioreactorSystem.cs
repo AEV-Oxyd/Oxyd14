@@ -33,9 +33,6 @@ namespace Content.Server._Oxyd.NeoTheology.Machines;
 /// </remarks>
 public sealed partial class BioreactorSystem : EntitySystem
 {
-    private static readonly EntProtoId BiomatterProto = NeoTheologyPrototypes.BiomatterEnt;
-    private static readonly ProtoId<MaterialPrototype> BiomatterMaterial = NeoTheologyPrototypes.BiomatterMaterial;
-
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private NeoTheologyMachineSystem _machines = default!;
     [Dependency] private SharedStackSystem _stack = default!;
@@ -43,6 +40,34 @@ public sealed partial class BioreactorSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedMapSystem _map = default!;
+
+    private static readonly EntProtoId BiomatterProto = NeoTheologyPrototypes.BiomatterEnt;
+    private static readonly ProtoId<MaterialPrototype> BiomatterMaterial = NeoTheologyPrototypes.BiomatterMaterial;
+
+    public override void Update(float frameTime)
+    {
+        UpdateConsoles(frameTime);
+
+        var query = EntityQueryEnumerator<BioreactorComponent>();
+
+        while (query.MoveNext(out var uid, out var reactor))
+        {
+            if (!_machines.IsOperational(uid) || !reactor.ChamberClosed ||
+                reactor.ChamberBreached || !reactor.ChamberSolution)
+                continue;
+
+            foreach (var ent in ChamberContents(uid))
+            {
+                if (ent == uid || TerminatingOrDeleted(ent) || EntityManager.IsQueuedForDeletion(ent))
+                    continue;
+
+                if (HasComp<BloodstreamComponent>(ent))
+                    TryProcessBody(uid, ent, reactor);
+                else if (TryComp<ProduceComponent>(ent, out _))
+                    TryProcessProduce(uid, ent);
+            }
+        }
+    }
 
     /// <summary>
     /// BioreactorSolution bridge (Eris <c>rituals/machinery.dm:200-213</c>): the litany pumps the
@@ -88,31 +113,6 @@ public sealed partial class BioreactorSystem : EntitySystem
             return false;
 
         return targetXform.Coordinates.Position.Floored() == reactorXform.Coordinates.Position.Floored();
-    }
-
-    public override void Update(float frameTime)
-    {
-        UpdateConsoles(frameTime);
-
-        var query = EntityQueryEnumerator<BioreactorComponent>();
-
-        while (query.MoveNext(out var uid, out var reactor))
-        {
-            if (!_machines.IsOperational(uid) || !reactor.ChamberClosed ||
-                reactor.ChamberBreached || !reactor.ChamberSolution)
-                continue;
-
-            foreach (var ent in ChamberContents(uid))
-            {
-                if (ent == uid || TerminatingOrDeleted(ent) || EntityManager.IsQueuedForDeletion(ent))
-                    continue;
-
-                if (HasComp<BloodstreamComponent>(ent))
-                    TryProcessBody(uid, ent, reactor);
-                else if (TryComp<ProduceComponent>(ent, out _))
-                    TryProcessProduce(uid, ent);
-            }
-        }
     }
 
     /// <summary>The entity's own biomatter content — zero for anything without one.</summary>
