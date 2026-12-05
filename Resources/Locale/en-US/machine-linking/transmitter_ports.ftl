@@ -78,3 +78,15 @@ signal-port-description-power-discharging = This port is invoked with HIGH when 
 
 signal-port-name-item-detected = Detected
 signal-port-description-item-detected = This port is invoked whenever the transmitter detects an item.
+
+signal-port-name-oxyd-rd-console = R&D console
+signal-port-description-oxyd-rd-console = Research console output port for linked analyzers and fabrication devices.
+
+signal-port-name-oxyd-op-computer = Operating computer
+signal-port-description-oxyd-op-computer = Operating computer output port for linked operating tables.
+
+signal-port-name-oxyd-pulsar-console = Pulsar console
+signal-port-description-oxyd-pulsar-console = Pulsar console output port for linked power bridges.
+
+signal-port-name-oxyd-trade-console = Trade console
+signal-port-description-oxyd-trade-console = Trade console output port for linked sending and receiving beacons.

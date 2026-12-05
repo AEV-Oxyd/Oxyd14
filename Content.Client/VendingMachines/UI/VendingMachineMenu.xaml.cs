@@ -67,6 +67,10 @@ public sealed partial class VendingMachineMenu : FancyWindow
             amount == 0;
     }
 
+    /// <summary>Optional per-item price lookup (Eris vending product.price display).
+    /// Return &gt; 0 to append a price suffix to the item text.</summary>
+    public Func<string, int>? PriceFor { get; set; }
+
     /// <summary>
     /// Populates the list of available items on the vending machine interface
     /// and sets icons based on their prototypes
@@ -166,7 +170,10 @@ public sealed partial class VendingMachineMenu : FancyWindow
                 ("label", _loc.GetString(locId)));
         }
 
-        return $"[{amount}] {itemName}";
+        var price = PriceFor?.Invoke(prototype.ID) ?? 0;
+        return price > 0
+            ? $"[{amount}] {itemName} ({price}cr)"
+            : $"[{amount}] {itemName}";
     }
 
     private void SetSizeAfterUpdate(int longestEntryLength, int contentCount)
