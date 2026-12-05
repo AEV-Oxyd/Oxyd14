@@ -36,6 +36,7 @@ public sealed partial class ClientInventorySystem
         else
         {
             var n = new QuickInventoryStorage();
+            n.HorizontalAlignment = Control.HAlignment.Right;
             n.UpdateContainer((args.Equipment, storage));
             quickStorage[args.Equipment] = n;
             foreach (var ctrl in tagger.getControls("quickStorage"))

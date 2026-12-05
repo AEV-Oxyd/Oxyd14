@@ -1,5 +1,12 @@
 <controls:StatusBar
     xmlns="https://spacestation14.io"
-    xmlns:controls="clr-namespace:Content.Client">
-    <TextureRect Name="SanityRect" TexturePath="Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_30x30.rsi/health0.png"/>
+    xmlns:client="https://spacestation14.io"
+    xmlns:controls="clr-namespace:Content.Client._Oxyd.UI" >
+    <HBox>
+        <client:AnimatedTextureRect Name="Health"/>
+        <client:AnimatedTextureRect Name="Sanity"/>
+        <client:TextureRect Name="NSA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/nsa0.png" TextureScale="2,2"/>
+        <client:TextureRect Name="Nutrition" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/nutrition0.png" TextureScale="2,2"/>
+        <client:TextureRect Name="Temperature" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/temp0.png" TextureScale="2,2"/>
+    </HBox>
 </controls:StatusBar>

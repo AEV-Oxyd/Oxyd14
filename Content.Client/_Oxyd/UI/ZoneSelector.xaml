@@ -1,0 +1,9 @@
+<controls:ZoneSelector
+    xmlns="https://spacestation14.io"
+    xmlns:client="https://spacestation14.io"
+    xmlns:controls="clr-namespace:Content.Client._Oxyd.UI" >
+    <PanelContainer>
+        <TextureRect Name="Base" TextureScale="6,6" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x32.rsi/zone_sel.png"/>
+        <TextureRect Name="Selector" TextureScale="6,6" TexturePath=""/>
+    </PanelContainer>
+</controls:ZoneSelector>
