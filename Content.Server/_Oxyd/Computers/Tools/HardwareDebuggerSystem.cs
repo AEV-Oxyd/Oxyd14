@@ -15,6 +15,16 @@ using Robust.Shared.Player;
 namespace Content.Server._Oxyd.Computers.Tools;
 
 /// <summary>
+/// Server-only component tracking PVS overrides granted by a <see cref="HardwareDebuggerComponent"/>
+/// so every override is revoked cleanly on disconnect, target switch, UI close, or shutdown.
+/// </summary>
+[RegisterComponent]
+public sealed partial class HardwareDebuggerPvsTrackingComponent : Component
+{
+    public Dictionary<ICommonSession, HashSet<EntityUid>> TrackedOverrides = new();
+}
+
+/// <summary>
 /// Implements local terminal access to any computer equipped with a <see cref="ComputerDataPortComponent"/>.
 /// Allows low-level circuit, DeviceLink port, hardware POST, process, and filesystem debugging
 /// without requiring a network interface card or booted operating system.
@@ -29,6 +39,12 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
     [Dependency] private PvsOverrideSystem _pvsOverride = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
+
+    private const int MaxCommandLength = 512;
+    private const int MaxHistoryEntries = 100;
+    private const int MaxHistoryLineLength = 512;
+    private const int MaxHistoryTotalChars = 16384;
 
     public override void Initialize()
     {
@@ -69,6 +85,9 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
             return;
         }
 
+        // Revoke any previously tracked PVS overrides on this debugger before switching target.
+        RevokeDebuggerPvs(ent.Owner);
+
         ent.Comp.ConnectedComputer = compUid;
         ent.Comp.CurrentDirectory = "/";
         ent.Comp.History.Add($"--- Connected to {MetaData(compUid).EntityName} [{_router.EnsureDeviceGuid(compUid)}] via {dataPort.PortLabel} ---");
@@ -76,13 +95,17 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
 
         if (TryComp<ActorComponent>(args.User, out var actor))
         {
-            _pvsOverride.AddSessionOverride(compUid, actor.PlayerSession);
-            if (_fileSystem.TryFindFileSystem(compUid, out var dUid, out _))
-                _pvsOverride.AddSessionOverride(dUid.Value, actor.PlayerSession);
+            GrantDebuggerPvs(ent.Owner, actor.PlayerSession, compUid);
         }
 
         _ui.OpenUi(ent.Owner, HardwareDebuggerUiKey.Key, args.User);
         UpdateDebuggerUi(ent.Owner, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDebuggerShutdown(Entity<HardwareDebuggerComponent> ent, ref ComponentShutdown args)
+    {
+        RevokeDebuggerPvs(ent.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -91,16 +114,63 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
         if (!HardwareDebuggerUiKey.Key.Equals(args.UiKey))
             return;
 
-        if (TryComp<ActorComponent>(args.Actor, out var actor) && ent.Comp.ConnectedComputer is { } compUid)
+        if (TryComp<ActorComponent>(args.Actor, out var actor))
+            RevokeDebuggerPvs(ent.Owner, actor.PlayerSession);
+    }
+
+    private void GrantDebuggerPvs(EntityUid dbgUid, ICommonSession session, EntityUid compUid)
+    {
+        var tracking = EnsureComp<HardwareDebuggerPvsTrackingComponent>(dbgUid);
+        if (!tracking.TrackedOverrides.TryGetValue(session, out var set))
         {
-            _pvsOverride.RemoveSessionOverride(compUid, actor.PlayerSession);
-            if (_fileSystem.TryFindFileSystem(compUid, out var dUid, out _))
-                _pvsOverride.RemoveSessionOverride(dUid.Value, actor.PlayerSession);
+            set = new HashSet<EntityUid>();
+            tracking.TrackedOverrides[session] = set;
         }
+
+        if (set.Add(compUid))
+            _pvsOverride.AddSessionOverride(compUid, session);
+
+        if (_fileSystem.TryFindFileSystem(compUid, out var dUid, out _) && set.Add(dUid.Value))
+            _pvsOverride.AddSessionOverride(dUid.Value, session);
+    }
+
+    private void RevokeDebuggerPvs(EntityUid dbgUid, ICommonSession? specificSession = null)
+    {
+        if (!TryComp<HardwareDebuggerPvsTrackingComponent>(dbgUid, out var tracking))
+            return;
+
+        if (specificSession != null)
+        {
+            if (tracking.TrackedOverrides.Remove(specificSession, out var set))
+            {
+                foreach (var target in set)
+                {
+                    if (Exists(target))
+                        _pvsOverride.RemoveSessionOverride(target, specificSession);
+                }
+            }
+
+            if (tracking.TrackedOverrides.Count == 0)
+                RemCompDeferred<HardwareDebuggerPvsTrackingComponent>(dbgUid);
+            return;
+        }
+
+        foreach (var (session, set) in tracking.TrackedOverrides)
+        {
+            foreach (var target in set)
+            {
+                if (Exists(target))
+                    _pvsOverride.RemoveSessionOverride(target, session);
+            }
+        }
+
+        tracking.TrackedOverrides.Clear();
+        RemCompDeferred<HardwareDebuggerPvsTrackingComponent>(dbgUid);
     }
 
     private void OnDisconnect(Entity<HardwareDebuggerComponent> ent, ref HardwareDebuggerDisconnectMessage args)
     {
+        RevokeDebuggerPvs(ent.Owner);
         ent.Comp.ConnectedComputer = null;
         ent.Comp.History.Add("Disconnected from data port.");
         Dirty(ent);
@@ -109,12 +179,21 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
 
     private void OnCommand(Entity<HardwareDebuggerComponent> ent, ref HardwareDebuggerCommandMessage args)
     {
-        var input = args.Command.Trim();
+        var input = ComputerRateLimitSystem.Clamp((args.Command ?? string.Empty).Trim(), MaxCommandLength);
         if (string.IsNullOrEmpty(input))
+            return;
+
+        var parts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var cmd = parts[0].ToLowerInvariant();
+        var rateKey = cmd is "boot" or "reboot" or "run" or "kill" or "write" or "rm"
+            ? ComputerRateLimitSystem.KeyEntityAction
+            : ComputerRateLimitSystem.KeyGeneral;
+        if (!_rateLimit.TryConsume(args.Actor, rateKey))
             return;
 
         if (ent.Comp.ConnectedComputer is not { } compUid || !Exists(compUid) || !TryComp<OxydComputerComponent>(compUid, out var comp))
         {
+            RevokeDebuggerPvs(ent.Owner);
             ent.Comp.History.Add("ERROR: No target computer attached to data port.");
             UpdateDebuggerUi(ent.Owner, ent.Comp);
             return;
@@ -122,6 +201,7 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
 
         if (!TryComp<ComputerDataPortComponent>(compUid, out var dp) || !dp.Enabled)
         {
+            RevokeDebuggerPvs(ent.Owner);
             ent.Comp.History.Add("ERROR: Data port physically disconnected or disabled.");
             ent.Comp.ConnectedComputer = null;
             UpdateDebuggerUi(ent.Owner, ent.Comp);
@@ -131,6 +211,7 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
         var physicalTarget = comp.HostMachine is { Valid: true } hm && Exists(hm) ? hm : compUid;
         if (Exists(args.Actor) && !_interaction.InRangeUnobstructed(args.Actor, physicalTarget))
         {
+            RevokeDebuggerPvs(ent.Owner);
             ent.Comp.History.Add("ERROR: Out of physical cable range of target data port.");
             ent.Comp.ConnectedComputer = null;
             UpdateDebuggerUi(ent.Owner, ent.Comp);
@@ -141,6 +222,7 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
             TryComp<WiresPanelComponent>(physicalTarget, out var panel) &&
             !panel.Open)
         {
+            RevokeDebuggerPvs(ent.Owner);
             ent.Comp.History.Add("ERROR: Target maintenance panel is closed.");
             ent.Comp.ConnectedComputer = null;
             UpdateDebuggerUi(ent.Owner, ent.Comp);
@@ -148,9 +230,6 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
         }
 
         ent.Comp.History.Add($"{dp.PortLabel}> {input}");
-
-        var parts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var cmd = parts[0].ToLowerInvariant();
 
         switch (cmd)
         {
@@ -176,6 +255,7 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
 
             case "exit":
             case "disconnect":
+                RevokeDebuggerPvs(ent.Owner);
                 ent.Comp.ConnectedComputer = null;
                 ent.Comp.History.Add("Data port link closed.");
                 break;
@@ -309,8 +389,24 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
 
     public void UpdateDebuggerUi(EntityUid dbgUid, HardwareDebuggerComponent comp)
     {
-        while (comp.History.Count > 100)
+        for (var i = 0; i < comp.History.Count; i++)
+        {
+            if (comp.History[i].Length > MaxHistoryLineLength)
+                comp.History[i] = comp.History[i][..MaxHistoryLineLength];
+        }
+
+        while (comp.History.Count > MaxHistoryEntries)
             comp.History.RemoveAt(0);
+
+        var totalChars = 0;
+        for (var i = 0; i < comp.History.Count; i++)
+            totalChars += comp.History[i].Length;
+
+        while (totalChars > MaxHistoryTotalChars && comp.History.Count > 1)
+        {
+            totalChars -= comp.History[0].Length;
+            comp.History.RemoveAt(0);
+        }
 
         var connected = comp.ConnectedComputer is { } compUid && Exists(compUid) && TryComp<OxydComputerComponent>(compUid, out var oxyd);
         if (!connected)

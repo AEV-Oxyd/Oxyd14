@@ -31,6 +31,7 @@ public sealed partial class OsProgramSystem : EntitySystem
     [Dependency] private LockSystem _lock = default!;
     [Dependency] private RecordsProgramsSystem _recordsPrograms = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -190,6 +191,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsSetView(Entity<OsProgramComponent> ent, ref OsSetViewMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
@@ -222,13 +226,17 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsLaunchProgram(Entity<OsProgramComponent> ent, ref OsLaunchProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out var launchErr, args.Actor))
+        var execPath = ComputerRateLimitSystem.Clamp(args.ExecutablePath, 192);
+        if (_computer.TryLaunchExecutable(compUid, execPath, out _, out var launchErr, args.Actor))
         {
             ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
@@ -242,6 +250,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsSwitchProgram(Entity<OsProgramComponent> ent, ref OsSwitchProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -259,6 +270,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsCloseProgram(Entity<OsProgramComponent> ent, ref OsCloseProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -272,6 +286,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsHardwareAction(Entity<OsProgramComponent> ent, ref OsHardwareActionMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -284,6 +301,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedHardwareAction(Entity<EmbeddedOsProgramComponent> ent, ref OsHardwareActionMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -320,18 +340,32 @@ public sealed partial class OsProgramSystem : EntitySystem
                 return;
             case ComputerActions.SetDownloadAccess:
             {
-                var parts = argument.Split('|', 2);
+                if (!_computer.HasAnyAccessTag(
+                        compUid,
+                        actor,
+                        new[] { new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin") },
+                        out _,
+                        includeSystemAdmin: true))
+                {
+                    _computer.SendComputerToast(compUid, "Permission denied (SystemAdmin clearance required).", ComputerToastSeverity.Error, sourceTitle, actor);
+                    return;
+                }
+
+                var safeArg = ComputerRateLimitSystem.Clamp(argument, 512);
+                var parts = safeArg.Split('|', 2);
                 if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[0]))
                 {
+                    var rulePath = ComputerRateLimitSystem.Clamp(parts[0].Trim(), 192);
                     var tags = parts[1]
                         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Select(t => new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(t))
+                        .Take(32)
+                        .Select(t => new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(ComputerRateLimitSystem.Clamp(t, 64)))
                         .ToList();
                     var ok = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>()
-                        .SetDownloadAccessRule(compUid, parts[0].Trim(), tags);
+                        .SetDownloadAccessRule(compUid, rulePath, tags);
                     _computer.SendComputerToast(
                         compUid,
-                        ok ? $"Updated download access for {parts[0].Trim()}." : "Host is not a DataServer.",
+                        ok ? $"Updated download access for {rulePath}." : "Unable to update download access rule.",
                         ok ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning,
                         sourceTitle,
                         actor);
@@ -340,19 +374,33 @@ public sealed partial class OsProgramSystem : EntitySystem
             }
             case ComputerActions.ClearDownloadAccess:
             {
+                if (!_computer.HasAnyAccessTag(
+                        compUid,
+                        actor,
+                        new[] { new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin") },
+                        out _,
+                        includeSystemAdmin: true))
+                {
+                    _computer.SendComputerToast(compUid, "Permission denied (SystemAdmin clearance required).", ComputerToastSeverity.Error, sourceTitle, actor);
+                    return;
+                }
+
+                var clearPath = ComputerRateLimitSystem.Clamp((argument ?? string.Empty).Trim(), 192);
                 var ok = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>()
-                    .ClearDownloadAccessRule(compUid, argument.Trim());
+                    .ClearDownloadAccessRule(compUid, clearPath);
                 _computer.SendComputerToast(
                     compUid,
-                    ok ? $"Cleared download access restriction for {argument.Trim()}." : "Host is not a DataServer.",
+                    ok ? $"Cleared download access restriction for {clearPath}." : "Unable to clear download access rule.",
                     ok ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning,
                     sourceTitle,
                     actor);
                 return;
             }
             default:
-                var pkt = new ComputerPacket(action);
-                pkt.Set("Argument", argument);
+                var safeAction = ComputerRateLimitSystem.Clamp(action, 64);
+                var safeDefaultArg = ComputerRateLimitSystem.Clamp(argument, 256);
+                var pkt = new ComputerPacket(safeAction);
+                pkt.Set("Argument", safeDefaultArg);
                 _computer.SendPacketToHost(compUid, "MachineCommandReceiver", pkt, actor);
                 return;
         }
@@ -360,6 +408,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsInvokePort(Entity<OsProgramComponent> ent, ref OsInvokeDevicePortMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 

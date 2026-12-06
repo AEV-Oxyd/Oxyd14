@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
+using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Cargo.Prototypes;
 using Content.Shared.CrewManifest;
@@ -140,6 +141,13 @@ public sealed class NotekeeperUiControl : ProgramUiControl
         {
             if (_suppressEditorChanged)
                 return;
+
+            var currentText = Rope.Collapse(_editor.TextRope);
+            if (currentText.Length > SharedFileSystemSystem.MaxTextFileLength)
+            {
+                SetEditorText(currentText[..SharedFileSystemSystem.MaxTextFileLength]);
+            }
+
             _hasUnsavedEdits = true;
             if (!_statusLabel.Text.Contains("[MODIFIED]", StringComparison.Ordinal))
                 _statusLabel.Text = $"{_currentPath} [MODIFIED]";
@@ -162,6 +170,8 @@ public sealed class NotekeeperUiControl : ProgramUiControl
     private void SubmitSave()
     {
         var text = Rope.Collapse(_editor.TextRope);
+        if (text.Length > SharedFileSystemSystem.MaxTextFileLength)
+            text = text[..SharedFileSystemSystem.MaxTextFileLength];
         _hasUnsavedEdits = false;
         _awaitingServerSync = true;
         SendProgramMessage(new NotekeeperActionMessage(NotekeeperUiAction.SaveFile, _currentPath, text));
@@ -170,11 +180,16 @@ public sealed class NotekeeperUiControl : ProgramUiControl
     private void SubmitPrint()
     {
         var text = Rope.Collapse(_editor.TextRope);
+        if (text.Length > SharedFileSystemSystem.MaxTextFileLength)
+            text = text[..SharedFileSystemSystem.MaxTextFileLength];
         SendProgramMessage(new NotekeeperActionMessage(NotekeeperUiAction.PrintFile, _currentPath, text));
     }
 
     private void SetEditorText(string text)
     {
+        if (text.Length > SharedFileSystemSystem.MaxTextFileLength)
+            text = text[..SharedFileSystemSystem.MaxTextFileLength];
+
         _suppressEditorChanged = true;
         try
         {

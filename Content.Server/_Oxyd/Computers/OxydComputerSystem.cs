@@ -60,6 +60,16 @@ public readonly record struct ComputerHardwareChangedEvent(EntityUid ComputerUid
 public readonly record struct ComputerOsAuthChangedEvent(EntityUid ComputerUid);
 
 /// <summary>
+/// Server-only component tracking PVS overrides granted to local computer viewers
+/// so swapped drives, closed programs, and disconnecting sessions are always revoked cleanly.
+/// </summary>
+[RegisterComponent]
+public sealed partial class ComputerViewerPvsTrackingComponent : Component
+{
+    public Dictionary<ICommonSession, HashSet<EntityUid>> TrackedOverrides = new();
+}
+
+/// <summary>
 /// Core server system managing encapsulated NTOS computers, physical hardware slot validation,
 /// boot-first-.nte execution, entity-based Program BUI lifecycle, and full DeviceLink port mirroring.
 /// </summary>
@@ -87,6 +97,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedOxydHelpers _help = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
 
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -147,6 +158,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnComputerShutdown(Entity<OxydComputerComponent> ent, ref ComponentShutdown args)
     {
+        RevokeAllTrackedPvsForComputer(ent.Owner);
         ShutDownComputer(ent.Owner, ent.Comp, updateUi: false);
     }
 
@@ -325,6 +337,12 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRetryBootMessage(Entity<OxydComputerComponent> ent, ref ComputerRetryBootMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
+        if (ent.Comp.IsBooted || ent.Comp.SoftwareLocked || IsHostLocked(ent.Owner, ent.Comp))
+            return;
+
         ent.Comp.ManuallyShutDown = false;
         RecalculateHardwareStats(ent.Owner, ent.Comp);
         RefreshComputerBootState(ent.Owner, ent.Comp);
@@ -334,10 +352,13 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnUnlockWithPassword(Entity<OxydComputerComponent> ent, ref ComputerUnlockWithPasswordMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!ent.Comp.SoftwareLocked)
             return;
 
-        var candidate = (args.Secret ?? string.Empty).Trim();
+        var candidate = ComputerRateLimitSystem.Clamp((args.Secret ?? string.Empty).Trim(), 128);
         var matchesPassword =
             (!string.IsNullOrEmpty(ent.Comp.LockPassword) && string.Equals(ent.Comp.LockPassword, candidate, StringComparison.Ordinal)) ||
             (!string.IsNullOrEmpty(ent.Comp.SshPassword) && string.Equals(ent.Comp.SshPassword, candidate, StringComparison.Ordinal));
@@ -360,6 +381,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnUnlockWithKeyFile(Entity<OxydComputerComponent> ent, ref ComputerUnlockWithKeyFileMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!ent.Comp.SoftwareLocked)
             return;
 
@@ -388,6 +412,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnUnlockWithId(Entity<OxydComputerComponent> ent, ref ComputerUnlockWithIdMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!ent.Comp.SoftwareLocked)
             return;
 
@@ -1224,6 +1251,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnComputerUserDetached(Entity<UserInterfaceUserComponent> ent, ref PlayerDetachedEvent args)
     {
+        RevokeAllTrackedPvsForSession(args.Player);
         _ui.CloseUserUis<ComputerUiKey>((ent.Owner, ent.Comp));
         _ui.CloseUserUis<PdaUiKey>((ent.Owner, ent.Comp));
         _ui.CloseUserUis<ProgramUiKey>((ent.Owner, ent.Comp));
@@ -1793,7 +1821,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
             {
                 stats.HasHardDrive = true;
                 stats.PrimaryDriveUid ??= part;
-                stats.StorageBytes += fs.MaxStorageBytes;
+                var effectiveMax = Math.Min(fs.MaxStorageBytes, SharedFileSystemSystem.MaxComputerTotalDataBytes);
+                stats.StorageBytes = Math.Min(SharedFileSystemSystem.MaxComputerTotalDataBytes, stats.StorageBytes + effectiveMax);
                 stats.UsedStorageBytes += fs.UsedStorageBytes;
             }
 
@@ -2075,6 +2104,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             if (!Exists(progUid))
                 continue;
 
+            _remoteScreen.RevokeClosedProgramForRemoteViewers(progUid);
             _ui.CloseUis(progUid);
             var termEv = new ProgramTerminatedEvent(compUid, progUid);
             RaiseLocalEvent(progUid, ref termEv);
@@ -2144,7 +2174,10 @@ public sealed partial class OxydComputerSystem : EntitySystem
     private void TrimExcessProgramsToHardware(EntityUid compUid, OxydComputerComponent comp, ComputerStatsComponent stats)
     {
         var nonBoot = comp.RunningPrograms.Where(p => p != comp.BootProgram).ToList();
-        while (nonBoot.Count > 0 && (stats.UsedCpuUnits > stats.CpuCapacity || stats.UsedRamMb > stats.RamMb))
+        while (nonBoot.Count > 0 &&
+               (stats.UsedCpuUnits > stats.CpuCapacity ||
+                stats.UsedRamMb > stats.RamMb ||
+                (stats.MaxConcurrentPrograms > 0 && nonBoot.Count > stats.MaxConcurrentPrograms)))
         {
             var victim = nonBoot[^1];
             nonBoot.RemoveAt(nonBoot.Count - 1);
@@ -2226,6 +2259,13 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         RecalculateHardwareStats(compUid, comp);
         var stats = Comp<ComputerStatsComponent>(compUid);
+
+        var nonBootCount = comp.RunningPrograms.Count(p => p != comp.BootProgram);
+        if (stats.MaxConcurrentPrograms > 0 && nonBootCount >= stats.MaxConcurrentPrograms)
+        {
+            error = $"Maximum concurrent programs reached ({stats.MaxConcurrentPrograms}). Close another app first.";
+            return false;
+        }
 
         if (stats.UsedCpuUnits + cpuUnitsNeeded > stats.CpuCapacity)
         {
@@ -2319,6 +2359,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         if (Exists(targetProgUid))
         {
+            _remoteScreen.RevokeClosedProgramForRemoteViewers(targetProgUid);
             _ui.CloseUis(targetProgUid);
             var termEv = new ProgramTerminatedEvent(compUid, targetProgUid);
             RaiseLocalEvent(targetProgUid, ref termEv);
@@ -2458,16 +2499,22 @@ public sealed partial class OxydComputerSystem : EntitySystem
         if (!_computerQuery.TryComp(compUid, out var comp))
             return;
 
+        _remoteScreen.AuthorizeNewProgramForRemoteViewers(compUid, progUid);
+
         var viewers = GetAllComputerViewers(compUid, comp);
-        if (extraActor is { } extra && !viewers.Contains(extra))
+        var primaryKey = GetPrimaryUiKey(compUid, comp);
+        if (extraActor is { } extra &&
+            !viewers.Contains(extra) &&
+            (_ui.IsUiOpen(compUid, primaryKey, extra) || _remoteScreen.IsRemoteScreenAuthorized(extra, compUid)))
+        {
             viewers.Add(extra);
+        }
 
         foreach (var viewer in viewers)
         {
             if (TryComp<ActorComponent>(viewer, out var actorComp))
-                _pvsOverride.AddSessionOverride(progUid, actorComp.PlayerSession);
+                TrackAndGrantPvsOverride(compUid, progUid, actorComp.PlayerSession);
 
-            _remoteScreen.AuthorizeNewProgramForRemoteViewers(compUid, progUid);
             _ui.OpenUi(progUid, ProgramUiKey.Key, viewer);
         }
     }
@@ -2499,23 +2546,76 @@ public sealed partial class OxydComputerSystem : EntitySystem
         return result;
     }
 
+    private void TrackAndGrantPvsOverride(EntityUid compUid, EntityUid targetUid, ICommonSession session)
+    {
+        if (!Exists(targetUid))
+            return;
+
+        var tracking = EnsureComp<ComputerViewerPvsTrackingComponent>(compUid);
+        if (!tracking.TrackedOverrides.TryGetValue(session, out var set))
+        {
+            set = new HashSet<EntityUid>();
+            tracking.TrackedOverrides[session] = set;
+        }
+
+        if (set.Add(targetUid))
+            _pvsOverride.AddSessionOverride(targetUid, session);
+    }
+
+    private void RevokeAllTrackedPvsForComputer(EntityUid compUid)
+    {
+        if (!TryComp<ComputerViewerPvsTrackingComponent>(compUid, out var tracking))
+            return;
+
+        foreach (var (session, set) in tracking.TrackedOverrides)
+        {
+            foreach (var target in set)
+            {
+                if (Exists(target))
+                    _pvsOverride.RemoveSessionOverride(target, session);
+            }
+        }
+
+        tracking.TrackedOverrides.Clear();
+        RemCompDeferred<ComputerViewerPvsTrackingComponent>(compUid);
+    }
+
+    private void RevokeAllTrackedPvsForSession(ICommonSession session)
+    {
+        var query = EntityQueryEnumerator<ComputerViewerPvsTrackingComponent>();
+        while (query.MoveNext(out var compUid, out var tracking))
+        {
+            if (!tracking.TrackedOverrides.Remove(session, out var set))
+                continue;
+
+            foreach (var target in set)
+            {
+                if (Exists(target))
+                    _pvsOverride.RemoveSessionOverride(target, session);
+            }
+
+            if (tracking.TrackedOverrides.Count == 0)
+                RemCompDeferred<ComputerViewerPvsTrackingComponent>(compUid);
+        }
+    }
+
     public void GrantViewerPvsOverrides(EntityUid compUid, EntityUid actor, OxydComputerComponent? comp = null, ComputerStatsComponent? stats = null)
     {
         if (!TryComp<ActorComponent>(actor, out var actorComp))
             return;
 
         var session = actorComp.PlayerSession;
-        _pvsOverride.AddSessionOverride(compUid, session);
+        TrackAndGrantPvsOverride(compUid, compUid, session);
 
         if (stats?.PrimaryDriveUid is { } driveUid && Exists(driveUid))
-            _pvsOverride.AddSessionOverride(driveUid, session);
+            TrackAndGrantPvsOverride(compUid, driveUid, session);
 
         if (_computerQuery.Resolve(compUid, ref comp, false))
         {
             foreach (var progUid in comp.RunningPrograms)
             {
                 if (Exists(progUid))
-                    _pvsOverride.AddSessionOverride(progUid, session);
+                    TrackAndGrantPvsOverride(compUid, progUid, session);
             }
         }
     }
@@ -2526,6 +2626,19 @@ public sealed partial class OxydComputerSystem : EntitySystem
             return;
 
         var session = actorComp.PlayerSession;
+        if (TryComp<ComputerViewerPvsTrackingComponent>(compUid, out var tracking) &&
+            tracking.TrackedOverrides.Remove(session, out var trackedSet))
+        {
+            foreach (var target in trackedSet)
+            {
+                if (Exists(target))
+                    _pvsOverride.RemoveSessionOverride(target, session);
+            }
+
+            if (tracking.TrackedOverrides.Count == 0)
+                RemCompDeferred<ComputerViewerPvsTrackingComponent>(compUid);
+        }
+
         _pvsOverride.RemoveSessionOverride(compUid, session);
 
         if (_statsQuery.TryComp(compUid, out var stats) && stats.PrimaryDriveUid is { } driveUid && Exists(driveUid))
@@ -3285,22 +3398,25 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 if (k.StartsWith("__", StringComparison.Ordinal) || k.Equals("tampered", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                var strVal = v?.ToString() ?? string.Empty;
+                var strVal = ComputerRateLimitSystem.Clamp(v?.ToString() ?? string.Empty, 256);
                 if (string.IsNullOrEmpty(strVal))
                     continue;
 
-                parameters[k] = strVal;
-                editableEntries[k] = strVal;
+                var safeKey = ComputerRateLimitSystem.Clamp(k, 64);
+                parameters[safeKey] = strVal;
+                editableEntries[safeKey] = strVal;
 
                 var clipped = strVal.Length > 72 ? $"{strVal[..69]}..." : strVal;
-                argDisplayParts.Add($"{k}={clipped}");
+                argDisplayParts.Add($"{safeKey}={clipped}");
             }
         }
         else if (payload != null && !string.IsNullOrWhiteSpace(payload.Argument))
         {
-            parameters["Argument"] = payload.Argument;
-            editableEntries["Argument"] = payload.Argument;
-            argDisplayParts.Add($"Argument={payload.Argument}");
+            var safeArg = ComputerRateLimitSystem.Clamp(payload.Argument, 256);
+            parameters["Argument"] = safeArg;
+            editableEntries["Argument"] = safeArg;
+            var clippedArg = safeArg.Length > 72 ? $"{safeArg[..69]}..." : safeArg;
+            argDisplayParts.Add($"Argument={clippedArg}");
         }
 
         var isStatusPolling =
@@ -3312,9 +3428,11 @@ public sealed partial class OxydComputerSystem : EntitySystem
             editableEntries["Command"] = effectiveCmd;
 
         var argsText = argDisplayParts.Count > 0 ? $" [{string.Join(", ", argDisplayParts)}]" : string.Empty;
-        var summary = isOutgoing
-            ? $"Sends '{effectiveCmd}' -> {portId}{argsText}"
-            : $"Packet received on {portId} ({effectiveCmd}){argsText}";
+        var summary = ComputerRateLimitSystem.Clamp(
+            isOutgoing
+                ? $"Sends '{effectiveCmd}' -> {portId}{argsText}"
+                : $"Packet received on {portId} ({effectiveCmd}){argsText}",
+            512);
 
         // Persist packet traffic in the computer's /sys/system.log so players can inspect device packet flow.
         if (_fileSystem.TryFindFileSystem(sourceCompUid, out var driveUid, out var fs) && driveUid != null)

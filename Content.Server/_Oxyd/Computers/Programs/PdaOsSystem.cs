@@ -19,6 +19,7 @@ public sealed partial class PdaOsSystem : EntitySystem
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private OsProgramSystem _osPrograms = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -105,6 +106,9 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     private void OnPdaOsSetView(Entity<PdaOsProgramComponent> ent, ref PdaOsSetViewMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
@@ -137,13 +141,17 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     private void OnPdaOsLaunchProgram(Entity<PdaOsProgramComponent> ent, ref PdaOsLaunchProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out var launchErr, args.Actor))
+        var execPath = ComputerRateLimitSystem.Clamp(args.ExecutablePath, 192);
+        if (_computer.TryLaunchExecutable(compUid, execPath, out _, out var launchErr, args.Actor))
         {
             ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
@@ -158,6 +166,9 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     private void OnPdaOsSwitchProgram(Entity<PdaOsProgramComponent> ent, ref PdaOsSwitchProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -176,6 +187,9 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     private void OnPdaOsCloseProgram(Entity<PdaOsProgramComponent> ent, ref PdaOsCloseProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -198,6 +212,9 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     private void OnPdaOsHardwareAction(Entity<PdaOsProgramComponent> ent, ref PdaOsHardwareActionMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 

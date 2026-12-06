@@ -151,7 +151,7 @@ public sealed partial class IdModifierSystem : EntitySystem
                 break;
 
             case IdModifierAction.SelectAccFile:
-                var trimmed = args.Argument.Trim();
+                var trimmed = ComputerRateLimitSystem.Clamp((args.Argument ?? string.Empty).Trim(), 192);
                 if (args.SecondaryArgument == "toggle" &&
                     string.Equals(ent.Comp.SelectedAccFilePath, trimmed, StringComparison.OrdinalIgnoreCase))
                 {

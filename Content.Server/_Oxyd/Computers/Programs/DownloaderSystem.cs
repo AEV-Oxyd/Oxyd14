@@ -28,6 +28,7 @@ public sealed partial class DownloaderSystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<DataServerComponent> _dataServerQuery = default!;
@@ -103,6 +104,12 @@ public sealed partial class DownloaderSystem : EntitySystem
 
     private void OnUiAction(Entity<DownloaderProgramComponent> ent, ref DownloaderActionMessage args)
     {
+        var dlRateKey = args.Action is DownloaderAction.DownloadItem or DownloaderAction.UploadFile
+            ? ComputerRateLimitSystem.KeyNetworkTransfer
+            : ComputerRateLimitSystem.KeyGeneral;
+        if (!_rateLimit.TryConsume(args.Actor, dlRateKey))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -124,7 +131,9 @@ public sealed partial class DownloaderSystem : EntitySystem
                 break;
 
             case DownloaderAction.SelectCategory:
-                ent.Comp.CurrentCategory = string.IsNullOrWhiteSpace(args.Parameter) ? "All" : args.Parameter;
+                ent.Comp.CurrentCategory = string.IsNullOrWhiteSpace(args.Parameter)
+                    ? "All"
+                    : ComputerRateLimitSystem.Clamp(args.Parameter.Trim(), 48);
                 sendToast = false;
                 break;
 

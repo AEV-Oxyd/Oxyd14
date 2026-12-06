@@ -23,8 +23,17 @@ public partial class SharedFileSystemSystem : EntitySystem
     public const string AppExtension = "nte";
     public const string OsExtension = "ntos";
     public const string BootConfigPath = "/sys/boot.cfg";
+    public const int MaxFileCount = 256;
+    public const int MaxFileNameLength = 64;
+    public const int MaxExtensionLength = 16;
+    public const int MaxDirectoryLength = 128;
+    public const int MaxDirectoryDepth = 8;
+    public const int MaxTextFileLength = 2024;
+    public const int MaxComputerTotalDataBytes = 2 * 1024 * 1024; // 2 MB overall computer data ceiling
     private const string DefaultLogHeader = "=== NTOS 1.4™ SYSTEM AUDIT LOG ===\n----------------------------------------";
     private const int MaxLogEntries = 148;
+    private const int MaxLogEntryLength = 256;
+    private const int MaxLogHeaderLength = 256;
     private const int MaxChangePropagationHops = 8;
 
     public static bool IsAppExecutable(VirtualFile file)
@@ -51,7 +60,10 @@ public partial class SharedFileSystemSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnAfterState(Entity<FileSystemComponent> ent, ref AfterAutoHandleStateEvent args)
     {
-        ent.Comp.UsedStorageBytes = ent.Comp.NetworkedHeaders.Sum(h => h.Size);
+        long total = 0;
+        foreach (var h in ent.Comp.NetworkedHeaders)
+            total += Math.Max(0, h.Size);
+        ent.Comp.UsedStorageBytes = total >= int.MaxValue ? int.MaxValue : (int) total;
     }
 
     public static string NormalizePath(string rawPath)
@@ -86,7 +98,7 @@ public partial class SharedFileSystemSystem : EntitySystem
         return norm.EndsWith('/') ? norm : norm + "/";
     }
 
-    private void SyncProgramFileMetadata(VirtualFile file)
+    private void SyncProgramFileMetadata(VirtualFile file, bool updateSize = true)
     {
         if (file is ProgramVirtualFile pvf &&
             !string.IsNullOrWhiteSpace(pvf.ProgramId) &&
@@ -98,7 +110,8 @@ public partial class SharedFileSystemSystem : EntitySystem
             pvf.Extension = progComp.IsOperatingSystem ? OsExtension : AppExtension;
         }
 
-        file.Size = file.CalculateRealSize(_proto, _compFactory);
+        if (updateSize)
+            file.Size = file.CalculateRealSize(_proto, _compFactory);
     }
 
     private void InitializeFileTimestamps(EntityUid uid, FileSystemComponent comp)
@@ -159,10 +172,19 @@ public partial class SharedFileSystemSystem : EntitySystem
 
     public void RecalculateStorageUsage(FileSystemComponent comp)
     {
+        long total = 0;
         if (comp.Files.Count > 0)
-            comp.UsedStorageBytes = comp.Files.Values.Sum(f => f.Size);
+        {
+            foreach (var f in comp.Files.Values)
+                total += Math.Max(0, f.Size);
+        }
         else
-            comp.UsedStorageBytes = comp.NetworkedHeaders.Sum(h => h.Size);
+        {
+            foreach (var h in comp.NetworkedHeaders)
+                total += Math.Max(0, h.Size);
+        }
+
+        comp.UsedStorageBytes = total >= int.MaxValue ? int.MaxValue : (int) total;
     }
 
     public bool TryFindFileSystem(EntityUid entity, [NotNullWhen(true)] out EntityUid? driveUid, [NotNullWhen(true)] out FileSystemComponent? fsComp)
@@ -335,15 +357,20 @@ public partial class SharedFileSystemSystem : EntitySystem
     public List<string> GetDirectories(FileSystemComponent comp)
     {
         var dirs = new HashSet<string> { "/" };
+        var sb = new StringBuilder();
         foreach (var file in comp.Files.Values)
         {
             var dir = NormalizeDirectory(file.Directory);
+            if (dir.Length > MaxDirectoryLength)
+                dir = dir[..MaxDirectoryLength];
             var parts = dir.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            var accum = "/";
-            foreach (var p in parts)
+            sb.Clear();
+            sb.Append('/');
+            var depth = Math.Min(parts.Length, MaxDirectoryDepth);
+            for (var i = 0; i < depth; i++)
             {
-                accum += p + "/";
-                dirs.Add(accum);
+                sb.Append(parts[i]).Append('/');
+                dirs.Add(sb.ToString());
             }
         }
         return dirs.OrderBy(d => d).ToList();
@@ -384,13 +411,33 @@ public partial class SharedFileSystemSystem : EntitySystem
         if (string.IsNullOrWhiteSpace(file.Name) || string.IsNullOrWhiteSpace(file.Extension))
             return false;
 
+        if (file.Directory.Length > MaxDirectoryLength ||
+            file.Name.Length > MaxFileNameLength ||
+            file.Extension.Length > MaxExtensionLength)
+        {
+            return false;
+        }
+
+        if (file.Directory.Split('/', StringSplitOptions.RemoveEmptyEntries).Length > MaxDirectoryDepth)
+            return false;
+
         if (IsCopyProtected(file) && HasComp<ComputerHardDriveComponent>(uid))
         {
             if (file is RecipeBlueprintFile bp && (bp.IsEncrypted || !string.IsNullOrWhiteSpace(bp.EncryptionKeyHash)))
                 return false;
         }
 
-        SyncProgramFileMetadata(file);
+        // Clamp .txt files to MaxTextFileLength so oversized text files cannot stall non-recycling UI editors.
+        if (file is TextVirtualFile textFile &&
+            textFile.Extension.Equals("txt", StringComparison.OrdinalIgnoreCase) &&
+            textFile.TextContent.Length > MaxTextFileLength)
+        {
+            textFile.TextContent = textFile.TextContent[..MaxTextFileLength];
+        }
+
+        // Sync executable metadata (e.g. .ntos vs .nte extension) before computing FullPath,
+        // without updating file.Size yet so existing.Size remains intact for in-place mutations.
+        SyncProgramFileMetadata(file, updateSize: false);
 
         var fullPath = NormalizePath(file.FullPath);
         if (comp.Files.TryGetValue(fullPath, out var existing))
@@ -402,6 +449,12 @@ public partial class SharedFileSystemSystem : EntitySystem
             if (existing is ProgramVirtualFile && file is not ProgramVirtualFile)
                 return false;
         }
+        else if (comp.Files.Count >= MaxFileCount)
+        {
+            return false;
+        }
+
+        var oldSize = existing?.Size ?? 0;
 
         // Prevent non-program writes into .nte or .ntos executables.
         if (file is not ProgramVirtualFile &&
@@ -411,9 +464,18 @@ public partial class SharedFileSystemSystem : EntitySystem
             return false;
         }
 
-        var sizeDelta = file.Size - (existing?.Size ?? 0);
-        if (comp.UsedStorageBytes + sizeDelta > comp.MaxStorageBytes)
+        var newSize = file.CalculateRealSize(_proto, _compFactory);
+        long projectedUsed = (long) comp.UsedStorageBytes - oldSize + newSize;
+        var effectiveDriveLimit = Math.Min(comp.MaxStorageBytes, MaxComputerTotalDataBytes);
+        if (projectedUsed > effectiveDriveLimit)
             return false;
+
+        // Ensure overall data across all drives on the owning computer never exceeds MaxComputerTotalDataBytes (2 MB).
+        var otherComputerDrivesBytes = GetOtherComputerDrivesUsedBytes(uid);
+        if (otherComputerDrivesBytes + projectedUsed > MaxComputerTotalDataBytes)
+            return false;
+
+        file.Size = newSize;
 
         file.LastModified = _timing.CurTime;
         comp.Files[fullPath] = file;
@@ -541,6 +603,56 @@ public partial class SharedFileSystemSystem : EntitySystem
         return TrySetFilePosition(uid, normSrc, newIndex, comp);
     }
 
+    private long GetOtherComputerDrivesUsedBytes(EntityUid driveUid)
+    {
+        var cur = driveUid;
+        EntityUid? owningComp = null;
+
+        for (var i = 0; i < MaxChangePropagationHops; i++)
+        {
+            if (!Exists(cur) || !_xformQuery.TryComp(cur, out var xform))
+                break;
+
+            var parent = xform.ParentUid;
+            if (!parent.IsValid() || !Exists(parent) || _gridQuery.HasComp(parent) || _mapQuery.HasComp(parent))
+                break;
+
+            if (HasComp<OxydComputerComponent>(parent))
+            {
+                owningComp = parent;
+                break;
+            }
+
+            cur = parent;
+        }
+
+        if (owningComp is not { Valid: true } compUid)
+            return 0;
+
+        long totalOther = 0;
+        var counted = new HashSet<EntityUid> { driveUid };
+
+        if (TryComp<ModularComputerComponent>(compUid, out var mod))
+        {
+            foreach (var part in mod.InstalledParts)
+            {
+                if (counted.Add(part) && TryComp<FileSystemComponent>(part, out var partFs))
+                    totalOther += Math.Max(0, partFs.UsedStorageBytes);
+            }
+        }
+
+        if (_container.TryGetContainer(compUid, ModularComputerComponent.ContainerHardware, out var hwContainer))
+        {
+            foreach (var part in hwContainer.ContainedEntities)
+            {
+                if (counted.Add(part) && TryComp<FileSystemComponent>(part, out var partFs))
+                    totalOther += Math.Max(0, partFs.UsedStorageBytes);
+            }
+        }
+
+        return totalOther;
+    }
+
     private void RaiseFileSystemChanged(EntityUid driveUid, string normPath)
     {
         var ev = new FileSystemChangedEvent(normPath, driveUid);
@@ -600,6 +712,8 @@ public partial class SharedFileSystemSystem : EntitySystem
         var extraStr = !string.IsNullOrEmpty(extra) ? $" -> {extra}" : "";
 
         var logEntry = $"[{timeStr}] [{sessionType}]{metaStr} {command}{extraStr}";
+        if (logEntry.Length > MaxLogEntryLength)
+            logEntry = logEntry[..MaxLogEntryLength];
 
         if (!TryGetFile<TextVirtualFile>(uid, "/sys/system.log", out var logFile, comp))
         {
@@ -633,7 +747,7 @@ public partial class SharedFileSystemSystem : EntitySystem
                 var secondNl = firstNl >= 0 ? text.IndexOf('\n', firstNl + 1) : -1;
                 if (secondNl >= 0)
                 {
-                    comp.LogHeader = text.Substring(0, secondNl);
+                    comp.LogHeader = text.Substring(0, Math.Min(secondNl, MaxLogHeaderLength));
                     body = text.Substring(secondNl + 1);
                 }
                 else
@@ -650,12 +764,15 @@ public partial class SharedFileSystemSystem : EntitySystem
                 {
                     if (queue.Count >= MaxLogEntries)
                         queue.Dequeue();
-                    queue.Enqueue(line);
+                    queue.Enqueue(line.Length > MaxLogEntryLength ? line[..MaxLogEntryLength] : line);
                 }
             }
 
             comp.LogEntries = queue;
         }
+
+        if (comp.LogHeader.Length > MaxLogHeaderLength)
+            comp.LogHeader = comp.LogHeader[..MaxLogHeaderLength];
 
         while (comp.LogEntries.Count >= MaxLogEntries)
             comp.LogEntries.Dequeue();
@@ -670,8 +787,15 @@ public partial class SharedFileSystemSystem : EntitySystem
             sb.Append(entry);
         }
 
-        logFile.TextContent = sb.ToString();
-        TryWriteFile(uid, logFile, comp);
+        var updatedLog = new TextVirtualFile
+        {
+            Name = "system",
+            Extension = "log",
+            Directory = "/sys/",
+            TextContent = sb.ToString(),
+            IsReadOnly = false
+        };
+        TryWriteFile(uid, updatedLog, comp);
     }
 }
 

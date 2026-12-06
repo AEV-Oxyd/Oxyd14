@@ -21,6 +21,7 @@ public sealed partial class PhysicalDebugControllerSystem : EntitySystem
     [Dependency] private TerminalSystem _terminal = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -35,6 +36,9 @@ public sealed partial class PhysicalDebugControllerSystem : EntitySystem
             return;
 
         if (target == ent.Owner)
+            return;
+
+        if (!_rateLimit.TryConsume(args.User, ComputerRateLimitSystem.KeyGeneral))
             return;
 
         EntityUid targetCompUid;

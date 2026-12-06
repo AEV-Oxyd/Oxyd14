@@ -20,6 +20,7 @@ public sealed partial class FileBrowserSystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
 
@@ -63,6 +64,12 @@ public sealed partial class FileBrowserSystem : EntitySystem
 
     private void OnUiAction(Entity<FileBrowserProgramComponent> ent, ref FileBrowserActionMessage args)
     {
+        var fbRateKey = args.Action is FileBrowserAction.CreateFile or FileBrowserAction.DeleteFile or FileBrowserAction.CopyToDisk
+            ? ComputerRateLimitSystem.KeyEntityAction
+            : ComputerRateLimitSystem.KeyGeneral;
+        if (!_rateLimit.TryConsume(args.Actor, fbRateKey))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -74,12 +81,15 @@ public sealed partial class FileBrowserSystem : EntitySystem
         }
 
         _fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fsComp);
-        var cleanPath = SharedFileSystemSystem.NormalizePath(args.Path ?? string.Empty);
+        var cleanPath = SharedFileSystemSystem.NormalizePath(ComputerRateLimitSystem.Clamp(args.Path, 192));
 
         switch (args.Action)
         {
             case FileBrowserAction.ChangeDirectory:
-                ent.Comp.CurrentDirectory = string.IsNullOrWhiteSpace(args.Path) ? "/" : SharedFileSystemSystem.NormalizeDirectory(args.Path);
+                var dir = string.IsNullOrWhiteSpace(args.Path)
+                    ? "/"
+                    : SharedFileSystemSystem.NormalizeDirectory(ComputerRateLimitSystem.Clamp(args.Path, SharedFileSystemSystem.MaxDirectoryLength));
+                ent.Comp.CurrentDirectory = dir.Length <= SharedFileSystemSystem.MaxDirectoryLength ? dir : "/";
                 ent.Comp.ViewedFilePath = null;
                 break;
 

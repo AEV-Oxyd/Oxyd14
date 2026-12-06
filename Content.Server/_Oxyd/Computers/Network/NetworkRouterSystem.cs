@@ -68,6 +68,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 #if DEBUG
     [Dependency] private PowerReceiverSystem _power = default!;
     [Dependency] private MetaDataSystem _meta = default!;
@@ -739,6 +740,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     private void OnNetNavigatorUiMessage(Entity<NetNavigatorProgramComponent> ent, ref NetNavigatorActionMessage msg)
     {
+        if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyScan))
+            return;
+
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
@@ -1123,6 +1127,12 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return;
         }
 
+        var rateKey = msg.Action == RouterUiAction.Refresh
+            ? ComputerRateLimitSystem.KeyScan
+            : ComputerRateLimitSystem.KeyGeneral;
+        if (!_rateLimit.TryConsume(msg.Actor, rateKey))
+            return;
+
         var isRouterHost = _computerQuery.TryComp(compUid, out var comp) && comp.HostMachine == router.Value.Owner;
         if (msg.Action != RouterUiAction.Refresh && !isRouterHost)
         {
@@ -1136,13 +1146,13 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             case RouterUiAction.Refresh:
                 RefreshDnsDirectory(router.Value);
-                RefreshRouterDevices(router.Value);
                 ent.Comp.StatusMessage = "Router state synchronized.";
                 break;
 
             case RouterUiAction.KillConnection:
-                CloseConnectionById(router.Value, msg.TargetId);
-                ent.Comp.StatusMessage = $"Closed connection {msg.TargetId}.";
+                var killId = ComputerRateLimitSystem.Clamp((msg.TargetId ?? string.Empty).Trim(), 64);
+                CloseConnectionById(router.Value, killId);
+                ent.Comp.StatusMessage = $"Closed connection {killId}.";
                 break;
 
             case RouterUiAction.BlacklistGuid:
@@ -1160,8 +1170,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 break;
 
             case RouterUiAction.UnblacklistGuid:
-                UnblacklistGuid(router.Value, msg.TargetId);
-                ent.Comp.StatusMessage = $"Removed GUID {msg.TargetId} from blacklist.";
+                var unblTarget = ComputerRateLimitSystem.Clamp((msg.TargetId ?? string.Empty).Trim(), 48);
+                UnblacklistGuid(router.Value, unblTarget);
+                ent.Comp.StatusMessage = $"Removed GUID {unblTarget} from blacklist.";
                 break;
 
             case RouterUiAction.SetDns:
@@ -1182,10 +1193,11 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 break;
 
             case RouterUiAction.RemoveDns:
-                if (router.Value.Comp.DnsRecords.Remove((msg.TargetId ?? string.Empty).Trim()))
+                var rmDnsKey = ComputerRateLimitSystem.Clamp((msg.TargetId ?? string.Empty).Trim(), 48);
+                if (router.Value.Comp.DnsRecords.Remove(rmDnsKey))
                 {
                     Dirty(router.Value);
-                    ent.Comp.StatusMessage = $"DNS entry '{msg.TargetId}' removed.";
+                    ent.Comp.StatusMessage = $"DNS entry '{rmDnsKey}' removed.";
                 }
                 break;
 
@@ -1204,6 +1216,15 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     private void OnSnifferUiMessage(Entity<PacketSnifferProgramComponent> ent, ref PacketSnifferActionMessage msg)
     {
+        var snifferRateKey = msg.Action switch
+        {
+            PacketSnifferAction.EmitPacket or PacketSnifferAction.ModifyAndTransmitPacket => ComputerRateLimitSystem.KeyNetworkTransfer,
+            PacketSnifferAction.SaveLogsToFile => ComputerRateLimitSystem.KeyEntityAction,
+            _ => ComputerRateLimitSystem.KeyGeneral
+        };
+        if (!_rateLimit.TryConsume(msg.Actor, snifferRateKey))
+            return;
+
         if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
@@ -1277,7 +1298,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     private void HandleSnifferSelectTarget(EntityUid compUid, PacketSnifferProgramComponent snifferComp, string rawTarget)
     {
-        var trimmed = (rawTarget ?? string.Empty).Trim();
+        var trimmed = ComputerRateLimitSystem.Clamp((rawTarget ?? string.Empty).Trim(), 64);
         var localGuid = EnsureDeviceGuid(compUid);
 
         if (string.IsNullOrEmpty(trimmed))
@@ -1522,7 +1543,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
         if (captured == null)
         {
-            snifferComp.StatusMessage = $"Packet '{msg.PacketId}' no longer in capture buffer.";
+            var safePacketId = ComputerRateLimitSystem.Clamp(msg.PacketId, 32);
+            snifferComp.StatusMessage = $"Packet '{safePacketId}' no longer in capture buffer.";
             return;
         }
 
@@ -1549,9 +1571,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return;
         }
 
-        var rawModified = msg.ModifiedEntries != null
-            ? new Dictionary<string, string>(msg.ModifiedEntries)
-            : new Dictionary<string, string>(captured.EditableEntries);
+        IEnumerable<KeyValuePair<string, string>> rawModified = msg.ModifiedEntries ?? captured.EditableEntries;
 
         var modifiedEntries = new Dictionary<string, string>();
         foreach (var (k, v) in rawModified.Take(MaxSnifferEntryCount))
@@ -1746,7 +1766,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         error = string.Empty;
 
         var originGuid = EnsureDeviceGuid(originCompUid);
-        var cleanGuid = requestedGuid.Trim().ToUpperInvariant();
+        var cleanGuid = ComputerRateLimitSystem.Clamp((requestedGuid ?? string.Empty).Trim(), 64).ToUpperInvariant();
         var colonIdx = cleanGuid.IndexOf(':');
         if (colonIdx > 0)
             cleanGuid = cleanGuid[..colonIdx].Trim();
@@ -1784,7 +1804,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         MirroredDevicePortInfo? chosen = null;
         if (!string.IsNullOrWhiteSpace(requestedSinkPortId))
         {
-            var cleanPort = requestedSinkPortId.Trim();
+            var cleanPort = ComputerRateLimitSystem.Clamp(requestedSinkPortId.Trim(), 64);
             chosen = ports.FirstOrDefault(p =>
                          p.PortId.Equals(cleanPort, StringComparison.OrdinalIgnoreCase) && p.IsHostPort == preferHostPort)
                      ?? ports.FirstOrDefault(p => p.PortId.Equals(cleanPort, StringComparison.OrdinalIgnoreCase));
@@ -2113,16 +2133,6 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             foundUid = UnwrapComputerEntity(res.Value);
             return true;
-        }
-
-        var compQuery = EntityQueryEnumerator<OxydComputerComponent, DeviceGuidComponent>();
-        while (compQuery.MoveNext(out var uid, out _, out var gComp))
-        {
-            if (gComp.Guid.Equals(clean, StringComparison.OrdinalIgnoreCase))
-            {
-                foundUid = uid;
-                return true;
-            }
         }
 
         return false;
@@ -4028,14 +4038,20 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     {
         var q = EntityQueryEnumerator<RouterProgramComponent>();
         while (q.MoveNext(out var uid, out _))
-            UpdateRouterProgramUi(uid);
+        {
+            if (_ui.IsUiOpen(uid, ProgramUiKey.Key))
+                UpdateRouterProgramUi(uid);
+        }
     }
 
     public void RefreshAllPacketSniffers()
     {
         var q = EntityQueryEnumerator<PacketSnifferProgramComponent>();
         while (q.MoveNext(out var uid, out _))
-            UpdatePacketSnifferUi(uid);
+        {
+            if (_ui.IsUiOpen(uid, ProgramUiKey.Key))
+                UpdatePacketSnifferUi(uid);
+        }
     }
 
     public void UpdateRouterProgramUi(EntityUid progUid)

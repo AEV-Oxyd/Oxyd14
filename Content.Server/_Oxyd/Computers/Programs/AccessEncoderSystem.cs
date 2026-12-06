@@ -197,7 +197,7 @@ public sealed partial class AccessEncoderSystem : EntitySystem
                 break;
 
             case AccessEncoderAction.SelectFile:
-                ent.Comp.SelectedFilePath = args.Argument.Trim();
+                ent.Comp.SelectedFilePath = ComputerRateLimitSystem.Clamp((args.Argument ?? string.Empty).Trim(), 192);
                 ent.Comp.StatusMessage = $"Selected {ent.Comp.SelectedFilePath}";
                 break;
 
@@ -558,6 +558,8 @@ internal static class IdCardProgramHelpers
             clean = clean[..^4];
         if (clean.EndsWith(".acc", StringComparison.OrdinalIgnoreCase))
             clean = clean[..^4];
+        if (clean.Length > 48)
+            clean = clean[..48];
 
         return string.IsNullOrWhiteSpace(clean) ? "id_key" : clean;
     }

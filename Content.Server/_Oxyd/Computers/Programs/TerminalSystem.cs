@@ -44,12 +44,19 @@ public sealed partial class TerminalSystem : EntitySystem
     [Dependency] private AccessReaderSystem _access = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<PhysicalDebugControllerComponent> _debugControllerQuery = default!;
 
     private const int MaxPasswordLength = 64;
+    private const int MaxCommandLength = 512;
+    private const int MaxHistoryLineLength = 512;
+    private const int MaxHistoryTotalChars = 16384;
+    private const int MaxKeyLabelLength = 64;
+    private const int MaxRemoteUserLength = 32;
+    private const int MaxDirectoryLength = 128;
 
     private readonly HashSet<EntityUid> _updating = new();
 
@@ -388,8 +395,19 @@ public sealed partial class TerminalSystem : EntitySystem
             return;
         }
 
-        var input = args.CommandText.Trim();
+        var input = ComputerRateLimitSystem.Clamp((args.CommandText ?? string.Empty).Trim(), MaxCommandLength);
         if (string.IsNullOrEmpty(input))
+            return;
+
+        var firstToken = input.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries)[0].ToLowerInvariant();
+        var termRateKey = firstToken switch
+        {
+            "reboot" or "run" or "kill" or "boot" or "write" or "rm" or "keygen" => ComputerRateLimitSystem.KeyEntityAction,
+            "scan" or "arp" or "netprobe" or "netquery" => ComputerRateLimitSystem.KeyScan,
+            "scp" or "fetch" or "upload" or "put" => ComputerRateLimitSystem.KeyNetworkTransfer,
+            _ => ComputerRateLimitSystem.KeyGeneral
+        };
+        if (!_rateLimit.TryConsume(args.Actor, termRateKey))
             return;
 
         if (Exists(args.Actor))
@@ -788,7 +806,9 @@ public sealed partial class TerminalSystem : EntitySystem
                         break;
                     }
 
-                    var keyLabel = parts.Length > 1 ? string.Join(" ", parts.Skip(1)).Trim() : $"{MetaData(compUid).EntityName} Key";
+                    var keyLabel = ComputerRateLimitSystem.Clamp(
+                        parts.Length > 1 ? string.Join(" ", parts.Skip(1)).Trim() : $"{MetaData(compUid).EntityName} Key",
+                        MaxKeyLabelLength);
                     var slug = SecurityLockSystem.SanitizeKeyFileName(keyLabel);
                     var keyId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
                     var keySecret = Guid.NewGuid().ToString("N")[..24].ToUpperInvariant();
@@ -1517,8 +1537,10 @@ public sealed partial class TerminalSystem : EntitySystem
 
     private void InitiateSsh(EntityUid progUid, EntityUid localCompUid, TerminalProgramComponent comp, string rawTarget, string localGuid, EntityUid actor)
     {
-        var targetQuery = rawTarget.Contains('@') ? rawTarget.Split('@', 2)[1] : rawTarget;
-        var targetUser = rawTarget.Contains('@') ? rawTarget.Split('@', 2)[0] : "admin";
+        var targetQuery = ComputerRateLimitSystem.Clamp(rawTarget.Contains('@') ? rawTarget.Split('@', 2)[1] : rawTarget, 64);
+        var targetUser = ComputerRateLimitSystem.Clamp(rawTarget.Contains('@') ? rawTarget.Split('@', 2)[0] : "admin", MaxRemoteUserLength);
+        if (string.IsNullOrWhiteSpace(targetUser))
+            targetUser = "admin";
 
         var resolvedGuid = _router.ResolveDns(localCompUid, targetQuery) ?? targetQuery.ToUpperInvariant();
         if (_router.IsGuidBlacklisted(localCompUid, localGuid) || _router.IsGuidBlacklisted(localCompUid, resolvedGuid))
@@ -2481,7 +2503,8 @@ public sealed partial class TerminalSystem : EntitySystem
             }
             stack.Add(seg);
         }
-        return stack.Count == 0 ? "/" : "/" + string.Join('/', stack) + "/";
+        var result = stack.Count == 0 ? "/" : "/" + string.Join('/', stack) + "/";
+        return result.Length > MaxDirectoryLength ? "/" : result;
     }
 
     private static string ResolvePath(string currentDir, string path)
@@ -2519,8 +2542,24 @@ public sealed partial class TerminalSystem : EntitySystem
                 return;
             }
 
+            for (var i = 0; i < comp.History.Count; i++)
+            {
+                if (comp.History[i].Length > MaxHistoryLineLength)
+                    comp.History[i] = comp.History[i][..MaxHistoryLineLength];
+            }
+
             while (comp.History.Count > 100)
                 comp.History.RemoveAt(0);
+
+            var totalChars = 0;
+            for (var i = 0; i < comp.History.Count; i++)
+                totalChars += comp.History[i].Length;
+
+            while (totalChars > MaxHistoryTotalChars && comp.History.Count > 1)
+            {
+                totalChars -= comp.History[0].Length;
+                comp.History.RemoveAt(0);
+            }
 
             var localGuid = _guid.GetGuid(compUid);
             RemoteScreenState? remoteScreen = null;

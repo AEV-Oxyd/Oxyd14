@@ -38,6 +38,15 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
     [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
 
     private const int DefaultRouterFallbackBps = 65536;
+    private const int MaxTransfersPerRouter = 32;
+    private const int MaxTransfersPerProgram = 4;
+    private const int MaxTransfersPerEndpoint = 8;
+    private const int MaxTransferDescriptionLength = 128;
+    private const int MaxPacketSummaryLength = 512;
+    private const int MaxPacketRawPayloadLength = 2048;
+    private const int MaxPacketEditableEntries = 32;
+    private const int MaxPacketEditableKeyLength = 64;
+    private const int MaxPacketEditableValueLength = 256;
     private static readonly TimeSpan ProgressNotifyInterval = TimeSpan.FromSeconds(0.15);
 
     private readonly Dictionary<EntityUid, int> _senderTransferCounts = new();
@@ -212,9 +221,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                         RecordDataTransmitted(routerCompUid, applied, isUpload: false);
                 }
 
-                var pct = xfer.TotalBytes > 0 ? Math.Clamp(xfer.TransferredBytes * 100 / xfer.TotalBytes, 0, 100) : 100;
-                UpdateRouterConnectionProgress(router, xfer, pct);
-
                 if (xfer.TransferredBytes >= xfer.TotalBytes)
                 {
                     queue.Transfers.RemoveAt(i);
@@ -228,6 +234,8 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 }
                 else if (curTime >= xfer.NextProgressUpdate)
                 {
+                    var pct = xfer.TotalBytes > 0 ? Math.Clamp(xfer.TransferredBytes * 100 / xfer.TotalBytes, 0, 100) : 100;
+                    UpdateRouterConnectionProgress(router, xfer, pct);
                     xfer.NextProgressUpdate = curTime + ProgressNotifyInterval;
                     routerDirty = true;
                     xfer.OnProgress?.Invoke(xfer);
@@ -263,7 +271,30 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         if (!ValidateTransferEndpoints(router.Owner, router.Comp, transfer, out _))
             return false;
 
+        transfer.Description = ComputerRateLimitSystem.Clamp(transfer.Description, MaxTransferDescriptionLength);
+
         var queue = EnsureComp<ActiveRouterTransferQueueComponent>(router.Owner);
+        if (queue.Transfers.Count >= MaxTransfersPerRouter)
+            return false;
+
+        var progCount = 0;
+        var srcCount = 0;
+        var dstCount = 0;
+        foreach (var existing in queue.Transfers)
+        {
+            if (transfer.InitiatorProgramUid is { Valid: true } initProg && existing.InitiatorProgramUid == initProg)
+            {
+                if (++progCount >= MaxTransfersPerProgram)
+                    return false;
+            }
+
+            if (existing.SourceCompUid == transfer.SourceCompUid && ++srcCount >= MaxTransfersPerEndpoint)
+                return false;
+
+            if (existing.TargetCompUid == transfer.TargetCompUid && ++dstCount >= MaxTransfersPerEndpoint)
+                return false;
+        }
+
         queue.Transfers.Add(transfer);
         RegisterTransferOnEndpoints(transfer);
 
@@ -502,7 +533,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         NetworkDataPacket packet,
         NetworkBandwidthComponent? comp = null)
     {
-        var clone = packet.Clone();
+        var clone = SanitizePacketForStorage(packet.Clone());
         if (string.IsNullOrEmpty(clone.PacketId))
             clone.PacketId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         if (clone.Timestamp == TimeSpan.Zero)
@@ -519,6 +550,29 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
         Dirty(uid, comp);
         return clone;
+    }
+
+    private static NetworkDataPacket SanitizePacketForStorage(NetworkDataPacket pkt)
+    {
+        pkt.PayloadSummary = ComputerRateLimitSystem.Clamp(pkt.PayloadSummary, MaxPacketSummaryLength);
+        pkt.RawPayload = ComputerRateLimitSystem.Clamp(pkt.RawPayload, MaxPacketRawPayloadLength);
+
+        if (pkt.EditableEntries is { Count: > 0 })
+        {
+            var sanitized = new Dictionary<string, string>(Math.Min(pkt.EditableEntries.Count, MaxPacketEditableEntries), StringComparer.OrdinalIgnoreCase);
+            foreach (var (k, v) in pkt.EditableEntries)
+            {
+                if (sanitized.Count >= MaxPacketEditableEntries)
+                    break;
+                var cleanKey = ComputerRateLimitSystem.Clamp(k, MaxPacketEditableKeyLength);
+                if (string.IsNullOrEmpty(cleanKey))
+                    continue;
+                sanitized[cleanKey] = ComputerRateLimitSystem.Clamp(v, MaxPacketEditableValueLength);
+            }
+            pkt.EditableEntries = sanitized;
+        }
+
+        return pkt;
     }
 
     public void LogPacketToRouters(NetworkDataPacket pkt, EntityUid? senderUid = null)
@@ -548,13 +602,14 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         if (string.IsNullOrEmpty(pkt.PacketId))
             pkt.PacketId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
+        var sanitizedPkt = SanitizePacketForStorage(pkt.Clone());
         var routerCompUid = UnwrapComputerEntity(router.Owner);
         if (_bwQuery.TryComp(router.Owner, out var rBw))
-            StorePacket(router.Owner, pkt, rBw);
+            StorePacket(router.Owner, sanitizedPkt, rBw);
         else if (_bwQuery.TryComp(routerCompUid, out var compBw))
-            StorePacket(routerCompUid, pkt, compBw);
+            StorePacket(routerCompUid, sanitizedPkt, compBw);
 
-        router.Comp.RecordedPackets.Add(pkt.Clone());
+        router.Comp.RecordedPackets.Add(sanitizedPkt);
         while (router.Comp.RecordedPackets.Count > router.Comp.MaxRecordedPackets)
         {
             router.Comp.RecordedPackets.RemoveAt(0);
@@ -562,9 +617,9 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
         Dirty(router);
 
-        if (pkt.IsPlayerRelevant)
+        if (sanitizedPkt.IsPlayerRelevant)
         {
-            var ev = new RouterPacketRecordedEvent(pkt);
+            var ev = new RouterPacketRecordedEvent(sanitizedPkt);
             RaiseLocalEvent(router.Owner, ref ev);
         }
     }

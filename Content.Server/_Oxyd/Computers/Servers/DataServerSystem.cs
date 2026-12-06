@@ -61,6 +61,9 @@ public sealed partial class DataServerSystem : EntitySystem
     private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
     private const string PasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const int ShiftStartPasswordLength = 8;
+    private const int MaxDownloadAccessRules = 128;
+    private const int MaxDownloadAccessTagsPerRule = 32;
+    private const int MaxDownloadAccessPathLength = 192;
 
 #if DEBUG
     private static readonly EntProtoId DebugDataServerPrototype = "BaseDataServer";
@@ -380,27 +383,51 @@ public sealed partial class DataServerSystem : EntitySystem
         if (!TryGetDataServer(serverHostOrComp, out var srv))
             return false;
 
-        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
         var normPath = SharedFileSystemSystem.NormalizePath(filePath);
-        accessComp.AccessRules[normPath] = new List<ProtoId<AccessLevelPrototype>>(tags.Distinct());
+        if (string.IsNullOrWhiteSpace(normPath) || normPath.Length > MaxDownloadAccessPathLength)
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        if (!accessComp.AccessRules.ContainsKey(normPath) && accessComp.AccessRules.Count >= MaxDownloadAccessRules)
+            return false;
+
+        var validTags = new List<ProtoId<AccessLevelPrototype>>();
+        foreach (var tag in tags.Distinct())
+        {
+            if (validTags.Count >= MaxDownloadAccessTagsPerRule)
+                break;
+            if (_proto.HasIndex(tag))
+                validTags.Add(tag);
+        }
+
+        accessComp.AccessRules[normPath] = validTags;
         return true;
     }
 
     public bool AddDownloadAccessTag(EntityUid serverHostOrComp, string filePath, ProtoId<AccessLevelPrototype> tag)
     {
-        if (!TryGetDataServer(serverHostOrComp, out var srv))
+        if (!TryGetDataServer(serverHostOrComp, out var srv) || !_proto.HasIndex(tag))
+            return false;
+
+        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        if (string.IsNullOrWhiteSpace(normPath) || normPath.Length > MaxDownloadAccessPathLength)
             return false;
 
         var accessComp = EnsureDownloadAccessComponent(srv.Owner);
-        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
         if (!accessComp.AccessRules.TryGetValue(normPath, out var list))
         {
+            if (accessComp.AccessRules.Count >= MaxDownloadAccessRules)
+                return false;
             list = new List<ProtoId<AccessLevelPrototype>>();
             accessComp.AccessRules[normPath] = list;
         }
 
         if (!list.Contains(tag))
+        {
+            if (list.Count >= MaxDownloadAccessTagsPerRule)
+                return false;
             list.Add(tag);
+        }
         return true;
     }
 
@@ -422,8 +449,14 @@ public sealed partial class DataServerSystem : EntitySystem
         if (!TryGetDataServer(serverHostOrComp, out var srv))
             return false;
 
-        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
         var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        if (string.IsNullOrWhiteSpace(normPath) || normPath.Length > MaxDownloadAccessPathLength)
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        if (!accessComp.AccessRules.ContainsKey(normPath) && accessComp.AccessRules.Count >= MaxDownloadAccessRules)
+            return false;
+
         accessComp.AccessRules[normPath] = new List<ProtoId<AccessLevelPrototype>>();
         return true;
     }
@@ -709,16 +742,21 @@ public sealed partial class DataServerSystem : EntitySystem
                                ?? _station.GetStationsSet().FirstOrDefault();
         }
 
-        var liveSnapshot = BuildLiveRecordSnapshot(filePath, effectiveStation, out var liveHash, out var tableName, out var dir, out var name);
-
         if (hostFs.Files.TryGetValue(filePath, out var existingRaw) && existingRaw is DatabaseVirtualFile existingDb)
         {
             var isTampered = existingDb.Data.TryGetValue("__tampered", out var tVal) && tVal == "1";
             var hasSourceHash = existingDb.Data.TryGetValue("__source_hash", out var prevHash);
 
-            // Preserve the server/router computer's local copy if it was tampered, manually created (no source hash),
-            // or if live station state has not changed since it was last seeded.
-            if (isTampered || !hasSourceHash || prevHash == liveHash || liveSnapshot == null)
+            // Fast path: preserve tampered or manually created local copies without running an expensive
+            // full-world humanoid/record snapshot scan.
+            if (isTampered || !hasSourceHash)
+            {
+                localCopy = (DatabaseVirtualFile) existingDb.Clone();
+                return true;
+            }
+
+            var liveSnapshot = BuildLiveRecordSnapshot(filePath, effectiveStation, out var liveHash, out var tableName, out var dir, out var name);
+            if (prevHash == liveHash || liveSnapshot == null)
             {
                 localCopy = (DatabaseVirtualFile) existingDb.Clone();
                 return true;
@@ -752,16 +790,17 @@ public sealed partial class DataServerSystem : EntitySystem
         }
 
         // First access on this server/router computer: materialize its local VFS copy on its HDD!
-        var seedData = liveSnapshot ?? new Dictionary<string, string>();
-        if (!string.IsNullOrEmpty(liveHash))
-            seedData["__source_hash"] = liveHash;
+        var seedSnapshot = BuildLiveRecordSnapshot(filePath, effectiveStation, out var seedHash, out var seedTableName, out var seedDir, out var seedName);
+        var seedData = seedSnapshot ?? new Dictionary<string, string>();
+        if (!string.IsNullOrEmpty(seedHash))
+            seedData["__source_hash"] = seedHash;
 
         var created = new DatabaseVirtualFile(seedData)
         {
-            Name = name,
+            Name = seedName,
             Extension = "db",
-            Directory = dir,
-            TableName = tableName,
+            Directory = seedDir,
+            TableName = seedTableName,
             Size = Math.Max(128, seedData.Count * 64)
         };
         _fileSystem.TryWriteFile(hostDriveUid.Value, created, hostFs);

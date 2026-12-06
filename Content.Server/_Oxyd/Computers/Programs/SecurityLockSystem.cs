@@ -27,6 +27,7 @@ public sealed partial class SecurityLockSystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedDeviceGuidSystem _guid = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -249,7 +250,9 @@ public sealed partial class SecurityLockSystem : EntitySystem
                 break;
 
             case SecurityLockAction.ToggleAccessTag:
-                var tagStr = (msg.Argument ?? string.Empty).Trim();
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
+                var tagStr = ComputerRateLimitSystem.Clamp((msg.Argument ?? string.Empty).Trim(), 64);
                 if (string.IsNullOrEmpty(tagStr) || !_proto.HasIndex<AccessLevelPrototype>(tagStr))
                 {
                     ent.Comp.StatusMessage = $"Unknown access level '{tagStr}'.";
@@ -395,7 +398,7 @@ public sealed partial class SecurityLockSystem : EntitySystem
 
         if (keyFile == null || string.IsNullOrWhiteSpace(keyFile.KeySecret))
         {
-            progComp.StatusMessage = $"Key file '{filePath}' could not be read.";
+            progComp.StatusMessage = $"Key file '{ComputerRateLimitSystem.Clamp(filePath, 192)}' could not be read.";
             return;
         }
 

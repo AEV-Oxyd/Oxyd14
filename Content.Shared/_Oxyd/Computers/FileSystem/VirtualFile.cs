@@ -76,7 +76,25 @@ public abstract partial class VirtualFile
 
     public virtual string FileTypeTag => "VirtualFile";
 
-    public virtual int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null) => Math.Max(16, Size);
+    public virtual int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
+        => ClampBytes(Math.Max(16L, Size) + GetMetadataOverheadBytes());
+
+    protected long GetMetadataOverheadBytes()
+    {
+        long total = 0;
+        if (!string.IsNullOrEmpty(Directory))
+            total += Encoding.UTF8.GetByteCount(Directory);
+        if (!string.IsNullOrEmpty(Name))
+            total += Encoding.UTF8.GetByteCount(Name);
+        if (!string.IsNullOrEmpty(Extension))
+            total += Encoding.UTF8.GetByteCount(Extension);
+        if (!string.IsNullOrEmpty(EncryptionKeyHash))
+            total += Encoding.UTF8.GetByteCount(EncryptionKeyHash);
+        return total;
+    }
+
+    protected static int ClampBytes(long bytes)
+        => bytes >= int.MaxValue ? int.MaxValue : (int) Math.Max(0L, bytes);
 
     public abstract VirtualFile Clone();
 
@@ -112,7 +130,7 @@ public sealed partial class TextVirtualFile : VirtualFile
     public override string FileTypeTag => nameof(TextVirtualFile);
 
     public override int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
-        => Math.Max(16, Encoding.UTF8.GetByteCount(TextContent ?? string.Empty));
+        => ClampBytes(Math.Max(16L, Encoding.UTF8.GetByteCount(TextContent ?? string.Empty)) + GetMetadataOverheadBytes());
 
     public override VirtualFile Clone()
     {
@@ -183,17 +201,17 @@ public sealed partial class RecipeBlueprintFile : VirtualFile
             return 512;
 
         // 512 B header + 2 KB per recipe + 1 KB per DRM point cost so multi-blueprint files scale significantly larger.
-        var totalBytes = 512;
+        long totalBytes = 512L + GetMetadataOverheadBytes();
         foreach (var r in recipes)
         {
             var pointCost = 0;
             if (proto.TryIndex<LatheRecipePrototype>(r, out var recipeProto) && recipeProto.pointUsage > 0)
                 pointCost = recipeProto.pointUsage;
 
-            totalBytes += 2048 + pointCost * 1024;
+            totalBytes += 2048L + (long) pointCost * 1024L;
         }
 
-        return totalBytes;
+        return ClampBytes(totalBytes);
     }
 }
 
@@ -324,12 +342,12 @@ public sealed partial class DatabaseVirtualFile : VirtualFile
 
     public override int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
     {
-        var total = 64 + Encoding.UTF8.GetByteCount(_tableName ?? string.Empty);
+        long total = 64L + Encoding.UTF8.GetByteCount(_tableName ?? string.Empty) + GetMetadataOverheadBytes();
         foreach (var (k, v) in _data)
         {
-            total += Encoding.UTF8.GetByteCount(k ?? string.Empty) + Encoding.UTF8.GetByteCount(v ?? string.Empty) + 8;
+            total += Encoding.UTF8.GetByteCount(k ?? string.Empty) + Encoding.UTF8.GetByteCount(v ?? string.Empty) + 8L;
         }
-        return Math.Max(64, total);
+        return ClampBytes(Math.Max(64L, total));
     }
 
     public override VirtualFile Clone()
@@ -452,12 +470,12 @@ public sealed partial class TaskListVirtualFile : VirtualFile
 
     public override int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
     {
-        var total = 64;
+        long total = 64L + GetMetadataOverheadBytes();
         foreach (var t in Tasks)
         {
-            total += 24 + Encoding.UTF8.GetByteCount(t.Description ?? string.Empty) + Encoding.UTF8.GetByteCount(t.TaskIsFor ?? string.Empty);
+            total += 24L + Encoding.UTF8.GetByteCount(t.Description ?? string.Empty) + Encoding.UTF8.GetByteCount(t.TaskIsFor ?? string.Empty);
         }
-        return Math.Max(128, total);
+        return ClampBytes(Math.Max(128L, total));
     }
 
     public override VirtualFile Clone()
@@ -520,10 +538,13 @@ public sealed partial class AccessCodesVirtualFile : VirtualFile
 
     public override int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
     {
-        var total = 64 + Encoding.UTF8.GetByteCount(OwnerName ?? string.Empty) + Encoding.UTF8.GetByteCount(JobTitle ?? string.Empty);
+        long total = 64L +
+                     Encoding.UTF8.GetByteCount(OwnerName ?? string.Empty) +
+                     Encoding.UTF8.GetByteCount(JobTitle ?? string.Empty) +
+                     GetMetadataOverheadBytes();
         foreach (var tag in AccessTags)
-            total += Encoding.UTF8.GetByteCount(tag.Id) + 4;
-        return Math.Max(128, total);
+            total += Encoding.UTF8.GetByteCount(tag.Id) + 4L;
+        return ClampBytes(Math.Max(128L, total));
     }
 
     public AccessCodesVirtualFile()
@@ -583,12 +604,13 @@ public sealed partial class PasswordKeyVirtualFile : VirtualFile
 
     public override int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
     {
-        var total = 128 +
-                    Encoding.UTF8.GetByteCount(KeyLabel ?? string.Empty) +
-                    Encoding.UTF8.GetByteCount(KeyId ?? string.Empty) +
-                    Encoding.UTF8.GetByteCount(KeySecret ?? string.Empty) +
-                    Encoding.UTF8.GetByteCount(TargetGuid ?? string.Empty);
-        return Math.Max(256, total);
+        long total = 128L +
+                     Encoding.UTF8.GetByteCount(KeyLabel ?? string.Empty) +
+                     Encoding.UTF8.GetByteCount(KeyId ?? string.Empty) +
+                     Encoding.UTF8.GetByteCount(KeySecret ?? string.Empty) +
+                     Encoding.UTF8.GetByteCount(TargetGuid ?? string.Empty) +
+                     GetMetadataOverheadBytes();
+        return ClampBytes(Math.Max(256L, total));
     }
 
     public override VirtualFile Clone()

@@ -293,18 +293,22 @@ public sealed class CriminalRecordsUiState : BoundUserInterfaceState
 
 public static class RecordsDbCodec
 {
-    public static string SanitizeField(string? value)
+    public const int MaxFieldLength = 128;
+
+    public static string SanitizeField(string? value, int maxLength = MaxFieldLength)
     {
         if (string.IsNullOrEmpty(value))
             return string.Empty;
 
-        return value
+        var cleaned = value
             .Replace('\t', ' ')
             .Replace('\r', ' ')
             .Replace('\n', ' ')
             .Replace('\u001E', ' ')
             .Replace('\u001F', ' ')
             .Trim();
+
+        return cleaned.Length > maxLength ? cleaned[..maxLength] : cleaned;
     }
 
     public const string WaitingSlotValue = "[WAITING]";

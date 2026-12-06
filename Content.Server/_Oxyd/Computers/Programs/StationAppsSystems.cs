@@ -102,6 +102,7 @@ public sealed partial class StationAppsSystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -112,6 +113,12 @@ public sealed partial class StationAppsSystem : EntitySystem
     private static readonly ProtoId<StackPrototype> CreditStackProto = "Credit";
 
     private const int MaxAnnouncementLength = 512;
+    private const int MaxPaperPrintContentLength = 8192;
+    private const int MaxPaperLabelLength = 64;
+    private const int MaxCargoOrdersPerAccount = 40;
+    private const int MaxCargoRequesterLength = 64;
+    private const int MaxCargoReasonLength = 128;
+    private const int MaxCargoWithdrawAmount = 100000;
     private static readonly TimeSpan AnnouncementCooldown = TimeSpan.FromSeconds(15);
 
     public override void Initialize()
@@ -258,6 +265,12 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void OnNotekeeperAction(Entity<NotekeeperProgramComponent> ent, ref NotekeeperActionMessage msg)
     {
+        var nkRateKey = msg.Action is NotekeeperUiAction.CreateFile or NotekeeperUiAction.DeleteFile or NotekeeperUiAction.PrintFile
+            ? ComputerRateLimitSystem.KeyEntityAction
+            : ComputerRateLimitSystem.KeyGeneral;
+        if (!_rateLimit.TryConsume(msg.Actor, nkRateKey))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -313,7 +326,8 @@ public sealed partial class StationAppsSystem : EntitySystem
                 }
 
                 var isNewSystemLog = savePath.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase);
-                var wrote = WriteTextFileAnyExtension(driveUid.Value, fs, savePath, msg.Content, preserveReadOnly: !isNewSystemLog && existingToWrite?.IsReadOnly == true);
+                var clampedSaveContent = ComputerRateLimitSystem.Clamp(msg.Content, SharedFileSystemSystem.MaxTextFileLength);
+                var wrote = WriteTextFileAnyExtension(driveUid.Value, fs, savePath, clampedSaveContent, preserveReadOnly: !isNewSystemLog && existingToWrite?.IsReadOnly == true);
                 if (wrote)
                 {
                     if (isNewSystemLog)
@@ -337,7 +351,7 @@ public sealed partial class StationAppsSystem : EntitySystem
                 var cleanName = rawName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ? rawName[..^4] : rawName;
                 cleanName = cleanName.Replace("/", "_").Replace("\\", "_").Replace("..", "_").Replace(" ", "_");
                 var createPath = SharedFileSystemSystem.NormalizePath($"/notes/{cleanName}.txt");
-                WriteTextNote(driveUid.Value, fs, createPath, msg.Content);
+                WriteTextNote(driveUid.Value, fs, createPath, ComputerRateLimitSystem.Clamp(msg.Content, SharedFileSystemSystem.MaxTextFileLength));
                 ent.Comp.CurrentFilePath = createPath;
                 break;
 
@@ -372,6 +386,9 @@ public sealed partial class StationAppsSystem : EntitySystem
                 break;
 
             case NotekeeperUiAction.PrintFile:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
+
                 var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var printStats) && printStats.HasPrinterModule;
                 if (!hasPrinter)
                 {
@@ -394,7 +411,9 @@ public sealed partial class StationAppsSystem : EntitySystem
                     printContent = noteVf.TextContent;
                 }
 
-                var labelName = printPath.Contains('/') ? printPath[(printPath.LastIndexOf('/') + 1)..] : printPath;
+                printContent = ComputerRateLimitSystem.Clamp(printContent, Math.Min(MaxPaperPrintContentLength, SharedFileSystemSystem.MaxTextFileLength));
+                var rawLabel = printPath.Contains('/') ? printPath[(printPath.LastIndexOf('/') + 1)..] : printPath;
+                var labelName = ComputerRateLimitSystem.Clamp(rawLabel, MaxPaperLabelLength);
                 ent.Comp.NextPrintAllowedAfter = _timing.CurTime + ent.Comp.PrintDelay;
 
                 var spawnHost = _computerQuery.TryComp(compUid, out var cComp) && cComp.HostMachine is { } hm ? hm : compUid;
@@ -486,7 +505,18 @@ public sealed partial class StationAppsSystem : EntitySystem
         var ro = false;
         if (fs.Files.TryGetValue(comp.CurrentFilePath, out var cur) && cur is TextVirtualFile tf)
         {
-            content = tf.TextContent;
+            var rawContent = tf.TextContent ?? string.Empty;
+            if (rawContent.Length > SharedFileSystemSystem.MaxTextFileLength)
+            {
+                // For logs keep the most recent tail; for regular text files keep the leading slice.
+                content = tf.Extension.Equals("log", StringComparison.OrdinalIgnoreCase)
+                    ? rawContent[^SharedFileSystemSystem.MaxTextFileLength..]
+                    : rawContent[..SharedFileSystemSystem.MaxTextFileLength];
+            }
+            else
+            {
+                content = rawContent;
+            }
             ro = tf.IsReadOnly;
         }
 
@@ -1117,6 +1147,8 @@ public sealed partial class StationAppsSystem : EntitySystem
                 return;
 
             case NewsReaderUiAction.SyncNetwork:
+                if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyNetworkTransfer))
+                    return;
                 SyncAndSendNews(ent.Owner, compUid, ent.Comp);
                 return;
         }
@@ -1124,6 +1156,12 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void SyncAndSendNews(EntityUid progUid, EntityUid compUid, NewsReaderProgramComponent comp)
     {
+        if (_bandwidth.GetTransfersForProgram(progUid).Count > 0)
+        {
+            SendNewsFromLocalCache(progUid, compUid, comp, "News sync already in progress...");
+            return;
+        }
+
         var status = string.Empty;
 
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
@@ -1600,10 +1638,16 @@ public sealed partial class StationAppsSystem : EntitySystem
                 break;
 
             case CargoOrdersAction.SelectCategory:
-                ent.Comp.SelectedCategory = string.IsNullOrWhiteSpace(msg.Category) ? "All" : msg.Category.Trim();
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
+                ent.Comp.SelectedCategory = string.IsNullOrWhiteSpace(msg.Category)
+                    ? "All"
+                    : ComputerRateLimitSystem.Clamp(msg.Category.Trim(), 48);
                 break;
 
             case CargoOrdersAction.AuthenticateBank:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
                 if (_cargo.TryAuthenticateBankAccount(
                         (stationUid, bankComp),
                         msg.AccountId,
@@ -1638,22 +1682,32 @@ public sealed partial class StationAppsSystem : EntitySystem
                 break;
 
             case CargoOrdersAction.QueueOrder:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
                 HandleCargoQueueOrder(ent.Comp, compUid, stationUid, bankComp, orderDb, msg);
                 break;
 
             case CargoOrdersAction.PlaceAndPayOrder:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
                 HandleCargoPlaceAndPayOrder(ent.Comp, compUid, stationUid, bankComp, orderDb, msg);
                 break;
 
             case CargoOrdersAction.ApproveOrder:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
                 HandleCargoApproveOrder(ent.Comp, compUid, stationUid, bankComp, orderDb, msg);
                 break;
 
             case CargoOrdersAction.RemoveOrder:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
                 HandleCargoRemoveOrder(ent.Comp, stationUid, bankComp, orderDb, msg);
                 break;
 
             case CargoOrdersAction.WithdrawCash:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
                 HandleCargoWithdrawCash(ent.Comp, compUid, stationUid, bankComp, msg);
                 break;
         }
@@ -1705,10 +1759,14 @@ public sealed partial class StationAppsSystem : EntitySystem
         }
 
         var qty = Math.Clamp(msg.Quantity, 1, 20);
-        var requester = !string.IsNullOrWhiteSpace(msg.Requester)
-            ? msg.Requester.Trim()
-            : (msg.Actor.IsValid() && Exists(msg.Actor) ? MetaData(msg.Actor).EntityName : "Crew");
-        var reason = !string.IsNullOrWhiteSpace(msg.Reason) ? msg.Reason.Trim() : "Station supply request";
+        var requester = ComputerRateLimitSystem.Clamp(
+            !string.IsNullOrWhiteSpace(msg.Requester)
+                ? msg.Requester.Trim()
+                : (msg.Actor.IsValid() && Exists(msg.Actor) ? MetaData(msg.Actor).EntityName : "Crew"),
+            MaxCargoRequesterLength);
+        var reason = ComputerRateLimitSystem.Clamp(
+            !string.IsNullOrWhiteSpace(msg.Reason) ? msg.Reason.Trim() : "Station supply request",
+            MaxCargoReasonLength);
 
         var accountProto = !string.IsNullOrWhiteSpace(comp.AuthenticatedAccountProto)
             ? new ProtoId<CargoAccountPrototype>(comp.AuthenticatedAccountProto)
@@ -1718,6 +1776,12 @@ public sealed partial class StationAppsSystem : EntitySystem
         {
             list = new List<CargoOrderData>();
             orderDb.Orders[accountProto] = list;
+        }
+
+        if (list.Count >= MaxCargoOrdersPerAccount)
+        {
+            comp.StatusMessage = $"Order queue full (max {MaxCargoOrdersPerAccount} pending orders per account).";
+            return;
         }
 
         var orderId = ++orderDb.NumOrdersCreated;
@@ -1776,15 +1840,25 @@ public sealed partial class StationAppsSystem : EntitySystem
             return;
         }
 
-        var requester = !string.IsNullOrWhiteSpace(msg.Requester)
-            ? msg.Requester.Trim()
-            : (msg.Actor.IsValid() && Exists(msg.Actor) ? MetaData(msg.Actor).EntityName : resolvedAccountId);
-        var reason = !string.IsNullOrWhiteSpace(msg.Reason) ? msg.Reason.Trim() : $"Paid via {resolvedAccountId}";
+        var requester = ComputerRateLimitSystem.Clamp(
+            !string.IsNullOrWhiteSpace(msg.Requester)
+                ? msg.Requester.Trim()
+                : (msg.Actor.IsValid() && Exists(msg.Actor) ? MetaData(msg.Actor).EntityName : resolvedAccountId),
+            MaxCargoRequesterLength);
+        var reason = ComputerRateLimitSystem.Clamp(
+            !string.IsNullOrWhiteSpace(msg.Reason) ? msg.Reason.Trim() : $"Paid via {resolvedAccountId}",
+            MaxCargoReasonLength);
 
         if (!orderDb.Orders.TryGetValue(authAccount, out var list))
         {
             list = new List<CargoOrderData>();
             orderDb.Orders[authAccount] = list;
+        }
+
+        if (list.Count >= MaxCargoOrdersPerAccount)
+        {
+            comp.StatusMessage = $"Order queue full (max {MaxCargoOrdersPerAccount} pending orders per account).";
+            return;
         }
 
         var orderId = ++orderDb.NumOrdersCreated;
@@ -1948,7 +2022,7 @@ public sealed partial class StationAppsSystem : EntitySystem
             return;
         }
 
-        var amount = Math.Max(1, msg.Quantity);
+        var amount = Math.Clamp(msg.Quantity, 1, MaxCargoWithdrawAmount);
         if (curBalance < amount)
         {
             comp.StatusMessage = $"Insufficient funds in {resolvedAccountId} (Balance: ${curBalance}, Requested: ${amount}).";
@@ -2138,6 +2212,8 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void OnCrewMonitorRefresh(Entity<CrewMonitorProgramComponent> ent, ref CrewMonitorRefreshMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyScan))
+            return;
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _, checkHostLock: false))
             return;
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)

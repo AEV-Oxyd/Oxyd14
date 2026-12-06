@@ -53,6 +53,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -273,12 +274,15 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             return;
         }
 
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         switch (args.Action)
         {
             case ApcControlAction.SelectTarget:
                 if (!string.IsNullOrWhiteSpace(args.Argument))
                 {
-                    var nextGuid = args.Argument.Trim();
+                    var nextGuid = ComputerRateLimitSystem.Clamp(args.Argument.Trim(), 64);
                     if (!string.Equals(ent.Comp.SelectedTargetGuid, nextGuid, StringComparison.OrdinalIgnoreCase))
                     {
                         ent.Comp.AuthorizedTargetGuids.Clear();
@@ -294,7 +298,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 return;
 
             case ApcControlAction.SelectAccFile:
-                ent.Comp.SelectedAccFilePath = string.IsNullOrWhiteSpace(args.Argument) ? null : args.Argument.Trim();
+                ent.Comp.SelectedAccFilePath = string.IsNullOrWhiteSpace(args.Argument)
+                    ? null
+                    : ComputerRateLimitSystem.Clamp(args.Argument.Trim(), 192);
                 Dirty(ent);
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
                 return;
@@ -681,6 +687,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
     private void OnAtmosUiAction(Entity<AtmosControlProgramComponent> ent, ref AtmosControlActionMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -698,7 +707,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             case AtmosControlAction.SelectTarget:
                 if (!string.IsNullOrWhiteSpace(args.Argument))
                 {
-                    var nextGuid = args.Argument.Trim();
+                    var nextGuid = ComputerRateLimitSystem.Clamp(args.Argument.Trim(), 64);
                     if (!string.Equals(ent.Comp.SelectedTargetGuid, nextGuid, StringComparison.OrdinalIgnoreCase))
                     {
                         ent.Comp.AuthorizedTargetGuids.Clear();
@@ -718,7 +727,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 return;
 
             case AtmosControlAction.SelectAccFile:
-                ent.Comp.SelectedAccFilePath = string.IsNullOrWhiteSpace(args.Argument) ? null : args.Argument.Trim();
+                ent.Comp.SelectedAccFilePath = string.IsNullOrWhiteSpace(args.Argument)
+                    ? null
+                    : ComputerRateLimitSystem.Clamp(args.Argument.Trim(), 192);
                 Dirty(ent);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
                 return;
@@ -967,6 +978,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
     private void OnAtmosSaveTemplate(Entity<AtmosControlProgramComponent> ent, ref AtmosSaveTemplateMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!TryAuthorizeAtmosAction(ent, args.Actor, out var compUid))
             return;
 
@@ -985,11 +999,71 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (cleanName.Length > 24)
             cleanName = cleanName[..24];
 
+        var safeVent = SanitizeVentTemplate(args.Vent);
+        var safeScrubber = SanitizeScrubberTemplate(args.Scrubber);
+        var safeSensor = SanitizeSensorTemplate(args.Sensor);
+
         // Single active template slot: saving replaces any previous template.
         ent.Comp.Templates.Clear();
-        ent.Comp.Templates.Add(new AtmosTemplateEntryDto(cleanName, kind, args.Vent, args.Scrubber, args.Sensor));
+        ent.Comp.Templates.Add(new AtmosTemplateEntryDto(cleanName, kind, safeVent, safeScrubber, safeSensor));
         Dirty(ent);
         UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private static float SanitizeFiniteFloat(float value, float min, float max, float fallback = 0f)
+        => float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
+
+    private static AtmosVentEntryDto? SanitizeVentTemplate(AtmosVentEntryDto? v)
+    {
+        if (v == null)
+            return null;
+
+        return new AtmosVentEntryDto(
+            v.AddressId,
+            ComputerRateLimitSystem.Clamp(v.DisplayAddress, 64),
+            v.Enabled,
+            v.PumpDirection,
+            v.PressureChecks,
+            SanitizeFiniteFloat(v.ExternalPressureBound, 0f, 10000f, 101.325f),
+            SanitizeFiniteFloat(v.InternalPressureBound, 0f, 10000f, 0f));
+    }
+
+    private static AtmosScrubberEntryDto? SanitizeScrubberTemplate(AtmosScrubberEntryDto? s)
+    {
+        if (s == null)
+            return null;
+
+        var gases = s.FilterGases != null
+            ? s.FilterGases.Distinct().Take(16).ToList()
+            : new List<Gas>();
+
+        return new AtmosScrubberEntryDto(
+            s.AddressId,
+            ComputerRateLimitSystem.Clamp(s.DisplayAddress, 64),
+            s.Enabled,
+            s.PumpDirection,
+            SanitizeFiniteFloat(s.VolumeRate, 0f, 2000f, 200f),
+            s.WideNet,
+            s.PanicWireCut,
+            gases);
+    }
+
+    private static AtmosSensorTemplateDto? SanitizeSensorTemplate(AtmosSensorTemplateDto? sens)
+    {
+        if (sens == null)
+            return null;
+
+        var gasThresholds = new Dictionary<Gas, AtmosThresholdDto>();
+        if (sens.GasThresholds != null)
+        {
+            foreach (var (gas, thresh) in sens.GasThresholds.Take(16))
+                gasThresholds[gas] = SanitizeThresholdDto(thresh);
+        }
+
+        return new AtmosSensorTemplateDto(
+            SanitizeThresholdDto(sens.PressureThreshold),
+            SanitizeThresholdDto(sens.TemperatureThreshold),
+            gasThresholds);
     }
 
     private void OnAtmosDeleteTemplate(Entity<AtmosControlProgramComponent> ent, ref AtmosDeleteTemplateMessage args)
@@ -1224,7 +1298,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         return _router.EnsureDeviceGuid(deviceUid);
     }
 
-    private EntityUid? ResolveGoverningApc(EntityUid alarmUid)
+    private EntityUid? ResolveGoverningApc(
+        EntityUid alarmUid,
+        List<(EntityUid Uid, EntityUid? GridUid, Vector2 MapPos)>? cachedApcs = null)
     {
         if (TryComp<ApcPowerReceiverComponent>(alarmUid, out var recv) &&
             recv.Provider is { } provider &&
@@ -1238,6 +1314,24 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         EntityUid? bestApc = null;
         var bestDistSq = float.MaxValue;
         var alarmCoords = _transform.GetMapCoordinates(alarmUid, alarmXform);
+
+        if (cachedApcs != null)
+        {
+            foreach (var (apcUid, apcGrid, apcPos) in cachedApcs)
+            {
+                if (alarmXform.GridUid != null && apcGrid != null && apcGrid != alarmXform.GridUid)
+                    continue;
+
+                var dSq = (apcPos - alarmCoords.Position).LengthSquared();
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    bestApc = apcUid;
+                }
+            }
+
+            return bestApc;
+        }
 
         foreach (var apc in _router.GetReachableDevicesWithComp<ApcComponent>(alarmUid))
         {
@@ -1331,6 +1425,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         var entries = new List<(EntityUid Uid, string Guid, RemoteApcTargetDto Dto)>();
         var seen = new HashSet<EntityUid>();
 
+        // Hoist filesystem/session credential resolution once outside the per-APC loop.
+        _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+
         void AddApcCandidate(EntityUid apcUid, ApcComponent apcComp)
         {
             if (!seen.Add(apcUid))
@@ -1340,7 +1437,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 return;
 
             var guid = GetDeviceOrHostGuid(apcUid);
-            var isAuth = IsApcTargetAuthorized(compUid, comp, apcUid, guid);
+            var isAuth = IsApcTargetAuthorized(compUid, comp, apcUid, guid, heldTags);
             var pct = 0f;
             var load = 0;
             if (TryComp<PowerNetworkBatteryComponent>(apcUid, out var netBat) && netBat.NetworkBattery.Capacity > 0)
@@ -1415,6 +1512,25 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         var entries = new List<(EntityUid AlarmUid, string AlarmGuid, EntityUid? ApcUid, string ApcGuid, RemoteAtmosTargetDto Dto)>();
         var seen = new HashSet<EntityUid>();
 
+        // Hoist session credential lookup once outside the per-alarm loop and lazily cache
+        // router-indexed reachable APC positions for alarms without a direct power provider.
+        _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+        List<(EntityUid Uid, EntityUid? GridUid, Vector2 MapPos)>? cachedApcs = null;
+
+        List<(EntityUid Uid, EntityUid? GridUid, Vector2 MapPos)> GetCachedApcs()
+        {
+            if (cachedApcs != null)
+                return cachedApcs;
+
+            cachedApcs = new List<(EntityUid, EntityUid?, Vector2)>();
+            foreach (var apc in _router.GetReachableDevicesWithComp<ApcComponent>(compUid))
+            {
+                var ax = Transform(apc.Owner);
+                cachedApcs.Add((apc.Owner, ax.GridUid, _transform.GetMapCoordinates(apc.Owner, ax).Position));
+            }
+            return cachedApcs;
+        }
+
         void AddAlarmCandidate(EntityUid alarmUid)
         {
             if (!seen.Add(alarmUid))
@@ -1424,9 +1540,21 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 return;
 
             var alarmGuid = GetDeviceOrHostGuid(alarmUid);
-            var apcUid = ResolveGoverningApc(alarmUid);
+            EntityUid? apcUid = null;
+            if (TryComp<ApcPowerReceiverComponent>(alarmUid, out var recv) &&
+                recv.Provider is { } provider &&
+                Exists(provider.Owner) &&
+                _apcQuery.HasComp(provider.Owner))
+            {
+                apcUid = provider.Owner;
+            }
+            else
+            {
+                apcUid = ResolveGoverningApc(alarmUid, GetCachedApcs());
+            }
+
             var apcGuid = apcUid != null ? GetDeviceOrHostGuid(apcUid.Value) : alarmGuid;
-            var isAuth = IsAtmosTargetAuthorized(compUid, comp, alarmUid, alarmGuid, apcGuid);
+            var isAuth = IsAtmosTargetAuthorized(compUid, comp, alarmUid, alarmGuid, apcGuid, apcUid, heldTags);
 
             var isLocalHost = cComp?.HostMachine == alarmUid;
             var level = isAuth || isLocalHost ? "Normal" : "LOCKED";
@@ -1504,7 +1632,12 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         return entries.Select(e => e.Dto).ToList();
     }
 
-    private bool IsApcTargetAuthorized(EntityUid compUid, ApcControlProgramComponent comp, EntityUid targetApcUid, string targetGuid)
+    private bool IsApcTargetAuthorized(
+        EntityUid compUid,
+        ApcControlProgramComponent comp,
+        EntityUid targetApcUid,
+        string targetGuid,
+        HashSet<ProtoId<AccessLevelPrototype>>? precomputedHeldTags = null)
     {
         if (_computerQuery.TryComp(compUid, out var cComp) &&
             cComp.HostMachine == targetApcUid &&
@@ -1516,7 +1649,10 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (!string.IsNullOrEmpty(targetGuid) && comp.AuthorizedTargetGuids.Contains(targetGuid))
             return true;
 
-        _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+        var heldTags = precomputedHeldTags;
+        if (heldTags == null)
+            _computer.GetEffectiveSessionCredentials(compUid, out heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+
         if (heldTags.Count > 0 && CanTagsAuthorizeDevice(heldTags, targetApcUid))
             return true;
 
@@ -1528,7 +1664,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         AtmosControlProgramComponent comp,
         EntityUid targetAlarmUid,
         string targetAlarmGuid,
-        string apcGuid)
+        string apcGuid,
+        EntityUid? precomputedApcUid = null,
+        HashSet<ProtoId<AccessLevelPrototype>>? precomputedHeldTags = null)
     {
         if (_computerQuery.TryComp(compUid, out var cComp) &&
             cComp.HostMachine == targetAlarmUid &&
@@ -1543,8 +1681,11 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             return true;
         }
 
-        var apcUid = ResolveGoverningApc(targetAlarmUid);
-        _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+        var apcUid = precomputedApcUid ?? ResolveGoverningApc(targetAlarmUid);
+        var heldTags = precomputedHeldTags;
+        if (heldTags == null)
+            _computer.GetEffectiveSessionCredentials(compUid, out heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
+
         if (heldTags.Count > 0 &&
             (CanTagsAuthorizeDevice(heldTags, targetAlarmUid) ||
              (apcUid != null && CanTagsAuthorizeDevice(heldTags, apcUid.Value))))

@@ -44,6 +44,7 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
     [Dependency] private StationRecordsSystem _records = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -188,6 +189,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 break;
 
             case NetworkCoreOsAction.ForceSyncAllRecords:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyScan))
+                    return;
                 var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
                 var added = SyncAllStationRecordsToDataServers(ent, compUid, station);
                 ent.Comp.LastSyncSummary = $"Manual resync completed ({added} new entries provisioned).";
@@ -196,7 +199,10 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 break;
 
             case NetworkCoreOsAction.LaunchProgram:
-                if (_computer.TryLaunchExecutable(compUid, msg.ExecutablePath, out _, out _, msg.Actor))
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
+                var execPath = ComputerRateLimitSystem.Clamp(msg.ExecutablePath, 192);
+                if (_computer.TryLaunchExecutable(compUid, execPath, out _, out _, msg.Actor))
                 {
                     ent.Comp.CurrentTab = NetworkCoreOsView.ActiveApp;
                     Dirty(ent);
@@ -208,6 +214,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 break;
 
             case NetworkCoreOsAction.SwitchProgram:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
                 if (msg.ProgramEntity is { } targetNet && TryGetEntity(targetNet, out var target))
                 {
                     if (_computer.SwitchActiveProgram(compUid, target.Value, actor: msg.Actor))
@@ -219,6 +227,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 break;
 
             case NetworkCoreOsAction.CloseProgram:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
                 if (msg.ProgramEntity is { } closeNet && TryGetEntity(closeNet, out var closeTarget))
                 {
                     _computer.CloseProgram(compUid, closeTarget.Value);
@@ -233,27 +243,46 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 break;
 
             case NetworkCoreOsAction.ShutDown:
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
                 _computer.ShutDownComputer(compUid, manualShutdown: true);
                 return;
 
             case NetworkCoreOsAction.SwipeAuth:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.SwipeAuth, msg.Argument, "NETWORK CORE OS");
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.SwipeAuth, ComputerRateLimitSystem.Clamp(msg.Argument, 256), "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.LogoutAuth:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.LogoutAuth, msg.Argument, "NETWORK CORE OS");
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.LogoutAuth, ComputerRateLimitSystem.Clamp(msg.Argument, 256), "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.SelectAcc:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.SelectAcc, msg.Argument, "NETWORK CORE OS");
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.SelectAcc, ComputerRateLimitSystem.Clamp(msg.Argument, 256), "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.EjectDisk:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.EjectDisk, msg.Argument, "NETWORK CORE OS");
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
+                    return;
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.EjectDisk, ComputerRateLimitSystem.Clamp(msg.Argument, 256), "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.InvokeDevicePort:
-                _computer.TryInvokeDeviceLinkPort(compUid, msg.ExecutablePath, msg.IsHostPort, msg.Command, msg.Argument, out _, msg.Actor);
+                if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
+                    return;
+                _computer.TryInvokeDeviceLinkPort(
+                    compUid,
+                    ComputerRateLimitSystem.Clamp(msg.ExecutablePath, 128),
+                    msg.IsHostPort,
+                    ComputerRateLimitSystem.Clamp(msg.Command, 64),
+                    ComputerRateLimitSystem.Clamp(msg.Argument, 256),
+                    out _,
+                    msg.Actor);
                 break;
         }
 

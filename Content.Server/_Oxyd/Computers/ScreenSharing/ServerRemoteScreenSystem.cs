@@ -25,12 +25,17 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private OxydComputerSystem _computer = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ActiveRemoteScreenViewerComponent> _activeViewerQuery = default!;
 
     [SubscribeNetworkEvent]
     private void OnLocalWindowState(RemoteScreenLocalWindowStateEvent ev, EntitySessionEventArgs args)
     {
+        if (!_rateLimit.TryConsume(args.SenderSession, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (args.SenderSession.AttachedEntity is not { } actor || !TryGetEntity(ev.TargetEntity, out var targetUid))
             return;
 
@@ -39,7 +44,25 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
 
         var compUid = _router.UnwrapComputerEntity(targetUid.Value);
         if (_activeViewerQuery.TryComp(actor, out var rem))
-            rem.AlreadyOpenOnAttach[compUid] = ev.IsOpenOnScreen;
+        {
+            // Never trust a client claim that a local window is open unless the actor is physically in range.
+            var allowLocalKeepOpen = ev.IsOpenOnScreen && IsActorInPhysicalRange(actor, compUid);
+            rem.AlreadyOpenOnAttach[compUid] = allowLocalKeepOpen;
+        }
+    }
+
+    private bool IsActorInPhysicalRange(EntityUid actor, EntityUid compUid)
+    {
+        if (!Exists(actor) || !Exists(compUid))
+            return false;
+
+        var physicalTarget = TryComp<OxydComputerComponent>(compUid, out var comp) &&
+                             comp.HostMachine is { Valid: true } hm &&
+                             Exists(hm)
+            ? hm
+            : compUid;
+
+        return _transform.InRange(Transform(actor).Coordinates, Transform(physicalTarget).Coordinates, SharedInteractionSystem.InteractionRange + 0.5f);
     }
 
     [SubscribeLocalEvent]
@@ -252,6 +275,34 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         }
     }
 
+    /// <summary>
+    /// Prunes a closed or terminating program entity from all active remote screen viewers
+    /// so AuthorizedTargets and TrackedPvs cannot leak deleted program entries.
+    /// </summary>
+    public void RevokeClosedProgramForRemoteViewers(EntityUid closedProgUid)
+    {
+        var progNet = GetNetEntity(closedProgUid);
+        var query = EntityQueryEnumerator<ActiveRemoteScreenViewerComponent>();
+        while (query.MoveNext(out var actorUid, out var rem))
+        {
+            var changed = rem.AuthorizedTargets.Remove(progNet);
+            if (rem.TrackedPvs.Remove(closedProgUid))
+            {
+                changed = true;
+                if (TryComp<ActorComponent>(actorUid, out var actorComp) && Exists(closedProgUid))
+                    _pvsOverride.RemoveSessionOverride(closedProgUid, actorComp.PlayerSession);
+            }
+
+            if (!changed)
+                continue;
+
+            if (rem.AuthorizedTargets.Count == 0)
+                RemCompDeferred<ActiveRemoteScreenViewerComponent>(actorUid);
+            else
+                Dirty(actorUid, rem);
+        }
+    }
+
     public void DetachViewer(EntityUid terminalProgUid, EntityUid? actor = null, EntityUid? targetComputerUid = null)
     {
         if (actor == null)
@@ -327,6 +378,9 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
     /// </summary>
     public void HandleTargetUiClosedWhileViewing(EntityUid compUid, EntityUid actor)
     {
+        if (!_rateLimit.TryConsume(actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         compUid = _router.UnwrapComputerEntity(compUid);
         if (!TryComp<OxydComputerComponent>(compUid, out var comp) ||
             !comp.AllowRemoteControl ||
@@ -357,7 +411,9 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         ActiveRemoteScreenViewerComponent rem,
         EntityUid targetCompUid)
     {
-        var keepLocalUiOpen = rem.AlreadyOpenOnAttach.Remove(targetCompUid, out var openOnClient) && openOnClient;
+        var keepLocalUiOpen = rem.AlreadyOpenOnAttach.Remove(targetCompUid, out var openOnClient) &&
+                              openOnClient &&
+                              IsActorInPhysicalRange(actorUid, targetCompUid);
         rem.DetachingTargets.Add(targetCompUid);
         try
         {
@@ -391,10 +447,20 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
             if (!keepLocalUiOpen && rem.TrackedPvs.Remove(targetCompUid))
                 _pvsOverride.RemoveSessionOverride(targetCompUid, session);
 
+            // Prune any stale/deleted NetEntities so AuthorizedTargets cannot keep this component alive forever.
+            rem.AuthorizedTargets.RemoveWhere(n => !TryGetEntity(n, out var e) || !Exists(e.Value) || TerminatingOrDeleted(e.Value));
+            rem.TrackedPvs.RemoveWhere(e => !Exists(e) || TerminatingOrDeleted(e));
+
             if (rem.AuthorizedTargets.Count == 0)
+            {
+                if (!keepLocalUiOpen)
+                    RevokeTrackedPvs(rem, session);
                 RemComp<ActiveRemoteScreenViewerComponent>(actorUid);
+            }
             else
+            {
                 Dirty(actorUid, rem);
+            }
         }
         finally
         {

@@ -84,6 +84,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedClockSystem _clock = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -1075,6 +1076,15 @@ public sealed partial class OxydCameraSystem : EntitySystem
 
     private void OnProgramAction(Entity<SurveillanceCameraProgramComponent> ent, ref SurveillanceCameraActionMessage msg)
     {
+        var camRateKey = msg.Action switch
+        {
+            SurveillanceCameraAction.DownloadLogs => ComputerRateLimitSystem.KeyNetworkTransfer,
+            SurveillanceCameraAction.Refresh => ComputerRateLimitSystem.KeyScan,
+            _ => ComputerRateLimitSystem.KeyGeneral
+        };
+        if (!_rateLimit.TryConsume(msg.Actor, camRateKey))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -1095,7 +1105,9 @@ public sealed partial class OxydCameraSystem : EntitySystem
                 break;
 
             case SurveillanceCameraAction.SelectZone:
-                ent.Comp.SelectedZone = string.IsNullOrWhiteSpace(msg.Zone) ? "All" : msg.Zone;
+                ent.Comp.SelectedZone = string.IsNullOrWhiteSpace(msg.Zone)
+                    ? "All"
+                    : ComputerRateLimitSystem.Clamp(msg.Zone.Trim(), 48);
                 break;
 
             case SurveillanceCameraAction.SelectCamera:
@@ -1360,6 +1372,12 @@ public sealed partial class OxydCameraSystem : EntitySystem
         if (!_fileSystem.TryFindFileSystem(compUid, out var localDrive, out _))
         {
             ent.Comp.StatusMessage = "Download failed: no local hard drive installed.";
+            return;
+        }
+
+        if (_bandwidth.GetTransfersForProgram(ent.Owner).Count > 0)
+        {
+            ent.Comp.StatusMessage = "A camera log download is already in progress.";
             return;
         }
 

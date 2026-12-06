@@ -41,6 +41,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ComputerIdCardSlotModuleComponent> _readerQuery = default!;
     [Dependency] private EntityQuery<IdCardComponent> _idCardQuery = default!;
@@ -324,6 +325,9 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         }
 
         if (!TryExtractCard(args.Used, out var cardUid, out var isLooseCard))
+            return;
+
+        if (!_rateLimit.TryConsume(args.User, ComputerRateLimitSystem.KeyGeneral))
             return;
 
         var readers = GetReaders(ent.Owner);

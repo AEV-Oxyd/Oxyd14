@@ -46,6 +46,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
     [Dependency] private StationAppsSystem _stationApps = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -53,6 +54,10 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
     private static readonly ProtoId<AccessLevelPrototype> SecurityAccess = "Security";
     private static readonly ProtoId<AccessLevelPrototype> CommandAccess = "Command";
     private static readonly ProtoId<AccessLevelPrototype> HeadOfPersonnelAccess = "HeadOfPersonnel";
+
+    private const int MaxStationRecords = 256;
+    private const int MaxCrimeHistoryEntries = 32;
+    private const int MaxCrimeNoteLength = 160;
 
     public override void Initialize()
     {
@@ -148,6 +153,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             return;
         }
 
+        var stRateKey = msg.Action == StationRecordsAction.Refresh
+            ? ComputerRateLimitSystem.KeyNetworkTransfer
+            : ComputerRateLimitSystem.KeyGeneral;
+        if (!_rateLimit.TryConsume(msg.Actor, stRateKey))
+            return;
+
         switch (msg.Action)
         {
             case StationRecordsAction.Refresh:
@@ -155,7 +166,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 return;
 
             case StationRecordsAction.Select:
-                ent.Comp.SelectedKey = msg.Key;
+                ent.Comp.SelectedKey = ComputerRateLimitSystem.Clamp(msg.Key, 64);
                 SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
 
@@ -237,6 +248,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
             if (msg.Action == StationRecordsAction.CreateEntry || string.IsNullOrWhiteSpace(targetKey) || !hostCopy.Data.ContainsKey(targetKey))
             {
+                if (hostCopy.Data.Count >= MaxStationRecords)
+                {
+                    ent.Comp.StatusMessage = $"Station records database is full (max {MaxStationRecords} entries).";
+                    SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
+                    return;
+                }
                 targetKey = RecordsDbCodec.AllocateRecordSlotKey(hostCopy.Data);
             }
             else if (hostCopy.Data.TryGetValue(targetKey, out var existingRaw) && !RecordsDbCodec.IsWaitingSlotValue(existingRaw))
@@ -400,6 +417,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (_computer.IsHostLocked(compUid) || !CanViewStationRecords(compUid, actor))
         {
             SendStationRecordsFromLocalCache(progUid, compUid, comp, false, "Authorization required (Head of Personnel / Command).", actor);
+            return;
+        }
+
+        if (_bandwidth.GetTransfersForProgram(progUid).Count > 0)
+        {
+            SendStationRecordsFromLocalCache(progUid, compUid, comp, true, "Station records sync already in progress...", actor);
             return;
         }
 
@@ -632,6 +655,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             return;
         }
 
+        var crimRateKey = msg.Action == CriminalRecordsAction.Refresh
+            ? ComputerRateLimitSystem.KeyNetworkTransfer
+            : ComputerRateLimitSystem.KeyGeneral;
+        if (!_rateLimit.TryConsume(msg.Actor, crimRateKey))
+            return;
+
         switch (msg.Action)
         {
             case CriminalRecordsAction.Refresh:
@@ -639,7 +668,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 return;
 
             case CriminalRecordsAction.Select:
-                ent.Comp.SelectedKey = msg.Key;
+                ent.Comp.SelectedKey = ComputerRateLimitSystem.Clamp(msg.Key, 64);
                 SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
                 return;
 
@@ -699,13 +728,20 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         if (msg.Action == CriminalRecordsAction.SetStatus)
         {
             newStatus = msg.Status;
-            newReason = newStatus == SecurityStatus.None ? string.Empty : RecordsDbCodec.SanitizeField(msg.Text);
+            newReason = newStatus == SecurityStatus.None ? string.Empty : RecordsDbCodec.SanitizeField(msg.Text, MaxCrimeNoteLength);
             newInitiator = newStatus == SecurityStatus.None ? string.Empty : actorName;
             summary = $"Set {cur.Name} status -> {newStatus}";
         }
         else if (msg.Action == CriminalRecordsAction.AddHistory)
         {
-            var note = RecordsDbCodec.SanitizeField(msg.Text);
+            if (newHistory.Count >= MaxCrimeHistoryEntries)
+            {
+                ent.Comp.StatusMessage = $"Crime history full (max {MaxCrimeHistoryEntries} entries).";
+                SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, ent.Comp.StatusMessage, msg.Actor);
+                return;
+            }
+
+            var note = RecordsDbCodec.SanitizeField(msg.Text, MaxCrimeNoteLength);
             if (string.IsNullOrWhiteSpace(note))
             {
                 ent.Comp.StatusMessage = "Enter a crime history note first.";
@@ -860,8 +896,9 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 break;
 
             case CriminalRecordsAction.AddHistory:
-                if (!string.IsNullOrWhiteSpace(rawText))
-                    _criminalRecords.TryAddHistory(key, rawText.Trim(), initiatorName);
+                var safeHistoryNote = RecordsDbCodec.SanitizeField(rawText, MaxCrimeNoteLength);
+                if (!string.IsNullOrWhiteSpace(safeHistoryNote))
+                    _criminalRecords.TryAddHistory(key, safeHistoryNote, initiatorName);
                 break;
 
             case CriminalRecordsAction.DeleteHistory:
@@ -873,6 +910,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
     private void SyncCriminalRecords(EntityUid progUid, EntityUid compUid, CriminalRecordsProgramComponent comp, EntityUid? actor)
     {
+        if (_bandwidth.GetTransfersForProgram(progUid).Count > 0)
+        {
+            SendCriminalRecordsFromLocalCache(progUid, compUid, comp, true, "Criminal records sync already in progress...", actor);
+            return;
+        }
+
         var online = false;
         var statusMsg = string.Empty;
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
