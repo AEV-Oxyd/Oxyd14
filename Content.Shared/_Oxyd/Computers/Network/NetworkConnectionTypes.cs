@@ -87,6 +87,8 @@ public sealed class ActiveNetworkConnectionEndpointRecord
     public EntityUid LocalUid;
     public EntityUid PeerUid;
     public EntityUid RouterUid;
+    public EntityUid? PeerRouterUid;
+    public IReadOnlyList<EntityUid>? RouteHops;
     public NetworkConnectionType ConnectionType;
     public string Description = string.Empty;
     public EntityUid? ProgramUid;

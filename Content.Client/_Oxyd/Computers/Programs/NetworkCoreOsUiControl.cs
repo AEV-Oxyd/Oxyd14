@@ -55,6 +55,14 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentButton _forceSyncBtn;
     private readonly ContentBoxContainer _syncLogsContainer;
 
+    private readonly ContentLabel _routerHeaderLabel;
+    private readonly ContentLabel _routerLockLabel;
+    private readonly ContentBoxContainer _routerControlsBox;
+    private readonly ContentLineEdit _routerGuidInput;
+    private readonly ContentLineEdit _routerDnsNameInput;
+    private readonly ContentLineEdit _routerDnsGuidInput;
+    private readonly ContentBoxContainer _routerAdminList;
+
     private readonly ContentBoxContainer _installedView;
     private readonly ContentWrapContainer _appsGrid;
 
@@ -126,7 +134,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             SeparationOverride = 4
         };
 
-        _coreTabBtn = new ContentButton { Name = "NetCoreTabCoreBtn", Text = "Core & Sync", MinWidth = 92, Pressed = true };
+        _coreTabBtn = new ContentButton { Name = "NetCoreTabCoreBtn", Text = "Router & Core", MinWidth = 104, Pressed = true };
         _coreTabBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SetTab, tabIndex: (int) NetworkCoreOsView.Core));
 
         _installedTabBtn = new ContentButton { Name = "NetCoreTabAppsBtn", Text = "Apps", MinWidth = 60 };
@@ -348,17 +356,175 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         statusCard.AddChild(statusCardBox);
         _coreView.AddChild(statusCard);
 
-        _coreView.AddChild(new ContentLabel
+        var mainSplit = new ContentBoxContainer
         {
-            Text = "NETWORK CORE PROVISIONING & SYNC LOG:",
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 6
+        };
+
+        // Integrated Router Admin Panel (left, primary)
+        var routerPanel = new ContentPanelContainer
+        {
+            Name = "NetCoreRouterAdminPanel",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SizeFlagsStretchRatio = 1.75f,
+            RectClipContent = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+        var routerPanelBox = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 4
+        };
+        _routerHeaderLabel = new ContentLabel
+        {
+            Name = "NetCoreRouterAdminHeader",
+            Text = "ROUTER ADMIN",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#00D4FF")
+        };
+        routerPanelBox.AddChild(_routerHeaderLabel);
+
+        _routerLockLabel = new ContentLabel
+        {
+            Name = "NetCoreRouterLockLabel",
+            Text = "ROUTER LOCKED — Swipe authorized ID card to unlock.",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#FF8888"),
+            Visible = false
+        };
+        routerPanelBox.AddChild(_routerLockLabel);
+
+        _routerControlsBox = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 4
+        };
+
+        var guidRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        _routerGuidInput = new ContentLineEdit
+        {
+            Name = "NetCoreBlacklistGuidInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Target GUID..."
+        };
+        var blkBtn = new ContentButton { Name = "NetCoreBlacklistButton", Text = "Blacklist", MinWidth = 72 };
+        blkBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+            NetworkCoreOsAction.RouterBlacklistGuid,
+            command: _routerGuidInput.Text ?? string.Empty));
+        var unblkBtn = new ContentButton { Name = "NetCoreUnblockButton", Text = "Unblock", MinWidth = 68 };
+        unblkBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+            NetworkCoreOsAction.RouterUnblacklistGuid,
+            command: _routerGuidInput.Text ?? string.Empty));
+        guidRow.AddChild(_routerGuidInput);
+        guidRow.AddChild(blkBtn);
+        guidRow.AddChild(unblkBtn);
+        _routerControlsBox.AddChild(guidRow);
+
+        var dnsRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        _routerDnsNameInput = new ContentLineEdit
+        {
+            Name = "NetCoreDnsNameInput",
+            HorizontalExpand = true,
+            PlaceHolder = "DNS Hostname..."
+        };
+        _routerDnsGuidInput = new ContentLineEdit
+        {
+            Name = "NetCoreDnsGuidInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Target GUID..."
+        };
+        var setDnsBtn = new ContentButton { Name = "NetCoreAddDnsButton", Text = "Add DNS", MinWidth = 72 };
+        setDnsBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+            NetworkCoreOsAction.RouterSetDns,
+            command: _routerDnsNameInput.Text ?? string.Empty,
+            argument: _routerDnsGuidInput.Text ?? string.Empty));
+        dnsRow.AddChild(_routerDnsNameInput);
+        dnsRow.AddChild(_routerDnsGuidInput);
+        dnsRow.AddChild(setDnsBtn);
+        _routerControlsBox.AddChild(dnsRow);
+
+        var routerScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true
+        };
+        _routerAdminList = new ContentBoxContainer
+        {
+            Name = "NetCoreRouterAdminList",
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 3
+        };
+        routerScroll.AddChild(_routerAdminList);
+        _routerControlsBox.AddChild(routerScroll);
+        routerPanelBox.AddChild(_routerControlsBox);
+        routerPanel.AddChild(routerPanelBox);
+
+        // Provisioning & Sync Log Panel (right)
+        var syncPanel = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SizeFlagsStretchRatio = 0.85f,
+            RectClipContent = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+        var syncPanelBox = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 4
+        };
+        syncPanelBox.AddChild(new ContentLabel
+        {
+            Text = "PROVISIONING & SYNC LOG:",
             FontColorOverride = Color.FromHex("#77B8D4")
         });
 
         var logScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
-            VerticalExpand = true,
-            MinHeight = 160f
+            VerticalExpand = true
         };
         _syncLogsContainer = new ContentBoxContainer
         {
@@ -367,7 +533,12 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             SeparationOverride = 2
         };
         logScroll.AddChild(_syncLogsContainer);
-        _coreView.AddChild(logScroll);
+        syncPanelBox.AddChild(logScroll);
+        syncPanel.AddChild(syncPanelBox);
+
+        mainSplit.AddChild(routerPanel);
+        mainSplit.AddChild(syncPanel);
+        _coreView.AddChild(mainSplit);
         root.AddChild(_coreView);
 
         // ---------------------------------------------------------------------
@@ -566,6 +737,8 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             });
         }
 
+        RebuildRouterAdminView(state.RouterAdmin);
+
         _activeAppsBar.ClearTabs();
 
         foreach (var rp in state.RunningPrograms)
@@ -589,6 +762,206 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         RebuildAppsGrid(state);
         RebuildSystemView(state);
         SyncVisibleChildProgram();
+    }
+
+    private void RebuildRouterAdminView(RouterUiState? router)
+    {
+        _routerAdminList.RemoveAllChildren();
+        if (router == null)
+        {
+            _routerHeaderLabel.Text = "ROUTER ADMIN — NO ROUTER DATA";
+            _routerLockLabel.Visible = false;
+            _routerControlsBox.Visible = false;
+            return;
+        }
+
+        if (router.IsLocked)
+        {
+            _routerHeaderLabel.Text = "ROUTER ADMIN — LOCKED";
+            _routerLockLabel.Text = string.IsNullOrWhiteSpace(router.StatusMessage)
+                ? "ROUTER LOCKED — Swipe authorized ID card to unlock."
+                : router.StatusMessage;
+            _routerLockLabel.Visible = true;
+            _routerControlsBox.Visible = false;
+            return;
+        }
+
+        _routerLockLabel.Visible = false;
+        _routerControlsBox.Visible = true;
+        _routerHeaderLabel.Text = $"ROUTER [{router.RouterGuid}] | {(router.IsPowered ? "ONLINE" : "OFFLINE")} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.BandwidthBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.UploadBps)}";
+
+        // 1. ACTIVE SESSIONS AT THE TOP
+        _routerAdminList.AddChild(new ContentLabel
+        {
+            Name = "NetCoreActiveSessionsHeader",
+            Text = $"ACTIVE SESSIONS ({router.Connections.Count}):",
+            FontColorOverride = Color.FromHex("#00FF88")
+        });
+        if (router.Connections.Count == 0)
+        {
+            _routerAdminList.AddChild(new ContentLabel
+            {
+                Text = "  (No active sessions)",
+                FontColorOverride = Color.FromHex("#778899"),
+                HorizontalExpand = true
+            });
+        }
+        else
+        {
+            foreach (var conn in router.Connections)
+            {
+                var capturedId = conn.ConnectionId;
+                var row = new ContentBoxContainer
+                {
+                    Name = "NetCoreSessionRow",
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 4
+                };
+                var desc = string.IsNullOrWhiteSpace(conn.Description) ? string.Empty : $" ({conn.Description})";
+                row.AddChild(new ContentLabel
+                {
+                    Text = $"[{conn.ConnectionType}] {conn.SourceGuid} -> {conn.TargetGuid}{desc}",
+                    HorizontalExpand = true
+                });
+                var killBtn = new ContentButton { Name = "NetCoreDropSessionButton", Text = "Drop", MinWidth = 52 };
+                killBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+                    NetworkCoreOsAction.RouterKillConnection,
+                    command: capturedId));
+                row.AddChild(killBtn);
+                _routerAdminList.AddChild(row);
+            }
+        }
+
+        // 2. DNS RECORDS (with Remove buttons)
+        _routerAdminList.AddChild(new ContentLabel
+        {
+            Name = "NetCoreDnsRecordsHeader",
+            Text = $"DNS RECORDS ({router.DnsRecords.Count}):",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#FFE066"),
+            Margin = new Thickness(0, 6, 0, 0)
+        });
+        if (router.DnsRecords.Count == 0)
+        {
+            _routerAdminList.AddChild(new ContentLabel
+            {
+                Text = "  (No DNS records)",
+                FontColorOverride = Color.FromHex("#778899"),
+                HorizontalExpand = true
+            });
+        }
+        else
+        {
+            foreach (var (k, v) in router.DnsRecords)
+            {
+                var capturedKey = k;
+                var row = new ContentBoxContainer
+                {
+                    Name = "NetCoreDnsRow",
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 4
+                };
+                row.AddChild(new ContentLabel
+                {
+                    Text = $"  {k} -> {v}",
+                    HorizontalExpand = true
+                });
+                var rmBtn = new ContentButton { Name = "NetCoreRemoveDnsButton", Text = "Remove", MinWidth = 64 };
+                rmBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+                    NetworkCoreOsAction.RouterRemoveDns,
+                    command: capturedKey));
+                row.AddChild(rmBtn);
+                _routerAdminList.AddChild(row);
+            }
+        }
+
+        // 3. CONNECTED DEVICES
+        _routerAdminList.AddChild(new ContentLabel
+        {
+            Name = "NetCoreConnectedDevicesHeader",
+            Text = $"CONNECTED DEVICES ({router.ConnectedDevices.Count}):",
+            FontColorOverride = Color.FromHex("#00D4FF"),
+            Margin = new Thickness(0, 6, 0, 0)
+        });
+        var shownGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (router.ConnectedDevices.Count == 0)
+        {
+            _routerAdminList.AddChild(new ContentLabel
+            {
+                Text = "  (No connected devices)",
+                FontColorOverride = Color.FromHex("#778899"),
+                HorizontalExpand = true
+            });
+        }
+        else
+        {
+            foreach (var dev in router.ConnectedDevices)
+            {
+                shownGuids.Add(dev.Guid);
+                var capturedGuid = dev.Guid;
+                var isBlacklisted = dev.IsBlacklisted;
+                var row = new ContentBoxContainer
+                {
+                    Name = "NetCoreDeviceRow",
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 4
+                };
+                row.AddChild(new ContentLabel
+                {
+                    Text = $"{dev.Guid} - {dev.Name} ({(isBlacklisted ? "BLOCKED" : dev.IsOnline ? "UP" : "DOWN")})",
+                    HorizontalExpand = true
+                });
+                var btn = new ContentButton { Text = isBlacklisted ? "Unblock" : "Block", MinWidth = 65 };
+                btn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+                    isBlacklisted ? NetworkCoreOsAction.RouterUnblacklistGuid : NetworkCoreOsAction.RouterBlacklistGuid,
+                    command: capturedGuid));
+                row.AddChild(btn);
+                _routerAdminList.AddChild(row);
+            }
+        }
+
+        // 4. Extra blacklisted GUIDs not currently in ConnectedDevices
+        var extraBlacklisted = new List<string>();
+        foreach (var blGuid in router.BlacklistedGuids)
+        {
+            if (!shownGuids.Contains(blGuid))
+                extraBlacklisted.Add(blGuid);
+        }
+
+        if (extraBlacklisted.Count > 0)
+        {
+            _routerAdminList.AddChild(new ContentLabel
+            {
+                Text = $"BLACKLISTED GUIDS ({extraBlacklisted.Count}):",
+                FontColorOverride = Color.FromHex("#FF8888"),
+                Margin = new Thickness(0, 6, 0, 0)
+            });
+            foreach (var blGuid in extraBlacklisted)
+            {
+                var capturedGuid = blGuid;
+                var row = new ContentBoxContainer
+                {
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 4
+                };
+                row.AddChild(new ContentLabel
+                {
+                    Text = $"  {blGuid} (BLOCKED)",
+                    HorizontalExpand = true,
+                    FontColorOverride = Color.FromHex("#FF9999")
+                });
+                var unblkBtn = new ContentButton { Text = "Unblock", MinWidth = 65 };
+                unblkBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+                    NetworkCoreOsAction.RouterUnblacklistGuid,
+                    command: capturedGuid));
+                row.AddChild(unblkBtn);
+                _routerAdminList.AddChild(row);
+            }
+        }
     }
 
     private void RebuildAppsGrid(NetworkCoreOsUiState state)

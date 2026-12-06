@@ -39,6 +39,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private OsProgramSystem _osPrograms = default!;
+    [Dependency] private StationAppsSystem _stationApps = default!;
+    [Dependency] private RecordsProgramsSystem _recordsPrograms = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private ServerStationSystem _station = default!;
     [Dependency] private StationRecordsSystem _records = default!;
@@ -53,7 +55,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
     [Dependency] private EntityQuery<DataServerComponent> _dataServerQuery = default!;
 
     private const int MaxSyncLogs = 40;
-    private const string DefaultRouterAppPath = "/bin/router.nte";
 
     public override void Initialize()
     {
@@ -72,7 +73,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         if (!ent.Comp.DefaultAppsLaunched)
         {
             ent.Comp.DefaultAppsLaunched = true;
-            _computer.TryLaunchExecutable(args.ComputerUid, DefaultRouterAppPath, out _, out _);
             ent.Comp.CurrentTab = NetworkCoreOsView.Core;
             Dirty(ent);
         }
@@ -196,6 +196,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 ent.Comp.LastSyncSummary = $"Manual resync completed ({added} new entries provisioned).";
                 AppendSyncLog(ent.Comp, ent.Comp.LastSyncSummary);
                 Dirty(ent);
+                if (added > 0)
+                    NotifyOpenRecordProgramsUpdated(includeManifest: true, includeStationRecords: true, includeCriminalRecords: true, includeWantedList: false);
                 break;
 
             case NetworkCoreOsAction.LaunchProgram:
@@ -284,6 +286,30 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                     out _,
                     msg.Actor);
                 break;
+
+            case NetworkCoreOsAction.RouterKillConnection:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.KillConnection, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterBlacklistGuid:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.BlacklistGuid, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterUnblacklistGuid:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.UnblacklistGuid, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterSetDns:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.SetDns, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterRemoveDns:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.RemoveDns, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterClearPackets:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.ClearPackets, msg.Command, msg.Argument, out _);
+                return;
         }
 
         UpdateCoreUi(ent.Owner);
@@ -365,6 +391,48 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             AppendSyncLog(coreProgEnt.Comp, $"[JOIN] Appended {name} ({jobTitle}) to DataServer records.");
             Dirty(coreProgEnt);
             UpdateCoreUi(coreProgEnt.Owner);
+            NotifyOpenRecordProgramsUpdated(includeManifest: true, includeStationRecords: true, includeCriminalRecords: true, includeWantedList: false);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGeneralRecordCreated(ref GeneralRecordCreatedEvent ev)
+    {
+        if (ev.Key.OriginStation == EntityUid.Invalid)
+            return;
+
+        var core = FindOperationalAutoSyncCore();
+        if (core == null)
+            return;
+
+        var (coreProgEnt, coreCompUid, routerHostUid) = core.Value;
+        var gen = ev.Record;
+
+        var appended = AppendCrewEntryToDataServers(
+            coreProgEnt,
+            coreCompUid,
+            routerHostUid,
+            ev.Key.OriginStation,
+            ev.Key.Id,
+            gen.Name,
+            gen.JobTitle,
+            gen.JobPrototype,
+            gen.JobIcon,
+            gen.Age,
+            gen.Species,
+            gen.Gender.ToString(),
+            gen.Fingerprint ?? string.Empty,
+            gen.DNA ?? string.Empty,
+            createIfMissing: false);
+
+        if (appended)
+        {
+            coreProgEnt.Comp.AutoSyncCount++;
+            coreProgEnt.Comp.LastSyncSummary = $"Auto-provisioned {gen.Name} ({gen.JobTitle})";
+            AppendSyncLog(coreProgEnt.Comp, $"[RECORD] Appended {gen.Name} ({gen.JobTitle}) to DataServer records.");
+            Dirty(coreProgEnt);
+            UpdateCoreUi(coreProgEnt.Owner);
+            NotifyOpenRecordProgramsUpdated(includeManifest: true, includeStationRecords: true, includeCriminalRecords: true, includeWantedList: false);
         }
     }
 
@@ -392,6 +460,7 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         AppendSyncLog(coreProgEnt.Comp, $"[SYNC] Updated record for {gen.Name} ({gen.JobTitle}).");
         Dirty(coreProgEnt);
         UpdateCoreUi(coreProgEnt.Owner);
+        NotifyOpenRecordProgramsUpdated(includeManifest: true, includeStationRecords: true, includeCriminalRecords: false, includeWantedList: false);
     }
 
     [SubscribeLocalEvent]
@@ -443,6 +512,7 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                         hist));
                     crimDb.Size = Math.Max(128, crimDb.Data.Count * 96);
                     _fileSystem.TryWriteFile(driveUid.Value, crimDb, fs);
+                    NotifyOpenRecordProgramsUpdated(includeManifest: false, includeStationRecords: false, includeCriminalRecords: true, includeWantedList: true);
                     break;
                 }
             }
@@ -543,7 +613,24 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             AppendSyncLog(coreProgEnt.Comp, $"[DEPART] Freed record slot for {removedName}.");
             Dirty(coreProgEnt);
             UpdateCoreUi(coreProgEnt.Owner);
+            NotifyOpenRecordProgramsUpdated(includeManifest: true, includeStationRecords: true, includeCriminalRecords: true, includeWantedList: false);
         }
+    }
+
+    private void NotifyOpenRecordProgramsUpdated(
+        bool includeManifest,
+        bool includeStationRecords,
+        bool includeCriminalRecords,
+        bool includeWantedList)
+    {
+        if (includeManifest)
+            _stationApps.RefreshOpenCrewManifests();
+        if (includeStationRecords)
+            _recordsPrograms.RefreshOpenStationRecords();
+        if (includeCriminalRecords)
+            _recordsPrograms.RefreshOpenCriminalRecords();
+        if (includeWantedList)
+            _stationApps.RefreshOpenWantedLists();
     }
 
     public int SyncAllStationRecordsToDataServers(Entity<NetworkCoreOsProgramComponent> coreProgEnt, EntityUid coreCompUid, EntityUid station)
@@ -890,6 +977,16 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             comp.SyncLogs.RemoveAt(0);
     }
 
+    public void RefreshAllCoreUis()
+    {
+        var query = EntityQueryEnumerator<NetworkCoreOsProgramComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            if (_ui.IsUiOpen(uid, ProgramUiKey.Key))
+                UpdateCoreUi(uid);
+        }
+    }
+
     public void UpdateCoreUi(EntityUid progUid)
     {
         if (!TryComp<NetworkCoreOsProgramComponent>(progUid, out var coreComp) ||
@@ -924,6 +1021,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             dataServerOnline = true;
             dataServerSummary = string.Join(", ", onlineServerNames);
         }
+
+        var routerAdmin = _router.BuildRouterUiState(compUid, coreComp.LastSyncSummary);
 
         var connectedDevices = 0;
         var activeConns = 0;
@@ -975,7 +1074,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 activeChild,
                 mirroredPorts,
                 string.IsNullOrWhiteSpace(authLabel) ? null : authLabel,
-                diskName));
+                diskName,
+                routerAdmin));
         }
     }
 

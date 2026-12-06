@@ -3398,8 +3398,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 if (k.StartsWith("__", StringComparison.Ordinal) || k.Equals("tampered", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                var strVal = ComputerRateLimitSystem.Clamp(v?.ToString() ?? string.Empty, 256);
-                if (string.IsNullOrEmpty(strVal))
+                var strVal = ComputerRateLimitSystem.Clamp(v?.ToString() ?? string.Empty, 2048);
+                if (string.IsNullOrEmpty(strVal) && k.Equals("Argument", StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 var safeKey = ComputerRateLimitSystem.Clamp(k, 64);

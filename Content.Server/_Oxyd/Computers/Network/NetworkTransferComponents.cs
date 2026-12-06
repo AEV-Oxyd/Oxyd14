@@ -37,6 +37,7 @@ public sealed class QueuedRouterTransfer
     public bool IsUpload;
 
     public EntityUid RouterUid;
+    public IReadOnlyList<EntityUid>? RouteHops;
     public EntityUid SourceCompUid;
     public EntityUid TargetCompUid;
     public EntityUid? InitiatorProgramUid;
@@ -98,9 +99,13 @@ public sealed partial class RegisteredEndpointChunkComponent : Component
 public sealed partial class RouterDeviceCacheComponent : Component
 {
     public bool CacheInitialized;
+    [ViewVariables]
     public HashSet<EntityUid> CachedDevices = new();
+    [ViewVariables]
     public Dictionary<string, HashSet<EntityUid>> CachedDevicesByTag = new(StringComparer.OrdinalIgnoreCase);
+    [ViewVariables]
     public FrozenDictionary<Type, HashSet<EntityUid>> CachedDevicesByCompType = FrozenDictionary<Type, HashSet<EntityUid>>.Empty;
+    [ViewVariables]
     public HashSet<EntityUid> PendingRemovalDevices = new();
 }
 
@@ -127,13 +132,57 @@ public sealed partial class PendingNetworkChunkIndexComponent : Component
 
 /// <summary>
 /// Singleton entity component storing global unindexed (unanchored/off-grid) routers and devices
-/// instead of keeping mutable state directly on <see cref="NetworkRouterSystem"/>.
+/// as well as consolidated multi-router <see cref="RouterNetwork"/> instances instead of keeping
+/// mutable state directly on <see cref="NetworkRouterSystem"/>.
 /// </summary>
 [RegisterComponent, UnsavedComponent]
 public sealed partial class NetworkRouterRegistrySingletonComponent : Component
 {
     public HashSet<EntityUid> UnindexedRouters = new();
     public HashSet<EntityUid> UnindexedDevices = new();
+    public Dictionary<Robust.Shared.Map.MapId, HashSet<EntityUid>> AnchoredRoutersByMap = new();
+    public Dictionary<EntityUid, Robust.Shared.Map.MapId> AnchoredRouterMap = new();
+
+    public bool TopologyDirty = true;
+    public int NextNetworkId = 1;
+    public Dictionary<int, RouterNetwork> Networks = new();
+    public Dictionary<EntityUid, RouterNetwork> RouterToNetwork = new();
+}
+
+/// <summary>
+/// Lightweight reference stored on routers participating in a cross-router connection.
+/// Startpoint and endpoint routers keep their standard <see cref="NetworkRouterComponent.ActiveConnections"/>
+/// records, while intermediate middle-man routers only hold this reference in
+/// <see cref="ActiveRouterTransitConnectionsComponent"/> and tear down the connection if they
+/// depower, lose links, shut down, or blacklist an endpoint.
+/// </summary>
+public sealed class RouterTransitConnectionRef
+{
+    public string ConnectionId = string.Empty;
+    public EntityUid OwnerRouterUid;
+    public EntityUid EndRouterUid;
+    public EntityUid SourceUid;
+    public EntityUid TargetUid;
+    public string SourceGuid = string.Empty;
+    public string TargetGuid = string.Empty;
+    public IReadOnlyList<EntityUid> RouteHops = Array.Empty<EntityUid>();
+
+    public bool IsMiddleMan(EntityUid routerUid)
+    {
+        return routerUid != OwnerRouterUid && routerUid != EndRouterUid;
+    }
+}
+
+/// <summary>
+/// Active Component attached ONLY to routers that currently carry one or more cross-router
+/// connection references (as startpoint, endpoint, or middle-man transit router).
+/// Removed automatically when <see cref="Connections"/> becomes empty.
+/// </summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class ActiveRouterTransitConnectionsComponent : Component
+{
+    [ViewVariables]
+    public Dictionary<string, RouterTransitConnectionRef> Connections = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>

@@ -1148,6 +1148,14 @@ public sealed partial class DataServerSystem : EntitySystem
         }
 
         var routerComp = _router.UnwrapComputerEntity(coreRouterHostOrComp);
+#if DEBUG
+        if ((HasComp<DebugFallbackNetworkEntityComponent>(coreRouterHostOrComp) ||
+             HasComp<DebugFallbackNetworkEntityComponent>(routerComp)) &&
+            TryEnsureDebugRepositoryServer(out _, out hostCompUid, out hostDriveUid, out hostFs))
+        {
+            return true;
+        }
+#endif
         if (_fileSystem.TryFindFileSystem(routerComp, out var rDrive, out var rFs))
         {
             hostCompUid = routerComp;

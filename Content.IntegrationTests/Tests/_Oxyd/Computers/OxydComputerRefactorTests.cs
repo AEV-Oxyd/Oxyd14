@@ -5413,7 +5413,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(8);
 
-        // 1) Verify StationNetworkRouter boots NetworkCoreOsProgramComponent (/bin/netcore_os.ntos) + auto-launches /bin/router.nte,
+        // 1) Verify StationNetworkRouter boots NetworkCoreOsProgramComponent (/bin/netcore_os.ntos) with integrated Router Admin (no redundant /bin/router.nte child),
         //    and BaseDataServer HDD ships with all record & camera .nte apps.
         await Server.WaitAssertion(() =>
         {
@@ -5423,8 +5423,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             routerBootUid = rComp.BootProgram!.Value;
             Assert.That(SEntMan.HasComponent<NetworkCoreOsProgramComponent>(routerBootUid), Is.True,
                 "StationNetworkRouter must boot the specialized NetworkCoreOsProgramComponent (/bin/netcore_os.ntos).");
-            Assert.That(rComp.RunningPrograms.Any(p => SEntMan.HasComponent<RouterProgramComponent>(p)), Is.True,
-                "Network Core OS must auto-launch Router Admin (/bin/router.nte) as a child program.");
+            Assert.That(rComp.RunningPrograms.Any(p => SEntMan.HasComponent<RouterProgramComponent>(p)), Is.False,
+                "Router Admin must be integrated into the Network Core OS base view instead of auto-launching a separate /bin/router.nte child program.");
 
             Assert.That(fsSys.TryFindFileSystem(serverCompUid, out var sDrive, out var sFs), Is.True);
             serverDriveUid = sDrive!.Value;
@@ -5479,6 +5479,9 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var win = GetWindow<ComputerDisplayWindow>();
             var netOsUi = GetControlFromChildren<NetworkCoreOsUiControl>(_ => true, win);
             Assert.That(netOsUi, Is.Not.Null, "StationNetworkRouter must render NetworkCoreOsUiControl.");
+            var routerAdminPanel = GetControlFromChildren<Control>(
+                c => c.Name == "NetCoreRouterAdminPanel", netOsUi!);
+            Assert.That(routerAdminPanel, Is.Not.Null, "StationNetworkRouter base view must integrate Router Admin panel.");
             var dsLabel = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(
                 l => l.Name == "NetCoreDataServerLabel", netOsUi!);
             Assert.That(dsLabel!.Text, Does.Not.Contain("None online").And.Not.Contain("Checking"),
@@ -5830,6 +5833,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
             farRouterHost = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 24.5f, 0.5f));
             powerSys.SetNeedsPower(farRouterHost, false);
+            Server.System<NetworkRouterSystem>().SetRouterWirelessPeerRange(farRouterHost, 0f);
 
             monitorHost = SEntMan.SpawnEntity("ComputerSurveillanceCameraMonitor", baseCoords);
             powerSys.SetNeedsPower(monitorHost, false);
@@ -11712,5 +11716,703 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             GetWindow<ComputerDisplayWindow>()?.Close();
         });
         await RunTicks(4);
+    }
+
+    [Test]
+    public async Task TestMultiRouterNetworkConsolidationRoutingAndMiddleManTeardown()
+    {
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var bwSys = Server.System<NetworkBandwidthSystem>();
+        var compSys = Server.System<OxydComputerSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var devLinkSys = Server.System<Content.Shared.DeviceLinking.Systems.DeviceLinkSystem>();
+        var mapSys = Server.System<SharedMapSystem>();
+
+        EntityUid r1 = default;
+        EntityUid r2 = default;
+        EntityUid r3 = default;
+        EntityUid r4 = default;
+        EntityUid wsSourceHost = default;
+        EntityUid wsSourceComp = default;
+        EntityUid wsTargetHost = default;
+        EntityUid wsTargetComp = default;
+        EntityUid wsIsolatedHost = default;
+        EntityUid wsIsolatedComp = default;
+        EntityUid camOnR3 = default;
+
+        await Server.WaitPost(() =>
+        {
+            var gridUid = SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid!.Value;
+            var grid = SEntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(gridUid);
+            var tile = new Tile(1);
+
+            for (var x = -6; x <= 38; x++)
+                mapSys.SetTile(gridUid, grid, new Robust.Shared.Maths.Vector2i(x, 0), tile);
+
+            // Spawn 4 routers along X axis with tight LookupRange (6 tiles) so each router
+            // covers only its local devices and does not overlap distant routers' devices.
+            r1 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 0.5f, 0.5f));
+            r2 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 8.5f, 0.5f));
+            r3 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 16.5f, 0.5f));
+            r4 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 30.5f, 0.5f));
+
+            powerSys.SetNeedsPower(r1, false);
+            powerSys.SetNeedsPower(r2, false);
+            powerSys.SetNeedsPower(r3, false);
+            powerSys.SetNeedsPower(r4, false);
+
+            routerSys.SetRouterLookupRange(r1, 6f);
+            routerSys.SetRouterLookupRange(r2, 6f);
+            routerSys.SetRouterLookupRange(r3, 6f);
+            routerSys.SetRouterLookupRange(r4, 6f);
+            routerSys.SetRouterWirelessPeerRange(r1, 0f);
+            routerSys.SetRouterWirelessPeerRange(r2, 0f);
+            routerSys.SetRouterWirelessPeerRange(r3, 0f);
+            routerSys.SetRouterWirelessPeerRange(r4, 0f);
+
+            // Source workstation on R1 only (x=-3.5 -> dist 4 to R1, 12 to R2)
+            wsSourceHost = SEntMan.SpawnEntity("OxydWorkstationComputer", new EntityCoordinates(gridUid, -3.5f, 0.5f));
+            powerSys.SetNeedsPower(wsSourceHost, false);
+            wsSourceComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsSourceHost).ComputerEntity!.Value;
+
+            // Target workstation + tagged camera on R3 only (x=20.5 -> dist 4 to R3, 12 to R2)
+            wsTargetHost = SEntMan.SpawnEntity("OxydWorkstationComputer", new EntityCoordinates(gridUid, 20.5f, 0.5f));
+            powerSys.SetNeedsPower(wsTargetHost, false);
+            wsTargetComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsTargetHost).ComputerEntity!.Value;
+
+            camOnR3 = SEntMan.SpawnEntity("SurveillanceCameraSecurity", new EntityCoordinates(gridUid, 19.5f, 0.5f));
+            powerSys.SetNeedsPower(camOnR3, false);
+
+            // Isolated workstation on R4 only (x=33.5 -> dist 3 to R4)
+            wsIsolatedHost = SEntMan.SpawnEntity("OxydWorkstationComputer", new EntityCoordinates(gridUid, 33.5f, 0.5f));
+            powerSys.SetNeedsPower(wsIsolatedHost, false);
+            wsIsolatedComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsIsolatedHost).ComputerEntity!.Value;
+        });
+        await RunTicks(10);
+
+        // 1) Before linking routers, each router is its own isolated RouterNetwork.
+        await Server.WaitAssertion(() =>
+        {
+            var n1 = routerSys.GetRouterNetwork(r1);
+            var n2 = routerSys.GetRouterNetwork(r2);
+            var n3 = routerSys.GetRouterNetwork(r3);
+            var n4 = routerSys.GetRouterNetwork(r4);
+
+            Assert.That(n1, Is.Not.Null);
+            Assert.That(n2, Is.Not.Null);
+            Assert.That(n3, Is.Not.Null);
+            Assert.That(n4, Is.Not.Null);
+            Assert.That(ReferenceEquals(n1, n2), Is.False, "Unlinked routers must stay in separate networks.");
+            Assert.That(ReferenceEquals(n1, n3), Is.False, "Unlinked routers must stay in separate networks.");
+
+            var srcRouter = routerSys.FindNearestRouter(wsSourceComp);
+            var dstRouter = routerSys.FindNearestRouter(wsTargetComp);
+            Assert.That(srcRouter, Is.Not.Null);
+            Assert.That(srcRouter!.Value.Owner, Is.EqualTo(r1));
+            Assert.That(dstRouter, Is.Not.Null);
+            Assert.That(dstRouter!.Value.Owner, Is.EqualTo(r3));
+
+            Assert.That(routerSys.CanConnect(wsSourceComp, wsTargetComp, out _, out var unlinkedErr), Is.False);
+            Assert.That(unlinkedErr, Does.Contain("different network router"));
+
+            // Link R1 <-> R2 via DeviceLink and R2 <-> R3 via LinkRouters to form chain R1 -- R2 -- R3.
+            devLinkSys.SaveLinks(null, r1, r2, new List<Content.Shared.DeviceLinking.DeviceLink>
+            {
+                new("MachineStatusSender", "MachineCommandReceiver")
+            });
+            Assert.That(routerSys.LinkRouters(r2, r3), Is.True);
+        });
+        await RunTicks(4);
+
+        // 2) Verify consolidated RouterNetwork stores direct references to member routers' caches
+        //    and supports consolidated device lookup & shortest-path route queries.
+        string activeConnId = string.Empty;
+        await Server.WaitAssertion(() =>
+        {
+            var net1 = routerSys.GetRouterNetwork(r1);
+            var net2 = routerSys.GetRouterNetwork(r2);
+            var net3 = routerSys.GetRouterNetwork(r3);
+            var net4 = routerSys.GetRouterNetwork(r4);
+
+            Assert.That(net1, Is.Not.Null);
+            Assert.That(ReferenceEquals(net1, net2), Is.True, "Linked R1 and R2 must share a consolidated RouterNetwork.");
+            Assert.That(ReferenceEquals(net1, net3), Is.True, "Linked R2 and R3 must share the same consolidated RouterNetwork.");
+            Assert.That(net1!.Routers.Count, Is.EqualTo(3));
+            Assert.That(ReferenceEquals(net1, net4), Is.False, "Unlinked R4 must remain in a separate RouterNetwork.");
+
+            // Verify zero-copy reference consolidation into RouterNetwork buckets.
+            var r1Cache = SEntMan.GetComponent<RouterDeviceCacheComponent>(r1);
+            var r3Cache = SEntMan.GetComponent<RouterDeviceCacheComponent>(r3);
+            Assert.That(ReferenceEquals(net1.RouterCaches[r1], r1Cache), Is.True);
+            Assert.That(ReferenceEquals(net1.RouterCaches[r3], r3Cache), Is.True);
+            Assert.That(net1.DeviceBuckets.Any(b => b.RouterUid == r1 && ReferenceEquals(b.Devices, r1Cache.CachedDevices)), Is.True);
+            Assert.That(net1.DeviceBuckets.Any(b => b.RouterUid == r3 && ReferenceEquals(b.Devices, r3Cache.CachedDevices)), Is.True);
+            Assert.That(
+                net1.CompTypeBuckets[typeof(OxydComputerComponent)]
+                    .Any(b => b.RouterUid == r3 && ReferenceEquals(b.Devices, r3Cache.CachedDevicesByCompType[typeof(OxydComputerComponent)])),
+                Is.True,
+                "RouterNetwork.CompTypeBuckets must store direct references to each router's typed cache buckets.");
+
+            // Consolidated discovery across R1 -- R2 -- R3 finds target workstation & camera on R3, not isolated R4.
+            var reachableComps = routerSys.GetReachableDevicesWithComp<OxydComputerComponent>(wsSourceComp);
+            Assert.That(reachableComps.Any(e => e.Owner == wsTargetComp), Is.True,
+                "Device on R3 must be discoverable from R1 via consolidated RouterNetwork.");
+            Assert.That(reachableComps.Any(e => e.Owner == wsIsolatedComp), Is.False,
+                "Device on isolated R4 must not be discoverable from R1's network.");
+
+            var reachableCams = routerSys.GetReachableDevicesWithComp<Content.Shared.SurveillanceCamera.Components.SurveillanceCameraComponent>(wsSourceComp);
+            Assert.That(reachableCams.Any(e => e.Owner == camOnR3), Is.True,
+                "Camera on R3 must be discoverable from R1 via consolidated RouterNetwork.");
+
+            var camTag = routerSys.GetPrimaryGroupingTag(camOnR3);
+            var byTag = routerSys.GetReachableDevicesByTag(wsSourceComp, camTag);
+            Assert.That(byTag, Does.Contain(camOnR3),
+                "Tag lookup on consolidated RouterNetwork must find tagged device exposed by R3.");
+
+            // Pathfinding framework returns exact ordered hop list [R1, R2, R3].
+            Assert.That(routerSys.TryFindRoute(wsSourceComp, wsTargetComp, out var route, out var routeErr), Is.True, routeErr);
+            Assert.That(route, Is.Not.Null);
+            Assert.That(route!.Hops, Is.EqualTo(new[] { r1, r2, r3 }));
+            Assert.That(route.StartRouter, Is.EqualTo(r1));
+            Assert.That(route.EndRouter, Is.EqualTo(r3));
+            Assert.That(route.IsCrossRouter, Is.True);
+            Assert.That(route.HasTransitRouters, Is.True);
+            Assert.That(route.TransitRouters.ToList(), Is.EqualTo(new[] { r2 }));
+            Assert.That(route.PassesThrough(r2), Is.True);
+            Assert.That(route.IsTransitRouter(r2), Is.True);
+            Assert.That(route.IsTransitRouter(r1), Is.False);
+            Assert.That(route.IsTransitRouter(r3), Is.False);
+
+            Assert.That(routerSys.TryFindRouteToDevice(r1, wsTargetComp, out var toDevRoute), Is.True);
+            Assert.That(toDevRoute!.Hops, Is.EqualTo(new[] { r1, r2, r3 }));
+
+            // Allow remote control on wsTargetComp and open a persistent cross-router connection.
+            var targetOxyd = SEntMan.GetComponent<OxydComputerComponent>(wsTargetComp);
+            targetOxyd.AllowRemoteControl = true;
+            targetOxyd.RemoteLocked = false;
+            targetOxyd.LockPassword = string.Empty;
+            targetOxyd.SshPassword = string.Empty;
+
+            var ok = routerSys.AttemptConnection(
+                wsSourceComp,
+                wsTargetComp,
+                NetworkConnectionType.Ssh,
+                new NetworkConnectionCredentials { AllowPublicRead = true, Description = "Cross-Router SSH" },
+                out activeConnId,
+                out var sharedRouter,
+                out var connRoute,
+                out var connErr,
+                registerPersistentConnection: true);
+
+            Assert.That(ok, Is.True, $"Expected cross-router AttemptConnection to succeed, got: {connErr}");
+            Assert.That(sharedRouter!.Value.Owner, Is.EqualTo(r1));
+            Assert.That(connRoute!.Hops, Is.EqualTo(new[] { r1, r2, r3 }));
+
+            // Startpoint & endpoint keep standard ActiveNetworkConnectionsComponent records & ActiveConnections on R1/R3.
+            Assert.That(routerSys.HasActiveConnection(wsSourceComp, wsTargetComp, NetworkConnectionType.Ssh), Is.True);
+            var srcConns = SEntMan.GetComponent<ActiveNetworkConnectionsComponent>(wsSourceComp);
+            var dstConns = SEntMan.GetComponent<ActiveNetworkConnectionsComponent>(wsTargetComp);
+            Assert.That(srcConns.Connections.Any(c => c.ConnectionId == activeConnId && c.RouterUid == r1 && c.PeerRouterUid == r3), Is.True);
+            Assert.That(dstConns.Connections.Any(c => c.ConnectionId == activeConnId && c.RouterUid == r3 && c.PeerRouterUid == r1), Is.True);
+
+            var r1Comp = SEntMan.GetComponent<NetworkRouterComponent>(r1);
+            var r2Comp = SEntMan.GetComponent<NetworkRouterComponent>(r2);
+            var r3Comp = SEntMan.GetComponent<NetworkRouterComponent>(r3);
+            Assert.That(r1Comp.ActiveConnections.Any(c => c.ConnectionId == activeConnId), Is.True);
+            Assert.That(r3Comp.ActiveConnections.Any(c => c.ConnectionId == activeConnId), Is.True);
+
+            // Middle-man router R2 does NOT duplicate into ActiveConnections; it only stores a lightweight transit ref.
+            Assert.That(r2Comp.ActiveConnections.Any(c => c.ConnectionId == activeConnId), Is.False,
+                "Middle-man router must not duplicate endpoint ActiveConnections records.");
+            var r2Transit = routerSys.GetTransitConnections(r2);
+            Assert.That(r2Transit.Any(t => t.ConnectionId == activeConnId && t.IsMiddleMan(r2) && t.OwnerRouterUid == r1 && t.EndRouterUid == r3), Is.True,
+                "Middle-man router must store a lightweight RouterTransitConnectionRef.");
+
+            // Cross-router packet validation logs across all hops [R1, R2, R3].
+            var pkt = new NetworkDataPacket
+            {
+                SourceAddress = routerSys.EnsureDeviceGuid(wsSourceComp),
+                TargetAddress = routerSys.EnsureDeviceGuid(wsTargetComp),
+                Protocol = "TEST/XROUTE",
+                PayloadSummary = "Cross-router packet",
+                ByteSize = 128
+            };
+            Assert.That(routerSys.RecordAndValidatePacket(wsSourceComp, wsTargetComp, pkt), Is.True);
+            Assert.That(r1Comp.RecordedPackets.Any(p => p.Protocol == "TEST/XROUTE"), Is.True);
+            Assert.That(r2Comp.RecordedPackets.Any(p => p.Protocol == "TEST/XROUTE"), Is.True);
+            Assert.That(r3Comp.RecordedPackets.Any(p => p.Protocol == "TEST/XROUTE"), Is.True);
+        });
+
+        // 3) Depower middle-man router R2 -> immediately breaks the cross-router connection & splits the network!
+        await Server.WaitPost(() =>
+        {
+            powerSys.SetNeedsPower(r2, true);
+            routerSys.NotifyHostPowerChanged(r2, SEntMan.GetComponent<EmbeddedComputerHostComponent>(r2).ComputerEntity, false);
+        });
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(routerSys.HasActiveConnection(wsSourceComp, wsTargetComp), Is.False,
+                "Depowering middle-man router R2 must immediately tear down the cross-router connection.");
+
+            var r1Comp = SEntMan.GetComponent<NetworkRouterComponent>(r1);
+            var r3Comp = SEntMan.GetComponent<NetworkRouterComponent>(r3);
+            Assert.That(r1Comp.ActiveConnections.Any(c => c.ConnectionId == activeConnId), Is.False);
+            Assert.That(r3Comp.ActiveConnections.Any(c => c.ConnectionId == activeConnId), Is.False);
+            Assert.That(routerSys.GetTransitConnections(r1).Count, Is.EqualTo(0));
+            Assert.That(routerSys.GetTransitConnections(r2).Count, Is.EqualTo(0));
+            Assert.That(routerSys.GetTransitConnections(r3).Count, Is.EqualTo(0));
+
+            Assert.That(routerSys.CanConnect(wsSourceComp, wsTargetComp, out _, out _), Is.False,
+                "Source and target must not be able to connect while middle-man R2 is depowered.");
+            Assert.That(ReferenceEquals(routerSys.GetRouterNetwork(r1), routerSys.GetRouterNetwork(r3)), Is.False,
+                "Depowering R2 must split the consolidated RouterNetwork.");
+        });
+
+        // 4) Re-power R2 -> network reunites; test cross-router queued transfer + middle-man blacklist teardown
+        //    and explicit LinkRouters / UnlinkRouters with R4.
+        var transferAborted = false;
+        string abortReason = string.Empty;
+
+        await Server.WaitPost(() =>
+        {
+            powerSys.SetNeedsPower(r2, false);
+            routerSys.NotifyHostPowerChanged(r2, SEntMan.GetComponent<EmbeddedComputerHostComponent>(r2).ComputerEntity, true);
+        });
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ReferenceEquals(routerSys.GetRouterNetwork(r1), routerSys.GetRouterNetwork(r3)), Is.True,
+                "Re-powering R2 must reunite R1, R2, and R3 into one RouterNetwork.");
+
+            var r1Comp = SEntMan.GetComponent<NetworkRouterComponent>(r1);
+            var enqueued = bwSys.EnqueueRouterTransfer((r1, r1Comp), new QueuedRouterTransfer
+            {
+                Protocol = "TEST/XFER",
+                Description = "Cross-router big file",
+                IsUpload = true,
+                SourceCompUid = wsSourceComp,
+                TargetCompUid = wsTargetComp,
+                TotalBytes = 512 * 1024,
+                OnAborted = (_, reason) =>
+                {
+                    transferAborted = true;
+                    abortReason = reason;
+                }
+            });
+            Assert.That(enqueued, Is.True, "Cross-router transfer must enqueue cleanly.");
+            Assert.That(routerSys.GetTransitConnections(r2).Count, Is.GreaterThanOrEqualTo(1),
+                "Middle-man router R2 must track transit reference for cross-router transfer.");
+        });
+        await RunTicks(3);
+
+        // Blacklisting source GUID on middle-man R2 must abort the cross-router transfer and block new routes.
+        await Server.WaitAssertion(() =>
+        {
+            var r2Comp = SEntMan.GetComponent<NetworkRouterComponent>(r2);
+            var srcGuid = routerSys.EnsureDeviceGuid(wsSourceComp);
+            routerSys.BlacklistGuid((r2, r2Comp), srcGuid);
+
+            Assert.That(transferAborted, Is.True, "Blacklisting source on middle-man R2 must abort active cross-router transfer.");
+            Assert.That(routerSys.TryFindRoute(wsSourceComp, wsTargetComp, out _, out _), Is.False,
+                "Route through blacklisting middle-man R2 must be blocked.");
+
+            routerSys.UnblacklistGuid((r2, r2Comp), srcGuid);
+            Assert.That(routerSys.TryFindRoute(wsSourceComp, wsTargetComp, out _, out _), Is.True);
+
+            // Link R3 <-> R4 to form 4-router chain [R1, R2, R3, R4], open connection, then UnlinkRouters(R3, R4).
+            Assert.That(routerSys.LinkRouters(r3, r4), Is.True);
+            var isoOxyd = SEntMan.GetComponent<OxydComputerComponent>(wsIsolatedComp);
+            isoOxyd.AllowRemoteControl = true;
+            isoOxyd.RemoteLocked = false;
+            isoOxyd.LockPassword = string.Empty;
+            isoOxyd.SshPassword = string.Empty;
+
+            Assert.That(routerSys.AttemptConnection(
+                wsSourceComp,
+                wsIsolatedComp,
+                NetworkConnectionType.Ssh,
+                new NetworkConnectionCredentials { AllowPublicRead = true, Description = "4-Hop SSH" },
+                out _,
+                out _,
+                out var fourHopRoute,
+                out var fourErr,
+                registerPersistentConnection: true), Is.True, fourErr);
+            Assert.That(fourHopRoute!.Hops, Is.EqualTo(new[] { r1, r2, r3, r4 }));
+            Assert.That(fourHopRoute.TransitRouters.ToList(), Is.EqualTo(new[] { r2, r3 }));
+            Assert.That(routerSys.HasActiveConnection(wsSourceComp, wsIsolatedComp), Is.True);
+
+            Assert.That(routerSys.UnlinkRouters(r3, r4), Is.True);
+            Assert.That(routerSys.HasActiveConnection(wsSourceComp, wsIsolatedComp), Is.False,
+                "Unlinking routers along an active route must immediately break the cross-router connection.");
+        });
+        await RunTicks(2);
+    }
+
+    [Test]
+    public async Task TestDevMapTwoRoutersAllCamerasAccessible()
+    {
+        var devMap = await Pair.LoadTestMap(new Robust.Shared.Utility.ResPath("/Maps/Test/dev_map.yml"));
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var camSys = Server.System<OxydCameraSystem>();
+        var xformSys = Server.System<SharedTransformSystem>();
+
+        EntityUid r1 = default;
+        EntityUid r2 = default;
+        EntityUid monitorHost = default;
+        EntityUid monitorComp = default;
+        var allMapCameras = new List<EntityUid>();
+
+        await Server.WaitPost(() =>
+        {
+            var mainGrid = devMap.Grid.Owner;
+
+            // Collect every SurveillanceCamera on dev_map's MapId (spanning both the main grid and secondary grid).
+            var camQuery = SEntMan.EntityQueryEnumerator<Content.Shared.SurveillanceCamera.Components.SurveillanceCameraComponent, TransformComponent>();
+            while (camQuery.MoveNext(out var camUid, out _, out var camXform))
+            {
+                if (camXform.MapID != devMap.MapId)
+                    continue;
+
+                if (SEntMan.HasComponent<ApcPowerReceiverComponent>(camUid))
+                    powerSys.SetNeedsPower(camUid, false);
+
+                allMapCameras.Add(camUid);
+            }
+
+            // Place 2 default StationNetworkRouters at opposite ends of dev_map (within 256m wireless peer range)
+            // without manually DeviceLinking them, plus a Camera Monitor near Router 1.
+            r1 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(mainGrid, 26.5f, 25.5f));
+            powerSys.SetNeedsPower(r1, false);
+
+            r2 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(mainGrid, 58.5f, 41.5f));
+            powerSys.SetNeedsPower(r2, false);
+
+            monitorHost = SEntMan.SpawnEntity("ComputerSurveillanceCameraMonitor", new EntityCoordinates(mainGrid, 26.5f, 26.5f));
+            powerSys.SetNeedsPower(monitorHost, false);
+            monitorComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(monitorHost).ComputerEntity!.Value;
+        });
+        await RunTicks(10);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(allMapCameras.Count, Is.GreaterThanOrEqualTo(5),
+                "Expected dev_map.yml to contain at least 5 surveillance cameras (including the secondary grid camera).");
+
+            // Both routers placed within default 256m wireless peer range must automatically consolidate into one RouterNetwork.
+            var net1 = routerSys.GetRouterNetwork(r1);
+            var net2 = routerSys.GetRouterNetwork(r2);
+            Assert.That(net1, Is.Not.Null);
+            Assert.That(net2, Is.Not.Null);
+            Assert.That(ReferenceEquals(net1, net2), Is.True,
+                "Two StationNetworkRouters placed within 256m on dev_map must automatically form one consolidated RouterNetwork.");
+
+            // Verify some cameras are closer to r1 and some are closer to r2 (so cross-router access is exercised).
+            var r1Owned = 0;
+            var r2Owned = 0;
+            foreach (var camUid in allMapCameras)
+            {
+                var closest = routerSys.FindClosestRouterForDevice(camUid);
+                Assert.That(closest, Is.Not.Null,
+                    $"Camera {camUid} ({SEntMan.GetComponent<MetaDataComponent>(camUid).EntityName}, grid={SEntMan.GetComponent<TransformComponent>(camUid).GridUid}, pos={xformSys.GetMapCoordinates(camUid)}) must be covered by a router.");
+                if (closest!.Value.Owner == r1)
+                    r1Owned++;
+                else if (closest.Value.Owner == r2)
+                    r2Owned++;
+            }
+
+            Assert.That(r1Owned, Is.GreaterThan(0), "Expected at least one camera to be closest to Router 1.");
+            Assert.That(r2Owned, Is.GreaterThan(0), "Expected at least one camera to be closest to Router 2.");
+
+            // Monitor near Router 1 must discover ALL cameras on dev_map (both r1-owned, r2-owned, and cross-grid!).
+            var reachable = routerSys.GetReachableDevicesWithComp<Content.Shared.SurveillanceCamera.Components.SurveillanceCameraComponent>(monitorComp);
+            var reachableSet = reachable.Select(e => e.Owner).ToHashSet();
+            foreach (var camUid in allMapCameras)
+            {
+                Assert.That(reachableSet.Contains(camUid), Is.True,
+                    $"Camera {camUid} ({SEntMan.GetComponent<MetaDataComponent>(camUid).EntityName}) must be reachable from monitor on Router 1.");
+
+                // Verify AttemptConnection succeeds for every camera (using SystemAdmin credentials).
+                var creds = new NetworkConnectionCredentials
+                {
+                    AccessTags = new ProtoId<Content.Shared.Access.AccessLevelPrototype>[] { "SystemAdmin" },
+                    IncludeSystemAdmin = true,
+                    Description = "DevMap Camera Test"
+                };
+                Assert.That(routerSys.AttemptConnection(
+                    monitorComp,
+                    camUid,
+                    NetworkConnectionType.CameraFeed,
+                    creds,
+                    out _,
+                    out _,
+                    out var route,
+                    out var err,
+                    registerPersistentConnection: false), Is.True, $"Failed to connect to camera {camUid}: {err}");
+                Assert.That(route, Is.Not.Null);
+            }
+        });
+    }
+
+    [Test]
+    public async Task TestDownloaderTopQueueIntegratedRouterAdminAndAtmosPacketSnifferEditor()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var fsSys = Server.System<SharedFileSystemSystem>();
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var powerSys = Server.System<Content.Server.Power.EntitySystems.PowerReceiverSystem>();
+        var lockSys = Server.System<Content.Shared.Lock.LockSystem>();
+
+        EntityUid routerHost = default;
+        EntityUid routerCompUid = default;
+        EntityUid routerBootUid = default;
+        EntityUid serverHost = default;
+        EntityUid serverCompUid = default;
+        EntityUid wsHost = default;
+        EntityUid wsCompUid = default;
+        EntityUid alarmHost = default;
+        EntityUid dlProg = default;
+        EntityUid snifferProg = default;
+        string alarmGuid = string.Empty;
+
+        await Server.WaitAssertion(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(SPlayer, coords);
+
+            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            powerSys.SetNeedsPower(routerHost, false);
+            lockSys.Unlock(routerHost, SPlayer);
+            compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out routerCompUid);
+
+            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            powerSys.SetNeedsPower(serverHost, false);
+            compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverCompUid);
+
+            wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
+            powerSys.SetNeedsPower(wsHost, false);
+            compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsCompUid);
+
+            alarmHost = SEntMan.SpawnEntity("AirAlarm", coords);
+            powerSys.SetNeedsPower(alarmHost, false);
+            lockSys.Unlock(alarmHost, SPlayer);
+            alarmGuid = routerSys.EnsureDeviceGuid(alarmHost);
+        });
+        await RunTicks(10);
+
+        // -----------------------------------------------------------------
+        // 1) Downloader shows currently downloading apps at the TOP
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsCompUid, out var wsDrive, out var wsFs), Is.True);
+            fsSys.TryDeleteFile(wsDrive!.Value, "/bin/nanotask.nte", wsFs!);
+            fsSys.TryDeleteFile(wsDrive.Value, "/bin/astronav.nte", wsFs);
+            fsSys.TryDeleteFile(wsDrive.Value, "/bin/crew_manifest.nte", wsFs);
+
+            Assert.That(compSys.TryLaunchExecutable(wsCompUid, "/bin/downloader.nte", out var dUid, out var dErr, SPlayer), Is.True, dErr);
+            dlProg = dUid!.Value;
+            compSys.SwitchActiveProgram(wsCompUid, dlProg);
+            compSys.OpenComputerForActor(wsCompUid, SPlayer);
+        });
+        await RunTicks(8);
+
+        await SendBui(ProgramUiKey.Key, new DownloaderActionMessage(DownloaderAction.DownloadItem, "/bin/nanotask.nte"), FromServer(dlProg));
+        await RunTicks(3);
+
+        string dlStatus = string.Empty;
+        await Server.WaitAssertion(() =>
+        {
+            dlStatus = SEntMan.GetComponent<DownloaderProgramComponent>(dlProg).StatusMessage;
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var dlUi = GetControlFromChildren<DownloaderUiControl>(_ => true, win)!;
+            var queueSec = GetControlFromChildren<Control>(c => c.Name == "DownloaderQueueSection", dlUi)!;
+            var repoSec = GetControlFromChildren<Control>(c => c.Name == "DownloaderRepoSection", dlUi)!;
+            Assert.That(queueSec.Visible, Is.True, $"Active download queue section must be visible while downloading. Status='{dlStatus}'");
+            Assert.That(queueSec.GetPositionInParent(), Is.LessThan(repoSec.GetPositionInParent()),
+                "Active downloads queue section must appear ABOVE the remote repository section.");
+
+            var repoRowsBox = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentBoxContainer>(
+                c => c.Name == "DownloaderRepoRowsBox", dlUi)!;
+            Assert.That(repoRowsBox.ChildCount, Is.GreaterThanOrEqualTo(2));
+            var firstRepoRow = repoRowsBox.GetChild(0);
+            var firstLbl = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(_ => true, firstRepoRow)!;
+            Assert.That(firstLbl.Text, Does.Contain("Tasks").Or.Contain("NanoTask"),
+                $"Currently downloading app must sort to the top of the repository list (first row was '{firstLbl.Text}').");
+            win.Close();
+        });
+        await RunTicks(4);
+
+        // -----------------------------------------------------------------
+        // 2) Router Admin integrated into NetworkCoreOs base view, Active Sessions at TOP, DNS removal works
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            var rComp = SEntMan.GetComponent<OxydComputerComponent>(routerCompUid);
+            routerBootUid = rComp.BootProgram!.Value;
+            Assert.That(rComp.RunningPrograms.Any(p => SEntMan.HasComponent<RouterProgramComponent>(p)), Is.False,
+                "Router Admin must be integrated into the base NetworkCoreOs view rather than running as a separate app.");
+
+            var wsGuid = routerSys.EnsureDeviceGuid(wsCompUid);
+            var srvGuid = routerSys.EnsureDeviceGuid(serverCompUid);
+            routerSys.RegisterActiveConnection(wsCompUid, wsGuid, srvGuid, "SSH", "Admin Session");
+
+            var routerComp = SEntMan.GetComponent<NetworkRouterComponent>(routerHost);
+            routerComp.DnsRecords["custom-dns"] = srvGuid;
+            SEntMan.Dirty(routerHost, routerComp);
+
+            compSys.OpenComputerForActor(routerCompUid, SPlayer);
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var netOsUi = GetControlFromChildren<NetworkCoreOsUiControl>(_ => true, win)!;
+            var adminList = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentBoxContainer>(
+                c => c.Name == "NetCoreRouterAdminList", netOsUi)!;
+            Assert.That(adminList.VisibleInTree, Is.True, "Integrated Router Admin list must be visible in the base view.");
+
+            var sessionsHdr = GetControlFromChildren<Control>(c => c.Name == "NetCoreActiveSessionsHeader", adminList)!;
+            var dnsHdr = GetControlFromChildren<Control>(c => c.Name == "NetCoreDnsRecordsHeader", adminList)!;
+            var devHdr = GetControlFromChildren<Control>(c => c.Name == "NetCoreConnectedDevicesHeader", adminList)!;
+            Assert.That(sessionsHdr.GetPositionInParent(), Is.LessThan(dnsHdr.GetPositionInParent()),
+                "Active Sessions must appear ABOVE DNS Records in Router Admin.");
+            Assert.That(sessionsHdr.GetPositionInParent(), Is.LessThan(devHdr.GetPositionInParent()),
+                "Active Sessions must appear ABOVE Connected Devices in Router Admin.");
+
+            var removeBtns = new List<Content.Client.UserInterface.Controls.ContentButton>();
+            CollectDescendants(adminList, removeBtns);
+            Assert.That(removeBtns.Any(b => b.Name == "NetCoreRemoveDnsButton"), Is.True,
+                "DNS rows must expose a Remove button.");
+        });
+
+        // Remove both custom DNS and an auto-discovered DNS entry, then refresh and ensure neither reappears.
+        await SendBui(ProgramUiKey.Key, new NetworkCoreOsActionMessage(NetworkCoreOsAction.RouterRemoveDns, command: "custom-dns"), FromServer(routerBootUid));
+        await SendBui(ProgramUiKey.Key, new NetworkCoreOsActionMessage(NetworkCoreOsAction.RouterRemoveDns, command: "ManifestService"), FromServer(routerBootUid));
+        await SendBui(ProgramUiKey.Key, new NetworkCoreOsActionMessage(NetworkCoreOsAction.Refresh), FromServer(routerBootUid));
+        await RunTicks(6);
+
+        await Server.WaitAssertion(() =>
+        {
+            var routerComp = SEntMan.GetComponent<NetworkRouterComponent>(routerHost);
+            Assert.That(routerComp.DnsRecords.ContainsKey("custom-dns"), Is.False,
+                "Removed custom DNS entry must not remain in router DnsRecords.");
+            Assert.That(routerComp.DnsRecords.ContainsKey("ManifestService"), Is.False,
+                "Removed auto-discovered DNS entry must stay removed across RefreshDnsDirectory.");
+        });
+
+        await Client.WaitPost(() => { while (TryFindWindow<ComputerDisplayWindow>(out var w)) w.Close(); });
+        await RunTicks(4);
+
+        // -----------------------------------------------------------------
+        // 3) Packet Sniffer Editor shows ALL keys for multi-key Atmos Control packets (not simple command-only)
+        // -----------------------------------------------------------------
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsCompUid, out var wsDrive, out var wsFs), Is.True);
+            fsSys.TryWriteFile(wsDrive!.Value, new ProgramVirtualFile
+            {
+                Name = "packet_sniffer",
+                Extension = "nte",
+                Directory = "/bin/",
+                ProgramId = "OxydPacketSnifferProgram",
+                Title = "Packet Sniffer"
+            }, wsFs!);
+
+            var atmosPkt = new Content.Shared._Oxyd.Computers.Packets.ComputerPacket("set_threshold");
+            atmosPkt.Set("AddressId", 42);
+            atmosPkt.Set("ThresholdType", 0);
+            atmosPkt.Set("Gas", -1);
+            atmosPkt.Set("ThresholdRaw", "0,1,80,1,90,1,110,1,120");
+            compSys.LogDeviceLinkPacketTraffic(wsCompUid, alarmHost, "AirAlarmCommandSink", isOutgoing: true, "set_threshold", atmosPkt);
+
+            compSys.CloseProgram(wsCompUid, dlProg);
+            Assert.That(compSys.TryLaunchExecutable(wsCompUid, "/bin/packet_sniffer.nte", out var sUid, out var sErr, SPlayer), Is.True, sErr);
+            snifferProg = sUid!.Value;
+            compSys.SwitchActiveProgram(wsCompUid, snifferProg);
+            compSys.OpenComputerForActor(wsCompUid, SPlayer);
+        });
+        await RunTicks(8);
+
+        Content.Client.UserInterface.Controls.ContentButton? editAtmosBtn = null;
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var snifferUi = GetControlFromChildren<PacketSnifferUiControl>(_ => true, win)!;
+            var rows = new List<Content.Client.UserInterface.Controls.ContentBoxContainer>();
+            CollectDescendants(snifferUi, rows);
+            var targetRow = rows.FirstOrDefault(r =>
+                r.Children.OfType<Content.Client.UserInterface.Controls.ContentButton>().Any(b => b.Name == "SnifferEditPacketButton") &&
+                r.Children.OfType<Content.Client.UserInterface.Controls.ContentLabel>().Any(l => (l.Text ?? string.Empty).Contains("set_threshold", StringComparison.OrdinalIgnoreCase)));
+            Assert.That(targetRow, Is.Not.Null, "PacketSniffer UI must list editable multi-key Atmos set_threshold packet.");
+            editAtmosBtn = targetRow!.Children.OfType<Content.Client.UserInterface.Controls.ContentButton>()
+                .First(b => b.Name == "SnifferEditPacketButton");
+        });
+        await ClickViaHitTest(editAtmosBtn!);
+        await RunTicks(4);
+
+        Content.Client.UserInterface.Controls.ContentButton? transmitBtn = null;
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var snifferUi = GetControlFromChildren<PacketSnifferUiControl>(_ => true, win)!;
+
+            var cmdBox = GetControlFromChildren<Control>(c => c.Name == "SnifferCommandEditorBox", snifferUi)!;
+            var entriesScroll = GetControlFromChildren<Control>(c => c.Name == "SnifferEditEntriesScroll", snifferUi)!;
+            Assert.That(cmdBox.Visible, Is.True, "Command input must remain visible for structured DEVLINK packets.");
+            Assert.That(entriesScroll.Visible, Is.True, "Multi-key Atmos Control packet must show the key-value entries editor instead of hiding keys.");
+
+            var cmdEdit = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLineEdit>(
+                e => e.Name == "SnifferEditCommandInput", snifferUi)!;
+            Assert.That(cmdEdit.Text, Is.EqualTo("set_threshold"));
+
+            var addrEdit = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLineEdit>(
+                e => e.Name == "SnifferEditEntryValue_AddressId", snifferUi);
+            var typeEdit = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLineEdit>(
+                e => e.Name == "SnifferEditEntryValue_ThresholdType", snifferUi);
+            var gasEdit = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLineEdit>(
+                e => e.Name == "SnifferEditEntryValue_Gas", snifferUi);
+            var rawEdit = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLineEdit>(
+                e => e.Name == "SnifferEditEntryValue_ThresholdRaw", snifferUi);
+
+            Assert.That(addrEdit, Is.Not.Null, "AddressId key must be shown in Packet Sniffer editor.");
+            Assert.That(typeEdit, Is.Not.Null, "ThresholdType key must be shown in Packet Sniffer editor.");
+            Assert.That(gasEdit, Is.Not.Null, "Gas key must be shown in Packet Sniffer editor.");
+            Assert.That(rawEdit, Is.Not.Null, "ThresholdRaw key must be shown in Packet Sniffer editor.");
+
+            Assert.That(addrEdit!.Text, Is.EqualTo("42"));
+            Assert.That(rawEdit!.Text, Is.EqualTo("0,1,80,1,90,1,110,1,120"));
+
+            // Edit ThresholdRaw and Command, then transmit!
+            cmdEdit.Text = "set_all_thresholds";
+            rawEdit.Text = "0,1,50,1,60,1,140,1,150";
+
+            transmitBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
+                b => b.Name == "SnifferTransmitModifiedButton", snifferUi)!;
+        });
+
+        await ClickViaHitTest(transmitBtn!);
+        await RunSeconds(1.0f);
+
+        await Server.WaitAssertion(() =>
+        {
+            var routerComp = SEntMan.GetComponent<NetworkRouterComponent>(routerHost);
+            var resent = routerComp.RecordedPackets.LastOrDefault(p =>
+                p.EditableEntries.TryGetValue("Command", out var c) &&
+                string.Equals(c, "set_all_thresholds", StringComparison.OrdinalIgnoreCase));
+            Assert.That(resent, Is.Not.Null, "Transmitted modified multi-key Atmos packet must be recorded on router.");
+            Assert.That(resent!.EditableEntries["ThresholdRaw"], Is.EqualTo("0,1,50,1,60,1,140,1,150"));
+            Assert.That(resent.EditableEntries["AddressId"], Is.EqualTo("42"));
+            Assert.That(resent.EditableEntries["ThresholdType"], Is.EqualTo("0"));
+            Assert.That(resent.EditableEntries["Gas"], Is.EqualTo("-1"));
+        });
     }
 }

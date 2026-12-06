@@ -326,6 +326,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 liveComp.StatusMessage = actionSummary;
                 _computer.SendProgramActionToast(progUid, actionSummary, actor);
                 SendStationRecordsFromLocalCache(progUid, compUid, liveComp, true, actionSummary, actor);
+                _stationApps.RefreshOpenCrewManifests();
+                RefreshOpenStationRecords(excludeProgramUid: progUid);
             },
             OnAborted = (_, reason) =>
             {
@@ -820,6 +822,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 liveComp.StatusMessage = summary;
                 _computer.SendProgramActionToast(progUid, summary, actor);
                 SendCriminalRecordsFromLocalCache(progUid, compUid, liveComp, true, summary, actor);
+                _stationApps.RefreshOpenWantedLists();
+                RefreshOpenCriminalRecords(excludeProgramUid: progUid);
             },
             OnAborted = (_, reason) =>
             {
@@ -1085,6 +1089,58 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 selected,
                 entries,
                 isLocked: false));
+        }
+    }
+
+    public void RefreshOpenStationRecords(EntityUid? excludeProgramUid = null)
+    {
+        var query = EntityQueryEnumerator<StationRecordsProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (progUid == excludeProgramUid ||
+                !_ui.HasUi(progUid, ProgramUiKey.Key) ||
+                !_ui.IsUiOpen(progUid, ProgramUiKey.Key) ||
+                prog.Computer is not { } compUid ||
+                !Exists(compUid))
+            {
+                continue;
+            }
+
+            var activeTransfers = _bandwidth.GetTransfersForProgram(progUid);
+            if (activeTransfers.Count > 0)
+            {
+                if (activeTransfers.Any(t => t.IsUpload))
+                    continue;
+                _bandwidth.CancelTransfersForProgram(progUid, "Refreshing station records.");
+            }
+
+            SyncStationRecords(progUid, compUid, comp, null);
+        }
+    }
+
+    public void RefreshOpenCriminalRecords(EntityUid? excludeProgramUid = null)
+    {
+        var query = EntityQueryEnumerator<CriminalRecordsProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (progUid == excludeProgramUid ||
+                !_ui.HasUi(progUid, ProgramUiKey.Key) ||
+                !_ui.IsUiOpen(progUid, ProgramUiKey.Key) ||
+                prog.Computer is not { } compUid ||
+                !Exists(compUid))
+            {
+                continue;
+            }
+
+            var activeTransfers = _bandwidth.GetTransfersForProgram(progUid);
+            if (activeTransfers.Count > 0)
+            {
+                if (activeTransfers.Any(t => t.IsUpload))
+                    continue;
+                _bandwidth.CancelTransfersForProgram(progUid, "Refreshing criminal records.");
+            }
+
+            SyncCriminalRecords(progUid, compUid, comp, null);
         }
     }
 

@@ -38,6 +38,13 @@ public sealed partial class NetworkRouterComponent : Component
     [DataField, AutoNetworkedField]
     public Dictionary<string, string> DnsRecords = new();
 
+    /// <summary>
+    /// Lowercased DNS keys explicitly removed by a router admin so <c>RefreshDnsDirectory</c>
+    /// does not silently re-register them until re-added.
+    /// </summary>
+    [ViewVariables]
+    public HashSet<string> RemovedDnsKeys = new();
+
     [DataField, AutoNetworkedField]
     public List<string> ConnectionLogs = new();
 
@@ -52,4 +59,25 @@ public sealed partial class NetworkRouterComponent : Component
 
     [DataField]
     public int MaxConnectionLogs = 150;
+
+    /// <summary>
+    /// Wireless/spatial coverage radius (in tiles) for discovering local endpoints covered by this router.
+    /// </summary>
+    [DataField]
+    public float LookupRange = 512f;
+
+    /// <summary>
+    /// Automatic wireless router-to-router peering radius (in tiles).
+    /// When positive on both routers, operational routers on the same map within the minimum of
+    /// their peer ranges automatically form a shared <c>RouterNetwork</c>. Set to 0 to isolate
+    /// a router unless explicitly linked via DeviceLink or <see cref="ExplicitPeerRouters"/>.
+    /// </summary>
+    [DataField]
+    public float WirelessPeerRange = 256f;
+
+    /// <summary>
+    /// Explicit peer routers directly linked to this router (in addition to DeviceLink and optional wireless peers).
+    /// </summary>
+    [ViewVariables]
+    public HashSet<EntityUid> ExplicitPeerRouters = new();
 }

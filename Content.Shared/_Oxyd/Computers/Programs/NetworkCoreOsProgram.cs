@@ -61,7 +61,13 @@ public enum NetworkCoreOsAction : byte
     LogoutAuth,
     SelectAcc,
     EjectDisk,
-    InvokeDevicePort
+    InvokeDevicePort,
+    RouterKillConnection,
+    RouterBlacklistGuid,
+    RouterUnblacklistGuid,
+    RouterSetDns,
+    RouterRemoveDns,
+    RouterClearPackets
 }
 
 [Serializable, NetSerializable]
@@ -118,6 +124,7 @@ public sealed class NetworkCoreOsUiState : BoundUserInterfaceState
     public List<MirroredDevicePortInfo> MirroredPorts { get; }
     public string? OsAuthLabel { get; }
     public string? InsertedDiskName { get; }
+    public RouterUiState? RouterAdmin { get; }
 
     public NetworkCoreOsUiState(
         string hostName,
@@ -140,7 +147,8 @@ public sealed class NetworkCoreOsUiState : BoundUserInterfaceState
         NetEntity? activeChildProgram,
         List<MirroredDevicePortInfo>? mirroredPorts = null,
         string? osAuthLabel = null,
-        string? insertedDiskName = null)
+        string? insertedDiskName = null,
+        RouterUiState? routerAdmin = null)
     {
         HostName = hostName;
         DeviceGuid = deviceGuid;
@@ -163,5 +171,6 @@ public sealed class NetworkCoreOsUiState : BoundUserInterfaceState
         MirroredPorts = mirroredPorts ?? new List<MirroredDevicePortInfo>();
         OsAuthLabel = osAuthLabel;
         InsertedDiskName = insertedDiskName;
+        RouterAdmin = routerAdmin;
     }
 }

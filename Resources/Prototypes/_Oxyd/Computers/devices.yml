@@ -438,7 +438,6 @@
     - SystemAdmin
     - Network
     requirePowerToBoot: true
-    embeddedDefaultAppPath: "/bin/router.nte"
     defaultHardware:
     - ComputerPartCpuWorkstation
     - ComputerPartRam1024
@@ -1191,13 +1190,6 @@
         programId: OxydNetworkCoreOsProgram
         title: "Network Core OS"
         ramUsageMb: 32
-      "/bin/router.nte": !type:ProgramVirtualFile
-        name: router
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydRouterProgram
-        title: "Router Admin"
       "/bin/net_navigator.nte": !type:ProgramVirtualFile
         name: net_navigator
         extension: nte

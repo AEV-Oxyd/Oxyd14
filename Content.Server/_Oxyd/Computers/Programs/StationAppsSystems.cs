@@ -137,11 +137,13 @@ public sealed partial class StationAppsSystem : EntitySystem
 
         Subs.BuiEvents<CrewManifestProgramComponent>(ProgramUiKey.Key, subs =>
         {
+            subs.Event<BoundUIOpenedEvent>(OnCrewManifestBuiOpened);
             subs.Event<CrewManifestRefreshMessage>(OnCrewManifestRefresh);
         });
 
         Subs.BuiEvents<WantedListProgramComponent>(ProgramUiKey.Key, subs =>
         {
+            subs.Event<BoundUIOpenedEvent>(OnWantedBuiOpened);
             subs.Event<WantedListRefreshMessage>(OnWantedRefresh);
         });
 
@@ -713,6 +715,38 @@ public sealed partial class StationAppsSystem : EntitySystem
         _bandwidth.CancelTransfersForProgram(ent.Owner);
     }
 
+    private void OnCrewManifestBuiOpened(Entity<CrewManifestProgramComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+            SyncAndSendCrewManifest(ent.Owner, compUid, ent.Comp);
+    }
+
+    public void RefreshOpenCrewManifests(EntityUid? excludeProgramUid = null)
+    {
+        var query = EntityQueryEnumerator<CrewManifestProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (progUid == excludeProgramUid ||
+                !_ui.HasUi(progUid, ProgramUiKey.Key) ||
+                !_ui.IsUiOpen(progUid, ProgramUiKey.Key) ||
+                prog.Computer is not { } compUid ||
+                !Exists(compUid))
+            {
+                continue;
+            }
+
+            var activeTransfers = _bandwidth.GetTransfersForProgram(progUid);
+            if (activeTransfers.Count > 0)
+            {
+                if (activeTransfers.Any(t => t.IsUpload))
+                    continue;
+                _bandwidth.CancelTransfersForProgram(progUid, "Refreshing crew manifest.");
+            }
+
+            SyncAndSendCrewManifest(progUid, compUid, comp);
+        }
+    }
+
     private void OnCrewManifestRefresh(Entity<CrewManifestProgramComponent> ent, ref CrewManifestRefreshMessage args)
     {
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _, checkHostLock: false))
@@ -906,6 +940,38 @@ public sealed partial class StationAppsSystem : EntitySystem
     private void OnWantedTerminated(Entity<WantedListProgramComponent> ent, ref ProgramTerminatedEvent args)
     {
         _bandwidth.CancelTransfersForProgram(ent.Owner);
+    }
+
+    private void OnWantedBuiOpened(Entity<WantedListProgramComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+            SyncWantedList(ent.Owner, compUid);
+    }
+
+    public void RefreshOpenWantedLists(EntityUid? excludeProgramUid = null)
+    {
+        var query = EntityQueryEnumerator<WantedListProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out _, out var prog))
+        {
+            if (progUid == excludeProgramUid ||
+                !_ui.HasUi(progUid, ProgramUiKey.Key) ||
+                !_ui.IsUiOpen(progUid, ProgramUiKey.Key) ||
+                prog.Computer is not { } compUid ||
+                !Exists(compUid))
+            {
+                continue;
+            }
+
+            var activeTransfers = _bandwidth.GetTransfersForProgram(progUid);
+            if (activeTransfers.Count > 0)
+            {
+                if (activeTransfers.Any(t => t.IsUpload))
+                    continue;
+                _bandwidth.CancelTransfersForProgram(progUid, "Refreshing wanted list.");
+            }
+
+            SyncWantedList(progUid, compUid);
+        }
     }
 
     private void OnWantedRefresh(Entity<WantedListProgramComponent> ent, ref WantedListRefreshMessage args)

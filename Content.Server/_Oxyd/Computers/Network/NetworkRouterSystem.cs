@@ -98,8 +98,10 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private EntityQuery<AccessReaderComponent> _accessReaderQuery = default!;
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _powerQuery = default!;
     [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
+    [Dependency] private EntityQuery<DeviceLinkSourceComponent> _sourceQuery = default!;
     [Dependency] private EntityQuery<DeviceLinkSinkComponent> _sinkQuery = default!;
     [Dependency] private EntityQuery<ActiveMobileNetworkEndpointComponent> _mobileEndpointQuery = default!;
+    [Dependency] private EntityQuery<ActiveRouterTransitConnectionsComponent> _transitConnQuery = default!;
 
     private static readonly ProtoId<SourcePortPrototype> PortComputerCommandSender = "ComputerCommandSender";
     private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
@@ -283,24 +285,58 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
         foreach (var epUid in toRefresh)
             RefreshEndpointChunkIndex(epUid);
+
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
     private void OnRouterStartup(Entity<NetworkRouterComponent> ent, ref ComponentStartup args)
     {
         RefreshRouterChunkIndex(ent.Owner);
+        MarkRouterNetworkTopologyDirty();
     }
 
     [SubscribeLocalEvent]
     private void OnRouterAnchorChanged(Entity<NetworkRouterComponent> ent, ref AnchorStateChangedEvent args)
     {
         RefreshRouterChunkIndex(ent.Owner);
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
     private void OnRouterParentChanged(Entity<NetworkRouterComponent> ent, ref EntParentChangedMessage args)
     {
         RefreshRouterChunkIndex(ent.Owner);
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterMoved(Entity<NetworkRouterComponent> ent, ref MoveEvent args)
+    {
+        if (args.NewPosition.EntityId != args.OldPosition.EntityId ||
+            (args.NewPosition.Position - args.OldPosition.Position).LengthSquared() > 0.01f)
+        {
+            MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterNewLink(Entity<NetworkRouterComponent> ent, ref NewLinkEvent args)
+    {
+        if (_routerQuery.HasComp(args.Source) && _routerQuery.HasComp(args.Sink))
+            MarkRouterNetworkTopologyDirty();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterSourcePortDisconnected(Entity<NetworkRouterComponent> ent, ref SourcePortDisconnectedEvent args)
+    {
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRouterSinkPortDisconnected(Entity<NetworkRouterComponent> ent, ref SinkPortDisconnectedEvent args)
+    {
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
@@ -308,8 +344,13 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     {
         CloseAllConnectionsOnRouter(ent, "Station network router terminated.");
         UnregisterRouterFromChunks(ent.Owner);
+        CleanupRouterPeerLinks(ent.Owner, ent.Comp);
         if (TryGetRegistry(out var reg))
+        {
             reg!.UnindexedRouters.Remove(ent.Owner);
+            UnregisterAnchoredRouterFromMap(reg, ent.Owner);
+        }
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
@@ -317,8 +358,13 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     {
         CloseAllConnectionsOnRouter(ent, "Station network router shut down.");
         UnregisterRouterFromChunks(ent.Owner);
+        CleanupRouterPeerLinks(ent.Owner, ent.Comp);
         if (TryGetRegistry(out var reg))
+        {
             reg!.UnindexedRouters.Remove(ent.Owner);
+            UnregisterAnchoredRouterFromMap(reg, ent.Owner);
+        }
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
@@ -332,6 +378,20 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnEndpointCompHardwareChanged(Entity<OxydComputerComponent> ent, ref ComputerHardwareChangedEvent args)
     {
+        if (ent.Comp.HostMachine is { Valid: true } routerHost &&
+            _routerQuery.TryComp(routerHost, out var hostRouter))
+        {
+            if (!IsRouterOperational(routerHost))
+            {
+                CloseAllConnectionsOnRouter((routerHost, hostRouter), "Station network router lost network interface or power.");
+                MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+            }
+            else
+            {
+                MarkRouterNetworkTopologyDirty();
+            }
+        }
+
         if (!HasActiveNetworkCard(ent.Owner) || ent.Comp.NetworkWireCut || ent.Comp.PowerWireCut ||
             (ent.Comp.RequirePowerToBoot && !ent.Comp.IsPowered))
         {
@@ -395,6 +455,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 CloseAllConnectionsOnRouter((hostUid, routerComp), "Station network router lost power.");
             else
                 RefreshRouterChunkIndex(hostUid);
+
+            MarkRouterNetworkTopologyDirty(validateActiveRoutes: !powered);
         }
 
         if (!powered)
@@ -587,6 +649,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         EnsureDeviceGuid(ent.Owner);
         if (_pendingChunkIndexQuery.TryComp(ent.Owner, out var pending))
             TryProcessPendingChunkIndex((ent.Owner, pending));
+        MarkRouterNetworkTopologyDirty();
         RefreshDnsDirectory(ent);
     }
 
@@ -603,6 +666,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (!args.Powered)
             CloseAllConnectionsOnRouter(ent, "Station network router lost power.");
 
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: !args.Powered);
         RefreshAllRouterProgramUis();
     }
 
@@ -1136,109 +1200,157 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     private void OnRouterUiMessage(Entity<RouterProgramComponent> ent, ref RouterActionMessage msg)
     {
-        if (!_computer.CanExecuteProgramAction(ent.Owner, msg.Actor, out var blockReason))
+        if (TryExecuteRouterAdminAction(ent.Owner, msg.Actor, msg.Action, msg.TargetId, msg.Value, out var statusMessage))
         {
-            ent.Comp.StatusMessage = blockReason;
-            _computer.SendProgramActionToast(ent.Owner, blockReason, msg.Actor);
+            ent.Comp.StatusMessage = statusMessage;
             UpdateRouterProgramUi(ent.Owner);
-            return;
+        }
+        else if (!string.IsNullOrEmpty(statusMessage))
+        {
+            ent.Comp.StatusMessage = statusMessage;
+            UpdateRouterProgramUi(ent.Owner);
+        }
+    }
+
+    /// <summary>
+    /// Shared router administration handler used by both the integrated Network Core OS base view
+    /// and the standalone Router Admin program.
+    /// </summary>
+    public bool TryExecuteRouterAdminAction(
+        EntityUid progUid,
+        EntityUid actor,
+        RouterUiAction action,
+        string targetId,
+        string value,
+        out string statusMessage)
+    {
+        statusMessage = string.Empty;
+
+        if (!_computer.CanExecuteProgramAction(progUid, actor, out var blockReason))
+        {
+            statusMessage = blockReason;
+            _computer.SendProgramActionToast(progUid, blockReason, actor);
+            return false;
         }
 
-        var compUid = ResolveComputerFromProgram(ent.Owner);
+        var compUid = ResolveComputerFromProgram(progUid);
         var router = FindActiveRouter(compUid);
         if (router == null)
         {
-            ent.Comp.StatusMessage = "ERROR: No active Network Router found.";
-            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
-            UpdateRouterProgramUi(ent.Owner);
-            return;
+            statusMessage = "ERROR: No active Network Router found.";
+            _computer.SendProgramActionToast(progUid, statusMessage, actor);
+            return false;
         }
 
-        var rateKey = msg.Action == RouterUiAction.Refresh
+        var rateKey = action == RouterUiAction.Refresh
             ? ComputerRateLimitSystem.KeyScan
             : ComputerRateLimitSystem.KeyGeneral;
-        if (!_rateLimit.TryConsume(msg.Actor, rateKey))
-            return;
+        if (!_rateLimit.TryConsume(actor, rateKey))
+            return false;
 
         var isRouterHost = _computerQuery.TryComp(compUid, out var comp) && comp.HostMachine == router.Value.Owner;
-        if (msg.Action != RouterUiAction.Refresh && !isRouterHost)
+        if (action != RouterUiAction.Refresh && !isRouterHost)
         {
-            ent.Comp.StatusMessage = "Access denied: Router administration must be performed directly on the Station Network Router.";
-            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
-            UpdateRouterProgramUi(ent.Owner);
-            return;
+            statusMessage = "Access denied: Router administration must be performed directly on the Station Network Router.";
+            _computer.SendProgramActionToast(progUid, statusMessage, actor);
+            return false;
         }
 
-        switch (msg.Action)
+        switch (action)
         {
             case RouterUiAction.Refresh:
                 RefreshDnsDirectory(router.Value);
-                ent.Comp.StatusMessage = "Router state synchronized.";
+                RefreshRouterDevices(router.Value);
+                statusMessage = "Router state synchronized.";
                 break;
 
             case RouterUiAction.KillConnection:
-                var killId = ComputerRateLimitSystem.Clamp((msg.TargetId ?? string.Empty).Trim(), 64);
+                var killId = ComputerRateLimitSystem.Clamp((targetId ?? string.Empty).Trim(), 64);
                 CloseConnectionById(router.Value, killId);
-                ent.Comp.StatusMessage = $"Closed connection {killId}.";
+                statusMessage = $"Closed connection {killId}.";
                 break;
 
             case RouterUiAction.BlacklistGuid:
                 if (router.Value.Comp.BlacklistedGuids.Count >= MaxBlacklistEntries)
                 {
-                    ent.Comp.StatusMessage = $"Blacklist full (max {MaxBlacklistEntries} entries).";
+                    statusMessage = $"Blacklist full (max {MaxBlacklistEntries} entries).";
                     break;
                 }
-                var blTarget = (msg.TargetId ?? string.Empty).Trim();
+                var blTarget = (targetId ?? string.Empty).Trim();
                 if (blTarget.Length is > 0 and <= 48)
                 {
                     BlacklistGuid(router.Value, blTarget);
-                    ent.Comp.StatusMessage = $"Blacklisted GUID {blTarget}.";
+                    statusMessage = $"Blacklisted GUID {blTarget}.";
                 }
                 break;
 
             case RouterUiAction.UnblacklistGuid:
-                var unblTarget = ComputerRateLimitSystem.Clamp((msg.TargetId ?? string.Empty).Trim(), 48);
+                var unblTarget = ComputerRateLimitSystem.Clamp((targetId ?? string.Empty).Trim(), 48);
                 UnblacklistGuid(router.Value, unblTarget);
-                ent.Comp.StatusMessage = $"Removed GUID {unblTarget} from blacklist.";
+                statusMessage = $"Removed GUID {unblTarget} from blacklist.";
                 break;
 
             case RouterUiAction.SetDns:
-                var dnsKey = (msg.TargetId ?? string.Empty).Trim();
-                var dnsVal = (msg.Value ?? string.Empty).Trim().ToUpperInvariant();
+                var dnsKey = (targetId ?? string.Empty).Trim();
+                var dnsVal = (value ?? string.Empty).Trim().ToUpperInvariant();
                 if (!string.IsNullOrWhiteSpace(dnsKey) && !string.IsNullOrWhiteSpace(dnsVal) &&
                     dnsKey.Length <= 48 && dnsVal.Length <= 48)
                 {
                     if (!router.Value.Comp.DnsRecords.ContainsKey(dnsKey) && router.Value.Comp.DnsRecords.Count >= MaxDnsEntries)
                     {
-                        ent.Comp.StatusMessage = $"DNS table full (max {MaxDnsEntries} entries).";
+                        statusMessage = $"DNS table full (max {MaxDnsEntries} entries).";
                         break;
                     }
+                    router.Value.Comp.RemovedDnsKeys.Remove(dnsKey.ToLowerInvariant());
                     router.Value.Comp.DnsRecords[dnsKey] = dnsVal;
                     Dirty(router.Value);
-                    ent.Comp.StatusMessage = $"DNS set: {dnsKey} -> {dnsVal}";
+                    statusMessage = $"DNS set: {dnsKey} -> {dnsVal}";
                 }
                 break;
 
             case RouterUiAction.RemoveDns:
-                var rmDnsKey = ComputerRateLimitSystem.Clamp((msg.TargetId ?? string.Empty).Trim(), 48);
-                if (router.Value.Comp.DnsRecords.Remove(rmDnsKey))
+                var rmDnsKey = ComputerRateLimitSystem.Clamp((targetId ?? string.Empty).Trim(), 48);
+                string? matchedKey = null;
+                if (router.Value.Comp.DnsRecords.ContainsKey(rmDnsKey))
                 {
+                    matchedKey = rmDnsKey;
+                }
+                else
+                {
+                    foreach (var existingKey in router.Value.Comp.DnsRecords.Keys)
+                    {
+                        if (existingKey.Equals(rmDnsKey, StringComparison.OrdinalIgnoreCase))
+                        {
+                            matchedKey = existingKey;
+                            break;
+                        }
+                    }
+                }
+
+                if (matchedKey != null && router.Value.Comp.DnsRecords.Remove(matchedKey))
+                {
+                    router.Value.Comp.RemovedDnsKeys.Add(matchedKey.ToLowerInvariant());
                     Dirty(router.Value);
-                    ent.Comp.StatusMessage = $"DNS entry '{rmDnsKey}' removed.";
+                    statusMessage = $"DNS entry '{matchedKey}' removed.";
+                }
+                else
+                {
+                    statusMessage = $"DNS entry '{rmDnsKey}' not found.";
                 }
                 break;
 
             case RouterUiAction.ClearPackets:
                 router.Value.Comp.RecordedPackets.Clear();
                 Dirty(router.Value);
-                ent.Comp.StatusMessage = "Cleared router packet buffer.";
+                statusMessage = "Cleared router packet buffer.";
                 break;
         }
 
-        if (msg.Action != RouterUiAction.Refresh)
-            _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
+        if (action != RouterUiAction.Refresh && !string.IsNullOrEmpty(statusMessage))
+            _computer.SendProgramActionToast(progUid, statusMessage, actor);
 
-        UpdateRouterProgramUi(ent.Owner);
+        RefreshAllRouterProgramUis();
+        return true;
     }
 
     private void OnSnifferUiMessage(Entity<PacketSnifferProgramComponent> ent, ref PacketSnifferActionMessage msg)
@@ -1600,7 +1712,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
         IEnumerable<KeyValuePair<string, string>> rawModified = msg.ModifiedEntries ?? captured.EditableEntries;
 
-        var modifiedEntries = new Dictionary<string, string>();
+        var modifiedEntries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (k, v) in rawModified.Take(MaxSnifferEntryCount))
         {
             var safeK = (k ?? string.Empty).Length > 128 ? k![..128] : (k ?? string.Empty);
@@ -1668,6 +1780,18 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             modPkt.Protocol = $"DEVLINK:{sinkPortProto.Id}";
             modPkt.Parameters["SinkPort"] = sinkPortProto.Id;
             modPkt.Parameters["Command"] = resolvedCmd;
+            var normalizedEntries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Command"] = resolvedCmd
+            };
+            foreach (var (k, v) in compPkt.Data)
+            {
+                if (k.StartsWith("__", StringComparison.Ordinal) || k.Equals("tampered", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                normalizedEntries[k] = v;
+                modPkt.Parameters[k] = v;
+            }
+            modPkt.EditableEntries = normalizedEntries;
             var effectiveArg = compPkt.GetString("Argument", string.Empty);
             if (!string.IsNullOrEmpty(effectiveArg))
                 modPkt.Parameters["Argument"] = effectiveArg;
@@ -2103,11 +2227,16 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 continue;
 
             var guid = EnsureDeviceGuid(targetComp);
-            router.Comp.DnsRecords[MetaData(sUid).EntityName] = guid;
-            if (_debugFallbackQuery.HasComp(sUid))
+            var serverName = MetaData(sUid).EntityName;
+            if (!router.Comp.RemovedDnsKeys.Contains(serverName.ToLowerInvariant()))
+                router.Comp.DnsRecords[serverName] = guid;
+            if (_debugFallbackQuery.HasComp(sUid) && !router.Comp.RemovedDnsKeys.Contains("dev_debug_server"))
                 router.Comp.DnsRecords["DEV_DEBUG_SERVER"] = guid;
             foreach (var proto in sComp.ServerProtocols)
-                router.Comp.DnsRecords[proto] = guid;
+            {
+                if (!router.Comp.RemovedDnsKeys.Contains(proto.ToLowerInvariant()))
+                    router.Comp.DnsRecords[proto] = guid;
+            }
         }
         Dirty(router);
     }
@@ -2172,6 +2301,15 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         return uid;
     }
 
+    private bool ShouldDeferGridChunkIndexing(EntityUid gridUid, TransformComponent xform)
+    {
+        if (LifeStage(gridUid) < EntityLifeStage.Initialized)
+            return true;
+
+        return LifeStage(gridUid) < EntityLifeStage.MapInitialized &&
+               !_mapSystem.IsInitialized(xform.MapID);
+    }
+
     private void ProcessPendingChunkIndexes()
     {
         var query = EntityQueryEnumerator<PendingNetworkChunkIndexComponent>();
@@ -2197,7 +2335,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (_xformQuery.TryComp(carrier, out var xform) &&
             xform.Anchored &&
             xform.GridUid is { Valid: true } gridUid &&
-            LifeStage(gridUid) < EntityLifeStage.MapInitialized)
+            ShouldDeferGridChunkIndexing(gridUid, xform))
         {
             return false;
         }
@@ -2217,11 +2355,43 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         return true;
     }
 
+    private static void RegisterAnchoredRouterOnMap(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid, MapId mapId)
+    {
+        UnregisterAnchoredRouterFromMap(reg, routerUid);
+        if (mapId == MapId.Nullspace)
+            return;
+
+        if (!reg.AnchoredRoutersByMap.TryGetValue(mapId, out var set))
+        {
+            set = new HashSet<EntityUid>();
+            reg.AnchoredRoutersByMap[mapId] = set;
+        }
+
+        set.Add(routerUid);
+        reg.AnchoredRouterMap[routerUid] = mapId;
+    }
+
+    private static void UnregisterAnchoredRouterFromMap(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid)
+    {
+        if (!reg.AnchoredRouterMap.Remove(routerUid, out var oldMapId))
+            return;
+
+        if (reg.AnchoredRoutersByMap.TryGetValue(oldMapId, out var set))
+        {
+            set.Remove(routerUid);
+            if (set.Count == 0)
+                reg.AnchoredRoutersByMap.Remove(oldMapId);
+        }
+    }
+
     public void RefreshRouterChunkIndex(EntityUid routerUid)
     {
         UnregisterRouterFromChunks(routerUid);
         if (TryGetRegistry(out var existingReg))
+        {
             existingReg!.UnindexedRouters.Remove(routerUid);
+            UnregisterAnchoredRouterFromMap(existingReg, routerUid);
+        }
 
         if (!Exists(routerUid) || TerminatingOrDeleted(routerUid) || _debugFallbackQuery.HasComp(routerUid))
             return;
@@ -2236,33 +2406,67 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return;
         }
 
-        if (LifeStage(gridUid) < EntityLifeStage.MapInitialized)
+        if (ShouldDeferGridChunkIndexing(gridUid, xform))
         {
             var pending = EnsureComp<PendingNetworkChunkIndexComponent>(routerUid);
             pending.IsRouter = true;
             return;
         }
 
-        var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
-        var rangeSq = RouterLookupRange * RouterLookupRange;
+        var rCoords = _transform.GetMapCoordinates(routerUid, xform);
+        if (rCoords.MapId != MapId.Nullspace && GetOrCreateRegistry() is { } regSingleton)
+            RegisterAnchoredRouterOnMap(regSingleton, routerUid, rCoords.MapId);
+
+        var worldPos = rCoords.Position;
+        var range = GetRouterRange(routerUid);
+        var rangeSq = range * range;
         var reg = EnsureComp<RegisteredRouterChunksComponent>(routerUid);
-        var enumerator = new ChunkIndicesEnumerator(localPos, RouterLookupRange, ChunkEntitySystem.ChunkSize);
 
-        while (enumerator.MoveNext(out var chunkIdxNullable))
+        void IndexGridChunks(EntityUid targetGridUid, MapGridComponent targetGrid)
         {
-            var chunkIdx = chunkIdxNullable.Value;
-            if (!_mapSystem.HasChunk(gridUid, grid, chunkIdx))
-                continue;
+            if (!_xformQuery.TryComp(targetGridUid, out var targetGridXform) ||
+                ShouldDeferGridChunkIndexing(targetGridUid, targetGridXform))
+            {
+                return;
+            }
 
-            var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
-            var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
-            var clamped = Vector2.Clamp(localPos, chunkMin, chunkMax);
-            if ((clamped - localPos).LengthSquared() > rangeSq)
-                continue;
+            var localPos = Vector2.Transform(worldPos, _transform.GetInvWorldMatrix(targetGridUid));
+            var enumerator = new ChunkIndicesEnumerator(localPos, range, ChunkEntitySystem.ChunkSize);
 
-            var chunkEnt = _chunkEntities.GetOrCreateChunk(gridUid, chunkIdx);
-            EnsureComp<NetworkChunkComponent>(chunkEnt.Owner).StaticRouters.Add(routerUid);
-            reg.Chunks.Add((gridUid, chunkIdx));
+            while (enumerator.MoveNext(out var chunkIdxNullable))
+            {
+                var chunkIdx = chunkIdxNullable.Value;
+                if (!_mapSystem.HasChunk(targetGridUid, targetGrid, chunkIdx))
+                    continue;
+
+                var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
+                var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
+                var clamped = Vector2.Clamp(localPos, chunkMin, chunkMax);
+                if ((clamped - localPos).LengthSquared() > rangeSq)
+                    continue;
+
+                var chunkEnt = _chunkEntities.GetOrCreateChunk(targetGridUid, chunkIdx);
+                EnsureComp<NetworkChunkComponent>(chunkEnt.Owner).StaticRouters.Add(routerUid);
+                reg.Chunks.Add((targetGridUid, chunkIdx));
+            }
+        }
+
+        IndexGridChunks(gridUid, grid);
+
+        // Also index chunks on any other grids on the same map within range (e.g. docked shuttles / secondary grids).
+        if (rCoords.MapId != MapId.Nullspace)
+        {
+            var rangeVec = new Vector2(range, range);
+            var worldAabb = new Box2(worldPos - rangeVec, worldPos + rangeVec);
+            var nearbyGrids = new List<Entity<MapGridComponent>>();
+            _mapSystem.FindGridsIntersecting(rCoords.MapId, worldAabb, ref nearbyGrids);
+            foreach (var nearbyGrid in nearbyGrids)
+            {
+                if (nearbyGrid.Owner == gridUid)
+                    continue;
+
+                IndexGridChunks(nearbyGrid.Owner, nearbyGrid.Comp);
+            }
         }
 
         RebuildRouterDeviceCache(routerUid);
@@ -2310,7 +2514,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if (isComputer)
                 RemCompDeferred<ActiveMobileNetworkEndpointComponent>(deviceUid);
 
-            if (LifeStage(gridUid) < EntityLifeStage.MapInitialized)
+            if (ShouldDeferGridChunkIndexing(gridUid, xform))
             {
                 var pending = EnsureComp<PendingNetworkChunkIndexComponent>(deviceUid);
                 pending.IsEndpoint = true;
@@ -2385,22 +2589,27 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     private void EnsureCoveringRoutersRegisteredOnChunk(EntityUid gridUid, Vector2i chunkIdx, NetworkChunkComponent netChunk)
     {
+        if (!_xformQuery.TryComp(gridUid, out var gridXform) || gridXform.MapID == MapId.Nullspace)
+            return;
+
+        var gridMapId = gridXform.MapID;
+        var invGridMatrix = _transform.GetInvWorldMatrix(gridUid);
         var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
         var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
-        var rangeSq = RouterLookupRange * RouterLookupRange;
 
         var routerQuery = EntityQueryEnumerator<NetworkRouterComponent, TransformComponent>();
-        while (routerQuery.MoveNext(out var rUid, out _, out var rXform))
+        while (routerQuery.MoveNext(out var rUid, out var rComp, out var rXform))
         {
-            if (_debugFallbackQuery.HasComp(rUid) || !rXform.Anchored || rXform.GridUid != gridUid)
+            if (_debugFallbackQuery.HasComp(rUid) || !rXform.Anchored || rXform.MapID != gridMapId)
                 continue;
 
             if (netChunk.StaticRouters.Contains(rUid))
                 continue;
 
-            var rLocal = Vector2.Transform(_transform.GetWorldPosition(rXform), _transform.GetInvWorldMatrix(gridUid));
+            var range = GetRouterRange(rUid, rComp);
+            var rLocal = Vector2.Transform(_transform.GetWorldPosition(rXform), invGridMatrix);
             var clamped = Vector2.Clamp(rLocal, chunkMin, chunkMax);
-            if ((clamped - rLocal).LengthSquared() <= rangeSq)
+            if ((clamped - rLocal).LengthSquared() <= range * range)
             {
                 netChunk.StaticRouters.Add(rUid);
                 EnsureComp<RegisteredRouterChunksComponent>(rUid).Chunks.Add((gridUid, chunkIdx));
@@ -2473,6 +2682,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             return;
         }
+
+        if (!IsEntityWithinRouterRange(routerUid, deviceUid))
+            return;
 
         cache ??= EnsureComp<RouterDeviceCacheComponent>(routerUid);
         cache.PendingRemovalDevices.Remove(deviceUid);
@@ -2742,7 +2954,6 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (originCoords.MapId == MapId.Nullspace)
             return results;
 
-        var maxRangeSq = maxRange * maxRange;
         var seen = new HashSet<EntityUid>();
 
         void TryAddRouter(EntityUid rUid)
@@ -2757,7 +2968,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if (rCoords.MapId != originCoords.MapId)
                 return;
 
-            if ((rCoords.Position - originCoords.Position).LengthSquared() <= maxRangeSq)
+            var effectiveRange = MathF.Min(maxRange, GetRouterRange(rUid, rComp));
+            if ((rCoords.Position - originCoords.Position).LengthSquared() <= effectiveRange * effectiveRange)
                 results.Add((rUid, rComp));
         }
 
@@ -2777,6 +2989,13 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             foreach (var rUid in reg!.UnindexedRouters)
                 TryAddRouter(rUid);
+
+            // Include anchored routers on other grids on the same map (e.g. shuttles or secondary grids in range).
+            if (reg.AnchoredRoutersByMap.TryGetValue(originCoords.MapId, out var mapRouters))
+            {
+                foreach (var rUid in mapRouters)
+                    TryAddRouter(rUid);
+            }
         }
 
         return results;
@@ -2842,13 +3061,512 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         return true;
     }
 
+    public float GetRouterRange(EntityUid routerUid, NetworkRouterComponent? comp = null)
+    {
+        if (_routerQuery.Resolve(routerUid, ref comp, false) && comp.LookupRange > 0f)
+            return comp.LookupRange;
+        return RouterLookupRange;
+    }
+
+    public void SetRouterLookupRange(EntityUid routerUid, float range)
+    {
+        if (!_routerQuery.TryComp(routerUid, out var router))
+            return;
+
+        router.LookupRange = MathF.Max(0.5f, range);
+        RefreshRouterChunkIndex(routerUid);
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+    }
+
+    public void SetRouterWirelessPeerRange(EntityUid routerUid, float peerRange)
+    {
+        if (!_routerQuery.TryComp(routerUid, out var router))
+            return;
+
+        router.WirelessPeerRange = MathF.Max(0f, peerRange);
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+    }
+
+    public bool LinkRouters(EntityUid routerA, EntityUid routerB)
+    {
+        if (routerA == routerB ||
+            !Exists(routerA) || TerminatingOrDeleted(routerA) ||
+            !Exists(routerB) || TerminatingOrDeleted(routerB))
+        {
+            return false;
+        }
+
+        if (!_routerQuery.TryComp(routerA, out var compA) || !_routerQuery.TryComp(routerB, out var compB))
+            return false;
+
+        var added = compA.ExplicitPeerRouters.Add(routerB);
+        added |= compB.ExplicitPeerRouters.Add(routerA);
+        if (added)
+            MarkRouterNetworkTopologyDirty();
+
+        return true;
+    }
+
+    public bool UnlinkRouters(EntityUid routerA, EntityUid routerB)
+    {
+        var removed = false;
+        if (_routerQuery.TryComp(routerA, out var compA))
+            removed |= compA.ExplicitPeerRouters.Remove(routerB);
+        if (_routerQuery.TryComp(routerB, out var compB))
+            removed |= compB.ExplicitPeerRouters.Remove(routerA);
+
+        if (removed)
+            MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+
+        return removed;
+    }
+
+    private void CleanupRouterPeerLinks(EntityUid routerUid, NetworkRouterComponent router)
+    {
+        if (router.ExplicitPeerRouters.Count == 0)
+            return;
+
+        foreach (var peerUid in router.ExplicitPeerRouters)
+        {
+            if (_routerQuery.TryComp(peerUid, out var peerComp))
+                peerComp.ExplicitPeerRouters.Remove(routerUid);
+        }
+
+        router.ExplicitPeerRouters.Clear();
+    }
+
+    private bool IsEntityWithinRouterRange(EntityUid routerUid, EntityUid deviceUid)
+    {
+        if (_debugFallbackQuery.HasComp(routerUid) || _debugFallbackQuery.HasComp(deviceUid))
+            return true;
+
+        var rCoords = _transform.GetMapCoordinates(routerUid);
+        if (rCoords.MapId == MapId.Nullspace)
+            return true;
+
+        var carrier = GetCarrierEntity(deviceUid);
+        if (!Exists(carrier) || TerminatingOrDeleted(carrier))
+            return false;
+
+        var dCoords = _transform.GetMapCoordinates(carrier);
+        if (dCoords.MapId != rCoords.MapId)
+            return false;
+
+        var range = GetRouterRange(routerUid);
+        return (rCoords.Position - dCoords.Position).LengthSquared() <= range * range;
+    }
+
+    public void MarkRouterNetworkTopologyDirty(bool validateActiveRoutes = false)
+    {
+        if (!TryGetRegistry(out var reg))
+            return;
+
+        reg!.TopologyDirty = true;
+        if (validateActiveRoutes && HasAnyActiveTransitConnections())
+        {
+            EnsureRouterNetworksBuilt();
+            ValidateActiveCrossRouterConnections();
+        }
+    }
+
+    private bool HasAnyActiveTransitConnections()
+    {
+        var query = EntityQueryEnumerator<ActiveRouterTransitConnectionsComponent>();
+        return query.MoveNext(out _, out _);
+    }
+
+    private void EnsureRouterNetworksBuilt()
+    {
+        var reg = GetOrCreateRegistry();
+        if (reg == null || !reg.TopologyDirty)
+            return;
+
+        RebuildRouterNetworks(reg);
+    }
+
+    private void RebuildRouterNetworks(NetworkRouterRegistrySingletonComponent reg)
+    {
+        reg.Networks.Clear();
+        reg.RouterToNetwork.Clear();
+        reg.TopologyDirty = false;
+
+        var activeRouters = new List<(EntityUid Uid, NetworkRouterComponent Comp, MapCoordinates Coords, float PeerRange)>();
+        var activeSet = new HashSet<EntityUid>();
+
+        var query = EntityQueryEnumerator<NetworkRouterComponent>();
+        while (query.MoveNext(out var rUid, out var rComp))
+        {
+            if (TerminatingOrDeleted(rUid) || _debugFallbackQuery.HasComp(rUid) || !IsRouterOperational(rUid))
+                continue;
+
+            var cache = EnsureComp<RouterDeviceCacheComponent>(rUid);
+            if (!cache.CacheInitialized)
+                RebuildRouterDeviceCache(rUid);
+            else
+                EnsureTypedCacheBuckets(cache);
+
+            var coords = _transform.GetMapCoordinates(rUid);
+            var peerRange = MathF.Max(0f, rComp.WirelessPeerRange);
+            activeRouters.Add((rUid, rComp, coords, peerRange));
+            activeSet.Add(rUid);
+        }
+
+        if (activeRouters.Count == 0)
+            return;
+
+        var adj = new Dictionary<EntityUid, HashSet<EntityUid>>(activeRouters.Count);
+        foreach (var (rUid, _, _, _) in activeRouters)
+            adj[rUid] = new HashSet<EntityUid>();
+
+        void Connect(EntityUid a, EntityUid b)
+        {
+            if (a == b || !activeSet.Contains(a) || !activeSet.Contains(b))
+                return;
+
+            adj[a].Add(b);
+            adj[b].Add(a);
+        }
+
+        // 1) Opt-in wireless router-to-router peering when both routers have WirelessPeerRange > 0.
+        for (var i = 0; i < activeRouters.Count; i++)
+        {
+            var (aUid, _, aCoords, aPeerRange) = activeRouters[i];
+            if (aPeerRange <= 0f || aCoords.MapId == MapId.Nullspace)
+                continue;
+
+            for (var j = i + 1; j < activeRouters.Count; j++)
+            {
+                var (bUid, _, bCoords, bPeerRange) = activeRouters[j];
+                if (bPeerRange <= 0f || bCoords.MapId != aCoords.MapId)
+                    continue;
+
+                var minRange = MathF.Min(aPeerRange, bPeerRange);
+                if ((aCoords.Position - bCoords.Position).LengthSquared() <= minRange * minRange)
+                    Connect(aUid, bUid);
+            }
+        }
+
+        // 2) Explicit peer links & 3) DeviceLink peer links between routers.
+        foreach (var (rUid, rComp, _, _) in activeRouters)
+        {
+            foreach (var peerUid in rComp.ExplicitPeerRouters)
+                Connect(rUid, peerUid);
+
+            if (_sourceQuery.TryComp(rUid, out var srcComp))
+            {
+                foreach (var portId in _deviceLink.GetSourcePortIds((rUid, srcComp)))
+                {
+                    foreach (var sinkEnt in _deviceLink.GetLinkedSinks((rUid, srcComp), portId))
+                    {
+                        if (sinkEnt != rUid && activeSet.Contains(sinkEnt))
+                            Connect(rUid, sinkEnt);
+                    }
+                }
+            }
+        }
+
+        // Partition operational routers into connected components (one RouterNetwork each).
+        var visited = new HashSet<EntityUid>(activeRouters.Count);
+        var bfs = new Queue<EntityUid>();
+
+        foreach (var (seedUid, _, _, _) in activeRouters)
+        {
+            if (!visited.Add(seedUid))
+                continue;
+
+            var network = new RouterNetwork(reg.NextNetworkId++);
+            var members = new List<EntityUid>();
+            bfs.Enqueue(seedUid);
+
+            while (bfs.Count > 0)
+            {
+                var cur = bfs.Dequeue();
+                members.Add(cur);
+
+                var cache = EnsureComp<RouterDeviceCacheComponent>(cur);
+                network.AddRouter(cur, cache);
+                reg.RouterToNetwork[cur] = network;
+
+                foreach (var neighbor in adj[cur])
+                {
+                    if (visited.Add(neighbor))
+                        bfs.Enqueue(neighbor);
+                }
+            }
+
+            foreach (var member in members)
+            {
+                foreach (var neighbor in adj[member])
+                    network.AddLink(member, neighbor);
+            }
+
+            reg.Networks[network.NetworkId] = network;
+        }
+    }
+
+    public RouterNetwork? GetRouterNetwork(EntityUid routerUid)
+    {
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid) || _debugFallbackQuery.HasComp(routerUid))
+            return null;
+
+        EnsureRouterNetworksBuilt();
+        if (!TryGetRegistry(out var reg))
+            return null;
+
+        return reg!.RouterToNetwork.TryGetValue(routerUid, out var net) ? net : null;
+    }
+
+    public RouterNetwork? GetNetworkForDevice(EntityUid deviceUid)
+    {
+        var router = FindNearestRouter(deviceUid);
+        return router != null ? GetRouterNetwork(router.Value.Owner) : null;
+    }
+
+    public IReadOnlyCollection<RouterNetwork> GetAllRouterNetworks()
+    {
+        EnsureRouterNetworksBuilt();
+        if (!TryGetRegistry(out var reg))
+            return Array.Empty<RouterNetwork>();
+
+        return reg!.Networks.Values;
+    }
+
+    public IReadOnlyCollection<RouterTransitConnectionRef> GetTransitConnections(EntityUid routerUid)
+    {
+        if (!_transitConnQuery.TryComp(routerUid, out var transit))
+            return Array.Empty<RouterTransitConnectionRef>();
+
+        return transit.Connections.Values;
+    }
+
+    private bool IsGuidBlacklistedOnRouter(EntityUid routerUid, string? guid)
+    {
+        if (string.IsNullOrEmpty(guid))
+            return false;
+
+        return _routerQuery.TryComp(routerUid, out var router) && router.BlacklistedGuids.Contains(guid);
+    }
+
+    private bool IsDeviceBlacklistedOnRouter(EntityUid routerUid, EntityUid deviceUid)
+    {
+        if (!_routerQuery.TryComp(routerUid, out var router) || router.BlacklistedGuids.Count == 0)
+            return false;
+
+        var guid = _guid.GetGuid(deviceUid);
+        if (!string.IsNullOrEmpty(guid) && router.BlacklistedGuids.Contains(guid))
+            return true;
+
+        var compUid = UnwrapComputerEntity(deviceUid);
+        if (compUid != deviceUid)
+        {
+            var compGuid = _guid.GetGuid(compUid);
+            if (!string.IsNullOrEmpty(compGuid) && router.BlacklistedGuids.Contains(compGuid))
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool NetworkHasAnyBlacklist(RouterNetwork network)
+    {
+        foreach (var rUid in network.Routers)
+        {
+            if (_routerQuery.TryComp(rUid, out var rComp) && rComp.BlacklistedGuids.Count > 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    public bool TryFindRouteBetweenRouters(
+        EntityUid sourceRouter,
+        EntityUid targetRouter,
+        out RouterRoute? route,
+        Func<EntityUid, bool>? routerFilter = null)
+    {
+        route = null;
+        var network = GetRouterNetwork(sourceRouter);
+        if (network == null || !network.Routers.Contains(targetRouter))
+            return false;
+
+        return network.TryFindRoute(sourceRouter, targetRouter, out route, routerFilter);
+    }
+
+    public bool TryFindRouteToDevice(
+        EntityUid sourceRouter,
+        EntityUid targetDevice,
+        out RouterRoute? route,
+        Func<EntityUid, bool>? routerFilter = null)
+    {
+        route = null;
+        var network = GetRouterNetwork(sourceRouter);
+        if (network == null)
+            return false;
+
+        var unwrapped = UnwrapComputerEntity(targetDevice);
+        var ownerRouter = _computerQuery.HasComp(unwrapped)
+            ? FindNearestRouter(unwrapped)
+            : FindClosestRouterForDevice(targetDevice);
+        if (ownerRouter != null && network.Routers.Contains(ownerRouter.Value.Owner))
+            return network.TryFindRoute(sourceRouter, ownerRouter.Value.Owner, out route, routerFilter);
+
+        if (network.TryFindRouteToDevice(sourceRouter, targetDevice, out route, routerFilter, (rUid, dev) => _routerQuery.TryComp(rUid, out var r) && CanConnect((rUid, r), dev)))
+            return true;
+
+        if (unwrapped != targetDevice &&
+            network.TryFindRouteToDevice(sourceRouter, unwrapped, out route, routerFilter, (rUid, dev) => _routerQuery.TryComp(rUid, out var r) && CanConnect((rUid, r), dev)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool TryFindRoute(
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        out RouterRoute? route,
+        out string error)
+    {
+        route = null;
+        error = string.Empty;
+
+        var sComp = UnwrapComputerEntity(sourceUid);
+        var tComp = UnwrapComputerEntity(targetUid);
+
+        var sRouter = FindNearestRouter(sComp);
+        if (sRouter == null)
+        {
+            error = "No operational station network router reachable from this computer.";
+            return false;
+        }
+
+        var isDebugSource = _debugFallbackQuery.HasComp(sComp) || IsUsingDebugFallbackRouter(sRouter.Value);
+        var isDebugTarget = _debugFallbackQuery.HasComp(tComp) || _debugFallbackQuery.HasComp(targetUid);
+        if (isDebugSource || isDebugTarget)
+        {
+            route = new RouterRoute(0, new[] { sRouter.Value.Owner });
+            return true;
+        }
+
+        var targetIsComputer = _computerQuery.HasComp(tComp);
+        var tRouter = targetIsComputer
+            ? FindNearestRouter(tComp)
+            : FindClosestRouterForDevice(targetUid);
+
+        if (tRouter == null)
+        {
+            error = "Target device is not connected to an operational station network router.";
+            return false;
+        }
+
+        if (sRouter.Value.Owner == tRouter.Value.Owner)
+        {
+            if (IsDeviceBlacklistedOnRouter(sRouter.Value.Owner, sComp) ||
+                IsDeviceBlacklistedOnRouter(sRouter.Value.Owner, targetUid))
+            {
+                error = "Device GUID is blacklisted on the station network router.";
+                return false;
+            }
+
+            var singleNet = GetRouterNetwork(sRouter.Value.Owner);
+            route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { sRouter.Value.Owner });
+            return true;
+        }
+
+        var sNet = GetRouterNetwork(sRouter.Value.Owner);
+        if (sNet == null || !sNet.Routers.Contains(tRouter.Value.Owner))
+        {
+            error = "Target device is on a different network router.";
+            return false;
+        }
+
+        if (!sNet.TryFindRoute(
+                sRouter.Value.Owner,
+                tRouter.Value.Owner,
+                out route,
+                hop => IsRouterOperational(hop) &&
+                       !IsDeviceBlacklistedOnRouter(hop, sComp) &&
+                       !IsDeviceBlacklistedOnRouter(hop, targetUid)))
+        {
+            error = "Connection blocked by an intermediate network router firewall.";
+            return false;
+        }
+
+        return true;
+    }
+
+    public IReadOnlyList<EntityUid> GetRouteRouters(EntityUid sourceUid, EntityUid targetUid)
+    {
+        return TryFindRoute(sourceUid, targetUid, out var route, out _) && route != null
+            ? route.Hops
+            : Array.Empty<EntityUid>();
+    }
+
+    public bool IsRouteValid(
+        IReadOnlyList<EntityUid> hops,
+        string? sourceGuid = null,
+        string? targetGuid = null)
+    {
+        if (hops.Count == 0)
+            return false;
+
+        if (_debugFallbackQuery.HasComp(hops[0]))
+            return hops.Count == 1 && IsRouterOperational(hops[0]);
+
+        var network = GetRouterNetwork(hops[0]);
+        if (network == null)
+            return false;
+
+        return network.IsRouteValid(
+            hops,
+            hop => Exists(hop) &&
+                   !TerminatingOrDeleted(hop) &&
+                   IsRouterOperational(hop) &&
+                   !IsGuidBlacklistedOnRouter(hop, sourceGuid) &&
+                   !IsGuidBlacklistedOnRouter(hop, targetGuid));
+    }
+
+    private void ValidateActiveCrossRouterConnections()
+    {
+        var toBreak = new List<(EntityUid RouterUid, string ConnectionId, string Reason)>();
+        var checkedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var transitQuery = EntityQueryEnumerator<ActiveRouterTransitConnectionsComponent>();
+        while (transitQuery.MoveNext(out var routerUid, out var transit))
+        {
+            foreach (var (connId, routeRef) in transit.Connections)
+            {
+                if (!checkedIds.Add(connId))
+                    continue;
+
+                if (!IsRouteValid(routeRef.RouteHops, routeRef.SourceGuid, routeRef.TargetGuid))
+                    toBreak.Add((routerUid, connId, "Cross-router network route lost."));
+            }
+        }
+
+        foreach (var (rUid, connId, reason) in toBreak)
+            CloseConnection(rUid, connId, reason);
+    }
+
     public bool CanConnect(
         EntityUid sourceUid,
         EntityUid targetUid,
         out Entity<NetworkRouterComponent>? sharedRouter,
         out string error)
     {
+        return CanConnect(sourceUid, targetUid, out sharedRouter, out _, out error);
+    }
+
+    public bool CanConnect(
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        out Entity<NetworkRouterComponent>? sharedRouter,
+        out RouterRoute? route,
+        out string error)
+    {
         sharedRouter = null;
+        route = null;
         error = string.Empty;
 
         var sComp = UnwrapComputerEntity(sourceUid);
@@ -2915,15 +3633,42 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return false;
         }
 
-        if (!isDebugSource && !isDebugTarget && sRouter.Value.Owner != tRouter.Value.Owner)
+        if (!CanConnect(sRouter.Value, sComp) || !CanConnect(tRouter.Value, targetUid))
+        {
+            error = "Device GUID is blacklisted or cannot connect to the station network router.";
+            return false;
+        }
+
+        if (isDebugSource || isDebugTarget || sRouter.Value.Owner == tRouter.Value.Owner)
+        {
+            if (!CanConnect(sRouter.Value, targetUid))
+            {
+                error = "Device GUID is blacklisted or cannot connect to the station network router.";
+                return false;
+            }
+
+            var singleNet = isDebugSource || isDebugTarget ? null : GetRouterNetwork(sRouter.Value.Owner);
+            route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { sRouter.Value.Owner });
+            sharedRouter = sRouter;
+            return true;
+        }
+
+        var network = GetRouterNetwork(sRouter.Value.Owner);
+        if (network == null || !network.Routers.Contains(tRouter.Value.Owner))
         {
             error = "Target device is on a different network router.";
             return false;
         }
 
-        if (!CanConnect(sRouter.Value, sComp) || !CanConnect(sRouter.Value, targetUid))
+        if (!network.TryFindRoute(
+                sRouter.Value.Owner,
+                tRouter.Value.Owner,
+                out route,
+                hop => IsRouterOperational(hop) &&
+                       !IsDeviceBlacklistedOnRouter(hop, sComp) &&
+                       !IsDeviceBlacklistedOnRouter(hop, targetUid)))
         {
-            error = "Device GUID is blacklisted or cannot connect to the station network router.";
+            error = "Device GUID is blacklisted or blocked along the network route.";
             return false;
         }
 
@@ -3033,16 +3778,74 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return new List<Entity<TComp>>();
 
         var isDebugNullspace = IsUsingDebugFallbackRouter(router.Value);
-        var candidates = GetCachedDevicesForRouterWithComp<TComp>(router.Value, RouterLookupRange, originUid);
         if (isDebugNullspace)
-            return candidates;
+            return GetCachedDevicesForRouterWithComp<TComp>(router.Value, RouterLookupRange, originUid);
 
-        var result = new List<Entity<TComp>>(candidates.Count);
-        foreach (var candidate in candidates)
+        var network = GetRouterNetwork(router.Value.Owner);
+        if (network == null)
         {
-            var closest = FindClosestRouterForDevice(candidate.Owner);
-            if (closest != null && closest.Value.Owner == router.Value.Owner)
-                result.Add(candidate);
+            var fallbackCandidates = GetCachedDevicesForRouterWithComp<TComp>(router.Value, RouterLookupRange, originUid);
+            var fallbackResult = new List<Entity<TComp>>(fallbackCandidates.Count);
+            foreach (var candidate in fallbackCandidates)
+            {
+                var closest = FindClosestRouterForDevice(candidate.Owner);
+                if (closest != null && closest.Value.Owner == router.Value.Owner)
+                    fallbackResult.Add(candidate);
+            }
+
+            return fallbackResult;
+        }
+
+        var originComp = UnwrapComputerEntity(originUid);
+        if (IsDeviceBlacklistedOnRouter(router.Value.Owner, originComp))
+            return new List<Entity<TComp>>();
+
+        var compQuery = GetEntityQuery<TComp>();
+        var buckets = network.GetBucketsForCompType(typeof(TComp));
+        var hasBlacklist = NetworkHasAnyBlacklist(network);
+        var seen = new HashSet<EntityUid>();
+        var result = new List<Entity<TComp>>();
+
+        for (var i = 0; i < buckets.Count; i++)
+        {
+            var bucket = buckets[i];
+            if (!_routerQuery.TryComp(bucket.RouterUid, out var bucketRouter))
+                continue;
+
+            foreach (var devUid in bucket.Devices)
+            {
+                if (bucket.Cache.PendingRemovalDevices.Contains(devUid))
+                    continue;
+                if (!seen.Add(devUid))
+                    continue;
+                if (!Exists(devUid) || TerminatingOrDeleted(devUid))
+                    continue;
+                if (!compQuery.TryComp(devUid, out var comp))
+                    continue;
+
+                var closest = FindClosestRouterForDevice(devUid);
+                if (closest == null || !network.Routers.Contains(closest.Value.Owner))
+                    continue;
+
+                if (!CanConnect(closest.Value, devUid))
+                    continue;
+
+                if (hasBlacklist)
+                {
+                    if (!network.TryFindRoute(
+                            router.Value.Owner,
+                            closest.Value.Owner,
+                            out _,
+                            hop => IsRouterOperational(hop) &&
+                                   !IsDeviceBlacklistedOnRouter(hop, originComp) &&
+                                   !IsDeviceBlacklistedOnRouter(hop, devUid)))
+                    {
+                        continue;
+                    }
+                }
+
+                result.Add((devUid, comp));
+            }
         }
 
         return result;
@@ -3084,23 +3887,74 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return result;
         }
 
-        var cache = EnsureComp<RouterDeviceCacheComponent>(router.Value.Owner);
-        if (!cache.CacheInitialized)
-            RebuildRouterDeviceCache(router.Value.Owner);
+        var network = GetRouterNetwork(router.Value.Owner);
+        if (network == null)
+        {
+            var cache = EnsureComp<RouterDeviceCacheComponent>(router.Value.Owner);
+            if (!cache.CacheInitialized)
+                RebuildRouterDeviceCache(router.Value.Owner);
 
-        if (!cache.CachedDevicesByTag.TryGetValue(groupingTag, out var tagged))
+            if (!cache.CachedDevicesByTag.TryGetValue(groupingTag, out var tagged))
+                return result;
+
+            foreach (var devUid in tagged)
+            {
+                if (cache.PendingRemovalDevices.Contains(devUid) || !Exists(devUid) || TerminatingOrDeleted(devUid))
+                    continue;
+                if (!CanConnect(router.Value, devUid))
+                    continue;
+
+                var closest = FindClosestRouterForDevice(devUid);
+                if (closest != null && closest.Value.Owner == router.Value.Owner)
+                    result.Add(devUid);
+            }
+
+            return result;
+        }
+
+        var originComp = UnwrapComputerEntity(originUid);
+        if (IsDeviceBlacklistedOnRouter(router.Value.Owner, originComp))
             return result;
 
-        foreach (var devUid in tagged)
+        var hasBlacklist = NetworkHasAnyBlacklist(network);
+        var seen = new HashSet<EntityUid>();
+
+        for (var i = 0; i < network.TagBuckets.Count; i++)
         {
-            if (cache.PendingRemovalDevices.Contains(devUid) || !Exists(devUid) || TerminatingOrDeleted(devUid))
-                continue;
-            if (!CanConnect(router.Value, devUid))
+            var bucket = network.TagBuckets[i];
+            if (!bucket.DevicesByTag.TryGetValue(groupingTag, out var tagged))
                 continue;
 
-            var closest = FindClosestRouterForDevice(devUid);
-            if (closest != null && closest.Value.Owner == router.Value.Owner)
+            foreach (var devUid in tagged)
+            {
+                if (bucket.Cache.PendingRemovalDevices.Contains(devUid) || !seen.Add(devUid))
+                    continue;
+                if (!Exists(devUid) || TerminatingOrDeleted(devUid))
+                    continue;
+
+                var closest = FindClosestRouterForDevice(devUid);
+                if (closest == null || !network.Routers.Contains(closest.Value.Owner))
+                    continue;
+
+                if (!CanConnect(closest.Value, devUid))
+                    continue;
+
+                if (hasBlacklist)
+                {
+                    if (!network.TryFindRoute(
+                            router.Value.Owner,
+                            closest.Value.Owner,
+                            out _,
+                            hop => IsRouterOperational(hop) &&
+                                   !IsDeviceBlacklistedOnRouter(hop, originComp) &&
+                                   !IsDeviceBlacklistedOnRouter(hop, devUid)))
+                    {
+                        continue;
+                    }
+                }
+
                 result.Add(devUid);
+            }
         }
 
         return result;
@@ -3287,14 +4141,38 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         out string error,
         bool registerPersistentConnection = true)
     {
+        return AttemptConnection(
+            sourceUid,
+            targetUid,
+            connectionType,
+            credentials,
+            out connectionId,
+            out sharedRouter,
+            out _,
+            out error,
+            registerPersistentConnection);
+    }
+
+    public bool AttemptConnection(
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        NetworkConnectionType connectionType,
+        NetworkConnectionCredentials credentials,
+        out string connectionId,
+        out Entity<NetworkRouterComponent>? sharedRouter,
+        out RouterRoute? route,
+        out string error,
+        bool registerPersistentConnection = true)
+    {
         connectionId = string.Empty;
         sharedRouter = null;
+        route = null;
         error = string.Empty;
 
         var sComp = UnwrapComputerEntity(sourceUid);
         var tComp = UnwrapComputerEntity(targetUid);
 
-        if (!CanConnect(sourceUid, targetUid, out sharedRouter, out error) || sharedRouter == null)
+        if (!CanConnect(sourceUid, targetUid, out sharedRouter, out route, out error) || sharedRouter == null || route == null)
             return false;
 
         if (!IsConnectionTypeAllowed(sourceUid, connectionType, outbound: true))
@@ -3403,7 +4281,12 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
         RegisterDeviceOnRouter(sharedRouter.Value, srcGuid);
         if (_computerQuery.HasComp(tComp))
-            RegisterDeviceOnRouter(sharedRouter.Value, dstGuid);
+        {
+            if (route.EndRouter != sharedRouter.Value.Owner && _routerQuery.TryComp(route.EndRouter, out var endRouterComp))
+                RegisterDeviceOnRouter((route.EndRouter, endRouterComp), dstGuid);
+            else
+                RegisterDeviceOnRouter(sharedRouter.Value, dstGuid);
+        }
 
         if (registerPersistentConnection)
         {
@@ -3411,24 +4294,17 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 ? $"{protoTag}: {MetaData(targetUid).EntityName}"
                 : credentials.Description;
 
-            sharedRouter.Value.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == connId);
-            sharedRouter.Value.Comp.ActiveConnections.Add(new ActiveNetworkConnectionRecord
-            {
-                ConnectionId = connId,
-                SourceGuid = srcGuid,
-                TargetGuid = dstGuid,
-                ConnectionType = protoTag,
-                Description = desc
-            });
-            AttachEndpointConnectionRecords(
+            RegisterRoutedConnection(
                 connId,
                 sComp,
                 targetUid,
-                sharedRouter.Value.Owner,
+                srcGuid,
+                dstGuid,
                 connectionType,
                 desc,
-                credentials.InitiatorProgramUid);
-            Dirty(sharedRouter.Value);
+                route,
+                credentials.InitiatorProgramUid,
+                protoTag);
         }
 
         return true;
@@ -3620,7 +4496,18 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         out Entity<NetworkRouterComponent>? sharedRouter,
         out string error)
     {
+        return AreEndpointsConnected(sourceUid, targetUid, out sharedRouter, out _, out error);
+    }
+
+    public bool AreEndpointsConnected(
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        out Entity<NetworkRouterComponent>? sharedRouter,
+        out RouterRoute? route,
+        out string error)
+    {
         sharedRouter = null;
+        route = null;
         error = string.Empty;
 
         var sComp = UnwrapComputerEntity(sourceUid);
@@ -3671,22 +4558,59 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return false;
         }
 
-        if (!_debugFallbackQuery.HasComp(sComp) && !_debugFallbackQuery.HasComp(tComp) && sRouter.Value.Owner != tRouter.Value.Owner)
-        {
-            error = "Target device is on a different network router.";
-            return false;
-        }
-
         var sGuid = EnsureDeviceGuid(sComp);
         var tGuid = EnsureDeviceGuid(tComp);
-        if (sRouter.Value.Comp.BlacklistedGuids.Contains(sGuid) || sRouter.Value.Comp.BlacklistedGuids.Contains(tGuid))
+
+        var isDebug = _debugFallbackQuery.HasComp(sComp) ||
+                      _debugFallbackQuery.HasComp(tComp) ||
+                      IsUsingDebugFallbackRouter(sRouter.Value);
+
+        if (isDebug || sRouter.Value.Owner == tRouter.Value.Owner)
+        {
+            if (sRouter.Value.Comp.BlacklistedGuids.Contains(sGuid) || sRouter.Value.Comp.BlacklistedGuids.Contains(tGuid))
+            {
+                error = "Device GUID is blacklisted on the station network router.";
+                return false;
+            }
+
+            var singleNet = isDebug ? null : GetRouterNetwork(sRouter.Value.Owner);
+            route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { sRouter.Value.Owner });
+            RegisterDeviceOnRouter(sRouter.Value, sGuid);
+            RegisterDeviceOnRouter(sRouter.Value, tGuid);
+            sharedRouter = sRouter;
+            return true;
+        }
+
+        if (sRouter.Value.Comp.BlacklistedGuids.Contains(sGuid) ||
+            sRouter.Value.Comp.BlacklistedGuids.Contains(tGuid) ||
+            tRouter.Value.Comp.BlacklistedGuids.Contains(sGuid) ||
+            tRouter.Value.Comp.BlacklistedGuids.Contains(tGuid))
         {
             error = "Device GUID is blacklisted on the station network router.";
             return false;
         }
 
+        var network = GetRouterNetwork(sRouter.Value.Owner);
+        if (network == null || !network.Routers.Contains(tRouter.Value.Owner))
+        {
+            error = "Target device is on a different network router.";
+            return false;
+        }
+
+        if (!network.TryFindRoute(
+                sRouter.Value.Owner,
+                tRouter.Value.Owner,
+                out route,
+                hop => IsRouterOperational(hop) &&
+                       !IsGuidBlacklistedOnRouter(hop, sGuid) &&
+                       !IsGuidBlacklistedOnRouter(hop, tGuid)))
+        {
+            error = "Device GUID is blacklisted on an intermediate station network router.";
+            return false;
+        }
+
         RegisterDeviceOnRouter(sRouter.Value, sGuid);
-        RegisterDeviceOnRouter(sRouter.Value, tGuid);
+        RegisterDeviceOnRouter(tRouter.Value, tGuid);
         sharedRouter = sRouter;
         return true;
     }
@@ -3696,10 +4620,10 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         var sComp = UnwrapComputerEntity(sender);
         var tComp = UnwrapComputerEntity(target);
 
-        if (!AreEndpointsConnected(sComp, tComp, out var router, out _) || router == null)
+        if (!AreEndpointsConnected(sComp, tComp, out var router, out var route, out _) || router == null)
             return false;
 
-        var transferBps = _bandwidth.GetEffectiveTransferRateBps(sComp, tComp, router.Value.Owner);
+        var transferBps = _bandwidth.GetEffectiveTransferRateBps(sComp, tComp, router.Value.Owner, routeHops: route?.Hops);
         if (transferBps <= 0)
             return false;
 
@@ -3707,7 +4631,18 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         _bandwidth.RecordDataTransmitted(tComp, packet.ByteSize, isUpload: false);
         _bandwidth.StorePacket(sComp, packet);
         _bandwidth.StorePacket(tComp, packet);
-        _bandwidth.LogPacketToSpecificRouter(router.Value, packet);
+        if (route is { HopCount: > 1 })
+        {
+            foreach (var hopUid in route.Hops)
+            {
+                if (_routerQuery.TryComp(hopUid, out var hopRouter))
+                    _bandwidth.LogPacketToSpecificRouter((hopUid, hopRouter), packet);
+            }
+        }
+        else
+        {
+            _bandwidth.LogPacketToSpecificRouter(router.Value, packet);
+        }
 
         RefreshAllPacketSniffers();
         return true;
@@ -3720,21 +4655,27 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         EntityUid routerUid,
         NetworkConnectionType connectionType,
         string description,
-        EntityUid? programUid = null)
+        EntityUid? programUid = null,
+        EntityUid? endRouterUid = null,
+        IReadOnlyList<EntityUid>? routeHops = null)
     {
-        void AddRecord(EntityUid localUid, EntityUid peerUid, bool isInitiator)
+        var targetRouterUid = endRouterUid ?? routerUid;
+
+        void AddRecord(EntityUid localUid, EntityUid peerUid, EntityUid localRouterUid, EntityUid peerRouterUid, bool isInitiator)
         {
             if (!Exists(localUid) || TerminatingOrDeleted(localUid))
                 return;
 
             var comp = EnsureComp<ActiveNetworkConnectionsComponent>(localUid);
-            comp.Connections.RemoveAll(c => c.ConnectionId == connectionId);
+            comp.Connections.RemoveAll(c => string.Equals(c.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase));
             comp.Connections.Add(new ActiveNetworkConnectionEndpointRecord
             {
                 ConnectionId = connectionId,
                 LocalUid = localUid,
                 PeerUid = peerUid,
-                RouterUid = routerUid,
+                RouterUid = localRouterUid,
+                PeerRouterUid = peerRouterUid,
+                RouteHops = routeHops,
                 ConnectionType = connectionType,
                 Description = description,
                 ProgramUid = programUid,
@@ -3742,9 +4683,185 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             });
         }
 
-        AddRecord(sourceUid, targetUid, isInitiator: true);
+        AddRecord(sourceUid, targetUid, routerUid, targetRouterUid, isInitiator: true);
         if (targetUid != sourceUid)
-            AddRecord(targetUid, sourceUid, isInitiator: false);
+            AddRecord(targetUid, sourceUid, targetRouterUid, routerUid, isInitiator: false);
+    }
+
+    public void RegisterRoutedConnection(
+        string connectionId,
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        string sourceGuid,
+        string targetGuid,
+        NetworkConnectionType connectionType,
+        string description,
+        RouterRoute route,
+        EntityUid? programUid = null,
+        string? connectionTypeTag = null)
+    {
+        var protoTag = string.IsNullOrWhiteSpace(connectionTypeTag) ? connectionType.ToProtocolTag() : connectionTypeTag;
+        var startRouterUid = route.StartRouter;
+        var endRouterUid = route.EndRouter;
+
+        // Clean up any stale transit refs if this connectionId is being re-registered on a new path.
+        RemoveConnectionFromAllRouters(startRouterUid, connectionId, cancelTransfers: false, reason: string.Empty);
+
+        void AddRouterRecord(EntityUid rUid)
+        {
+            if (!_routerQuery.TryComp(rUid, out var rComp))
+                return;
+
+            rComp.ActiveConnections.RemoveAll(c => string.Equals(c.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase));
+            rComp.ActiveConnections.Add(new ActiveNetworkConnectionRecord
+            {
+                ConnectionId = connectionId,
+                SourceGuid = sourceGuid,
+                TargetGuid = targetGuid,
+                ConnectionType = protoTag,
+                Description = description
+            });
+            Dirty(rUid, rComp);
+        }
+
+        // Startpoint and endpoint routers keep the standard ActiveConnections framework.
+        AddRouterRecord(startRouterUid);
+        if (endRouterUid != startRouterUid)
+            AddRouterRecord(endRouterUid);
+
+        RefreshAllRouterProgramUis();
+
+        // For cross-router routes, attach a shared lightweight ref on all hops.
+        // Middle-man routers strictly between start and end ONLY hold this ref (not ActiveConnections).
+        if (route.IsCrossRouter)
+        {
+            var routeRef = new RouterTransitConnectionRef
+            {
+                ConnectionId = connectionId,
+                OwnerRouterUid = startRouterUid,
+                EndRouterUid = endRouterUid,
+                SourceUid = sourceUid,
+                TargetUid = targetUid,
+                SourceGuid = sourceGuid,
+                TargetGuid = targetGuid,
+                RouteHops = route.Hops
+            };
+
+            foreach (var hopUid in route.Hops)
+            {
+                if (!Exists(hopUid) || TerminatingOrDeleted(hopUid))
+                    continue;
+
+                var transit = EnsureComp<ActiveRouterTransitConnectionsComponent>(hopUid);
+                transit.Connections[connectionId] = routeRef;
+            }
+        }
+
+        AttachEndpointConnectionRecords(
+            connectionId,
+            sourceUid,
+            targetUid,
+            startRouterUid,
+            connectionType,
+            description,
+            programUid,
+            endRouterUid,
+            route.Hops);
+    }
+
+    public void UpdateRoutedConnectionDescription(EntityUid routerUid, string connectionId, string newDescription)
+    {
+        var routers = CollectRoutersForConnection(routerUid, connectionId, out _);
+        foreach (var rUid in routers)
+        {
+            if (!_routerQuery.TryComp(rUid, out var rComp))
+                continue;
+
+            for (var i = 0; i < rComp.ActiveConnections.Count; i++)
+            {
+                if (string.Equals(rComp.ActiveConnections[i].ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase))
+                {
+                    rComp.ActiveConnections[i].Description = newDescription;
+                    Dirty(rUid, rComp);
+                    break;
+                }
+            }
+        }
+    }
+
+    public void RemoveRoutedConnectionState(EntityUid routerUid, string connectionId, EntityUid sourceUid, EntityUid targetUid)
+    {
+        RemoveConnectionFromAllRouters(routerUid, connectionId, cancelTransfers: false, reason: string.Empty);
+        DetachEndpointConnectionRecords(connectionId, sourceUid, targetUid);
+    }
+
+    private HashSet<EntityUid> CollectRoutersForConnection(
+        EntityUid hintRouterUid,
+        string connectionId,
+        out RouterTransitConnectionRef? routeRef)
+    {
+        routeRef = null;
+        var routers = new HashSet<EntityUid>();
+        if (hintRouterUid.Valid)
+            routers.Add(hintRouterUid);
+
+        if (hintRouterUid.Valid &&
+            _transitConnQuery.TryComp(hintRouterUid, out var transit) &&
+            transit.Connections.TryGetValue(connectionId, out var foundRef))
+        {
+            routeRef = foundRef;
+            if (foundRef.OwnerRouterUid.Valid)
+                routers.Add(foundRef.OwnerRouterUid);
+            if (foundRef.EndRouterUid.Valid)
+                routers.Add(foundRef.EndRouterUid);
+            foreach (var hop in foundRef.RouteHops)
+            {
+                if (hop.Valid)
+                    routers.Add(hop);
+            }
+        }
+
+        return routers;
+    }
+
+    private RouterTransitConnectionRef? RemoveConnectionFromAllRouters(
+        EntityUid hintRouterUid,
+        string connectionId,
+        bool cancelTransfers,
+        string reason)
+    {
+        var routers = CollectRoutersForConnection(hintRouterUid, connectionId, out var routeRef);
+
+        // Detach transit refs first to prevent any re-entrant loops during transfer cancellation.
+        foreach (var rUid in routers)
+        {
+            if (!Exists(rUid) || !_transitConnQuery.TryComp(rUid, out var transit))
+                continue;
+
+            if (transit.Connections.Remove(connectionId) && transit.Connections.Count == 0)
+                RemCompDeferred<ActiveRouterTransitConnectionsComponent>(rUid);
+        }
+
+        var anyRemoved = false;
+        foreach (var rUid in routers)
+        {
+            if (!Exists(rUid) || !_routerQuery.TryComp(rUid, out var rComp))
+                continue;
+
+            if (cancelTransfers)
+                _bandwidth.CancelRouterTransferByConnectionId((rUid, rComp), connectionId, reason);
+
+            if (rComp.ActiveConnections.RemoveAll(c => string.Equals(c.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase)) > 0)
+            {
+                Dirty(rUid, rComp);
+                anyRemoved = true;
+            }
+        }
+
+        if (anyRemoved)
+            RefreshAllRouterProgramUis();
+
+        return routeRef;
     }
 
     public void DetachEndpointConnectionRecords(string connectionId, EntityUid sourceUid, EntityUid targetUid)
@@ -3754,7 +4871,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if (!Exists(uid) || !_activeConnQuery.TryComp(uid, out var comp))
                 return;
 
-            comp.Connections.RemoveAll(c => c.ConnectionId == connectionId);
+            comp.Connections.RemoveAll(c => string.Equals(c.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase));
             if (comp.Connections.Count == 0)
                 RemCompDeferred<ActiveNetworkConnectionsComponent>(uid);
         }
@@ -3814,6 +4931,30 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return string.Empty;
 
         var connId = $"{connectionType}-{sourceGuid}-{targetGuid}";
+        var srcUid = UnwrapComputerEntity(origin);
+        var parsedType = ParseConnectionType(connectionType);
+
+        if (TryFindDeviceByGuid(targetGuid, out var dstUid))
+        {
+            if (!TryFindRoute(srcUid, dstUid, out var route, out _) || route == null)
+            {
+                var singleNet = IsUsingDebugFallbackRouter(router.Value) ? null : GetRouterNetwork(router.Value.Owner);
+                route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { router.Value.Owner });
+            }
+
+            RegisterRoutedConnection(
+                connId,
+                srcUid,
+                dstUid,
+                sourceGuid,
+                targetGuid,
+                parsedType,
+                description,
+                route,
+                connectionTypeTag: connectionType);
+            return connId;
+        }
+
         router.Value.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == connId);
         router.Value.Comp.ActiveConnections.Add(new ActiveNetworkConnectionRecord
         {
@@ -3823,15 +4964,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             ConnectionType = connectionType,
             Description = description
         });
-
-        var srcUid = UnwrapComputerEntity(origin);
-        var parsedType = ParseConnectionType(connectionType);
-        if (TryFindDeviceByGuid(targetGuid, out var dstUid))
-        {
-            AttachEndpointConnectionRecords(connId, srcUid, dstUid, router.Value.Owner, parsedType, description);
-        }
-
         Dirty(router.Value);
+        RefreshAllRouterProgramUis();
         return connId;
     }
 
@@ -3840,15 +4974,10 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         var sComp = UnwrapComputerEntity(origin);
         if (_activeConnQuery.TryComp(sComp, out var conns))
         {
-            var match = conns.Connections.FirstOrDefault(c => c.ConnectionId == connectionId);
+            var match = conns.Connections.FirstOrDefault(c => string.Equals(c.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase));
             if (match != null)
             {
-                DetachEndpointConnectionRecords(connectionId, match.LocalUid, match.PeerUid);
-                if (_routerQuery.TryComp(match.RouterUid, out var trackedRouter))
-                {
-                    if (trackedRouter.ActiveConnections.RemoveAll(c => c.ConnectionId == connectionId) > 0)
-                        Dirty(match.RouterUid, trackedRouter);
-                }
+                RemoveRoutedConnectionState(match.RouterUid, connectionId, match.LocalUid, match.PeerUid);
                 return;
             }
         }
@@ -3857,23 +4986,20 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (router == null)
             return;
 
-        if (router.Value.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == connectionId) > 0)
-            Dirty(router.Value);
+        RemoveConnectionFromAllRouters(router.Value.Owner, connectionId, cancelTransfers: false, reason: string.Empty);
     }
 
     public void CloseConnection(EntityUid routerUid, string connectionId, string reason = "Connection closed by router.")
     {
-        if (_routerQuery.TryComp(routerUid, out var router))
-        {
-            _bandwidth.CancelRouterTransferByConnectionId((routerUid, router), connectionId, reason);
-            if (router.ActiveConnections.RemoveAll(c => c.ConnectionId == connectionId) > 0)
-                Dirty(routerUid, router);
-        }
+        var routeRef = RemoveConnectionFromAllRouters(routerUid, connectionId, cancelTransfers: true, reason: reason);
 
         var notified = new List<ActiveNetworkConnectionEndpointRecord>();
-        var connQuery = EntityQueryEnumerator<ActiveNetworkConnectionsComponent>();
-        while (connQuery.MoveNext(out var uid, out var activeConns))
+
+        void StripFromEntity(EntityUid uid)
         {
+            if (!Exists(uid) || !_activeConnQuery.TryComp(uid, out var activeConns))
+                return;
+
             for (var i = activeConns.Connections.Count - 1; i >= 0; i--)
             {
                 var rec = activeConns.Connections[i];
@@ -3886,6 +5012,33 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
             if (activeConns.Connections.Count == 0)
                 RemCompDeferred<ActiveNetworkConnectionsComponent>(uid);
+        }
+
+        if (routeRef != null)
+        {
+            StripFromEntity(routeRef.SourceUid);
+            if (routeRef.TargetUid != routeRef.SourceUid)
+                StripFromEntity(routeRef.TargetUid);
+        }
+
+        if (notified.Count == 0)
+        {
+            var connQuery = EntityQueryEnumerator<ActiveNetworkConnectionsComponent>();
+            while (connQuery.MoveNext(out var uid, out var activeConns))
+            {
+                for (var i = activeConns.Connections.Count - 1; i >= 0; i--)
+                {
+                    var rec = activeConns.Connections[i];
+                    if (!string.Equals(rec.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    notified.Add(rec);
+                    activeConns.Connections.RemoveAt(i);
+                }
+
+                if (activeConns.Connections.Count == 0)
+                    RemCompDeferred<ActiveNetworkConnectionsComponent>(uid);
+            }
         }
 
         foreach (var rec in notified)
@@ -3907,13 +5060,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             var localUid = rec.LocalUid;
             var peerUid = rec.PeerUid;
+            RemoveConnectionFromAllRouters(rec.RouterUid, rec.ConnectionId, cancelTransfers: true, reason: reason);
             DetachEndpointConnectionRecords(rec.ConnectionId, localUid, peerUid);
-
-            if (_routerQuery.TryComp(rec.RouterUid, out var router))
-            {
-                if (router.ActiveConnections.RemoveAll(c => c.ConnectionId == rec.ConnectionId) > 0)
-                    Dirty(rec.RouterUid, router);
-            }
 
             NotifyEndpointConnectionClosed(rec, reason);
             if (peerUid != localUid)
@@ -3923,7 +5071,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                     ConnectionId = rec.ConnectionId,
                     LocalUid = peerUid,
                     PeerUid = localUid,
-                    RouterUid = rec.RouterUid,
+                    RouterUid = rec.PeerRouterUid ?? rec.RouterUid,
+                    PeerRouterUid = rec.RouterUid,
+                    RouteHops = rec.RouteHops,
                     ConnectionType = rec.ConnectionType,
                     Description = rec.Description,
                     ProgramUid = rec.ProgramUid,
@@ -3942,35 +5092,38 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         var snapshot = conns.Connections.Where(c => c.RouterUid == router.Owner).ToList();
         foreach (var rec in snapshot)
         {
-            DetachEndpointConnectionRecords(rec.ConnectionId, rec.LocalUid, rec.PeerUid);
-            if (router.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == rec.ConnectionId) > 0)
-                Dirty(router);
-
-            _bandwidth.CancelRouterTransferByConnectionId(router, rec.ConnectionId, reason);
-            NotifyEndpointConnectionClosed(rec, reason);
-            if (rec.PeerUid != rec.LocalUid)
-            {
-                var peerRec = new ActiveNetworkConnectionEndpointRecord
-                {
-                    ConnectionId = rec.ConnectionId,
-                    LocalUid = rec.PeerUid,
-                    PeerUid = rec.LocalUid,
-                    RouterUid = rec.RouterUid,
-                    ConnectionType = rec.ConnectionType,
-                    Description = rec.Description,
-                    ProgramUid = rec.ProgramUid,
-                    IsInitiator = !rec.IsInitiator
-                };
-                NotifyEndpointConnectionClosed(peerRec, reason);
-            }
+            CloseConnection(router.Owner, rec.ConnectionId, reason);
         }
     }
 
     private void CloseAllConnectionsOnRouter(Entity<NetworkRouterComponent> router, string reason)
     {
-        var ids = router.Comp.ActiveConnections.Select(c => c.ConnectionId).Distinct().ToList();
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sessionPairs = new List<(string SrcGuid, string DstGuid)>();
+
+        foreach (var conn in router.Comp.ActiveConnections)
+        {
+            if (ids.Add(conn.ConnectionId))
+                sessionPairs.Add((conn.SourceGuid, conn.TargetGuid));
+        }
+
+        if (_transitConnQuery.TryComp(router.Owner, out var transit))
+        {
+            foreach (var (connId, routeRef) in transit.Connections)
+            {
+                if (ids.Add(connId))
+                    sessionPairs.Add((routeRef.SourceGuid, routeRef.TargetGuid));
+            }
+        }
+
         foreach (var id in ids)
             CloseConnection(router.Owner, id, reason);
+
+        foreach (var (srcGuid, dstGuid) in sessionPairs)
+        {
+            if (!string.IsNullOrEmpty(srcGuid) && !string.IsNullOrEmpty(dstGuid))
+                TerminateSessionsForConnection(srcGuid, dstGuid);
+        }
     }
 
     private void NotifyEndpointConnectionClosed(ActiveNetworkConnectionEndpointRecord rec, string reason)
@@ -4014,11 +5167,23 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     public void CloseConnectionById(Entity<NetworkRouterComponent> router, string connectionId)
     {
-        var removed = router.Comp.ActiveConnections.Where(c => c.ConnectionId == connectionId).ToList();
+        var sessionPairs = new List<(string SrcGuid, string DstGuid)>();
+        foreach (var rec in router.Comp.ActiveConnections)
+        {
+            if (string.Equals(rec.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase))
+                sessionPairs.Add((rec.SourceGuid, rec.TargetGuid));
+        }
+
+        if (_transitConnQuery.TryComp(router.Owner, out var transit) &&
+            transit.Connections.TryGetValue(connectionId, out var routeRef))
+        {
+            sessionPairs.Add((routeRef.SourceGuid, routeRef.TargetGuid));
+        }
+
         CloseConnection(router.Owner, connectionId, "Connection terminated by router administrator.");
 
-        foreach (var rec in removed)
-            TerminateSessionsForConnection(rec.SourceGuid, rec.TargetGuid);
+        foreach (var (srcGuid, dstGuid) in sessionPairs)
+            TerminateSessionsForConnection(srcGuid, dstGuid);
     }
 
     public void BlacklistGuid(Entity<NetworkRouterComponent> router, string guid)
@@ -4030,6 +5195,23 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         _bandwidth.CancelTransfersForGuid(router, clean, "Device blacklisted on station router.");
         if (TryFindDeviceByGuid(clean, out var blacklistedUid))
             CloseConnectionsForDeviceOnRouter(router, blacklistedUid, "Device blacklisted on station router.");
+
+        if (_transitConnQuery.TryComp(router.Owner, out var transit))
+        {
+            var transitIds = new List<string>();
+            foreach (var (connId, routeRef) in transit.Connections)
+            {
+                if (string.Equals(routeRef.SourceGuid, clean, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(routeRef.TargetGuid, clean, StringComparison.OrdinalIgnoreCase))
+                {
+                    transitIds.Add(connId);
+                }
+            }
+
+            foreach (var connId in transitIds)
+                CloseConnection(router.Owner, connId, "Device blacklisted on intermediate station router.");
+        }
+
         TerminateAllSessionsForGuid(clean);
     }
 
@@ -4131,6 +5313,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if (_ui.IsUiOpen(uid, ProgramUiKey.Key))
                 UpdateRouterProgramUi(uid);
         }
+
+        EntityManager.System<NetworkCoreOsSystem>().RefreshAllCoreUis();
     }
 
     public void RefreshAllPacketSniffers()
@@ -4143,30 +5327,22 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         }
     }
 
-    public void UpdateRouterProgramUi(EntityUid progUid)
+    public RouterUiState BuildRouterUiState(EntityUid compUid, string statusMessage)
     {
-        if (!TryComp<RouterProgramComponent>(progUid, out var rProg))
-            return;
-
-        var compUid = ResolveComputerFromProgram(progUid);
         if (_computer.IsHostLocked(compUid))
         {
-            if (_ui.HasUi(progUid, ProgramUiKey.Key))
-            {
-                _ui.SetUiState(progUid, ProgramUiKey.Key, new RouterUiState(
-                    "LOCKED",
-                    false,
-                    0,
-                    0,
-                    new List<RouterConnectedDeviceDto>(),
-                    new List<ActiveNetworkConnectionRecord>(),
-                    new List<NetworkDataPacket>(),
-                    new List<string>(),
-                    new Dictionary<string, string>(),
-                    "LOCKED — Swipe authorized ID card to unlock.",
-                    isLocked: true));
-            }
-            return;
+            return new RouterUiState(
+                "LOCKED",
+                false,
+                0,
+                0,
+                new List<RouterConnectedDeviceDto>(),
+                new List<ActiveNetworkConnectionRecord>(),
+                new List<NetworkDataPacket>(),
+                new List<string>(),
+                new Dictionary<string, string>(),
+                "LOCKED — Swipe authorized ID card to unlock.",
+                isLocked: true);
         }
 
         var router = FindActiveRouter(compUid);
@@ -4192,17 +5368,26 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             }
         }
 
-        var state = new RouterUiState(
+        return new RouterUiState(
             router != null ? EnsureDeviceGuid(router.Value.Owner) : "NO-ROUTER",
             router != null && IsRouterOperational(router.Value.Owner),
             bw?.MaxBps ?? 0,
             bw?.MaxUploadBps ?? 0,
             devices,
-            router?.Comp.ActiveConnections ?? new(),
-            router?.Comp.RecordedPackets ?? new(),
+            router != null ? new List<ActiveNetworkConnectionRecord>(router.Value.Comp.ActiveConnections) : new(),
+            router != null ? new List<NetworkDataPacket>(router.Value.Comp.RecordedPackets) : new(),
             router?.Comp.BlacklistedGuids.ToList() ?? new(),
-            router?.Comp.DnsRecords ?? new(),
-            rProg.StatusMessage);
+            router != null ? new Dictionary<string, string>(router.Value.Comp.DnsRecords) : new(),
+            statusMessage);
+    }
+
+    public void UpdateRouterProgramUi(EntityUid progUid)
+    {
+        if (!TryComp<RouterProgramComponent>(progUid, out var rProg))
+            return;
+
+        var compUid = ResolveComputerFromProgram(progUid);
+        var state = BuildRouterUiState(compUid, rProg.StatusMessage);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
             _ui.SetUiState(progUid, ProgramUiKey.Key, state);
