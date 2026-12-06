@@ -3,6 +3,14 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Network;
 
+/// <summary>
+/// Marker interface for components that should automatically be indexed in
+/// <c>RouterDeviceCacheComponent.CachedDevicesByCompType</c> for O(1) bucket lookup.
+/// </summary>
+public interface IRouterIndexedComponent
+{
+}
+
 [Serializable, NetSerializable]
 public sealed class ActiveNetworkConnectionRecord
 {

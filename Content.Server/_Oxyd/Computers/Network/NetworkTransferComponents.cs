@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Network;
 
@@ -99,6 +100,7 @@ public sealed partial class RouterDeviceCacheComponent : Component
     public bool CacheInitialized;
     public HashSet<EntityUid> CachedDevices = new();
     public Dictionary<string, HashSet<EntityUid>> CachedDevicesByTag = new(StringComparer.OrdinalIgnoreCase);
+    public FrozenDictionary<Type, HashSet<EntityUid>> CachedDevicesByCompType = FrozenDictionary<Type, HashSet<EntityUid>>.Empty;
     public HashSet<EntityUid> PendingRemovalDevices = new();
 }
 

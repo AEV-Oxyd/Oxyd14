@@ -805,7 +805,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
         var count = 0;
         foreach (var cam in _router.GetCachedDevicesForRouterWithComp<SurveillanceCameraComponent>(router, CameraWifiRange))
         {
-            if (!_router.CanConnect(router, cam.Owner) || !IsCameraOperational(cam.Owner, cam.Comp))
+            if (!IsCameraOperational(cam.Owner, cam.Comp))
                 continue;
 
             var closest = _router.FindClosestRouterForDevice(cam.Owner, CameraWifiRange);

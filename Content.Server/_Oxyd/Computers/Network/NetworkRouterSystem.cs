@@ -1,9 +1,11 @@
+using System.Collections.Frozen;
 using System.Linq;
 using System.Numerics;
 using Content.Server._Oxyd.Computers.Cameras;
 using Content.Server._Oxyd.Computers.Programs;
 using Content.Server._Oxyd.Computers.ScreenSharing;
 using Content.Server._Oxyd.Computers.Servers;
+using Content.Server._Oxyd.Framework;
 using Content.Server.Atmos.Monitor.Components;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
@@ -68,6 +70,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private IComponentFactory _compFactory = default!;
+    [Dependency] private ComponentLifecycleDispatchSystem _compLifecycle = default!;
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 #if DEBUG
     [Dependency] private PowerReceiverSystem _power = default!;
@@ -95,6 +99,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _powerQuery = default!;
     [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
     [Dependency] private EntityQuery<DeviceLinkSinkComponent> _sinkQuery = default!;
+    [Dependency] private EntityQuery<ActiveMobileNetworkEndpointComponent> _mobileEndpointQuery = default!;
 
     private static readonly ProtoId<SourcePortPrototype> PortComputerCommandSender = "ComputerCommandSender";
     private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
@@ -112,8 +117,17 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     private const int MaxSnifferPayloadChars = 8192;
     private const int MaxSnifferEntryCount = 64;
 
+    private static readonly Type[] StaticIndexedComponentTypes =
+    {
+        typeof(OxydComputerComponent),
+        typeof(SurveillanceCameraComponent),
+        typeof(ApcComponent),
+        typeof(AirAlarmComponent),
+    };
+
     private EntityUid _registryUid;
     private float _mobilePollAccum;
+    private FrozenSet<Type> _indexedCompTypes = FrozenSet<Type>.Empty;
 
 #if DEBUG
     private EntityUid _debugRouter;
@@ -144,6 +158,15 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             subs.Event<NetNavigatorActionMessage>(OnNetNavigatorUiMessage);
         });
+
+        _indexedCompTypes = ComponentTypeSubscriptionHelper.DiscoverByInterface<IRouterIndexedComponent>(
+            _compFactory,
+            StaticIndexedComponentTypes);
+
+        _compLifecycle.Register(
+            _indexedCompTypes,
+            onAdded: OnIndexedComponentAdded,
+            onRemoved: OnIndexedComponentRemoved);
     }
 
     public override void Update(float frameTime)
@@ -470,14 +493,18 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             reg!.UnindexedDevices.Remove(ent.Owner);
     }
 
-#if DEBUG
     public override void Shutdown()
     {
         base.Shutdown();
+        _compLifecycle.Unregister(
+            _indexedCompTypes,
+            onAdded: OnIndexedComponentAdded,
+            onRemoved: OnIndexedComponentRemoved);
+#if DEBUG
         EntityManager.BeforeEntityFlush -= OnBeforeEntityFlush;
         EntityManager.AfterEntityFlush -= OnAfterEntityFlush;
-    }
 #endif
+    }
 
     [SubscribeLocalEvent]
     private void OnComputerSinkPacket(ComputerSinkPacketReceivedEvent args)
@@ -2399,6 +2426,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         var cache = EnsureComp<RouterDeviceCacheComponent>(routerUid);
         cache.CachedDevices.Clear();
         cache.CachedDevicesByTag.Clear();
+        EnsureTypedCacheBuckets(cache);
+        ComponentTypeSubscriptionHelper.ClearBuckets(cache.CachedDevicesByCompType);
         cache.PendingRemovalDevices.Clear();
         cache.CacheInitialized = true;
 
@@ -2448,6 +2477,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         cache ??= EnsureComp<RouterDeviceCacheComponent>(routerUid);
         cache.PendingRemovalDevices.Remove(deviceUid);
         cache.CachedDevices.Add(deviceUid);
+        EnsureTypedCacheBuckets(cache);
+        ComponentTypeSubscriptionHelper.IndexEntity(EntityManager, cache.CachedDevicesByCompType, deviceUid);
 
         foreach (var tag in GetDeviceGroupingTags(deviceUid))
         {
@@ -2532,6 +2563,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     private static void RemoveDeviceFromRouterCache(RouterDeviceCacheComponent cache, EntityUid devUid)
     {
         cache.CachedDevices.Remove(devUid);
+        ComponentTypeSubscriptionHelper.RemoveEntity(cache.CachedDevicesByCompType, devUid);
         List<string>? emptyTags = null;
         foreach (var (tag, set) in cache.CachedDevicesByTag)
         {
@@ -2546,6 +2578,61 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         {
             foreach (var tag in emptyTags)
                 cache.CachedDevicesByTag.Remove(tag);
+        }
+    }
+
+    private void EnsureTypedCacheBuckets(RouterDeviceCacheComponent cache)
+    {
+        if (cache.CachedDevicesByCompType.Count == 0 && _indexedCompTypes.Count > 0)
+            cache.CachedDevicesByCompType = ComponentTypeSubscriptionHelper.CreateBuckets(_indexedCompTypes);
+    }
+
+    private void OnIndexedComponentAdded(EntityUid uid, Type compType, IComponent _)
+    {
+        UpdateIndexedComponentInRouterCaches(uid, compType, added: true);
+    }
+
+    private void OnIndexedComponentRemoved(EntityUid uid, Type compType, IComponent _)
+    {
+        UpdateIndexedComponentInRouterCaches(uid, compType, added: false);
+    }
+
+    private void UpdateIndexedComponentInRouterCaches(EntityUid uid, Type compType, bool added)
+    {
+        void ApplyToRouter(EntityUid routerUid)
+        {
+            if (!_routerCacheQuery.TryComp(routerUid, out var cache) || !cache.CacheInitialized)
+                return;
+
+            if (added)
+            {
+                if (!cache.CachedDevices.Contains(uid))
+                    return;
+
+                EnsureTypedCacheBuckets(cache);
+                ComponentTypeSubscriptionHelper.AddToBucket(cache.CachedDevicesByCompType, compType, uid);
+            }
+            else
+            {
+                ComponentTypeSubscriptionHelper.RemoveFromBucket(cache.CachedDevicesByCompType, compType, uid);
+            }
+        }
+
+        if (_regEndpointQuery.TryComp(uid, out var reg) &&
+            _chunkEntities.TryGetChunk(reg.GridUid, reg.Chunk, out var chunkEnt) &&
+            _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+        {
+            foreach (var rUid in netChunk.StaticRouters)
+                ApplyToRouter(rUid);
+        }
+
+        if (_mobileEndpointQuery.TryComp(uid, out var mobile) && mobile.LastRouter is { Valid: true } lastRouter)
+            ApplyToRouter(lastRouter);
+
+        if (TryGetRegistry(out var registry))
+        {
+            foreach (var rUid in registry!.UnindexedRouters)
+                ApplyToRouter(rUid);
         }
     }
 
@@ -2908,13 +2995,18 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (!cache.CacheInitialized)
             RebuildRouterDeviceCache(router.Owner);
 
-        foreach (var devUid in cache.CachedDevices)
+        var compQuery = GetEntityQuery<TComp>();
+        var candidates = cache.CachedDevicesByCompType.TryGetValue(typeof(TComp), out var typedBucket)
+            ? typedBucket
+            : cache.CachedDevices;
+
+        foreach (var devUid in candidates)
         {
             if (cache.PendingRemovalDevices.Contains(devUid))
                 continue;
             if (!Exists(devUid) || TerminatingOrDeleted(devUid))
                 continue;
-            if (!TryComp<TComp>(devUid, out var comp))
+            if (!compQuery.TryComp(devUid, out var comp))
                 continue;
             if (!CanConnect(router, devUid))
                 continue;
@@ -2948,9 +3040,6 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         var result = new List<Entity<TComp>>(candidates.Count);
         foreach (var candidate in candidates)
         {
-            if (!CanConnect(router.Value, candidate.Owner))
-                continue;
-
             var closest = FindClosestRouterForDevice(candidate.Owner);
             if (closest != null && closest.Value.Owner == router.Value.Owner)
                 result.Add(candidate);
