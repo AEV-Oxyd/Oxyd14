@@ -490,7 +490,7 @@ namespace Content.Server.Lathe
                         }
                     }
                 }
-                else if (cmd is "eject_disk")
+                else if (cmd is Content.Shared._Oxyd.Computers.Programs.ComputerActions.EjectDisk)
                 {
                     if (ent.Comp.diskSlot is { Item: not null } slot)
                     {
@@ -677,8 +677,8 @@ namespace Content.Server.Lathe
                 if (!diskFs.Files.TryGetValue(specificFilePath, out var rawFile) || rawFile is not RecipeBlueprintFile bp)
                     return $"Blueprint file '{specificFilePath}' not found on inserted disk.";
 
-                if (_fileSystem.IsCopyProtectedBlueprint(bp))
-                    return $"Cannot save '{bp.Name}.{bp.Extension}': encrypted recipe files are copy-protected and must be printed directly from disk.";
+                if (_fileSystem.IsCopyProtected(bp))
+                    return $"Cannot save '{bp.Name}.{bp.Extension}': copy-protected files must be used directly from disk.";
 
                 var clone = (RecipeBlueprintFile) bp.Clone();
                 clone.Directory = "/blueprints/";
@@ -707,7 +707,7 @@ namespace Content.Server.Lathe
                     continue;
 
                 totalBpFiles++;
-                if (_fileSystem.IsCopyProtectedBlueprint(bp))
+                if (_fileSystem.IsCopyProtected(bp))
                 {
                     skippedEncrypted++;
                     continue;

@@ -215,6 +215,7 @@ public sealed class CameraDirectoryEntryDto
     public int MaxBytes { get; }
     public NetEntity? GridEntity { get; }
     public Vector2 LocalPosition { get; }
+    public bool IsAuthorized { get; }
 
     public CameraDirectoryEntryDto(
         NetEntity cameraEntity,
@@ -227,7 +228,8 @@ public sealed class CameraDirectoryEntryDto
         int usedBytes,
         int maxBytes,
         NetEntity? gridEntity = null,
-        Vector2 localPosition = default)
+        Vector2 localPosition = default,
+        bool isAuthorized = true)
     {
         CameraEntity = cameraEntity;
         CameraGuid = cameraGuid;
@@ -240,6 +242,7 @@ public sealed class CameraDirectoryEntryDto
         MaxBytes = maxBytes;
         GridEntity = gridEntity;
         LocalPosition = localPosition;
+        IsAuthorized = isAuthorized;
     }
 }
 
@@ -284,10 +287,7 @@ public enum SurveillanceCameraAction : byte
     DisconnectCamera,
     Disconnect,
     DownloadLogs,
-    ClearLogs,
-    SelectAccFile,
-    AuthorizeWithAcc,
-    RevokeAuth
+    ClearLogs
 }
 
 [Serializable, NetSerializable]

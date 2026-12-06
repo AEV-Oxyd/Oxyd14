@@ -61,15 +61,28 @@ public readonly record struct ComputerSinkPacketReceivedEvent(
     ComputerPacket Packet);
 
 /// <summary>
-/// Raised by an embedded computer host on its computer entity whenever any item is used on the host.
-/// The ID card reader hardware system consumes it when the item is an ID card (or a PDA carrying one),
-/// scanning it through an installed card scanner or inserting it into an installed card slot.
+/// Raised by an embedded computer host on its computer entity whenever any item interacts with the host.
+/// Hardware systems (such as card readers/scanners or hardware module installers) inspect the item and set
+/// <see cref="Handled"/> and <see cref="StopInteraction"/> (e.g. passive scanner interactions set
+/// <see cref="StopInteraction"/> to <c>false</c> so subsequent probe/tool interactions can still execute).
 /// </summary>
 [ByRefEvent]
-public record struct ComputerCardPresentedEvent(EntityUid ComputerUid, EntityUid HostUid, EntityUid Used, EntityUid User)
+public record struct ComputerItemInteract(EntityUid ComputerUid, EntityUid HostUid, EntityUid Used, EntityUid User)
 {
     public bool Handled;
+    public bool StopInteraction;
 }
+
+/// <summary>
+/// Raised on a computer's boot OS program inside <c>OxydComputerSystem.RelayEvent&lt;TEvent&gt;</c>
+/// so the OS can decide whether to forward the event to running programs and/or higher up the hierarchy chain.
+/// </summary>
+[ByRefEvent]
+public record struct OsRelayEventIntercept<TEvent>(
+    EntityUid ComputerUid,
+    TEvent Event,
+    bool RelayToPrograms,
+    bool RelayToParent) where TEvent : notnull;
 
 /// <summary>
 /// Raised locally on a computer's BootProgram whenever the active foreground child program changes or closes.

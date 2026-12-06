@@ -121,11 +121,14 @@ public partial class SharedFileSystemSystem : EntitySystem
     }
 
     /// <summary>
-    /// Encrypted or DRM/limited-use recipe blueprint files are hardware-locked to physical recipe disks
-    /// and cannot be copied, transferred, uploaded, or duplicated onto computer hard drives.
+    /// Returns true when a file is copy-protected (explicitly flagged via <see cref="VirtualFile.IsCopyProtected"/>
+    /// or an encrypted/DRM/limited-use blueprint) and cannot be copied, uploaded, or duplicated off its source medium.
     /// </summary>
-    public bool IsCopyProtectedBlueprint(VirtualFile file)
+    public bool IsCopyProtected(VirtualFile file)
     {
+        if (file.IsCopyProtected)
+            return true;
+
         return file is RecipeBlueprintFile bp &&
                (bp.IsEncrypted ||
                 bp.DrmLocked ||
@@ -381,11 +384,9 @@ public partial class SharedFileSystemSystem : EntitySystem
         if (string.IsNullOrWhiteSpace(file.Name) || string.IsNullOrWhiteSpace(file.Extension))
             return false;
 
-        if (file is RecipeBlueprintFile bp)
+        if (IsCopyProtected(file) && HasComp<ComputerHardDriveComponent>(uid))
         {
-            // Encrypted recipe files are a physical recipe-disk-only concept and cannot be stored on computer hard drives.
-            if ((bp.IsEncrypted || !string.IsNullOrWhiteSpace(bp.EncryptionKeyHash)) &&
-                HasComp<ComputerHardDriveComponent>(uid))
+            if (file is RecipeBlueprintFile bp && (bp.IsEncrypted || !string.IsNullOrWhiteSpace(bp.EncryptionKeyHash)))
                 return false;
         }
 

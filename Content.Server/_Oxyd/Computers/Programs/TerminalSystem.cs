@@ -652,6 +652,10 @@ public sealed partial class TerminalSystem : EntitySystem
                 HandleDiskCommand(compUid, compUid, new[] { "pull" }.Concat(parts.Skip(1)).ToArray(), comp.CurrentDirectory, comp, actor);
                 break;
 
+            case "dlaccess":
+                HandleDownloadAccessCommand(compUid, compUid, parts.Skip(1).ToArray(), comp, actor);
+                break;
+
             case "ps":
             case "tasks":
                 AppendProcessList(compUid, comp, localGuid);
@@ -1020,6 +1024,10 @@ public sealed partial class TerminalSystem : EntitySystem
                 HandleDiskCommand(targetUid, localCompUid, new[] { "pull" }.Concat(parts.Skip(1)).ToArray(), comp.RemoteDirectory, comp, actor);
                 break;
 
+            case "dlaccess":
+                HandleDownloadAccessCommand(targetUid, localCompUid, parts.Skip(1).ToArray(), comp, actor);
+                break;
+
             case "ps":
             case "tasks":
                 AppendProcessList(targetUid, comp, targetGuid);
@@ -1152,9 +1160,9 @@ public sealed partial class TerminalSystem : EntitySystem
             return;
         }
 
-        if (_fileSystem.IsCopyProtectedBlueprint(file))
+        if (_fileSystem.IsCopyProtected(file))
         {
-            comp.History.Add("transfer: encrypted recipe files are copy-protected and cannot be transferred.");
+            comp.History.Add("transfer: copy-protected files cannot be transferred.");
             return;
         }
 
@@ -2160,9 +2168,9 @@ public sealed partial class TerminalSystem : EntitySystem
                     return;
                 }
 
-                if (_fileSystem.IsCopyProtectedBlueprint(srcFile))
+                if (_fileSystem.IsCopyProtected(srcFile))
                 {
-                    comp.History.Add("disk pull: Cannot pull encrypted/DRM blueprint — hardware-locked to disk.");
+                    comp.History.Add("disk pull: Cannot pull copy-protected file.");
                     return;
                 }
 
@@ -2214,9 +2222,9 @@ public sealed partial class TerminalSystem : EntitySystem
                     return;
                 }
 
-                if (_fileSystem.IsCopyProtectedBlueprint(srcFile))
+                if (_fileSystem.IsCopyProtected(srcFile))
                 {
-                    comp.History.Add("disk push: Cannot copy protected blueprint.");
+                    comp.History.Add("disk push: Cannot copy protected file.");
                     return;
                 }
 
@@ -2243,6 +2251,87 @@ public sealed partial class TerminalSystem : EntitySystem
                 comp.History.Add("Usage: disk [ls [dir] | pull <diskFile> [hddDest] | push <hddFile> [diskDest] | cat <file> | eject]");
                 break;
         }
+    }
+
+    private void HandleDownloadAccessCommand(
+        EntityUid targetCompUid,
+        EntityUid authCompUid,
+        string[] args,
+        TerminalProgramComponent comp,
+        EntityUid actor)
+    {
+        if (!_dataServer.TryGetDataServer(targetCompUid, out var srv))
+        {
+            comp.History.Add("dlaccess: Target computer is not a DataServer.");
+            return;
+        }
+
+        var sub = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
+        if (sub == "list")
+        {
+            var rules = _dataServer.GetAllDownloadAccessRules(srv.Owner);
+            if (rules.Count == 0)
+            {
+                comp.History.Add("dlaccess: No download access restrictions configured.");
+                return;
+            }
+
+            comp.History.Add("=== SERVER DOWNLOAD ACCESS RULES ===");
+            foreach (var (path, tags) in rules.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                var summary = tags.Count == 0 ? "PUBLIC" : string.Join(", ", tags.Select(t => t.Id));
+                comp.History.Add($"  {path} -> {summary}");
+            }
+            return;
+        }
+
+        if (!_computer.HasAnyAccessTag(authCompUid, actor, new[] { new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin") }, out _, includeSystemAdmin: true))
+        {
+            comp.History.Add("dlaccess: Permission denied (SystemAdmin clearance required).");
+            return;
+        }
+
+        if (sub == "clear" && args.Length >= 2)
+        {
+            var path = SharedFileSystemSystem.NormalizePath(args[1]);
+            _dataServer.ClearDownloadAccessRule(srv.Owner, path);
+            comp.History.Add($"dlaccess: Cleared download access restriction for '{path}' (now PUBLIC).");
+            return;
+        }
+
+        if (sub == "set" && args.Length >= 3)
+        {
+            var path = SharedFileSystemSystem.NormalizePath(args[1]);
+            var tags = args[2]
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(t => new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(t))
+                .ToList();
+            _dataServer.SetDownloadAccessRule(srv.Owner, path, tags);
+            comp.History.Add($"dlaccess: Set '{path}' -> {(tags.Count == 0 ? "PUBLIC" : string.Join(", ", tags.Select(t => t.Id)))}.");
+            return;
+        }
+
+        if (sub == "add" && args.Length >= 3)
+        {
+            var path = SharedFileSystemSystem.NormalizePath(args[1]);
+            var tag = new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(args[2].Trim());
+            _dataServer.AddDownloadAccessTag(srv.Owner, path, tag);
+            comp.History.Add($"dlaccess: Added '{tag.Id}' to '{path}'.");
+            return;
+        }
+
+        if (sub == "remove" && args.Length >= 3)
+        {
+            var path = SharedFileSystemSystem.NormalizePath(args[1]);
+            var tag = new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(args[2].Trim());
+            var removed = _dataServer.RemoveDownloadAccessTag(srv.Owner, path, tag);
+            comp.History.Add(removed
+                ? $"dlaccess: Removed '{tag.Id}' from '{path}'."
+                : $"dlaccess: Tag '{tag.Id}' not found on '{path}'.");
+            return;
+        }
+
+        comp.History.Add("Usage: dlaccess <list|set <path> <Tag1,Tag2>|add <path> <Tag>|remove <path> <Tag>|clear <path>>");
     }
 
     private void AppendProcessList(EntityUid compUid, TerminalProgramComponent comp, string guid)

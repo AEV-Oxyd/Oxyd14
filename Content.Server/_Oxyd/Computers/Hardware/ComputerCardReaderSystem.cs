@@ -203,43 +203,6 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         return true;
     }
 
-    /// <summary>
-    /// Swaps the cards retained in the Modifying ID slot (#0) and Target ID slot (#1).
-    /// </summary>
-    public bool TrySwapSlotCards(EntityUid compUid, EntityUid? user)
-    {
-        var slots = GetSlotReaders(compUid);
-        if (slots.Count < 2)
-            return false;
-
-        var r0 = slots[0];
-        var r1 = slots[1];
-        if (!TryGetSlotSafe(r0.Owner, r0.Comp.CardSlotId, out var s0) ||
-            !TryGetSlotSafe(r1.Owner, r1.Comp.CardSlotId, out var s1))
-        {
-            return false;
-        }
-
-        if (s0.Item == null && s1.Item == null)
-            return false;
-
-        EntityUid? card0 = null;
-        EntityUid? card1 = null;
-
-        if (s0.Item != null && _itemSlots.TryEject(r0.Owner, s0, null, out var ej0, excludeUserAudio: true))
-            card0 = ej0;
-        if (s1.Item != null && _itemSlots.TryEject(r1.Owner, s1, null, out var ej1, excludeUserAudio: true))
-            card1 = ej1;
-
-        if (card1 is { Valid: true } c1)
-            _itemSlots.TryInsert(r0.Owner, s0, c1, user);
-        if (card0 is { Valid: true } c0)
-            _itemSlots.TryInsert(r1.Owner, s1, c0, user);
-
-        NotifyReaderChanged(r0.Owner);
-        return true;
-    }
-
     /// <summary>Resolves the ID card carried by an item (an ID card itself, or a PDA holding one).</summary>
     public bool TryExtractCard(EntityUid used, out EntityUid card, out bool isLooseCard)
     {
@@ -253,22 +216,6 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         isLooseCard = false;
         if (TryComp<PdaComponent>(used, out var pda))
         {
-            // Keep PDA probe tools (LogProbe / NetProbe) working when clicking devices.
-            if (TryComp<EmbeddedComputerHostComponent>(used, out var usedHost) &&
-                usedHost.ComputerEntity is { } usedCompUid &&
-                _computerQuery.TryComp(usedCompUid, out var usedComp) &&
-                usedComp.IsBooted)
-            {
-                foreach (var progUid in usedComp.RunningPrograms)
-                {
-                    if (HasComp<LogProbeProgramComponent>(progUid) || HasComp<NetProbeProgramComponent>(progUid))
-                    {
-                        card = EntityUid.Invalid;
-                        return false;
-                    }
-                }
-            }
-
             var pdaCard = pda.IdSlot.ContainerSlot != null ? pda.IdSlot.Item : pda.ContainedId;
             if (pdaCard is { Valid: true } validPdaCard &&
                 Exists(validPdaCard) &&
@@ -301,56 +248,63 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
     }
 
     /// <summary>
-    /// Removes an installed <see cref="ComputerIdCardSlotModuleComponent"/> part from the computer,
-    /// ejecting any retained ID card inside it first so cards are never trapped inside a loose module.
+    /// Removes an installed <see cref="ComputerIdCardSlotModuleComponent"/> part from the computer.
+    /// Any retained ID card remains stored inside the module and can be removed directly from the module
+    /// via interaction or its verb menu.
     /// </summary>
     public bool TryRemoveReaderModule(EntityUid compUid, EntityUid moduleUid, EntityUid? user = null, EntityUid? dropNear = null)
     {
         if (!_readerQuery.TryComp(moduleUid, out var reader))
             return false;
 
-        if (reader.Mode == ComputerCardReaderMode.Slot && TryGetRetainedCard((moduleUid, reader), out _))
-            TryEjectCard((moduleUid, reader), user, dropNear);
+        var hadRetainedCard = reader.Mode == ComputerCardReaderMode.Slot && TryGetRetainedCard((moduleUid, reader), out _);
+        var removed = false;
 
         if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModule, out var idSlot1) && idSlot1.Item == moduleUid)
         {
             if (user is { } a1 && _itemSlots.TryEjectToHands(compUid, idSlot1, a1))
-                return true;
-            if (_itemSlots.TryEject(compUid, idSlot1, user, out var ej1))
+                removed = true;
+            else if (_itemSlots.TryEject(compUid, idSlot1, user, out var ej1))
             {
                 if (dropNear is { Valid: true } h1 && Exists(h1) && Exists(ej1.Value))
                     _transform.SetCoordinates(ej1.Value, Transform(h1).Coordinates);
-                return true;
+                removed = true;
             }
         }
 
-        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) && idSlot2.Item == moduleUid)
+        if (!removed && TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idSlot2) && idSlot2.Item == moduleUid)
         {
             if (user is { } a2 && _itemSlots.TryEjectToHands(compUid, idSlot2, a2))
-                return true;
-            if (_itemSlots.TryEject(compUid, idSlot2, user, out var ej2))
+                removed = true;
+            else if (_itemSlots.TryEject(compUid, idSlot2, user, out var ej2))
             {
                 if (dropNear is { Valid: true } h2 && Exists(h2) && Exists(ej2.Value))
                     _transform.SetCoordinates(ej2.Value, Transform(h2).Coordinates);
-                return true;
+                removed = true;
             }
         }
 
-        if (_container.TryGetContainingContainer(compUid, moduleUid, out var container))
+        if (!removed && _container.TryGetContainingContainer(compUid, moduleUid, out var container))
         {
             if (_container.Remove(moduleUid, container))
             {
                 if (dropNear is { Valid: true } h3 && Exists(h3))
                     _transform.SetCoordinates(moduleUid, Transform(h3).Coordinates);
-                return true;
+                removed = true;
             }
         }
 
-        return false;
+        if (removed && hadRetainedCard)
+        {
+            var ev = new ComputerCardReaderChangedEvent(compUid, CardRemoved: true);
+            _computer.RelayEvent(compUid, ref ev);
+        }
+
+        return removed;
     }
 
     [SubscribeLocalEvent]
-    private void OnCardPresented(Entity<OxydComputerComponent> ent, ref ComputerCardPresentedEvent args)
+    private void OnItemInteract(Entity<OxydComputerComponent> ent, ref ComputerItemInteract args)
     {
         if (args.Handled)
             return;
@@ -361,6 +315,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
             panel.Open)
         {
             args.Handled = true;
+            args.StopInteraction = true;
             if (TryInstallReaderModule(ent.Owner, args.Used, args.User))
                 _popup.PopupEntity($"Installed {MetaData(args.Used).EntityName}.", args.HostUid, args.User);
             else
@@ -376,6 +331,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         {
             _popup.PopupEntity("No ID card scanner or card slot hardware installed.", args.HostUid, args.User);
             args.Handled = true;
+            args.StopInteraction = isLooseCard;
             return;
         }
 
@@ -386,6 +342,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
             if (!string.IsNullOrWhiteSpace(unlockMsg))
                 _popup.PopupEntity(unlockMsg, args.HostUid, args.User);
             args.Handled = true;
+            args.StopInteraction = isLooseCard;
             return;
         }
 
@@ -393,6 +350,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         {
             _popup.PopupEntity("The computer is not running.", args.HostUid, args.User);
             args.Handled = true;
+            args.StopInteraction = isLooseCard;
             return;
         }
 
@@ -426,18 +384,13 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
 
         // Allow swiping a PDA or a loose ID card (even when all physical ID slots are occupied)
         // to authenticate at the OS level whenever any ID reader or slot module is installed.
-        if (chosen == null && readers.Count > 0)
+        if (chosen == null)
             chosen = readers[0];
 
         args.Handled = true;
-        if (chosen == null)
-        {
-            _popup.PopupEntity(
-                isLooseCard ? "All ID card slots are occupied." : "Use the ID card itself to insert it into a card slot.",
-                args.HostUid,
-                args.User);
-            return;
-        }
+        // Retaining a physical card in a slot stops propagation; passive scanner swipes (e.g. PDA)
+        // leave StopInteraction = false so tool/probe interactions on the held device still execute.
+        args.StopInteraction = retained || isLooseCard;
 
         _audio.PlayPvs(SwipeSound, args.HostUid);
 
@@ -463,38 +416,20 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCardInserted(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntInsertedIntoContainerMessage args)
     {
-        NotifyReaderChanged(ent.Owner, cardRemoved: false);
+        if (_computer.GetComputerOfHardware(ent.Owner, out var resolved) && resolved != null)
+        {
+            var ev = new ComputerCardReaderChangedEvent(resolved.Value.Owner, CardRemoved: false);
+            _computer.RelayEvent(ent.Owner, ref ev);
+        }
     }
 
     [SubscribeLocalEvent]
     private void OnCardRemoved(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntRemovedFromContainerMessage args)
     {
-        NotifyReaderChanged(ent.Owner, cardRemoved: _idCardQuery.HasComp(args.Entity));
-    }
-
-    private void NotifyReaderChanged(EntityUid readerUid, bool cardRemoved = false)
-    {
-        EntityUid compUid;
-        OxydComputerComponent? comp;
-        if (_computer.GetComputerOfHardware(readerUid, out var resolved) && resolved != null)
+        if (_computer.GetComputerOfHardware(ent.Owner, out var resolved) && resolved != null)
         {
-            compUid = resolved.Value.Owner;
-            comp = resolved.Value.Comp;
-        }
-        else
-        {
-            var parent = Transform(readerUid).ParentUid;
-            if (!parent.IsValid() || !_computerQuery.TryComp(parent, out comp))
-                return;
-            compUid = parent;
-        }
-
-        var ev = new ComputerCardReaderChangedEvent(compUid, cardRemoved);
-        RaiseLocalEvent(compUid, ref ev);
-        foreach (var prog in comp.RunningPrograms.ToList())
-        {
-            if (Exists(prog))
-                RaiseLocalEvent(prog, ref ev);
+            var ev = new ComputerCardReaderChangedEvent(resolved.Value.Owner, CardRemoved: _idCardQuery.HasComp(args.Entity));
+            _computer.RelayEvent(ent.Owner, ref ev);
         }
     }
 

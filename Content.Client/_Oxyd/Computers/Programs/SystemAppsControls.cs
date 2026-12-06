@@ -143,10 +143,13 @@ public sealed class FileBrowserUiControl : ProgramUiControl
             var file = visible[i];
             var dir = file.Directory.EndsWith('/') ? file.Directory : file.Directory + "/";
             var fullPath = $"{dir}{file.Name}.{file.Extension}";
-            var isCopyProtected = file.Extension.Equals("lathe", StringComparison.OrdinalIgnoreCase) &&
-                                  (file.IsEncrypted || file.RemainingUses != null);
+            var isCopyProtected = file.IsCopyProtected ||
+                                  (file.Extension.Equals("lathe", StringComparison.OrdinalIgnoreCase) &&
+                                   (file.IsEncrypted || file.RemainingUses != null));
 
             var flags = string.Empty;
+            if (file.IsCopyProtected && !file.IsEncrypted)
+                flags += " [PROT]";
             if (file.IsEncrypted)
                 flags += " [ENC]";
             if (file.RemainingUses != null)

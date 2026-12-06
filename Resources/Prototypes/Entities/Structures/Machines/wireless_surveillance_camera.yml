@@ -10,6 +10,15 @@
     - type: InteractionOutline
     - type: Eye
     - type: DeviceGuid
+    - type: OxydNetworkDevice
+      requiredAccess:
+      - Security
+      - Command
+      - Detective
+      - Brig
+      - HeadOfSecurity
+      - Captain
+      - Armory
     - type: SurveillanceCameraLog
       maxMemoryBytes: 4096
       witnessRange: 8.5

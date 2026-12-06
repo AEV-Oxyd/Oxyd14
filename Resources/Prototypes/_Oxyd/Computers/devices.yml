@@ -390,6 +390,9 @@
     defaultScreenSize: 480, 360
     allowRemoteControl: true
     requirePowerToBoot: false
+    remoteAccessTags:
+    - Engineering
+    - Command
     embeddedDefaultAppPath: "/bin/apc_control.nte"
     defaultHardware:
     - ComputerPartCpuBasic
@@ -409,6 +412,10 @@
     defaultScreenSize: 780, 660
     allowRemoteControl: true
     requirePowerToBoot: true
+    remoteAccessTags:
+    - Atmospherics
+    - Engineering
+    - Command
     embeddedDefaultAppPath: "/bin/atmos_control.nte"
     defaultHardware:
     - ComputerPartCpuBasic
@@ -2170,6 +2177,7 @@
         name: ID card
         insertSound: /Audio/Machines/id_swipe.ogg
         ejectSound: /Audio/Machines/id_swipe.ogg
+        ejectOnInteract: true
         whitelist:
           components:
           - IdCard

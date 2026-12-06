@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Content.Shared.DeviceLinking.Payloads;
 
 namespace Content.Shared._Oxyd.Computers.Packets;
@@ -36,6 +38,26 @@ public sealed partial class ComputerPacket : ISignalNetworkPayload
         PacketType = packetType;
     }
 
+    public bool IsType(string packetType)
+    {
+        return string.Equals(PacketType, packetType, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool TryMatch(
+        ComputerPacket? packet,
+        string packetType,
+        [NotNullWhen(true)] out ComputerPacket? matched)
+    {
+        if (packet != null && packet.IsType(packetType))
+        {
+            matched = packet;
+            return true;
+        }
+
+        matched = null;
+        return false;
+    }
+
     public string? GetString(string key, string? defaultValue = null)
     {
         return Data.TryGetValue(key, out var val) ? val : defaultValue;
@@ -43,12 +65,16 @@ public sealed partial class ComputerPacket : ISignalNetworkPayload
 
     public int GetInt(string key, int defaultValue = 0)
     {
-        return Data.TryGetValue(key, out var val) && int.TryParse(val, out var parsed) ? parsed : defaultValue;
+        return Data.TryGetValue(key, out var val) && int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : defaultValue;
     }
 
     public float GetFloat(string key, float defaultValue = 0f)
     {
-        return Data.TryGetValue(key, out var val) && float.TryParse(val, out var parsed) ? parsed : defaultValue;
+        return Data.TryGetValue(key, out var val) && float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : defaultValue;
     }
 
     public bool GetBool(string key, bool defaultValue = false)
@@ -57,8 +83,8 @@ public sealed partial class ComputerPacket : ISignalNetworkPayload
     }
 
     public void Set(string key, string value) => Data[key] = value;
-    public void Set(string key, int value) => Data[key] = value.ToString();
-    public void Set(string key, float value) => Data[key] = value.ToString();
+    public void Set(string key, int value) => Data[key] = value.ToString(CultureInfo.InvariantCulture);
+    public void Set(string key, float value) => Data[key] = value.ToString(CultureInfo.InvariantCulture);
     public void Set(string key, bool value) => Data[key] = value ? "true" : "false";
 
     public EntityUid? GetReference(string key)

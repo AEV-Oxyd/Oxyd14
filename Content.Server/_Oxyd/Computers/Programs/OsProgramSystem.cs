@@ -298,26 +298,58 @@ public sealed partial class OsProgramSystem : EntitySystem
     {
         switch (action)
         {
-            case "eject_disk":
+            case ComputerActions.EjectDisk:
                 if (_computer.TryEjectInsertedDisk(compUid, actor, out var ejectMsg))
                     _computer.SendComputerToast(compUid, string.IsNullOrWhiteSpace(ejectMsg) ? "Ejected data disk." : ejectMsg, ComputerToastSeverity.Info, sourceTitle, actor);
                 else if (!string.IsNullOrWhiteSpace(ejectMsg))
                     _computer.SendComputerToast(compUid, ejectMsg, ComputerToastSeverity.Warning, sourceTitle, actor);
                 return;
-            case "select_acc":
+            case ComputerActions.SelectAcc:
                 var accOk = _computer.TrySelectOsAccFile(compUid, argument, out var accMsg);
                 if (!string.IsNullOrWhiteSpace(accMsg))
                     _computer.SendComputerToast(compUid, accMsg, accOk ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning, sourceTitle, actor);
                 return;
-            case "swipe_auth":
+            case ComputerActions.SwipeAuth:
                 var swipeOk = _computer.TryAuthenticateOsSessionFromActor(compUid, actor, out var swipeMsg);
                 if (!string.IsNullOrWhiteSpace(swipeMsg))
                     _computer.SendComputerToast(compUid, swipeMsg, swipeOk ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning, sourceTitle, actor);
                 return;
-            case "logout_auth":
+            case ComputerActions.LogoutAuth:
                 _computer.ClearOsSession(compUid);
                 _computer.SendComputerToast(compUid, "OS session logged out.", ComputerToastSeverity.Info, sourceTitle, actor);
                 return;
+            case ComputerActions.SetDownloadAccess:
+            {
+                var parts = argument.Split('|', 2);
+                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[0]))
+                {
+                    var tags = parts[1]
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(t => new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(t))
+                        .ToList();
+                    var ok = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>()
+                        .SetDownloadAccessRule(compUid, parts[0].Trim(), tags);
+                    _computer.SendComputerToast(
+                        compUid,
+                        ok ? $"Updated download access for {parts[0].Trim()}." : "Host is not a DataServer.",
+                        ok ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning,
+                        sourceTitle,
+                        actor);
+                }
+                return;
+            }
+            case ComputerActions.ClearDownloadAccess:
+            {
+                var ok = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>()
+                    .ClearDownloadAccessRule(compUid, argument.Trim());
+                _computer.SendComputerToast(
+                    compUid,
+                    ok ? $"Cleared download access restriction for {argument.Trim()}." : "Host is not a DataServer.",
+                    ok ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning,
+                    sourceTitle,
+                    actor);
+                return;
+            }
             default:
                 var pkt = new ComputerPacket(action);
                 pkt.Set("Argument", argument);
@@ -357,7 +389,7 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        HandleSharedHardwareAction(compUid, args.Actor, "logout_auth", string.Empty, "NTOS");
+        HandleSharedHardwareAction(compUid, args.Actor, ComputerActions.LogoutAuth, string.Empty, "NTOS");
         UpdateOsUi(ent.Owner);
     }
 
@@ -369,7 +401,7 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        HandleSharedHardwareAction(compUid, args.Actor, "swipe_auth", string.Empty, "NTOS");
+        HandleSharedHardwareAction(compUid, args.Actor, ComputerActions.SwipeAuth, string.Empty, "NTOS");
         UpdateOsUi(ent.Owner);
     }
 
@@ -741,26 +773,26 @@ public sealed partial class OsProgramSystem : EntitySystem
                 list.Add(DescribeHardwareComponent(partUid, "Expansion", comp, networkLabel));
         }
 
-        // Report missing must-have components explicitly when absent.
+        // Report missing/unreachable buses from the perspective of the OS / UEFI enumerator.
         if (!stats.HasCpu)
-            list.Add(new OsHardwareComponentDto("CPU", "CPU", "Missing Processor", "Required to boot (POST 0x05)", "MISSING", false));
+            list.Add(new OsHardwareComponentDto("CPU", "CPU", "No CPU Detected", "No processor responded on socket (POST 0x05)", "NO DEVICE", false));
 
         if (!stats.HasRam || stats.RamMb <= 0)
-            list.Add(new OsHardwareComponentDto("RAM", "RAM", "Missing Memory", "At least one RAM module required (POST 0x03)", "MISSING", false));
+            list.Add(new OsHardwareComponentDto("RAM", "RAM", "No Memory Detected", "No DIMM modules enumerated on memory bus (POST 0x03)", "NO DEVICE", false));
 
         if (!stats.HasHardDrive)
         {
             list.Add(new OsHardwareComponentDto(
                 "Hard Drive",
                 "HDD",
-                comp.StorageWireCut ? "BUS ERROR" : "Missing Hard Drive",
-                comp.StorageWireCut ? "NO BUS" : "Bootable storage drive required",
-                comp.StorageWireCut ? "BUS FAULT" : "MISSING",
+                comp.StorageWireCut ? "UEFI Storage Bus" : "No Storage Device",
+                comp.StorageWireCut ? "UEFI Bus Missing — no storage controller response" : "No bootable storage devices connected on bus",
+                comp.StorageWireCut ? "UEFI BUS MISSING" : "NO DEVICE",
                 false));
         }
 
         if (comp.RequirePowerToBoot && !comp.IsPowered && (!stats.HasBattery || stats.BatteryCharge <= 0f))
-            list.Add(new OsHardwareComponentDto("Power", "PWR", "No Mains / Backup Battery", "External power or charged battery required", "FAULT", false));
+            list.Add(new OsHardwareComponentDto("Power", "PWR", "ACPI Power Bus", "No mains power rail or charged backup cell detected", "NO POWER", false));
 
         if (TryComp<ComputerDataPortComponent>(compUid, out var dataPort))
         {
@@ -769,7 +801,7 @@ public sealed partial class OsProgramSystem : EntitySystem
                 "PORT",
                 $"Diagnostic Data Port ({dataPort.PortLabel})",
                 dataPort.RequireMaintenancePanelOpen ? "Local JTAG interface (panel access required)" : "Local JTAG diagnostic interface",
-                dataPort.Enabled ? "ENABLED" : "DISABLED",
+                dataPort.Enabled ? "ACTIVE" : "DISABLED",
                 dataPort.Enabled));
         }
 
@@ -791,7 +823,7 @@ public sealed partial class OsProgramSystem : EntitySystem
                 "CPU",
                 partName,
                 $"{cpu.FrequencyMhz} MHz  •  {ComputerMetricsHelper.GetCpuCapacity(cpu):0} CPU capacity",
-                "OK",
+                "ONLINE",
                 true);
         }
 
@@ -802,21 +834,23 @@ public sealed partial class OsProgramSystem : EntitySystem
                 "RAM",
                 partName,
                 $"{ComputerSizeFormat.FormatRamQb(ram.SizeMb)} system memory",
-                "OK",
+                "ONLINE",
                 true);
         }
 
         if (TryComp<ComputerHardDriveComponent>(partUid, out var hdd))
         {
-            var details = TryComp<FileSystemComponent>(partUid, out var fs)
-                ? $"{ComputerSizeFormat.FormatStorageQb(fs.UsedStorageBytes)} / {ComputerSizeFormat.FormatStorageQb(fs.MaxStorageBytes)} used ({fs.Files.Count} files)"
-                : $"{ComputerSizeFormat.FormatStorageQb(hdd.CapacityBytes)} capacity";
+            var details = comp.StorageWireCut
+                ? "UEFI storage bus unreachable — no device response"
+                : TryComp<FileSystemComponent>(partUid, out var fs)
+                    ? $"{ComputerSizeFormat.FormatStorageQb(fs.UsedStorageBytes)} / {ComputerSizeFormat.FormatStorageQb(fs.MaxStorageBytes)} used ({fs.Files.Count} files)"
+                    : $"{ComputerSizeFormat.FormatStorageQb(hdd.CapacityBytes)} capacity";
             return new OsHardwareComponentDto(
                 slotLabel,
                 "HDD",
                 partName,
                 details,
-                comp.StorageWireCut ? "WIRE CUT" : "OK",
+                comp.StorageWireCut ? "UEFI BUS MISSING" : "ONLINE",
                 !comp.StorageWireCut);
         }
 
@@ -826,8 +860,10 @@ public sealed partial class OsProgramSystem : EntitySystem
                 ? "Wired / Wireless"
                 : nic.SupportsWireless ? "Wireless" : "Wired";
             var netSuffix = !string.IsNullOrWhiteSpace(networkLabel) ? $"  •  {networkLabel}" : string.Empty;
-            var details = $"Down {ComputerSizeFormat.FormatRateQb(nic.BandwidthBps)}  •  Up {ComputerSizeFormat.FormatRateQb(nic.MaxUploadBps)}  •  {mode}{netSuffix}";
-            var status = comp.NetworkWireCut ? "WIRE CUT" : !string.IsNullOrWhiteSpace(networkLabel) ? "ONLINE" : "READY";
+            var details = comp.NetworkWireCut
+                ? "UEFI network bus unreachable — no transceiver response"
+                : $"Down {ComputerSizeFormat.FormatRateQb(nic.BandwidthBps)}  •  Up {ComputerSizeFormat.FormatRateQb(nic.MaxUploadBps)}  •  {mode}{netSuffix}";
+            var status = comp.NetworkWireCut ? "UEFI BUS MISSING" : !string.IsNullOrWhiteSpace(networkLabel) ? "LINK UP" : "NO LINK";
             return new OsHardwareComponentDto(
                 slotLabel,
                 "NIC",
@@ -845,7 +881,7 @@ public sealed partial class OsProgramSystem : EntitySystem
                 "BAT",
                 partName,
                 $"{bat.CurrentCharge:0}/{bat.MaxCharge:0} charge ({pct:0}%)",
-                bat.CurrentCharge > 0f ? "OK" : "EMPTY",
+                bat.CurrentCharge > 0f ? "ONLINE" : "DEPLETED",
                 bat.CurrentCharge > 0f);
         }
 
@@ -861,12 +897,12 @@ public sealed partial class OsProgramSystem : EntitySystem
                     Exists(cardUid))
                 {
                     details = $"Retaining ID Slot  •  Inserted: {MetaData(cardUid).EntityName}";
-                    status = "CARD IN";
+                    status = "MEDIA PRESENT";
                 }
                 else
                 {
-                    details = "Retaining ID Slot  •  Empty";
-                    status = "READY";
+                    details = "Retaining ID Slot  •  No media detected";
+                    status = "NO MEDIA";
                 }
             }
             else
@@ -907,7 +943,7 @@ public sealed partial class OsProgramSystem : EntitySystem
                 "MED",
                 partName,
                 "Biometric health scanner sensor array",
-                "OK",
+                "ONLINE",
                 true);
         }
 
@@ -918,10 +954,10 @@ public sealed partial class OsProgramSystem : EntitySystem
                 "SENS",
                 partName,
                 "Hardware telemetry & sensor interface",
-                "OK",
+                "ONLINE",
                 true);
         }
 
-        return new OsHardwareComponentDto(slotLabel, "HW", partName, "Installed hardware module", "OK", true);
+        return new OsHardwareComponentDto(slotLabel, "HW", partName, "Installed hardware module", "ONLINE", true);
     }
 }

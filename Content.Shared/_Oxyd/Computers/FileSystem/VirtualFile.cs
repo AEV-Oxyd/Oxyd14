@@ -66,6 +66,7 @@ public abstract partial class VirtualFile
     [DataField] public string Directory = "/";
     [DataField] public int Size = 10;
     [DataField] public bool IsReadOnly = false;
+    [DataField] public bool IsCopyProtected = false;
     [DataField] public bool IsEncrypted = false;
     [DataField] public string? EncryptionKeyHash = null;
     [DataField] public TimeSpan LastModified = TimeSpan.Zero;
@@ -90,6 +91,7 @@ public abstract partial class VirtualFile
         target.Directory = Directory;
         target.Size = Size;
         target.IsReadOnly = IsReadOnly;
+        target.IsCopyProtected = IsCopyProtected;
         target.IsEncrypted = IsEncrypted;
         target.EncryptionKeyHash = EncryptionKeyHash;
         target.LastModified = LastModified;

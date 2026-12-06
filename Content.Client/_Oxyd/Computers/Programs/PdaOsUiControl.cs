@@ -179,7 +179,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             VerticalAlignment = VAlignment.Stretch,
             Margin = new Thickness(0)
         };
-        _osAccBtn.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage("select_acc", _nextAccPath));
+        _osAccBtn.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.SelectAcc, _nextAccPath));
 
         _osAuthBtn = new ContentButton
         {
@@ -195,7 +195,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             if (_hasOsAuth)
                 SendProgramMessage(new PdaOsLogoutAuthMessage());
             else
-                SendProgramMessage(new PdaOsHardwareActionMessage("swipe_auth"));
+                SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.SwipeAuth));
         };
 
         var shutDownBtn = new ContentButton
@@ -628,7 +628,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 "TopEjectIdButton",
                 "ID",
                 $"Eject ID Card ({state.InsertedIdName})",
-                "eject_id"));
+                ComputerActions.EjectId));
         }
 
         if (state.InsertedDiskName != null)
@@ -637,7 +637,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 "TopEjectDiskButton",
                 "Disk",
                 $"Eject Data Disk ({state.InsertedDiskName})",
-                "eject_disk"));
+                ComputerActions.EjectDisk));
         }
 
         if (state.InsertedPenName != null)
@@ -646,7 +646,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 "TopEjectPenButton",
                 "Pen",
                 $"Eject Pen ({state.InsertedPenName})",
-                "eject_pen"));
+                ComputerActions.EjectPen));
         }
 
         _utilitiesBar.AddChild(MakeIconButton(
@@ -654,7 +654,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             iconPath: IconFlashlight,
             fallbackText: "Light",
             tooltip: state.FlashlightOn ? "Flashlight: ON" : "Flashlight: OFF",
-            onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage("toggle_flashlight")),
+            onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ToggleFlashlight)),
             pressed: state.FlashlightOn,
             iconModulate: state.FlashlightOn ? Color.FromHex("#FFE066") : null));
 
@@ -665,7 +665,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconRingtone,
                 fallbackText: "Ring",
                 tooltip: "Ringtone",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage("show_ringtone"))));
+                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ShowRingtone))));
         }
 
         if (state.HasInstrument)
@@ -675,7 +675,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconMusic,
                 fallbackText: "Music",
                 tooltip: "Music",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage("show_music"))));
+                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ShowMusic))));
         }
 
         if (state.HasUplinkUnlocked)
@@ -685,7 +685,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconUplink,
                 fallbackText: "Uplink",
                 tooltip: "Open Uplink",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage("show_uplink")),
+                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ShowUplink)),
                 iconModulate: Color.FromHex("#FF6666")));
 
             _utilitiesBar.AddChild(MakeIconButton(
@@ -693,7 +693,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconLock,
                 fallbackText: "Lock",
                 tooltip: "Lock Uplink",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage("lock_uplink")),
+                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.LockUplink)),
                 iconModulate: Color.FromHex("#FF8888")));
         }
     }
@@ -834,11 +834,11 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             (state.InsertedPaiName != null ? $" | pAI: {state.InsertedPaiName}" : string.Empty);
 
         _slotActionsWrap.RemoveAllChildren();
-        AddSlotActionBtn(_slotActionsWrap, "Eject ID", "eject_id", disabled: state.InsertedIdName == null);
-        AddSlotActionBtn(_slotActionsWrap, "Eject Pen", "eject_pen", disabled: state.InsertedPenName == null);
-        AddSlotActionBtn(_slotActionsWrap, "Eject Disk", "eject_disk", disabled: state.InsertedDiskName == null);
+        AddSlotActionBtn(_slotActionsWrap, "Eject ID", ComputerActions.EjectId, disabled: state.InsertedIdName == null);
+        AddSlotActionBtn(_slotActionsWrap, "Eject Pen", ComputerActions.EjectPen, disabled: state.InsertedPenName == null);
+        AddSlotActionBtn(_slotActionsWrap, "Eject Disk", ComputerActions.EjectDisk, disabled: state.InsertedDiskName == null);
         if (state.InsertedPaiName != null)
-            AddSlotActionBtn(_slotActionsWrap, "Eject pAI", "eject_pai", disabled: false);
+            AddSlotActionBtn(_slotActionsWrap, "Eject pAI", ComputerActions.EjectPai, disabled: false);
 
         var hw = state.Hardware;
         foreach (var accPath in hw.AvailableAccFiles)
@@ -851,7 +851,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 ToolTip = isSelected ? $"Clear active key {accPath}" : $"Authenticate OS session with {accPath}"
             };
             var captured = accPath;
-            chip.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage("select_acc", isSelected ? string.Empty : captured));
+            chip.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.SelectAcc, isSelected ? string.Empty : captured));
             _slotActionsWrap.AddChild(chip);
         }
         var netStr = hw.HasNetworkCard

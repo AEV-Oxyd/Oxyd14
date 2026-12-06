@@ -119,9 +119,9 @@ public sealed partial class FileBrowserSystem : EntitySystem
                     _fileSystem.TryGetFile<VirtualFile>(driveUid.Value, cleanPath, out var srcFile, fsComp) &&
                     TryGetInsertedDisk(compUid, out var dstDisk, out var dstDiskFs, out _))
                 {
-                    if (_fileSystem.IsCopyProtectedBlueprint(srcFile))
+                    if (_fileSystem.IsCopyProtected(srcFile))
                     {
-                        ent.Comp.StatusMessage = "Cannot copy encrypted recipe file — encrypted blueprints are hardware-locked to their disk.";
+                        ent.Comp.StatusMessage = "Cannot copy protected file — file is copy-protected.";
                         break;
                     }
 
@@ -142,9 +142,9 @@ public sealed partial class FileBrowserSystem : EntitySystem
                     TryGetInsertedDisk(compUid, out var srcDisk, out var srcDiskFs, out _) &&
                     _fileSystem.TryGetFile<VirtualFile>(srcDisk, cleanPath, out var diskFile, srcDiskFs))
                 {
-                    if (_fileSystem.IsCopyProtectedBlueprint(diskFile))
+                    if (_fileSystem.IsCopyProtected(diskFile))
                     {
-                        ent.Comp.StatusMessage = "Cannot copy encrypted recipe file — encrypted blueprints are hardware-locked to their disk.";
+                        ent.Comp.StatusMessage = "Cannot copy protected file — file is copy-protected.";
                         break;
                     }
 
@@ -295,8 +295,8 @@ public sealed partial class FileBrowserSystem : EntitySystem
             foreach (var f in fsComp.Files.Values)
             {
                 int? uses = f is RecipeBlueprintFile bp ? bp.RemainingUses : null;
-                var enc = _fileSystem.IsCopyProtectedBlueprint(f);
-                files.Add(new FileBrowserItemDto(f.Name, f.Extension, f.Directory, f.Size, f.IsReadOnly, enc, uses, isOnDisk: false, lastModified: f.LastModified));
+                var copyProt = _fileSystem.IsCopyProtected(f);
+                files.Add(new FileBrowserItemDto(f.Name, f.Extension, f.Directory, f.Size, f.IsReadOnly, f.IsEncrypted, uses, isOnDisk: false, lastModified: f.LastModified, isCopyProtected: copyProt));
             }
         }
 
@@ -306,8 +306,8 @@ public sealed partial class FileBrowserSystem : EntitySystem
             foreach (var f in diskFs.Files.Values)
             {
                 int? uses = f is RecipeBlueprintFile bp ? bp.RemainingUses : null;
-                var enc = _fileSystem.IsCopyProtectedBlueprint(f);
-                files.Add(new FileBrowserItemDto(f.Name, f.Extension, f.Directory, f.Size, f.IsReadOnly, enc, uses, isOnDisk: true, lastModified: f.LastModified));
+                var copyProt = _fileSystem.IsCopyProtected(f);
+                files.Add(new FileBrowserItemDto(f.Name, f.Extension, f.Directory, f.Size, f.IsReadOnly, f.IsEncrypted, uses, isOnDisk: true, lastModified: f.LastModified, isCopyProtected: copyProt));
             }
         }
 
@@ -331,7 +331,6 @@ public sealed partial class FileBrowserSystem : EntitySystem
         }
 
         var stats = CompOrNull<ComputerStatsComponent>(compUid);
-        var bw = CompOrNull<NetworkBandwidthComponent>(compUid);
 
         var state = new FileBrowserUiState(
             comp.CurrentDirectory,
@@ -343,7 +342,6 @@ public sealed partial class FileBrowserSystem : EntitySystem
             fsComp?.UsedStorageBytes ?? 0,
             fsComp?.MaxStorageBytes ?? 0,
             stats?.NetworkBandwidthBps ?? 0,
-            bw?.IsSaturated ?? false,
             comp.StatusMessage,
             hasHdd,
             viewedName,
@@ -364,7 +362,7 @@ public sealed partial class FileBrowserSystem : EntitySystem
         return f switch
         {
             ProgramVirtualFile pf => $"NTOS Application\nProgram Prototype: {pf.ProgramId}\nTitle: {pf.Title}\nSize: {ComputerSizeFormat.FormatStorageQb(pf.Size)}\nRAM Footprint: {pf.RamUsageMb} QB\nCPU Budget: {pf.CpuUsagePercent:0.#}%",
-            RecipeBlueprintFile bf => $"Autolathe Blueprint (.lathe)\nRecipes ({bf.GetAllRecipes().Count()}): {string.Join(", ", bf.GetAllRecipes())}\nSize: {ComputerSizeFormat.FormatStorageQb(bf.Size)}\nCopy-Protected: {(bf.IsEncrypted ? "Yes (Encrypted Disk-Only)" : "No")}\nRemaining Uses: {bf.RemainingUses?.ToString() ?? "Unlimited"}",
+            RecipeBlueprintFile bf => $"Autolathe Blueprint (.lathe)\nRecipes ({bf.GetAllRecipes().Count()}): {string.Join(", ", bf.GetAllRecipes())}\nSize: {ComputerSizeFormat.FormatStorageQb(bf.Size)}\nCopy-Protected: {(bf.IsCopyProtected || bf.IsEncrypted || bf.DrmLocked || bf.RemainingUses != null ? "Yes" : "No")}\nRemaining Uses: {bf.RemainingUses?.ToString() ?? "Unlimited"}",
             DatabaseVirtualFile df => $"Database Table: {df.TableName}\nEntries: {df.Data.Count}\n{df.ToCatString()}",
             TaskListVirtualFile tk => $"NanoTask Checklist ({tk.Tasks.Count} items)\n{tk.ToCatString()}",
             AccessCodesVirtualFile acc => $"ID Access Codes (.acc)\n{acc.ToCatString()}",

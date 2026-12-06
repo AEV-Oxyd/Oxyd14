@@ -34,7 +34,6 @@ public sealed partial class NetworkCommandSystem : EntitySystem
         {
             TargetGuid = _guid.GetGuid(uid),
             SentTime = args.Data.SentTime,
-            IsSaturated = bw?.IsSaturated ?? false,
             QueuedPackets = bw?.CurrentQueuedPackets ?? 0,
             BandwidthLimitBps = bw?.MaxBps ?? 0
         };
@@ -53,18 +52,28 @@ public sealed partial class NetworkCommandSystem : EntitySystem
         if (!_fileSystem.TryGetFile<VirtualFile>(driveUid.Value, cleanPath, out var file, fsComp))
             return;
 
-        if (_dataServer.TryGetDataServer(uid, out _))
+        var isDataServer = _dataServer.TryGetDataServer(uid, out _);
+        var isPublic = isDataServer && _dataServer.IsFilePublicAccess(uid, file);
+        var creds = new NetworkConnectionCredentials
         {
-            var isPublic = _dataServer.IsFilePublicAccess(uid, file);
-            if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: !isPublic, allowDataServerPublicRead: isPublic, args.Sender))
-                return;
-        }
-        else if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
+            AuthToken = args.Data.AuthToken,
+            RequirePassword = !isPublic,
+            AllowPublicRead = isPublic
+        };
+        if (!_router.AttemptConnection(
+                args.Sender,
+                uid,
+                NetworkConnectionType.FileDownload,
+                creds,
+                out _,
+                out _,
+                out _,
+                registerPersistentConnection: false))
         {
             return;
         }
 
-        if (_fileSystem.IsCopyProtectedBlueprint(file))
+        if (_fileSystem.IsCopyProtected(file))
             return;
 
         // Never leak raw access tags from encrypted .acc files over device network.
@@ -129,8 +138,24 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     {
         var uid = ent.Owner;
         var comp = ent.Comp;
-        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
+        var creds = new NetworkConnectionCredentials
+        {
+            AuthToken = args.Data.AuthToken,
+            RequirePassword = true,
+            AllowPublicRead = false
+        };
+        if (!_router.AttemptConnection(
+                args.Sender,
+                uid,
+                NetworkConnectionType.FileUpload,
+                creds,
+                out _,
+                out _,
+                out _,
+                registerPersistentConnection: false))
+        {
             return;
+        }
 
         if (!_fileSystem.TryFindFileSystem(uid, out var driveUid, out var fsComp))
             return;
@@ -187,7 +212,21 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     {
         var uid = ent.Owner;
         var comp = ent.Comp;
-        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
+        var creds = new NetworkConnectionCredentials
+        {
+            AuthToken = args.Data.AuthToken,
+            RequirePassword = true,
+            AllowPublicRead = false
+        };
+        if (!_router.AttemptConnection(
+                args.Sender,
+                uid,
+                NetworkConnectionType.FileDelete,
+                creds,
+                out _,
+                out _,
+                out _,
+                registerPersistentConnection: false))
         {
             var denied = new FileDeleteResponsePayload
             {
@@ -230,7 +269,21 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     {
         var uid = ent.Owner;
         var comp = ent.Comp;
-        if (!ValidateRemotePacketAccess(uid, comp, args.Data.AuthToken, requirePassword: true, allowDataServerPublicRead: false, args.Sender))
+        var creds = new NetworkConnectionCredentials
+        {
+            AuthToken = args.Data.AuthToken,
+            RequirePassword = true,
+            AllowPublicRead = false
+        };
+        if (!_router.AttemptConnection(
+                args.Sender,
+                uid,
+                NetworkConnectionType.Command,
+                creds,
+                out _,
+                out _,
+                out _,
+                registerPersistentConnection: false))
         {
             var err = new RemoteControlResponsePayload
             {
@@ -250,60 +303,5 @@ public sealed partial class NetworkCommandSystem : EntitySystem
             ResultMessage = handled ? output : $"Unknown command '{args.Data.Command}'."
         };
         _deviceNet.SendPacket(uid, args.SenderAddress, ref ack, args.Frequency);
-    }
-
-    private bool ValidateRemotePacketAccess(
-        EntityUid uid,
-        OxydComputerComponent comp,
-        string? authToken,
-        bool requirePassword,
-        bool allowDataServerPublicRead = false,
-        EntityUid? sender = null)
-    {
-        if (!comp.IsBooted || comp.NetworkWireCut)
-            return false;
-
-        if (!allowDataServerPublicRead && !_computer.IsRemoteControlAllowed(uid, comp))
-            return false;
-
-        if (!_router.HasActiveNetworkCard(uid) || !_router.IsNetworkConnected(uid))
-            return false;
-
-        if (_computer.IsHostLocked(uid, comp))
-            return false;
-
-        if (_dataServer.TryGetDataServer(uid, out _) && !allowDataServerPublicRead)
-        {
-            if (!_dataServer.CanAuthenticateRemotely(uid))
-                return false;
-
-            if (sender is { Valid: true } s && _dataServer.IsClientAuthenticatedToServer(s, uid))
-                return true;
-        }
-
-        if (allowDataServerPublicRead)
-            return true;
-
-        if (OxydComputerSystem.HasSoftwareLockConfigured(comp))
-        {
-            var tokenMatches =
-                (!string.IsNullOrEmpty(comp.SshPassword) && string.Equals(authToken, comp.SshPassword, StringComparison.Ordinal)) ||
-                (!string.IsNullOrEmpty(comp.LockPassword) && string.Equals(authToken, comp.LockPassword, StringComparison.Ordinal)) ||
-                (!string.IsNullOrEmpty(comp.LockKeySecret) && string.Equals(authToken, comp.LockKeySecret, StringComparison.Ordinal));
-
-            if (!tokenMatches)
-                return false;
-        }
-        else if (requirePassword && comp.RemoteLocked)
-        {
-            return false;
-        }
-        else if (_dataServer.TryGetDataServer(uid, out _))
-        {
-            // DataServer RPC uploads/deletes/control require an authenticated client session when no password lock matched.
-            return sender is { Valid: true } s && _dataServer.IsClientAuthenticatedToServer(s, uid);
-        }
-
-        return true;
     }
 }

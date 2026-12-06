@@ -237,19 +237,19 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 return;
 
             case NetworkCoreOsAction.SwipeAuth:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, "swipe_auth", msg.Argument, "NETWORK CORE OS");
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.SwipeAuth, msg.Argument, "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.LogoutAuth:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, "logout_auth", msg.Argument, "NETWORK CORE OS");
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.LogoutAuth, msg.Argument, "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.SelectAcc:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, "select_acc", msg.Argument, "NETWORK CORE OS");
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.SelectAcc, msg.Argument, "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.EjectDisk:
-                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, "eject_disk", msg.Argument, "NETWORK CORE OS");
+                _osPrograms.HandleSharedHardwareAction(compUid, msg.Actor, ComputerActions.EjectDisk, msg.Argument, "NETWORK CORE OS");
                 break;
 
             case NetworkCoreOsAction.InvokeDevicePort:

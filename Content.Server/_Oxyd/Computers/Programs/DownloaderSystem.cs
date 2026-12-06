@@ -168,16 +168,11 @@ public sealed partial class DownloaderSystem : EntitySystem
             return false;
         }
 
-        if (file is not ProgramVirtualFile pvf ||
-            string.IsNullOrWhiteSpace(pvf.ProgramId) ||
-            !_proto.TryIndex<EntityPrototype>(pvf.ProgramId, out var progProto) ||
-            !progProto.TryComp<ProgramComponent>(out var defProg, EntityManager.ComponentFactory) ||
-            defProg.RequiredDownloadAccess.Count == 0)
-        {
+        var requiredTags = _dataServer.GetRequiredDownloadAccess(serverHostOrComp, file);
+        if (requiredTags.Count == 0)
             return true;
-        }
 
-        foreach (var reqTag in defProg.RequiredDownloadAccess)
+        foreach (var reqTag in requiredTags)
         {
             if (_proto.TryIndex(reqTag, out var accProto))
                 requiredLabels.Add(accProto.GetAccessLevelName());
@@ -185,7 +180,7 @@ public sealed partial class DownloaderSystem : EntitySystem
                 requiredLabels.Add(reqTag.Id);
         }
 
-        return _computer.HasAnyAccessTag(compUid, actor, defProg.RequiredDownloadAccess, out _, includeSystemAdmin: true);
+        return _computer.HasAnyAccessTag(compUid, actor, requiredTags, out _, includeSystemAdmin: true);
     }
 
     private void BeginTransfer(EntityUid progUid, EntityUid compUid, DownloaderProgramComponent dlComp, string path, bool isUpload, EntityUid? actor = null)
@@ -210,9 +205,9 @@ public sealed partial class DownloaderSystem : EntitySystem
             return;
         }
 
-        if (_fileSystem.IsCopyProtectedBlueprint(sourceFile))
+        if (_fileSystem.IsCopyProtected(sourceFile))
         {
-            dlComp.StatusMessage = "Transfer refused: encrypted recipe files are copy-protected and disk-only.";
+            dlComp.StatusMessage = "Transfer refused: copy-protected files cannot be transferred.";
             return;
         }
 
@@ -380,7 +375,7 @@ public sealed partial class DownloaderSystem : EntitySystem
         {
             foreach (var (path, file) in srvFs.Files)
             {
-                if (_fileSystem.IsCopyProtectedBlueprint(file))
+                if (_fileSystem.IsCopyProtected(file))
                     continue;
 
                 var cat = file switch
@@ -429,7 +424,7 @@ public sealed partial class DownloaderSystem : EntitySystem
         {
             foreach (var (path, file) in localFs.Files)
             {
-                if (_fileSystem.IsCopyProtectedBlueprint(file))
+                if (_fileSystem.IsCopyProtected(file))
                     continue;
 
                 if (file is TextVirtualFile or RecipeBlueprintFile or TaskListVirtualFile or DatabaseVirtualFile)

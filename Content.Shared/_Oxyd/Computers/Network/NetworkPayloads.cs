@@ -4,7 +4,7 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._Oxyd.Computers.Network;
 
 [Serializable, NetSerializable]
-public sealed partial class FileTransferPayload : INetworkPayload
+public partial record struct FileTransferPayload() : INetworkPayload
 {
     public string Path { get; set; } = "/";
     public string FileName { get; set; } = string.Empty;
@@ -14,13 +14,13 @@ public sealed partial class FileTransferPayload : INetworkPayload
 }
 
 [Serializable, NetSerializable]
-public sealed partial class DdosFloodPayload : INetworkPayload
+public partial record struct DdosFloodPayload() : INetworkPayload
 {
-    public string FloodData { get; set; } = new string('X', 1024); // 1 KB string flood payload
+    public string FloodData { get; set; } = string.Empty;
 }
 
 [Serializable, NetSerializable]
-public sealed partial class ServiceRequestPayload : INetworkPayload
+public partial record struct ServiceRequestPayload() : INetworkPayload
 {
     public string ServiceName { get; set; } = string.Empty; // e.g. "ManifestService"
     public string QueryParameter { get; set; } = string.Empty;
@@ -28,24 +28,23 @@ public sealed partial class ServiceRequestPayload : INetworkPayload
 }
 
 [Serializable, NetSerializable]
-public sealed partial class PingPayload : INetworkPayload
+public partial record struct PingPayload() : INetworkPayload
 {
     public string SenderGuid { get; set; } = string.Empty;
     public TimeSpan SentTime { get; set; }
 }
 
 [Serializable, NetSerializable]
-public sealed partial class PongPayload : INetworkPayload
+public partial record struct PongPayload() : INetworkPayload
 {
     public string TargetGuid { get; set; } = string.Empty;
     public TimeSpan SentTime { get; set; }
-    public bool IsSaturated { get; set; }
     public int QueuedPackets { get; set; }
     public int BandwidthLimitBps { get; set; }
 }
 
 [Serializable, NetSerializable]
-public sealed partial class FileDownloadRequestPayload : INetworkPayload
+public partial record struct FileDownloadRequestPayload() : INetworkPayload
 {
     public string SenderGuid { get; set; } = string.Empty;
     public string TargetPath { get; set; } = string.Empty;
@@ -53,7 +52,7 @@ public sealed partial class FileDownloadRequestPayload : INetworkPayload
 }
 
 [Serializable, NetSerializable]
-public sealed partial class FileDeleteRequestPayload : INetworkPayload
+public partial record struct FileDeleteRequestPayload() : INetworkPayload
 {
     public string SenderGuid { get; set; } = string.Empty;
     public string TargetPath { get; set; } = string.Empty;
@@ -61,7 +60,7 @@ public sealed partial class FileDeleteRequestPayload : INetworkPayload
 }
 
 [Serializable, NetSerializable]
-public sealed partial class FileDeleteResponsePayload : INetworkPayload
+public partial record struct FileDeleteResponsePayload() : INetworkPayload
 {
     public string TargetPath { get; set; } = string.Empty;
     public bool Success { get; set; }
@@ -69,7 +68,7 @@ public sealed partial class FileDeleteResponsePayload : INetworkPayload
 }
 
 [Serializable, NetSerializable]
-public sealed partial class RemoteControlRequestPayload : INetworkPayload
+public partial record struct RemoteControlRequestPayload() : INetworkPayload
 {
     public string SenderGuid { get; set; } = string.Empty;
     public string TargetGuid { get; set; } = string.Empty;
@@ -78,7 +77,7 @@ public sealed partial class RemoteControlRequestPayload : INetworkPayload
 }
 
 [Serializable, NetSerializable]
-public sealed partial class RemoteControlResponsePayload : INetworkPayload
+public partial record struct RemoteControlResponsePayload() : INetworkPayload
 {
     public string Command { get; set; } = string.Empty;
     public bool Success { get; set; }

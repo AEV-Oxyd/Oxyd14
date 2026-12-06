@@ -164,7 +164,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             ToolTip = "Eject Data Disk",
             Visible = false
         };
-        _topEjectDiskBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("eject_disk"));
+        _topEjectDiskBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.EjectDisk));
         rightBar.AddChild(_topEjectDiskBtn);
 
         _osAccBtn = new ContentButton
@@ -175,7 +175,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             Visible = false,
             VerticalAlignment = VAlignment.Center
         };
-        _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("select_acc", _nextAccPath));
+        _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, _nextAccPath));
         rightBar.AddChild(_osAccBtn);
 
         _osAuthLogoutBtn = new ContentButton
@@ -873,7 +873,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
                 IconSize = new Vector2(14, 14),
                 Disabled = string.IsNullOrWhiteSpace(state.InsertedDiskName)
             };
-            ejDisk.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("eject_disk"));
+            ejDisk.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.EjectDisk));
             _slotActionsWrap.AddChild(ejDisk);
         }
         if (hw.HasIdSlot)
@@ -884,7 +884,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
                 Icon = _icons.TryLoadTexture(IconEject),
                 IconSize = new Vector2(14, 14)
             };
-            ejId.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("eject_id"));
+            ejId.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.EjectId));
             _slotActionsWrap.AddChild(ejId);
         }
 
@@ -898,7 +898,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
                 ToolTip = isSelected ? $"Clear active key {accPath}" : $"Authenticate OS session with {accPath}"
             };
             var captured = accPath;
-            chip.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("select_acc", isSelected ? string.Empty : captured));
+            chip.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, isSelected ? string.Empty : captured));
             _slotActionsWrap.AddChild(chip);
         }
 
@@ -1297,7 +1297,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
             Visible = false,
             VerticalAlignment = VAlignment.Center
         };
-        _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage("select_acc", _nextAccPath));
+        _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, _nextAccPath));
 
         _osAuthBtn = new ContentButton
         {

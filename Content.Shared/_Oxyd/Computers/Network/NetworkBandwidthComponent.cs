@@ -42,12 +42,6 @@ public sealed partial class NetworkBandwidthComponent : Component
     public int CurrentQueuedPackets = 0;
 
     /// <summary>
-    /// Flag indicating whether the node is currently experiencing DDoS packet exhaustion.
-    /// </summary>
-    [AutoNetworkedField, ViewVariables]
-    public bool IsSaturated = false;
-
-    /// <summary>
     /// Stored data packets retained by this router or network device.
     /// </summary>
     [DataField]
@@ -67,7 +61,7 @@ public sealed partial class NetworkBandwidthComponent : Component
 
 /// <summary>
 /// Active Component marker added to entities with <see cref="NetworkBandwidthComponent"/>
-/// only while they have active traffic counters, queued packets, or saturation to drain.
+/// only while they have active traffic counters or queued packets to drain.
 /// </summary>
 [RegisterComponent]
 public sealed partial class ActiveNetworkBandwidthComponent : Component

@@ -114,38 +114,48 @@ public sealed partial class LockSystem : EntitySystem
         if (args.Handled || !lockComp.ToggleOnIdSwipe)
             return;
 
-        if (!TryGetSwipedIdCard(args.Used, out var swipedCard))
-            return;
+        var swipedCard = EntityUid.Invalid;
+        var localArgs = args;
+        var pipeline = new InteractionPriorityPipeline();
 
-        if (TryComp<EmbeddedComputerHostComponent>(uid, out var compHost))
-        {
-            var hasReader = compHost.HasIdReaderHardware ||
-                            (compHost.ComputerEntity is { } hostCompUid &&
-                             TryComp<ComputerStatsComponent>(hostCompUid, out var compStats) &&
-                             compStats.HasIdSlotModule);
-            if (!hasReader)
+        // Priority 10: ID swipe lock toggle. Loose ID cards stop propagation; PDA hosts (which may also
+        // be running passive scanner/probe tools) do not stop subsequent AfterInteract propagation.
+        pipeline.Register(
+            priority: 10,
+            shouldDo: () => lockComp.ToggleOnIdSwipe && TryGetSwipedIdCard(localArgs.Used, out swipedCard),
+            doAction: () =>
             {
-                args.Handled = true;
-                _sharedPopupSystem.PopupEntity("No ID card scanner or card slot hardware installed.", uid, args.User);
-                return;
-            }
-        }
+                if (TryComp<EmbeddedComputerHostComponent>(uid, out var compHost))
+                {
+                    var hasReader = compHost.HasIdReaderHardware ||
+                                    (compHost.ComputerEntity is { } hostCompUid &&
+                                     TryComp<ComputerStatsComponent>(hostCompUid, out var compStats) &&
+                                     compStats.HasIdSlotModule);
+                    if (!hasReader)
+                    {
+                        _sharedPopupSystem.PopupEntity("No ID card scanner or card slot hardware installed.", uid, localArgs.User);
+                        return;
+                    }
+                }
 
-        args.Handled = true;
+                if (!CanToggleLock((uid, lockComp), localArgs.User, quiet: false))
+                    return;
 
-        if (!CanToggleLock((uid, lockComp), args.User, quiet: false))
-            return;
+                if (lockComp.UseAccess && !HasUserAccess((uid, lockComp), swipedCard, quiet: true))
+                {
+                    _sharedPopupSystem.PopupEntity(Loc.GetString(_defaultDenyReason), uid, localArgs.User);
+                    return;
+                }
 
-        if (lockComp.UseAccess && !HasUserAccess((uid, lockComp), swipedCard, quiet: true))
-        {
-            _sharedPopupSystem.PopupEntity(Loc.GetString(_defaultDenyReason), uid, args.User);
-            return;
-        }
+                if (lockComp.Locked)
+                    Unlock(uid, localArgs.User, lockComp);
+                else
+                    Lock(uid, localArgs.User, lockComp);
+            },
+            stopHere: () => !HasComp<EmbeddedComputerHostComponent>(localArgs.Used));
 
-        if (lockComp.Locked)
-            Unlock(uid, args.User, lockComp);
-        else
-            Lock(uid, args.User, lockComp);
+        if (pipeline.Execute())
+            args.Handled = true;
     }
 
     private bool TryGetSwipedIdCard(EntityUid used, out EntityUid card)
@@ -158,22 +168,6 @@ public sealed partial class LockSystem : EntitySystem
 
         if (TryComp<PdaComponent>(used, out var pda))
         {
-            // Keep PDA probe tools (LogProbe / NetProbe) working when clicking devices.
-            if (TryComp<EmbeddedComputerHostComponent>(used, out var host) &&
-                host.ComputerEntity is { } compUid &&
-                TryComp<OxydComputerComponent>(compUid, out var comp) &&
-                comp.IsBooted)
-            {
-                foreach (var progUid in comp.RunningPrograms)
-                {
-                    if (HasComp<LogProbeProgramComponent>(progUid) || HasComp<NetProbeProgramComponent>(progUid))
-                    {
-                        card = EntityUid.Invalid;
-                        return false;
-                    }
-                }
-            }
-
             var pdaCard = pda.IdSlot.Item ?? pda.ContainedId;
             if (pdaCard is { Valid: true } idUid && HasComp<IdCardComponent>(idUid))
             {

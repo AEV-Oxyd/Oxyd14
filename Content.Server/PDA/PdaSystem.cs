@@ -8,6 +8,7 @@ using Content.Server.Station.Systems;
 using Content.Server.Store.Systems;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Packets;
+using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Access.Components;
 using Content.Shared.AlertLevel;
 using Content.Shared.Implants;
@@ -84,35 +85,35 @@ namespace Content.Server.PDA
         private void HandlePdaPortCommand(Entity<PdaComponent> ent, string port, string cmd, EntityUid? actor)
         {
             var c = cmd.Trim().ToLowerInvariant();
-            if (port == "PdaFlashlightToggleSink" || c == "toggle_flashlight")
+            if (port == "PdaFlashlightToggleSink" || c == ComputerActions.ToggleFlashlight)
             {
                 _unpoweredFlashlight.TryToggleLight(ent.Owner);
                 NotifyHardwareStateChanged(ent.Owner, ent.Comp);
                 return;
             }
 
-            if (port == "PdaIdSlotEjectSink" || c == "eject_id")
+            if (port == "PdaIdSlotEjectSink" || c == ComputerActions.EjectId)
             {
                 TryEjectPdaSlot(ent.Owner, PdaComponent.PdaIdSlotId, actor);
                 NotifyHardwareStateChanged(ent.Owner, ent.Comp);
                 return;
             }
 
-            if (port == "PdaPenSlotEjectSink" || c == "eject_pen")
+            if (port == "PdaPenSlotEjectSink" || c == ComputerActions.EjectPen)
             {
                 TryEjectPdaSlot(ent.Owner, PdaComponent.PdaPenSlotId, actor);
                 NotifyHardwareStateChanged(ent.Owner, ent.Comp);
                 return;
             }
 
-            if (c == "eject_disk")
+            if (c == ComputerActions.EjectDisk)
             {
                 TryEjectPdaSlot(ent.Owner, PdaComponent.PdaDiskSlotId, actor);
                 NotifyHardwareStateChanged(ent.Owner, ent.Comp);
                 return;
             }
 
-            if (c == "eject_pai")
+            if (c == ComputerActions.EjectPai)
             {
                 TryEjectPdaSlot(ent.Owner, PdaComponent.PdaPaiSlotId, actor);
                 NotifyHardwareStateChanged(ent.Owner, ent.Comp);
@@ -121,11 +122,11 @@ namespace Content.Server.PDA
 
             if (actor is { } user)
             {
-                if (c == "show_ringtone")
+                if (c == ComputerActions.ShowRingtone)
                     _ringer.TryToggleRingerUi(ent.Owner, user);
-                else if (c == "show_music")
+                else if (c == ComputerActions.ShowMusic)
                     _instrument.ToggleInstrumentUi(ent.Owner, user);
-                else if (c == "show_uplink" &&
+                else if (c == ComputerActions.ShowUplink &&
                          (IsHeldOrWornByUser(ent.Owner, user) || _interaction.InRangeUnobstructed(user, ent.Owner)) &&
                          TryGetUnlockedStore(ent.Owner, out var store))
                 {
@@ -140,7 +141,7 @@ namespace Content.Server.PDA
                         _store.ToggleUi(user, store.Value);
                     }
                 }
-                else if (c == "lock_uplink" && TryComp<RingerUplinkComponent>(ent.Owner, out var uplink))
+                else if (c == ComputerActions.LockUplink && TryComp<RingerUplinkComponent>(ent.Owner, out var uplink))
                 {
                     if (TryComp<RemoteStoreComponent>(ent.Owner, out var remoteStore))
                         remoteStore.Store = null;
@@ -149,7 +150,7 @@ namespace Content.Server.PDA
                 }
             }
 
-            if (c is "status" or "status_request")
+            if (c is ComputerActions.Status or ComputerActions.StatusRequest)
                 NotifyHardwareStateChanged(ent.Owner, ent.Comp);
         }
 

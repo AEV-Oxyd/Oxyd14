@@ -23,22 +23,20 @@ public readonly record struct RouterPacketRecordedEvent(NetworkDataPacket Packet
 /// </summary>
 public sealed partial class NetworkBandwidthSystem : EntitySystem
 {
+    [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private ChunkEntitySystem _chunkEntities = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedDeviceGuidSystem _guid = default!;
 
     [Dependency] private EntityQuery<NetworkBandwidthComponent> _bwQuery = default!;
     [Dependency] private EntityQuery<NetworkRouterComponent> _routerQuery = default!;
-    [Dependency] private EntityQuery<NetworkChunkComponent> _netChunkQuery = default!;
+    [Dependency] private EntityQuery<ActiveRouterTransferQueueComponent> _queueQuery = default!;
+    [Dependency] private EntityQuery<ActiveProgramTransfersComponent> _progTransfersQuery = default!;
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _powerQuery = default!;
     [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
-    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
-    private const float RouterLookupRange = 512f;
     private const int DefaultRouterFallbackBps = 65536;
     private static readonly TimeSpan ProgressNotifyInterval = TimeSpan.FromSeconds(0.15);
 
@@ -57,7 +55,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnBeforePacketSent(Entity<NetworkBandwidthComponent> ent, ref BeforePacketSentEvent args)
     {
-        if (ent.Comp.MaxUploadBps <= 0 || ent.Comp.IsSaturated)
+        if (ent.Comp.MaxUploadBps <= 0 || ent.Comp.CurrentBytesSent >= ent.Comp.MaxUploadBps)
             args.Cancelled = true;
     }
 
@@ -73,10 +71,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         var byteSize = Math.Max(64, summary.Length * 4 + 32);
 
         comp.CurrentQueuedPackets++;
-        if (comp.CurrentQueuedPackets > comp.BufferQueueLimit)
-            comp.IsSaturated = true;
-
-        var dropped = comp.IsSaturated;
+        var dropped = comp.CurrentQueuedPackets > comp.BufferQueueLimit || comp.CurrentBytesReceived + byteSize > comp.MaxBps;
         if (!dropped)
             comp.CurrentBytesReceived += byteSize;
 
@@ -120,16 +115,11 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             comp.CurrentQueuedPackets = Math.Max(0, comp.CurrentQueuedPackets - drainRate);
             var maxQueue = comp.BufferQueueLimit * 2;
             comp.CurrentQueuedPackets = Math.Min(comp.CurrentQueuedPackets, maxQueue);
-
-            var wasSaturated = comp.IsSaturated;
-            comp.IsSaturated = comp.CurrentQueuedPackets > comp.BufferQueueLimit;
-            if (wasSaturated != comp.IsSaturated)
-                Dirty(uid, comp);
+            Dirty(uid, comp);
 
             if (comp.CurrentBytesReceived == 0 &&
                 comp.CurrentBytesSent == 0 &&
-                comp.CurrentQueuedPackets == 0 &&
-                !comp.IsSaturated)
+                comp.CurrentQueuedPackets == 0)
             {
                 RemCompDeferred<ActiveNetworkBandwidthComponent>(uid);
             }
@@ -184,6 +174,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 if (!ValidateTransferEndpoints(routerUid, router, xfer, out var failReason))
                 {
                     queue.Transfers.RemoveAt(i);
+                    UnregisterTransferFromEndpoints(xfer);
                     routerDirty |= RemoveRouterConnectionRecord(router, xfer.ConnectionId);
                     xfer.OnAborted?.Invoke(xfer, failReason);
                     continue;
@@ -201,6 +192,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 if (effectiveRate <= 0)
                 {
                     queue.Transfers.RemoveAt(i);
+                    UnregisterTransferFromEndpoints(xfer);
                     routerDirty |= RemoveRouterConnectionRecord(router, xfer.ConnectionId);
                     xfer.OnAborted?.Invoke(xfer, "Transfer stalled: zero available bandwidth.");
                     continue;
@@ -226,6 +218,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 if (xfer.TransferredBytes >= xfer.TotalBytes)
                 {
                     queue.Transfers.RemoveAt(i);
+                    UnregisterTransferFromEndpoints(xfer);
                     routerDirty |= RemoveRouterConnectionRecord(router, xfer.ConnectionId);
 
                     if (xfer.PacketMetadata != null)
@@ -259,6 +252,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         if (string.IsNullOrEmpty(transfer.ConnectionId))
             transfer.ConnectionId = $"XFER-{transfer.TransferId}";
 
+        transfer.RouterUid = router.Owner;
         transfer.SourceCompUid = UnwrapComputerEntity(transfer.SourceCompUid);
         transfer.TargetCompUid = UnwrapComputerEntity(transfer.TargetCompUid);
         transfer.TotalBytes = Math.Max(64, transfer.TotalBytes);
@@ -266,27 +260,40 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         transfer.FractionalBytes = 0f;
         transfer.NextProgressUpdate = _timing.CurTime + ProgressNotifyInterval;
 
+        if (!ValidateTransferEndpoints(router.Owner, router.Comp, transfer, out _))
+            return false;
+
         var queue = EnsureComp<ActiveRouterTransferQueueComponent>(router.Owner);
         queue.Transfers.Add(transfer);
+        RegisterTransferOnEndpoints(transfer);
 
         var srcGuid = _guid.GetGuid(transfer.SourceCompUid);
         var dstGuid = _guid.GetGuid(transfer.TargetCompUid);
+        var connType = transfer.IsUpload ? NetworkConnectionType.FileUpload : NetworkConnectionType.FileDownload;
         router.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == transfer.ConnectionId);
         router.Comp.ActiveConnections.Add(new ActiveNetworkConnectionRecord
         {
             ConnectionId = transfer.ConnectionId,
             SourceGuid = srcGuid,
             TargetGuid = dstGuid,
-            ConnectionType = transfer.IsUpload ? "UPLOAD" : "DOWNLOAD",
+            ConnectionType = connType.ToProtocolTag(),
             Description = $"{transfer.Description} (0%)"
         });
+        _router.AttachEndpointConnectionRecords(
+            transfer.ConnectionId,
+            transfer.SourceCompUid,
+            transfer.TargetCompUid,
+            router.Owner,
+            connType,
+            transfer.Description,
+            transfer.InitiatorProgramUid);
         Dirty(router);
         return true;
     }
 
     public bool CancelRouterTransferByConnectionId(Entity<NetworkRouterComponent> router, string connectionId, string reason = "Transfer cancelled.")
     {
-        if (!TryComp<ActiveRouterTransferQueueComponent>(router.Owner, out var queue))
+        if (!_queueQuery.TryComp(router.Owner, out var queue))
             return false;
 
         var cancelled = false;
@@ -297,6 +304,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 continue;
 
             queue.Transfers.RemoveAt(i);
+            UnregisterTransferFromEndpoints(xfer);
             RemoveRouterConnectionRecord(router.Comp, xfer.ConnectionId);
             xfer.OnAborted?.Invoke(xfer, reason);
             cancelled = true;
@@ -313,29 +321,53 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
     public int CancelTransfersForProgram(EntityUid programUid, string reason = "Transfer cancelled.")
     {
-        var count = 0;
-        var query = EntityQueryEnumerator<ActiveRouterTransferQueueComponent, NetworkRouterComponent>();
-        while (query.MoveNext(out var routerUid, out var queue, out var router))
-        {
-            var changed = false;
-            for (var i = queue.Transfers.Count - 1; i >= 0; i--)
-            {
-                var xfer = queue.Transfers[i];
-                if (xfer.InitiatorProgramUid != programUid)
-                    continue;
+        if (!_progTransfersQuery.TryComp(programUid, out var pt) || pt.Transfers.Count == 0)
+            return 0;
 
-                queue.Transfers.RemoveAt(i);
-                RemoveRouterConnectionRecord(router, xfer.ConnectionId);
+        var snapshot = pt.Transfers.ToList();
+        var count = 0;
+        foreach (var xfer in snapshot)
+        {
+            if (xfer.InitiatorProgramUid != programUid)
+                continue;
+
+            if (_routerQuery.TryComp(xfer.RouterUid, out var router))
+            {
+                if (CancelRouterTransferByConnectionId((xfer.RouterUid, router), xfer.ConnectionId, reason))
+                    count++;
+            }
+            else
+            {
+                UnregisterTransferFromEndpoints(xfer);
                 xfer.OnAborted?.Invoke(xfer, reason);
-                changed = true;
                 count++;
             }
+        }
 
-            if (changed)
-                Dirty(routerUid, router);
+        return count;
+    }
 
-            if (queue.Transfers.Count == 0)
-                RemCompDeferred<ActiveRouterTransferQueueComponent>(routerUid);
+    public int CancelTransfersForEndpoint(EntityUid endpointUid, string reason = "Endpoint disconnected.")
+    {
+        var compUid = UnwrapComputerEntity(endpointUid);
+        if (!_progTransfersQuery.TryComp(compUid, out var pt) || pt.Transfers.Count == 0)
+            return 0;
+
+        var snapshot = pt.Transfers.ToList();
+        var count = 0;
+        foreach (var xfer in snapshot)
+        {
+            if (_routerQuery.TryComp(xfer.RouterUid, out var router))
+            {
+                if (CancelRouterTransferByConnectionId((xfer.RouterUid, router), xfer.ConnectionId, reason))
+                    count++;
+            }
+            else
+            {
+                UnregisterTransferFromEndpoints(xfer);
+                xfer.OnAborted?.Invoke(xfer, reason);
+                count++;
+            }
         }
 
         return count;
@@ -343,7 +375,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
     public int CancelTransfersForGuid(Entity<NetworkRouterComponent> router, string guid, string reason = "Device blacklisted on router.")
     {
-        if (!TryComp<ActiveRouterTransferQueueComponent>(router.Owner, out var queue))
+        if (!_queueQuery.TryComp(router.Owner, out var queue))
             return 0;
 
         var clean = guid.Trim().ToUpperInvariant();
@@ -360,6 +392,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             }
 
             queue.Transfers.RemoveAt(i);
+            UnregisterTransferFromEndpoints(xfer);
             RemoveRouterConnectionRecord(router.Comp, xfer.ConnectionId);
             xfer.OnAborted?.Invoke(xfer, reason);
             count++;
@@ -376,32 +409,21 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
     public bool HasActiveTransferForProgram(EntityUid programUid)
     {
-        var query = EntityQueryEnumerator<ActiveRouterTransferQueueComponent>();
-        while (query.MoveNext(out _, out var queue))
-        {
-            foreach (var xfer in queue.Transfers)
-            {
-                if (xfer.InitiatorProgramUid == programUid)
-                    return true;
-            }
-        }
-
-        return false;
+        return _progTransfersQuery.TryComp(programUid, out var pt) && pt.Transfers.Count > 0;
     }
 
     public bool HasActiveTransferForProgramPath(EntityUid programUid, string targetPath, bool isUpload)
     {
-        var query = EntityQueryEnumerator<ActiveRouterTransferQueueComponent>();
-        while (query.MoveNext(out _, out var queue))
+        if (!_progTransfersQuery.TryComp(programUid, out var pt))
+            return false;
+
+        foreach (var xfer in pt.Transfers)
         {
-            foreach (var xfer in queue.Transfers)
+            if (xfer.InitiatorProgramUid == programUid &&
+                xfer.IsUpload == isUpload &&
+                string.Equals(xfer.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
             {
-                if (xfer.InitiatorProgramUid == programUid &&
-                    xfer.IsUpload == isUpload &&
-                    string.Equals(xfer.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
@@ -410,48 +432,37 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
     public List<QueuedRouterTransfer> GetTransfersForProgram(EntityUid programUid)
     {
-        var list = new List<QueuedRouterTransfer>();
-        var query = EntityQueryEnumerator<ActiveRouterTransferQueueComponent>();
-        while (query.MoveNext(out _, out var queue))
-        {
-            foreach (var xfer in queue.Transfers)
-            {
-                if (xfer.InitiatorProgramUid == programUid)
-                    list.Add(xfer);
-            }
-        }
+        if (!_progTransfersQuery.TryComp(programUid, out var pt) || pt.Transfers.Count == 0)
+            return new List<QueuedRouterTransfer>();
 
-        return list;
+        return new List<QueuedRouterTransfer>(pt.Transfers);
     }
 
     public bool CancelTransferForProgramByPath(EntityUid programUid, string targetPath, string reason = "Transfer cancelled.")
     {
-        var cancelled = false;
-        var query = EntityQueryEnumerator<ActiveRouterTransferQueueComponent, NetworkRouterComponent>();
-        while (query.MoveNext(out var routerUid, out var queue, out var router))
-        {
-            var changed = false;
-            for (var i = queue.Transfers.Count - 1; i >= 0; i--)
-            {
-                var xfer = queue.Transfers[i];
-                if (xfer.InitiatorProgramUid != programUid ||
-                    !string.Equals(xfer.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
+        if (!_progTransfersQuery.TryComp(programUid, out var pt) || pt.Transfers.Count == 0)
+            return false;
 
-                queue.Transfers.RemoveAt(i);
-                RemoveRouterConnectionRecord(router, xfer.ConnectionId);
-                xfer.OnAborted?.Invoke(xfer, reason);
-                changed = true;
-                cancelled = true;
+        var snapshot = pt.Transfers.ToList();
+        var cancelled = false;
+        foreach (var xfer in snapshot)
+        {
+            if (xfer.InitiatorProgramUid != programUid ||
+                !string.Equals(xfer.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
             }
 
-            if (changed)
-                Dirty(routerUid, router);
-
-            if (queue.Transfers.Count == 0)
-                RemCompDeferred<ActiveRouterTransferQueueComponent>(routerUid);
+            if (_routerQuery.TryComp(xfer.RouterUid, out var router))
+            {
+                cancelled |= CancelRouterTransferByConnectionId((xfer.RouterUid, router), xfer.ConnectionId, reason);
+            }
+            else
+            {
+                UnregisterTransferFromEndpoints(xfer);
+                xfer.OnAborted?.Invoke(xfer, reason);
+                cancelled = true;
+            }
         }
 
         return cancelled;
@@ -573,8 +584,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         if (limit > 0 && (isUpload ? comp.CurrentBytesSent : comp.CurrentBytesReceived) > limit * 2)
         {
             comp.CurrentQueuedPackets++;
-            if (comp.CurrentQueuedPackets > comp.BufferQueueLimit)
-                comp.IsSaturated = true;
         }
 
         ActivateBandwidthWindow(compUid, comp);
@@ -625,7 +634,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
     public void RecordScreenSharingBandwidth(EntityUid targetUid, EntityUid? viewerTerminalUid = null, int byteCount = 2048)
     {
         var targetComp = UnwrapComputerEntity(targetUid);
-        if (!_bwQuery.TryComp(targetComp, out var targetBw) || targetBw.IsSaturated)
+        if (!_bwQuery.TryComp(targetComp, out var targetBw) || targetBw.MaxUploadBps <= 0)
             return;
 
         RecordDataTransmitted(targetComp, byteCount, isUpload: true, targetBw);
@@ -636,6 +645,43 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             if (_bwQuery.TryComp(viewerComp, out var viewerBw))
                 RecordDataTransmitted(viewerComp, byteCount, isUpload: false, viewerBw);
         }
+    }
+
+    private void RegisterTransferOnEndpoints(QueuedRouterTransfer transfer)
+    {
+        void AddTo(EntityUid uid)
+        {
+            if (!Exists(uid) || TerminatingOrDeleted(uid))
+                return;
+            var pt = EnsureComp<ActiveProgramTransfersComponent>(uid);
+            if (!pt.Transfers.Contains(transfer))
+                pt.Transfers.Add(transfer);
+        }
+
+        AddTo(transfer.SourceCompUid);
+        if (transfer.TargetCompUid != transfer.SourceCompUid)
+            AddTo(transfer.TargetCompUid);
+        if (transfer.InitiatorProgramUid is { Valid: true } progUid)
+            AddTo(progUid);
+    }
+
+    private void UnregisterTransferFromEndpoints(QueuedRouterTransfer transfer)
+    {
+        void RemoveFrom(EntityUid uid)
+        {
+            if (!Exists(uid) || !_progTransfersQuery.TryComp(uid, out var pt))
+                return;
+            pt.Transfers.Remove(transfer);
+            if (pt.Transfers.Count == 0)
+                RemCompDeferred<ActiveProgramTransfersComponent>(uid);
+        }
+
+        RemoveFrom(transfer.SourceCompUid);
+        RemoveFrom(transfer.TargetCompUid);
+        if (transfer.InitiatorProgramUid is { Valid: true } progUid)
+            RemoveFrom(progUid);
+
+        _router.DetachEndpointConnectionRecords(transfer.ConnectionId, transfer.SourceCompUid, transfer.TargetCompUid);
     }
 
     private void ActivateBandwidthWindow(EntityUid uid, NetworkBandwidthComponent comp)
@@ -672,79 +718,22 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 return false;
         }
 
-        if (_bwQuery.TryComp(routerComp, out var bw) && bw.IsSaturated)
-            return false;
-
         return true;
     }
 
     private Entity<NetworkRouterComponent>? FindNearestOperationalRouter(EntityUid origin)
     {
-        if (!Exists(origin) || TerminatingOrDeleted(origin))
-            return null;
-
-        var carrier = _computerQuery.TryComp(origin, out var ox) && ox.HostMachine is { Valid: true } hm && Exists(hm)
-            ? hm
-            : origin;
-        var originCoords = _transform.GetMapCoordinates(carrier);
-        Entity<NetworkRouterComponent>? best = null;
-        var bestDistSq = RouterLookupRange * RouterLookupRange;
-
-        if (originCoords.MapId != MapId.Nullspace)
-        {
-            if (_xformQuery.TryComp(carrier, out var xform) && xform.GridUid is { Valid: true } gridUid)
-            {
-                var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
-                var chunkIdx = ChunkEntitySystem.GetChunkIndices(localPos);
-                if (_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) &&
-                    _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
-                {
-                    foreach (var rUid in netChunk.StaticRouters)
-                    {
-                        if (!_routerQuery.TryComp(rUid, out var rComp) || !IsRouterHostOperational(rUid))
-                            continue;
-
-                        var rCoords = _transform.GetMapCoordinates(rUid);
-                        if (rCoords.MapId != originCoords.MapId)
-                            continue;
-
-                        var distSq = (rCoords.Position - originCoords.Position).LengthSquared();
-                        if (distSq <= bestDistSq)
-                        {
-                            bestDistSq = distSq;
-                            best = (rUid, rComp);
-                        }
-                    }
-                }
-            }
-
-            if (best == null)
-            {
-                var rQuery = EntityQueryEnumerator<NetworkRouterComponent>();
-                while (rQuery.MoveNext(out var rUid, out var rComp))
-                {
-                    if (HasComp<RegisteredRouterChunksComponent>(rUid) || !IsRouterHostOperational(rUid))
-                        continue;
-
-                    var rCoords = _transform.GetMapCoordinates(rUid);
-                    if (rCoords.MapId != originCoords.MapId)
-                        continue;
-
-                    var distSq = (rCoords.Position - originCoords.Position).LengthSquared();
-                    if (distSq <= bestDistSq)
-                    {
-                        bestDistSq = distSq;
-                        best = (rUid, rComp);
-                    }
-                }
-            }
-        }
-
-        return best;
+        return _router.FindNearestRouter(origin);
     }
 
     private bool ValidateTransferEndpoints(EntityUid routerUid, NetworkRouterComponent router, QueuedRouterTransfer xfer, out string reason)
     {
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid) || !IsRouterHostOperational(routerUid))
+        {
+            reason = "Transfer aborted: station network router is offline.";
+            return false;
+        }
+
         if (!Exists(xfer.SourceCompUid) || TerminatingOrDeleted(xfer.SourceCompUid) ||
             !Exists(xfer.TargetCompUid) || TerminatingOrDeleted(xfer.TargetCompUid))
         {
@@ -752,11 +741,29 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             return false;
         }
 
-        if (!IsEndpointActive(xfer.SourceCompUid, xfer.AllowDebugFallback) ||
-            !IsEndpointActive(xfer.TargetCompUid, xfer.AllowDebugFallback))
+        if (!IsEndpointActive(xfer.SourceCompUid, routerUid, router, xfer.AllowDebugFallback) ||
+            !IsEndpointActive(xfer.TargetCompUid, routerUid, router, xfer.AllowDebugFallback))
         {
-            reason = "Transfer aborted: endpoint lost power or network card.";
+            reason = "Transfer aborted: endpoint lost power, network card, or router route.";
             return false;
+        }
+
+        if (!xfer.AllowDebugFallback &&
+            !_debugFallbackQuery.HasComp(routerUid) &&
+            !_debugFallbackQuery.HasComp(xfer.SourceCompUid) &&
+            !_debugFallbackQuery.HasComp(xfer.TargetCompUid))
+        {
+            var srcRouter = _router.FindNearestRouter(xfer.SourceCompUid);
+            var dstRouter = _router.FindNearestRouter(xfer.TargetCompUid);
+            if (srcRouter == null || dstRouter == null ||
+                !IsRouterHostOperational(srcRouter.Value.Owner) ||
+                !IsRouterHostOperational(dstRouter.Value.Owner) ||
+                srcRouter.Value.Owner != routerUid ||
+                dstRouter.Value.Owner != routerUid)
+            {
+                reason = "Transfer aborted: route through station network router was lost.";
+                return false;
+            }
         }
 
         var srcGuid = _guid.GetGuid(xfer.SourceCompUid);
@@ -777,7 +784,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         return true;
     }
 
-    private bool IsEndpointActive(EntityUid compUid, bool allowDebugFallback)
+    private bool IsEndpointActive(EntityUid compUid, EntityUid routerUid, NetworkRouterComponent router, bool allowDebugFallback)
     {
         if (allowDebugFallback && _debugFallbackQuery.HasComp(compUid))
             return true;
@@ -794,6 +801,9 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         if (_statsQuery.TryComp(compUid, out var stats) && !stats.HasNetworkCard)
             return false;
 
+        if (!_router.CanConnect((routerUid, router), compUid))
+            return false;
+
         return true;
     }
 
@@ -803,6 +813,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         queue.Transfers.Clear();
         foreach (var xfer in copy)
         {
+            UnregisterTransferFromEndpoints(xfer);
             RemoveRouterConnectionRecord(router.Comp, xfer.ConnectionId);
             xfer.OnAborted?.Invoke(xfer, reason);
         }

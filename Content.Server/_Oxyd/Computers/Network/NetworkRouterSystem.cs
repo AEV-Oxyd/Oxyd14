@@ -15,22 +15,27 @@ using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.Servers;
+using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Components;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.DeviceLinking.Systems;
+using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Lathe;
 using Content.Shared.Lock;
 using Content.Shared.Power;
+using Content.Shared.StationRecords;
 using Content.Shared.SurveillanceCamera.Components;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Map.Enumerators;
+using Robust.Shared.Map.Events;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -59,7 +64,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private OxydCameraSystem _cameras = default!;
+    [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 #if DEBUG
     [Dependency] private PowerReceiverSystem _power = default!;
@@ -68,19 +75,28 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
+    [Dependency] private EntityQuery<ComputerNetworkCardComponent> _nicQuery = default!;
+    [Dependency] private EntityQuery<OxydNetworkDeviceComponent> _netDeviceQuery = default!;
+    [Dependency] private EntityQuery<ActiveNetworkConnectionsComponent> _activeConnQuery = default!;
+    [Dependency] private EntityQuery<RouterDeviceCacheComponent> _routerCacheQuery = default!;
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<NetworkRouterComponent> _routerQuery = default!;
     [Dependency] private EntityQuery<NetworkChunkComponent> _netChunkQuery = default!;
     [Dependency] private EntityQuery<RegisteredRouterChunksComponent> _regRouterQuery = default!;
     [Dependency] private EntityQuery<RegisteredEndpointChunkComponent> _regEndpointQuery = default!;
+    [Dependency] private EntityQuery<PendingNetworkChunkIndexComponent> _pendingChunkIndexQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
     [Dependency] private EntityQuery<SurveillanceCameraComponent> _camQuery = default!;
+    [Dependency] private EntityQuery<DeviceNetworkComponent> _devNetQuery = default!;
+    [Dependency] private EntityQuery<AccessReaderComponent> _accessReaderQuery = default!;
+    [Dependency] private EntityQuery<ApcPowerReceiverComponent> _powerQuery = default!;
     [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
     [Dependency] private EntityQuery<DeviceLinkSinkComponent> _sinkQuery = default!;
 
     private static readonly ProtoId<SourcePortPrototype> PortComputerCommandSender = "ComputerCommandSender";
+    private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
 
 #if DEBUG
     private static readonly EntProtoId DebugRouterPrototype = "StationNetworkRouter";
@@ -95,8 +111,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     private const int MaxSnifferPayloadChars = 8192;
     private const int MaxSnifferEntryCount = 64;
 
-    private readonly HashSet<EntityUid> _unindexedRouters = new();
-    private readonly HashSet<EntityUid> _unindexedCameras = new();
+    private EntityUid _registryUid;
     private float _mobilePollAccum;
 
 #if DEBUG
@@ -134,6 +149,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     {
         base.Update(frameTime);
 
+        ProcessPendingChunkIndexes();
+        ProcessPendingRouterCacheCleanups();
+
         _mobilePollAccum += frameTime;
         if (_mobilePollAccum < MobileEndpointPollInterval)
             return;
@@ -152,25 +170,95 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if ((_xformQuery.TryComp(carrier, out var xform) && xform.Anchored && xform.GridUid != null) ||
                 !HasActiveNetworkCard(compUid))
             {
+                if (mobile.LastRouter is { Valid: true } prevR)
+                    MarkDeviceForRouterRemovalOn(prevR, compUid, "Mobile endpoint lost network card or re-anchored.");
+
                 RemCompDeferred<ActiveMobileNetworkEndpointComponent>(compUid);
                 RefreshEndpointChunkIndex(compUid);
                 continue;
             }
 
             var router = FindNearestRouter(compUid);
-            mobile.LastRouter = router?.Owner;
+            var newRouterUid = router?.Owner;
+            if (mobile.LastRouter != newRouterUid)
+            {
+                if (mobile.LastRouter is { Valid: true } oldRouter)
+                    MarkDeviceForRouterRemovalOn(oldRouter, compUid, "Mobile endpoint moved out of router range.");
+
+                mobile.LastRouter = newRouterUid;
+                if (newRouterUid is { Valid: true } nr)
+                    AddDeviceToRouterCache(nr, compUid);
+            }
         }
+    }
+
+    private bool TryGetRegistry(out NetworkRouterRegistrySingletonComponent? registry)
+    {
+        if (Exists(_registryUid) && !TerminatingOrDeleted(_registryUid) &&
+            TryComp<NetworkRouterRegistrySingletonComponent>(_registryUid, out var existing))
+        {
+            registry = existing;
+            return true;
+        }
+
+        var query = EntityQueryEnumerator<NetworkRouterRegistrySingletonComponent>();
+        while (query.MoveNext(out var uid, out var comp))
+        {
+            if (TerminatingOrDeleted(uid))
+                continue;
+            _registryUid = uid;
+            registry = comp;
+            return true;
+        }
+
+        registry = null;
+        return false;
+    }
+
+    private NetworkRouterRegistrySingletonComponent? GetOrCreateRegistry()
+    {
+        if (TryGetRegistry(out var existing))
+            return existing;
+
+#if DEBUG
+        if (_flushingEntities)
+            return null;
+#endif
+
+        _registryUid = Spawn(null, MapCoordinates.Nullspace);
+        return AddComp<NetworkRouterRegistrySingletonComponent>(_registryUid);
     }
 
     [SubscribeLocalEvent]
     private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
     {
-        _unindexedRouters.Clear();
-        _unindexedCameras.Clear();
+        _registryUid = EntityUid.Invalid;
 #if DEBUG
         _debugRouter = EntityUid.Invalid;
         _ensuringDebugRouter = false;
 #endif
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPostGridSplit(ref PostGridSplitEvent ev)
+    {
+        var routerQuery = EntityQueryEnumerator<NetworkRouterComponent, TransformComponent>();
+        while (routerQuery.MoveNext(out var rUid, out _, out var rXform))
+        {
+            if (rXform.GridUid == ev.OldGrid || rXform.GridUid == ev.Grid)
+                RefreshRouterChunkIndex(rUid);
+        }
+
+        var epQuery = EntityQueryEnumerator<RegisteredEndpointChunkComponent>();
+        var toRefresh = new List<EntityUid>();
+        while (epQuery.MoveNext(out var epUid, out var reg))
+        {
+            if (reg.GridUid == ev.OldGrid || reg.GridUid == ev.Grid)
+                toRefresh.Add(epUid);
+        }
+
+        foreach (var epUid in toRefresh)
+            RefreshEndpointChunkIndex(epUid);
     }
 
     [SubscribeLocalEvent]
@@ -194,73 +282,191 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRouterTerminating(Entity<NetworkRouterComponent> ent, ref EntityTerminatingEvent args)
     {
+        CloseAllConnectionsOnRouter(ent, "Station network router terminated.");
         UnregisterRouterFromChunks(ent.Owner);
-        _unindexedRouters.Remove(ent.Owner);
+        if (TryGetRegistry(out var reg))
+            reg!.UnindexedRouters.Remove(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnRouterShutdown(Entity<NetworkRouterComponent> ent, ref ComponentShutdown args)
     {
+        CloseAllConnectionsOnRouter(ent, "Station network router shut down.");
         UnregisterRouterFromChunks(ent.Owner);
-        _unindexedRouters.Remove(ent.Owner);
+        if (TryGetRegistry(out var reg))
+            reg!.UnindexedRouters.Remove(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnEndpointCompStartup(Entity<OxydComputerComponent> ent, ref ComponentStartup args)
     {
         RefreshEndpointChunkIndex(ent.Owner);
+        if (ent.Comp.HostMachine is { Valid: true } hm && Exists(hm))
+            RefreshEndpointChunkIndex(hm);
     }
 
     [SubscribeLocalEvent]
     private void OnEndpointCompHardwareChanged(Entity<OxydComputerComponent> ent, ref ComputerHardwareChangedEvent args)
     {
+        if (!HasActiveNetworkCard(ent.Owner) || ent.Comp.NetworkWireCut || ent.Comp.PowerWireCut ||
+            (ent.Comp.RequirePowerToBoot && !ent.Comp.IsPowered))
+        {
+            MarkDeviceForRouterRemoval(ent.Owner, "Computer lost network card or power.");
+            if (ent.Comp.HostMachine is { Valid: true } hm)
+                MarkDeviceForRouterRemoval(hm, "Host computer lost network card or power.");
+            return;
+        }
+
         RefreshEndpointChunkIndex(ent.Owner);
+        if (ent.Comp.HostMachine is { Valid: true } hostUid && Exists(hostUid))
+            RefreshEndpointChunkIndex(hostUid);
     }
 
     [SubscribeLocalEvent]
     private void OnEndpointCompTerminating(Entity<OxydComputerComponent> ent, ref EntityTerminatingEvent args)
     {
+        MarkDeviceForRouterRemoval(ent.Owner, "Computer terminated.", immediateClose: true);
         UnregisterEndpointFromChunk(ent.Owner);
+        if (TryGetRegistry(out var reg))
+            reg!.UnindexedDevices.Remove(ent.Owner);
         RemCompDeferred<ActiveMobileNetworkEndpointComponent>(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostStartup(Entity<EmbeddedComputerHostComponent> ent, ref ComponentStartup args)
+    {
+        RefreshEndpointChunkIndex(ent.Owner);
+        if (ent.Comp.ComputerEntity is { Valid: true } cUid && Exists(cUid))
+            RefreshEndpointChunkIndex(cUid);
     }
 
     [SubscribeLocalEvent]
     private void OnHostAnchorChanged(Entity<EmbeddedComputerHostComponent> ent, ref AnchorStateChangedEvent args)
     {
+        if (!args.Anchored)
+            MarkDeviceForRouterRemoval(ent.Owner, "Device unanchored.");
+        RefreshEndpointChunkIndex(ent.Owner);
+
         if (ent.Comp.ComputerEntity is { } cUid && Exists(cUid))
+        {
+            if (!args.Anchored)
+                MarkDeviceForRouterRemoval(cUid, "Host machine unanchored.");
             RefreshEndpointChunkIndex(cUid);
+        }
     }
 
     [SubscribeLocalEvent]
     private void OnHostParentChanged(Entity<EmbeddedComputerHostComponent> ent, ref EntParentChangedMessage args)
     {
+        RefreshEndpointChunkIndex(ent.Owner);
         if (ent.Comp.ComputerEntity is { } cUid && Exists(cUid))
             RefreshEndpointChunkIndex(cUid);
+    }
+
+    public void NotifyHostPowerChanged(EntityUid hostUid, EntityUid? compUid, bool powered)
+    {
+        if (_routerQuery.TryComp(hostUid, out var routerComp))
+        {
+            if (!powered)
+                CloseAllConnectionsOnRouter((hostUid, routerComp), "Station network router lost power.");
+            else
+                RefreshRouterChunkIndex(hostUid);
+        }
+
+        if (!powered)
+        {
+            MarkDeviceForRouterRemoval(hostUid, "Device lost power.");
+            if (compUid is { Valid: true } cUid && Exists(cUid))
+                MarkDeviceForRouterRemoval(cUid, "Host device lost power.");
+        }
+        else
+        {
+            RefreshEndpointChunkIndex(hostUid);
+            if (compUid is { Valid: true } cUid && Exists(cUid))
+                RefreshEndpointChunkIndex(cUid);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostTerminating(Entity<EmbeddedComputerHostComponent> ent, ref EntityTerminatingEvent args)
+    {
+        MarkDeviceForRouterRemoval(ent.Owner, "Device terminated.", immediateClose: true);
+        UnregisterEndpointFromChunk(ent.Owner);
+        if (TryGetRegistry(out var reg))
+            reg!.UnindexedDevices.Remove(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnCameraEndpointStartup(Entity<SurveillanceCameraComponent> ent, ref ComponentStartup args)
     {
-        RefreshEndpointChunkIndex(ent.Owner, isCamera: true);
+        EnsureDeviceGuid(ent.Owner);
+        SyncDeviceGroupingTagsFromCamera(ent.Owner, ent.Comp);
+        RefreshEndpointChunkIndex(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnCameraEndpointAnchorChanged(Entity<SurveillanceCameraComponent> ent, ref AnchorStateChangedEvent args)
     {
-        RefreshEndpointChunkIndex(ent.Owner, isCamera: true);
+        if (!args.Anchored)
+            MarkDeviceForRouterRemoval(ent.Owner, "Camera unanchored.");
+        RefreshEndpointChunkIndex(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnCameraEndpointParentChanged(Entity<SurveillanceCameraComponent> ent, ref EntParentChangedMessage args)
     {
-        RefreshEndpointChunkIndex(ent.Owner, isCamera: true);
+        RefreshEndpointChunkIndex(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnCameraEndpointTerminating(Entity<SurveillanceCameraComponent> ent, ref EntityTerminatingEvent args)
     {
+        MarkDeviceForRouterRemoval(ent.Owner, "Camera destroyed or removed.", immediateClose: true);
         UnregisterEndpointFromChunk(ent.Owner);
-        _unindexedCameras.Remove(ent.Owner);
+        if (TryGetRegistry(out var reg))
+            reg!.UnindexedDevices.Remove(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNetDeviceStartup(Entity<OxydNetworkDeviceComponent> ent, ref ComponentStartup args)
+    {
+        EnsureDeviceGuid(ent.Owner);
+        RefreshEndpointChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNetDeviceAnchorChanged(Entity<OxydNetworkDeviceComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        if (!args.Anchored)
+            MarkDeviceForRouterRemoval(ent.Owner, "Network device unanchored.");
+        RefreshEndpointChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNetDevicePowerChanged(Entity<OxydNetworkDeviceComponent> ent, ref PowerChangedEvent args)
+    {
+        if (!args.Powered)
+            MarkDeviceForRouterRemoval(ent.Owner, "Network device lost power.");
+        else
+            RefreshEndpointChunkIndex(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNetDeviceTerminating(Entity<OxydNetworkDeviceComponent> ent, ref EntityTerminatingEvent args)
+    {
+        MarkDeviceForRouterRemoval(ent.Owner, "Network device removed.", immediateClose: true);
+        UnregisterEndpointFromChunk(ent.Owner);
+        if (TryGetRegistry(out var reg))
+            reg!.UnindexedDevices.Remove(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnNetDeviceShutdown(Entity<OxydNetworkDeviceComponent> ent, ref ComponentShutdown args)
+    {
+        MarkDeviceForRouterRemoval(ent.Owner, "Network device component removed.", immediateClose: true);
+        UnregisterEndpointFromChunk(ent.Owner);
+        if (TryGetRegistry(out var reg))
+            reg!.UnindexedDevices.Remove(ent.Owner);
     }
 
 #if DEBUG
@@ -342,9 +548,17 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnPendingChunkIndexMapInit(Entity<PendingNetworkChunkIndexComponent> ent, ref MapInitEvent args)
+    {
+        TryProcessPendingChunkIndex(ent);
+    }
+
+    [SubscribeLocalEvent]
     private void OnRouterMapInit(Entity<NetworkRouterComponent> ent, ref MapInitEvent args)
     {
         EnsureDeviceGuid(ent.Owner);
+        if (_pendingChunkIndexQuery.TryComp(ent.Owner, out var pending))
+            TryProcessPendingChunkIndex((ent.Owner, pending));
         RefreshDnsDirectory(ent);
     }
 
@@ -357,6 +571,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 #endif
         if (TerminatingOrDeleted(ent.Owner))
             return;
+
+        if (!args.Powered)
+            CloseAllConnectionsOnRouter(ent, "Station network router lost power.");
 
         RefreshAllRouterProgramUis();
     }
@@ -668,9 +885,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                    dto.ExtraInfo.Contains(cleanFilter, StringComparison.OrdinalIgnoreCase);
         }
 
-        // 1) Reachable discoverable OxydComputer devices on the same router
-        var compQuery = EntityQueryEnumerator<OxydComputerComponent>();
-        while (compQuery.MoveNext(out var targetCompUid, out var targetComp))
+        // 1) Reachable discoverable OxydComputer devices on the same router (via router device cache)
+        foreach (var (targetCompUid, targetComp) in GetReachableDevicesWithComp<OxydComputerComponent>(compUid))
         {
             if (TerminatingOrDeleted(targetCompUid))
                 continue;
@@ -690,16 +906,10 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 continue;
             }
 
+            if (!CanConnect(router.Value, targetCompUid))
+                continue;
+
             var targetGuid = EnsureDeviceGuid(targetCompUid);
-            if (router.Value.Comp.BlacklistedGuids.Contains(targetGuid))
-                continue;
-
-            var targetRouter = _debugFallbackQuery.HasComp(targetCompUid)
-                ? router
-                : FindNearestRouter(targetCompUid);
-            if (targetRouter == null || targetRouter.Value.Owner != router.Value.Owner)
-                continue;
-
             if (!seenGuids.Add(targetGuid))
                 continue;
 
@@ -748,19 +958,14 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 results.Add(dto);
         }
 
-        // 2) Reachable operational Wi-Fi Surveillance Cameras connected to this router
-        var camQuery = EntityQueryEnumerator<SurveillanceCameraComponent>();
-        while (camQuery.MoveNext(out var camUid, out var camComp))
+        // 2) Reachable operational Surveillance Cameras connected to this router (via router device cache)
+        foreach (var (camUid, camComp) in GetReachableDevicesWithComp<SurveillanceCameraComponent>(compUid))
         {
             if (TerminatingOrDeleted(camUid) || !_cameras.IsCameraOperational(camUid, camComp))
                 continue;
 
-            var camRouter = _cameras.FindClosestRouterForCamera(camUid);
-            if (camRouter == null || camRouter.Value.Owner != router.Value.Owner)
-                continue;
-
-            var camGuid = EnsureDeviceGuid(camUid);
-            if (router.Value.Comp.BlacklistedGuids.Contains(camGuid) || !seenGuids.Add(camGuid))
+            var camGuid = _guid.GetGuid(camUid);
+            if (string.IsNullOrEmpty(camGuid) || !seenGuids.Add(camGuid))
                 continue;
 
             var camName = _cameras.GetCameraDisplayName(camUid);
@@ -1930,10 +2135,56 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         return uid;
     }
 
+    private void ProcessPendingChunkIndexes()
+    {
+        var query = EntityQueryEnumerator<PendingNetworkChunkIndexComponent>();
+        while (query.MoveNext(out var uid, out var pending))
+            TryProcessPendingChunkIndex((uid, pending));
+    }
+
+    private bool TryProcessPendingChunkIndex(Entity<PendingNetworkChunkIndexComponent> ent)
+    {
+        if (TerminatingOrDeleted(ent.Owner))
+        {
+            RemCompDeferred<PendingNetworkChunkIndexComponent>(ent.Owner);
+            return true;
+        }
+
+        if (!ent.Comp.IsRouter && !ent.Comp.IsEndpoint)
+        {
+            RemCompDeferred<PendingNetworkChunkIndexComponent>(ent.Owner);
+            return true;
+        }
+
+        var carrier = GetCarrierEntity(ent.Owner);
+        if (_xformQuery.TryComp(carrier, out var xform) &&
+            xform.Anchored &&
+            xform.GridUid is { Valid: true } gridUid &&
+            LifeStage(gridUid) < EntityLifeStage.MapInitialized)
+        {
+            return false;
+        }
+
+        var isRouter = ent.Comp.IsRouter;
+        var isEndpoint = ent.Comp.IsEndpoint;
+        ent.Comp.IsRouter = false;
+        ent.Comp.IsEndpoint = false;
+        RemCompDeferred<PendingNetworkChunkIndexComponent>(ent.Owner);
+
+        if (isRouter)
+            RefreshRouterChunkIndex(ent.Owner);
+
+        if (isEndpoint)
+            RefreshEndpointChunkIndex(ent.Owner);
+
+        return true;
+    }
+
     public void RefreshRouterChunkIndex(EntityUid routerUid)
     {
         UnregisterRouterFromChunks(routerUid);
-        _unindexedRouters.Remove(routerUid);
+        if (TryGetRegistry(out var existingReg))
+            existingReg!.UnindexedRouters.Remove(routerUid);
 
         if (!Exists(routerUid) || TerminatingOrDeleted(routerUid) || _debugFallbackQuery.HasComp(routerUid))
             return;
@@ -1943,7 +2194,15 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
         if (!xform.Anchored || xform.GridUid is not { Valid: true } gridUid || !_gridQuery.TryComp(gridUid, out var grid))
         {
-            _unindexedRouters.Add(routerUid);
+            GetOrCreateRegistry()?.UnindexedRouters.Add(routerUid);
+            RebuildRouterDeviceCache(routerUid);
+            return;
+        }
+
+        if (LifeStage(gridUid) < EntityLifeStage.MapInitialized)
+        {
+            var pending = EnsureComp<PendingNetworkChunkIndexComponent>(routerUid);
+            pending.IsRouter = true;
             return;
         }
 
@@ -1968,6 +2227,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             EnsureComp<NetworkChunkComponent>(chunkEnt.Owner).StaticRouters.Add(routerUid);
             reg.Chunks.Add((gridUid, chunkIdx));
         }
+
+        RebuildRouterDeviceCache(routerUid);
     }
 
     private void UnregisterRouterFromChunks(EntityUid routerUid)
@@ -1990,27 +2251,34 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         reg.Chunks.Clear();
     }
 
-    public void RefreshEndpointChunkIndex(EntityUid endpointOrCompUid, bool isCamera = false)
+    public void RefreshEndpointChunkIndex(EntityUid deviceUid)
     {
-        var entityUid = isCamera ? endpointOrCompUid : UnwrapComputerEntity(endpointOrCompUid);
-        UnregisterEndpointFromChunk(entityUid);
-        if (isCamera)
-            _unindexedCameras.Remove(entityUid);
+        UnregisterEndpointFromChunk(deviceUid);
+        if (TryGetRegistry(out var existingReg))
+            existingReg!.UnindexedDevices.Remove(deviceUid);
 
-        if (!Exists(entityUid) || TerminatingOrDeleted(entityUid))
+        if (!Exists(deviceUid) || TerminatingOrDeleted(deviceUid))
             return;
 
-        if (!isCamera && _debugFallbackQuery.HasComp(entityUid))
+        if (_debugFallbackQuery.HasComp(deviceUid))
             return;
 
-        var carrier = isCamera ? entityUid : GetCarrierEntity(entityUid);
+        var isComputer = _computerQuery.HasComp(deviceUid);
+        var carrier = GetCarrierEntity(deviceUid);
         if (!_xformQuery.TryComp(carrier, out var xform))
             return;
 
         if (xform.Anchored && xform.GridUid is { Valid: true } gridUid && _gridQuery.TryComp(gridUid, out var grid))
         {
-            if (!isCamera)
-                RemCompDeferred<ActiveMobileNetworkEndpointComponent>(entityUid);
+            if (isComputer)
+                RemCompDeferred<ActiveMobileNetworkEndpointComponent>(deviceUid);
+
+            if (LifeStage(gridUid) < EntityLifeStage.MapInitialized)
+            {
+                var pending = EnsureComp<PendingNetworkChunkIndexComponent>(deviceUid);
+                pending.IsEndpoint = true;
+                return;
+            }
 
             var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
             var chunkIdx = ChunkEntitySystem.GetChunkIndices(localPos);
@@ -2018,37 +2286,44 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             {
                 var chunkEnt = _chunkEntities.GetOrCreateChunk(gridUid, chunkIdx);
                 var netChunk = EnsureComp<NetworkChunkComponent>(chunkEnt.Owner);
-                if (isCamera)
-                    netChunk.StaticCameras.Add(entityUid);
-                else
-                    netChunk.StaticEndpoints.Add(entityUid);
+                netChunk.StaticDevices.Add(deviceUid);
 
-                var regEp = EnsureComp<RegisteredEndpointChunkComponent>(entityUid);
+                var regEp = EnsureComp<RegisteredEndpointChunkComponent>(deviceUid);
                 regEp.GridUid = gridUid;
                 regEp.Chunk = chunkIdx;
-                regEp.IsCamera = isCamera;
 
                 EnsureCoveringRoutersRegisteredOnChunk(gridUid, chunkIdx, netChunk);
+
+                foreach (var routerUid in netChunk.StaticRouters)
+                    AddDeviceToRouterCache(routerUid, deviceUid);
             }
-            else if (isCamera)
+            else
             {
-                _unindexedCameras.Add(entityUid);
+                GetOrCreateRegistry()?.UnindexedDevices.Add(deviceUid);
+                NotifyUnindexedDeviceAdded(deviceUid);
             }
             return;
         }
 
-        if (isCamera)
+        if (isComputer)
         {
-            _unindexedCameras.Add(entityUid);
-        }
-        else if (HasActiveNetworkCard(entityUid))
-        {
-            var mobile = EnsureComp<ActiveMobileNetworkEndpointComponent>(entityUid);
-            mobile.LastRouter = FindNearestRouter(entityUid)?.Owner;
+            if (HasActiveNetworkCard(deviceUid))
+            {
+                var mobile = EnsureComp<ActiveMobileNetworkEndpointComponent>(deviceUid);
+                var nr = FindNearestRouter(deviceUid);
+                mobile.LastRouter = nr?.Owner;
+                if (nr != null)
+                    AddDeviceToRouterCache(nr.Value.Owner, deviceUid);
+            }
+            else
+            {
+                RemCompDeferred<ActiveMobileNetworkEndpointComponent>(deviceUid);
+            }
         }
         else
         {
-            RemCompDeferred<ActiveMobileNetworkEndpointComponent>(entityUid);
+            GetOrCreateRegistry()?.UnindexedDevices.Add(deviceUid);
+            NotifyUnindexedDeviceAdded(deviceUid);
         }
     }
 
@@ -2060,10 +2335,10 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (_chunkEntities.TryGetChunk(reg.GridUid, reg.Chunk, out var chunkEnt) &&
             _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
         {
-            if (reg.IsCamera)
-                netChunk.StaticCameras.Remove(entityUid);
-            else
-                netChunk.StaticEndpoints.Remove(entityUid);
+            netChunk.StaticDevices.Remove(entityUid);
+
+            foreach (var routerUid in netChunk.StaticRouters)
+                MarkDeviceForRouterRemovalOn(routerUid, entityUid, "Device moved or unregistered from chunk.");
 
             CleanupEmptyNetworkChunk(chunkEnt.Value.Owner, netChunk);
         }
@@ -2098,7 +2373,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     private void CleanupEmptyNetworkChunk(EntityUid chunkUid, NetworkChunkComponent netChunk)
     {
-        if (netChunk.StaticRouters.Count > 0 || netChunk.StaticEndpoints.Count > 0 || netChunk.StaticCameras.Count > 0)
+        if (netChunk.StaticRouters.Count > 0 || netChunk.StaticDevices.Count > 0)
             return;
 
         RemComp<NetworkChunkComponent>(chunkUid);
@@ -2106,7 +2381,260 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             _chunkEntities.TryRemoveChunk((chunkUid, ce, MetaData(chunkUid)));
     }
 
-    public List<Entity<NetworkRouterComponent>> GetRoutersCoveringEntity(EntityUid origin, float maxRange = RouterLookupRange)
+    private void RebuildRouterDeviceCache(EntityUid routerUid)
+    {
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid))
+            return;
+
+        var cache = EnsureComp<RouterDeviceCacheComponent>(routerUid);
+        cache.CachedDevices.Clear();
+        cache.CachedDevicesByTag.Clear();
+        cache.PendingRemovalDevices.Clear();
+        cache.CacheInitialized = true;
+
+        if (_regRouterQuery.TryComp(routerUid, out var reg))
+        {
+            foreach (var (gridUid, chunkIdx) in reg.Chunks)
+            {
+                if (!_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) ||
+                    !_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+                {
+                    continue;
+                }
+
+                foreach (var devUid in netChunk.StaticDevices)
+                    AddDeviceToRouterCache(routerUid, devUid, cache);
+            }
+        }
+
+        if (TryGetRegistry(out var registry))
+        {
+            foreach (var devUid in registry!.UnindexedDevices)
+                AddDeviceToRouterCache(routerUid, devUid, cache);
+        }
+
+        var mobileQuery = EntityQueryEnumerator<ActiveMobileNetworkEndpointComponent>();
+        while (mobileQuery.MoveNext(out var mobileUid, out var mobile))
+        {
+            if (mobile.LastRouter == routerUid)
+                AddDeviceToRouterCache(routerUid, mobileUid, cache);
+        }
+    }
+
+    private void NotifyUnindexedDeviceAdded(EntityUid deviceUid)
+    {
+        foreach (var rEnt in GetRoutersCoveringEntity(deviceUid, RouterLookupRange, requireOperational: false))
+            AddDeviceToRouterCache(rEnt.Owner, deviceUid);
+    }
+
+    private void AddDeviceToRouterCache(EntityUid routerUid, EntityUid deviceUid, RouterDeviceCacheComponent? cache = null)
+    {
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid) ||
+            !Exists(deviceUid) || TerminatingOrDeleted(deviceUid))
+        {
+            return;
+        }
+
+        cache ??= EnsureComp<RouterDeviceCacheComponent>(routerUid);
+        cache.PendingRemovalDevices.Remove(deviceUid);
+        cache.CachedDevices.Add(deviceUid);
+
+        foreach (var tag in GetDeviceGroupingTags(deviceUid))
+        {
+            if (string.IsNullOrWhiteSpace(tag))
+                continue;
+
+            if (!cache.CachedDevicesByTag.TryGetValue(tag, out var set))
+            {
+                set = new HashSet<EntityUid>();
+                cache.CachedDevicesByTag[tag] = set;
+            }
+
+            set.Add(deviceUid);
+        }
+    }
+
+    public void MarkDeviceForRouterRemoval(EntityUid deviceUid, string reason = "Device disconnected.", bool immediateClose = false)
+    {
+        if (immediateClose)
+            CloseAllConnectionsForEntity(deviceUid, reason);
+
+        if (_regEndpointQuery.TryComp(deviceUid, out var reg) &&
+            _chunkEntities.TryGetChunk(reg.GridUid, reg.Chunk, out var chunkEnt) &&
+            _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+        {
+            foreach (var rUid in netChunk.StaticRouters)
+                MarkDeviceForRouterRemovalOn(rUid, deviceUid, reason);
+        }
+
+        if (_activeConnQuery.TryComp(deviceUid, out var activeConns))
+        {
+            foreach (var rec in activeConns.Connections)
+                MarkDeviceForRouterRemovalOn(rec.RouterUid, deviceUid, reason);
+        }
+
+        if (TryGetRegistry(out var registry))
+        {
+            foreach (var rUid in registry!.UnindexedRouters)
+                MarkDeviceForRouterRemovalOn(rUid, deviceUid, reason);
+        }
+    }
+
+    private void MarkDeviceForRouterRemovalOn(EntityUid routerUid, EntityUid deviceUid, string reason)
+    {
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid))
+            return;
+
+        if (!_routerCacheQuery.TryComp(routerUid, out var cache))
+            return;
+
+        if (!cache.CachedDevices.Contains(deviceUid) &&
+            !(_activeConnQuery.TryComp(deviceUid, out var conns) && conns.Connections.Any(c => c.RouterUid == routerUid)))
+        {
+            return;
+        }
+
+        cache.PendingRemovalDevices.Add(deviceUid);
+        EnsureComp<ActiveRouterCacheCleanupComponent>(routerUid);
+    }
+
+    private void ProcessPendingRouterCacheCleanups()
+    {
+        var query = EntityQueryEnumerator<ActiveRouterCacheCleanupComponent, RouterDeviceCacheComponent, NetworkRouterComponent>();
+        while (query.MoveNext(out var routerUid, out _, out var cache, out var router))
+        {
+            if (cache.PendingRemovalDevices.Count > 0)
+            {
+                var toRemove = cache.PendingRemovalDevices.ToList();
+                cache.PendingRemovalDevices.Clear();
+
+                foreach (var devUid in toRemove)
+                {
+                    RemoveDeviceFromRouterCache(cache, devUid);
+                    CloseConnectionsForDeviceOnRouter((routerUid, router), devUid, "Device disconnected from router.");
+                }
+            }
+
+            RemCompDeferred<ActiveRouterCacheCleanupComponent>(routerUid);
+        }
+    }
+
+    private static void RemoveDeviceFromRouterCache(RouterDeviceCacheComponent cache, EntityUid devUid)
+    {
+        cache.CachedDevices.Remove(devUid);
+        List<string>? emptyTags = null;
+        foreach (var (tag, set) in cache.CachedDevicesByTag)
+        {
+            if (set.Remove(devUid) && set.Count == 0)
+            {
+                emptyTags ??= new List<string>();
+                emptyTags.Add(tag);
+            }
+        }
+
+        if (emptyTags != null)
+        {
+            foreach (var tag in emptyTags)
+                cache.CachedDevicesByTag.Remove(tag);
+        }
+    }
+
+    private void SyncDeviceGroupingTagsFromCamera(EntityUid camUid, SurveillanceCameraComponent cam)
+    {
+        var netDev = EnsureComp<OxydNetworkDeviceComponent>(camUid);
+        if (netDev.GroupingTags.Count > 0)
+            return;
+
+        if (_devNetQuery.TryComp(camUid, out var devNet) &&
+            devNet.ReceiveFrequencyId is { } freqProto &&
+            !string.IsNullOrWhiteSpace(freqProto.Id))
+        {
+            netDev.GroupingTags.Add(freqProto.Id);
+            return;
+        }
+
+        if (cam.AvailableNetworks.Count > 0 && !string.IsNullOrWhiteSpace(cam.AvailableNetworks[0].Id))
+        {
+            netDev.GroupingTags.Add(cam.AvailableNetworks[0].Id);
+        }
+    }
+
+    public List<string> GetDeviceGroupingTags(EntityUid deviceUid)
+    {
+        var tags = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void AddTag(string? tag)
+        {
+            if (!string.IsNullOrWhiteSpace(tag) && seen.Add(tag))
+                tags.Add(tag);
+        }
+
+        var compUid = UnwrapComputerEntity(deviceUid);
+        if (_computerQuery.HasComp(compUid))
+        {
+            foreach (var nic in GetInstalledNetworkCards(compUid))
+            {
+                foreach (var tag in nic.Comp.GroupingTags)
+                    AddTag(tag);
+            }
+        }
+
+        if (_netDeviceQuery.TryComp(deviceUid, out var netDev))
+        {
+            foreach (var tag in netDev.GroupingTags)
+                AddTag(tag);
+        }
+        else if (compUid != deviceUid && _netDeviceQuery.TryComp(compUid, out var compNetDev))
+        {
+            foreach (var tag in compNetDev.GroupingTags)
+                AddTag(tag);
+        }
+
+        if (tags.Count == 0)
+        {
+            if (_devNetQuery.TryComp(deviceUid, out var devNet) &&
+                devNet.ReceiveFrequencyId is { } freqProto &&
+                !string.IsNullOrWhiteSpace(freqProto.Id))
+            {
+                AddTag(freqProto.Id);
+            }
+            else if (_camQuery.TryComp(deviceUid, out var cam) && cam.AvailableNetworks.Count > 0)
+            {
+                AddTag(cam.AvailableNetworks[0].Id);
+            }
+        }
+
+        return tags;
+    }
+
+    public string GetPrimaryGroupingTag(EntityUid deviceUid, string defaultTag = "General")
+    {
+        var tags = GetDeviceGroupingTags(deviceUid);
+        return tags.Count > 0 ? tags[0] : defaultTag;
+    }
+
+    public void UpdateDeviceGroupingTags(EntityUid deviceUid)
+    {
+        if (_regEndpointQuery.TryComp(deviceUid, out var reg) &&
+            _chunkEntities.TryGetChunk(reg.GridUid, reg.Chunk, out var chunkEnt) &&
+            _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+        {
+            foreach (var rUid in netChunk.StaticRouters)
+            {
+                if (_routerCacheQuery.TryComp(rUid, out var cache))
+                {
+                    RemoveDeviceFromRouterCache(cache, deviceUid);
+                    AddDeviceToRouterCache(rUid, deviceUid, cache);
+                }
+            }
+        }
+    }
+
+    public List<Entity<NetworkRouterComponent>> GetRoutersCoveringEntity(
+        EntityUid origin,
+        float maxRange = RouterLookupRange,
+        bool requireOperational = true)
     {
         var results = new List<Entity<NetworkRouterComponent>>();
         var carrier = GetCarrierEntity(origin);
@@ -2125,7 +2653,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if (!seen.Add(rUid) || _debugFallbackQuery.HasComp(rUid) || !_routerQuery.TryComp(rUid, out var rComp))
                 return;
 
-            if (!IsRouterOperational(rUid))
+            if (requireOperational && !IsRouterOperational(rUid))
                 return;
 
             var rCoords = _transform.GetMapCoordinates(rUid);
@@ -2148,49 +2676,197 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             }
         }
 
-        foreach (var rUid in _unindexedRouters)
-            TryAddRouter(rUid);
-
-        if (results.Count == 0)
+        if (TryGetRegistry(out var reg))
         {
-            var routerEnum = EntityQueryEnumerator<NetworkRouterComponent>();
-            while (routerEnum.MoveNext(out var rUid, out _))
+            foreach (var rUid in reg!.UnindexedRouters)
                 TryAddRouter(rUid);
         }
 
         return results;
     }
 
-    public List<Entity<SurveillanceCameraComponent>> GetChunkCamerasForRouter(
+    public Entity<NetworkRouterComponent>? FindClosestRouterForDevice(EntityUid deviceUid, float maxRange = RouterLookupRange)
+    {
+        var carrier = GetCarrierEntity(deviceUid);
+        if (!Exists(carrier) || TerminatingOrDeleted(carrier))
+            return null;
+
+        var coords = _transform.GetMapCoordinates(carrier);
+        if (coords.MapId == MapId.Nullspace)
+            return null;
+
+        Entity<NetworkRouterComponent>? best = null;
+        var bestDist = float.MaxValue;
+
+        foreach (var rEnt in GetRoutersCoveringEntity(deviceUid, maxRange))
+        {
+            if (!CanConnect(rEnt, deviceUid))
+                continue;
+
+            var dist = (_transform.GetMapCoordinates(rEnt.Owner).Position - coords.Position).LengthSquared();
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = rEnt;
+            }
+        }
+
+        return best;
+    }
+
+    public bool CanConnect(Entity<NetworkRouterComponent> router, EntityUid deviceUid)
+    {
+        if (!Exists(router.Owner) || TerminatingOrDeleted(router.Owner) || !IsRouterOperational(router.Owner))
+            return false;
+
+        if (!Exists(deviceUid) || TerminatingOrDeleted(deviceUid))
+            return false;
+
+        var guid = _guid.GetGuid(deviceUid);
+        if (!string.IsNullOrEmpty(guid) && router.Comp.BlacklistedGuids.Contains(guid))
+            return false;
+
+        var compUid = UnwrapComputerEntity(deviceUid);
+        if (compUid != deviceUid)
+        {
+            var compGuid = _guid.GetGuid(compUid);
+            if (!string.IsNullOrEmpty(compGuid) && router.Comp.BlacklistedGuids.Contains(compGuid))
+                return false;
+        }
+
+        if (_computerQuery.TryComp(compUid, out var oxyd))
+        {
+            if (oxyd.NetworkWireCut || oxyd.PowerWireCut)
+                return false;
+            if (!HasActiveNetworkCard(compUid))
+                return false;
+        }
+
+        return true;
+    }
+
+    public bool CanConnect(
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        out Entity<NetworkRouterComponent>? sharedRouter,
+        out string error)
+    {
+        sharedRouter = null;
+        error = string.Empty;
+
+        var sComp = UnwrapComputerEntity(sourceUid);
+        var tComp = UnwrapComputerEntity(targetUid);
+
+        if (!Exists(sComp) || TerminatingOrDeleted(sComp))
+        {
+            error = "Source device offline.";
+            return false;
+        }
+
+        if (!Exists(targetUid) || TerminatingOrDeleted(targetUid))
+        {
+            error = "Target device offline.";
+            return false;
+        }
+
+        if (_computerQuery.HasComp(sComp) && !HasActiveNetworkCard(sComp))
+        {
+            error = "No active network card installed on this computer.";
+            return false;
+        }
+
+        var targetIsComputer = _computerQuery.TryComp(tComp, out var tOxyd);
+        if (targetIsComputer)
+        {
+            if (!HasActiveNetworkCard(tComp))
+            {
+                error = "Target device has no active network connection.";
+                return false;
+            }
+
+            if (!tOxyd!.IsBooted || tOxyd.PowerWireCut || tOxyd.NetworkWireCut || (tOxyd.RequirePowerToBoot && !tOxyd.IsPowered))
+            {
+                error = "Target device is powered off or disconnected.";
+                return false;
+            }
+        }
+
+        var sRouter = FindNearestRouter(sComp);
+        if (sRouter == null)
+        {
+            error = "No operational station network router reachable from this computer.";
+            return false;
+        }
+
+        var isDebugSource = _debugFallbackQuery.HasComp(sComp) || IsUsingDebugFallbackRouter(sRouter.Value);
+        var isDebugTarget = _debugFallbackQuery.HasComp(tComp) || _debugFallbackQuery.HasComp(targetUid);
+        Entity<NetworkRouterComponent>? tRouter;
+        if (isDebugSource || isDebugTarget)
+        {
+            tRouter = sRouter;
+        }
+        else
+        {
+            tRouter = targetIsComputer
+                ? FindNearestRouter(tComp)
+                : FindClosestRouterForDevice(targetUid);
+        }
+
+        if (tRouter == null)
+        {
+            error = "Target device is not connected to an operational station network router.";
+            return false;
+        }
+
+        if (!isDebugSource && !isDebugTarget && sRouter.Value.Owner != tRouter.Value.Owner)
+        {
+            error = "Target device is on a different network router.";
+            return false;
+        }
+
+        if (!CanConnect(sRouter.Value, sComp) || !CanConnect(sRouter.Value, targetUid))
+        {
+            error = "Device GUID is blacklisted or cannot connect to the station network router.";
+            return false;
+        }
+
+        sharedRouter = sRouter;
+        return true;
+    }
+
+    public List<Entity<TComp>> GetCachedDevicesForRouterWithComp<TComp>(
         Entity<NetworkRouterComponent> router,
         float maxRange = RouterLookupRange,
         EntityUid? fallbackOrigin = null)
+        where TComp : IComponent
     {
-        var result = new List<Entity<SurveillanceCameraComponent>>();
-        var rCoords = _transform.GetMapCoordinates(router.Owner);
-        var refCoords = rCoords;
-        var seen = new HashSet<EntityUid>();
-        var rangeSq = maxRange * maxRange;
+        var result = new List<Entity<TComp>>();
+        if (!Exists(router.Owner) || TerminatingOrDeleted(router.Owner))
+            return result;
 
-        void TryAddCamera(EntityUid camUid)
+        var isDebugNullspace = _transform.GetMapCoordinates(router.Owner).MapId == MapId.Nullspace;
+        if (isDebugNullspace && fallbackOrigin is { Valid: true } fbOrigin && Exists(fbOrigin))
         {
-            if (!seen.Add(camUid) || !Exists(camUid) || TerminatingOrDeleted(camUid) || !_camQuery.TryComp(camUid, out var camComp))
-                return;
+            var seen = new HashSet<EntityUid>();
+            var fbCarrier = GetCarrierEntity(fbOrigin);
+            var fbCoords = _transform.GetMapCoordinates(fbCarrier);
+            var rangeSq = maxRange * maxRange;
 
-            if (refCoords.MapId != MapId.Nullspace)
+            void TryAddDebug(EntityUid devUid)
             {
-                var cCoords = _transform.GetMapCoordinates(camUid);
-                if (cCoords.MapId != refCoords.MapId || (cCoords.Position - refCoords.Position).LengthSquared() > rangeSq)
+                if (!seen.Add(devUid) || !Exists(devUid) || TerminatingOrDeleted(devUid))
                     return;
+                if (!TryComp<TComp>(devUid, out var comp))
+                    return;
+                if (fbCoords.MapId != MapId.Nullspace)
+                {
+                    var dCoords = _transform.GetMapCoordinates(GetCarrierEntity(devUid));
+                    if (dCoords.MapId != fbCoords.MapId || (dCoords.Position - fbCoords.Position).LengthSquared() > rangeSq)
+                        return;
+                }
+                result.Add((devUid, comp));
             }
 
-            result.Add((camUid, camComp));
-        }
-
-        if (rCoords.MapId == MapId.Nullspace && fallbackOrigin is { Valid: true } fbOrigin && Exists(fbOrigin))
-        {
-            var fbCarrier = GetCarrierEntity(fbOrigin);
-            refCoords = _transform.GetMapCoordinates(fbCarrier);
             if (_xformQuery.TryComp(fbCarrier, out var fbXform) && fbXform.GridUid is { Valid: true } fbGridUid)
             {
                 var fbLocalPos = Vector2.Transform(_transform.GetWorldPosition(fbXform), _transform.GetInvWorldMatrix(fbGridUid));
@@ -2200,30 +2876,463 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                     if (!_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
                         continue;
 
-                    foreach (var camUid in netChunk.StaticCameras)
-                        TryAddCamera(camUid);
+                    foreach (var devUid in netChunk.StaticDevices)
+                        TryAddDebug(devUid);
                 }
             }
-        }
-        else if (_regRouterQuery.TryComp(router.Owner, out var reg))
-        {
-            foreach (var (gridUid, chunkIdx) in reg.Chunks)
+
+            if (TryGetRegistry(out var reg))
             {
-                if (!_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) ||
-                    !_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
-                {
-                    continue;
-                }
-
-                foreach (var camUid in netChunk.StaticCameras)
-                    TryAddCamera(camUid);
+                foreach (var devUid in reg!.UnindexedDevices)
+                    TryAddDebug(devUid);
             }
+
+            var mobileEnum = EntityQueryEnumerator<ActiveMobileNetworkEndpointComponent>();
+            while (mobileEnum.MoveNext(out var mUid, out _))
+                TryAddDebug(mUid);
+
+            return result;
         }
 
-        foreach (var camUid in _unindexedCameras)
-            TryAddCamera(camUid);
+        var cache = EnsureComp<RouterDeviceCacheComponent>(router.Owner);
+        if (!cache.CacheInitialized)
+            RebuildRouterDeviceCache(router.Owner);
+
+        foreach (var devUid in cache.CachedDevices)
+        {
+            if (cache.PendingRemovalDevices.Contains(devUid))
+                continue;
+            if (!Exists(devUid) || TerminatingOrDeleted(devUid))
+                continue;
+            if (!TryComp<TComp>(devUid, out var comp))
+                continue;
+            if (!CanConnect(router, devUid))
+                continue;
+
+            result.Add((devUid, comp));
+        }
 
         return result;
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesWithComp<TComp>(EntityUid originUid)
+        where TComp : IComponent
+    {
+        return GetReachableDevicesWithComp<TComp>(originUid, out _);
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesWithComp<TComp>(
+        EntityUid originUid,
+        out Entity<NetworkRouterComponent>? router)
+        where TComp : IComponent
+    {
+        router = FindNearestRouter(originUid);
+        if (router == null)
+            return new List<Entity<TComp>>();
+
+        var isDebugNullspace = IsUsingDebugFallbackRouter(router.Value);
+        var candidates = GetCachedDevicesForRouterWithComp<TComp>(router.Value, RouterLookupRange, originUid);
+        if (isDebugNullspace)
+            return candidates;
+
+        var result = new List<Entity<TComp>>(candidates.Count);
+        foreach (var candidate in candidates)
+        {
+            if (!CanConnect(router.Value, candidate.Owner))
+                continue;
+
+            var closest = FindClosestRouterForDevice(candidate.Owner);
+            if (closest != null && closest.Value.Owner == router.Value.Owner)
+                result.Add(candidate);
+        }
+
+        return result;
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesWithComp<TComp>(
+        EntityUid originUid,
+        NetworkConnectionCredentials credentials)
+        where TComp : IComponent
+    {
+        var all = GetReachableDevicesWithComp<TComp>(originUid);
+        var filtered = new List<Entity<TComp>>(all.Count);
+        foreach (var dev in all)
+        {
+            if (HasDeviceAccess(dev.Owner, credentials))
+                filtered.Add(dev);
+        }
+
+        return filtered;
+    }
+
+    public List<EntityUid> GetReachableDevicesByTag(EntityUid originUid, string groupingTag)
+    {
+        var result = new List<EntityUid>();
+        if (string.IsNullOrWhiteSpace(groupingTag))
+            return result;
+
+        var router = FindNearestRouter(originUid);
+        if (router == null)
+            return result;
+
+        if (IsUsingDebugFallbackRouter(router.Value))
+        {
+            foreach (var (devUid, _) in GetCachedDevicesForRouterWithComp<TransformComponent>(router.Value, RouterLookupRange, originUid))
+            {
+                if (GetDeviceGroupingTags(devUid).Any(t => t.Equals(groupingTag, StringComparison.OrdinalIgnoreCase)))
+                    result.Add(devUid);
+            }
+            return result;
+        }
+
+        var cache = EnsureComp<RouterDeviceCacheComponent>(router.Value.Owner);
+        if (!cache.CacheInitialized)
+            RebuildRouterDeviceCache(router.Value.Owner);
+
+        if (!cache.CachedDevicesByTag.TryGetValue(groupingTag, out var tagged))
+            return result;
+
+        foreach (var devUid in tagged)
+        {
+            if (cache.PendingRemovalDevices.Contains(devUid) || !Exists(devUid) || TerminatingOrDeleted(devUid))
+                continue;
+            if (!CanConnect(router.Value, devUid))
+                continue;
+
+            var closest = FindClosestRouterForDevice(devUid);
+            if (closest != null && closest.Value.Owner == router.Value.Owner)
+                result.Add(devUid);
+        }
+
+        return result;
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesByTagWithComp<TComp>(EntityUid originUid, string groupingTag)
+        where TComp : IComponent
+    {
+        var result = new List<Entity<TComp>>();
+        foreach (var devUid in GetReachableDevicesByTag(originUid, groupingTag))
+        {
+            if (TryComp<TComp>(devUid, out var comp))
+                result.Add((devUid, comp));
+        }
+
+        return result;
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesByTagWithComp<TComp>(
+        EntityUid originUid,
+        string groupingTag,
+        NetworkConnectionCredentials credentials)
+        where TComp : IComponent
+    {
+        var result = new List<Entity<TComp>>();
+        foreach (var devUid in GetReachableDevicesByTag(originUid, groupingTag))
+        {
+            if (TryComp<TComp>(devUid, out var comp) && HasDeviceAccess(devUid, credentials))
+                result.Add((devUid, comp));
+        }
+
+        return result;
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesByTagWithComp<TComp>(
+        EntityUid originUid,
+        string groupingTag,
+        AccessCodesVirtualFile accessFile)
+        where TComp : IComponent
+    {
+        return GetReachableDevicesByTagWithComp<TComp>(originUid, groupingTag, new NetworkConnectionCredentials { AccessFile = accessFile });
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesByTagWithComp<TComp>(
+        EntityUid originUid,
+        string groupingTag,
+        EntityUid idCardUid)
+        where TComp : IComponent
+    {
+        return GetReachableDevicesByTagWithComp<TComp>(originUid, groupingTag, new NetworkConnectionCredentials { IdCardUid = idCardUid });
+    }
+
+    public List<Entity<TComp>> GetReachableDevicesByTagWithComp<TComp>(
+        EntityUid originUid,
+        string groupingTag,
+        IReadOnlyCollection<ProtoId<AccessLevelPrototype>> accessTags)
+        where TComp : IComponent
+    {
+        return GetReachableDevicesByTagWithComp<TComp>(originUid, groupingTag, new NetworkConnectionCredentials { AccessTags = accessTags });
+    }
+
+    public bool HasDeviceAccess(EntityUid deviceUid, NetworkConnectionCredentials credentials)
+    {
+        if (!Exists(deviceUid) || TerminatingOrDeleted(deviceUid))
+            return false;
+
+        var heldTags = CollectCredentialTags(credentials);
+        if (credentials.IncludeSystemAdmin && heldTags.Contains(SystemAdminAccess))
+            return true;
+
+        var compUid = UnwrapComputerEntity(deviceUid);
+        if (_computerQuery.TryComp(compUid, out var targetComp) && targetComp.RequiredAccessTags.Count > 0)
+        {
+            if (targetComp.RequiredAccessTags.Any(t => heldTags.Contains(t)))
+                return true;
+        }
+
+        if (_netDeviceQuery.TryComp(deviceUid, out var netDev) && netDev.RequiredAccess.Count > 0)
+        {
+            return netDev.RequiredAccess.Any(t => heldTags.Contains(t));
+        }
+
+        if (_accessReaderQuery.TryComp(deviceUid, out var reader) && reader.AccessLists.Count > 0)
+        {
+            if (credentials.IdCardUid is { Valid: true } cardUid && Exists(cardUid) &&
+                _accessReader.IsAllowed(cardUid, deviceUid, reader))
+            {
+                return true;
+            }
+
+            return _accessReader.IsAllowed(heldTags, Array.Empty<StationRecordKey>(), deviceUid, reader);
+        }
+
+        if (_computerQuery.TryComp(compUid, out var cComp) && cComp.RequiredAccessTags.Count > 0)
+            return false;
+
+        return true;
+    }
+
+    private HashSet<ProtoId<AccessLevelPrototype>> CollectCredentialTags(NetworkConnectionCredentials credentials)
+    {
+        var tags = new HashSet<ProtoId<AccessLevelPrototype>>();
+
+        if (credentials.AccessTags != null)
+        {
+            foreach (var tag in credentials.AccessTags)
+                tags.Add(tag);
+        }
+
+        if (credentials.AccessFile is { IsEncrypted: false } accFile)
+        {
+            foreach (var tag in accFile.AccessTags)
+                tags.Add(tag);
+        }
+
+        if (credentials.IdCardUid is { Valid: true } cardUid && Exists(cardUid))
+        {
+            foreach (var tag in _accessReader.FindAccessTags(cardUid))
+                tags.Add(tag);
+        }
+
+        return tags;
+    }
+
+    private List<Entity<ComputerNetworkCardComponent>> GetInstalledNetworkCards(EntityUid compUid)
+    {
+        var cards = new List<Entity<ComputerNetworkCardComponent>>();
+        if (!Exists(compUid) || !TryComp<ContainerManagerComponent>(compUid, out var manager))
+            return cards;
+
+        foreach (var container in manager.Containers.Values)
+        {
+            foreach (var ent in container.ContainedEntities)
+            {
+                if (_nicQuery.TryComp(ent, out var nic))
+                    cards.Add((ent, nic));
+            }
+        }
+
+        return cards;
+    }
+
+    private bool IsConnectionTypeAllowed(EntityUid endpointUid, NetworkConnectionType connectionType, bool outbound)
+    {
+        var compUid = UnwrapComputerEntity(endpointUid);
+        if (_computerQuery.HasComp(compUid))
+        {
+            var cards = GetInstalledNetworkCards(compUid);
+            if (cards.Count > 0)
+            {
+                var anyAllowed = false;
+                foreach (var card in cards)
+                {
+                    var policy = outbound ? card.Comp.AllowedOutboundConnections : card.Comp.AllowedInboundConnections;
+                    if (policy.Count == 0 || policy.Contains(connectionType))
+                    {
+                        anyAllowed = true;
+                        break;
+                    }
+                }
+
+                if (!anyAllowed)
+                    return false;
+            }
+        }
+
+        if (_netDeviceQuery.TryComp(endpointUid, out var netDev))
+        {
+            var policy = outbound ? netDev.AllowedOutboundConnections : netDev.AllowedInboundConnections;
+            if (policy.Count > 0 && !policy.Contains(connectionType))
+                return false;
+        }
+
+        return true;
+    }
+
+    public bool AttemptConnection(
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        NetworkConnectionType connectionType,
+        NetworkConnectionCredentials credentials,
+        out string connectionId,
+        out Entity<NetworkRouterComponent>? sharedRouter,
+        out string error,
+        bool registerPersistentConnection = true)
+    {
+        connectionId = string.Empty;
+        sharedRouter = null;
+        error = string.Empty;
+
+        var sComp = UnwrapComputerEntity(sourceUid);
+        var tComp = UnwrapComputerEntity(targetUid);
+
+        if (!CanConnect(sourceUid, targetUid, out sharedRouter, out error) || sharedRouter == null)
+            return false;
+
+        if (!IsConnectionTypeAllowed(sourceUid, connectionType, outbound: true))
+        {
+            error = $"Outbound {connectionType} connections are disabled on this network adapter.";
+            return false;
+        }
+
+        if (!IsConnectionTypeAllowed(targetUid, connectionType, outbound: false))
+        {
+            error = $"Target device does not permit inbound {connectionType} connections.";
+            return false;
+        }
+
+        if (_computerQuery.TryComp(tComp, out var targetComp))
+        {
+            var isDataServer = _dataServer.TryGetDataServer(tComp, out _);
+
+            if (!credentials.AllowPublicRead && !_computer.IsRemoteControlAllowed(tComp, targetComp))
+            {
+                error = "Remote control is disabled on target device.";
+                return false;
+            }
+
+            if (connectionType != NetworkConnectionType.DeviceControl && _computer.IsHostLocked(tComp, targetComp))
+            {
+                error = "Target host machine is physically locked.";
+                return false;
+            }
+
+            var authed = false;
+
+            if (isDataServer && !credentials.AllowPublicRead)
+            {
+                if (!_dataServer.CanAuthenticateRemotely(tComp))
+                {
+                    error = "Target data server does not accept remote authentication.";
+                    return false;
+                }
+
+                if (Exists(sComp) && _dataServer.IsClientAuthenticatedToServer(sComp, tComp))
+                    authed = true;
+            }
+
+            if (!authed && credentials.AllowPublicRead)
+                authed = true;
+
+            if (!authed && OxydComputerSystem.HasSoftwareLockConfigured(targetComp))
+            {
+                var tokenMatches =
+                    (!string.IsNullOrEmpty(targetComp.SshPassword) && string.Equals(credentials.AuthToken, targetComp.SshPassword, StringComparison.Ordinal)) ||
+                    (!string.IsNullOrEmpty(targetComp.LockPassword) && string.Equals(credentials.AuthToken, targetComp.LockPassword, StringComparison.Ordinal)) ||
+                    (!string.IsNullOrEmpty(targetComp.LockKeySecret) && string.Equals(credentials.AuthToken, targetComp.LockKeySecret, StringComparison.Ordinal));
+
+                if (tokenMatches)
+                    authed = true;
+                else
+                {
+                    error = "Authentication failed: invalid password or access key.";
+                    return false;
+                }
+            }
+
+            if (!authed && credentials.RequirePassword && targetComp.RemoteLocked)
+            {
+                var heldTags = CollectCredentialTags(credentials);
+                if (targetComp.RemoteAccessTags.Count > 0 && targetComp.RemoteAccessTags.Any(t => heldTags.Contains(t)))
+                    authed = true;
+                else
+                {
+                    error = "Access denied: target device requires remote authorization.";
+                    return false;
+                }
+            }
+
+            if (!authed && isDataServer)
+            {
+                if (!Exists(sComp) || !_dataServer.IsClientAuthenticatedToServer(sComp, tComp))
+                {
+                    error = "Access denied: client session not authenticated to data server.";
+                    return false;
+                }
+                authed = true;
+            }
+
+            if (!authed && connectionType == NetworkConnectionType.DeviceControl && !HasDeviceAccess(targetUid, credentials))
+            {
+                error = "Access denied: insufficient clearance for target device.";
+                return false;
+            }
+        }
+        else
+        {
+            if (!HasDeviceAccess(targetUid, credentials))
+            {
+                error = "Access denied: insufficient access clearance for target device.";
+                return false;
+            }
+        }
+
+        var srcGuid = EnsureDeviceGuid(sComp);
+        var dstGuid = EnsureDeviceGuid(targetUid);
+        var protoTag = connectionType.ToProtocolTag();
+        var connId = $"{protoTag}-{srcGuid}-{dstGuid}";
+        connectionId = connId;
+
+        RegisterDeviceOnRouter(sharedRouter.Value, srcGuid);
+        if (_computerQuery.HasComp(tComp))
+            RegisterDeviceOnRouter(sharedRouter.Value, dstGuid);
+
+        if (registerPersistentConnection)
+        {
+            var desc = string.IsNullOrWhiteSpace(credentials.Description)
+                ? $"{protoTag}: {MetaData(targetUid).EntityName}"
+                : credentials.Description;
+
+            sharedRouter.Value.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == connId);
+            sharedRouter.Value.Comp.ActiveConnections.Add(new ActiveNetworkConnectionRecord
+            {
+                ConnectionId = connId,
+                SourceGuid = srcGuid,
+                TargetGuid = dstGuid,
+                ConnectionType = protoTag,
+                Description = desc
+            });
+            AttachEndpointConnectionRecords(
+                connId,
+                sComp,
+                targetUid,
+                sharedRouter.Value.Owner,
+                connectionType,
+                desc,
+                credentials.InitiatorProgramUid);
+            Dirty(sharedRouter.Value);
+        }
+
+        return true;
     }
 
     public Entity<NetworkRouterComponent>? FindNearestRouter(EntityUid origin)
@@ -2272,6 +3381,10 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     public bool IsRouterOperational(EntityUid routerHostOrComp)
     {
+#if DEBUG
+        if (routerHostOrComp == _debugRouter || _debugFallbackQuery.HasComp(routerHostOrComp))
+            return true;
+#endif
         if (TryComp<Content.Server.Power.Components.ApcPowerReceiverComponent>(routerHostOrComp, out var apc) && !apc.Powered)
             return false;
 
@@ -2284,9 +3397,6 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if (_statsQuery.TryComp(routerComp, out var stats) && !stats.HasNetworkCard)
                 return false;
         }
-
-        if (TryComp<NetworkBandwidthComponent>(routerComp, out var bw) && bw.IsSaturated)
-            return false;
 
         return true;
     }
@@ -2375,8 +3485,11 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                     continue;
                 }
 
-                foreach (var epUid in netChunk.StaticEndpoints)
-                    TryRegisterEndpoint(epUid);
+                foreach (var epUid in netChunk.StaticDevices)
+                {
+                    if (_computerQuery.HasComp(epUid))
+                        TryRegisterEndpoint(epUid);
+                }
             }
         }
 
@@ -2501,6 +3614,100 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         return true;
     }
 
+    public void AttachEndpointConnectionRecords(
+        string connectionId,
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        EntityUid routerUid,
+        NetworkConnectionType connectionType,
+        string description,
+        EntityUid? programUid = null)
+    {
+        void AddRecord(EntityUid localUid, EntityUid peerUid, bool isInitiator)
+        {
+            if (!Exists(localUid) || TerminatingOrDeleted(localUid))
+                return;
+
+            var comp = EnsureComp<ActiveNetworkConnectionsComponent>(localUid);
+            comp.Connections.RemoveAll(c => c.ConnectionId == connectionId);
+            comp.Connections.Add(new ActiveNetworkConnectionEndpointRecord
+            {
+                ConnectionId = connectionId,
+                LocalUid = localUid,
+                PeerUid = peerUid,
+                RouterUid = routerUid,
+                ConnectionType = connectionType,
+                Description = description,
+                ProgramUid = programUid,
+                IsInitiator = isInitiator
+            });
+        }
+
+        AddRecord(sourceUid, targetUid, isInitiator: true);
+        if (targetUid != sourceUid)
+            AddRecord(targetUid, sourceUid, isInitiator: false);
+    }
+
+    public void DetachEndpointConnectionRecords(string connectionId, EntityUid sourceUid, EntityUid targetUid)
+    {
+        void RemoveRecord(EntityUid uid)
+        {
+            if (!Exists(uid) || !_activeConnQuery.TryComp(uid, out var comp))
+                return;
+
+            comp.Connections.RemoveAll(c => c.ConnectionId == connectionId);
+            if (comp.Connections.Count == 0)
+                RemCompDeferred<ActiveNetworkConnectionsComponent>(uid);
+        }
+
+        RemoveRecord(sourceUid);
+        if (targetUid != sourceUid)
+            RemoveRecord(targetUid);
+    }
+
+    public bool HasActiveConnection(EntityUid sourceUid, EntityUid targetUid, NetworkConnectionType? connectionType = null)
+    {
+        var sComp = UnwrapComputerEntity(sourceUid);
+        if (!_activeConnQuery.TryComp(sComp, out var conns))
+            return false;
+
+        foreach (var rec in conns.Connections)
+        {
+            if ((rec.PeerUid == targetUid || UnwrapComputerEntity(rec.PeerUid) == UnwrapComputerEntity(targetUid)) &&
+                (connectionType == null || rec.ConnectionType == connectionType.Value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void CloseConnectionsBetween(
+        EntityUid sourceUid,
+        EntityUid targetUid,
+        NetworkConnectionType? connectionType = null,
+        string reason = "Connection closed.")
+    {
+        var sComp = UnwrapComputerEntity(sourceUid);
+        if (!_activeConnQuery.TryComp(sComp, out var conns))
+            return;
+
+        var tComp = UnwrapComputerEntity(targetUid);
+        var toClose = new List<(EntityUid RouterUid, string ConnectionId)>();
+        foreach (var rec in conns.Connections)
+        {
+            if ((rec.PeerUid == targetUid || UnwrapComputerEntity(rec.PeerUid) == tComp) &&
+                (connectionType == null || rec.ConnectionType == connectionType.Value))
+            {
+                toClose.Add((rec.RouterUid, rec.ConnectionId));
+            }
+        }
+
+        foreach (var (routerUid, connId) in toClose)
+            CloseConnection(routerUid, connId, reason);
+    }
+
     public string RegisterActiveConnection(EntityUid origin, string sourceGuid, string targetGuid, string connectionType, string description)
     {
         var router = FindNearestRouter(origin);
@@ -2517,12 +3724,36 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             ConnectionType = connectionType,
             Description = description
         });
+
+        var srcUid = UnwrapComputerEntity(origin);
+        var parsedType = ParseConnectionType(connectionType);
+        if (TryFindDeviceByGuid(targetGuid, out var dstUid))
+        {
+            AttachEndpointConnectionRecords(connId, srcUid, dstUid, router.Value.Owner, parsedType, description);
+        }
+
         Dirty(router.Value);
         return connId;
     }
 
     public void UnregisterActiveConnection(EntityUid origin, string connectionId)
     {
+        var sComp = UnwrapComputerEntity(origin);
+        if (_activeConnQuery.TryComp(sComp, out var conns))
+        {
+            var match = conns.Connections.FirstOrDefault(c => c.ConnectionId == connectionId);
+            if (match != null)
+            {
+                DetachEndpointConnectionRecords(connectionId, match.LocalUid, match.PeerUid);
+                if (_routerQuery.TryComp(match.RouterUid, out var trackedRouter))
+                {
+                    if (trackedRouter.ActiveConnections.RemoveAll(c => c.ConnectionId == connectionId) > 0)
+                        Dirty(match.RouterUid, trackedRouter);
+                }
+                return;
+            }
+        }
+
         var router = FindNearestRouter(origin);
         if (router == null)
             return;
@@ -2531,13 +3762,161 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             Dirty(router.Value);
     }
 
+    public void CloseConnection(EntityUid routerUid, string connectionId, string reason = "Connection closed by router.")
+    {
+        if (_routerQuery.TryComp(routerUid, out var router))
+        {
+            _bandwidth.CancelRouterTransferByConnectionId((routerUid, router), connectionId, reason);
+            if (router.ActiveConnections.RemoveAll(c => c.ConnectionId == connectionId) > 0)
+                Dirty(routerUid, router);
+        }
+
+        var notified = new List<ActiveNetworkConnectionEndpointRecord>();
+        var connQuery = EntityQueryEnumerator<ActiveNetworkConnectionsComponent>();
+        while (connQuery.MoveNext(out var uid, out var activeConns))
+        {
+            for (var i = activeConns.Connections.Count - 1; i >= 0; i--)
+            {
+                var rec = activeConns.Connections[i];
+                if (!string.Equals(rec.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                notified.Add(rec);
+                activeConns.Connections.RemoveAt(i);
+            }
+
+            if (activeConns.Connections.Count == 0)
+                RemCompDeferred<ActiveNetworkConnectionsComponent>(uid);
+        }
+
+        foreach (var rec in notified)
+            NotifyEndpointConnectionClosed(rec, reason);
+    }
+
+    public void CloseAllConnectionsForEntity(EntityUid entityUid, string reason = "Endpoint disconnected.")
+    {
+        if (!Exists(entityUid))
+            return;
+
+        _bandwidth.CancelTransfersForEndpoint(entityUid, reason);
+
+        if (!_activeConnQuery.TryComp(entityUid, out var conns) || conns.Connections.Count == 0)
+            return;
+
+        var snapshot = conns.Connections.ToList();
+        foreach (var rec in snapshot)
+        {
+            var localUid = rec.LocalUid;
+            var peerUid = rec.PeerUid;
+            DetachEndpointConnectionRecords(rec.ConnectionId, localUid, peerUid);
+
+            if (_routerQuery.TryComp(rec.RouterUid, out var router))
+            {
+                if (router.ActiveConnections.RemoveAll(c => c.ConnectionId == rec.ConnectionId) > 0)
+                    Dirty(rec.RouterUid, router);
+            }
+
+            NotifyEndpointConnectionClosed(rec, reason);
+            if (peerUid != localUid)
+            {
+                var peerRec = new ActiveNetworkConnectionEndpointRecord
+                {
+                    ConnectionId = rec.ConnectionId,
+                    LocalUid = peerUid,
+                    PeerUid = localUid,
+                    RouterUid = rec.RouterUid,
+                    ConnectionType = rec.ConnectionType,
+                    Description = rec.Description,
+                    ProgramUid = rec.ProgramUid,
+                    IsInitiator = !rec.IsInitiator
+                };
+                NotifyEndpointConnectionClosed(peerRec, reason);
+            }
+        }
+    }
+
+    private void CloseConnectionsForDeviceOnRouter(Entity<NetworkRouterComponent> router, EntityUid deviceUid, string reason)
+    {
+        if (!_activeConnQuery.TryComp(deviceUid, out var conns) || conns.Connections.Count == 0)
+            return;
+
+        var snapshot = conns.Connections.Where(c => c.RouterUid == router.Owner).ToList();
+        foreach (var rec in snapshot)
+        {
+            DetachEndpointConnectionRecords(rec.ConnectionId, rec.LocalUid, rec.PeerUid);
+            if (router.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == rec.ConnectionId) > 0)
+                Dirty(router);
+
+            _bandwidth.CancelRouterTransferByConnectionId(router, rec.ConnectionId, reason);
+            NotifyEndpointConnectionClosed(rec, reason);
+            if (rec.PeerUid != rec.LocalUid)
+            {
+                var peerRec = new ActiveNetworkConnectionEndpointRecord
+                {
+                    ConnectionId = rec.ConnectionId,
+                    LocalUid = rec.PeerUid,
+                    PeerUid = rec.LocalUid,
+                    RouterUid = rec.RouterUid,
+                    ConnectionType = rec.ConnectionType,
+                    Description = rec.Description,
+                    ProgramUid = rec.ProgramUid,
+                    IsInitiator = !rec.IsInitiator
+                };
+                NotifyEndpointConnectionClosed(peerRec, reason);
+            }
+        }
+    }
+
+    private void CloseAllConnectionsOnRouter(Entity<NetworkRouterComponent> router, string reason)
+    {
+        var ids = router.Comp.ActiveConnections.Select(c => c.ConnectionId).Distinct().ToList();
+        foreach (var id in ids)
+            CloseConnection(router.Owner, id, reason);
+    }
+
+    private void NotifyEndpointConnectionClosed(ActiveNetworkConnectionEndpointRecord rec, string reason)
+    {
+        if (!Exists(rec.LocalUid) || TerminatingOrDeleted(rec.LocalUid))
+            return;
+
+        var ev = new NetworkConnectionClosedEvent(
+            rec.ConnectionId,
+            rec.LocalUid,
+            rec.PeerUid,
+            rec.RouterUid,
+            rec.ConnectionType,
+            rec.ProgramUid,
+            reason);
+
+        var compUid = UnwrapComputerEntity(rec.LocalUid);
+        if (_computerQuery.HasComp(compUid))
+        {
+            _computer.RelayEvent(compUid, ref ev);
+        }
+        else
+        {
+            RaiseLocalEvent(rec.LocalUid, ref ev);
+        }
+    }
+
+    private static NetworkConnectionType ParseConnectionType(string tag) => tag.ToUpperInvariant() switch
+    {
+        "CMD" => NetworkConnectionType.Command,
+        "DOWNLOAD" => NetworkConnectionType.FileDownload,
+        "UPLOAD" => NetworkConnectionType.FileUpload,
+        "DELETE" => NetworkConnectionType.FileDelete,
+        "CAM" => NetworkConnectionType.CameraFeed,
+        "DEVCTRL" => NetworkConnectionType.DeviceControl,
+        "SSH" => NetworkConnectionType.Ssh,
+        "SCREEN" => NetworkConnectionType.ScreenShare,
+        "SVC" => NetworkConnectionType.ServiceRequest,
+        _ => NetworkConnectionType.Generic
+    };
+
     public void CloseConnectionById(Entity<NetworkRouterComponent> router, string connectionId)
     {
-        _bandwidth.CancelRouterTransferByConnectionId(router, connectionId, "Transfer terminated by router administrator.");
-
         var removed = router.Comp.ActiveConnections.Where(c => c.ConnectionId == connectionId).ToList();
-        if (router.Comp.ActiveConnections.RemoveAll(c => c.ConnectionId == connectionId) > 0)
-            Dirty(router);
+        CloseConnection(router.Owner, connectionId, "Connection terminated by router administrator.");
 
         foreach (var rec in removed)
             TerminateSessionsForConnection(rec.SourceGuid, rec.TargetGuid);
@@ -2550,6 +3929,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             Dirty(router);
 
         _bandwidth.CancelTransfersForGuid(router, clean, "Device blacklisted on station router.");
+        if (TryFindDeviceByGuid(clean, out var blacklistedUid))
+            CloseConnectionsForDeviceOnRouter(router, blacklistedUid, "Device blacklisted on station router.");
         TerminateAllSessionsForGuid(clean);
     }
 

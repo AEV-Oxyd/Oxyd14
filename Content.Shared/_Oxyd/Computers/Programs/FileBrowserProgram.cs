@@ -31,6 +31,7 @@ public sealed class FileBrowserItemDto
     public int? RemainingUses { get; }
     public bool IsOnDisk { get; }
     public TimeSpan LastModified { get; }
+    public bool IsCopyProtected { get; }
 
     public FileBrowserItemDto(
         string name,
@@ -41,7 +42,8 @@ public sealed class FileBrowserItemDto
         bool isEncrypted,
         int? remainingUses,
         bool isOnDisk = false,
-        TimeSpan lastModified = default)
+        TimeSpan lastModified = default,
+        bool isCopyProtected = false)
     {
         Name = name;
         Extension = extension;
@@ -52,6 +54,7 @@ public sealed class FileBrowserItemDto
         RemainingUses = remainingUses;
         IsOnDisk = isOnDisk;
         LastModified = lastModified;
+        IsCopyProtected = isCopyProtected;
     }
 }
 
@@ -67,7 +70,6 @@ public sealed class FileBrowserUiState : BoundUserInterfaceState
     public int StorageUsedBytes { get; }
     public int StorageTotalBytes { get; }
     public int BandwidthBps { get; }
-    public bool IsNetworkSaturated { get; }
     public string StatusMessage { get; }
     public string? ViewedFileName { get; }
     public string? ViewedFileContent { get; }
@@ -89,7 +91,6 @@ public sealed class FileBrowserUiState : BoundUserInterfaceState
         int storageUsedBytes,
         int storageTotalBytes,
         int bandwidthBps,
-        bool isNetworkSaturated,
         string statusMessage,
         bool hasHardDrive = true,
         string? viewedFileName = null,
@@ -110,7 +111,6 @@ public sealed class FileBrowserUiState : BoundUserInterfaceState
         StorageUsedBytes = storageUsedBytes;
         StorageTotalBytes = storageTotalBytes;
         BandwidthBps = bandwidthBps;
-        IsNetworkSaturated = isNetworkSaturated;
         StatusMessage = statusMessage;
         HasHardDrive = hasHardDrive;
         ViewedFileName = viewedFileName;

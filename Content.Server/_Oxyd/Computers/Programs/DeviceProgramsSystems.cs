@@ -8,6 +8,7 @@ using Content.Server.Power.Components;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Access;
@@ -46,7 +47,6 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private LockSystem _lock = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
@@ -60,9 +60,6 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [Dependency] private EntityQuery<AirAlarmComponent> _airAlarmQuery = default!;
     [Dependency] private EntityQuery<IdCardComponent> _idCardQuery = default!;
 
-    private static readonly ProtoId<AccessLevelPrototype> EngineeringAccess = "Engineering";
-    private static readonly ProtoId<AccessLevelPrototype> AtmosphericsAccess = "Atmospherics";
-    private static readonly ProtoId<AccessLevelPrototype> CommandAccess = "Command";
     private static readonly ProtoId<SourcePortPrototype> PortComputerCommandSender = "ComputerCommandSender";
 
     public override void Initialize()
@@ -166,22 +163,41 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnApcDeviceLink(Entity<ApcControlProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
     {
-        if (args.Packet is not { PacketType: "ApcStatus" } pkt)
+        if (!ApcStatusPacket.TryMatch(args.Packet, out var pkt))
             return;
 
         ent.Comp.HasTelemetry = true;
-        ent.Comp.AreaName = pkt.GetString("AreaName", ent.Comp.AreaName) ?? ent.Comp.AreaName;
-        ent.Comp.MainBreakerEnabled = pkt.GetString("MainBreaker", "False") == "True";
-        ent.Comp.BreakerTripped = pkt.GetString("BreakerTripped", "False") == "True";
-        ent.Comp.Locked = pkt.GetString("Locked", "True") == "True";
-        if (float.TryParse(pkt.GetString("ChargePercent", "0"), out var pct))
-            ent.Comp.ChargePercent = pct;
-        ent.Comp.LoadWatts = pkt.GetInt("LoadWatts", 0);
-        ent.Comp.ExternalPowerState = pkt.GetString("ExternalPower", "None") ?? "None";
+        ent.Comp.AreaName = ApcStatusPacket.GetAreaName(pkt, ent.Comp.AreaName);
+        ent.Comp.MainBreakerEnabled = ApcStatusPacket.GetMainBreaker(pkt, ent.Comp.MainBreakerEnabled);
+        ent.Comp.BreakerTripped = ApcStatusPacket.GetBreakerTripped(pkt, ent.Comp.BreakerTripped);
+        ent.Comp.Locked = ApcStatusPacket.GetLocked(pkt, ent.Comp.Locked);
+        ent.Comp.ChargePercent = ApcStatusPacket.GetChargePercent(pkt, ent.Comp.ChargePercent);
+        ent.Comp.LoadWatts = ApcStatusPacket.GetLoadWatts(pkt, 0);
+        ent.Comp.ExternalPowerState = ApcStatusPacket.GetExternalPower(pkt, "None");
         ent.Comp.StatusMessage = string.Empty;
         Dirty(ent);
 
         UpdateApcUi(ent.Owner, args.ComputerUid, ent.Comp, skipRemoteStatusSync: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnApcNetworkConnectionClosed(Entity<ApcControlProgramComponent> ent, ref NetworkConnectionClosedEvent ev)
+    {
+        if (ev.ConnectionType != NetworkConnectionType.DeviceControl)
+            return;
+
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
+            return;
+
+        var peerGuid = GetDeviceOrHostGuid(ev.PeerUid);
+        if (!string.Equals(peerGuid, ent.Comp.SelectedTargetGuid, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        ent.Comp.HasTelemetry = false;
+        ent.Comp.Locked = true;
+        ent.Comp.StatusMessage = $"Remote APC connection closed: {ev.Reason}";
+        Dirty(ent);
+        UpdateApcUi(ent.Owner, compUid, ent.Comp, skipRemoteStatusSync: true);
     }
 
     [SubscribeLocalEvent]
@@ -217,7 +233,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (selectedApcUid == null || string.IsNullOrEmpty(selectedGuid))
             return;
 
-        if (CanIdCardAuthorizeDevice(cardUid, selectedApcUid.Value, isAtmos: false))
+        if (CanIdCardAuthorizeDevice(cardUid, selectedApcUid.Value))
         {
             var cardName = MetaData(cardUid).EntityName;
             if (relayed.Retained)
@@ -306,7 +322,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 }
 
                 ent.Comp.SelectedAccFilePath = accFile.FullPath;
-                if (CanAccFileAuthorizeDevice(accFile, authApcUid.Value, isAtmos: false))
+                if (CanAccFileAuthorizeDevice(accFile, authApcUid.Value))
                 {
                     GrantEngineeringApcAuthorization(compUid, authApcGuid, authApcUid.Value, args.Actor);
                     ent.Comp.StatusMessage = $"Authorized to {MetaData(authApcUid.Value).EntityName} [{authApcGuid}] via {accFile.FullPath}.";
@@ -408,7 +424,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
         if (!isLocalHostApc && targetApcUid is { Valid: true } remoteApcUid && Exists(remoteApcUid))
         {
-            if (!IsRemoteDeviceReachable(compUid, remoteApcUid, out var netErr))
+            if (!EnsureRemoteDeviceConnection(compUid, remoteApcUid, actor, out var netErr))
             {
                 comp.StatusMessage = $"Remote APC unreachable: {netErr}";
                 return;
@@ -559,29 +575,47 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnAtmosDeviceLink(Entity<AtmosControlProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
     {
-        if (args.Packet is not { PacketType: "AirAlarmStatus" } pkt)
+        if (!AirAlarmStatusPacket.TryMatch(args.Packet, out var pkt))
             return;
 
         ent.Comp.HasTelemetry = true;
-        ent.Comp.AlarmLevel = pkt.GetString("AlarmLevel", ent.Comp.AlarmLevel) ?? ent.Comp.AlarmLevel;
-        ent.Comp.CurrentMode = pkt.GetString("Mode", ent.Comp.CurrentMode) ?? ent.Comp.CurrentMode;
-        ent.Comp.AutoMode = pkt.GetString("AutoMode", "True") == "True";
-        ent.Comp.Locked = pkt.GetString("Locked", "True") == "True";
-        if (float.TryParse(pkt.GetString("Pressure", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out var pres))
-            ent.Comp.PressureKpa = pres;
-        if (float.TryParse(pkt.GetString("TemperatureC", "20"), NumberStyles.Float, CultureInfo.InvariantCulture, out var temp))
-            ent.Comp.TemperatureCelsius = temp;
-        ent.Comp.VentCount = pkt.GetInt("Vents", 0);
-        ent.Comp.ScrubberCount = pkt.GetInt("Scrubbers", 0);
-        ent.Comp.SensorCount = pkt.GetInt("Sensors", 0);
-        ent.Comp.GasSummary = pkt.GetString("GasSummary", ent.Comp.GasSummary) ?? ent.Comp.GasSummary;
-        ent.Comp.Vents = AtmosControlCodec.DecodeVents(pkt.GetString("VentsRaw", string.Empty) ?? string.Empty);
-        ent.Comp.Scrubbers = AtmosControlCodec.DecodeScrubbers(pkt.GetString("ScrubbersRaw", string.Empty) ?? string.Empty);
-        ent.Comp.Sensors = AtmosControlCodec.DecodeSensors(pkt.GetString("SensorsRaw", string.Empty) ?? string.Empty);
+        ent.Comp.AlarmLevel = AirAlarmStatusPacket.GetAlarmLevel(pkt, ent.Comp.AlarmLevel);
+        ent.Comp.CurrentMode = AirAlarmStatusPacket.GetMode(pkt, ent.Comp.CurrentMode);
+        ent.Comp.AutoMode = AirAlarmStatusPacket.GetAutoMode(pkt, ent.Comp.AutoMode);
+        ent.Comp.Locked = AirAlarmStatusPacket.GetLocked(pkt, ent.Comp.Locked);
+        ent.Comp.PressureKpa = AirAlarmStatusPacket.GetPressure(pkt, ent.Comp.PressureKpa);
+        ent.Comp.TemperatureCelsius = AirAlarmStatusPacket.GetTemperatureC(pkt, ent.Comp.TemperatureCelsius);
+        ent.Comp.VentCount = AirAlarmStatusPacket.GetVents(pkt, 0);
+        ent.Comp.ScrubberCount = AirAlarmStatusPacket.GetScrubbers(pkt, 0);
+        ent.Comp.SensorCount = AirAlarmStatusPacket.GetSensors(pkt, 0);
+        ent.Comp.GasSummary = AirAlarmStatusPacket.GetGasSummary(pkt, ent.Comp.GasSummary);
+        ent.Comp.Vents = AtmosControlCodec.DecodeVents(AirAlarmStatusPacket.GetVentsRaw(pkt));
+        ent.Comp.Scrubbers = AtmosControlCodec.DecodeScrubbers(AirAlarmStatusPacket.GetScrubbersRaw(pkt));
+        ent.Comp.Sensors = AtmosControlCodec.DecodeSensors(AirAlarmStatusPacket.GetSensorsRaw(pkt));
         ent.Comp.StatusMessage = string.Empty;
         Dirty(ent);
 
         UpdateAtmosUi(ent.Owner, args.ComputerUid, ent.Comp, skipRemoteStatusSync: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnAtmosNetworkConnectionClosed(Entity<AtmosControlProgramComponent> ent, ref NetworkConnectionClosedEvent ev)
+    {
+        if (ev.ConnectionType != NetworkConnectionType.DeviceControl)
+            return;
+
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
+            return;
+
+        var peerGuid = GetDeviceOrHostGuid(ev.PeerUid);
+        if (!string.Equals(peerGuid, ent.Comp.SelectedTargetGuid, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        ent.Comp.HasTelemetry = false;
+        ent.Comp.Locked = true;
+        ent.Comp.StatusMessage = $"Remote Air Alarm connection closed: {ev.Reason}";
+        Dirty(ent);
+        UpdateAtmosUi(ent.Owner, compUid, ent.Comp, skipRemoteStatusSync: true);
     }
 
     [SubscribeLocalEvent]
@@ -618,8 +652,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             return;
 
         var checkUid = selectedApcUid ?? selectedAlarmUid.Value;
-        if (CanIdCardAuthorizeDevice(cardUid, checkUid, isAtmos: true) ||
-            CanIdCardAuthorizeDevice(cardUid, selectedAlarmUid.Value, isAtmos: true))
+        if (CanIdCardAuthorizeDevice(cardUid, checkUid) ||
+            CanIdCardAuthorizeDevice(cardUid, selectedAlarmUid.Value))
         {
             var cardName = MetaData(cardUid).EntityName;
             if (relayed.Retained)
@@ -713,8 +747,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
                 ent.Comp.SelectedAccFilePath = accFile.FullPath;
                 var checkUid = authApcUid ?? authAlarmUid.Value;
-                if (CanAccFileAuthorizeDevice(accFile, checkUid, isAtmos: true) ||
-                    CanAccFileAuthorizeDevice(accFile, authAlarmUid.Value, isAtmos: true))
+                if (CanAccFileAuthorizeDevice(accFile, checkUid) ||
+                    CanAccFileAuthorizeDevice(accFile, authAlarmUid.Value))
                 {
                     GrantEngineeringApcAuthorization(compUid, authApcGuid, checkUid, args.Actor, authAlarmGuid, authAlarmUid.Value);
                     ent.Comp.StatusMessage = $"Authorized to {MetaData(authAlarmUid.Value).EntityName} [APC {authApcGuid}] via {accFile.FullPath}.";
@@ -1041,7 +1075,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
         if (!isLocalHostAlarm && targetAlarmUid is { Valid: true } remoteAlarmUid && Exists(remoteAlarmUid))
         {
-            if (!IsRemoteDeviceReachable(compUid, remoteAlarmUid, out var netErr))
+            if (!EnsureRemoteDeviceConnection(compUid, remoteAlarmUid, actor, out var netErr))
             {
                 comp.StatusMessage = $"Remote Air Alarm unreachable: {netErr}";
                 return;
@@ -1205,9 +1239,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         var bestDistSq = float.MaxValue;
         var alarmCoords = _transform.GetMapCoordinates(alarmUid, alarmXform);
 
-        var apcs = new HashSet<Entity<ApcComponent>>();
-        _lookup.GetEntitiesOnMap(alarmXform.MapID, apcs);
-        foreach (var apc in apcs)
+        foreach (var apc in _router.GetReachableDevicesWithComp<ApcComponent>(alarmUid))
         {
             var apcXform = Transform(apc.Owner);
             if (alarmXform.GridUid != null && apcXform.GridUid != null && apcXform.GridUid != alarmXform.GridUid)
@@ -1224,15 +1256,18 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         return bestApc;
     }
 
-    private bool IsRemoteDeviceReachable(EntityUid clientCompUid, EntityUid targetHostUid, out string error)
+    private bool EnsureRemoteDeviceConnection(EntityUid clientCompUid, EntityUid targetHostUid, EntityUid? actor, out string error)
     {
         error = string.Empty;
         if (_computerQuery.TryComp(clientCompUid, out var cComp) && cComp.HostMachine == targetHostUid)
             return true;
 
-        if (!_router.HasActiveNetworkCard(clientCompUid) || !_router.IsNetworkConnected(clientCompUid))
+        if (_router.HasActiveConnection(clientCompUid, targetHostUid, NetworkConnectionType.DeviceControl))
         {
-            error = "Client computer is offline.";
+            if (_router.CanConnect(clientCompUid, targetHostUid, out _, out error))
+                return true;
+
+            _router.CloseConnectionsBetween(clientCompUid, targetHostUid, NetworkConnectionType.DeviceControl, error);
             return false;
         }
 
@@ -1245,9 +1280,38 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 error = "Target remote control disabled or wire severed.";
                 return false;
             }
+        }
 
-            if (!_router.AreEndpointsConnected(clientCompUid, targetCompUid, out _, out error))
-                return false;
+        _computer.GetEffectiveSessionCredentials(clientCompUid, out var heldTags, out _, includeBareMetalPassiveAcc: true);
+        var creds = new NetworkConnectionCredentials
+        {
+            AccessTags = heldTags,
+            Actor = actor,
+            AllowPublicRead = true,
+            Description = $"DeviceControl: {MetaData(targetHostUid).EntityName}"
+        };
+
+        return _router.AttemptConnection(
+            clientCompUid,
+            targetHostUid,
+            NetworkConnectionType.DeviceControl,
+            creds,
+            out _,
+            out _,
+            out error,
+            registerPersistentConnection: true);
+    }
+
+    private bool IsTargetRemoteControlEnabled(EntityUid clientCompUid, EntityUid targetHostUid)
+    {
+        if (_computerQuery.TryComp(clientCompUid, out var cComp) && cComp.HostMachine == targetHostUid)
+            return true;
+
+        if (TryComp<EmbeddedComputerHostComponent>(targetHostUid, out var host) &&
+            _computer.EnsureComputerBoundToHost((targetHostUid, host), out var targetCompUid) &&
+            _computerQuery.TryComp(targetCompUid, out var targetComp))
+        {
+            return targetComp.AllowRemoteControl && !targetComp.RemoteControlWireCut && !targetComp.PowerWireCut;
         }
 
         return true;
@@ -1272,7 +1336,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             if (!seen.Add(apcUid))
                 return;
 
-            if (!IsRemoteDeviceReachable(compUid, apcUid, out _))
+            if (!IsTargetRemoteControlEnabled(compUid, apcUid))
                 return;
 
             var guid = GetDeviceOrHostGuid(apcUid);
@@ -1306,15 +1370,16 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (cComp?.HostMachine is { } hostApc && _apcQuery.TryComp(hostApc, out var hostApcComp))
             AddApcCandidate(hostApc, hostApcComp);
 
-        var apcsOnMap = new HashSet<Entity<ApcComponent>>();
-        _lookup.GetEntitiesOnMap(anchorXform.MapID, apcsOnMap);
-        foreach (var apc in apcsOnMap)
+        if (_router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid))
         {
-            var xform = Transform(apc.Owner);
-            if (anchorXform.GridUid != null && xform.GridUid != null && xform.GridUid != anchorXform.GridUid)
-                continue;
+            foreach (var apc in _router.GetReachableDevicesWithComp<ApcComponent>(compUid))
+            {
+                var xform = Transform(apc.Owner);
+                if (anchorXform.GridUid != null && xform.GridUid != null && xform.GridUid != anchorXform.GridUid)
+                    continue;
 
-            AddApcCandidate(apc.Owner, apc.Comp);
+                AddApcCandidate(apc.Owner, apc.Comp);
+            }
         }
 
         if (entries.Count == 0)
@@ -1355,7 +1420,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             if (!seen.Add(alarmUid))
                 return;
 
-            if (!IsRemoteDeviceReachable(compUid, alarmUid, out _))
+            if (!IsTargetRemoteControlEnabled(compUid, alarmUid))
                 return;
 
             var alarmGuid = GetDeviceOrHostGuid(alarmUid);
@@ -1408,15 +1473,16 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (cComp?.HostMachine is { } hostAlarm && _airAlarmQuery.HasComp(hostAlarm))
             AddAlarmCandidate(hostAlarm);
 
-        var alarmsOnMap = new HashSet<Entity<AirAlarmComponent>>();
-        _lookup.GetEntitiesOnMap(anchorXform.MapID, alarmsOnMap);
-        foreach (var alarm in alarmsOnMap)
+        if (_router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid))
         {
-            var xform = Transform(alarm.Owner);
-            if (anchorXform.GridUid != null && xform.GridUid != null && xform.GridUid != anchorXform.GridUid)
-                continue;
+            foreach (var alarm in _router.GetReachableDevicesWithComp<AirAlarmComponent>(compUid))
+            {
+                var xform = Transform(alarm.Owner);
+                if (anchorXform.GridUid != null && xform.GridUid != null && xform.GridUid != anchorXform.GridUid)
+                    continue;
 
-            AddAlarmCandidate(alarm.Owner);
+                AddAlarmCandidate(alarm.Owner);
+            }
         }
 
         if (entries.Count == 0)
@@ -1451,7 +1517,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             return true;
 
         _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
-        if (heldTags.Count > 0 && CanTagsAuthorizeDevice(heldTags, targetApcUid, isAtmos: false))
+        if (heldTags.Count > 0 && CanTagsAuthorizeDevice(heldTags, targetApcUid))
             return true;
 
         return false;
@@ -1480,8 +1546,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         var apcUid = ResolveGoverningApc(targetAlarmUid);
         _computer.GetEffectiveSessionCredentials(compUid, out var heldTags, out _, includeBareMetalPassiveAcc: true, cComp);
         if (heldTags.Count > 0 &&
-            (CanTagsAuthorizeDevice(heldTags, targetAlarmUid, isAtmos: true) ||
-             (apcUid != null && CanTagsAuthorizeDevice(heldTags, apcUid.Value, isAtmos: true))))
+            (CanTagsAuthorizeDevice(heldTags, targetAlarmUid) ||
+             (apcUid != null && CanTagsAuthorizeDevice(heldTags, apcUid.Value))))
         {
             return true;
         }
@@ -1537,17 +1603,36 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         }
     }
 
+    private List<ProtoId<AccessLevelPrototype>> GetEmbeddedComputerAccessRequirements(EntityUid targetDeviceUid)
+    {
+        if (TryComp<EmbeddedComputerHostComponent>(targetDeviceUid, out var host))
+        {
+            if (host.ComputerEntity is { Valid: true } boundComp && _computerQuery.TryComp(boundComp, out var oxyd))
+                return oxyd.RequiredAccessTags.Count > 0 ? oxyd.RequiredAccessTags : oxyd.RemoteAccessTags;
+
+            if (host.ComputerPrototype is { } protoId &&
+                _proto.TryIndex<EntityPrototype>(protoId, out var compProto) &&
+                compProto.TryComp<OxydComputerComponent>(out var defOxyd, EntityManager.ComponentFactory))
+            {
+                return defOxyd.RequiredAccessTags.Count > 0 ? defOxyd.RequiredAccessTags : defOxyd.RemoteAccessTags;
+            }
+        }
+
+        if (_computerQuery.TryComp(targetDeviceUid, out var directOxyd))
+            return directOxyd.RequiredAccessTags.Count > 0 ? directOxyd.RequiredAccessTags : directOxyd.RemoteAccessTags;
+
+        return new List<ProtoId<AccessLevelPrototype>>();
+    }
+
     private bool CanTagsAuthorizeDevice(
-        ICollection<ProtoId<Content.Shared.Access.AccessLevelPrototype>> tags,
-        EntityUid targetDeviceUid,
-        bool isAtmos)
+        ICollection<ProtoId<AccessLevelPrototype>> tags,
+        EntityUid targetDeviceUid)
     {
         if (TryComp<AccessReaderComponent>(targetDeviceUid, out var reader) && reader.AccessLists.Count > 0)
             return _accessReader.IsAllowed(tags, Array.Empty<StationRecordKey>(), targetDeviceUid, reader);
 
-        return tags.Contains(EngineeringAccess) ||
-               tags.Contains(CommandAccess) ||
-               (isAtmos && tags.Contains(AtmosphericsAccess));
+        var required = GetEmbeddedComputerAccessRequirements(targetDeviceUid);
+        return required.Count == 0 || tags.Any(t => required.Contains(t));
     }
 
     private void GrantEngineeringApcAuthorization(
@@ -1594,18 +1679,17 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         }
     }
 
-    private bool CanIdCardAuthorizeDevice(EntityUid cardUid, EntityUid targetDeviceUid, bool isAtmos)
+    private bool CanIdCardAuthorizeDevice(EntityUid cardUid, EntityUid targetDeviceUid)
     {
         if (TryComp<AccessReaderComponent>(targetDeviceUid, out var reader) && reader.AccessLists.Count > 0)
             return _accessReader.IsAllowed(cardUid, targetDeviceUid, reader);
 
         var tags = _accessReader.FindAccessTags(cardUid);
-        return tags.Contains(EngineeringAccess) ||
-               tags.Contains(CommandAccess) ||
-               (isAtmos && tags.Contains(AtmosphericsAccess));
+        var required = GetEmbeddedComputerAccessRequirements(targetDeviceUid);
+        return required.Count == 0 || tags.Any(t => required.Contains(t));
     }
 
-    private bool CanAccFileAuthorizeDevice(AccessCodesVirtualFile accFile, EntityUid targetDeviceUid, bool isAtmos)
+    private bool CanAccFileAuthorizeDevice(AccessCodesVirtualFile accFile, EntityUid targetDeviceUid)
     {
         if (accFile.IsEncrypted)
             return false;
@@ -1613,9 +1697,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (TryComp<AccessReaderComponent>(targetDeviceUid, out var reader) && reader.AccessLists.Count > 0)
             return _accessReader.IsAllowed(accFile.AccessTags, Array.Empty<StationRecordKey>(), targetDeviceUid, reader);
 
-        return accFile.AccessTags.Contains(EngineeringAccess) ||
-               accFile.AccessTags.Contains(CommandAccess) ||
-               (isAtmos && accFile.AccessTags.Contains(AtmosphericsAccess));
+        var required = GetEmbeddedComputerAccessRequirements(targetDeviceUid);
+        return required.Count == 0 || accFile.AccessTags.Any(t => required.Contains(t));
     }
 
     private List<string> GetAvailableAccFilePaths(EntityUid compUid, ref string? selectedPath)
@@ -1633,7 +1716,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
     private void DispatchPacketToRemoteHost(EntityUid sourceCompUid, EntityUid remoteHostUid, string sinkPortId, ComputerPacket packet, EntityUid? actor)
     {
-        if (!IsRemoteDeviceReachable(sourceCompUid, remoteHostUid, out _))
+        if (!EnsureRemoteDeviceConnection(sourceCompUid, remoteHostUid, actor, out _))
             return;
 
         if (TryComp<EmbeddedComputerHostComponent>(remoteHostUid, out var host))
@@ -1792,7 +1875,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnLatheDeviceLink(Entity<LatheControlProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
     {
-        if (args.Packet is not { PacketType: "AutolatheStatus" } pkt)
+        if (!AutolatheStatusPacket.TryMatch(args.Packet, out var pkt))
             return;
 
         ent.Comp.HasTelemetry = true;
@@ -1898,9 +1981,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 break;
 
             case LatheControlAction.EjectDisk:
-                var ejectDiskPkt = new ComputerPacket("eject_disk");
+                var ejectDiskPkt = new ComputerPacket(ComputerActions.EjectDisk);
                 ejectDiskPkt.SetReference("Actor", args.Actor);
-                _computer.TryInvokeDeviceLinkPort(compUid, "AutolatheCommandSink", isHostPort: true, "eject_disk", string.Empty, out _, args.Actor, ejectDiskPkt);
+                _computer.TryInvokeDeviceLinkPort(compUid, "AutolatheCommandSink", isHostPort: true, ComputerActions.EjectDisk, string.Empty, out _, args.Actor, ejectDiskPkt);
                 break;
 
             case LatheControlAction.DecryptBlueprint:

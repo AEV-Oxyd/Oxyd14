@@ -100,29 +100,47 @@ public sealed partial class SharedEmbeddedComputerHostSystem : EntitySystem
         // ID cards (and card reader modules when WiresPanel is open) are handled by ComputerCardReaderSystem,
         // except on hosts with LockComponent (ToggleOnIdSwipe) where LockSystem enforces card reader hardware.
         var hostUsesLockSwipe = TryComp<LockComponent>(ent.Owner, out var hostLock) && hostLock.ToggleOnIdSwipe;
-        if (!hostUsesLockSwipe || (TryComp<WiresPanelComponent>(ent.Owner, out var panel) && panel.Open && !HasComp<IdCardComponent>(args.Used) && !HasComp<PdaComponent>(args.Used)))
-        {
-            var cardEv = new ComputerCardPresentedEvent(compUid, ent.Owner, args.Used, args.User);
-            RaiseLocalEvent(compUid, ref cardEv);
-            if (cardEv.Handled)
-            {
-                args.Handled = true;
-                return;
-            }
-        }
-        else if (HasComp<IdCardComponent>(args.Used) || HasComp<PdaComponent>(args.Used))
+        var allowItemInteract = !hostUsesLockSwipe ||
+                                (TryComp<WiresPanelComponent>(ent.Owner, out var panel) &&
+                                 panel.Open &&
+                                 !HasComp<IdCardComponent>(args.Used) &&
+                                 !HasComp<PdaComponent>(args.Used));
+
+        if (!allowItemInteract && (HasComp<IdCardComponent>(args.Used) || HasComp<PdaComponent>(args.Used)))
         {
             // Defer to LockSystem.OnInteractUsing (which requires an installed card scanner / card slot module).
             return;
         }
 
-        var targetProg = comp.ActiveProgram ?? comp.BootProgram;
-        if (!comp.IsBooted || targetProg is not { } activeProg)
-            return;
+        var localArgs = args;
+        var itemEv = new ComputerItemInteract(compUid, ent.Owner, localArgs.Used, localArgs.User);
+        var pipeline = new InteractionPriorityPipeline();
 
-        var relayed = new ProgramRelayedEvent<InteractUsingEvent>(compUid, args);
-        RaiseLocalEvent(activeProg, ref relayed);
-        args = relayed.Args;
+        // Priority 10: Hardware item interaction (card scanner/slot, module install).
+        // Scanner swipes leave StopInteraction = false so PDA probes/tools can still run afterwards.
+        pipeline.Register(
+            priority: 10,
+            shouldDo: () => allowItemInteract,
+            doAction: () => RaiseLocalEvent(compUid, ref itemEv),
+            stopHere: () => itemEv.StopInteraction);
+
+        // Priority 20: Relay InteractUsing to the computer's active/boot program.
+        pipeline.Register(
+            priority: 20,
+            shouldDo: () => comp.IsBooted && (comp.ActiveProgram ?? comp.BootProgram) is { Valid: true },
+            doAction: () =>
+            {
+                var targetProg = (comp.ActiveProgram ?? comp.BootProgram)!.Value;
+                var relayed = new ProgramRelayedEvent<InteractUsingEvent>(compUid, localArgs);
+                RaiseLocalEvent(targetProg, ref relayed);
+                localArgs = relayed.Args;
+            },
+            stopHere: () => localArgs.Handled);
+
+        var stopped = pipeline.Execute();
+        args = localArgs;
+        if (stopped)
+            args.Handled = true;
     }
 
     [SubscribeLocalEvent]

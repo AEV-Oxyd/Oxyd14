@@ -153,6 +153,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnHostPowerChanged(Entity<EmbeddedComputerHostComponent> ent, ref PowerChangedEvent args)
     {
+        EntityManager.System<NetworkRouterSystem>().NotifyHostPowerChanged(ent.Owner, ent.Comp.ComputerEntity, args.Powered);
+
         if (ent.Comp.ComputerEntity is not { } compUid || !_computerQuery.TryComp(compUid, out var comp))
             return;
 
@@ -1211,11 +1213,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             RaiseOsAuthChanged(compUid, comp);
 
             var readerEv = new ComputerCardReaderChangedEvent(compUid, removed);
-            foreach (var progUid in comp.RunningPrograms.ToList())
-            {
-                if (Exists(progUid))
-                    RaiseLocalEvent(progUid, ref readerEv);
-            }
+            RelayEvent(compUid, ref readerEv);
         }
         else if (HasComp<DiskComponent>(item) || HasComp<FileSystemComponent>(item))
         {
@@ -1231,20 +1229,80 @@ public sealed partial class OxydComputerSystem : EntitySystem
         _ui.CloseUserUis<ProgramUiKey>((ent.Owner, ent.Comp));
     }
 
+    /// <summary>
+    /// Relays an event from a computer or any of its installed hardware modules through the OS and
+    /// optionally to running programs and/or higher up the hierarchy chain (host machine / parent computer).
+    /// The boot OS receives an <see cref="OsRelayEventIntercept{TEvent}"/> first so it may decide whether
+    /// to forward the event to child programs or escalate it upward.
+    /// </summary>
+    public void RelayEvent<TEvent>(
+        EntityUid hardwareOrCompUid,
+        ref TEvent ev,
+        bool relayToPrograms = true,
+        bool relayToParent = false)
+        where TEvent : notnull
+    {
+        EntityUid compUid;
+        OxydComputerComponent? comp;
+        if (_computerQuery.TryComp(hardwareOrCompUid, out comp))
+        {
+            compUid = hardwareOrCompUid;
+        }
+        else if (GetComputerOfHardware(hardwareOrCompUid, out var resolved) && resolved != null)
+        {
+            compUid = resolved.Value.Owner;
+            comp = resolved.Value.Comp;
+        }
+        else
+        {
+            var parent = Transform(hardwareOrCompUid).ParentUid;
+            if (!parent.IsValid() || !_computerQuery.TryComp(parent, out comp))
+                return;
+            compUid = parent;
+        }
+
+        RaiseLocalEvent(compUid, ref ev);
+
+        var forwardPrograms = relayToPrograms;
+        var forwardParent = relayToParent;
+        if (comp.BootProgram is { Valid: true } bootProg && Exists(bootProg))
+        {
+            var intercept = new OsRelayEventIntercept<TEvent>(compUid, ev, forwardPrograms, forwardParent);
+            RaiseLocalEvent(bootProg, ref intercept);
+            ev = intercept.Event;
+            forwardPrograms = intercept.RelayToPrograms;
+            forwardParent = intercept.RelayToParent;
+        }
+
+        if (forwardPrograms)
+        {
+            var notified = new HashSet<EntityUid>();
+            if (comp.BootProgram is { Valid: true } bootUid && Exists(bootUid) && notified.Add(bootUid))
+                RaiseLocalEvent(bootUid, ref ev);
+
+            foreach (var progUid in comp.RunningPrograms.ToList())
+            {
+                if (Exists(progUid) && !TerminatingOrDeleted(progUid) && notified.Add(progUid))
+                    RaiseLocalEvent(progUid, ref ev);
+            }
+        }
+
+        if (forwardParent && comp.HostMachine is { Valid: true } hostUid && Exists(hostUid))
+        {
+            RaiseLocalEvent(hostUid, ref ev);
+            if (GetComputerOfHardware(hostUid, out var parentComp) &&
+                parentComp != null &&
+                parentComp.Value.Owner != compUid)
+            {
+                RelayEvent(parentComp.Value.Owner, ref ev, relayToPrograms, relayToParent: true);
+            }
+        }
+    }
+
     private void RaiseOsAuthChanged(EntityUid compUid, OxydComputerComponent comp)
     {
         var ev = new ComputerOsAuthChangedEvent(compUid);
-        RaiseLocalEvent(compUid, ref ev);
-
-        var notified = new HashSet<EntityUid>();
-        if (comp.BootProgram is { Valid: true } bootUid && Exists(bootUid) && notified.Add(bootUid))
-            RaiseLocalEvent(bootUid, ref ev);
-
-        foreach (var progUid in comp.RunningPrograms.ToList())
-        {
-            if (Exists(progUid) && notified.Add(progUid))
-                RaiseLocalEvent(progUid, ref ev);
-        }
+        RelayEvent(compUid, ref ev);
     }
 
     /// <summary>

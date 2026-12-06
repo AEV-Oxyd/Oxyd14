@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Computers.Network;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._Oxyd.Computers.Hardware;
@@ -69,6 +70,26 @@ public sealed partial class ComputerNetworkCardComponent : Component
 
     [DataField, AutoNetworkedField]
     public HardwarePartSize Size = HardwarePartSize.Small;
+
+    /// <summary>
+    /// Optional grouping tags indexed by routers for cached tag lookups on computer endpoints.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public List<string> GroupingTags = new();
+
+    /// <summary>
+    /// Inbound connection categories permitted through this network card.
+    /// Empty means all applicable connection categories are allowed.
+    /// </summary>
+    [DataField]
+    public HashSet<NetworkConnectionType> AllowedInboundConnections = new();
+
+    /// <summary>
+    /// Outbound connection categories permitted through this network card.
+    /// Empty means all applicable connection categories are allowed.
+    /// </summary>
+    [DataField]
+    public HashSet<NetworkConnectionType> AllowedOutboundConnections = new();
 }
 
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]

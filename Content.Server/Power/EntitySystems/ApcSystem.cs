@@ -140,14 +140,14 @@ public sealed partial class ApcSystem : EntitySystem
         var battery = netBat.NetworkBattery;
         var pct = battery.Capacity > 0 ? Math.Clamp(battery.CurrentStorage / battery.Capacity * 100f, 0f, 100f) : 0f;
 
-        var pkt = new ComputerPacket("ApcStatus");
-        pkt.Set("AreaName", MetaData(uid).EntityName);
-        pkt.Set("MainBreaker", apc.MainBreakerEnabled.ToString());
-        pkt.Set("BreakerTripped", apc.TripFlag.ToString());
-        pkt.Set("Locked", _lock.IsLocked(uid).ToString());
-        pkt.Set("ChargePercent", pct.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-        pkt.Set("LoadWatts", (int) MathF.Ceiling(battery.CurrentSupply));
-        pkt.Set("ExternalPower", apc.LastExternalState.ToString());
+        var pkt = ApcStatusPacket.Create();
+        ApcStatusPacket.SetAreaName(pkt, MetaData(uid).EntityName);
+        ApcStatusPacket.SetMainBreaker(pkt, apc.MainBreakerEnabled);
+        ApcStatusPacket.SetBreakerTripped(pkt, apc.TripFlag);
+        ApcStatusPacket.SetLocked(pkt, _lock.IsLocked(uid));
+        ApcStatusPacket.SetChargePercent(pkt, pct);
+        ApcStatusPacket.SetLoadWatts(pkt, (int) MathF.Ceiling(battery.CurrentSupply));
+        ApcStatusPacket.SetExternalPower(pkt, apc.LastExternalState.ToString());
 
         _deviceLink.InvokePort((uid, srcComp), PortApcStatusSource, ref pkt);
         _deviceLink.InvokePort((uid, srcComp), PortMachineStatusSender, ref pkt);

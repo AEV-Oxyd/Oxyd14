@@ -29,7 +29,6 @@ public sealed class IdModifierUiControl : ProgramUiControl
     private readonly ContentLabel _hardwareLabel;
     private readonly ContentButton _privSlotBtn;
     private readonly ContentButton _targetSlotBtn;
-    private readonly ContentButton _swapSlotsBtn;
     private readonly ContentLabel _statusLabel;
     private readonly ContentLabel _authSummaryLabel;
     private readonly ContentWrapContainer _accFilesWrap;
@@ -151,18 +150,8 @@ public sealed class IdModifierUiControl : ProgramUiControl
         };
         _targetSlotBtn.OnPressed += _ => SendProgramMessage(new IdModifierActionMessage(IdModifierAction.ToggleTargetSlot));
 
-        _swapSlotsBtn = new ContentButton
-        {
-            Name = "IdModSwapSlotsBtn",
-            Text = "Swap Slots",
-            MinWidth = 92,
-            MinHeight = 26
-        };
-        _swapSlotsBtn.OnPressed += _ => SendProgramMessage(new IdModifierActionMessage(IdModifierAction.SwapSlots));
-
         slotRow.AddChild(_privSlotBtn);
         slotRow.AddChild(_targetSlotBtn);
-        slotRow.AddChild(_swapSlotsBtn);
         hwCol.AddChild(slotRow);
         hwPanel.AddChild(hwCol);
         root.AddChild(hwPanel);
@@ -394,8 +383,6 @@ public sealed class IdModifierUiControl : ProgramUiControl
             ? $"Eject Target: {Truncate(state.Slot2CardLabel, 22)}"
             : "Insert Target ID -> Slot #2";
         _targetSlotBtn.Disabled = !state.HasRequiredModificationHardware;
-
-        _swapSlotsBtn.Disabled = !state.HasRequiredModificationHardware;
 
         var hasAuth = state.PrivilegedTags.Count > 0;
         _authSummaryLabel.Text = hasAuth

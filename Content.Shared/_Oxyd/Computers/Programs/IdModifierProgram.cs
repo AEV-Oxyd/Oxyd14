@@ -87,7 +87,6 @@ public enum IdModifierAction : byte
     Refresh,
     TogglePrivilegedSlot,
     ToggleTargetSlot,
-    SwapSlots,
     SelectAccFile,
     WriteTargetIdentity,
     ToggleTargetAccessTag,

@@ -5869,11 +5869,12 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(SEntMan.HasComponent<Content.Server.SurveillanceCamera.SurveillanceCameraMonitorComponent>(monitorHost), Is.False);
 
             // Closest-router Wi-Fi routing verification!
-            var secRouter = camSys.FindClosestRouterForCamera(secCamUid);
+            var routerSys = Server.System<NetworkRouterSystem>();
+            var secRouter = routerSys.FindClosestRouterForDevice(secCamUid);
             Assert.That(secRouter, Is.Not.Null);
             Assert.That(secRouter!.Value.Owner, Is.EqualTo(nearRouterHost));
 
-            var farRouter = camSys.FindClosestRouterForCamera(farEngCamUid);
+            var farRouter = routerSys.FindClosestRouterForDevice(farEngCamUid);
             Assert.That(farRouter, Is.Not.Null);
             Assert.That(farRouter!.Value.Owner, Is.EqualTo(farRouterHost));
 
@@ -5962,10 +5963,9 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 AccessTags = new List<ProtoId<Content.Shared.Access.AccessLevelPrototype>> { "Security" }
             };
             Assert.That(fsSys.TryWriteFile(monDrive!.Value, secAcc, monFs!), Is.True);
+            Assert.That(compSys.TrySelectOsAccFile(monitorCompUid, "/keys/sec_cam.acc", out _), Is.True,
+                "OS-level .acc authorization must succeed.");
         });
-
-        await SendBui(ProgramUiKey.Key, new SurveillanceCameraActionMessage(
-            SurveillanceCameraAction.AuthorizeWithAcc, zone: "/keys/sec_cam.acc"), FromServer(camProgUid));
         await RunTicks(6);
 
         await Server.WaitAssertion(() =>
@@ -7132,18 +7132,6 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(6);
 
-        // Test SwapSlots action swaps Modifying ID <-> Target ID and back!
-        await SendBui(ProgramUiKey.Key, new IdModifierActionMessage(IdModifierAction.SwapSlots), FromServer(idProgUid));
-        await RunTicks(4);
-        await Server.WaitAssertion(() =>
-        {
-            var cardSys = Server.System<Content.Server._Oxyd.Computers.Hardware.ComputerCardReaderSystem>();
-            Assert.That(cardSys.TryGetSlotCard(idCompUid, 0, out var slot0) && slot0 == targetIdCardUid, Is.True);
-            Assert.That(cardSys.TryGetSlotCard(idCompUid, 1, out var slot1) && slot1 == engIdCardUid, Is.True);
-        });
-        await SendBui(ProgramUiKey.Key, new IdModifierActionMessage(IdModifierAction.SwapSlots), FromServer(idProgUid));
-        await RunTicks(4);
-
         // Select /keys/chief.acc as the authorization source, update target ID identity, and apply .acc access codes!
         await SendBui(ProgramUiKey.Key, new IdModifierActionMessage(
             IdModifierAction.SelectAccFile, "/keys/chief.acc"), FromServer(idProgUid));
@@ -7750,12 +7738,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 "Status message should notify that the ID card was removed from the slot.");
         });
 
-        // Authorize via transient scanner/IsAuthorized, connect a camera, then close the Cameras app -> must disconnect & deauth!
+        // Authorize via OS session (swiped ID), connect a camera, then close the Cameras app -> must disconnect & deauth!
         await Server.WaitPost(() =>
         {
-            var camComp = SEntMan.GetComponent<SurveillanceCameraProgramComponent>(camProgUid!.Value);
-            camComp.IsAuthorized = true;
-            camComp.AuthorizedByLabel = "Test Scanner";
+            compSys.AuthenticateOsSession(wsComp, secIdCard, SPlayer);
         });
         await SendBui(ProgramUiKey.Key,
             new SurveillanceCameraActionMessage(SurveillanceCameraAction.SelectCamera, cameraEntity: FromServer(camUid)),
@@ -8794,8 +8780,9 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var routerSys = Server.System<NetworkRouterSystem>();
             var unlabeledCam = SEntMan.SpawnEntity("SurveillanceCameraSecurity", coords);
             var unlabeledGuid = routerSys.EnsureDeviceGuid(unlabeledCam);
-            Assert.That(camSys.GetCameraDisplayName(unlabeledCam), Is.EqualTo(unlabeledGuid),
-                "Unlabeled surveillance camera must display its device GUID.");
+            Assert.That(camSys.GetCameraDisplayName(unlabeledCam), Is.EqualTo("security camera"),
+                "Unlabeled surveillance camera must display its camera name rather than raw device GUID.");
+            Assert.That(camSys.GetCameraDisplayName(unlabeledCam), Is.Not.EqualTo(unlabeledGuid));
 
             var labeledCam = SEntMan.SpawnEntity("SurveillanceCameraSecurity", coords);
             Server.System<Content.Shared.Labels.EntitySystems.LabelSystem>().Label(labeledCam, "Brig Hallway");

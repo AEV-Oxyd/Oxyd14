@@ -52,6 +52,7 @@ public sealed partial class DataServerSystem : EntitySystem
     [Dependency] private SharedIdCardSystem _idCard = default!;
     [Dependency] private IChatManager _chat = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
 
     [Dependency] private EntityQuery<DataServerComponent> _serverQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -86,6 +87,7 @@ public sealed partial class DataServerSystem : EntitySystem
     {
         EnsureInitialRecordSlotsPrefilled(ent.Owner, ent.Comp);
         EnsureShiftStartPassword(ent.Owner);
+        EnsureDownloadAccessComponent(ent.Owner);
     }
 
     public void EnsureShiftStartPassword(EntityUid serverHostOrComp)
@@ -310,6 +312,133 @@ public sealed partial class DataServerSystem : EntitySystem
                fullPath.Equals(CrewManifestProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase) ||
                fullPath.Equals("/records/manifest.db", StringComparison.OrdinalIgnoreCase) ||
                fullPath.Equals(WantedListProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Ensures the DataServer's <see cref="ServerDownloadAccessComponent"/> has been seeded with
+    /// initial download access rules from hosted <see cref="ProgramVirtualFile"/> prototypes.
+    /// </summary>
+    public ServerDownloadAccessComponent EnsureDownloadAccessComponent(EntityUid serverHostOrComp)
+    {
+        var serverUid = TryGetDataServer(serverHostOrComp, out var srv) ? srv.Owner : serverHostOrComp;
+        var accessComp = EnsureComp<ServerDownloadAccessComponent>(serverUid);
+        if (accessComp.DefaultsSeeded)
+            return accessComp;
+
+        accessComp.DefaultsSeeded = true;
+        var compUid = _router.UnwrapComputerEntity(serverUid);
+        if (_fileSystem.TryFindFileSystem(compUid, out _, out var fsComp) && fsComp != null)
+        {
+            foreach (var (path, file) in fsComp.Files)
+            {
+                if (file is not ProgramVirtualFile pvf ||
+                    string.IsNullOrWhiteSpace(pvf.ProgramId) ||
+                    !_proto.TryIndex<EntityPrototype>(pvf.ProgramId, out var progProto) ||
+                    !progProto.TryComp<ProgramComponent>(out var defProg, EntityManager.ComponentFactory) ||
+                    defProg.RequiredDownloadAccess.Count == 0)
+                {
+                    continue;
+                }
+
+                var normPath = SharedFileSystemSystem.NormalizePath(path);
+                if (!accessComp.AccessRules.ContainsKey(normPath))
+                    accessComp.AccessRules[normPath] = new List<ProtoId<AccessLevelPrototype>>(defProg.RequiredDownloadAccess);
+            }
+        }
+
+        return accessComp;
+    }
+
+    public IReadOnlyList<ProtoId<AccessLevelPrototype>> GetRequiredDownloadAccess(EntityUid serverHostOrComp, VirtualFile file)
+    {
+        var accessComp = EnsureDownloadAccessComponent(serverHostOrComp);
+        var normPath = SharedFileSystemSystem.NormalizePath(file.FullPath);
+
+        if (accessComp.AccessRules.TryGetValue(normPath, out var byPath))
+            return byPath;
+
+        if (file is ProgramVirtualFile pvf && !string.IsNullOrWhiteSpace(pvf.ProgramId))
+        {
+            if (accessComp.AccessRules.TryGetValue(pvf.ProgramId, out var byProto))
+                return byProto;
+
+            if (_proto.TryIndex<EntityPrototype>(pvf.ProgramId, out var progProto) &&
+                progProto.TryComp<ProgramComponent>(out var defProg, EntityManager.ComponentFactory) &&
+                defProg.RequiredDownloadAccess.Count > 0)
+            {
+                var seeded = new List<ProtoId<AccessLevelPrototype>>(defProg.RequiredDownloadAccess);
+                accessComp.AccessRules[normPath] = seeded;
+                return seeded;
+            }
+        }
+
+        return Array.Empty<ProtoId<AccessLevelPrototype>>();
+    }
+
+    public bool SetDownloadAccessRule(EntityUid serverHostOrComp, string filePath, List<ProtoId<AccessLevelPrototype>> tags)
+    {
+        if (!TryGetDataServer(serverHostOrComp, out var srv))
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        accessComp.AccessRules[normPath] = new List<ProtoId<AccessLevelPrototype>>(tags.Distinct());
+        return true;
+    }
+
+    public bool AddDownloadAccessTag(EntityUid serverHostOrComp, string filePath, ProtoId<AccessLevelPrototype> tag)
+    {
+        if (!TryGetDataServer(serverHostOrComp, out var srv))
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        if (!accessComp.AccessRules.TryGetValue(normPath, out var list))
+        {
+            list = new List<ProtoId<AccessLevelPrototype>>();
+            accessComp.AccessRules[normPath] = list;
+        }
+
+        if (!list.Contains(tag))
+            list.Add(tag);
+        return true;
+    }
+
+    public bool RemoveDownloadAccessTag(EntityUid serverHostOrComp, string filePath, ProtoId<AccessLevelPrototype> tag)
+    {
+        if (!TryGetDataServer(serverHostOrComp, out var srv))
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        if (!accessComp.AccessRules.TryGetValue(normPath, out var list))
+            return false;
+
+        return list.Remove(tag);
+    }
+
+    public bool ClearDownloadAccessRule(EntityUid serverHostOrComp, string filePath)
+    {
+        if (!TryGetDataServer(serverHostOrComp, out var srv))
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        accessComp.AccessRules[normPath] = new List<ProtoId<AccessLevelPrototype>>();
+        return true;
+    }
+
+    public Dictionary<string, List<ProtoId<AccessLevelPrototype>>> GetAllDownloadAccessRules(EntityUid serverHostOrComp)
+    {
+        var result = new Dictionary<string, List<ProtoId<AccessLevelPrototype>>>(StringComparer.OrdinalIgnoreCase);
+        if (!TryGetDataServer(serverHostOrComp, out var srv))
+            return result;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        foreach (var (path, tags) in accessComp.AccessRules)
+            result[path] = new List<ProtoId<AccessLevelPrototype>>(tags);
+
+        return result;
     }
 
 #if DEBUG

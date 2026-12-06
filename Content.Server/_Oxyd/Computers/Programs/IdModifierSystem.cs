@@ -150,19 +150,6 @@ public sealed partial class IdModifierSystem : EntitySystem
                 HandleToggleSlot(ent.Comp, compUid, args.Actor, slotIndex: 1);
                 break;
 
-            case IdModifierAction.SwapSlots:
-                if (!HasDualSlots(compUid, out var slotCount))
-                {
-                    ent.Comp.StatusMessage = $"{MissingDualSlotMessage} Currently {slotCount}/2 installed.";
-                }
-                else
-                {
-                    ent.Comp.StatusMessage = _cardReaders.TrySwapSlotCards(compUid, args.Actor)
-                        ? "Swapped Modifying ID and Target ID slots."
-                        : "Both physical ID Card Slots must be installed to swap cards.";
-                }
-                break;
-
             case IdModifierAction.SelectAccFile:
                 var trimmed = args.Argument.Trim();
                 if (args.SecondaryArgument == "toggle" &&

@@ -239,7 +239,7 @@ public sealed partial class PdaOsSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        _osPrograms.HandleSharedHardwareAction(compUid, args.Actor, "logout_auth", string.Empty, "PDA OS");
+        _osPrograms.HandleSharedHardwareAction(compUid, args.Actor, ComputerActions.LogoutAuth, string.Empty, "PDA OS");
         UpdatePdaOsUi(ent.Owner);
     }
 

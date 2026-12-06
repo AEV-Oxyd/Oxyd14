@@ -296,8 +296,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
             else
             {
                 var targetAddr = new DeviceAddress(src.AddressId);
-                if (_deviceList.ExistsInDeviceList(ent.Owner, targetAddr) ||
-                    ent.Comp.VentData.Keys.Any(k => k.AddressId == targetAddr))
+                if (IsDeviceLinkedToAlarm(ent.Owner, targetAddr))
                 {
                     foreach (var locAddr in ent.Comp.VentData.Keys.ToList())
                     {
@@ -350,8 +349,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
             else
             {
                 var targetAddr = new DeviceAddress(src.AddressId);
-                if (_deviceList.ExistsInDeviceList(ent.Owner, targetAddr) ||
-                    ent.Comp.ScrubberData.Keys.Any(k => k.AddressId == targetAddr))
+                if (IsDeviceLinkedToAlarm(ent.Owner, targetAddr))
                 {
                     var scrubData = BuildScrubber();
                     foreach (var locAddr in ent.Comp.ScrubberData.Keys.ToList())
@@ -391,7 +389,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
             else
             {
                 var targetAddr = new DeviceAddress(packet.GetInt("AddressId", 0));
-                if (targetAddr.IsValid())
+                if (IsDeviceLinkedToAlarm(ent.Owner, targetAddr))
                     targets.Add(targetAddr);
             }
 
@@ -434,7 +432,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
             else
             {
                 var targetAddr = new DeviceAddress(packet.GetInt("AddressId", 0));
-                if (targetAddr.IsValid())
+                if (IsDeviceLinkedToAlarm(ent.Owner, targetAddr))
                     targets.Add(targetAddr);
             }
 
@@ -458,6 +456,11 @@ public sealed partial class AirAlarmSystem : EntitySystem
 
             UpdateUI(ent.Owner, ent.Comp);
         }
+    }
+
+    private bool IsDeviceLinkedToAlarm(EntityUid alarmUid, DeviceAddress targetAddr)
+    {
+        return targetAddr.IsValid() && _deviceList.ExistsInDeviceList(alarmUid, targetAddr);
     }
 
     private static void UpdateCachedSensorThreshold(
@@ -560,20 +563,20 @@ public sealed partial class AirAlarmSystem : EntitySystem
         }
         sensorDtos.Sort((a, b) => string.Compare(a.DisplayAddress, b.DisplayAddress, StringComparison.OrdinalIgnoreCase));
 
-        var pkt = new ComputerPacket("AirAlarmStatus");
-        pkt.Set("AlarmLevel", highestAlarm.Value.ToString());
-        pkt.Set("Mode", alarm.CurrentMode.ToString());
-        pkt.Set("AutoMode", alarm.AutoMode.ToString());
-        pkt.Set("Locked", _lock.IsLocked(uid).ToString());
-        pkt.Set("Pressure", pressure.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-        pkt.Set("TemperatureC", (temperature - 273.15f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-        pkt.Set("Vents", alarm.VentData.Count);
-        pkt.Set("Scrubbers", alarm.ScrubberData.Count);
-        pkt.Set("Sensors", alarm.SensorData.Count);
-        pkt.Set("GasSummary", $"O2: {o2:0.0} mol | N2: {n2:0.0} mol | CO2: {co2:0.0} mol | Plasma: {plasma:0.0} mol");
-        pkt.Set("VentsRaw", AtmosControlCodec.EncodeVents(ventDtos));
-        pkt.Set("ScrubbersRaw", AtmosControlCodec.EncodeScrubbers(scrubberDtos));
-        pkt.Set("SensorsRaw", AtmosControlCodec.EncodeSensors(sensorDtos));
+        var pkt = AirAlarmStatusPacket.Create();
+        AirAlarmStatusPacket.SetAlarmLevel(pkt, highestAlarm.Value.ToString());
+        AirAlarmStatusPacket.SetMode(pkt, alarm.CurrentMode.ToString());
+        AirAlarmStatusPacket.SetAutoMode(pkt, alarm.AutoMode);
+        AirAlarmStatusPacket.SetLocked(pkt, _lock.IsLocked(uid));
+        AirAlarmStatusPacket.SetPressure(pkt, pressure);
+        AirAlarmStatusPacket.SetTemperatureC(pkt, temperature - 273.15f);
+        AirAlarmStatusPacket.SetVents(pkt, alarm.VentData.Count);
+        AirAlarmStatusPacket.SetScrubbers(pkt, alarm.ScrubberData.Count);
+        AirAlarmStatusPacket.SetSensors(pkt, alarm.SensorData.Count);
+        AirAlarmStatusPacket.SetGasSummary(pkt, $"O2: {o2:0.0} mol | N2: {n2:0.0} mol | CO2: {co2:0.0} mol | Plasma: {plasma:0.0} mol");
+        AirAlarmStatusPacket.SetVentsRaw(pkt, AtmosControlCodec.EncodeVents(ventDtos));
+        AirAlarmStatusPacket.SetScrubbersRaw(pkt, AtmosControlCodec.EncodeScrubbers(scrubberDtos));
+        AirAlarmStatusPacket.SetSensorsRaw(pkt, AtmosControlCodec.EncodeSensors(sensorDtos));
 
         _deviceLink.InvokePort((uid, srcComp), PortAirAlarmStatusSource, ref pkt);
         _deviceLink.InvokePort((uid, srcComp), PortMachineStatusSender, ref pkt);
@@ -696,7 +699,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
 
     private void OnUpdateThreshold(EntityUid uid, AirAlarmComponent component, AirAlarmUpdateAlarmThresholdMessage args)
     {
-        if (AccessCheck(uid, args.Actor, component))
+        if (AccessCheck(uid, args.Actor, component) && IsDeviceLinkedToAlarm(uid, args.Address))
         {
             if (args.Gas != null)
                 _adminLogger.Add(LogType.AtmosDeviceSetting, LogImpact.Medium, $"{ToPrettyString(args.Actor)} changed {args.Address} {args.Gas} {args.Type} threshold using {ToPrettyString(uid)}");

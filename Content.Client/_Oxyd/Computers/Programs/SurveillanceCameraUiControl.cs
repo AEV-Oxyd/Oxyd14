@@ -619,7 +619,8 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
             activeSet.Add(f.CameraEntity);
 
         var q = (_searchEdit.Text ?? string.Empty).Trim();
-        var shown = 0;
+        var authedCams = new List<CameraDirectoryEntryDto>();
+        var unauthedCams = new List<CameraDirectoryEntryDto>();
         var mapMarkers = new List<DeviceNavMapMarker>();
         foreach (var cam in _lastState.Cameras)
         {
@@ -631,13 +632,16 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
 
             if (!string.IsNullOrEmpty(q) &&
                 !cam.Name.Contains(q, StringComparison.OrdinalIgnoreCase) &&
-                !cam.Zone.Contains(q, StringComparison.OrdinalIgnoreCase) &&
-                !cam.CameraGuid.Contains(q, StringComparison.OrdinalIgnoreCase))
+                !cam.Zone.Contains(q, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            shown++;
+            if (cam.IsAuthorized)
+                authedCams.Add(cam);
+            else
+                unauthedCams.Add(cam);
+
             var net = cam.CameraEntity;
             var isLive = activeSet.Contains(net);
             var isFocused = _lastState.ActiveCamera == net;
@@ -645,9 +649,11 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
                 ? Color.FromHex("#00FFCC")
                 : isLive
                     ? Color.FromHex("#FBFF19")
-                    : cam.Active
-                        ? Color.FromHex("#CC55FF")
-                        : Color.FromHex("#888888");
+                    : !cam.IsAuthorized
+                        ? Color.FromHex("#CC4444")
+                        : cam.Active
+                            ? Color.FromHex("#CC55FF")
+                            : Color.FromHex("#888888");
             mapMarkers.Add(new DeviceNavMapMarker(
                 net,
                 net.ToString(),
@@ -656,32 +662,55 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
                 cam.LocalPosition,
                 blipColor,
                 Selected: isFocused || isLive,
-                Active: cam.Active));
-
-            var livePrefix = isLive ? "[LIVE] " : string.Empty;
-            var micSuffix = cam.HasMicrophone ? " [MIC]" : string.Empty;
-            var stateTag = cam.Active ? string.Empty : " [OFF]";
-            var display = $"{livePrefix}{cam.Name}{micSuffix}{stateTag}";
-            var tooltipName = string.Equals(cam.Name, cam.CameraGuid, StringComparison.OrdinalIgnoreCase)
-                ? $"Camera [{cam.CameraGuid}]"
-                : $"{cam.Name} [{cam.CameraGuid}]";
-            var btn = new ContentButton
-            {
-                Text = display,
-                ToolTip = $"{tooltipName} ({cam.Zone}){(cam.HasMicrophone ? " • Mic" : string.Empty)}{(isLive ? " • STREAMING" : string.Empty)}",
-                HorizontalExpand = true,
-                MinHeight = 28f,
-                Disabled = !cam.Active,
-                Pressed = isFocused || isLive
-            };
-            btn.Label.HorizontalAlignment = HAlignment.Stretch;
-            btn.Label.TextAlignment = HAlignment.Left;
-            btn.Label.ClipText = true;
-            btn.Label.Margin = new Thickness(7, 4);
-            btn.OnPressed += _ => SendProgramMessage(new SurveillanceCameraActionMessage(SurveillanceCameraAction.SelectCamera, cameraEntity: net));
-            _cameraListContainer.AddChild(btn);
+                Active: cam.Active && cam.IsAuthorized));
         }
 
+        void AddCategorySection(string title, Color headerColor, List<CameraDirectoryEntryDto> list, bool isAuthorizedCategory)
+        {
+            if (list.Count == 0)
+                return;
+
+            _cameraListContainer.AddChild(new ContentLabel
+            {
+                Text = $"{title} ({list.Count})",
+                FontColorOverride = headerColor,
+                HorizontalExpand = true,
+                Margin = new Thickness(4, 6, 4, 2)
+            });
+
+            foreach (var cam in list)
+            {
+                var net = cam.CameraEntity;
+                var isLive = activeSet.Contains(net);
+                var isFocused = _lastState.ActiveCamera == net;
+                var livePrefix = isLive ? "[LIVE] " : string.Empty;
+                var micSuffix = cam.HasMicrophone ? " [MIC]" : string.Empty;
+                var stateTag = !isAuthorizedCategory
+                    ? " [LOCKED]"
+                    : cam.Active ? string.Empty : " [OFF]";
+                var display = $"{livePrefix}{cam.Name}{micSuffix}{stateTag}";
+                var btn = new ContentButton
+                {
+                    Text = display,
+                    ToolTip = $"{cam.Name} ({cam.Zone}){(cam.HasMicrophone ? " • Mic" : string.Empty)}{(!isAuthorizedCategory ? " • UNAUTHORIZED" : isLive ? " • STREAMING" : string.Empty)}",
+                    HorizontalExpand = true,
+                    MinHeight = 28f,
+                    Disabled = !cam.Active || !isAuthorizedCategory,
+                    Pressed = isFocused || isLive
+                };
+                btn.Label.HorizontalAlignment = HAlignment.Stretch;
+                btn.Label.TextAlignment = HAlignment.Left;
+                btn.Label.ClipText = true;
+                btn.Label.Margin = new Thickness(7, 4);
+                btn.OnPressed += _ => SendProgramMessage(new SurveillanceCameraActionMessage(SurveillanceCameraAction.SelectCamera, cameraEntity: net));
+                _cameraListContainer.AddChild(btn);
+            }
+        }
+
+        AddCategorySection("AUTHORIZED", Color.FromHex("#66EEAA"), authedCams, isAuthorizedCategory: true);
+        AddCategorySection("UNAUTHORIZED", Color.FromHex("#FF8A8A"), unauthedCams, isAuthorizedCategory: false);
+
+        var shown = authedCams.Count + unauthedCams.Count;
         if (shown == 0)
         {
             _cameraListContainer.AddChild(new ContentLabel
@@ -1359,7 +1388,7 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
         public void UpdateFeed(ActiveCameraFeedDto feed, IEye? eye, bool focused, bool solo, bool multiActive)
         {
             _titleBtn.Text = feed.Name;
-            _titleBtn.ToolTip = $"{feed.Name} [{feed.CameraGuid}] ({feed.Zone})";
+            _titleBtn.ToolTip = $"{feed.Name} ({feed.Zone})";
             _titleBtn.Pressed = focused;
 
             _micTag.Visible = feed.HasMicrophone;
