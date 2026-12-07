@@ -244,6 +244,19 @@ public sealed partial class ClientRemoteScreenSystem : SharedRemoteScreenSystem
         }
     }
 
+    public void InvalidateAllPipSurfaces(int cascadeBounces = 2)
+    {
+        foreach (var list in _pipSurfaces.Values)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                var surface = list[i];
+                if (!surface.Disposed)
+                    surface.InvalidateCapture(cascadeBounces);
+            }
+        }
+    }
+
     public void BeginPipUiFrame()
     {
         _captureDepth = 0;

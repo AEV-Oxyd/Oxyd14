@@ -77,6 +77,14 @@ public static class PipSurfaceRegistry
     {
         RemoteSys.InvalidatePipDevice(deviceGuid, cascadeBounces);
     }
+
+    /// <summary>
+    /// Invalidates all active <see cref="PipScreenSurface"/> instances.
+    /// </summary>
+    public static void InvalidateAll(int cascadeBounces = 2)
+    {
+        RemoteSys.InvalidateAllPipSurfaces(cascadeBounces);
+    }
 }
 
 /// <summary>
