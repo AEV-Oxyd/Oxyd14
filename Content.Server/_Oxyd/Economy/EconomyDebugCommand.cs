@@ -3,7 +3,6 @@ using Content.Server._Oxyd.SanityInsightAndResting;
 using Content.Shared._Oxyd.Sanity;
 using Content.Server.Administration;
 using Content.Server.Stack;
-using Content.Server.Station.Systems;
 using Content.Shared._Oxyd.Economy;
 using Content.Shared.Administration;
 using Content.Shared.Hands.EntitySystems;
@@ -39,23 +38,20 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
             return;
         }
 
-        if (!TryComp<OxydPersonalAccountComponent>(mob, out var personal))
+        if (!Eco.TryGetAccountFromItem(mob, out var accountNumber))
         {
-            ctx.WriteLine($"{EntityManager.ToPrettyString(mob)}: no personal account");
+            ctx.WriteLine($"{EntityManager.ToPrettyString(mob)}: no ID-linked account");
             return;
         }
 
-        if (!Eco.TryGetAccount(personal.AccountNumber, out var acc))
+        if (!Eco.TryGetAccount(accountNumber, out var acc))
         {
-            ctx.WriteLine($"{EntityManager.ToPrettyString(mob)}: acct={personal.AccountNumber} MISSING");
+            ctx.WriteLine($"{EntityManager.ToPrettyString(mob)}: acct={accountNumber} MISSING");
             return;
         }
 
         ctx.WriteLine(
-            $"{EntityManager.ToPrettyString(mob)}: acct={acc.AccountNumber} pin={acc.Pin} bal={acc.Balance} wage={acc.Wage} debt={acc.Debt} employer={acc.Employer}"
-            + (personal.DepartmentAccountNumber is { } d
-                ? $" dept={d} deptPin={personal.DepartmentPin}"
-                : string.Empty));
+            $"{EntityManager.ToPrettyString(mob)}: acct={acc.AccountNumber} pin={acc.Pin} bal={acc.Balance} wage={acc.Wage} debt={acc.Debt} employer={acc.Employer}");
     }
 
     [CommandImplementation("status")]
@@ -76,13 +72,14 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
         }
 
         ctx.WriteLine(
-            $"dept={acc.DepartmentId} acct={acc.AccountNumber} pin={acc.Pin} bal={acc.Balance} wage={acc.Wage} employer={acc.Employer} canMake={acc.CanMakeAccounts}");
+            $"dept={acc.DepartmentId} acct={acc.AccountNumber} pin={acc.Pin} bal={acc.Balance} wage={acc.Wage} employer={acc.Employer}");
     }
 
     [CommandImplementation("create")]
     public void Create(IInvocationContext ctx, string owner, int balance)
     {
-        var acc = Eco.CreateAccount(owner, owner, balance, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageNone);
+        var cfg = Eco.Config;
+        var acc = Eco.CreateAccount(owner, owner, balance, cfg.EmployerService, cfg.WageNone);
         ctx.WriteLine($"created acct={acc.AccountNumber} pin={acc.Pin} bal={acc.Balance}");
     }
 
@@ -160,7 +157,7 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
     {
         if (mode == "force")
         {
-            Eco.ForcePayday();
+            Eco.RunPayday();
             ctx.WriteLine("economy:payday force complete");
             return;
         }
@@ -199,9 +196,9 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
     public void GiveCash(IInvocationContext ctx, int amount)
     {
         var uid = ExecutingEntity(ctx) ?? throw new InvalidOperationException("no executing entity");
-        var cash = GetSys<StackSystem>().SpawnAtPosition(amount, (ProtoId<StackPrototype>)"Credit", Transform(uid).Coordinates);
+        var cash = GetSys<StackSystem>().SpawnAtPosition(amount, (ProtoId<StackPrototype>)"OxydCredits", Transform(uid).Coordinates);
         GetSys<SharedHandsSystem>().TryPickupAnyHand(uid, cash, checkActionBlocker: false);
-        ctx.WriteLine($"gave {amount} Credit to {EntityManager.ToPrettyString(uid)}");
+        ctx.WriteLine($"gave {amount} OxydCredits to {EntityManager.ToPrettyString(uid)}");
     }
 
     [CommandImplementation("place")]
@@ -284,7 +281,8 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
     public void Setup(IInvocationContext ctx, string scenario)
     {
         var uid = ExecutingEntity(ctx) ?? throw new InvalidOperationException("no executing entity");
-        var service = Eco.FindDepartmentAccount(OxydEconomyConstants.EmployerService);
+        var cfg = Eco.Config;
+        var service = Eco.FindDepartmentAccount(cfg.EmployerService);
         switch (scenario)
         {
             case "club-pos":
@@ -299,7 +297,7 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
                 }
                 break;
             case "payday-retainer":
-                if (Eco.FindDepartmentAccount(OxydEconomyConstants.EmployerCargo) is { } cargo)
+                if (Eco.FindDepartmentAccount(cfg.EmployerCargo) is { } cargo)
                     Eco.TrySetBalance(cargo.AccountNumber, 50000);
                 if (service != null)
                     Eco.TrySetBalance(service.AccountNumber, 500);
@@ -324,7 +322,7 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
                 Place(ctx, "send");
                 Place(ctx, "recv");
                 GetSys<OxydTradeSystem>().EnsureSeeded();
-                if (Eco.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild) is { } guild)
+                if (Eco.FindDepartmentAccount(cfg.EmployerGuild) is { } guild)
                 {
                     Link(ctx, "send", guild.AccountNumber);
                     Link(ctx, "recv", guild.AccountNumber);
@@ -378,13 +376,6 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
             ctx.WriteLine(
                 $"#{acc.AccountNumber} {acc.OwnerName} bal={acc.Balance}{(acc.Suspended ? " SUS" : "")}{(acc.IsDepartment ? " DEPT" : "")}");
         }
-    }
-
-    [CommandImplementation("sync")]
-    public void Sync(IInvocationContext ctx)
-    {
-        Eco.SyncDepartmentsFromCargo();
-        ctx.WriteLine("department accounts synced from cargo bank");
     }
 
     [CommandImplementation("trade")]
@@ -441,7 +432,7 @@ public sealed partial class EconomyDebugCommand : ToolshedCommand
                     return;
                 }
 
-                var guild = Eco.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild)
+                var guild = Eco.FindDepartmentAccount(Eco.Config.EmployerGuild)
                             ?? throw new InvalidOperationException("no guild");
                 var loader = uid; // cart keyed by loader; use self
                 trade.ClearCart(loader);

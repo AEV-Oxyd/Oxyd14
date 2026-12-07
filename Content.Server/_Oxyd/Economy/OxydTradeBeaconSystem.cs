@@ -3,6 +3,8 @@ using System.Linq;
 using Content.Shared._Oxyd.AstersGuild;
 using Content.Shared._Oxyd.Economy;
 using Content.Shared.DeviceLinking.Components;
+using Content.Shared.DeviceLinking.Events;
+using Content.Shared.DeviceLinking.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Robust.Server.GameObjects;
@@ -17,6 +19,7 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
     [Dependency] private OxydTradeSystem _trade = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private IGameTiming _timing = default!;
 
     [SubscribeLocalEvent]
@@ -28,30 +31,50 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
         => PushReceiving(ent);
 
     [SubscribeLocalEvent]
+    private void OnSendNewLink(Entity<OxydTradeBeaconSendingComponent> ent, ref NewLinkEvent args)
+    {
+        if (args.Sink != ent.Owner || !TryComp<OxydTradeConsoleComponent>(args.Source, out var console))
+            return;
+
+        if (console.Account != OxydEconomyConfigPrototype.InvalidAccount)
+            ent.Comp.LinkedAccountNumber = console.Account;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRecvNewLink(Entity<OxydTradeBeaconReceivingComponent> ent, ref NewLinkEvent args)
+    {
+        if (args.Sink != ent.Owner || !TryComp<OxydTradeConsoleComponent>(args.Source, out var console))
+            return;
+
+        if (console.Account != OxydEconomyConfigPrototype.InvalidAccount)
+            ent.Comp.LinkedAccountNumber = console.Account;
+    }
+
+    [SubscribeLocalEvent]
     private void OnSendLink(Entity<OxydTradeBeaconSendingComponent> ent, ref OxydTradeBeaconLinkMessage args)
     {
-        if (!TryLinkAccount(ent.Comp.LinkedAccountNumber, args.Actor, args.AccountNumber, out var linkErr))
+        if (!TryAuthenticateLink(args.Actor, args.AccountNumber, args.Pin, out var linkErr))
         {
             PushSending(ent, error: linkErr);
             return;
         }
 
+        UnlinkTradeConsoles(ent.Owner);
         ent.Comp.LinkedAccountNumber = args.AccountNumber;
-        Dirty(ent);
         PushSending(ent, status: $"Linked #{args.AccountNumber}");
     }
 
     [SubscribeLocalEvent]
     private void OnRecvLink(Entity<OxydTradeBeaconReceivingComponent> ent, ref OxydTradeBeaconLinkMessage args)
     {
-        if (!TryLinkAccount(ent.Comp.LinkedAccountNumber, args.Actor, args.AccountNumber, out var linkErr))
+        if (!TryAuthenticateLink(args.Actor, args.AccountNumber, args.Pin, out var linkErr))
         {
             PushReceiving(ent, error: linkErr);
             return;
         }
 
+        UnlinkTradeConsoles(ent.Owner);
         ent.Comp.LinkedAccountNumber = args.AccountNumber;
-        Dirty(ent);
         PushReceiving(ent, status: $"Linked #{args.AccountNumber}");
     }
 
@@ -71,7 +94,7 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
             return;
         }
 
-        var slave = !(acct.IsDepartment && acct.DepartmentId == OxydEconomyConstants.EmployerGuild);
+        var slave = !(acct.IsDepartment && acct.DepartmentId == _economy.Config.EmployerGuild);
         var offered = _trade.TryFulfillOffersNear(ent, ent.Comp.Range, acct.AccountNumber, slave, out var offerPaid, out var exportErr);
         var exported = _trade.ExportGoodsNear(ent, ent.Comp.Range, acct.AccountNumber);
         if (!offered && exported == 0)
@@ -82,7 +105,6 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
 
         var paid = (offered ? offerPaid : 0) + exported;
         ent.Comp.NextExportReady = _timing.CurTime + ent.Comp.Cooldown;
-        Dirty(ent);
         _popup.PopupEntity($"Exported goods for {paid}cr.", ent, args.Actor);
         PushSending(ent, status: $"Paid {paid}cr");
     }
@@ -96,7 +118,8 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
             return;
         }
 
-        if (!_trade.TryFulfillOrder(args.OrderId, Transform(ent).Coordinates, FulfillerAccounts(args.Actor), out var err))
+        var authorized = GetAuthorizedAccounts(ent.Owner, ent.Comp.LinkedAccountNumber, args.Actor);
+        if (!_trade.TryFulfillOrder(args.OrderId, Transform(ent).Coordinates, authorized, out var err))
         {
             PushReceiving(ent, error: err);
             return;
@@ -109,85 +132,136 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSendInteract(Entity<OxydTradeBeaconSendingComponent> ent, ref InteractUsingEvent args)
     {
-        // Swipe ID with OxydBankId to link
-        var card = args.Used;
-        if (TryComp<Content.Shared.PDA.PdaComponent>(card, out var pda) && pda.ContainedId != null)
-            card = pda.ContainedId.Value;
-
-        if (!TryComp<OxydBankIdComponent>(card, out var bank))
+        if (!_economy.TryGetAccountFromItem(args.Used, out var accountNumber))
             return;
 
-        if (!TryLinkAccount(ent.Comp.LinkedAccountNumber, args.User, bank.AccountNumber, out var linkErr))
+        if (!_economy.TryGetAccount(accountNumber, out _))
         {
-            _popup.PopupEntity(linkErr, ent, args.User);
+            _popup.PopupEntity("Unknown account.", ent, args.User);
             return;
         }
 
-        ent.Comp.LinkedAccountNumber = bank.AccountNumber;
-        Dirty(ent);
-        _popup.PopupEntity($"Linked account #{bank.AccountNumber}.", ent, args.User);
-        PushSending(ent, status: $"Linked #{bank.AccountNumber}");
+        var unlinked = UnlinkTradeConsoles(ent.Owner);
+        ent.Comp.LinkedAccountNumber = accountNumber;
+        var msg = unlinked
+            ? $"Unlinked from trade console; linked account #{accountNumber}."
+            : $"Linked account #{accountNumber}.";
+        _popup.PopupEntity(msg, ent, args.User);
+        PushSending(ent, status: $"Linked #{accountNumber}");
         args.Handled = true;
     }
 
-    /// <summary>Account linking is ownership-checked: the target must be an account the
-    /// actor controls, and a beacon already paying out to another account can only be
-    /// retargeted by someone who controls that payout — otherwise anyone could hijack
-    /// a department beacon's export money.</summary>
-    private bool TryLinkAccount(int? current, EntityUid actor, int accountNumber, [NotNullWhen(false)] out string? error)
+    [SubscribeLocalEvent]
+    private void OnRecvInteract(Entity<OxydTradeBeaconReceivingComponent> ent, ref InteractUsingEvent args)
     {
-        error = null;
+        if (!_economy.TryGetAccountFromItem(args.Used, out var accountNumber))
+            return;
+
         if (!_economy.TryGetAccount(accountNumber, out _))
         {
-            error = "Unknown account";
-            return false;
+            _popup.PopupEntity("Unknown account.", ent, args.User);
+            return;
         }
 
-        if (!ActorControlsAccount(actor, accountNumber))
-        {
-            error = "Not your account";
-            return false;
-        }
+        var unlinked = UnlinkTradeConsoles(ent.Owner);
+        ent.Comp.LinkedAccountNumber = accountNumber;
+        var msg = unlinked
+            ? $"Unlinked from trade console; linked account #{accountNumber}."
+            : $"Linked account #{accountNumber}.";
+        _popup.PopupEntity(msg, ent, args.User);
+        PushReceiving(ent, status: $"Linked #{accountNumber}");
+        args.Handled = true;
+    }
 
-        // null/0 means unset; a beacon already paying another account can only be
-        // retargeted by someone who controls that payout.
-        if (current is > 0 && current != accountNumber && !ActorControlsAccount(actor, current.Value))
+    /// <summary>Updates a beacon's linked account when a device-linked trade console switches accounts.</summary>
+    public void SyncLinkedConsoleAccount(EntityUid beacon, int accountNumber)
+    {
+        if (TryComp<OxydTradeBeaconSendingComponent>(beacon, out var send))
+            send.LinkedAccountNumber = accountNumber;
+
+        if (TryComp<OxydTradeBeaconReceivingComponent>(beacon, out var recv))
+            recv.LinkedAccountNumber = accountNumber;
+    }
+
+    private bool TryAuthenticateLink(EntityUid actor, int accountNumber, int pin, [NotNullWhen(false)] out string? error)
+    {
+        error = null;
+        if (!_economy.TryLogin(accountNumber, pin, out _, "TradeBeacon", actor))
         {
-            error = "Beacon already pays another account";
+            error = "Invalid account number or PIN";
             return false;
         }
 
         return true;
     }
 
-    private bool ActorControlsAccount(EntityUid actor, int accountNumber)
+    private bool UnlinkTradeConsoles(EntityUid beacon)
     {
-        var accounts = FulfillerAccounts(actor);
-        return accounts != null && accounts.Contains(accountNumber);
+        if (!TryComp<DeviceLinkSinkComponent>(beacon, out var sink) || sink.LinkedSources.Count == 0)
+            return false;
+
+        var removed = false;
+        var sources = sink.LinkedSources.ToArray();
+        foreach (var source in sources)
+        {
+            if (!HasComp<OxydTradeConsoleComponent>(source))
+                continue;
+
+            _deviceLink.RemoveSinkFromSource((source, null), (beacon, sink));
+            removed = true;
+        }
+
+        return removed;
     }
 
-    private void ResolvePayout(EntityUid beacon, int? linked, out OxydMoneyAccountData? acct, out string? error)
+    private int[]? GetAuthorizedAccounts(EntityUid beacon, int linkedAccount, EntityUid actor)
     {
-        acct = null;
-        error = null;
+        var accounts = new List<int>();
+        if (linkedAccount != OxydEconomyConfigPrototype.InvalidAccount)
+            accounts.Add(linkedAccount);
 
-        // Eris pallet/beacon sales pay the account linked to the device-linked trade console program first.
         if (TryComp<DeviceLinkSinkComponent>(beacon, out var sink))
         {
             foreach (var source in sink.LinkedSources)
             {
                 if (TryComp<OxydTradeConsoleComponent>(source, out var console) &&
-                    console.Account is { } consoleAcct &&
-                    _economy.TryGetAccount(consoleAcct, out acct) &&
-                    !acct.Suspended)
-                    return;
+                    console.Account != OxydEconomyConfigPrototype.InvalidAccount &&
+                    !accounts.Contains(console.Account))
+                {
+                    accounts.Add(console.Account);
+                }
             }
         }
 
-        if (linked is { } num && _economy.TryGetAccount(num, out acct))
+        if (_economy.TryGetAccountFromItem(actor, out var wornAccount) && !accounts.Contains(wornAccount))
+            accounts.Add(wornAccount);
+
+        return accounts.Count == 0 ? null : accounts.ToArray();
+    }
+
+    private void ResolvePayout(EntityUid beacon, int linked, out OxydMoneyAccountData? acct, out string? error)
+    {
+        acct = null;
+        error = null;
+
+        if (TryComp<DeviceLinkSinkComponent>(beacon, out var sink))
+        {
+            foreach (var source in sink.LinkedSources)
+            {
+                if (TryComp<OxydTradeConsoleComponent>(source, out var console) &&
+                    console.Account != OxydEconomyConfigPrototype.InvalidAccount &&
+                    _economy.TryGetAccount(console.Account, out acct) &&
+                    !acct.Suspended)
+                {
+                    return;
+                }
+            }
+        }
+
+        if (linked != OxydEconomyConfigPrototype.InvalidAccount && _economy.TryGetAccount(linked, out acct))
             return;
 
-        acct = _economy.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild);
+        acct = _economy.FindDepartmentAccount(_economy.Config.EmployerGuild);
         if (acct == null)
             error = "No payout account";
     }
@@ -203,24 +277,6 @@ public sealed partial class OxydTradeBeaconSystem : EntitySystem
             Error = error,
             Status = status ?? (ready ? "Ready to export" : "Cooling down"),
         });
-    }
-
-    /// <summary>Every account the fulfiller controls — personal plus department —
-    /// so the trade system can check order ownership before delivering.</summary>
-    private int[]? FulfillerAccounts(EntityUid actor)
-    {
-        var accounts = new List<int>();
-        if (TryComp<OxydPersonalAccountComponent>(actor, out var personal))
-        {
-            accounts.Add(personal.AccountNumber);
-            if (personal.DepartmentAccountNumber is { } dept)
-                accounts.Add(dept);
-        }
-
-        if (accounts.Count == 0 && TryComp<OxydBankIdComponent>(actor, out var bankId))
-            accounts.Add(bankId.AccountNumber);
-
-        return accounts.Count == 0 ? null : accounts.ToArray();
     }
 
     private void PushReceiving(Entity<OxydTradeBeaconReceivingComponent> ent, string? error = null, string? status = null)

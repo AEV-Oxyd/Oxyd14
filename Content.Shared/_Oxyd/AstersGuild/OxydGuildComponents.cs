@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Economy;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -13,10 +14,9 @@ namespace Content.Shared._Oxyd.AstersGuild;
 [RegisterComponent]
 public sealed partial class OxydTradeConsoleComponent : Component
 {
-    /// <summary>Account the console buys with and is paid into. Only meaningful while
-    /// <see cref="SessionActor"/> is set — spending requires that actor's session.</summary>
+    /// <summary>Account the console buys with and is paid into (<see cref="OxydEconomyConfigPrototype.InvalidAccount"/> when unset).</summary>
     [ViewVariables]
-    public int? Account;
+    public int Account = OxydEconomyConfigPrototype.InvalidAccount;
 
     /// <summary>The actor who PIN-logged this console. Only they may mutate console
     /// state or spend from <see cref="Account"/>; cleared when their window closes.

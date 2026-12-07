@@ -37,7 +37,6 @@
   wage: 0
   initialBalance: -1
   departmentAccountAccess: true
-  canMakeAccounts: true
   employer: Cargo
 
 - type: oxydJobEconomy
@@ -45,5 +44,4 @@
   wage: 600
   initialBalance: -1
   departmentAccountAccess: true
-  canMakeAccounts: true
   employer: Cargo

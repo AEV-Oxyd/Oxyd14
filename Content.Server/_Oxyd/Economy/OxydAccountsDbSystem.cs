@@ -1,11 +1,12 @@
 using System.Linq;
 using Content.Shared._Oxyd.Economy;
+using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Robust.Server.GameObjects;
 
 namespace Content.Server._Oxyd.Economy;
 
-/// <summary>Eris Accounts uplink terminal against <see cref="OxydEconomySystem"/>.</summary>
+/// <summary>Eris Accounts uplink terminal (HoP) against <see cref="OxydEconomySystem"/>.</summary>
 public sealed partial class OxydAccountsDbSystem : EntitySystem
 {
     [Dependency] private UserInterfaceSystem _ui = default!;
@@ -29,16 +30,14 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
 
         ent.Comp.DetailAccount = args.AccountNumber;
         ent.Comp.Creating = false;
-        Dirty(ent);
         PushState(ent, args.Actor);
     }
 
     [SubscribeLocalEvent]
     private void OnBack(Entity<OxydAccountsDbComponent> ent, ref OxydAccountsDbBackMessage args)
     {
-        ent.Comp.DetailAccount = null;
+        ent.Comp.DetailAccount = OxydEconomyConfigPrototype.InvalidAccount;
         ent.Comp.Creating = false;
-        Dirty(ent);
         PushState(ent, args.Actor);
     }
 
@@ -52,8 +51,7 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
         }
 
         ent.Comp.Creating = true;
-        ent.Comp.DetailAccount = null;
-        Dirty(ent);
+        ent.Comp.DetailAccount = OxydEconomyConfigPrototype.InvalidAccount;
         PushState(ent, args.Actor);
     }
 
@@ -73,11 +71,11 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
             return;
         }
 
-        // Eris opens accounts empty; money is added afterwards from the funding account.
-        var acc = _economy.CreateAccount(name, name, 0, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageNone);
+        var cfg = _economy.Config;
+        // Eris opens accounts empty; money is added afterwards from an authenticated funding account.
+        var acc = _economy.CreateAccount(name, name, 0, cfg.EmployerService, cfg.WageNone);
         ent.Comp.Creating = false;
         ent.Comp.DetailAccount = acc.AccountNumber;
-        Dirty(ent);
         PushState(ent, args.Actor, status: $"Created #{acc.AccountNumber} PIN {acc.Pin}");
     }
 
@@ -90,21 +88,22 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
             return;
         }
 
-        if (!_economy.TryGetAccount(args.AccountNumber, out var acc))
+        // Setting the funding account requires valid credentials (number + PIN) for that account.
+        if (!_economy.TryLogin(args.AccountNumber, args.Pin, out var acc, "AccountsDB", args.Actor))
         {
-            PushState(ent, args.Actor, error: "Unknown account");
+            PushState(ent, args.Actor, error: "Invalid account number or PIN");
             return;
         }
 
         ent.Comp.FundingAccount = acc.AccountNumber;
-        Dirty(ent);
         PushState(ent, args.Actor, status: $"Funding from #{acc.AccountNumber}");
     }
 
     [SubscribeLocalEvent]
     private void OnFund(Entity<OxydAccountsDbComponent> ent, ref OxydAccountsDbFundMessage args)
     {
-        if (!HasAccess(ent, args.Actor) || ent.Comp.DetailAccount is not { } num)
+        var num = ent.Comp.DetailAccount;
+        if (!HasAccess(ent, args.Actor) || num == OxydEconomyConfigPrototype.InvalidAccount)
         {
             PushState(ent, args.Actor, error: "Access denied");
             return;
@@ -112,7 +111,7 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
 
         if (FundingAccount(ent) is not { } funder)
         {
-            PushState(ent, args.Actor, error: "Set a funding account");
+            PushState(ent, args.Actor, error: "Authenticate a funding account first");
             return;
         }
 
@@ -128,7 +127,8 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnToggleSuspend(Entity<OxydAccountsDbComponent> ent, ref OxydAccountsDbToggleSuspendMessage args)
     {
-        if (!HasAccess(ent, args.Actor) || ent.Comp.DetailAccount is not { } num)
+        var num = ent.Comp.DetailAccount;
+        if (!HasAccess(ent, args.Actor) || num == OxydEconomyConfigPrototype.InvalidAccount)
         {
             PushState(ent, args.Actor, error: "Access denied");
             return;
@@ -145,36 +145,19 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnAdjust(Entity<OxydAccountsDbComponent> ent, ref OxydAccountsDbAdjustMessage args)
-    {
-        if (!HasAccess(ent, args.Actor) || ent.Comp.DetailAccount is not { } num)
-        {
-            PushState(ent, args.Actor, error: "Access denied");
-            return;
-        }
-
-        if (!_economy.TrySilentAdjust(num, args.Delta, args.Delta >= 0 ? "Silent add funds" : "Silent remove funds",
-                "AccountsDB"))
-        {
-            PushState(ent, args.Actor, error: "Adjust failed");
-            return;
-        }
-
-        PushState(ent, args.Actor, status: $"Adjusted by {args.Delta}");
-    }
-
-    [SubscribeLocalEvent]
     private void OnRevoke(Entity<OxydAccountsDbComponent> ent, ref OxydAccountsDbRevokePayrollMessage args)
     {
-        if (!HasAccess(ent, args.Actor) || ent.Comp.DetailAccount is not { } num)
+        var num = ent.Comp.DetailAccount;
+        if (!HasAccess(ent, args.Actor) || num == OxydEconomyConfigPrototype.InvalidAccount)
         {
             PushState(ent, args.Actor, error: "Access denied");
             return;
         }
 
-        if (FundingAccount(ent) is not { } dest)
+        var dest = FundingAccount(ent) ?? _economy.FindDepartmentAccount(_economy.Config.EmployerCargo);
+        if (dest == null)
         {
-            PushState(ent, args.Actor, error: "No destination department");
+            PushState(ent, args.Actor, error: "Set a destination funding account");
             return;
         }
 
@@ -187,19 +170,19 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
         PushState(ent, args.Actor, status: "Payroll revoked");
     }
 
-    /// <summary>The chosen funding account, or the configured department's account.</summary>
+    /// <summary>The PIN-authenticated funding account, or null if none has been configured.</summary>
     private OxydMoneyAccountData? FundingAccount(Entity<OxydAccountsDbComponent> ent)
     {
-        if (ent.Comp.FundingAccount is { } number)
-            return _economy.TryGetAccount(number, out var chosen) ? chosen : null;
-
-        return ent.Comp.FundingDepartment is { } dept ? _economy.FindDepartmentAccount(dept) : null;
+        var number = ent.Comp.FundingAccount;
+        return number != OxydEconomyConfigPrototype.InvalidAccount && _economy.TryGetAccount(number, out var chosen)
+            ? chosen
+            : null;
     }
 
     private bool HasAccess(EntityUid console, EntityUid user)
     {
-        // No AccessReader → open for debug/QA spawns. With reader → HoP/Captain gate.
-        if (!HasComp<Content.Shared.Access.Components.AccessReaderComponent>(console))
+        // No AccessReader -> open for debug/QA spawns. With reader -> HoP/Captain gate.
+        if (!HasComp<AccessReaderComponent>(console))
             return true;
 
         return _access.IsAllowed(user, console);
@@ -207,8 +190,7 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
 
     /// <summary>Pushes a per-actor state to every viewer: balances and account details
     /// only go to actors who pass <see cref="HasAccess"/>, and error/status text only to
-    /// the actor whose action produced it. The shared UI state is never used — it would
-    /// broadcast every account's balance to unauthorized viewers.</summary>
+    /// the actor whose action produced it.</summary>
     private void PushState(Entity<OxydAccountsDbComponent> ent, EntityUid user, string? error = null, string? status = null)
     {
         foreach (var actor in _ui.GetActors(ent.Owner, OxydAccountsDbUiKey.Key))
@@ -242,7 +224,8 @@ public sealed partial class OxydAccountsDbSystem : EntitySystem
                     state.FundingName = funding.OwnerName;
                 }
 
-                if (ent.Comp.DetailAccount is { } num && _economy.TryGetAccount(num, out var detail))
+                var num = ent.Comp.DetailAccount;
+                if (num != OxydEconomyConfigPrototype.InvalidAccount && _economy.TryGetAccount(num, out var detail))
                 {
                     state.DetailAccount = detail.AccountNumber;
                     state.DetailOwner = detail.OwnerName;

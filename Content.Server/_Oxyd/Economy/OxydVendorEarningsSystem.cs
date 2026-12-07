@@ -4,8 +4,6 @@ using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.Emag.Components;
 using Content.Shared.Hands.EntitySystems;
-using Content.Shared.Inventory;
-using Content.Shared.PDA;
 using Content.Shared.Popups;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Stacks;
@@ -23,12 +21,10 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StackSystem _stacks = default!;
-    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private SharedPowerReceiverSystem _receiver = default!;
 
-    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
     private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     [SubscribeLocalEvent]
@@ -140,7 +136,7 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
         var heldCount = 0;
         if (held != null &&
             TryComp<StackComponent>(held.Value, out var stack) &&
-            (stack.StackTypeId == CreditStack.Id || stack.StackTypeId == OxydCreditStack.Id))
+            stack.StackTypeId == OxydCreditStack.Id)
         {
             holdingCredits = true;
             heldCount = stack.Count;
@@ -156,7 +152,7 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
             return true;
         }
 
-        if (TryGetPersonalAccount(user, out var acct))
+        if (_economy.TryGetAccountFromItem(user, out var acct))
         {
             if (_economy.TryAdjust(acct, -price, "Vendor purchase", "Vending"))
                 return true;
@@ -173,35 +169,12 @@ public sealed partial class OxydVendorEarningsSystem : EntitySystem
     /// earnings account rejects the credit after the buyer was already charged.</summary>
     private void RefundBuyer(EntityUid user, int price)
     {
-        if (TryGetPersonalAccount(user, out var acct))
+        if (_economy.TryGetAccountFromItem(user, out var acct))
         {
             _economy.TryAdjust(acct, price, "Vendor refund", "Vending");
             return;
         }
 
         _stacks.SpawnAtPosition(price, OxydCreditStack, Transform(user).Coordinates);
-    }
-
-    private bool TryGetPersonalAccount(EntityUid user, out int account)
-    {
-        account = 0;
-        if (TryComp<OxydPersonalAccountComponent>(user, out var personal))
-        {
-            account = personal.AccountNumber;
-            return true;
-        }
-
-        if (!_inventory.TryGetSlotEntity(user, "id", out var idUid))
-            return false;
-
-        var card = idUid.Value;
-        if (TryComp<PdaComponent>(idUid, out var pda) && pda.ContainedId != null)
-            card = pda.ContainedId.Value;
-
-        if (!TryComp<OxydBankIdComponent>(card, out var bank))
-            return false;
-
-        account = bank.AccountNumber;
-        return true;
     }
 }

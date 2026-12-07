@@ -64,7 +64,7 @@
   components:
   - type: Sprite
     sprite: Objects/Misc/module.rsi
-    state: rndmajordisk
+    state: datadisk_encrypted
   - type: OxydResearchPointsDisk
     points: 5000
   - type: Item

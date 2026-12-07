@@ -204,6 +204,7 @@ oxyd-medical-effect-stim = Boosts { $skill } by { $amount } while metabolised.
 oxyd-medical-effect-chem-sanity = Applies { $amount } sanity while metabolised.
 oxyd-medical-effect-mend-bone = Mends a random fractured organ.
 oxyd-medical-effect-heal-organ = Repairs damage to the most wounded organs.
+oxyd-medical-effect-damage-organ = Deals {$amount} damage to the {$organ}.
 oxyd-medical-effect-reduce-addiction = Advances addiction recovery.
 oxyd-medical-effect-suppress-withdrawal = Suppresses withdrawal cravings.
 oxyd-medical-effect-seal-wounds = Stops active bleeding.

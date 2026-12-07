@@ -1,15 +1,10 @@
 using Content.Shared._Oxyd.Economy;
-using Content.Shared.Cargo.Prototypes;
-using Robust.Shared.Network;
-using Robust.Shared.Player;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Economy;
 
 /// <summary>
-/// The round's banking server (Eris station accounts database). One per round: it holds every
-/// money account so the economy runs from entity state instead of system fields. The department
-/// accounts it opens are listed on its prototype.
+/// The round's banking server (Eris station accounts database). One singleton entity per round:
+/// holds every money account so the economy runs from entity state instead of system fields.
 /// </summary>
 [RegisterComponent, Access(typeof(OxydEconomySystem))]
 public sealed partial class OxydBankingServerComponent : Component
@@ -21,24 +16,23 @@ public sealed partial class OxydBankingServerComponent : Component
     [DataField]
     public int FirstAccountNumber = 111111;
 
+    /// <summary>Optional payday interval override; null uses <see cref="OxydEconomyConfigPrototype.PaydayIntervalMinutes"/>.</summary>
     [DataField]
-    public TimeSpan PaydayInterval = TimeSpan.FromMinutes(OxydEconomyConstants.PaydayIntervalMinutes);
+    public TimeSpan? PaydayInterval;
 
     [ViewVariables]
     public Dictionary<int, OxydMoneyAccountData> Accounts = new();
 
-    /// <summary>Balance last pushed to StationBankAccount per account. Syncs apply only the change.</summary>
+    /// <summary>Deferred spawn PIN messages waiting for <c>PlayerSpawnCompleteEvent</c>.</summary>
     [ViewVariables]
-    public Dictionary<int, int> CargoSyncedBalance = new();
+    public Dictionary<EntityUid, string> PendingPinMessages = new();
 
-    /// <summary>Account number to the mob that holds it, for the character-window balance.</summary>
+    /// <summary>Cached list of active (non-suspended) accounts for ATM directory states.</summary>
     [ViewVariables]
-    public Dictionary<int, EntityUid> Holders = new();
+    public List<OxydAtmAccountEntry> CachedAtmDirectory = new();
 
-    /// <summary>Personal account number to the player's stable user id, so a respawned
-    /// body can reclaim the account orphaned on the old body. Server-only.</summary>
     [ViewVariables]
-    public Dictionary<int, NetUserId> AccountOwners = new();
+    public bool AtmDirectoryDirty = true;
 
     [ViewVariables]
     public int NextAccountNumber;
@@ -58,11 +52,6 @@ public sealed partial class OxydDepartmentAccountEntry
     [DataField]
     public string? Name;
 
-    /// <summary>Cargo account this department mirrors. Its balance seeds and tracks the account.</summary>
-    [DataField]
-    public ProtoId<CargoAccountPrototype>? CargoAccount;
-
-    /// <summary>Opening balance when there is no cargo account to read.</summary>
     [DataField]
     public int StartingBalance;
 
@@ -72,7 +61,4 @@ public sealed partial class OxydDepartmentAccountEntry
 
     [DataField]
     public int Wage;
-
-    [DataField]
-    public bool CanMakeAccounts;
 }

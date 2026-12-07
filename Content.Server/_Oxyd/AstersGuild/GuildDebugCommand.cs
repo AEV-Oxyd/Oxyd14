@@ -31,7 +31,7 @@ public sealed class GuildCommand : ToolshedCommand
     public void Credit(IInvocationContext ctx, int amount)
     {
         _economy ??= GetSys<Content.Server._Oxyd.Economy.OxydEconomySystem>();
-        var guild = _economy.FindDepartmentAccount(Content.Shared._Oxyd.Economy.OxydEconomyConstants.EmployerGuild);
+        var guild = _economy.FindDepartmentAccount(_economy.Config.EmployerGuild);
         if (guild == null) { ctx.WriteLine("guild: no department account"); return; }
         _economy.TryAdjust(guild.AccountNumber, amount, "Debug credit", "GuildDebug");
         ctx.WriteLine($"guild: credited {amount}cr; balance={guild.Balance}cr");
@@ -42,7 +42,7 @@ public sealed class GuildCommand : ToolshedCommand
     public void Balance(IInvocationContext ctx)
     {
         _economy ??= GetSys<Content.Server._Oxyd.Economy.OxydEconomySystem>();
-        var guild = _economy.FindDepartmentAccount(Content.Shared._Oxyd.Economy.OxydEconomyConstants.EmployerGuild);
+        var guild = _economy.FindDepartmentAccount(_economy.Config.EmployerGuild);
         ctx.WriteLine($"guild: balance={(guild?.Balance ?? 0)}cr");
     }
 

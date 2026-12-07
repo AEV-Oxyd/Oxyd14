@@ -181,7 +181,7 @@
   components:
   - type: Sprite
     sprite: Objects/Misc/module.rsi
-    state: radio
+    state: cpu_science
   - type: OxydExplosionWatcher
   - type: Item
     size: Small

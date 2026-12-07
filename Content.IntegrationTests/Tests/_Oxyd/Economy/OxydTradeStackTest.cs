@@ -23,9 +23,9 @@ public sealed class OxydTradeStackTest : GameTest
             var trade = server.System<OxydTradeSystem>();
             trade.EnsureSeeded();
 
-            var guild = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild)
+            var guild = eco.FindDepartmentAccount(eco.Config.EmployerGuild)
                         ?? eco.CreateAccount("Guild Department", "Guild", 10000,
-                            null, 0, true, OxydEconomyConstants.EmployerGuild, canMakeAccounts: true);
+                            null, 0, true, eco.Config.EmployerGuild);
             eco.TrySetBalance(guild.AccountNumber, 10000);
             var before = guild.Balance;
 
@@ -65,10 +65,11 @@ public sealed class OxydTradeStackTest : GameTest
             var trade = server.System<OxydTradeSystem>();
             trade.EnsureSeeded();
 
-            var personal = eco.CreateAccount("Trader", "Trader", 100, OxydEconomyConstants.EmployerService, 0);
-            var guild = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild)
+            var cfg = eco.Config;
+            var personal = eco.CreateAccount("Trader", "Trader", 100, cfg.EmployerService, 0);
+            var guild = eco.FindDepartmentAccount(cfg.EmployerGuild)
                         ?? eco.CreateAccount("Guild Department", "Guild", 5000,
-                            null, 0, true, OxydEconomyConstants.EmployerGuild, canMakeAccounts: true);
+                            null, 0, true, cfg.EmployerGuild);
 
             Assert.That(trade.TryGetStation("Vermouth", out var vermouth), Is.True);
             Assert.That(vermouth!.Offers.ContainsKey("FoodBreadPlain"), Is.True);
@@ -107,10 +108,11 @@ public sealed class OxydTradeStackTest : GameTest
             var trade = server.System<OxydTradeSystem>();
             trade.EnsureSeeded();
 
-            var guild = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild)
+            var cfg = eco.Config;
+            var guild = eco.FindDepartmentAccount(cfg.EmployerGuild)
                         ?? eco.CreateAccount("Guild Department", "Guild", 50000,
-                            null, 0, true, OxydEconomyConstants.EmployerGuild, canMakeAccounts: true);
-            var buyer = eco.CreateAccount("ClubBuyer", "ClubBuyer", 5000, OxydEconomyConstants.EmployerService, 0);
+                            null, 0, true, cfg.EmployerGuild);
+            var buyer = eco.CreateAccount("ClubBuyer", "ClubBuyer", 5000, cfg.EmployerService, 0);
 
             // The cart is a component on the loader, so it needs a real entity.
             var loader = server.ResolveDependency<IEntityManager>().SpawnEntity(null, MapCoordinates.Nullspace);

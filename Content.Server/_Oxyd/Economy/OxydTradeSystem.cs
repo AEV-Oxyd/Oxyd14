@@ -22,6 +22,7 @@ public sealed partial class OxydTradeStateComponent : Component
     public int NextLogId = 1;
     public bool Seeded;
     public TimeSpan NextRestock;
+    public Dictionary<EntityUid, TimeSpan> NextOfferScanByBeacon = new();
 }
 
 /// <summary>
@@ -40,8 +41,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
     public const float HandlingFee = 0.1f;
 
     private static readonly TimeSpan RestockInterval = TimeSpan.FromMinutes(6);
-
-    private Entity<OxydTradeStateComponent>? _state;
+    private static readonly TimeSpan OfferScanCooldown = TimeSpan.FromSeconds(3);
 
     public IReadOnlyDictionary<string, OxydTradeStationRuntime> Stations => EnsureState().Comp.Stations;
     public IReadOnlyList<OxydTradeOrderRuntime> Orders => EnsureState().Comp.Orders;
@@ -61,29 +61,27 @@ public sealed partial class OxydTradeSystem : EntitySystem
 
     private Entity<OxydTradeStateComponent> EnsureState()
     {
-        if (_state is { } cached && !TerminatingOrDeleted(cached))
-            return cached;
-
-        var query = EntityQueryEnumerator<OxydTradeStateComponent>();
-        if (query.MoveNext(out var existing, out var existingComp))
-        {
-            _state = (existing, existingComp);
-            return _state.Value;
-        }
+        if (TrySingle<OxydTradeStateComponent>(out var existing) && !TerminatingOrDeleted(existing.Value))
+            return existing.Value;
 
         var uid = Spawn(null, MapCoordinates.Nullspace);
         var comp = EnsureComp<OxydTradeStateComponent>(uid);
         comp.NextRestock = _timing.CurTime + RestockInterval;
-        _state = (uid, comp);
-        return _state.Value;
+        return (uid, comp);
     }
 
     [SubscribeLocalEvent]
     private void OnRoundCleanup(RoundRestartCleanupEvent ev)
     {
-        if (_state is { } state && !TerminatingOrDeleted(state))
-            Del(state);
-        _state = null;
+        if (TrySingle<OxydTradeStateComponent>(out var state) && !TerminatingOrDeleted(state.Value))
+            Del(state.Value);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnBeaconTerminating(Entity<OxydTradeBeaconSendingComponent> ent, ref EntityTerminatingEvent args)
+    {
+        if (TrySingle<OxydTradeStateComponent>(out var state) && !TerminatingOrDeleted(state.Value))
+            state.Value.Comp.NextOfferScanByBeacon.Remove(ent.Owner);
     }
 
     public void EnsureSeeded()
@@ -109,7 +107,6 @@ public sealed partial class OxydTradeSystem : EntitySystem
             Name = proto.Name,
             Description = proto.Description,
             Discovered = proto.StartDiscovered,
-            Markup = proto.Markup,
             BaseIncome = proto.BaseIncome,
             FavorMax = proto.FavorMax,
             Wealth = 0,
@@ -248,7 +245,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
         }
 
         var cost = cart.Sum(c => c.Price * c.Amount);
-        var isGuild = acct.IsDepartment && acct.DepartmentId == OxydEconomyConstants.EmployerGuild;
+        var isGuild = acct.IsDepartment && acct.DepartmentId == _economy.Config.EmployerGuild;
         var fee = isGuild ? 0 : (int)MathF.Ceiling(cost * HandlingFee);
 
         var state = EnsureState().Comp;
@@ -269,7 +266,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
         return true;
     }
 
-    public bool TryCancelOrder(string orderId, int? actorAccount, [NotNullWhen(false)] out string? error)
+    public bool TryCancelOrder(string orderId, int actorAccount, [NotNullWhen(false)] out string? error)
     {
         error = null;
         var state = EnsureState().Comp;
@@ -280,7 +277,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
             return false;
         }
 
-        if (actorAccount != null && order.RequestingAccount != actorAccount.Value)
+        if (actorAccount != OxydEconomyConfigPrototype.InvalidAccount && order.RequestingAccount != actorAccount)
         {
             error = "Not your order";
             return false;
@@ -318,7 +315,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
             return false;
         }
 
-        var guild = _economy.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild);
+        var guild = _economy.FindDepartmentAccount(_economy.Config.EmployerGuild);
         if (guild == null)
         {
             error = "Guild account missing";
@@ -334,7 +331,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
         }
 
         var total = order.Cost + order.Fee;
-        var isGuild = requester.IsDepartment && requester.DepartmentId == OxydEconomyConstants.EmployerGuild;
+        var isGuild = requester.IsDepartment && requester.DepartmentId == _economy.Config.EmployerGuild;
 
         // Reserve stock
         foreach (var line in order.Lines)
@@ -368,7 +365,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
         {
             // Fee is the Guild's cut; the goods cost goes to the station (Cargo)
             // rather than also being pocketed by the Guild.
-            var costDest = _economy.FindDepartmentAccount(OxydEconomyConstants.EmployerCargo) ?? guild;
+            var costDest = _economy.FindDepartmentAccount(_economy.Config.EmployerCargo) ?? guild;
             if (!_economy.TryGetAccount(order.RequestingAccount, out var reqAcc) ||
                 reqAcc.Balance < order.Fee + order.Cost)
             {
@@ -499,6 +496,17 @@ public sealed partial class OxydTradeSystem : EntitySystem
         error = null;
         EnsureSeeded();
 
+        var state = EnsureState().Comp;
+        var now = _timing.CurTime;
+        if (state.NextOfferScanByBeacon.TryGetValue(beacon, out var nextAllowed) && now < nextAllowed)
+        {
+            error = "Offer scan cooling down";
+            return false;
+        }
+
+        // Record cooldown before scanning so repeated empty scans cannot bypass rate limiting.
+        state.NextOfferScanByBeacon[beacon] = now + OfferScanCooldown;
+
         if (!_economy.TryGetAccount(payoutAccount, out var payout) || payout.Suspended)
         {
             error = "Payout account unavailable";
@@ -534,12 +542,20 @@ public sealed partial class OxydTradeSystem : EntitySystem
         var any = false;
         var invoice = new List<string>();
 
-        foreach (var station in EnsureState().Comp.Stations.Values.Where(s => s.Discovered).Reverse())
+        var stationList = new List<OxydTradeStationRuntime>(state.Stations.Count);
+        foreach (var st in state.Stations.Values)
         {
+            if (st.Discovered)
+                stationList.Add(st);
+        }
+
+        for (var si = stationList.Count - 1; si >= 0; si--)
+        {
+            var station = stationList[si];
             if (only is { } stationFilter && stationFilter.Station != station.Id)
                 continue;
 
-            foreach (var (product, offer) in station.Offers.ToList())
+            foreach (var (product, offer) in station.Offers)
             {
                 if (offer.AmountRemaining <= 0 || offer.ExpiresAt < _timing.CurTime)
                     continue;
@@ -587,23 +603,23 @@ public sealed partial class OxydTradeSystem : EntitySystem
     private bool CreditOfferPayout(int payoutAccount, string stationName, int price, bool slaveCut)
     {
         if (!slaveCut)
-            return _economy.TrySilentAdjust(payoutAccount, price, "Trade offer", stationName);
+            return _economy.TryAdjust(payoutAccount, price, "Trade offer", stationName);
 
-        var guild = _economy.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild);
+        var guild = _economy.FindDepartmentAccount(_economy.Config.EmployerGuild);
         var guildCut = (int)MathF.Floor(price * 0.2f);
         var slaveCutAmt = price - guildCut;
         if (guild == null || guild.AccountNumber == payoutAccount)
-            return _economy.TrySilentAdjust(payoutAccount, price, "Trade offer", stationName);
+            return _economy.TryAdjust(payoutAccount, price, "Trade offer", stationName);
 
-        if (!_economy.TrySilentAdjust(guild.AccountNumber, guildCut, "Trade offer Guild cut", stationName))
+        if (!_economy.TryAdjust(guild.AccountNumber, guildCut, "Trade offer Guild cut", stationName))
             return false;
 
-        if (_economy.TrySilentAdjust(payoutAccount, slaveCutAmt, "Trade offer", stationName))
+        if (_economy.TryAdjust(payoutAccount, slaveCutAmt, "Trade offer", stationName))
             return true;
 
         // The seller's adjust failed after the Guild cut landed — reverse it so the
         // cut isn't collected for a sale that didn't pay out.
-        _economy.TrySilentAdjust(guild.AccountNumber, -guildCut, "Trade offer Guild cut refund", stationName);
+        _economy.TryAdjust(guild.AccountNumber, -guildCut, "Trade offer Guild cut refund", stationName);
         return false;
     }
 
@@ -638,7 +654,7 @@ public sealed partial class OxydTradeSystem : EntitySystem
             return 0;
 
         // Credit before deleting: a failed payout must never destroy goods unpaid.
-        if (!_economy.TrySilentAdjust(payoutAccount, paid, "Trade export", "TradeBeacon"))
+        if (!_economy.TryAdjust(payoutAccount, paid, "Trade export", "TradeBeacon"))
             return 0;
 
         var invoice = new List<string>(toSell.Count);
@@ -734,7 +750,6 @@ public sealed class OxydTradeStationRuntime
     public string Name = string.Empty;
     public string Description = string.Empty;
     public bool Discovered;
-    public float Markup = 1.2f;
     public int BaseIncome;
     public int Wealth;
     public int Favor;

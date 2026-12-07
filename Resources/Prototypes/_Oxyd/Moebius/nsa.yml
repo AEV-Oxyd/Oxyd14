@@ -1,0 +1,29 @@
+# Nervous System Accumulation (Eris NSA) threshold effect profile.
+# Keys are fractions of the mob's effective NSA threshold (e.g. 1.0 = 100%, 1.2 = 120%, etc.).
+- type: oxydNsaProfile
+  id: Default
+  onsetEffects:
+    1.0:
+    - !type:PopupMessage
+      type: Local
+      visualType: MediumCaution
+      messages: [ "oxyd-medical-nsa-overload" ]
+    - !type:Vomit
+    - !type:ModifyStatusEffect
+      effectProto: StatusEffectStunned
+      time: 2
+      type: Add
+    - !type:ModifyStatusEffect
+      effectProto: StatusEffectForcedSleeping
+      time: 4
+      type: Add
+    - !type:DamageOrgan
+      organ: Heart
+      amount: 4
+  tickEffects:
+    1.0:
+    - !type:HealthChange
+      ignoreResistances: true
+      damage:
+        types:
+          Poison: 1.5

@@ -1,0 +1,18 @@
+# Singleton economy configuration prototype (Eris code/__DEFINES/economy.dm).
+- type: oxydEconomyConfig
+  id: Default
+  wageNone: 0
+  wageLabourDumb: 225
+  wageLabour: 300
+  wageLabourHazard: 375
+  wageProfessional: 450
+  wageCommand: 600
+  paydayIntervalMinutes: 30
+  budgetBase: 500
+  employerService: Service
+  employerCargo: Cargo
+  employerGuild: Guild
+  employerSecurity: Security
+  employerEngineering: Engineering
+  employerMedical: Medical
+  employerScience: Science

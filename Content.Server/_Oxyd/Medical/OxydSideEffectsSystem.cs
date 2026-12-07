@@ -33,24 +33,18 @@ public sealed partial class OxydSideEffectsSystem : EntitySystem
     {
         var now = _timing.CurTime;
 
-        var query = EntityQueryEnumerator<OxydSideEffectsComponent, BloodstreamComponent>();
-        while (query.MoveNext(out var uid, out var comp, out var _))
+        var query = EntityQueryEnumerator<OxydActiveSideEffectsComponent, OxydSideEffectsComponent, BloodstreamComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp, out var bloodstream))
         {
-            var eval = now >= comp.NextUpdate;
-            if (eval)
-                comp.NextUpdate = now + EvalInterval;
-
-            // Idle-cheap: nothing to scan for and no active effects -> skip the
-            // bloodstream lookup entirely.
-            if (!eval && comp.Active.Count == 0)
+            if (comp.Active.Count == 0)
+            {
+                RemCompDeferred<OxydActiveSideEffectsComponent>(uid);
                 continue;
+            }
 
-            if (!_solutions.TryGetSolution(uid, BloodstreamComponent.DefaultBloodSolutionName,
+            if (!_solutions.TryGetSolution(uid, bloodstream.BloodSolutionName,
                     out _, out var blood))
                 continue;
-
-            if (eval)
-                ScanManifests(uid, comp, blood);
 
             for (var i = comp.Active.Count - 1; i >= 0; i--)
             {
@@ -88,7 +82,29 @@ public sealed partial class OxydSideEffectsSystem : EntitySystem
                     Pulse(uid, proto, percent * inst.Strength);
                 }
             }
+
+            if (comp.Active.Count == 0)
+                RemCompDeferred<OxydActiveSideEffectsComponent>(uid);
         }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSolutionChanged(Entity<OxydSideEffectsComponent> ent, ref SolutionChangedEvent args)
+    {
+        if (!TryComp<BloodstreamComponent>(ent.Owner, out var bloodstream) ||
+            args.Solution.Comp.Id != bloodstream.BloodSolutionName)
+        {
+            return;
+        }
+
+        var now = _timing.CurTime;
+        if (now < ent.Comp.NextUpdate)
+            return;
+        ent.Comp.NextUpdate = now + EvalInterval;
+
+        ScanManifests(ent.Owner, ent.Comp, args.Solution.Comp.Solution);
+        if (ent.Comp.Active.Count > 0)
+            EnsureComp<OxydActiveSideEffectsComponent>(ent.Owner);
     }
 
     /// <summary>Eris manifest(): every trigger met -> add/refresh the side effect.</summary>

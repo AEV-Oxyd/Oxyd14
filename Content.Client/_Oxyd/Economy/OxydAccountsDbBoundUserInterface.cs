@@ -23,10 +23,9 @@ public sealed class OxydAccountsDbBoundUserInterface : BoundUserInterface
         _window.OnBack += () => SendMessage(new OxydAccountsDbBackMessage());
         _window.OnBeginCreate += () => SendMessage(new OxydAccountsDbBeginCreateMessage());
         _window.OnCreate += name => SendMessage(new OxydAccountsDbCreateMessage { OwnerName = name });
-        _window.OnSetFunding += n => SendMessage(new OxydAccountsDbSetFundingAccountMessage { AccountNumber = n });
+        _window.OnSetFunding += (n, pin) => SendMessage(new OxydAccountsDbSetFundingAccountMessage { AccountNumber = n, Pin = pin });
         _window.OnFund += amount => SendMessage(new OxydAccountsDbFundMessage { Amount = amount });
         _window.OnToggleSuspend += () => SendMessage(new OxydAccountsDbToggleSuspendMessage());
-        _window.OnAdjust += d => SendMessage(new OxydAccountsDbAdjustMessage { Delta = d });
         _window.OnRevoke += () => SendMessage(new OxydAccountsDbRevokePayrollMessage());
     }
 
@@ -53,10 +52,9 @@ public sealed class OxydAccountsDbWindow : FancyWindow
     public event Action? OnBack;
     public event Action? OnBeginCreate;
     public event Action<string>? OnCreate;
-    public event Action<int>? OnSetFunding;
+    public event Action<int, int>? OnSetFunding;
     public event Action<int>? OnFund;
     public event Action? OnToggleSuspend;
-    public event Action<int>? OnAdjust;
     public event Action? OnRevoke;
 
     private readonly Label _banner = new();
@@ -71,13 +69,13 @@ public sealed class OxydAccountsDbWindow : FancyWindow
 
     private readonly LineEdit _holder = new() { PlaceHolder = "Holder name", HorizontalExpand = true };
     private readonly LineEdit _funds = new() { PlaceHolder = "Credits", MinWidth = 90 };
-    private readonly LineEdit _fundingAccount = new() { PlaceHolder = "Account #", MinWidth = 90 };
-    private readonly LineEdit _adjust = new() { PlaceHolder = "Δ credits", MinWidth = 90 };
+    private readonly LineEdit _fundingAccount = new() { PlaceHolder = "Account #", MinWidth = 85 };
+    private readonly LineEdit _fundingPin = new() { PlaceHolder = "PIN", MinWidth = 65 };
 
     public OxydAccountsDbWindow()
     {
         Title = "Accounts uplink";
-        SetSize = new Vector2(440, 480);
+        SetSize = new Vector2(460, 480);
 
         var root = new BoxContainer
         {
@@ -122,8 +120,11 @@ public sealed class OxydAccountsDbWindow : FancyWindow
             return;
         }
 
-        if (state.DetailAccount is { } detail)
+        var hasFunding = state.FundingAccount != OxydEconomyConfigPrototype.InvalidAccount;
+
+        if (state.DetailAccount != OxydEconomyConfigPrototype.InvalidAccount)
         {
+            var detail = state.DetailAccount;
             _body.AddChild(new Label
             {
                 Text =
@@ -139,30 +140,12 @@ public sealed class OxydAccountsDbWindow : FancyWindow
             actions.AddChild(revoke);
             _body.AddChild(actions);
 
-            var adjRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 4 };
-            adjRow.AddChild(_adjust);
-            var add = new Button { Text = "Add" };
-            add.OnPressed += _ =>
-            {
-                int.TryParse(_adjust.Text, out var d);
-                OnAdjust?.Invoke(Math.Abs(d));
-            };
-            var rem = new Button { Text = "Remove" };
-            rem.OnPressed += _ =>
-            {
-                int.TryParse(_adjust.Text, out var d);
-                OnAdjust?.Invoke(-Math.Abs(d));
-            };
-            adjRow.AddChild(add);
-            adjRow.AddChild(rem);
-            _body.AddChild(adjRow);
-
             var fundRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 4 };
             fundRow.AddChild(_funds);
             var fund = new Button
             {
-                Text = state.FundingAccount is { } from ? $"Fund from #{from}" : "Fund (no source)",
-                Disabled = state.FundingAccount == null,
+                Text = hasFunding ? $"Fund from #{state.FundingAccount}" : "Fund (no source)",
+                Disabled = !hasFunding,
             };
             fund.OnPressed += _ =>
             {
@@ -196,15 +179,16 @@ public sealed class OxydAccountsDbWindow : FancyWindow
         var fundingRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 4 };
         fundingRow.AddChild(new Label
         {
-            Text = state.FundingAccount is { } funding ? $"Funding: #{funding} {state.FundingName}" : "Funding: none",
+            Text = hasFunding ? $"Funding: #{state.FundingAccount} {state.FundingName}" : "Funding: none",
             HorizontalExpand = true,
         });
         fundingRow.AddChild(_fundingAccount);
+        fundingRow.AddChild(_fundingPin);
         var setFunding = new Button { Text = "Set" };
         setFunding.OnPressed += _ =>
         {
-            if (int.TryParse(_fundingAccount.Text, out var n))
-                OnSetFunding?.Invoke(n);
+            if (int.TryParse(_fundingAccount.Text, out var n) && int.TryParse(_fundingPin.Text, out var pin))
+                OnSetFunding?.Invoke(n, pin);
         };
         fundingRow.AddChild(setFunding);
         _body.AddChild(fundingRow);

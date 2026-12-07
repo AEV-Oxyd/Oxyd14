@@ -6,7 +6,13 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._Oxyd.Medical;
 using Content.Server.Stack;
 using Content.Shared._Oxyd.Medical;
+using Content.Shared._Oxyd.Mobs;
 using Content.Shared.Body;
+using Content.Shared.Climbing.Components;
+using Content.Shared.Interaction;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Nutrition.EntitySystems;
+using Content.Shared.Nutrition.Prototypes;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Chemistry.Components;
@@ -357,6 +363,9 @@ public sealed class MoebiusMedicalTest : GameTest
             patient = SSpawnAtPosition(HumanProto, origin);
             surgeon = SSpawnAtPosition(HumanProto, origin.Offset(new Vector2(1f, 0f)));
             spareTorso = SSpawnAtPosition(TorsoOrganProto, origin);
+            var laser = SSpawnAtPosition("OxydSurgicalScalpelLaser", origin);
+            Assert.That(_hands.TryForcePickupAnyHand(surgeon, laser), Is.True);
+            Assert.That(_hands.TryForcePickupAnyHand(surgeon, spareTorso), Is.True);
 
             // Open site: retracted incision on the patient's own torso.
             var torso = _wounds.GetOrgans(patient).Find(o =>
@@ -480,11 +489,13 @@ public sealed class MoebiusMedicalTest : GameTest
                 Assert.That(_wounds.GetOrgans(patient).Any(o => o.Uid == brain), Is.False,
                     "The brain must leave the patient's body.");
             });
+            Assert.That(_hands.TryForcePickupAnyHand(surgeon, shell), Is.True,
+                "Surgeon must hold the severed head shell in their off-hand to reattach it.");
         });
 
         // Step attempts: each is a 5s do-after; on a failed roll the organ takes
         // malpractice damage and the shell survives for the next try.
-        for (var attempt = 0; attempt < 8 && SEntMan.EntityExists(shell); attempt++)
+        for (var attempt = 0; attempt < 12 && SEntMan.EntityExists(shell); attempt++)
         {
             await Server.WaitAssertion(() =>
             {
@@ -515,6 +526,115 @@ public sealed class MoebiusMedicalTest : GameTest
                 Assert.That(SEntMan.Deleted(shell), Is.True,
                     "The emptied detached-body shell must be consumed.");
             });
+        });
+    }
+
+    [Test]
+    public async Task VanillaSurgeryToolsTableAndInternalOrganExtraction()
+    {
+        var map = await Pair.CreateTestMap();
+        var origin = TileCentre(map.GridCoords);
+        EntityUid patient = default, surgeon = default, scalpel = default,
+            torso = default, heart = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            var oxydTable = SSpawnAtPosition("OxydMedicalOperatingTable", origin);
+            var vanillaTable = SSpawnAtPosition("OperatingTable", origin.Offset(new Vector2(2f, 0f)));
+            Assert.That(SEntMan.HasComponent<ClimbableComponent>(oxydTable), Is.False,
+                "OxydMedicalOperatingTable must inherit Bed, not TableBase/Climbable.");
+            Assert.That(SEntMan.HasComponent<OxydOperatingTableComponent>(vanillaTable), Is.True,
+                "Vanilla OperatingTable must support Oxyd surgery & computer linking.");
+
+            // All core vanilla surgery tools carry OxydSurgeryTool.
+            foreach (var proto in new[] { "Scalpel", "ScalpelLaser", "Hemostat", "Retractor", "Cautery", "Saw", "Drill" })
+            {
+                var t = SSpawnAtPosition(proto, origin);
+                Assert.That(SEntMan.HasComponent<OxydSurgeryToolComponent>(t), Is.True, proto);
+                SEntMan.DeleteEntity(t);
+            }
+
+            patient = SSpawnAtPosition(HumanProto, origin);
+            surgeon = SSpawnAtPosition(HumanProto, origin.Offset(new Vector2(1f, 0f)));
+            scalpel = SSpawnAtPosition("ScalpelLaser", origin);
+            Assert.That(_hands.TryForcePickupAnyHand(surgeon, scalpel), Is.True);
+
+            var organs = _wounds.GetOrgans(patient);
+            torso = organs.Find(o => o.Organ.Category is { } c && c.Id == "Torso").Uid;
+            heart = organs.Find(o => o.Organ.Category is { } c && c.Id == "Heart").Uid;
+            Assert.That(torso.IsValid() && heart.IsValid(), Is.True);
+        });
+
+        // Direct InteractUsing with vanilla ScalpelLaser cuts open ONLY the targeted Torso.
+        for (var i = 0; i < 8 && SComp<OxydOrganSurgeryComponent>(torso).Incision == OxydIncisionStage.None; i++)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var ev = new InteractUsingEvent(surgeon, scalpel, patient, origin);
+                SEntMan.EventBus.RaiseLocalEvent(patient, ev);
+            });
+            await Pair.RunTicksSync(120);
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            var torsoSurg = SComp<OxydOrganSurgeryComponent>(torso);
+            Assert.That(torsoSurg.Incision, Is.EqualTo(OxydIncisionStage.Open),
+                "Vanilla laser scalpel InteractUsing must open the targeted Torso incision.");
+            var otherOpen = _wounds.GetOrgans(patient)
+                .Count(o => o.Uid != torso && o.Surgery.Incision != OxydIncisionStage.None);
+            Assert.That(otherOpen, Is.EqualTo(0),
+                "Direct click must not slice open non-targeted limbs.");
+
+            // Retract torso -> exposes internal Heart for DetachOrgan.
+            torsoSurg.Incision = OxydIncisionStage.Retracted;
+            SEntMan.Dirty(torso, torsoSurg);
+            var sessions = SEntMan.EnsureComponent<OxydSurgerySessionComponent>(patient);
+            sessions.Sessions[surgeon] = new OxydSurgerySession { Tool = scalpel };
+        });
+
+        for (var i = 0; i < 12 && _wounds.GetOrgans(patient).Any(o => o.Uid == heart); i++)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                var msg = new OxydSurgerySelectStepMessage(SEntMan.GetNetEntity(heart), OxydSurgeryStep.DetachOrgan)
+                {
+                    Actor = surgeon,
+                };
+                SEntMan.EventBus.RaiseLocalEvent(patient, msg);
+            });
+            await Pair.RunTicksSync(240);
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_wounds.GetOrgans(patient).Any(o => o.Uid == heart), Is.False,
+                "Internal organ (Heart) must actually detach out of body_organs once Torso is retracted.");
+            Assert.That(SEntMan.EntityExists(heart), Is.True,
+                "Extracted Heart must remain in the world as a physical organ item.");
+        });
+    }
+
+    [Test]
+    public async Task BorerUsesSatiationChemicalsAndGeneralizedHide()
+    {
+        var map = await Pair.CreateTestMap();
+        var origin = TileCentre(map.GridCoords);
+        await Server.WaitAssertion(() =>
+        {
+            var satSys = Server.System<SatiationSystem>();
+            var hideSys = Server.System<SharedOxydMobHideSystem>();
+            ProtoId<SatiationTypePrototype> chemType = "Chemicals";
+
+            var borer = SSpawnAtPosition(BorerProto, origin);
+            var sat = SComp<SatiationComponent>(borer);
+            Assert.That(satSys.GetMaximumValue((borer, sat), chemType), Is.EqualTo(50));
+            Assert.That(satSys.GetValueOrNull((borer, sat), chemType), Is.GreaterThan(0f));
+
+            var hide = SComp<OxydMobHideComponent>(borer);
+            Assert.That(hide.Hidden, Is.False);
+            Assert.That(hideSys.TryToggleHide((borer, hide)), Is.True);
+            Assert.That(hide.Hidden, Is.True);
         });
     }
 }

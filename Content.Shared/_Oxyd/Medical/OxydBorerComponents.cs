@@ -1,6 +1,8 @@
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.DoAfter;
+using Content.Shared.Inventory;
+using Content.Shared.Nutrition.Prototypes;
 using Robust.Shared.Containers;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
@@ -11,32 +13,16 @@ namespace Content.Shared._Oxyd.Medical;
 /// <summary>
 /// Eris cortical borer (mob/living/simple_animal/borer). A small sluglike parasite that
 /// infests a humanoid through the ear canal and lives in a container inside the host.
-/// Stores "chemicals" (a regenerating resource) spent on secreting medicines/drugs into
-/// the host's bloodstream, paralyzing victims, and reproduction. Scoped-down port:
-/// infestation, secretion, paralysis, reproduction — no mind-control/assumption.
+/// Chemical regeneration and spending are driven by <see cref="Content.Shared.Nutrition.Components.SatiationComponent"/>
+/// (<c>Chemicals</c> type); evolution tiers and reagents live in <see cref="OxydBorerEvolutionPrototype"/>;
+/// hiding uses the generalized <see cref="Content.Shared._Oxyd.Mobs.OxydMobHideComponent"/>.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class OxydBorerComponent : Component
 {
-    /// <summary>Eris `chemicals`: the resource pool all abilities draw from.</summary>
-    [DataField, AutoNetworkedField]
-    public float Chemicals = 50f;
-
-    /// <summary>Eris `max_chemicals`: pool cap while outside a host.</summary>
+    /// <summary>Prototype defining base reagents, evolution tiers, and per-tier chemical satiation caps/rates.</summary>
     [DataField]
-    public float MaxChemicals = 50f;
-
-    /// <summary>Eris `max_chemicals_inhost`: pool cap while inside a host.</summary>
-    [DataField]
-    public float MaxChemicalsInHost = 250f;
-
-    /// <summary>Eris Life() regen: +1 per tick outside, +level+1 inside (level 0 → +1).</summary>
-    [DataField]
-    public float ChemRegenPerSecond = 1f;
-
-    /// <summary>Regen per second inside a host (Eris +level+1 at level 0).</summary>
-    [DataField]
-    public float ChemRegenInHostPerSecond = 1f;
+    public ProtoId<OxydBorerEvolutionPrototype> Evolution = "Default";
 
     /// <summary>Brute healed per second while inside a host (Eris adjustBruteLoss(-1) per Life).</summary>
     [DataField]
@@ -57,21 +43,7 @@ public sealed partial class OxydBorerComponent : Component
     [DataField, AutoNetworkedField]
     public bool HasReproduced;
 
-    /// <summary>Eris `produced_reagents` level-0 list, mapped to this fork's reagent ids.</summary>
-    [DataField]
-    public List<ProtoId<ReagentPrototype>> ProducedReagents = new()
-    {
-        "OxydMedAlkysine",    // alkysine
-        "Bicaridine",         // bicaridine
-        "Kelotane",           // kelotane
-        "Dexalin",            // dexalin
-        "Dylovene",           // anti_toxin
-        "OxydDrugHyperzine",  // hyperzine
-        "OxydMedTramadol",    // tramadol
-        "SpaceDrugs",         // space_drugs
-    };
-
-    /// <summary>Chemical cost of one secretion (Eris chemicals -= 50 → 10u reagent).</summary>
+    /// <summary>Chemical cost of one secretion (Eris chemicals -= 50 -> 10u reagent).</summary>
     [DataField]
     public float SecreteCost = 50f;
 
@@ -95,27 +67,23 @@ public sealed partial class OxydBorerComponent : Component
     [DataField, AutoNetworkedField]
     public TimeSpan LastParalyze = TimeSpan.Zero;
 
-    /// <summary>Eris DEFAULT_INFESTATION_DELAY (2.5s).</summary>
+    /// <summary>Base infestation duration before <see cref="GetInfestDelayEvent"/> modifiers (Eris 2.5s).</summary>
     [DataField]
     public TimeSpan InfestDelay = TimeSpan.FromSeconds(2.5);
 
-    /// <summary>Delay multiplier for protective headgear / NT implant (Eris x3).</summary>
-    [DataField]
-    public float ArmoredInfestMultiplier = 3f;
-
-    /// <summary>Eris release_host channel (spawn(100) ≈ 10s).</summary>
+    /// <summary>Eris release_host channel (spawn(100) ~= 10s).</summary>
     [DataField]
     public TimeSpan ReleaseDelay = TimeSpan.FromSeconds(10);
 
-    /// <summary>Fraction of the in-host pool needed to reproduce (Eris 75%).</summary>
+    /// <summary>Fraction of the in-host chemical pool needed to reproduce (Eris 75%).</summary>
     [DataField]
     public float ReproduceFraction = 0.75f;
 
-    /// <summary>Borer prototype spawned by Reproduce (self-reference).</summary>
+    /// <summary>Borer prototype spawned by Reproduce.</summary>
     [DataField]
     public EntProtoId ReproducePrototype = "OxydBorer";
 
-    /// <summary>Seconds between chem-regen/docile ticks.</summary>
+    /// <summary>Seconds between nested brute-regen ticks.</summary>
     [DataField]
     public float UpdateInterval = 1f;
 
@@ -131,8 +99,7 @@ public sealed partial class OxydBorerComponent : Component
     public bool Controlling;
 
     /// <summary>The captive-brain entity inside this borer holding the host's mind
-    /// while <see cref="Controlling"/> (Eris `host_brain`, a /mob/living/captive_brain
-    /// inside the borer).</summary>
+    /// while <see cref="Controlling"/> (Eris `host_brain`).</summary>
     [DataField, AutoNetworkedField]
     public EntityUid? HostBrain;
 
@@ -142,7 +109,7 @@ public sealed partial class OxydBorerComponent : Component
     [ViewVariables]
     public Container CaptiveContainer = default!;
 
-    /// <summary>Eris assume_control channel: 30 SECONDS + brainloss*5 (no brainloss stat here).</summary>
+    /// <summary>Eris assume_control channel: 30s.</summary>
     [DataField]
     public TimeSpan AssumeControlDelay = TimeSpan.FromSeconds(30);
 
@@ -150,7 +117,7 @@ public sealed partial class OxydBorerComponent : Component
     [DataField]
     public EntProtoId CaptiveBrainPrototype = "OxydBorerCaptiveBrain";
 
-    /// <summary>Captive-mind resist channel bounds (Eris rand(25s, 30s)+brainloss).</summary>
+    /// <summary>Captive-mind resist channel bounds (Eris rand(25s, 30s)).</summary>
     [DataField]
     public TimeSpan ResistMinDelay = TimeSpan.FromSeconds(25);
 
@@ -161,15 +128,12 @@ public sealed partial class OxydBorerComponent : Component
     // Mind read/write side-effects (Eris read_mind/write_mind)
     // ------------------------------------------------------------------
 
-    /// <summary>Eris read_mind: adjustBrainLoss(copied*4) — no stats to copy, flat cellular.</summary>
     [DataField]
     public float ReadMindDamage = 6f;
 
-    /// <summary>Eris write_mind: adjustBrainLoss(copied*2).</summary>
     [DataField]
     public float WriteMindDamage = 3f;
 
-    /// <summary>Jitter/confusion duration applied by Read/Write Mind.</summary>
     [DataField]
     public TimeSpan MindEffectDuration = TimeSpan.FromSeconds(10);
 
@@ -182,23 +146,6 @@ public sealed partial class OxydBorerComponent : Component
 
     [DataField, AutoNetworkedField]
     public int BorerLevel;
-
-    /// <summary>Evolution tiers (Eris BORER_EXP_LEVEL_* + level_up added_reagents /
-    /// max_chemicals bonus). Index 0 unlocks at borer level 1, and so on.
-    /// Level 5 psionic reagents have no Oxyd equivalent.</summary>
-    [DataField]
-    public List<BorerLevel> Levels = new()
-    {
-        new BorerLevel { Threshold = 20, ChemBonus = 10f,
-            Reagents = new() { "Inaprovaline", "Tricordrazine", "Synaptizine", "OxydMedImidazoline", "Hyronalin" } },
-        new BorerLevel { Threshold = 40, ChemBonus = 20f,
-            Reagents = new() { "OxydMedSpaceacillin", "OxydMedQuickclot", "OxydMedDetox", "OxydMedPurger", "Arithrazine" } },
-        new BorerLevel { Threshold = 80, ChemBonus = 30f,
-            Reagents = new() { "OxydMedMeralyne", "Dermaline", "DexalinPlus", "OxydMedOxycodone", "OxydMedRyetalyn" } },
-        new BorerLevel { Threshold = 160, ChemBonus = 40f,
-            Reagents = new() { "OxydMedPeridaxon", "OxydMedRezadone", "OxydMedOssisine", "OxydMedKyphotorin", "OxydMedAminazine" } },
-        new BorerLevel { Threshold = 320, ChemBonus = 50f },
-    };
 
     /// <summary>Mind-attack damage type (Eris brainloss).</summary>
     [DataField]
@@ -213,27 +160,92 @@ public sealed partial class OxydBorerComponent : Component
 
     [DataField]
     public int WriteMindExp = 5;
-
-    /// <summary>Hide verb: toggles the borer's draw depth under floor objects (Eris hide()).</summary>
-    [DataField, AutoNetworkedField]
-    public bool Hidden;
 }
 
-/// <summary>One evolution tier of <see cref="OxydBorerComponent.Levels"/>.</summary>
+/// <summary>Active marker attached only while a borer is nested inside a host (Active Component pattern).</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveNestedBorerComponent : Component;
+
+/// <summary>
+/// Optional component for helmets, implants, or gear that modifies or blocks parasitic infestation
+/// via <see cref="GetInfestDelayEvent"/>.
+/// </summary>
+[RegisterComponent]
+public sealed partial class OxydInfestProtectionComponent : Component
+{
+    /// <summary>Multiplier applied to infestation channel time when worn/attached.</summary>
+    [DataField]
+    public float DelayMultiplier = 3f;
+
+    /// <summary>When true, infestation is blocked outright.</summary>
+    [DataField]
+    public bool Block;
+
+    /// <summary>Optional localization key shown to the borer when blocked or slowed.</summary>
+    [DataField]
+    public LocId? Notice;
+}
+
+/// <summary>
+/// Event raised on a prospective host and relayed across worn head-slot gear so implants, traits,
+/// and headgear dynamically adjust infestation duration or block infestation entirely.
+/// </summary>
+[ByRefEvent]
+public record struct GetInfestDelayEvent(
+    EntityUid Borer,
+    EntityUid Host,
+    TimeSpan Delay,
+    bool Blocked = false,
+    LocId? BlockPopup = null,
+    bool ShowImplantNotice = false,
+    bool HeadgearHandled = false) : IInventoryRelayEvent
+{
+    public SlotFlags TargetSlots => SlotFlags.HEAD;
+}
+
+/// <summary>Prototype defining cortical borer starting reagents, evolution tiers, and per-tier satiation profiles.</summary>
+[Prototype]
+public sealed partial class OxydBorerEvolutionPrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    /// <summary>Level-0 satiation prototype while roaming outside a host.</summary>
+    [DataField(required: true)]
+    public ProtoId<SatiationPrototype> BaseOutSatiation;
+
+    /// <summary>Level-0 satiation prototype while nested inside a host.</summary>
+    [DataField(required: true)]
+    public ProtoId<SatiationPrototype> BaseInHostSatiation;
+
+    /// <summary>Level-0 secretable reagents (Eris <c>produced_reagents</c>).</summary>
+    [DataField]
+    public List<ProtoId<ReagentPrototype>> BaseReagents = new();
+
+    /// <summary>Ordered evolution tiers (index 0 unlocks at level 1, etc.).</summary>
+    [DataField]
+    public List<BorerLevel> Levels = new();
+}
+
+/// <summary>One evolution tier in <see cref="OxydBorerEvolutionPrototype.Levels"/>.</summary>
 [DataDefinition]
 public sealed partial class BorerLevel
 {
     /// <summary>BorerExp needed to reach this tier (Eris BORER_EXP_LEVEL_n).</summary>
-    [DataField]
+    [DataField(required: true)]
     public int Threshold;
 
     /// <summary>Reagents unlocked on reaching this tier (Eris added_reagents).</summary>
     [DataField]
     public List<ProtoId<ReagentPrototype>> Reagents = new();
 
-    /// <summary>MaxChemicals bonus granted on reaching this tier (Eris max_chemicals += level*10).</summary>
-    [DataField]
-    public float ChemBonus;
+    /// <summary>Out-of-host satiation prototype unlocked at this tier.</summary>
+    [DataField(required: true)]
+    public ProtoId<SatiationPrototype> OutSatiation;
+
+    /// <summary>In-host satiation prototype unlocked at this tier.</summary>
+    [DataField(required: true)]
+    public ProtoId<SatiationPrototype> InHostSatiation;
 }
 
 /// <summary>The captive mind: an entity inside the borer's container holding the host's
@@ -241,11 +253,9 @@ public sealed partial class BorerLevel
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class OxydBorerCaptiveComponent : Component
 {
-    /// <summary>The host body this captive's mind belongs to.</summary>
     [DataField, AutoNetworkedField]
     public EntityUid? Host;
 
-    /// <summary>The borer entity this captive lives inside.</summary>
     [DataField, AutoNetworkedField]
     public EntityUid? Borer;
 }
@@ -257,7 +267,6 @@ public sealed partial class OxydBorerHostComponent : Component
 {
     public const string BorerContainerId = "oxyd_borer_host";
 
-    /// <summary>The borer nested inside this host.</summary>
     [DataField, AutoNetworkedField]
     public EntityUid? Borer;
 
@@ -266,29 +275,13 @@ public sealed partial class OxydBorerHostComponent : Component
 }
 
 [Serializable, NetSerializable]
-public sealed partial class OxydBorerInfestDoAfterEvent : SimpleDoAfterEvent
-{
-}
+public sealed partial class OxydBorerInfestDoAfterEvent : SimpleDoAfterEvent;
 
 [Serializable, NetSerializable]
-public sealed partial class OxydBorerReleaseDoAfterEvent : SimpleDoAfterEvent
-{
-}
+public sealed partial class OxydBorerReleaseDoAfterEvent : SimpleDoAfterEvent;
 
 [Serializable, NetSerializable]
-public sealed partial class OxydBorerAssumeControlDoAfterEvent : SimpleDoAfterEvent
-{
-}
+public sealed partial class OxydBorerAssumeControlDoAfterEvent : SimpleDoAfterEvent;
 
 [Serializable, NetSerializable]
-public sealed partial class OxydBorerResistDoAfterEvent : SimpleDoAfterEvent
-{
-}
-
-/// <summary>Appearance data keys driven by <see cref="OxydBorerComponent"/>.</summary>
-[Serializable, NetSerializable]
-public enum OxydBorerVisuals : byte
-{
-    /// <summary>Hide verb toggled — draw under floor clutter.</summary>
-    Hidden,
-}
+public sealed partial class OxydBorerResistDoAfterEvent : SimpleDoAfterEvent;

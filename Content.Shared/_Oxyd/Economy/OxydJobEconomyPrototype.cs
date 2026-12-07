@@ -5,6 +5,7 @@ namespace Content.Shared._Oxyd.Economy;
 
 /// <summary>
 /// Per-job economy wiring. <see cref="ID"/> matches the <c>JobPrototype</c> id.
+/// Nullable <see cref="Wage"/> and <see cref="Employer"/> fall back to <see cref="OxydEconomyConfigPrototype"/>.
 /// </summary>
 [Prototype]
 public sealed partial class OxydJobEconomyPrototype : IPrototype
@@ -12,9 +13,9 @@ public sealed partial class OxydJobEconomyPrototype : IPrototype
     [IdDataField]
     public string ID { get; private set; } = default!;
 
-    /// <summary>Credits paid each payday. 0 = WAGE_NONE.</summary>
+    /// <summary>Credits paid each payday. Null falls back to <see cref="OxydEconomyConfigPrototype.WageLabour"/>.</summary>
     [DataField]
-    public int Wage = OxydEconomyConstants.WageLabour;
+    public int? Wage;
 
     /// <summary>
     /// Eris initial_balance. -1 means derive from wage (wage * 3.0–7.0).
@@ -37,10 +38,7 @@ public sealed partial class OxydJobEconomyPrototype : IPrototype
     [DataField]
     public bool DepartmentAccountAccess;
 
-    /// <summary>Employer department id (CargoAccount / Eris department string).</summary>
+    /// <summary>Employer department id. Null falls back to <see cref="OxydEconomyConfigPrototype.EmployerService"/>.</summary>
     [DataField]
-    public string? Employer = OxydEconomyConstants.EmployerService;
-
-    [DataField]
-    public bool CanMakeAccounts;
+    public string? Employer;
 }

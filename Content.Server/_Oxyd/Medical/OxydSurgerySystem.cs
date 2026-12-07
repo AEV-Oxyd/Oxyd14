@@ -3,34 +3,46 @@ using Content.Server.DoAfter;
 using Content.Shared._Oxyd.Medical;
 using Content.Shared._Oxyd.Skills;
 using Content.Shared.Administration.Logs;
-using Content.Shared.Database;
-using Content.Shared.Damage.Systems;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
+using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Database;
 using Content.Shared.DoAfter;
-using Robust.Shared.GameObjects;
+using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
 using Content.Shared.Medical.Healing;
-using Content.Shared.Chemistry.EntitySystems;
-using Content.Shared.Damage.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Stacks;
 using Content.Shared.Standing;
 using Content.Shared.Tag;
+using Content.Shared.Tools;
+using Content.Shared.Tools.Components;
+using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
 using Robust.Server.GameObjects;
 using Robust.Shared.Containers;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Server._Oxyd.Medical;
+
+/// <summary>Active marker attached to a surgeon while viewing a patient's surgery UI so hand switches refresh the window event-driven.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveSurgeonComponent : Component
+{
+    public HashSet<EntityUid> Patients = new();
+}
 
 /// <summary>
 /// Ports Eris's organ-based surgery (modules/surgery). A surgical tool clicked on a patient
@@ -45,6 +57,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     [Dependency] private DoAfterSystem _doAfter = default!;
     [Dependency] private OxydWoundSystem _wounds = default!;
     [Dependency] private DetachableOrganSystem _detach = default!;
+    [Dependency] private OrganRelationSystem _organRelation = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private MobStateSystem _mobs = default!;
@@ -54,12 +67,15 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedStackSystem _stacks = default!;
     [Dependency] private TagSystem _tag = default!;
+    [Dependency] private SharedToolSystem _tool = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
 
     private static readonly ProtoId<TagPrototype> CableCoilTag = "CableCoil";
+    private static readonly ProtoId<ToolQualityPrototype> ScrewingQuality = "Screwing";
+    private static readonly ProtoId<ToolQualityPrototype> WeldingQuality = "Welding";
 
     /// <summary>Eris required_stat = STAT_BIO: the skill surgery rolls against.</summary>
     private static readonly ProtoId<SkillPrototype> SurgerySkill = "Bio";
@@ -91,12 +107,12 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         if (!args.CanAccess || !args.CanInteract || !IsOperable(uid))
             return;
 
-        // A surgical tool in any hand qualifies (args.Using is only the active one).
+        // Any surgical tool (including screwdriver/welder/cable coil) or transplant organ qualifies.
         EntityUid? surgicalTool = null;
         var hasFreeHand = _hands.CountFreeHands(args.User) > 0;
         foreach (var held in _hands.EnumerateHeld(args.User))
         {
-            if (TryComp<OxydSurgeryToolComponent>(held, out var tool) && tool.Tools != OxydSurgeryTool.None)
+            if (ToolFlagsOf(held) != OxydSurgeryTool.None || IsTransplantItem(held))
                 surgicalTool ??= held;
         }
         var bareHandsOnOpenSite = hasFreeHand
@@ -120,17 +136,19 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         if (args.Handled)
             return;
 
-        // Cable coil repairs robotic burns (Eris wires on robotic organs) and carries no
-        // surgery component of its own.
-        if (_tag.HasTag(args.Used, CableCoilTag))
+        var resolvedFlags = ToolFlagsOf(args.Used);
+        var hasSurgeryComp = TryComp<OxydSurgeryToolComponent>(args.Used, out var tool);
+
+        // Engineering tools (cable coil, screwdriver, lit welder) drive robotic limb surgery.
+        if (!hasSurgeryComp && resolvedFlags != OxydSurgeryTool.None)
         {
             if (!IsOperable(uid))
                 return;
-            args.Handled = TryDirectStep(args.User, uid, args.Used, null, OxydSurgeryTool.CableCoil);
+            args.Handled = TryDirectStep(args.User, uid, args.Used, null, resolvedFlags);
             return;
         }
 
-        if (TryComp<OxydSurgeryToolComponent>(args.Used, out var tool) && tool.Tools != OxydSurgeryTool.None)
+        if (hasSurgeryComp && tool != null && resolvedFlags != OxydSurgeryTool.None)
         {
             if (!IsOperable(uid))
             {
@@ -146,7 +164,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
                 return;
             }
 
-            if (TryDirectStep(args.User, uid, args.Used, tool, tool.Tools))
+            if (TryDirectStep(args.User, uid, args.Used, tool, resolvedFlags))
             {
                 args.Handled = true;
                 return;
@@ -198,7 +216,8 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     }
 
     // Eris opens the organ window when clicking a patient with an open incision, bare hands too.
-    [SubscribeLocalEvent]
+    // Run before buckle/hug so clicking an open patient on an operating table doesn't unbuckle or hug them.
+    [SubscribeLocalEvent(before: [typeof(SharedBuckleSystem), typeof(InteractionPopupSystem)])]
     private void OnInteractHand(EntityUid uid, BodyComponent comp, InteractHandEvent args)
     {
         if (args.Handled || !IsOperable(uid))
@@ -228,9 +247,12 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     private static bool IsHealingKit(OxydSurgeryToolComponent tool) =>
         (tool.Tools & (OxydSurgeryTool.TraumaKit | OxydSurgeryTool.BurnKit)) != 0;
 
-    /// <summary>Only small items may be packed into a body cavity (Eris w_class check).</summary>
+    /// <summary>Only small non-surgical items may be packed into a body cavity (Eris w_class check).</summary>
     private bool CanImplant(EntityUid item) =>
-        TryComp<ItemComponent>(item, out var ic) && OxydItemSizes.Implantable.Contains(ic.Size);
+        !HasComp<OxydSurgeryToolComponent>(item) &&
+        ToolFlagsOf(item) == OxydSurgeryTool.None &&
+        TryComp<ItemComponent>(item, out var ic) &&
+        OxydItemSizes.Implantable.Contains(ic.Size);
 
     private List<OrganEntry> GetOrganEntries(EntityUid body) =>
         _wounds.GetOrgans(body).Select(o => new OrganEntry(o.Uid, o.Organ, o.Surgery)).ToList();
@@ -279,13 +301,19 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         OxydSurgeryToolComponent? tool, OxydSurgeryTool tools)
     {
         var organs = GetOrganEntries(patient);
+        ProtoId<OrganCategoryPrototype>? targetedZone = null;
         if (TryComp<OxydBodyTargetingComponent>(user, out var targeting))
         {
-            var zone = targeting.TargetedZone;
+            targetedZone = targeting.TargetedZone;
             organs = organs
-                .OrderByDescending(o => o.Organ.Category == zone)
+                .OrderByDescending(o => o.Organ.Category == targetedZone)
                 .ToList();
         }
+
+        OrganEntry TargetedExternal(Func<OxydOrganSurgeryComponent, bool> pred) =>
+            targetedZone is { } z
+                ? organs.FirstOrDefault(o => o.Organ.Category == z && _wounds.IsExternal(o.Organ) && !o.Surg.Robotic && pred(o.Surg))
+                : organs.FirstOrDefault(o => _wounds.IsExternal(o.Organ) && !o.Surg.Robotic && pred(o.Surg));
 
         OrganEntry FirstExternal(Func<OxydOrganSurgeryComponent, bool> pred) =>
             organs.FirstOrDefault(o => _wounds.IsExternal(o.Organ) && !o.Surg.Robotic && pred(o.Surg));
@@ -337,9 +365,14 @@ public sealed partial class OxydSurgerySystem : EntitySystem
 
         if (step == null && (tools & OxydSurgeryTool.Scalpel) != 0)
         {
-            Pick(FirstExternal(s => s.Incision == OxydIncisionStage.None), OxydSurgeryStep.CutOpen);
+            // Only cut open the surgeon's targeted zone directly; if it is already open,
+            // fall through to cautery (for dual laser scalpels) or open the Surgery UI instead
+            // of slicing open every other limb on the body.
+            Pick(TargetedExternal(s => s.Incision == OxydIncisionStage.None), OxydSurgeryStep.CutOpen);
             Pick(FirstExternal(s => s.Incision == OxydIncisionStage.Retracted && s.EmbeddedItems.Count > 0),
                 OxydSurgeryStep.RemoveEmbedded);
+            if (step == null && (tools & OxydSurgeryTool.Cautery) != 0)
+                Pick(TargetedExternal(s => s.Incision != OxydIncisionStage.None), OxydSurgeryStep.Cauterize);
         }
 
         if (step == null && (tools & OxydSurgeryTool.Retractor) != 0)
@@ -365,7 +398,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         }
 
         if (step == null && (tools & OxydSurgeryTool.BoneGel) != 0)
-            Pick(FirstExternal(s => s is { Incision: OxydIncisionStage.Retracted, Fractured: false }),
+            Pick(FirstExternal(s => s is { Incision: OxydIncisionStage.Retracted, Fractured: true }),
                 OxydSurgeryStep.FixBone);
 
         if (step == null && (tools & OxydSurgeryTool.Saw) != 0)
@@ -469,6 +502,17 @@ public sealed partial class OxydSurgerySystem : EntitySystem
             _popup.PopupEntity(Loc.GetString("oxyd-medical-surgery-tool-dropped"), surgeon, surgeon);
             return;
         }
+        // Validate required tool flags upfront so a DoAfter never runs for seconds only to fail on wrong-tool.
+        var needed = ToolForStep(step);
+        if (step == OxydSurgeryStep.DiagnoseWound && !surg.Diagnosed)
+            needed = OxydSurgeryTool.None;
+        var isItemStep = step is OxydSurgeryStep.InsertItem or OxydSurgeryStep.AttachOrgan;
+        if ((isItemStep && tool == null) ||
+            (needed != OxydSurgeryTool.None && (HeldToolFlags(surgeon) & needed) == 0))
+        {
+            _popup.PopupEntity(Loc.GetString("oxyd-medical-surgery-wrong-tool"), surgeon, surgeon);
+            return;
+        }
         // Eris: duration scales with patient pain, surgeon skill and tool quality.
         var quality = toolComp?.Quality ?? BestHeldToolQuality(surgeon);
         var duration = StepDuration(step) * (toolComp?.Speed ?? 1f)
@@ -510,38 +554,89 @@ public sealed partial class OxydSurgerySystem : EntitySystem
             return;
 
         var surg = EnsureComp<OxydOrganSurgeryComponent>(organ);
-        // Reviewer: re-validate the held tool when the step actually starts —
-        // the session's recorded tool may have been dropped since the window opened.
-        if (s.Tool is { } rec && !_hands.IsHolding(args.Actor, rec))
-            s.Tool = HeldStepItem(args.Actor);
-        var tools = ToolFlagsOf(s.Tool);
-        if (!AvailableSteps(tools, organComp, surg,
-                s.Tool is { } held && IsTransplantItem(held),
-                s.Tool is { } h2 && CanImplant(h2)).Contains(args.Step))
+        var heldTools = HeldToolFlags(args.Actor);
+        var heldTransplant = FindHeldItem(args.Actor, IsTransplantItem);
+        var heldImplant = FindHeldItem(args.Actor, CanImplant);
+        var anyOpen = FindOrgan(patient, o => o.Surg.Incision != OxydIncisionStage.None).Valid;
+        var internalExposed = !_wounds.IsExternal(organComp) && IsInternalOrganExposed(organ, surg);
+
+        if (!AvailableSteps(heldTools, organComp, surg,
+                heldTransplant != null,
+                heldImplant != null,
+                anyOpen,
+                internalExposed).Contains(args.Step))
             return;
 
-        RunStep(args.Actor, patient, organ, args.Step, s.Tool,
-            s.Tool is { } t ? CompOrNull<OxydSurgeryToolComponent>(t) : null);
+        // Pick the exact held item matching the requested step (transplant/implant for item steps,
+        // otherwise active hand if matching, else first matching held tool).
+        EntityUid? chosenTool = args.Step switch
+        {
+            OxydSurgeryStep.AttachOrgan => heldTransplant,
+            OxydSurgeryStep.InsertItem => heldImplant,
+            _ => FindHeldToolForStep(args.Actor, args.Step) ?? ActiveOrHeldStepItem(args.Actor),
+        };
+        s.Tool = chosenTool;
+
+        RunStep(args.Actor, patient, organ, args.Step, chosenTool,
+            chosenTool is { } t ? CompOrNull<OxydSurgeryToolComponent>(t) : null);
     }
 
-    /// <summary>First held item usable for a step: a surgical tool, else a
-    /// transplant organ/limb, else an implantable item.</summary>
-    private EntityUid? HeldStepItem(EntityUid surgeon)
+    /// <summary>Returns the surgeon's active held item if usable for surgery, otherwise the first held surgical item.</summary>
+    private EntityUid? ActiveOrHeldStepItem(EntityUid surgeon)
     {
+        if (_hands.GetActiveItem(surgeon) is { } active &&
+            (ToolFlagsOf(active) != OxydSurgeryTool.None || IsTransplantItem(active) || CanImplant(active)))
+        {
+            return active;
+        }
+
         EntityUid? transplant = null, implant = null;
         foreach (var held in _hands.EnumerateHeld(surgeon))
         {
-            if (TryComp<OxydSurgeryToolComponent>(held, out var tc) && tc.Tools != OxydSurgeryTool.None)
+            if (ToolFlagsOf(held) != OxydSurgeryTool.None)
                 return held;
             if (transplant == null && IsTransplantItem(held))
                 transplant = held;
             if (implant == null && CanImplant(held))
                 implant = held;
         }
+
         return transplant ?? implant;
     }
 
-    /// <summary>Surgical tool flags across everything the surgeon holds (cable coil included).</summary>
+    private EntityUid? FindHeldItem(EntityUid surgeon, Func<EntityUid, bool> pred)
+    {
+        if (_hands.GetActiveItem(surgeon) is { } active && pred(active))
+            return active;
+
+        foreach (var held in _hands.EnumerateHeld(surgeon))
+        {
+            if (pred(held))
+                return held;
+        }
+
+        return null;
+    }
+
+    private EntityUid? FindHeldToolForStep(EntityUid surgeon, OxydSurgeryStep step)
+    {
+        var needed = ToolForStep(step);
+        if (needed == OxydSurgeryTool.None)
+            return null;
+
+        if (_hands.GetActiveItem(surgeon) is { } active && (ToolFlagsOf(active) & needed) != 0)
+            return active;
+
+        foreach (var held in _hands.EnumerateHeld(surgeon))
+        {
+            if ((ToolFlagsOf(held) & needed) != 0)
+                return held;
+        }
+
+        return null;
+    }
+
+    /// <summary>Surgical tool flags across everything the surgeon holds (standard tools & cable coil included).</summary>
     private OxydSurgeryTool HeldToolFlags(EntityUid surgeon)
     {
         var flags = OxydSurgeryTool.None;
@@ -557,7 +652,36 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         var flags = TryComp<OxydSurgeryToolComponent>(t, out var c) ? c.Tools : OxydSurgeryTool.None;
         if (_tag.HasTag(t, CableCoilTag))
             flags |= OxydSurgeryTool.CableCoil;
+        if (_tool.HasQuality(t, ScrewingQuality))
+            flags |= OxydSurgeryTool.Screwdriver;
+        if (_tool.HasQuality(t, WeldingQuality) &&
+            (!TryComp<WelderComponent>(t, out var welder) || welder.Enabled))
+        {
+            flags |= OxydSurgeryTool.Welder;
+        }
         return flags;
+    }
+
+    private bool IsInternalOrganExposed(EntityUid organUid, OxydOrganSurgeryComponent surg)
+    {
+        if (surg.Incision == OxydIncisionStage.Retracted)
+            return true;
+
+        if (TryComp<ChildOrganComponent>(organUid, out var child))
+        {
+            foreach (var parent in _organRelation.AllParents((organUid, child)))
+            {
+                if (TryComp<OxydOrganSurgeryComponent>(parent.Owner, out var parentSurg) &&
+                    (parentSurg.Robotic
+                        ? parentSurg.Incision != OxydIncisionStage.None
+                        : parentSurg.Incision == OxydIncisionStage.Retracted))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // DoAfter landing on the patient.
@@ -738,9 +862,22 @@ public sealed partial class OxydSurgerySystem : EntitySystem
                 break;
             case OxydSurgeryStep.Amputate:
             case OxydSurgeryStep.DetachOrgan:
-                if (!_wounds.IsExternal(organComp) && surg.Incision != OxydIncisionStage.Retracted)
+                if (!_wounds.IsExternal(organComp) && !IsInternalOrganExposed(organ, surg))
                     return true;
-                _detach.Detach(organ);
+                if (HasComp<DetachableOrganComponent>(organ))
+                {
+                    if (_detach.Detach(organ) == null)
+                        return true;
+                }
+                else
+                {
+                    // Internal organs lack DetachableOrganComponent (no DetachedBody shell needed);
+                    // orphan and remove directly from body_organs so the organ item drops onto the table.
+                    _organRelation.Orphan(organ);
+                    if (!_container.TryRemoveFromContainer(organ, force: true))
+                        return true;
+                    _transform.SetCoordinates(organ, Transform(patient).Coordinates);
+                }
                 _adminLogger.Add(LogType.Action, LogImpact.High,
                     $"{ToPrettyString(surgeon):user} removed {ToPrettyString(organ):target} from {ToPrettyString(patient):target} via {step}");
                 _damage.TryChangeDamage(patient,
@@ -903,9 +1040,10 @@ public sealed partial class OxydSurgerySystem : EntitySystem
         var sessions = EnsureComp<OxydSurgerySessionComponent>(patient);
         sessions.Sessions[surgeon] = new OxydSurgerySession
         {
-            Tool = tool,
+            Tool = tool ?? ActiveOrHeldStepItem(surgeon),
             SelfSurgery = surgeon == patient,
         };
+        EnsureComp<OxydActiveSurgeonComponent>(surgeon).Patients.Add(patient);
         _ui.OpenUi(patient, OxydSurgeryUiKey.Key, surgeon);
         PushState(patient, surgeon);
     }
@@ -913,9 +1051,48 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnUiClosed(EntityUid patient, OxydSurgerySessionComponent comp, BoundUIClosedEvent args)
     {
+        if (!args.UiKey.Equals(OxydSurgeryUiKey.Key))
+            return;
+
         comp.Sessions.Remove(args.Actor);
+        if (TryComp<OxydActiveSurgeonComponent>(args.Actor, out var active))
+        {
+            active.Patients.Remove(patient);
+            if (active.Patients.Count == 0)
+                RemCompDeferred<OxydActiveSurgeonComponent>(args.Actor);
+        }
+
         if (comp.Sessions.Count == 0)
             RemComp<OxydSurgerySessionComponent>(patient);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSurgeonHandEquipped(Entity<OxydActiveSurgeonComponent> ent, ref DidEquipHandEvent args)
+        => RefreshSurgeonWindows(ent);
+
+    [SubscribeLocalEvent]
+    private void OnSurgeonHandUnequipped(Entity<OxydActiveSurgeonComponent> ent, ref DidUnequipHandEvent args)
+        => RefreshSurgeonWindows(ent);
+
+    [SubscribeLocalEvent]
+    private void OnSurgeonHandSelected(Entity<OxydActiveSurgeonComponent> ent, ref HandSelectedEvent args)
+        => RefreshSurgeonWindows(ent);
+
+    private void RefreshSurgeonWindows(Entity<OxydActiveSurgeonComponent> surgeon)
+    {
+        foreach (var patient in surgeon.Comp.Patients.ToArray())
+        {
+            if (TerminatingOrDeleted(patient) || !_ui.IsUiOpen(patient, OxydSurgeryUiKey.Key, surgeon.Owner))
+            {
+                surgeon.Comp.Patients.Remove(patient);
+                continue;
+            }
+
+            PushState(patient, surgeon.Owner);
+        }
+
+        if (surgeon.Comp.Patients.Count == 0)
+            RemCompDeferred<OxydActiveSurgeonComponent>(surgeon.Owner);
     }
 
     /// <summary>Refresh every window currently open on this patient.</summary>
@@ -938,10 +1115,15 @@ public sealed partial class OxydSurgerySystem : EntitySystem
             !comp.Sessions.TryGetValue(surgeon, out var s))
             return;
 
+        s.Tool = ActiveOrHeldStepItem(surgeon);
+        var heldTools = HeldToolFlags(surgeon);
+        var hasTransplant = FindHeldItem(surgeon, IsTransplantItem) != null;
+        var hasImplant = FindHeldItem(surgeon, CanImplant) != null;
+
         var state = new OxydSurgeryState
         {
             PatientName = Name(patient),
-            HeldTools = ToolFlagsOf(s.Tool),
+            HeldTools = heldTools,
             HeldItemName = s.Tool is { } t ? Name(t) : string.Empty,
             SelfSurgery = s.SelfSurgery,
             StandingOnly = !IsOperable(patient),
@@ -956,22 +1138,28 @@ public sealed partial class OxydSurgerySystem : EntitySystem
 
         // Blood bars read the body's bloodstream (Eris organ.current_blood / max_blood_storage).
         float bloodLevel = 0f, bloodMax = 0f;
-        if (_solutions.TryGetSolution(patient, BloodstreamComponent.DefaultBloodSolutionName,
+        var bloodSolName = TryComp<BloodstreamComponent>(patient, out var bloodstream)
+            ? bloodstream.BloodSolutionName
+            : BloodstreamComponent.DefaultBloodSolutionName;
+        if (_solutions.TryGetSolution(patient, bloodSolName,
                 out _, out var blood))
         {
             bloodLevel = blood.Volume.Float();
             bloodMax = blood.MaxVolume.Float();
         }
 
-        foreach (var (orgUid, organ, surg) in _wounds.GetOrgans(patient))
+        var allOrgans = _wounds.GetOrgans(patient);
+        var anyOpenIncision = allOrgans.Any(o => o.Surgery.Incision != OxydIncisionStage.None);
+
+        foreach (var (orgUid, organ, surg) in allOrgans)
         {
             var external = _wounds.IsExternal(organ);
+            var internalExposed = !external && IsInternalOrganExposed(orgUid, surg);
             var efficiency = Math.Clamp(
                 (OxydOrganSurgeryComponent.OrganMaxDamage - surg.OrganDamage) /
                 OxydOrganSurgeryComponent.OrganMaxDamage * 100f, 0f, 100f);
             var steps = AvailableSteps(state.HeldTools, organ, surg,
-                s.Tool is { } held && IsTransplantItem(held),
-                s.Tool is { } h2 && CanImplant(h2));
+                hasTransplant, hasImplant, anyOpenIncision, internalExposed);
             var entry = new OxydSurgeryOrganEntry
             {
                 Organ = GetNetEntity(orgUid),
@@ -1024,7 +1212,6 @@ public sealed partial class OxydSurgerySystem : EntitySystem
             state.Organs.Add(entry);
         }
 
-        _ui.SetUiState(patient, OxydSurgeryUiKey.Key, state);
         _ui.ServerSendUiMessage(patient, OxydSurgeryUiKey.Key,
             new OxydSurgeryStateMessage { State = state }, surgeon);
     }
@@ -1126,7 +1313,9 @@ public sealed partial class OxydSurgerySystem : EntitySystem
     private static OxydSurgeryTool ToolForStep(OxydSurgeryStep step) => step switch
     {
         OxydSurgeryStep.CutOpen or OxydSurgeryStep.DetachOrgan or OxydSurgeryStep.DiagnoseWound
-            or OxydSurgeryStep.ExtractShrapnel => OxydSurgeryTool.Scalpel,
+            => OxydSurgeryTool.Scalpel,
+        OxydSurgeryStep.ExtractShrapnel
+            => OxydSurgeryTool.Scalpel | OxydSurgeryTool.Saw | OxydSurgeryTool.Drill,
         OxydSurgeryStep.RetractSkin => OxydSurgeryTool.Retractor,
         OxydSurgeryStep.FixBleeding or OxydSurgeryStep.RemoveEmbedded or OxydSurgeryStep.RemoveItem
             => OxydSurgeryTool.Hemostat,
@@ -1144,7 +1333,7 @@ public sealed partial class OxydSurgerySystem : EntitySystem
 
     private List<OxydSurgeryStep> AvailableSteps(OxydSurgeryTool tools,
         OrganComponent organ, OxydOrganSurgeryComponent surg, bool heldOrgan = false,
-        bool implantable = false)
+        bool implantable = false, bool anyOpenIncision = false, bool internalExposed = false)
     {
         var steps = new List<OxydSurgeryStep>();
         var external = _wounds.IsExternal(organ);
@@ -1201,22 +1390,22 @@ public sealed partial class OxydSurgerySystem : EntitySystem
                 }
                 // Cavity work accepts an implantable non-surgical item, until full
                 // (Eris w_class check).
-                if (external && implantable && tools == OxydSurgeryTool.None &&
+                if (external && implantable &&
                     surg.EmbeddedItems.Count < OxydOrganSurgeryComponent.ImplantCavityMax)
                     steps.Add(OxydSurgeryStep.InsertItem);
-                if (!external)
-                    Add(OxydSurgeryStep.DetachOrgan);
                 if (external)
                     Add(OxydSurgeryStep.Amputate);
-                // Eris transplant / limb reattachment: the held organ is placed
-                // into the open site and a cauterizing tool seals it — offer the
-                // combined step at any retracted site when an organ is held.
-                if (heldOrgan)
+                // Eris transplant / limb reattachment: requires holding both the organ/limb
+                // and a cauterizing tool to seal it in place.
+                if (heldOrgan && (tools & ToolForStep(OxydSurgeryStep.AttachOrgan)) != 0)
                     steps.Add(OxydSurgeryStep.AttachOrgan);
                 break;
         }
 
-        if (surg.OrganDamage > 0 && (tools & (OxydSurgeryTool.TraumaKit | OxydSurgeryTool.BurnKit)) != 0)
+        if (!external && internalExposed)
+            Add(OxydSurgeryStep.DetachOrgan);
+
+        if (anyOpenIncision && surg.OrganDamage > 0 && (tools & (OxydSurgeryTool.TraumaKit | OxydSurgeryTool.BurnKit)) != 0)
             steps.Add(OxydSurgeryStep.FixOrgan);
 
         // Eris diagnose: any surgeon can probe an undiagnosed organ (no tool needed);

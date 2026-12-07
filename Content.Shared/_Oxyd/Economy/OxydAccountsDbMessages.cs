@@ -23,13 +23,13 @@ public sealed class OxydAccountsDbUiState : BoundUserInterfaceState
 {
     public bool HasAccess;
     public bool Creating;
-    public int? DetailAccount;
+    public int DetailAccount = OxydEconomyConfigPrototype.InvalidAccount;
     public string DetailOwner = string.Empty;
     public int DetailBalance;
     public bool DetailSuspended;
     public int DetailWage;
     public string? DetailEmployer;
-    public int? FundingAccount;
+    public int FundingAccount = OxydEconomyConfigPrototype.InvalidAccount;
     public string FundingName = string.Empty;
     public List<OxydAccountsDbAccountSummary> Accounts = new();
     public List<OxydTransactionData> Transactions = new();
@@ -64,11 +64,12 @@ public sealed class OxydAccountsDbCreateMessage : BoundUserInterfaceMessage
     public string OwnerName = string.Empty;
 }
 
-/// <summary>Choose the account that new-account funding is drawn from.</summary>
+/// <summary>Choose the account that new-account funding is drawn from (requires number + PIN).</summary>
 [Serializable, NetSerializable]
 public sealed class OxydAccountsDbSetFundingAccountMessage : BoundUserInterfaceMessage
 {
     public int AccountNumber;
+    public int Pin;
 }
 
 /// <summary>Fund the open account from the funding account.</summary>
@@ -80,12 +81,6 @@ public sealed class OxydAccountsDbFundMessage : BoundUserInterfaceMessage
 
 [Serializable, NetSerializable]
 public sealed class OxydAccountsDbToggleSuspendMessage : BoundUserInterfaceMessage;
-
-[Serializable, NetSerializable]
-public sealed class OxydAccountsDbAdjustMessage : BoundUserInterfaceMessage
-{
-    public int Delta;
-}
 
 [Serializable, NetSerializable]
 public sealed class OxydAccountsDbRevokePayrollMessage : BoundUserInterfaceMessage;

@@ -9,30 +9,28 @@
     departments:
     - id: Cargo
       name: Cargo Department
-      cargoAccount: Cargo
-      canMakeAccounts: true
+      startingBalance: 2000
     - id: Guild
       name: Guild Department
-      cargoAccount: Guild
-      canMakeAccounts: true
+      startingBalance: 7500
     - id: Security
       name: Security Department
-      cargoAccount: Security
+      startingBalance: 1000
       employer: Cargo
       wage: 500
     - id: Engineering
       name: Engineering Department
-      cargoAccount: Engineering
+      startingBalance: 1000
       employer: Cargo
       wage: 500
     - id: Service
       name: Service Department
-      cargoAccount: Service
+      startingBalance: 3500
       employer: Cargo
       wage: 500
     - id: Medical
       name: Medical Department
-      cargoAccount: Medical
+      startingBalance: 1000
     - id: Science
       name: Science Department
-      cargoAccount: Science
+      startingBalance: 1000

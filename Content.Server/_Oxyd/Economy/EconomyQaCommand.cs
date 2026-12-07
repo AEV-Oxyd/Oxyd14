@@ -111,9 +111,10 @@ public sealed partial class EconomyDebugCommand
     private void RunEconomyCore(QaRun run)
     {
         var eco = GetSys<OxydEconomySystem>();
+        var cfg = eco.Config;
 
-        var a = eco.CreateAccount("QaAlice", "QaAlice", 1000, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageLabour);
-        var b = eco.CreateAccount("QaBob", "QaBob", 100, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageNone);
+        var a = eco.CreateAccount("QaAlice", "QaAlice", 1000, cfg.EmployerService, cfg.WageLabour);
+        var b = eco.CreateAccount("QaBob", "QaBob", 100, cfg.EmployerService, cfg.WageNone);
         run.Check("core.create", a.AccountNumber != b.AccountNumber, $"a={a.AccountNumber} b={b.AccountNumber}");
         run.Check("core.login-ok", eco.TryLogin(a.AccountNumber, a.Pin, out _), $"pin={a.Pin}");
         run.Check("core.login-bad", !eco.TryLogin(a.AccountNumber, a.Pin + 1, out _), null);
@@ -127,15 +128,15 @@ public sealed partial class EconomyDebugCommand
         run.Check("core.suspend-blocks", !eco.TryTransfer(a.AccountNumber, b.AccountNumber, 10, "qa", "qa", out _), null);
         run.Check("core.unsuspend", eco.TrySetSuspended(a.AccountNumber, false), null);
 
-        var service = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerService);
-        var guild = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild);
-        var cargo = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerCargo);
+        var service = eco.FindDepartmentAccount(cfg.EmployerService);
+        var guild = eco.FindDepartmentAccount(cfg.EmployerGuild);
+        var cargo = eco.FindDepartmentAccount(cfg.EmployerCargo);
         run.Check("core.dept-service", service != null, service?.AccountNumber.ToString());
         run.Check("core.dept-guild", guild != null, guild?.AccountNumber.ToString());
         if (cargo == null)
         {
             cargo = eco.CreateAccount("Cargo Department", "Cargo", 10000, null, 0, true,
-                OxydEconomyConstants.EmployerCargo, canMakeAccounts: true);
+                cfg.EmployerCargo);
         }
 
         run.Check("core.dept-cargo", cargo != null, cargo?.AccountNumber.ToString());
@@ -144,20 +145,18 @@ public sealed partial class EconomyDebugCommand
             eco.TrySetBalance(service.AccountNumber, 8000);
         var beforeWorker = a.Balance;
         var beforeNone = b.Balance;
-        eco.ForcePayday();
+        eco.RunPayday();
         run.Check("core.payday-wage", a.Balance > beforeWorker, $"before={beforeWorker} after={a.Balance}");
         run.Check("core.payday-none", b.Balance == beforeNone, $"bal={b.Balance}");
-
-        eco.SyncDepartmentsFromCargo();
-        run.Check("core.sync", true, "SyncDepartmentsFromCargo invoked");
     }
 
     private void RunAtmPos(QaRun run, EntityUid actor)
     {
         var eco = GetSys<OxydEconomySystem>();
+        var cfg = eco.Config;
         var coords = Transform(actor).Coordinates;
 
-        var acct = eco.CreateAccount("QaTeller", "QaTeller", 2000, OxydEconomyConstants.EmployerService, 0);
+        var acct = eco.CreateAccount("QaTeller", "QaTeller", 2000, cfg.EmployerService, 0);
         var atmUid = Spawn("OxydAtm", coords);
         var atm = Comp<OxydAtmComponent>(atmUid);
         var atmSys = GetSys<OxydAtmSystem>();
@@ -169,13 +168,13 @@ public sealed partial class EconomyDebugCommand
         run.Check("atm.deposit", atmSys.TryDeposit((atmUid, atm), 40, out err), err);
         run.Check("atm.deposit-bal", acct.Balance == balBefore - 60, $"bal={acct.Balance}");
 
-        var dest = eco.CreateAccount("QaDest", "QaDest", 0, OxydEconomyConstants.EmployerService, 0);
+        var dest = eco.CreateAccount("QaDest", "QaDest", 0, cfg.EmployerService, 0);
         run.Check("atm.transfer", atmSys.TryTransfer((atmUid, atm), dest.AccountNumber, 50, actor, out err), err);
 
-        var service = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerService)
+        var service = eco.FindDepartmentAccount(cfg.EmployerService)
                       ?? eco.CreateAccount("Service Department", "Service", 1000,
-                          OxydEconomyConstants.EmployerCargo, OxydEconomyConstants.BudgetBase, true,
-                          OxydEconomyConstants.EmployerService);
+                          cfg.EmployerCargo, cfg.BudgetBase, true,
+                          cfg.EmployerService);
         var regUid = Spawn("OxydCashRegister", coords);
         var reg = Comp<OxydCashRegisterComponent>(regUid);
         reg.DrawerOpen = true;
@@ -194,7 +193,7 @@ public sealed partial class EconomyDebugCommand
         eft.LinkedAccountNumber = service.AccountNumber;
         EntityManager.Dirty(eftUid, eft);
         pos.ArmEftpos((eftUid, eft), 100);
-        var payer = eco.CreateAccount("QaPayer", "QaPayer", 500, OxydEconomyConstants.EmployerService, 0);
+        var payer = eco.CreateAccount("QaPayer", "QaPayer", 500, cfg.EmployerService, 0);
         var svc2 = service.Balance;
         run.Check("pos.eftpos-charge", pos.TryChargeEftpos((eftUid, eft), payer.AccountNumber, out err), err);
         run.Check("pos.eftpos-bal", payer.Balance == 400 && service.Balance == svc2 + 100,
@@ -214,12 +213,13 @@ public sealed partial class EconomyDebugCommand
     private void RunAccountsDb(QaRun run)
     {
         var eco = GetSys<OxydEconomySystem>();
-        var cargo = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerCargo)
+        var cfg = eco.Config;
+        var cargo = eco.FindDepartmentAccount(cfg.EmployerCargo)
                     ?? eco.CreateAccount("Cargo Department", "Cargo", 5000, null, 0, true,
-                        OxydEconomyConstants.EmployerCargo, canMakeAccounts: true);
+                        cfg.EmployerCargo);
         eco.TrySetBalance(cargo.AccountNumber, 5000);
 
-        var created = eco.CreateAccount("QaHire", "QaHire", 0, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageNone);
+        var created = eco.CreateAccount("QaHire", "QaHire", 0, cfg.EmployerService, cfg.WageNone);
         run.Check("accountsdb.unfunded", created.Balance == 0, $"bal={created.Balance}");
         run.Check("accountsdb.funded",
             eco.TryFundAccount(created.AccountNumber, cargo.AccountNumber, 500, "qa", out var err)
@@ -227,12 +227,9 @@ public sealed partial class EconomyDebugCommand
             err);
 
         run.Check("accountsdb.suspend", eco.TrySetSuspended(created.AccountNumber, true), null);
-        run.Check("accountsdb.silent-adjust",
-            eco.TrySilentAdjust(created.AccountNumber, 50, "silent", "AccountsDB") && created.Balance == 550,
-            $"bal={created.Balance}");
         run.Check("accountsdb.revoke",
             eco.TryRevokePayroll(created.AccountNumber, cargo.AccountNumber, "AccountsDB", out err)
-            && created.Balance == 0,
+            && created.Balance == 0 && cargo.Balance == 5000,
             err);
 
         run.Check("accountsdb.proto",
@@ -304,9 +301,10 @@ public sealed partial class EconomyDebugCommand
             trade.TryGetStation("Caduceus", out cad) && cad!.Discovered,
             null);
 
-        var guild = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerGuild)
+        var cfg = eco.Config;
+        var guild = eco.FindDepartmentAccount(cfg.EmployerGuild)
                     ?? eco.CreateAccount("Guild Department", "Guild", 20000, null, 0, true,
-                        OxydEconomyConstants.EmployerGuild, canMakeAccounts: true);
+                        cfg.EmployerGuild);
         eco.TrySetBalance(guild.AccountNumber, 20000);
 
         trade.ClearCart(actor);
@@ -330,7 +328,7 @@ public sealed partial class EconomyDebugCommand
                 $"before={before} after={guild.Balance} cost={order.Cost}");
         }
 
-        var personal = eco.CreateAccount("QaTrader", "QaTrader", 5000, OxydEconomyConstants.EmployerService, 0);
+        var personal = eco.CreateAccount("QaTrader", "QaTrader", 5000, cfg.EmployerService, 0);
         trade.ClearCart(actor);
         trade.TryAddToCart(actor, "Vermouth", "DrinkGlass", 1, out _);
         run.Check("trade.order-fee",

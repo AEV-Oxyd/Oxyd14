@@ -1,31 +1,34 @@
-using Content.Server.Body.Components;
 using Content.Server.DoAfter;
 using Content.Shared._Oxyd.Medical;
-using Content.Shared.Administration.Logs;
-using Content.Shared.Database;
+using Content.Shared._Oxyd.Mobs;
 using Content.Shared._Oxyd.NeoTheology.Components;
+using Content.Shared.Administration.Logs;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Chat;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Clothing.Components;
 using Content.Shared.Containers;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Database;
 using Content.Shared.DoAfter;
 using Content.Shared.Inventory;
+using Content.Shared.Medical;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Nutrition.EntitySystems;
+using Content.Shared.Nutrition.Prototypes;
 using Content.Shared.Popups;
 using Content.Shared.Stunnable;
 using Content.Shared.Verbs;
-using Content.Shared.Medical;
 using Robust.Server.Containers;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
-using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -51,66 +54,195 @@ public sealed partial class OxydBorerSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private VomitSystem _vomit = default!;
+    [Dependency] private SatiationSystem _satiation = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
 
     /// <summary>Eris "sugar" — host blood sugar makes the borer docile.</summary>
-    private static readonly ProtoId<Content.Shared.Chemistry.Reagent.ReagentPrototype> Sugar = "Sugar";
+    private static readonly ProtoId<ReagentPrototype> Sugar = "Sugar";
+    private static readonly ProtoId<SatiationTypePrototype> ChemicalsType = "Chemicals";
+
+    private const float DefaultInfestResistanceMultiplier = 3f;
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        var query = EntityQueryEnumerator<OxydBorerComponent, MobStateComponent>();
-        while (query.MoveNext(out var uid, out var comp, out var mobState))
+        // Chemical regen is handled by SatiationSystem's linear extrapolation;
+        // Update only ticks borers actively nested inside a host for brute regeneration.
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<OxydActiveNestedBorerComponent, OxydBorerComponent, MobStateComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp, out var mobState))
         {
-            var now = _timing.CurTime;
+            if (comp.Host == null || mobState.CurrentState == MobState.Dead)
+            {
+                RemCompDeferred<OxydActiveNestedBorerComponent>(uid);
+                continue;
+            }
+
             if (now < comp.NextUpdate)
                 continue;
             comp.NextUpdate = now + TimeSpan.FromSeconds(comp.UpdateInterval);
-
-            if (mobState.CurrentState == MobState.Dead)
-                continue;
-
-            // Eris Life(): chems regen to the out-of-host cap; inside a host to the larger
-            // in-host cap, plus brute regen and the sugar-docility check.
-            var max = comp.Host != null ? comp.MaxChemicalsInHost : comp.MaxChemicals;
-            var regen = comp.Host != null ? comp.ChemRegenInHostPerSecond : comp.ChemRegenPerSecond;
-            if (comp.Chemicals < max)
-            {
-                comp.Chemicals = MathF.Min(max, comp.Chemicals + regen);
-                Dirty(uid, comp);
-            }
-
-            if (comp.Host is not { } host)
-                continue;
 
             // Regenerate while nested (Eris adjustBruteLoss(-1) per Life tick).
             _damage.TryChangeDamage(uid,
                 new DamageSpecifier(_proto.Index(comp.HostRegenDamageType), -comp.HostRegenBrutePerSecond),
                 ignoreResistances: true);
-
-            // Sugar in the host's bloodstream sedates the borer (docile) until it metabolizes away.
-            var docile = _solutions.TryGetSolution(host, BloodstreamComponent.DefaultBloodSolutionName,
-                             out _, out var blood) &&
-                         blood.GetTotalPrototypeQuantity(Sugar) > 0;
-
-            if (docile == comp.Docile)
-                continue;
-
-            comp.Docile = docile;
-            Dirty(uid, comp);
-            _popup.PopupEntity(
-                Loc.GetString(docile ? "oxyd-borer-docile-on" : "oxyd-borer-docile-off"),
-                uid, uid);
-
-            // Eris process_host(): docile forced-release of a controlled host.
-            if (docile && comp.Controlling)
-            {
-                _popup.PopupEntity(Loc.GetString("oxyd-borer-docile-control"), host, host, PopupType.LargeCaution);
-                DetachControl(uid, comp, host);
-            }
         }
+    }
+
+    private float GetChemicals(EntityUid borer)
+        => TryComp<SatiationComponent>(borer, out var sat)
+            ? _satiation.GetValueOrNull((borer, sat), ChemicalsType) ?? 0f
+            : 0f;
+
+    private float GetMaxChemicals(EntityUid borer)
+        => TryComp<SatiationComponent>(borer, out var sat)
+            ? _satiation.GetMaximumValue((borer, sat), ChemicalsType) ?? 0f
+            : 0f;
+
+    private bool TrySpendChemicals(EntityUid borer, float cost)
+    {
+        if (!TryComp<SatiationComponent>(borer, out var sat))
+            return false;
+
+        var current = _satiation.GetValueOrNull((borer, sat), ChemicalsType) ?? 0f;
+        if (current < cost)
+            return false;
+
+        _satiation.ModifyValue((borer, sat), ChemicalsType, -cost);
+        return true;
+    }
+
+    private void SyncChemicalsSatiation(EntityUid borer, OxydBorerComponent comp)
+    {
+        if (TerminatingOrDeleted(borer))
+            return;
+
+        var evo = _proto.Index(comp.Evolution);
+        var inHost = comp.Host != null;
+        ProtoId<SatiationPrototype> targetProto;
+        if (comp.BorerLevel > 0 && evo.Levels.Count > 0)
+        {
+            var tier = evo.Levels[Math.Min(comp.BorerLevel - 1, evo.Levels.Count - 1)];
+            targetProto = inHost ? tier.InHostSatiation : tier.OutSatiation;
+        }
+        else
+        {
+            targetProto = inHost ? evo.BaseInHostSatiation : evo.BaseOutSatiation;
+        }
+
+        _satiation.SetSatiationPrototype((borer, EnsureComp<SatiationComponent>(borer)), ChemicalsType, targetProto, preserveValue: true);
+    }
+
+    private IEnumerable<ProtoId<ReagentPrototype>> GetUnlockedReagents(OxydBorerComponent comp)
+    {
+        var evo = _proto.Index(comp.Evolution);
+        foreach (var r in evo.BaseReagents)
+            yield return r;
+
+        var unlockedTiers = Math.Min(comp.BorerLevel, evo.Levels.Count);
+        for (var i = 0; i < unlockedTiers; i++)
+        {
+            foreach (var r in evo.Levels[i].Reagents)
+                yield return r;
+        }
+    }
+
+    private string GetBloodSolutionName(EntityUid host)
+        => TryComp<BloodstreamComponent>(host, out var blood)
+            ? blood.BloodSolutionName
+            : BloodstreamComponent.DefaultBloodSolutionName;
+
+    private void RefreshDocility(EntityUid host, EntityUid borer, OxydBorerComponent comp)
+    {
+        var docile = _solutions.TryGetSolution(host, GetBloodSolutionName(host), out _, out var blood) &&
+                     blood.GetTotalPrototypeQuantity(Sugar) > 0;
+        if (docile == comp.Docile)
+            return;
+
+        comp.Docile = docile;
+        Dirty(borer, comp);
+        _popup.PopupEntity(
+            Loc.GetString(docile ? "oxyd-borer-docile-on" : "oxyd-borer-docile-off"),
+            borer, borer);
+
+        // Eris process_host(): docile forced-release of a controlled host.
+        if (docile && comp.Controlling)
+        {
+            _popup.PopupEntity(Loc.GetString("oxyd-borer-docile-control"), host, host, PopupType.LargeCaution);
+            DetachControl(borer, comp, host);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostSolutionChanged(Entity<OxydBorerHostComponent> ent, ref SolutionChangedEvent args)
+    {
+        if (ent.Comp.Borer is not { } borer ||
+            !TryComp<OxydBorerComponent>(borer, out var borerComp) ||
+            args.Solution.Comp.Id != GetBloodSolutionName(ent.Owner))
+        {
+            return;
+        }
+
+        RefreshDocility(ent.Owner, borer, borerComp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobHideAttempt(Entity<OxydBorerComponent> ent, ref OxydMobHideAttemptEvent args)
+    {
+        if (ent.Comp.Host != null)
+            args.Cancelled = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCruciformInfestDelay(Entity<CruciformBearerComponent> ent, ref GetInfestDelayEvent args)
+    {
+        args.Delay *= DefaultInfestResistanceMultiplier;
+        args.ShowImplantNotice = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnInfestProtectionDirect(Entity<OxydInfestProtectionComponent> ent, ref GetInfestDelayEvent args)
+    {
+        ApplyInfestProtection(ent.Comp, ref args);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnInfestProtectionRelayed(Entity<OxydInfestProtectionComponent> ent, ref InventoryRelayedEvent<GetInfestDelayEvent> args)
+    {
+        ApplyInfestProtection(ent.Comp, ref args.Args);
+        args.Args.HeadgearHandled = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDefaultHeadgearInfestDelay(Entity<ClothingComponent> ent, ref InventoryRelayedEvent<GetInfestDelayEvent> args)
+    {
+        if (args.Args.HeadgearHandled || args.Args.Blocked)
+            return;
+
+        if (!_inventory.CanUnequip(args.Args.Host, args.Args.Host, "head", out _))
+        {
+            args.Args.Blocked = true;
+            args.Args.BlockPopup ??= "oxyd-borer-infest-protected";
+            args.Args.HeadgearHandled = true;
+            return;
+        }
+
+        args.Args.Delay *= DefaultInfestResistanceMultiplier;
+        args.Args.HeadgearHandled = true;
+    }
+
+    private static void ApplyInfestProtection(OxydInfestProtectionComponent comp, ref GetInfestDelayEvent args)
+    {
+        if (comp.Block)
+        {
+            args.Blocked = true;
+            args.BlockPopup ??= comp.Notice ?? "oxyd-borer-infest-protected";
+            return;
+        }
+
+        args.Delay *= comp.DelayMultiplier;
     }
 
     // ------------------------------------------------------------------
@@ -171,17 +303,9 @@ public sealed partial class OxydBorerSystem : EntitySystem
 
         var category = new VerbCategory(Loc.GetString("oxyd-borer-verb-category"), null);
 
-        // Standalone abilities (Eris abilities_standalone extras): Hide.
+        // Standalone hiding is handled by generalized SharedOxydMobHideSystem.
         if (comp.Host == null)
-        {
-            args.Verbs.Add(new InnateVerb
-            {
-                Text = Loc.GetString(comp.Hidden ? "oxyd-borer-verb-unhide" : "oxyd-borer-verb-hide"),
-                Category = category,
-                Act = () => TryToggleHide(uid, comp),
-            });
             return;
-        }
 
         // In-control borers drive the host body; their verbs move to the host.
         if (comp.Controlling)
@@ -189,7 +313,7 @@ public sealed partial class OxydBorerSystem : EntitySystem
 
         var host = comp.Host.Value;
 
-        foreach (var reagent in comp.ProducedReagents)
+        foreach (var reagent in GetUnlockedReagents(comp))
         {
             var name = _proto.TryIndex(reagent, out var proto) ? proto.LocalizedName : reagent.Id;
             var id = reagent;
@@ -280,26 +404,21 @@ public sealed partial class OxydBorerSystem : EntitySystem
             return;
         }
 
-        var delay = comp.InfestDelay;
+        var delayEv = new GetInfestDelayEvent(borer, host, comp.InfestDelay);
+        RaiseLocalEvent(host, ref delayEv);
+        if (TryComp<InventoryComponent>(host, out var inv))
+            _inventory.RelayEvent((host, inv), ref delayEv);
 
-        // Eris: NT disciple nanofiber mesh implant slows entry.
-        if (HasComp<CruciformBearerComponent>(host))
-        {
-            delay *= comp.ArmoredInfestMultiplier;
+        if (delayEv.ShowImplantNotice)
             _popup.PopupEntity(Loc.GetString("oxyd-borer-infest-implant"), borer, borer);
-        }
 
-        // Eris: covered headgear takes time to work around (non-removable headgear blocks).
-        if (_inventory.TryGetSlotEntity(host, "head", out var headgear) &&
-            !_inventory.CanUnequip(host, host, "head", out _))
+        if (delayEv.Blocked)
         {
-            _popup.PopupEntity(Loc.GetString("oxyd-borer-infest-protected"), borer, borer);
+            _popup.PopupEntity(Loc.GetString(delayEv.BlockPopup ?? "oxyd-borer-infest-protected"), borer, borer);
             return;
         }
-        else if (headgear != null)
-        {
-            delay *= comp.ArmoredInfestMultiplier;
-        }
+
+        var delay = delayEv.Delay;
 
         _popup.PopupEntity(Loc.GetString("oxyd-borer-infest-start-host"), host, host, PopupType.MediumCaution);
         _popup.PopupEntity(Loc.GetString("oxyd-borer-infest-start", ("host", host)), borer, borer);
@@ -330,6 +449,9 @@ public sealed partial class OxydBorerSystem : EntitySystem
 
         comp.Host = host;
         hostComp.Borer = uid;
+        EnsureComp<OxydActiveNestedBorerComponent>(uid);
+        SyncChemicalsSatiation(uid, comp);
+        RefreshDocility(host, uid, comp);
         Dirty(uid, comp);
         Dirty(host, hostComp);
 
@@ -343,7 +465,7 @@ public sealed partial class OxydBorerSystem : EntitySystem
     // In-host abilities
     // ------------------------------------------------------------------
 
-    private void TrySecrete(EntityUid borer, OxydBorerComponent comp, EntityUid host, ProtoId<Content.Shared.Chemistry.Reagent.ReagentPrototype> reagent)
+    private void TrySecrete(EntityUid borer, OxydBorerComponent comp, EntityUid host, ProtoId<ReagentPrototype> reagent)
     {
         if (comp.Host != host || _mobs.IsDead(borer))
             return;
@@ -354,21 +476,20 @@ public sealed partial class OxydBorerSystem : EntitySystem
             return;
         }
 
-        if (comp.Chemicals < comp.SecreteCost)
+        if (GetChemicals(borer) < comp.SecreteCost)
         {
             _popup.PopupEntity(Loc.GetString("oxyd-borer-not-enough-chems"), borer, borer);
             return;
         }
 
-        if (!_solutions.TryGetSolution(host, BloodstreamComponent.DefaultBloodSolutionName,
+        if (!_solutions.TryGetSolution(host, GetBloodSolutionName(host),
                 out var bloodEnt, out var blood))
             return;
 
         if (!_solutions.TryAddReagent(bloodEnt.Value, reagent, comp.SecreteAmount))
             return;
 
-        comp.Chemicals -= comp.SecreteCost;
-        Dirty(borer, comp);
+        TrySpendChemicals(borer, comp.SecreteCost);
         _adminLogger.Add(LogType.ForceFeed, LogImpact.Medium,
             $"{ToPrettyString(borer):user} secreted {comp.SecreteAmount}u of {reagent} into {ToPrettyString(host):target}");
 
@@ -388,16 +509,16 @@ public sealed partial class OxydBorerSystem : EntitySystem
             return;
         }
 
-        var cost = MathF.Round(comp.MaxChemicalsInHost * comp.ReproduceFraction);
-        if (comp.Chemicals < cost)
+        var cost = MathF.Round(GetMaxChemicals(borer) * comp.ReproduceFraction);
+        if (!TrySpendChemicals(borer, cost))
         {
             _popup.PopupEntity(Loc.GetString("oxyd-borer-reproduce-poor", ("cost", cost)), borer, borer);
             return;
         }
 
-        comp.Chemicals -= cost;
         comp.HasReproduced = true;
         Dirty(borer, comp);
+        AddExp(borer, comp, comp.ReproduceExp);
 
         // Eris: host heaves violently, expelling vomit and a wriggling young.
         _vomit.Vomit(host, force: true);
@@ -555,6 +676,8 @@ public sealed partial class OxydBorerSystem : EntitySystem
 
         comp.Host = null;
         comp.Docile = false;
+        RemCompDeferred<OxydActiveNestedBorerComponent>(borer);
+        SyncChemicalsSatiation(borer, comp);
         Dirty(borer, comp);
         _transform.SetCoordinates(borer, coords);
     }
@@ -576,7 +699,7 @@ public sealed partial class OxydBorerSystem : EntitySystem
             return;
         }
 
-        if (comp.Chemicals < comp.ParalyzeCost)
+        if (GetChemicals(borer) < comp.ParalyzeCost)
         {
             _popup.PopupEntity(Loc.GetString("oxyd-borer-not-enough-chems"), borer, borer);
             return;
@@ -585,7 +708,7 @@ public sealed partial class OxydBorerSystem : EntitySystem
         if (_mobs.IsDead(victim) || HasComp<OxydBorerHostComponent>(victim))
             return;
 
-        comp.Chemicals -= comp.ParalyzeCost;
+        TrySpendChemicals(borer, comp.ParalyzeCost);
         comp.LastParalyze = now;
         Dirty(borer, comp);
         _adminLogger.Add(LogType.Action, LogImpact.High,
@@ -659,6 +782,8 @@ public sealed partial class OxydBorerSystem : EntitySystem
         {
             borerComp.Host = null;
             borerComp.Docile = false;
+            RemCompDeferred<OxydActiveNestedBorerComponent>(borer);
+            SyncChemicalsSatiation(borer, borerComp);
             Dirty(borer, borerComp);
         }
     }
@@ -674,6 +799,8 @@ public sealed partial class OxydBorerSystem : EntitySystem
             {
                 borerComp.Host = null;
                 borerComp.Docile = false;
+                RemCompDeferred<OxydActiveNestedBorerComponent>(borer);
+                SyncChemicalsSatiation(borer, borerComp);
                 Dirty(borer, borerComp);
             }
         }

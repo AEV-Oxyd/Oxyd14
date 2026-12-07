@@ -123,6 +123,11 @@ public sealed partial class OxydWoundSystem : EntitySystem
             if (!TryComp<OrganComponent>(uid, out var organ))
                 continue;
             var surg = EnsureComp<OxydOrganSurgeryComponent>(uid);
+            if (!surg.Robotic && HasComp<RoboticOrganComponent>(uid))
+            {
+                surg.Robotic = true;
+                Dirty(uid, surg);
+            }
             list.Add((uid, organ, surg));
         }
 

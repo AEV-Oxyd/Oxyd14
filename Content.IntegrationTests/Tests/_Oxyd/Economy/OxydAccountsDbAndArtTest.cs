@@ -27,11 +27,12 @@ public sealed class OxydAccountsDbAndArtTest : GameTest
         await server.WaitAssertion(() =>
         {
             var eco = server.System<OxydEconomySystem>();
+            var cfg = eco.Config;
             var cargo = eco.CreateAccount("Cargo Department", "Cargo", 5000,
-                null, 0, true, OxydEconomyConstants.EmployerCargo, canMakeAccounts: true);
+                null, 0, true, cfg.EmployerCargo);
 
             // New accounts open empty; funding is a separate step from a chosen account.
-            var created = eco.CreateAccount("HopHire", "HopHire", 0, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageNone);
+            var created = eco.CreateAccount("HopHire", "HopHire", 0, cfg.EmployerService, cfg.WageNone);
             Assert.That(created.Balance, Is.EqualTo(0));
             Assert.That(eco.TryFundAccount(created.AccountNumber, cargo.AccountNumber, 500, "test", out var err), Is.True, err);
             Assert.That(created.Balance, Is.EqualTo(500));
@@ -39,12 +40,10 @@ public sealed class OxydAccountsDbAndArtTest : GameTest
 
             Assert.That(eco.TrySetSuspended(created.AccountNumber, true), Is.True);
             Assert.That(eco.TryTransfer(created.AccountNumber, cargo.AccountNumber, 10, "x", "t", out _), Is.False);
-            Assert.That(eco.TrySilentAdjust(created.AccountNumber, 50, "silent", "AccountsDB"), Is.True);
-            Assert.That(created.Balance, Is.EqualTo(550));
 
             Assert.That(eco.TryRevokePayroll(created.AccountNumber, cargo.AccountNumber, "AccountsDB", out _), Is.True);
             Assert.That(created.Balance, Is.EqualTo(0));
-            Assert.That(cargo.Balance, Is.EqualTo(5050));
+            Assert.That(cargo.Balance, Is.EqualTo(5000));
         });
     }
 

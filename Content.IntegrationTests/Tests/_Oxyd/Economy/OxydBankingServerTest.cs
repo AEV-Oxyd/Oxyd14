@@ -27,7 +27,6 @@ public sealed class OxydBankingServerTest : GameTest
                 Assert.That(acc, Is.Not.Null, dept.Id);
                 Assert.That(acc!.Employer, Is.EqualTo(dept.Employer));
                 Assert.That(acc.Wage, Is.EqualTo(dept.Wage));
-                Assert.That(acc.CanMakeAccounts, Is.EqualTo(dept.CanMakeAccounts));
             }
 
             // The accounts live on the server entity, and there is only one of it.
@@ -52,7 +51,7 @@ public sealed class OxydBankingServerTest : GameTest
             var eco = server.System<OxydEconomySystem>();
             var atms = server.System<OxydAtmSystem>();
 
-            var acc = eco.CreateAccount("Forgetful", "Forgetful", 500, OxydEconomyConstants.EmployerService, 0);
+            var acc = eco.CreateAccount("Forgetful", "Forgetful", 500, eco.Config.EmployerService, 0);
             var atmUid = entMan.SpawnEntity("OxydAtm", map.MapCoords);
             var atm = new Entity<OxydAtmComponent>(atmUid, entMan.GetComponent<OxydAtmComponent>(atmUid));
             var owner = entMan.SpawnEntity(null, map.MapCoords);
@@ -79,7 +78,7 @@ public sealed class OxydBankingServerTest : GameTest
             var trade = server.System<OxydTradeSystem>();
             var pricing = server.System<PricingSystem>();
 
-            var linked = eco.CreateAccount("Merchant", "Merchant", 0, OxydEconomyConstants.EmployerService, 0);
+            var linked = eco.CreateAccount("Merchant", "Merchant", 0, eco.Config.EmployerService, 0);
             var beacon = entMan.SpawnEntity("OxydTradeBeaconSending", map.MapCoords);
             var goods = entMan.SpawnEntity("Crowbar", map.MapCoords);
             var price = (int)Math.Round(pricing.GetPrice(goods));
@@ -89,6 +88,41 @@ public sealed class OxydBankingServerTest : GameTest
             Assert.That(paid, Is.EqualTo(price));
             Assert.That(linked.Balance, Is.EqualTo(price));
             Assert.That(entMan.IsQueuedForDeletion(goods), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task AtmDirectoryCachedAndOfferScanRateLimited()
+    {
+        var server = Pair.Server;
+        var map = await Pair.CreateTestMap();
+        await server.WaitAssertion(() =>
+        {
+            var entMan = server.ResolveDependency<IEntityManager>();
+            var eco = server.System<OxydEconomySystem>();
+            var trade = server.System<OxydTradeSystem>();
+
+            var dir1 = eco.GetAtmDirectory();
+            var dir2 = eco.GetAtmDirectory();
+            Assert.That(ReferenceEquals(dir1, dir2), Is.True, "Unmodified ATM directory must be cached.");
+
+            var created = eco.CreateAccount("CacheCheck", "CacheCheck", 0, eco.Config.EmployerService, 0);
+            var dir3 = eco.GetAtmDirectory();
+            Assert.That(ReferenceEquals(dir1, dir3), Is.False, "Creating an account must invalidate cached ATM directory.");
+            Assert.That(dir3.Exists(e => e.Number == created.AccountNumber), Is.True);
+
+            eco.TrySetSuspended(created.AccountNumber, true);
+            var dir4 = eco.GetAtmDirectory();
+            Assert.That(dir4.Exists(e => e.Number == created.AccountNumber), Is.False,
+                "Suspending an account must drop it from the cached ATM directory.");
+
+            // Offer scan cooldown applies even when 0 items match.
+            var active = eco.CreateAccount("Exporter", "Exporter", 0, eco.Config.EmployerService, 0);
+            var beacon = entMan.SpawnEntity("OxydTradeBeaconSending", map.MapCoords);
+            Assert.That(trade.TryFulfillOffersNear(beacon, 2f, active.AccountNumber, false, out _, out var err1), Is.False);
+            Assert.That(err1, Is.EqualTo("No matching offers"));
+            Assert.That(trade.TryFulfillOffersNear(beacon, 2f, active.AccountNumber, false, out _, out var err2), Is.False);
+            Assert.That(err2, Is.EqualTo("Offer scan cooling down"));
         });
     }
 }

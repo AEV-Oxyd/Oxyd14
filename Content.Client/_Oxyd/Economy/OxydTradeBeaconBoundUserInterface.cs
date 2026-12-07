@@ -19,7 +19,7 @@ public sealed class OxydTradeBeaconBoundUserInterface : BoundUserInterface
     {
         base.Open();
         _window = this.CreateWindowCenteredLeft<OxydTradeBeaconWindow>();
-        _window.OnLink += acct => SendMessage(new OxydTradeBeaconLinkMessage { AccountNumber = acct });
+        _window.OnLink += (acct, pin) => SendMessage(new OxydTradeBeaconLinkMessage { AccountNumber = acct, Pin = pin });
         _window.OnExport += () => SendMessage(new OxydTradeBeaconExportMessage());
         _window.OnPurchase += orderId => SendMessage(new OxydTradeBeaconPurchaseMessage { OrderId = orderId });
     }
@@ -34,13 +34,14 @@ public sealed class OxydTradeBeaconBoundUserInterface : BoundUserInterface
 
 public sealed class OxydTradeBeaconWindow : FancyWindow
 {
-    public event Action<int>? OnLink;
+    public event Action<int, int>? OnLink;
     public event Action? OnExport;
     public event Action<string>? OnPurchase;
 
     private readonly Label _status = new();
     private readonly Label _error = new() { Visible = false };
-    private readonly LineEdit _account = new() { PlaceHolder = "Account #", MinWidth = 100 };
+    private readonly LineEdit _account = new() { PlaceHolder = "Account #", MinWidth = 90 };
+    private readonly LineEdit _pin = new() { PlaceHolder = "PIN", MinWidth = 70 };
     private readonly LineEdit _order = new() { PlaceHolder = "order_N", MinWidth = 100 };
     private readonly Button _export = new() { Text = "Export offers" };
     private readonly Button _purchase = new() { Text = "Purchase order" };
@@ -49,7 +50,7 @@ public sealed class OxydTradeBeaconWindow : FancyWindow
     public OxydTradeBeaconWindow()
     {
         Title = "Trade beacon";
-        SetSize = new Vector2(380, 220);
+        SetSize = new Vector2(400, 220);
 
         var root = new BoxContainer
         {
@@ -64,11 +65,13 @@ public sealed class OxydTradeBeaconWindow : FancyWindow
 
         var linkRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 4 };
         linkRow.AddChild(_account);
+        linkRow.AddChild(_pin);
         var link = new Button { Text = "Link account" };
         link.OnPressed += _ =>
         {
             int.TryParse(_account.Text, out var a);
-            OnLink?.Invoke(a);
+            int.TryParse(_pin.Text, out var p);
+            OnLink?.Invoke(a, p);
         };
         linkRow.AddChild(link);
         root.AddChild(linkRow);
@@ -90,8 +93,10 @@ public sealed class OxydTradeBeaconWindow : FancyWindow
         Title = state.Sending ? "Sending trade beacon" : "Receiving trade beacon";
         _error.Visible = state.Error != null;
         _error.Text = state.Error ?? string.Empty;
-        _status.Text = (state.LinkedAccount is { } a ? $"Linked #{a}. " : "No linked account (defaults Guild). ")
-                       + state.Status;
+        _status.Text = (state.LinkedAccount != OxydEconomyConfigPrototype.InvalidAccount
+                ? $"Linked #{state.LinkedAccount}. "
+                : "No linked account (defaults Guild). ")
+            + state.Status;
         _export.Visible = state.Sending;
         _export.Disabled = !state.Ready;
         _recvRow.Visible = !state.Sending;

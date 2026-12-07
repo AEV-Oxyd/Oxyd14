@@ -11,6 +11,9 @@
     sprite: Oxyd/erisported/eris_surgery_tools.rsi
   - type: Item
     size: Small
+  - type: Tag
+    tags:
+    - SurgeryTool
   - type: OxydSurgeryTool
 
 - type: entity

@@ -37,7 +37,6 @@ public sealed partial class OxydBorerSystem
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private SharedJitteringSystem _jitter = default!;
     [Dependency] private IRobustRandom _random = default!;
-    [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
 
 
@@ -421,49 +420,21 @@ public sealed partial class OxydBorerSystem
     }
 
     // ------------------------------------------------------------------
-    // Hide (Eris hide(): renders beneath floor objects)
-    // ------------------------------------------------------------------
-
-    private void TryToggleHide(EntityUid borer, OxydBorerComponent comp)
-    {
-        if (comp.Host != null || _mobs.IsDead(borer))
-            return;
-
-        comp.Hidden = !comp.Hidden;
-        Dirty(borer, comp);
-
-        var appearance = EnsureComp<AppearanceComponent>(borer);
-        _appearance.SetData(borer, OxydBorerVisuals.Hidden, comp.Hidden, appearance);
-
-        _popup.PopupEntity(
-            Loc.GetString(comp.Hidden ? "oxyd-borer-hide-on" : "oxyd-borer-hide-off"),
-            borer, borer);
-    }
-
-    // ------------------------------------------------------------------
     // Evolution (Eris borer_add_exp / update_borer_level / level_up)
     // ------------------------------------------------------------------
 
     private void AddExp(EntityUid borer, OxydBorerComponent comp, int amount)
     {
         comp.BorerExp += amount;
+        var evo = _proto.Index(comp.Evolution);
         var level = comp.BorerLevel;
-        while (level < comp.Levels.Count && comp.BorerExp >= comp.Levels[level].Threshold)
+        while (level < evo.Levels.Count && comp.BorerExp >= evo.Levels[level].Threshold)
             level++;
 
         if (level != comp.BorerLevel)
         {
-            for (var l = comp.BorerLevel; l < level; l++)
-            {
-                var tier = comp.Levels[l];
-                comp.ProducedReagents.AddRange(tier.Reagents);
-                // Eris level_up: max_chemicals += level*10; max_inhost = max*5.
-                comp.MaxChemicals += tier.ChemBonus;
-            }
-
             comp.BorerLevel = level;
-            comp.MaxChemicalsInHost = comp.MaxChemicals * 5f;
-
+            SyncChemicalsSatiation(borer, comp);
             _popup.PopupEntity(Loc.GetString("oxyd-borer-level-up", ("level", level)), borer, borer);
         }
 

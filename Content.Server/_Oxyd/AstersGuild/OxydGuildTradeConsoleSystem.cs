@@ -12,8 +12,8 @@ using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
-using EconomyBeaconRecv = Content.Shared._Oxyd.Economy.OxydTradeBeaconReceivingComponent;
-using EconomyBeaconSend = Content.Shared._Oxyd.Economy.OxydTradeBeaconSendingComponent;
+using EconomyBeaconRecv = Content.Server._Oxyd.Economy.OxydTradeBeaconReceivingComponent;
+using EconomyBeaconSend = Content.Server._Oxyd.Economy.OxydTradeBeaconSendingComponent;
 using GoodEntry = Content.Shared._Oxyd.AstersGuild.OxydTradeGoodEntry;
 using OfferEntry = Content.Shared._Oxyd.AstersGuild.OxydTradeOfferEntry;
 
@@ -49,6 +49,7 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private OxydTradeSystem _trade = default!;
+    [Dependency] private OxydTradeBeaconSystem _beacons = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
@@ -60,7 +61,6 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 
     private const float UpdateInterval = 1f;
 
-    private Entity<OxydGuildRequestsStateComponent>? _requestsState;
     private float _updateTimer;
 
     public override void Update(float frameTime)
@@ -85,28 +85,19 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
 
     private Entity<OxydGuildRequestsStateComponent> EnsureRequestsState()
     {
-        if (_requestsState is { } cached && !TerminatingOrDeleted(cached))
-            return cached;
-
-        var query = EntityQueryEnumerator<OxydGuildRequestsStateComponent>();
-        if (query.MoveNext(out var existing, out var existingComp))
-        {
-            _requestsState = (existing, existingComp);
-            return _requestsState.Value;
-        }
+        if (TrySingle<OxydGuildRequestsStateComponent>(out var existing) && !TerminatingOrDeleted(existing.Value))
+            return existing.Value;
 
         var uid = Spawn(null, MapCoordinates.Nullspace);
         var comp = EnsureComp<OxydGuildRequestsStateComponent>(uid);
-        _requestsState = (uid, comp);
-        return _requestsState.Value;
+        return (uid, comp);
     }
 
     [SubscribeLocalEvent]
     private void OnRoundCleanup(RoundRestartCleanupEvent ev)
     {
-        if (_requestsState is { } state && !TerminatingOrDeleted(state))
-            Del(state);
-        _requestsState = null;
+        if (TrySingle<OxydGuildRequestsStateComponent>(out var state) && !TerminatingOrDeleted(state.Value))
+            Del(state.Value);
     }
 
     [SubscribeLocalEvent]
@@ -208,8 +199,8 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     /// through <see cref="SessionAccount"/> which additionally binds it to the actor.</summary>
     private OxydMoneyAccountData? ConsoleAccount(OxydTradeConsoleComponent comp)
     {
-        if (comp.Account is { } number)
-            return _economy.TryGetAccount(number, out var acc) ? acc : null;
+        if (comp.Account != OxydEconomyConfigPrototype.InvalidAccount)
+            return _economy.TryGetAccount(comp.Account, out var acc) ? acc : null;
 
         return null;
     }
@@ -219,10 +210,10 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
     /// session account (or the old department fallback) without authentication.</summary>
     private OxydMoneyAccountData? SessionAccount(OxydTradeConsoleComponent comp, EntityUid actor)
     {
-        if (comp.SessionActor != actor || comp.Account is not { } number)
+        if (comp.SessionActor != actor || comp.Account == OxydEconomyConfigPrototype.InvalidAccount)
             return null;
 
-        return _economy.TryGetAccount(number, out var acc) && !acc.Suspended ? acc : null;
+        return _economy.TryGetAccount(comp.Account, out var acc) && !acc.Suspended ? acc : null;
     }
 
     /// <summary>Console mutations (cart, station, saved carts, request queue) require
@@ -377,6 +368,12 @@ public sealed partial class OxydGuildTradeConsoleSystem : EntitySystem
         // Single session per console: a new login takes over from whoever was logged in.
         ent.Comp.Account = acc.AccountNumber;
         ent.Comp.SessionActor = msg.Actor;
+        if (TryComp<DeviceLinkSourceComponent>(ent.Owner, out var source))
+        {
+            foreach (var sink in _deviceLink.GetLinkedSinks((ent.Owner, source), TradeConsolePort))
+                _beacons.SyncLinkedConsoleAccount(sink, acc.AccountNumber);
+        }
+
         ent.Comp.Log.Add($"[Account] now using #{acc.AccountNumber} {acc.OwnerName}");
         PushState(ent);
     }

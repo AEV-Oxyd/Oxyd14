@@ -22,11 +22,12 @@ public sealed class OxydPosDevicesTest : GameTest
             var eco = server.System<OxydEconomySystem>();
             var entMan = server.ResolveDependency<IEntityManager>();
 
-            // Ensure Service dept account exists even without a station bank.
-            var service = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerService)
+            var cfg = eco.Config;
+            // Ensure Service dept account exists.
+            var service = eco.FindDepartmentAccount(cfg.EmployerService)
                           ?? eco.CreateAccount("Service Department", "Service", 1000,
-                              OxydEconomyConstants.EmployerCargo, OxydEconomyConstants.BudgetBase,
-                              true, OxydEconomyConstants.EmployerService);
+                              cfg.EmployerCargo, cfg.BudgetBase,
+                              true, cfg.EmployerService);
             var before = service.Balance;
 
             var register = entMan.SpawnEntity("OxydCashRegister", map.MapCoords);
@@ -51,7 +52,7 @@ public sealed class OxydPosDevicesTest : GameTest
         await server.WaitAssertion(() =>
         {
             var eco = server.System<OxydEconomySystem>();
-            var acct = eco.CreateAccount("Teller", "Teller", 1000, OxydEconomyConstants.EmployerService, 0);
+            var acct = eco.CreateAccount("Teller", "Teller", 1000, eco.Config.EmployerService, 0);
             Assert.That(eco.TryAdjust(acct.AccountNumber, -100, "ATM withdraw", "ATM"), Is.True);
             Assert.That(acct.Balance, Is.EqualTo(900));
         });

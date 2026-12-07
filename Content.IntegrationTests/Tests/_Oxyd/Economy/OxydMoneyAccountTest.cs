@@ -17,9 +17,10 @@ public sealed class OxydMoneyAccountTest : GameTest
         await server.WaitAssertion(() =>
         {
             var eco = server.System<OxydEconomySystem>();
+            var cfg = eco.Config;
 
-            var a = eco.CreateAccount("Alice", "Alice", 1000, OxydEconomyConstants.EmployerService, 0);
-            var b = eco.CreateAccount("Bob", "Bob", 100, OxydEconomyConstants.EmployerService, 0);
+            var a = eco.CreateAccount("Alice", "Alice", 1000, cfg.EmployerService, 0);
+            var b = eco.CreateAccount("Bob", "Bob", 100, cfg.EmployerService, 0);
 
             Assert.That(a.AccountNumber, Is.Not.EqualTo(b.AccountNumber));
             Assert.That(eco.TryLogin(a.AccountNumber, a.Pin, out _), Is.True);
@@ -30,7 +31,7 @@ public sealed class OxydMoneyAccountTest : GameTest
             Assert.That(a.Balance, Is.EqualTo(750));
             Assert.That(b.Balance, Is.EqualTo(350));
 
-            a.Suspended = true;
+            Assert.That(eco.TrySetSuspended(a.AccountNumber, true), Is.True);
             Assert.That(eco.TryTransfer(a.AccountNumber, b.AccountNumber, 10, "test", "test", out _), Is.False);
         });
     }
@@ -42,16 +43,17 @@ public sealed class OxydMoneyAccountTest : GameTest
         await server.WaitAssertion(() =>
         {
             var eco = server.System<OxydEconomySystem>();
-            var manager = eco.CreateAccount("Manager", "Manager", 4000, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageNone);
-            var worker = eco.CreateAccount("Worker", "Worker", 1000, OxydEconomyConstants.EmployerService, OxydEconomyConstants.WageLabour);
+            var cfg = eco.Config;
+            var manager = eco.CreateAccount("Manager", "Manager", 4000, cfg.EmployerService, cfg.WageNone);
+            var worker = eco.CreateAccount("Worker", "Worker", 1000, cfg.EmployerService, cfg.WageLabour);
 
-            var service = eco.FindDepartmentAccount(OxydEconomyConstants.EmployerService)
-                          ?? eco.CreateAccount("Service Department", "Service", 5000, OxydEconomyConstants.EmployerCargo, OxydEconomyConstants.BudgetBase, true, OxydEconomyConstants.EmployerService);
+            var service = eco.FindDepartmentAccount(cfg.EmployerService)
+                          ?? eco.CreateAccount("Service Department", "Service", 5000, cfg.EmployerCargo, cfg.BudgetBase, true, cfg.EmployerService);
             service.Balance = 5000;
 
             var beforeMgr = manager.Balance;
             var beforeWorker = worker.Balance;
-            eco.ForcePayday();
+            eco.RunPayday();
 
             Assert.That(manager.Balance, Is.EqualTo(beforeMgr));
             Assert.That(worker.Balance, Is.GreaterThan(beforeWorker));

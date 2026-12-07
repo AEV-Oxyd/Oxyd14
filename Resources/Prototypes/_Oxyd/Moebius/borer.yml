@@ -1,7 +1,170 @@
 # Cortical borer ported from Eris (mob/living/simple_animal/borer).
-# A small sluglike parasite that burrows into a host's ear canal and lives inside
-# them, trading its regenerating chemical pool for medical/drug secretions into the
-# host's bloodstream, paralysis bites, and reproduction (mob approach - not an organ).
+# Chemical pool uses the generalized Satiation system (Chemicals type); evolution tiers
+# live in OxydBorerEvolutionPrototype; hiding uses generic OxydMobHide.
+
+# Out-of-host pools (Eris max_chemicals: 50, +10, +20, +30, +40, +50)
+- type: satiation
+  id: OxydBorerChemicalsOut0
+  baseChangeRate: 1
+  maximumValue: 50
+  thresholds:
+    Full: 50
+    Empty: 0
+  startingValueMinimum: Full
+  startingValueMaximum: Full
+  alertCategory: Chemicals
+  alerts:
+    Full: ChemicalsChangeling
+    Empty: ChemicalsChangeling
+
+- type: satiation
+  id: OxydBorerChemicalsOut1
+  parent: OxydBorerChemicalsOut0
+  maximumValue: 60
+  thresholds:
+    Full: 60
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsOut2
+  parent: OxydBorerChemicalsOut0
+  maximumValue: 80
+  thresholds:
+    Full: 80
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsOut3
+  parent: OxydBorerChemicalsOut0
+  maximumValue: 110
+  thresholds:
+    Full: 110
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsOut4
+  parent: OxydBorerChemicalsOut0
+  maximumValue: 150
+  thresholds:
+    Full: 150
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsOut5
+  parent: OxydBorerChemicalsOut0
+  maximumValue: 200
+  thresholds:
+    Full: 200
+    Empty: 0
+
+# In-host pools (Eris max_chemicals_inhost = max * 5; regen = level + 1 / sec)
+- type: satiation
+  id: OxydBorerChemicalsInHost0
+  parent: OxydBorerChemicalsOut0
+  baseChangeRate: 1
+  maximumValue: 250
+  thresholds:
+    Full: 250
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsInHost1
+  parent: OxydBorerChemicalsOut0
+  baseChangeRate: 2
+  maximumValue: 300
+  thresholds:
+    Full: 300
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsInHost2
+  parent: OxydBorerChemicalsOut0
+  baseChangeRate: 3
+  maximumValue: 400
+  thresholds:
+    Full: 400
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsInHost3
+  parent: OxydBorerChemicalsOut0
+  baseChangeRate: 4
+  maximumValue: 550
+  thresholds:
+    Full: 550
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsInHost4
+  parent: OxydBorerChemicalsOut0
+  baseChangeRate: 5
+  maximumValue: 750
+  thresholds:
+    Full: 750
+    Empty: 0
+
+- type: satiation
+  id: OxydBorerChemicalsInHost5
+  parent: OxydBorerChemicalsOut0
+  baseChangeRate: 6
+  maximumValue: 1000
+  thresholds:
+    Full: 1000
+    Empty: 0
+
+- type: oxydBorerEvolution
+  id: Default
+  baseOutSatiation: OxydBorerChemicalsOut0
+  baseInHostSatiation: OxydBorerChemicalsInHost0
+  baseReagents:
+  - OxydMedAlkysine
+  - Bicaridine
+  - Kelotane
+  - Dexalin
+  - Dylovene
+  - OxydDrugHyperzine
+  - OxydMedTramadol
+  - SpaceDrugs
+  levels:
+  - threshold: 20
+    outSatiation: OxydBorerChemicalsOut1
+    inHostSatiation: OxydBorerChemicalsInHost1
+    reagents:
+    - Inaprovaline
+    - Tricordrazine
+    - Synaptizine
+    - OxydMedImidazoline
+    - Hyronalin
+  - threshold: 40
+    outSatiation: OxydBorerChemicalsOut2
+    inHostSatiation: OxydBorerChemicalsInHost2
+    reagents:
+    - OxydMedSpaceacillin
+    - OxydMedQuickclot
+    - OxydMedDetox
+    - OxydMedPurger
+    - Arithrazine
+  - threshold: 80
+    outSatiation: OxydBorerChemicalsOut3
+    inHostSatiation: OxydBorerChemicalsInHost3
+    reagents:
+    - OxydMedMeralyne
+    - Dermaline
+    - DexalinPlus
+    - OxydMedOxycodone
+    - OxydMedRyetalyn
+  - threshold: 160
+    outSatiation: OxydBorerChemicalsOut4
+    inHostSatiation: OxydBorerChemicalsInHost4
+    reagents:
+    - OxydMedPeridaxon
+    - OxydMedRezadone
+    - OxydMedOssisine
+    - OxydMedKyphotorin
+    - OxydMedAminazine
+  - threshold: 320
+    outSatiation: OxydBorerChemicalsOut5
+    inHostSatiation: OxydBorerChemicalsInHost5
 
 - type: entity
   id: OxydBorer
@@ -10,6 +173,14 @@
   parent: BaseSimpleMob
   components:
   - type: OxydBorer
+  - type: Satiation
+    satiations:
+      Chemicals:
+        prototype: OxydBorerChemicalsOut0
+  - type: OxydMobHide
+    hiddenDrawDepth: BelowFloor
+    normalDrawDepth: SmallMobs
+    verbCategory: oxyd-borer-verb-category
   - type: NameIdentifier
     group: GenericNumber
   - type: Fixtures

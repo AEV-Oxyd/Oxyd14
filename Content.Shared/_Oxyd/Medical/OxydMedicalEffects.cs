@@ -1,4 +1,5 @@
 using Content.Shared._Oxyd.Skills;
+using Content.Shared.Body;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.EntityEffects;
 using Content.Shared.FixedPoint;
@@ -67,6 +68,19 @@ public sealed partial class HealOrganDamage : EntityEffectBase<HealOrganDamage>
 
     public override string EntityEffectGuidebookText(IPrototypeManager prototype, IEntitySystemManager entSys) =>
         Loc.GetString("oxyd-medical-effect-heal-organ");
+}
+
+/// <summary>Inflicts organ damage on a specific organ category (e.g. cardiac strain on NSA overload).</summary>
+public sealed partial class DamageOrgan : EntityEffectBase<DamageOrgan>
+{
+    [DataField(required: true)]
+    public ProtoId<OrganCategoryPrototype> Organ;
+
+    [DataField(required: true)]
+    public float Amount;
+
+    public override string EntityEffectGuidebookText(IPrototypeManager prototype, IEntitySystemManager entSys) =>
+        Loc.GetString("oxyd-medical-effect-damage-organ", ("organ", Organ), ("amount", Amount));
 }
 
 /// <summary>Advances addiction recovery (Eris additol/purger addictions -= N).</summary>

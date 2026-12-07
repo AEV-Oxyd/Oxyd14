@@ -8,7 +8,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Economy;
 
-/// <summary>Eris ATM against OxydMoneyAccount — Credit deposit/withdraw + PIN login.</summary>
+/// <summary>Eris ATM against OxydMoneyAccount — OxydCredits deposit/withdraw + PIN login.</summary>
 public sealed partial class OxydAtmSystem : EntitySystem
 {
     [Dependency] private UserInterfaceSystem _ui = default!;
@@ -16,7 +16,6 @@ public sealed partial class OxydAtmSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StackSystem _stacks = default!;
 
-    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
     private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     // Eris ATMs stay logged in until someone presses Logout. Walking away
@@ -72,14 +71,15 @@ public sealed partial class OxydAtmSystem : EntitySystem
 
     public void TryLogout(Entity<OxydAtmComponent> ent)
     {
-        ent.Comp.SessionAccount = null;
+        ent.Comp.SessionAccount = OxydEconomyConfigPrototype.InvalidAccount;
         PushState(ent);
     }
 
     public bool TryWithdraw(Entity<OxydAtmComponent> ent, int amount, EntityUid actor, out string? error)
     {
         error = null;
-        if (ent.Comp.SessionAccount is not { } acct || amount <= 0)
+        var acct = ent.Comp.SessionAccount;
+        if (acct == OxydEconomyConfigPrototype.InvalidAccount || amount <= 0)
         {
             error = "Not logged in";
             PushState(ent, error);
@@ -102,7 +102,8 @@ public sealed partial class OxydAtmSystem : EntitySystem
     public bool TryTransfer(Entity<OxydAtmComponent> ent, int targetAccount, int amount, EntityUid actor, out string? error)
     {
         error = null;
-        if (ent.Comp.SessionAccount is not { } from)
+        var from = ent.Comp.SessionAccount;
+        if (from == OxydEconomyConfigPrototype.InvalidAccount)
         {
             error = "Not logged in";
             PushState(ent, error);
@@ -123,7 +124,8 @@ public sealed partial class OxydAtmSystem : EntitySystem
     public bool TryDeposit(Entity<OxydAtmComponent> ent, int amount, out string? error)
     {
         error = null;
-        if (ent.Comp.SessionAccount is not { } acct)
+        var acct = ent.Comp.SessionAccount;
+        if (acct == OxydEconomyConfigPrototype.InvalidAccount)
         {
             error = "Not logged in";
             return false;
@@ -148,11 +150,11 @@ public sealed partial class OxydAtmSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnInteractUsing(Entity<OxydAtmComponent> ent, ref InteractUsingEvent args)
     {
-        if (!TryComp(args.Used, out StackComponent? stack)
-            || (stack.StackTypeId != CreditStack.Id && stack.StackTypeId != OxydCreditStack.Id))
+        if (!TryComp(args.Used, out StackComponent? stack) || stack.StackTypeId != OxydCreditStack.Id)
             return;
 
-        if (ent.Comp.SessionAccount is not { } acct)
+        var acct = ent.Comp.SessionAccount;
+        if (acct == OxydEconomyConfigPrototype.InvalidAccount)
         {
             _popup.PopupEntity("Log in before depositing.", ent, args.User);
             return;
@@ -173,25 +175,19 @@ public sealed partial class OxydAtmSystem : EntitySystem
 
     private void PushState(Entity<OxydAtmComponent> ent, string? error = null)
     {
-        var state = new OxydAtmUiState { Error = error };
-        if (ent.Comp.SessionAccount is { } acct && _economy.TryGetAccount(acct, out var data))
+        var state = new OxydAtmUiState
+        {
+            Error = error,
+            Accounts = _economy.GetAtmDirectory(),
+        };
+
+        var acct = ent.Comp.SessionAccount;
+        if (acct != OxydEconomyConfigPrototype.InvalidAccount && _economy.TryGetAccount(acct, out var data))
         {
             state.LoggedIn = true;
             state.AccountNumber = data.AccountNumber;
             state.OwnerName = data.OwnerName;
             state.Balance = data.Balance;
-        }
-
-        foreach (var account in _economy.EnumerateAccounts())
-        {
-            if (account.Suspended)
-                continue;
-
-            state.Accounts.Add(new OxydAtmAccountEntry
-            {
-                Number = account.AccountNumber,
-                Name = string.IsNullOrWhiteSpace(account.OwnerName) ? account.AccountName : account.OwnerName,
-            });
         }
 
         _ui.SetUiState(ent.Owner, OxydAtmUiKey.Key, state);

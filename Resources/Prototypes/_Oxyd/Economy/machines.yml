@@ -45,7 +45,7 @@
   description: Portable charge terminal. Activate to set amount, swipe Credits or ID to pay.
   components:
   - type: Sprite
-    sprite: Oxyd/erisported/eris_pos.rsi
+    sprite: Oxyd/erisported/eris_devices.rsi
     state: eftpos
   - type: Item
     size: Small
@@ -59,7 +59,7 @@
   description: Drop Credits for good service. Empty with an empty hand.
   components:
   - type: Sprite
-    sprite: Objects/Consumable/Drinks/glass.rsi
+    sprite: Objects/Consumable/Drinks/jar.rsi
     state: icon
   - type: Item
     size: Small
@@ -96,7 +96,7 @@
   parent: [ BaseMachinePowered ]
   id: OxydAccountsDb
   name: accounts uplink terminal
-  description: HoP banking console. List, create, suspend, and adjust Oxyd money accounts.
+  description: HoP banking console. List, create, fund, suspend, and revoke Oxyd money accounts.
   components:
   - type: Sprite
     sprite: Structures/Machines/computers.rsi

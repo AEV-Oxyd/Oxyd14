@@ -1,34 +1,28 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using Content.Server._Oxyd.Framework.JobsAndSpawning;
-using Content.Server.Cargo.Systems;
 using Content.Server.Chat.Systems;
-using Content.Shared.GameTicking.Events;
-using Content.Server.Station.Systems;
 using Content.Shared._Oxyd.Economy;
-using Content.Shared.Cargo.Components;
-using Content.Shared.Cargo.Prototypes;
 using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Events;
 using Content.Shared.Inventory;
+using Content.Shared.PDA;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 
 namespace Content.Server._Oxyd.Economy;
 
 /// <summary>
 /// Eris-style personal + department money accounts, payday, and job seeding.
-/// Department balances bridge to <see cref="StationBankAccountComponent"/> / CargoAccount.
+/// Completely standalone from base SS14 <c>StationBankAccountComponent</c>; all round accounts
+/// live on the singleton <see cref="OxydBankingServerComponent"/> entity.
 /// </summary>
 public sealed partial class OxydEconomySystem : EntitySystem
 {
     [Dependency] private IPrototypeManager _protos = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private CargoSystem _cargo = default!;
-    [Dependency] private ServerStationSystem _station = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private ChatSystem _chat = default!;
 
@@ -41,11 +35,11 @@ public sealed partial class OxydEconomySystem : EntitySystem
     private static readonly TimeSpan LoginFailureWindow = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan LoginLockout = TimeSpan.FromMinutes(1);
 
-    private Entity<OxydBankingServerComponent>? _bank;
+    /// <summary>Singleton economy configuration prototype.</summary>
+    public OxydEconomyConfigPrototype Config => _protos.Index(OxydEconomyConfigPrototype.DefaultId);
 
-    /// <summary>The round's banking server. Spawned at round start; also spawned on first use
-    /// when no round has started (tests, admin tools).</summary>
-    public Entity<OxydBankingServerComponent> Bank => _bank is { } bank && !TerminatingOrDeleted(bank) ? bank : EnsureBank();
+    /// <summary>The round's banking server singleton entity. Spawned at round start or on first use.</summary>
+    public Entity<OxydBankingServerComponent> Bank => EnsureBank();
 
     public IReadOnlyDictionary<int, OxydMoneyAccountData> Accounts => Bank.Comp.Accounts;
 
@@ -54,14 +48,83 @@ public sealed partial class OxydEconomySystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        if (_bank is not { } bank || TerminatingOrDeleted(bank) || _timing.CurTime < bank.Comp.NextPayday)
+        if (!TrySingle<OxydBankingServerComponent>(out var bank) ||
+            TerminatingOrDeleted(bank.Value) ||
+            _timing.CurTime < bank.Value.Comp.NextPayday)
+        {
             return;
+        }
 
-        bank.Comp.NextPayday = _timing.CurTime + bank.Comp.PaydayInterval;
+        bank.Value.Comp.NextPayday = _timing.CurTime + GetPaydayInterval(bank.Value.Comp);
         RunPayday();
     }
 
     public IEnumerable<OxydMoneyAccountData> EnumerateAccounts() => Bank.Comp.Accounts.Values;
+
+    /// <summary>Returns a cached snapshot of all non-suspended accounts for ATM transfer directories.</summary>
+    public List<OxydAtmAccountEntry> GetAtmDirectory()
+    {
+        var comp = Bank.Comp;
+        if (!comp.AtmDirectoryDirty)
+            return comp.CachedAtmDirectory;
+
+        var list = new List<OxydAtmAccountEntry>(comp.Accounts.Count);
+        foreach (var account in comp.Accounts.Values)
+        {
+            if (account.Suspended)
+                continue;
+
+            list.Add(new OxydAtmAccountEntry
+            {
+                Number = account.AccountNumber,
+                Name = string.IsNullOrWhiteSpace(account.OwnerName) ? account.AccountName : account.OwnerName,
+            });
+        }
+
+        comp.CachedAtmDirectory = list;
+        comp.AtmDirectoryDirty = false;
+        return list;
+    }
+
+    /// <summary>
+    /// Resolves a linked bank account number from an ID card, PDA, or a mob's worn ID slot.
+    /// Accounts are not attached to mob bodies — only cards/PDAs carry <see cref="OxydBankIdComponent"/>.
+    /// </summary>
+    public bool TryGetAccountFromItem(EntityUid itemOrUser, out int account)
+    {
+        account = OxydEconomyConfigPrototype.InvalidAccount;
+        if (TryComp<OxydBankIdComponent>(itemOrUser, out var bank) &&
+            bank.AccountNumber != OxydEconomyConfigPrototype.InvalidAccount)
+        {
+            account = bank.AccountNumber;
+            return true;
+        }
+
+        if (TryComp<PdaComponent>(itemOrUser, out var pda) &&
+            pda.ContainedId is { } contained &&
+            TryComp<OxydBankIdComponent>(contained, out bank) &&
+            bank.AccountNumber != OxydEconomyConfigPrototype.InvalidAccount)
+        {
+            account = bank.AccountNumber;
+            return true;
+        }
+
+        if (!_inventory.TryGetSlotEntity(itemOrUser, "id", out var slot))
+            return false;
+
+        var card = slot.Value;
+        if (TryComp<PdaComponent>(card, out pda) && pda.ContainedId is { } slotCard)
+            card = slotCard;
+
+        if (!TryComp<OxydBankIdComponent>(card, out bank) ||
+            bank.AccountNumber == OxydEconomyConfigPrototype.InvalidAccount)
+        {
+            return false;
+        }
+
+        account = bank.AccountNumber;
+        return true;
+    }
 
     [SubscribeLocalEvent]
     private void OnRoundStarting(RoundStartingEvent ev)
@@ -72,50 +135,40 @@ public sealed partial class OxydEconomySystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRoundCleanup(RoundRestartCleanupEvent ev)
     {
-        if (_bank is { } bank && !TerminatingOrDeleted(bank))
-            Del(bank);
-        _bank = null;
+        if (TrySingle<OxydBankingServerComponent>(out var bank) && !TerminatingOrDeleted(bank.Value))
+            Del(bank.Value);
     }
 
     private Entity<OxydBankingServerComponent> EnsureBank()
     {
-        var query = EntityQueryEnumerator<OxydBankingServerComponent>();
-        if (query.MoveNext(out var existing, out var existingComp))
-        {
-            _bank = (existing, existingComp);
-            return _bank.Value;
-        }
+        if (TrySingle<OxydBankingServerComponent>(out var existing) && !TerminatingOrDeleted(existing.Value))
+            return existing.Value;
 
         var uid = Spawn(BankingServerProto, MapCoordinates.Nullspace);
-        _bank = (uid, Comp<OxydBankingServerComponent>(uid));
-        return _bank.Value;
+        return (uid, Comp<OxydBankingServerComponent>(uid));
     }
+
+    private TimeSpan GetPaydayInterval(OxydBankingServerComponent comp)
+        => comp.PaydayInterval ?? TimeSpan.FromMinutes(Config.PaydayIntervalMinutes);
 
     /// <summary>The only place department accounts are opened: when the banking server starts.</summary>
     [SubscribeLocalEvent]
     private void OnBankStartup(Entity<OxydBankingServerComponent> ent, ref ComponentStartup args)
     {
         ent.Comp.NextAccountNumber = ent.Comp.FirstAccountNumber;
-        ent.Comp.NextPayday = _timing.CurTime + ent.Comp.PaydayInterval;
+        ent.Comp.NextPayday = _timing.CurTime + GetPaydayInterval(ent.Comp);
+        ent.Comp.AtmDirectoryDirty = true;
 
-        var station = _station.GetStations().FirstOrNull();
         foreach (var dept in ent.Comp.Departments)
         {
-            var balance = dept.StartingBalance;
-            if (dept.CargoAccount is { } cargoAccount && station != null &&
-                _cargo.TryGetAccount(station.Value.Owner, cargoAccount, out var cargoBalance))
-                balance = cargoBalance;
-
-            var acc = CreateAccount(ent,
+            CreateAccount(ent,
                 ownerName: dept.Name ?? $"{dept.Id} Department",
                 accountName: dept.Id,
-                balance: balance,
+                balance: dept.StartingBalance,
                 employer: dept.Employer,
                 wage: dept.Wage,
                 isDepartment: true,
-                departmentId: dept.Id,
-                canMakeAccounts: dept.CanMakeAccounts);
-            ent.Comp.CargoSyncedBalance[acc.AccountNumber] = balance;
+                departmentId: dept.Id);
         }
     }
 
@@ -125,6 +178,13 @@ public sealed partial class OxydEconomySystem : EntitySystem
         SetupAccountForJob(ev.spawned, ev.job);
     }
 
+    [SubscribeLocalEvent]
+    private void OnEntityTerminating(ref EntityTerminatingEvent ev)
+    {
+        if (TrySingle<OxydBankingServerComponent>(out var bank) && !TerminatingOrDeleted(bank.Value))
+            bank.Value.Comp.PendingPinMessages.Remove(ev.Entity.Owner);
+    }
+
     public OxydMoneyAccountData CreateAccount(
         string ownerName,
         string? accountName,
@@ -132,10 +192,9 @@ public sealed partial class OxydEconomySystem : EntitySystem
         string? employer,
         int wage,
         bool isDepartment = false,
-        string? departmentId = null,
-        bool canMakeAccounts = false)
+        string? departmentId = null)
     {
-        return CreateAccount(Bank, ownerName, accountName, balance, employer, wage, isDepartment, departmentId, canMakeAccounts);
+        return CreateAccount(Bank, ownerName, accountName, balance, employer, wage, isDepartment, departmentId);
     }
 
     private OxydMoneyAccountData CreateAccount(
@@ -146,8 +205,7 @@ public sealed partial class OxydEconomySystem : EntitySystem
         string? employer,
         int wage,
         bool isDepartment,
-        string? departmentId,
-        bool canMakeAccounts)
+        string? departmentId)
     {
         var number = bank.Comp.NextAccountNumber++;
         while (bank.Comp.Accounts.ContainsKey(number))
@@ -166,16 +224,24 @@ public sealed partial class OxydEconomySystem : EntitySystem
             WageOriginal = wage,
             IsDepartment = isDepartment,
             DepartmentId = departmentId,
-            CanMakeAccounts = canMakeAccounts,
             SecurityLevel = 1,
         };
         bank.Comp.Accounts[number] = data;
+        bank.Comp.AtmDirectoryDirty = true;
         LogTransaction(data, "Account creation", balance, "OxydEconomy");
         return data;
     }
 
     public bool TryGetAccount(int number, [NotNullWhen(true)] out OxydMoneyAccountData? account)
-        => Bank.Comp.Accounts.TryGetValue(number, out account);
+    {
+        if (number == OxydEconomyConfigPrototype.InvalidAccount)
+        {
+            account = null;
+            return false;
+        }
+
+        return Bank.Comp.Accounts.TryGetValue(number, out account);
+    }
 
     public OxydMoneyAccountData? FindDepartmentAccount(string departmentId)
     {
@@ -204,9 +270,12 @@ public sealed partial class OxydEconomySystem : EntitySystem
         }
     }
 
-    public bool TryLogin(int number, int pin, [NotNullWhen(true)] out OxydMoneyAccountData? account, string terminal = "TaxQuickly", EntityUid? user = null)
+    public bool TryLogin(int number, int pin, [NotNullWhen(true)] out OxydMoneyAccountData? account, string terminal = "ATM", EntityUid? user = null)
     {
         account = null;
+        if (number == OxydEconomyConfigPrototype.InvalidAccount)
+            return false;
+
         var now = _timing.CurTime;
         if (!Bank.Comp.Accounts.TryGetValue(number, out var found) || found.Suspended)
             return false;
@@ -232,6 +301,7 @@ public sealed partial class OxydEconomySystem : EntitySystem
             throttle.Count = 0;
             throttle.LockedUntil = TimeSpan.Zero;
         }
+
         account = found;
         return true;
     }
@@ -251,7 +321,7 @@ public sealed partial class OxydEconomySystem : EntitySystem
             return false;
         }
 
-        if (!Bank.Comp.Accounts.TryGetValue(from, out var src) || !Bank.Comp.Accounts.TryGetValue(to, out var dst))
+        if (!TryGetAccount(from, out var src) || !TryGetAccount(to, out var dst))
         {
             error = "Unknown account";
             return false;
@@ -263,8 +333,6 @@ public sealed partial class OxydEconomySystem : EntitySystem
             return false;
         }
 
-        RefreshDepartment(src);
-        RefreshDepartment(dst);
         if (src.Balance < amount)
         {
             error = "Insufficient funds";
@@ -273,95 +341,48 @@ public sealed partial class OxydEconomySystem : EntitySystem
 
         src.Balance -= amount;
         dst.Balance += amount;
-        SyncDepartmentToCargo(src);
-        SyncDepartmentToCargo(dst);
         LogTransaction(src, purpose, -amount, terminal);
         LogTransaction(dst, purpose, amount, terminal);
-        SyncDisplayedBalance(from);
-        SyncDisplayedBalance(to);
         return true;
-    }
-
-    /// <summary>Cargo-console spending, passive income and bounties mutate
-    /// StationBankAccount directly — pull the authoritative balance back before
-    /// any op that mutates our copy so it can't overdraw what cargo already spent.</summary>
-    private void RefreshDepartment(OxydMoneyAccountData acc)
-    {
-        if (acc.IsDepartment && acc.DepartmentId != null)
-            PullDepartmentFromCargo(acc);
     }
 
     public bool TryAdjust(int number, int delta, string purpose, string terminal)
     {
-        if (!Bank.Comp.Accounts.TryGetValue(number, out var acc) || acc.Suspended)
+        if (!TryGetAccount(number, out var acc) || acc.Suspended)
             return false;
 
-        RefreshDepartment(acc);
         if (delta < 0 && acc.Balance < -delta)
             return false;
 
         acc.Balance += delta;
-        SyncDepartmentToCargo(acc);
         LogTransaction(acc, purpose, delta, terminal);
-        SyncDisplayedBalance(number);
         return true;
     }
 
     public bool TrySetBalance(int number, int balance)
     {
-        if (!Bank.Comp.Accounts.TryGetValue(number, out var acc))
+        if (!TryGetAccount(number, out var acc))
             return false;
 
-        RefreshDepartment(acc);
         acc.Balance = balance;
-        SyncDepartmentToCargo(acc);
-        SyncDisplayedBalance(number);
         return true;
-    }
-
-    /// <summary>HoP Accounts DB silent adjust — works even on suspended accounts.</summary>
-    public bool TrySilentAdjust(int number, int delta, string purpose, string terminal, int fundCap = OxydAccountsDbComponent.FundCap)
-    {
-        if (!Bank.Comp.Accounts.TryGetValue(number, out var acc))
-            return false;
-
-        RefreshDepartment(acc);
-        var next = Math.Clamp(acc.Balance + delta, -fundCap, fundCap);
-        var applied = next - acc.Balance;
-        if (applied == 0 && delta != 0)
-            return false;
-
-        acc.Balance = next;
-        SyncDepartmentToCargo(acc);
-        LogTransaction(acc, purpose, applied, terminal);
-        SyncDisplayedBalance(number);
-        return true;
-    }
-
-    /// <summary>Copies the server balance onto the owner's component (server-side only;
-    /// Balance is not networked — only dirty when OwnerName changes).</summary>
-    private void SyncDisplayedBalance(int number)
-    {
-        var bank = Bank.Comp;
-        if (!bank.Accounts.TryGetValue(number, out var acc) ||
-            !bank.Holders.TryGetValue(number, out var holder) ||
-            !TryComp<OxydPersonalAccountComponent>(holder, out var personal))
-            return;
-
-        personal.Balance = acc.Balance;
-        if (personal.OwnerName != acc.OwnerName)
-        {
-            personal.OwnerName = acc.OwnerName;
-            Dirty(holder, personal);
-        }
     }
 
     public bool TrySetSuspended(int number, bool suspended)
     {
-        if (!Bank.Comp.Accounts.TryGetValue(number, out var acc))
+        var bank = Bank.Comp;
+        if (number == OxydEconomyConfigPrototype.InvalidAccount ||
+            !bank.Accounts.TryGetValue(number, out var acc))
+        {
             return false;
+        }
 
-        acc.Suspended = suspended;
+        if (acc.Suspended != suspended)
+        {
+            acc.Suspended = suspended;
+            bank.AtmDirectoryDirty = true;
+        }
+
         LogTransaction(acc, suspended ? "Account suspended" : "Account reinstated", 0, "AccountsDB");
         return true;
     }
@@ -370,7 +391,7 @@ public sealed partial class OxydEconomySystem : EntitySystem
     public bool TryFundAccount(int account, int fundingAccount, int amount, string terminal, [NotNullWhen(false)] out string? error)
     {
         amount = Math.Clamp(amount, 0, OxydAccountsDbComponent.FundCap);
-        if (!Bank.Comp.Accounts.TryGetValue(account, out var target))
+        if (!TryGetAccount(account, out var target))
         {
             error = "Unknown account";
             return false;
@@ -379,19 +400,19 @@ public sealed partial class OxydEconomySystem : EntitySystem
         return TryTransfer(fundingAccount, account, amount, $"Account funding ({target.OwnerName})", terminal, out error);
     }
 
-    /// <summary>Zero a personal account and credit Cargo/station (Eris revoke_payroll).</summary>
+    /// <summary>Zero a personal account and credit destination account (Eris revoke_payroll).</summary>
     public bool TryRevokePayroll(int number, int destinationAccount, string terminal, [NotNullWhen(false)] out string? error)
     {
         error = null;
-        if (!Bank.Comp.Accounts.TryGetValue(number, out var acc) || acc.IsDepartment)
+        if (!TryGetAccount(number, out var acc) || acc.IsDepartment)
         {
             error = "Invalid account";
             return false;
         }
 
-        if (!Bank.Comp.Accounts.TryGetValue(destinationAccount, out _))
+        if (!TryGetAccount(destinationAccount, out var dst) || dst.Suspended)
         {
-            error = "Destination missing";
+            error = "Destination unavailable";
             return false;
         }
 
@@ -402,62 +423,18 @@ public sealed partial class OxydEconomySystem : EntitySystem
         }
 
         var funds = acc.Balance;
-        if (funds == 0)
+        if (funds <= 0)
             return true;
 
+        if (!TryAdjust(destinationAccount, funds, $"Revoke payroll ({acc.OwnerName})", terminal))
+        {
+            error = "Destination unavailable";
+            return false;
+        }
+
         acc.Balance = 0;
-        SyncDepartmentToCargo(acc);
         LogTransaction(acc, "Revoke payroll", -funds, terminal);
-        TrySilentAdjust(destinationAccount, funds, $"Revoke payroll ({acc.OwnerName})", terminal);
         return true;
-    }
-
-    /// <summary>Pull department balances from StationBankAccount / CargoAccount.</summary>
-    public void SyncDepartmentsFromCargo()
-    {
-        foreach (var acc in Bank.Comp.Accounts.Values)
-        {
-            if (acc.IsDepartment)
-                PullDepartmentFromCargo(acc);
-        }
-    }
-
-    public void ForcePayday() => RunPayday();
-
-    /// <summary>Push only the change since the last sync — cargo's own income/spend
-    /// between syncs is preserved instead of being overwritten by our cached balance.</summary>
-    private void SyncDepartmentToCargo(OxydMoneyAccountData acc)
-    {
-        if (!acc.IsDepartment || acc.DepartmentId == null)
-            return;
-
-        var station = _station.GetStations().FirstOrNull();
-        if (station == null || !TryComp<StationBankAccountComponent>(station.Value.Owner, out var bank))
-            return;
-
-        var synced = Bank.Comp.CargoSyncedBalance;
-        var delta = acc.Balance - synced.GetValueOrDefault(acc.AccountNumber);
-        if (delta == 0)
-            return;
-
-        _cargo.UpdateBankAccount((station.Value.Owner, bank), delta, (ProtoId<CargoAccountPrototype>)acc.DepartmentId, true);
-        synced[acc.AccountNumber] = acc.Balance;
-    }
-
-    private void PullDepartmentFromCargo(OxydMoneyAccountData acc)
-    {
-        if (!acc.IsDepartment || acc.DepartmentId == null)
-            return;
-
-        var station = _station.GetStations().FirstOrNull();
-        if (station == null)
-            return;
-
-        if (_cargo.TryGetAccount(station.Value.Owner, acc.DepartmentId, out var bal))
-        {
-            acc.Balance = bal;
-            Bank.Comp.CargoSyncedBalance[acc.AccountNumber] = bal;
-        }
     }
 
     private void LogTransaction(OxydMoneyAccountData acc, string purpose, int amount, string terminal)

@@ -26,6 +26,9 @@
   - type: Item
     sprite: Objects/Specific/Medical/Surgery/cautery.rsi
     storedRotation: 90
+  - type: OxydSurgeryTool
+    tools: [ Cautery ]
+    quality: 80
   - type: MeleeWeapon
     damage:
        types:
@@ -57,6 +60,9 @@
       path: /Audio/Items/drill_hit.ogg
   - type: StaticPrice
     price: 40
+  - type: OxydSurgeryTool
+    tools: [ Drill ]
+    quality: 75
 
 # Scalpel
 
@@ -79,6 +85,9 @@
   - type: Item
     sprite: Objects/Specific/Medical/Surgery/scalpel.rsi
     storedRotation: 90
+  - type: OxydSurgeryTool
+    tools: [ Scalpel ]
+    quality: 80
   - type: MeleeWeapon
     wideAnimationRotation: 90
     swingLeft: true
@@ -99,6 +108,10 @@
     state: shiv
   - type: Item
     heldPrefix: shiv
+  - type: OxydSurgeryTool
+    tools: [ Scalpel ]
+    quality: 60
+    speed: 1.3
   - type: Fixtures
     fixtures:
       fix1:
@@ -121,6 +134,10 @@
     state: advanced
   - type: Item
     heldPrefix: advanced
+  - type: OxydSurgeryTool
+    tools: [ Scalpel ]
+    quality: 90
+    speed: 0.7
   - type: MeleeWeapon
     damage:
       types:
@@ -136,6 +153,10 @@
     state: laser
   - type: Item
     heldPrefix: laser
+  - type: OxydSurgeryTool
+    tools: [ Scalpel, Cautery ]
+    quality: 100
+    speed: 0.5
 
 # Scissors
 
@@ -151,6 +172,9 @@
   - type: Item
     sprite: Objects/Specific/Medical/Surgery/scissors.rsi
     storedRotation: 90
+  - type: OxydSurgeryTool
+    tools: [ Retractor ]
+    quality: 80
 
 - type: entity
   name: hemostat
@@ -163,6 +187,9 @@
   - type: Item
     heldPrefix: hemostat
     storedRotation: 90
+  - type: OxydSurgeryTool
+    tools: [ Hemostat ]
+    quality: 80
 
   # - type: entity
   #   name: bone setter
@@ -192,6 +219,9 @@
     qualities:
     - Sawing
     - Slicing
+  - type: OxydSurgeryTool
+    tools: [ Saw ]
+    quality: 70
 # No melee for regular saw because have you ever seen someone use a band saw as a weapon? It's dumb.
 
 - type: entity
@@ -213,6 +243,10 @@
       path: /Audio/Weapons/bladeslice.ogg
   - type: Tool
     speedModifier: 0.5
+  - type: OxydSurgeryTool
+    tools: [ Saw ]
+    quality: 60
+    speed: 1.3
 
 - type: entity
   name: circular saw
@@ -232,6 +266,10 @@
       path: /Audio/Items/drill_hit.ogg
   - type: Tool
     speedModifier: 1.5
+  - type: OxydSurgeryTool
+    tools: [ Saw ]
+    quality: 85
+    speed: 0.7
 
 - type: entity
   name: advanced circular saw
@@ -247,3 +285,7 @@
     attackRate: 1.5
   - type: Tool
     speedModifier: 2.0
+  - type: OxydSurgeryTool
+    tools: [ Saw ]
+    quality: 95
+    speed: 0.55

@@ -213,7 +213,7 @@
 # Operating table (Eris OpTable): surgery flavor + locates patients for the UI.
 # ---------------------------------------------------------------------------
 - type: entity
-  parent: TableBase
+  parent: Bed
   id: OxydMedicalOperatingTable
   name: medical operating table
   description: Medical Operating Table.
@@ -221,13 +221,10 @@
   - type: Sprite
     sprite: Oxyd/erisported/eris_optable.rsi
     state: optable_idle
+    noRot: true
   - type: Icon
     sprite: Oxyd/erisported/eris_optable.rsi
     state: optable_idle
-  - type: IconSmooth
-    # TableBase inherits Corners smoothing that would request state_* the Eris rsi lacks.
-    enabled: false
-  # Patients can be strapped down for surgery (upstream OperatingTable -> BaseBed).
   - type: Strap
     position: Down
     rotation: -90
@@ -565,15 +562,15 @@
     range: 1.8
   - type: Sprite
     layers:
-    - map: ["computerLayerBody"]
+    - map: ["enum.ComputerVisualLayers.Frame"]
       state: computer
-    - map: ["computerLayerKeyboard"]
+    - map: ["enum.ComputerVisualLayers.Keyboard"]
       state: generic_keyboard
-    - map: ["computerLayerScreen"]
+    - map: ["enum.ComputerVisualLayers.Screen"]
       state: crew
-    - map: ["computerLayerKeys"]
+    - map: ["enum.ComputerVisualLayers.Keys"]
       state: med_key
-    - map: [ "enum.WiresVisualLayers.MaintenancePanel" ]
+    - map: ["enum.WiresVisualLayers.MaintenancePanel"]
       state: generic_panel_open
   - type: PointLight
     color: "#1f8c28"

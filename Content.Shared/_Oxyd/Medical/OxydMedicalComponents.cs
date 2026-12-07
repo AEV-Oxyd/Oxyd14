@@ -1,8 +1,9 @@
 using Content.Shared.Body;
+using Content.Shared.EntityEffects;
+using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
-using Robust.Shared.Audio;
 
 namespace Content.Shared._Oxyd.Medical;
 
@@ -16,18 +17,37 @@ public sealed partial class OxydTimeOfDeathComponent : Component
 }
 
 /// <summary>
-/// Nervous System Accumulation (Eris NSA). Reagents contribute load; exceeding the threshold
-/// inflicts toxin damage until the load subsides. Eris tracks contribution per reagent datum;
-/// here the server system rebuilds contributions each tick from blood reagent metabolism data.
+/// Threshold-keyed <see cref="EntityEffect"/> profile for Nervous System Accumulation (Eris NSA).
+/// Keys are ratios of the mob's effective threshold (<c>1.0</c> = threshold crossed).
+/// </summary>
+[Prototype]
+public sealed partial class OxydNsaProfilePrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    /// <summary>Effects applied once when the mob's NSA ratio rises across each threshold key.</summary>
+    [DataField]
+    public Dictionary<float, EntityEffect[]> OnsetEffects = new();
+
+    /// <summary>Effects applied periodically (while <see cref="OxydActiveNsaComponent"/> is attached) when ratio exceeds each threshold key.</summary>
+    [DataField]
+    public Dictionary<float, EntityEffect[]> TickEffects = new();
+}
+
+/// <summary>
+/// Nervous System Accumulation (Eris NSA). <see cref="Current"/> is recalculated event-driven
+/// when bloodstream reagents change (never rebuilt on idle ticks). Threshold effects are
+/// configured via <see cref="Profile"/> (<see cref="OxydNsaProfilePrototype"/>).
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class OxydNsaComponent : Component
 {
-    /// <summary>Eris: nerve_system_accumulation threshold at which overload effects start.</summary>
+    /// <summary>Eris: nerve_system_accumulation threshold at which overload ratio equals 1.0.</summary>
     [DataField, AutoNetworkedField]
     public float Threshold = 100f;
 
-    /// <summary>Current NSA load (sum of reagent contributions minus modifiers).</summary>
+    /// <summary>Current NSA load (recomputed when bloodstream reagents change).</summary>
     [DataField, AutoNetworkedField]
     public float Current;
 
@@ -38,37 +58,29 @@ public sealed partial class OxydNsaComponent : Component
     [DataField, AutoNetworkedField]
     public TimeSpan ToleranceUntil;
 
-    /// <summary>Toxin damage applied per second while over the threshold (Eris overload).</summary>
+    /// <summary>Prototype defining threshold-to-<see cref="EntityEffect"/> dictionaries for onset and periodic overload effects.</summary>
     [DataField]
-    public float OverloadToxinPerSecond = 1.5f;
+    public ProtoId<OxydNsaProfilePrototype> Profile = "Default";
 
-    /// <summary>Organ category that takes cardiac damage on overload onset.</summary>
-    [DataField]
-    public ProtoId<OrganCategoryPrototype> HeartOrgan = "Heart";
-
-    /// <summary>Heart organ damage applied once when overload begins.</summary>
-    [DataField]
-    public float OverloadHeartDamage = 4f;
-
-    /// <summary>Stun duration applied once when overload begins (seconds).</summary>
-    [DataField]
-    public float OverloadStunSeconds = 2f;
-
-    /// <summary>Forced-sleep duration applied once when overload begins (seconds).</summary>
-    [DataField]
-    public float OverloadSleepSeconds = 4f;
-
-    /// <summary>Seconds between checks.</summary>
+    /// <summary>Seconds between periodic tick-effect applications while actively above a tick threshold.</summary>
     [DataField]
     public float UpdateInterval = 1f;
+
+    /// <summary>Last observed threshold ratio used to detect upward threshold crossings.</summary>
+    [ViewVariables]
+    public float LastRatio;
 
     [AutoPausedField]
     public TimeSpan NextUpdate;
 }
 
-/// <summary>Active marker attached while a mob has non-zero NSA load or active tolerance.</summary>
+/// <summary>Active marker attached only while a mob is above an NSA tick threshold or has unexpired tolerance.</summary>
 [RegisterComponent]
 public sealed partial class OxydActiveNsaComponent : Component;
+
+/// <summary>Active marker attached only while a mob has active manifested medical side effects.</summary>
+[RegisterComponent]
+public sealed partial class OxydActiveSideEffectsComponent : Component;
 
 /// <summary>Active marker attached while a sleeper has an open UI or active dialysis.</summary>
 [RegisterComponent]

@@ -173,12 +173,22 @@ public sealed partial class OxydSurgeryWindow : FancyWindow
             HorizontalExpand = true,
         };
         var organNet = organ.Organ;
+        var selectLink = new ErisLink(TitleCase(organ.Name))
+        {
+            HorizontalExpand = true,
+        };
+        selectLink.OnPressed += _ =>
+        {
+            _selectedOrgan = organNet;
+            Rebuild();
+        };
         modsLink.OnPressed += _ =>
         {
             _selectedOrgan = organNet;
             _viewInternal = true;
             Rebuild();
         };
+        headRow.AddChild(selectLink);
         headRow.AddChild(modsLink);
         card.AddChild(headRow);
 
@@ -266,10 +276,13 @@ public sealed partial class OxydSurgeryWindow : FancyWindow
             }
         }
 
-        // Action links (Eris organ.actions). AvailableSteps is already stage- and
-        // tool-filtered server-side, so every listed step is enabled here.
+        // Action links (Eris organ.actions). External Amputate/InsertItem are rendered
+        // in the dedicated red footer below so they aren't duplicated on the same card.
         foreach (var step in organ.AvailableSteps)
         {
+            if (organ.External && step is OxydSurgeryStep.Amputate or OxydSurgeryStep.InsertItem)
+                continue;
+
             var row = new BoxContainer { Margin = new Thickness(0, 1, 0, 0) };
             var link = new ErisLink(StepName(step)) { HorizontalExpand = true };
             var s = step;

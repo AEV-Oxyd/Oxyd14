@@ -8,6 +8,3 @@ oxyd-email-program-name = NT Mail
 oxyd-ntchat-program-name = NTNRC Chat
 oxyd-signaller-program-name = Signal Manager
 oxyd-scanner-program-name = Scanner
-
-cargo-account-guild-name = Asters Guild
-cargo-account-guild-code = GLD

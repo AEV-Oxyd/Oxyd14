@@ -3,7 +3,7 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Economy;
 
-/// <summary>Round-scoped money account (Eris /datum/money_account).</summary>
+/// <summary>Round-scoped money account (Eris /datum/money_account). Identified purely by number + PIN.</summary>
 [Serializable, NetSerializable]
 public sealed class OxydMoneyAccountData
 {
@@ -19,7 +19,6 @@ public sealed class OxydMoneyAccountData
     public int Debt;
     public bool IsDepartment;
     public string? DepartmentId;
-    public bool CanMakeAccounts;
     public int SecurityLevel; // 0 auto / 1 pin / 2 card+pin
     public bool Suspended;
 
@@ -50,35 +49,10 @@ public sealed class OxydTransactionData
     public TimeSpan Time;
 }
 
-/// <summary>Links a mob mind/body to a personal money account number.</summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-public sealed partial class OxydPersonalAccountComponent : Component
-{
-    [DataField, AutoNetworkedField]
-    public int AccountNumber;
-
-    /// <summary>Server-only mirror of the account balance — networking it let any
-    /// client in range read it; balance is only shown at terminals (Eris parity).</summary>
-    public int Balance;
-
-    [DataField, AutoNetworkedField]
-    public string OwnerName = string.Empty;
-
-    /// <summary>Department account number remembered for Manager/Worker style access.</summary>
-    [DataField, AutoNetworkedField]
-    public int? DepartmentAccountNumber;
-
-    /// <summary>Server-only: networking this lets any client in range read the PIN.</summary>
-    public int? DepartmentPin;
-
-    /// <summary>Server-only: PIN delivery text waiting for the player to finish spawning.</summary>
-    public string? PendingPinMessage;
-}
-
-/// <summary>Associates an ID card with a personal account number (Eris associated_account_number).</summary>
+/// <summary>Associates an ID card or PDA with a bank account number for card-swipe payments (Eris associated_account_number).</summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class OxydBankIdComponent : Component
 {
     [DataField, AutoNetworkedField]
-    public int AccountNumber;
+    public int AccountNumber = OxydEconomyConfigPrototype.InvalidAccount;
 }

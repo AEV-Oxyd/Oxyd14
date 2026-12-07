@@ -17,19 +17,11 @@ public sealed partial class OxydEconomySystem
     public void RunPayday()
     {
         var accounts = Bank.Comp.Accounts;
-
-        // Refresh department balances from cargo before paying.
-        foreach (var acc in accounts.Values)
-        {
-            if (acc.IsDepartment)
-                PullDepartmentFromCargo(acc);
-        }
-
         var paidCrew = 0;
         var paidDept = 0;
         var totalCredits = 0;
 
-        // 1) Department retainers (Command/Cargo → Service/Security/Engineering)
+        // 1) Department retainers (Command/Cargo -> Service/Security/Engineering)
         foreach (var acc in accounts.Values.ToList())
         {
             if (!acc.IsDepartment || acc.Employer == null || acc.Wage <= 0)
@@ -97,8 +89,6 @@ public sealed partial class OxydEconomySystem
 
         funder.Balance -= amount;
         recipient.Balance += amount;
-        SyncDepartmentToCargo(funder);
-        SyncDepartmentToCargo(recipient);
         LogTransaction(funder, purpose, -amount, "OxydPayday");
         LogTransaction(recipient, purpose, amount, "OxydPayday");
         return true;

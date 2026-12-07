@@ -1,43 +1,41 @@
+using Content.Server.Administration;
 using Content.Server.Stack;
 using Content.Shared._Oxyd.Economy;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
-using Content.Shared.Inventory;
-using Content.Shared.PDA;
 using Content.Shared.Popups;
 using Content.Shared.Stacks;
 using Content.Shared.Verbs;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Economy;
 
 /// <summary>
-/// Cash register, EFTPOS, tip jar — Eris interaction-driven POS against OxydMoneyAccount / Credit.
+/// Cash register, EFTPOS, tip jar — Eris interaction-driven POS against OxydMoneyAccount / OxydCredits.
 /// </summary>
 public sealed partial class OxydPosDevicesSystem : EntitySystem
 {
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private OxydEconomySystem _economy = default!;
     [Dependency] private StackSystem _stacks = default!;
-    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private QuickDialogSystem _quickDialog = default!;
 
-    private static readonly ProtoId<StackPrototype> CreditStack = "Credit";
     private static readonly ProtoId<StackPrototype> OxydCreditStack = "OxydCredits";
 
     private int ResolveLinkedAccount(int linked, string departmentId)
     {
-        if (linked != 0 && _economy.TryGetAccount(linked, out _))
+        if (linked != OxydEconomyConfigPrototype.InvalidAccount && _economy.TryGetAccount(linked, out _))
             return linked;
 
-        return _economy.FindDepartmentAccount(departmentId)?.AccountNumber ?? 0;
+        return _economy.FindDepartmentAccount(departmentId)?.AccountNumber ?? OxydEconomyConfigPrototype.InvalidAccount;
     }
 
     [SubscribeLocalEvent]
     private void OnRegisterHand(Entity<OxydCashRegisterComponent> ent, ref InteractHandEvent args)
     {
         ent.Comp.DrawerOpen = !ent.Comp.DrawerOpen;
-        Dirty(ent);
         _popup.PopupEntity(ent.Comp.DrawerOpen
                 ? $"You open the cash drawer — {ent.Comp.Stored}cr inside."
                 : "You close the cash drawer.",
@@ -48,7 +46,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRegisterUsing(Entity<OxydCashRegisterComponent> ent, ref InteractUsingEvent args)
     {
-        if (!TryComp(args.Used, out StackComponent? stack) || (stack.StackTypeId != CreditStack.Id && stack.StackTypeId != OxydCreditStack.Id))
+        if (!TryComp(args.Used, out StackComponent? stack) || stack.StackTypeId != OxydCreditStack.Id)
             return;
 
         if (!ent.Comp.DrawerOpen)
@@ -58,7 +56,6 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
         }
 
         ent.Comp.Stored += stack.Count;
-        Dirty(ent);
         _popup.PopupEntity($"You drop {stack.Count}cr into the till.", ent, args.User);
         QueueDel(args.Used);
         args.Handled = true;
@@ -71,7 +68,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
             ? $"The drawer is open — {ent.Comp.Stored}cr inside."
             : "The drawer is closed.");
         var linked = ResolveLinkedAccount(ent.Comp.LinkedAccountNumber, ent.Comp.DepartmentId);
-        if (linked != 0)
+        if (linked != OxydEconomyConfigPrototype.InvalidAccount)
             args.PushMarkup($"Linked account #{linked} ({ent.Comp.DepartmentId}).");
     }
 
@@ -101,7 +98,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
         }
 
         var acct = ResolveLinkedAccount(ent.Comp.LinkedAccountNumber, ent.Comp.DepartmentId);
-        if (acct == 0)
+        if (acct == OxydEconomyConfigPrototype.InvalidAccount)
         {
             error = "No linked account.";
             _popup.PopupEntity(error, ent, user);
@@ -117,7 +114,6 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
         }
 
         ent.Comp.Stored = 0;
-        Dirty(ent);
         _popup.PopupEntity($"Banked {amount}cr to account #{acct}.", ent, user);
         return true;
     }
@@ -125,12 +121,11 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
     private void TryBankTill(Entity<OxydCashRegisterComponent> ent, EntityUid user)
         => TryBankTill(ent, user, out _);
 
-    /// <summary>Arm EFTPOS charge amount for the next swipe (Toolshed / verb parity).</summary>
+    /// <summary>Arm EFTPOS charge amount for the next swipe (0 clears the charge).</summary>
     public void ArmEftpos(Entity<OxydEftposComponent> ent, int charge)
     {
         ent.Comp.Charge = Math.Max(0, charge);
         ent.Comp.Charging = ent.Comp.Charge > 0;
-        Dirty(ent);
     }
 
     /// <summary>Charge <paramref name="payer"/> account into the EFTPOS linked destination.</summary>
@@ -144,7 +139,7 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
         }
 
         var dest = ResolveLinkedAccount(ent.Comp.LinkedAccountNumber, ent.Comp.DepartmentId);
-        if (dest == 0)
+        if (dest == OxydEconomyConfigPrototype.InvalidAccount)
         {
             error = "EFTPOS has no linked account.";
             return false;
@@ -160,13 +155,25 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnEftposUse(Entity<OxydEftposComponent> ent, ref UseInHandEvent args)
     {
-        ent.Comp.Charge = ent.Comp.Charge switch { 0 => 100, 100 => 250, 250 => 500, _ => 0 };
-        ent.Comp.Charging = ent.Comp.Charge > 0;
-        Dirty(ent);
-        _popup.PopupEntity(ent.Comp.Charging
-                ? $"EFTPOS armed — charging {ent.Comp.Charge}cr on next swipe."
-                : "EFTPOS idle.",
-            ent, args.User);
+        if (!TryComp<ActorComponent>(args.User, out var actor))
+            return;
+
+        var user = args.User;
+        _quickDialog.OpenDialog<int>(
+            actor.PlayerSession,
+            "EFTPOS",
+            "Charge amount (0 to clear):",
+            amount =>
+            {
+                if (TerminatingOrDeleted(ent))
+                    return;
+
+                ArmEftpos(ent, amount);
+                _popup.PopupEntity(ent.Comp.Charging
+                        ? $"EFTPOS armed — charging {ent.Comp.Charge}cr on next swipe."
+                        : "EFTPOS idle.",
+                    ent, user);
+            });
         args.Handled = true;
     }
 
@@ -177,14 +184,14 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
             return;
 
         var dest = ResolveLinkedAccount(ent.Comp.LinkedAccountNumber, ent.Comp.DepartmentId);
-        if (dest == 0)
+        if (dest == OxydEconomyConfigPrototype.InvalidAccount)
         {
             _popup.PopupEntity("EFTPOS has no linked account.", ent, args.User);
             return;
         }
 
         // Pay with cash stack
-        if (TryComp(args.Used, out StackComponent? stack) && (stack.StackTypeId == CreditStack.Id || stack.StackTypeId == OxydCreditStack.Id))
+        if (TryComp(args.Used, out StackComponent? stack) && stack.StackTypeId == OxydCreditStack.Id)
         {
             if (stack.Count < ent.Comp.Charge)
             {
@@ -209,34 +216,70 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
             return;
         }
 
-        // Pay with ID-linked personal account (card or PDA). The swiped card must
-        // be the swiper's own — a stolen ID alone is not enough to move money, and
-        // a non-ID item no longer silently charges the swiper's worn card.
-        if (TryGetAccountFromItem(args.Used, out var payer))
+        // Pay with ID-linked account (card or PDA). SecurityLevel 0 charges on swipe;
+        // otherwise confirm via account PIN so any actor with the card + PIN can pay.
+        if (!_economy.TryGetAccountFromItem(args.Used, out var payer) ||
+            !_economy.TryGetAccount(payer, out var payerData))
         {
-            if (!TryGetAccountFromItem(args.User, out var holder) || holder != payer)
-            {
-                _popup.PopupEntity("Swipe your own ID to pay.", ent, args.User);
-                return;
-            }
-
-            if (!_economy.TryTransfer(payer, dest, ent.Comp.Charge, "EFTPOS charge", "EFTPOS", out var err))
-            {
-                _popup.PopupEntity(err ?? "Charge failed.", ent, args.User);
-                return;
-            }
-
-            _popup.PopupEntity($"Charged {ent.Comp.Charge}cr from account #{payer}.", ent, args.User);
-            ClearCharge(ent);
-            args.Handled = true;
+            return;
         }
+
+        if (payerData.SecurityLevel == 0)
+        {
+            CompleteCardCharge(ent, payer, dest, args.User);
+            args.Handled = true;
+            return;
+        }
+
+        if (!TryComp<ActorComponent>(args.User, out var actor))
+            return;
+
+        var expectedCharge = ent.Comp.Charge;
+        var user = args.User;
+        _quickDialog.OpenDialog<int>(
+            actor.PlayerSession,
+            "EFTPOS PIN",
+            $"Enter PIN for #{payer} ({expectedCharge}cr):",
+            pin =>
+            {
+                if (TerminatingOrDeleted(ent) || !ent.Comp.Charging || ent.Comp.Charge != expectedCharge)
+                    return;
+
+                if (!_economy.TryLogin(payer, pin, out _, "EFTPOS", user))
+                {
+                    _popup.PopupEntity("Invalid PIN.", ent, user);
+                    return;
+                }
+
+                var currentDest = ResolveLinkedAccount(ent.Comp.LinkedAccountNumber, ent.Comp.DepartmentId);
+                if (currentDest == OxydEconomyConfigPrototype.InvalidAccount)
+                {
+                    _popup.PopupEntity("EFTPOS has no linked account.", ent, user);
+                    return;
+                }
+
+                CompleteCardCharge(ent, payer, currentDest, user);
+            });
+        args.Handled = true;
+    }
+
+    private void CompleteCardCharge(Entity<OxydEftposComponent> ent, int payer, int dest, EntityUid user)
+    {
+        var amount = ent.Comp.Charge;
+        if (!_economy.TryTransfer(payer, dest, amount, "EFTPOS charge", "EFTPOS", out var err))
+        {
+            _popup.PopupEntity(err ?? "Charge failed.", ent, user);
+            return;
+        }
+
+        _popup.PopupEntity($"Charged {amount}cr from account #{payer}.", ent, user);
+        ClearCharge(ent);
     }
 
     private void ClearCharge(Entity<OxydEftposComponent> ent)
     {
         ent.Comp.Charge = 0;
         ent.Comp.Charging = false;
-        Dirty(ent);
     }
 
     [SubscribeLocalEvent]
@@ -250,11 +293,10 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnTipUsing(Entity<OxydTipJarComponent> ent, ref InteractUsingEvent args)
     {
-        if (!TryComp(args.Used, out StackComponent? stack) || (stack.StackTypeId != CreditStack.Id && stack.StackTypeId != OxydCreditStack.Id))
+        if (!TryComp(args.Used, out StackComponent? stack) || stack.StackTypeId != OxydCreditStack.Id)
             return;
 
         ent.Comp.Stored += stack.Count;
-        Dirty(ent);
         _popup.PopupEntity($"You tip {stack.Count}cr.", ent, args.User);
         QueueDel(args.Used);
         args.Handled = true;
@@ -271,7 +313,6 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
 
         var amount = ent.Comp.Stored;
         ent.Comp.Stored = 0;
-        Dirty(ent);
         _stacks.SpawnAtPosition(amount, OxydCreditStack, Transform(ent).Coordinates);
         _popup.PopupEntity($"You empty {amount}cr from the tip jar.", ent, args.User);
         args.Handled = true;
@@ -283,45 +324,5 @@ public sealed partial class OxydPosDevicesSystem : EntitySystem
         args.PushMarkup(ent.Comp.Stored > 0
             ? $"A tip jar with about {ent.Comp.Stored}cr inside."
             : "An empty tip jar.");
-    }
-
-    private bool TryGetAccountFromItem(EntityUid itemOrUser, out int account)
-    {
-        account = 0;
-        if (TryComp<OxydBankIdComponent>(itemOrUser, out var bank))
-        {
-            account = bank.AccountNumber;
-            return true;
-        }
-
-        if (TryComp<OxydPersonalAccountComponent>(itemOrUser, out var personal))
-        {
-            account = personal.AccountNumber;
-            return true;
-        }
-
-        if (TryComp<PdaComponent>(itemOrUser, out var pda) && pda.ContainedId is { } id &&
-            TryComp<OxydBankIdComponent>(id, out bank))
-        {
-            account = bank.AccountNumber;
-            return true;
-        }
-
-        if (_inventory.TryGetSlotEntity(itemOrUser, "id", out var slot) &&
-            TryComp<PdaComponent>(slot, out pda) && pda.ContainedId is { } card &&
-            TryComp<OxydBankIdComponent>(card, out bank))
-        {
-            account = bank.AccountNumber;
-            return true;
-        }
-
-        if (_inventory.TryGetSlotEntity(itemOrUser, "id", out slot) &&
-            TryComp<OxydBankIdComponent>(slot, out bank))
-        {
-            account = bank.AccountNumber;
-            return true;
-        }
-
-        return false;
     }
 }
