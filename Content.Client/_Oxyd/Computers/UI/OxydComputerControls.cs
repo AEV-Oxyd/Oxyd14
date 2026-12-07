@@ -1,9 +1,11 @@
 using System.Numerics;
+using System.Text;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Input;
 using Robust.Shared.Maths;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -226,6 +228,8 @@ public sealed class ComputerToastOverlayControl : ContentControl
 public sealed class ContentTextEdit : ContentControl
 {
     private readonly TextEdit _inner;
+    private bool _mouseSelecting;
+    private TextEdit.CursorPos _selectionAnchor;
 
     public Rope.Node TextRope
     {
@@ -239,7 +243,7 @@ public sealed class ContentTextEdit : ContentControl
         set
         {
             _inner.Editable = value;
-            _inner.DefaultCursorShape = CursorShape.IBeam;
+            _inner.DefaultCursorShape = value ? CursorShape.IBeam : CursorShape.NotAllowed;
         }
     }
 
@@ -284,9 +288,189 @@ public sealed class ContentTextEdit : ContentControl
             {
                 surface.InvalidateCapture(2);
                 Content.Client._Oxyd.Computers.ScreenSharing.PipSurfaceRegistry.InvalidateDevice(surface.DeviceGuid, 2);
-                break;
+                return;
             }
         }
+    }
+
+    private VScrollBar? GetScrollBar()
+    {
+        foreach (var child in _inner.Children)
+        {
+            if (child is VScrollBar sb)
+                return sb;
+        }
+
+        return null;
+    }
+
+    private Font GetEditorFont()
+    {
+        if (_inner.TryGetStyleProperty<Font>("font", out var styleFont) && styleFont != null)
+            return styleFont;
+
+        return UserInterfaceManager.ThemeDefaults.DefaultFont;
+    }
+
+    private List<int> ComputeLineBreaks(Rope.Node rope, Font font, float scale, int maxPixelWidth)
+    {
+        var breaks = new List<int>();
+        if (maxPixelWidth <= 0)
+            return breaks;
+
+        var posX = 0;
+        var wordSizePixels = 0;
+        var maxUsedWidth = 0f;
+        (int index, float lineSize)? wordStartBreak = null;
+        var lastRune = new Rune('A');
+        var nextBreakIdx = 0;
+
+        foreach (var rune in Rope.EnumerateRunes(rope))
+        {
+            var breakIdxCounter = nextBreakIdx;
+            nextBreakIdx += 1;
+            var skip = false;
+
+            var isWordBoundary = lastRune == new Rune(' ') || rune == new Rune(' ') ||
+                                 lastRune == new Rune('-') || rune == new Rune('-');
+
+            if (isWordBoundary || rune == new Rune('\n'))
+            {
+                if (posX > maxPixelWidth && lastRune != new Rune(' '))
+                {
+                    if (!wordStartBreak.HasValue)
+                        return breaks;
+
+                    breaks.Add(wordStartBreak.Value.index);
+                    maxUsedWidth = Math.Max(maxUsedWidth, wordStartBreak.Value.lineSize);
+                    posX = wordSizePixels;
+                }
+
+                wordSizePixels = 0;
+                wordStartBreak = (breakIdxCounter, posX);
+
+                if (rune == new Rune('\n'))
+                {
+                    maxUsedWidth = Math.Max(maxUsedWidth, posX);
+                    posX = 0;
+                    wordStartBreak = null;
+                    skip = true;
+                    breaks.Add(breakIdxCounter);
+                }
+            }
+
+            lastRune = rune;
+            if (skip)
+                continue;
+
+            if (!font.TryGetCharMetrics(rune, scale, out var metrics))
+                continue;
+
+            var oldWordSize = wordSizePixels;
+            wordSizePixels += metrics.Advance;
+            posX += metrics.Advance;
+
+            if (posX <= maxPixelWidth)
+                continue;
+
+            if (wordStartBreak.HasValue && oldWordSize != 0)
+            {
+                breaks.Add(wordStartBreak.Value.index);
+                maxUsedWidth = Math.Max(maxUsedWidth, wordStartBreak.Value.lineSize);
+                posX = wordSizePixels;
+            }
+
+            if (wordSizePixels > maxPixelWidth)
+            {
+                if (oldWordSize == 0)
+                    return breaks;
+
+                breaks.Add(breakIdxCounter);
+                wordSizePixels -= oldWordSize;
+                wordStartBreak = null;
+                maxUsedWidth = Math.Max(maxUsedWidth, maxPixelWidth);
+                posX = wordSizePixels;
+            }
+        }
+
+        if (posX > maxPixelWidth && wordStartBreak.HasValue)
+        {
+            breaks.Add(wordStartBreak.Value.index);
+        }
+
+        return breaks;
+    }
+
+    private TextEdit.CursorPos GetCursorPosAtLocalPos(Vector2 localPos)
+    {
+        var rope = _inner.TextRope;
+        var textLength = Rope.Collapse(rope).Length;
+        if (textLength == 0)
+            return new TextEdit.CursorPos(0, TextEdit.LineBreakBias.Top);
+
+        var font = GetEditorFont();
+        var uiScale = MathF.Max(0.1f, _inner.UIScale);
+        var renderWidth = _inner.ChildCount > 0 ? _inner.GetChild(0).PixelWidth : _inner.PixelWidth;
+        if (renderWidth <= 0)
+            renderWidth = _inner.PixelWidth;
+
+        var lineBreaks = ComputeLineBreaks(rope, font, uiScale, renderWidth);
+        var scrollOffset = GetScrollBar()?.Value ?? 0f;
+        var clickY = localPos.Y * uiScale + scrollOffset;
+        var lineHeight = MathF.Max(1f, font.GetLineHeight(uiScale));
+        var lineIndex = (int)(clickY / lineHeight);
+
+        int textIdx;
+        int breakIdx;
+        if (lineIndex > lineBreaks.Count)
+        {
+            return new TextEdit.CursorPos(textLength, TextEdit.LineBreakBias.Top);
+        }
+        else if (lineIndex < 0)
+        {
+            return new TextEdit.CursorPos(0, TextEdit.LineBreakBias.Top);
+        }
+        else
+        {
+            textIdx = lineIndex == 0 ? 0 : lineBreaks[lineIndex - 1];
+            breakIdx = lineBreaks.Count == lineIndex ? textLength : lineBreaks[lineIndex];
+        }
+
+        var horizontalPos = localPos.X * uiScale;
+        var chrPosX = 0f;
+        var lastChrPosX = 0f;
+        var index = textIdx;
+
+        foreach (var rune in Rope.EnumerateRunes(rope, textIdx))
+        {
+            if (index >= breakIdx)
+                break;
+
+            if (!font.TryGetCharMetrics(rune, uiScale, out var metrics))
+            {
+                index += rune.Utf16SequenceLength;
+                continue;
+            }
+
+            if (chrPosX > horizontalPos)
+                break;
+
+            lastChrPosX = chrPosX;
+            chrPosX += metrics.Advance;
+            index += rune.Utf16SequenceLength;
+
+            if (chrPosX > _inner.PixelWidth)
+                break;
+        }
+
+        var distanceRight = chrPosX - horizontalPos;
+        var distanceLeft = horizontalPos - lastChrPosX;
+        if (index > 0 && distanceRight > distanceLeft)
+        {
+            index = (int)Rope.RuneShiftLeft(index, rope);
+        }
+
+        return new TextEdit.CursorPos(index, index == textIdx ? TextEdit.LineBreakBias.Bottom : TextEdit.LineBreakBias.Top);
     }
 
     public void InsertAtCursor(string text) => _inner.InsertAtCursor(text);
@@ -297,9 +481,25 @@ public sealed class ContentTextEdit : ContentControl
         if (args.Handled)
             return;
 
-        if (args.Function == Robust.Shared.Input.EngineKeyFunctions.UIClick)
+        if (args.Function == EngineKeyFunctions.UIClick ||
+            args.Function == EngineKeyFunctions.TextCursorSelect)
         {
             _inner.GrabKeyboardFocus();
+            var pos = GetCursorPosAtLocalPos(args.RelativePosition);
+            if (args.Function == EngineKeyFunctions.TextCursorSelect)
+            {
+                var anchor = _inner.SelectionStart;
+                _inner.CursorPosition = pos;
+                _inner.SelectionStart = anchor;
+                _selectionAnchor = anchor;
+            }
+            else
+            {
+                _inner.CursorPosition = pos;
+                _selectionAnchor = pos;
+            }
+
+            _mouseSelecting = true;
             InvalidateAncestorPipSurface();
             args.Handle();
             return;
@@ -308,22 +508,93 @@ public sealed class ContentTextEdit : ContentControl
         if (!_inner.Editable)
             return;
 
-        if (args.Function == Robust.Shared.Input.EngineKeyFunctions.TextBackspace)
+        if (args.Function == EngineKeyFunctions.TextBackspace)
         {
-            var cur = Rope.Collapse(_inner.TextRope);
-            if (cur.Length > 0)
+            if (_inner.SelectionLength > 0)
             {
-                _inner.TextRope = new Rope.Leaf(cur[..^1]);
-                _inner.CursorPosition = new TextEdit.CursorPos(
-                    Math.Max(0, _inner.CursorPosition.Index - 1),
-                    TextEdit.LineBreakBias.Top);
+                _inner.InsertAtCursor(string.Empty);
             }
+            else if (_inner.CursorPosition.Index > 0)
+            {
+                var cur = Rope.Collapse(_inner.TextRope);
+                var remPos = Math.Clamp(_inner.CursorPosition.Index - 1, 0, cur.Length - 1);
+                var remAmt = remPos > 0 && char.IsLowSurrogate(cur[remPos]) ? 2 : 1;
+                if (remAmt == 2)
+                    remPos--;
+
+                _inner.CursorPosition = new TextEdit.CursorPos(remPos + remAmt, TextEdit.LineBreakBias.Top);
+                _inner.SelectionStart = new TextEdit.CursorPos(remPos, TextEdit.LineBreakBias.Top);
+                _inner.InsertAtCursor(string.Empty);
+            }
+
+            InvalidateAncestorPipSurface();
             args.Handle();
         }
-        else if (args.Function == Robust.Shared.Input.EngineKeyFunctions.TextNewline ||
-                 args.Function == Robust.Shared.Input.EngineKeyFunctions.TextSubmit)
+        else if (args.Function == EngineKeyFunctions.TextDelete)
+        {
+            if (_inner.SelectionLength > 0)
+            {
+                _inner.InsertAtCursor(string.Empty);
+            }
+            else
+            {
+                var cur = Rope.Collapse(_inner.TextRope);
+                var idx = _inner.CursorPosition.Index;
+                if (idx < cur.Length)
+                {
+                    var remAmt = idx + 1 < cur.Length && char.IsHighSurrogate(cur[idx]) ? 2 : 1;
+                    _inner.CursorPosition = new TextEdit.CursorPos(idx + remAmt, TextEdit.LineBreakBias.Top);
+                    _inner.SelectionStart = new TextEdit.CursorPos(idx, TextEdit.LineBreakBias.Top);
+                    _inner.InsertAtCursor(string.Empty);
+                }
+            }
+
+            InvalidateAncestorPipSurface();
+            args.Handle();
+        }
+        else if (args.Function == EngineKeyFunctions.TextNewline ||
+                 args.Function == EngineKeyFunctions.TextSubmit)
         {
             _inner.InsertAtCursor("\n");
+            InvalidateAncestorPipSurface();
+            args.Handle();
+        }
+    }
+
+    public override void RelayMouseMove(GUIMouseMoveEventArgs args)
+    {
+        base.RelayMouseMove(args);
+        if (!_mouseSelecting)
+            return;
+
+        var pos = GetCursorPosAtLocalPos(args.RelativePosition);
+        _inner.CursorPosition = pos;
+        _inner.SelectionStart = _selectionAnchor;
+        InvalidateAncestorPipSurface();
+    }
+
+    public override void RelayKeyBindUp(GUIBoundKeyEventArgs args)
+    {
+        base.RelayKeyBindUp(args);
+        if (args.Function == EngineKeyFunctions.UIClick ||
+            args.Function == EngineKeyFunctions.TextCursorSelect)
+        {
+            _mouseSelecting = false;
+            args.Handle();
+        }
+    }
+
+    public override void RelayMouseWheel(GUIMouseWheelEventArgs args)
+    {
+        base.RelayMouseWheel(args);
+        if (MathHelper.CloseToPercent(0, args.Delta.Y))
+            return;
+
+        if (GetScrollBar() is { } scrollBar)
+        {
+            var scrollSpeed = GetEditorFont().GetLineHeight(_inner.UIScale) * 3f;
+            scrollBar.ValueTarget -= scrollSpeed * args.Delta.Y;
+            InvalidateAncestorPipSurface();
             args.Handle();
         }
     }
@@ -335,6 +606,7 @@ public sealed class ContentTextEdit : ContentControl
             return;
 
         _inner.InsertAtCursor(args.Text);
+        InvalidateAncestorPipSurface();
     }
 
     public override void RelayKeyboardFocusEntered()
