@@ -206,11 +206,28 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         if (!TryComp<ActorComponent>(actor, out var actorComp))
             return;
 
+#if DEBUG
+        var dataServerSys = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
+        if (dataServerSys.IsDebugFallbackServer(targetComputerUid))
+            dataServerSys.EnsureDebugServerOnMap(Transform(actor).MapID);
+#endif
+
         if (!targetComp.IsBooted && targetComp.AutoBootWhenPowered)
             _computer.RefreshComputerBootState(targetComputerUid, targetComp);
 
         var targets = new HashSet<NetEntity> { GetNetEntity(targetComputerUid) };
         var pvsEntities = new HashSet<EntityUid> { targetComputerUid };
+
+        if (targetComp.HostMachine is { Valid: true } hostUid && Exists(hostUid))
+        {
+            pvsEntities.Add(hostUid);
+            if (Transform(hostUid).MapUid is { Valid: true } hostMapUid && Exists(hostMapUid))
+                pvsEntities.Add(hostMapUid);
+        }
+        else if (Transform(targetComputerUid).MapUid is { Valid: true } compMapUid && Exists(compMapUid))
+        {
+            pvsEntities.Add(compMapUid);
+        }
 
         if (TryComp<ComputerStatsComponent>(targetComputerUid, out var stats) &&
             stats.PrimaryDriveUid is { } driveUid &&

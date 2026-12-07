@@ -12415,4 +12415,87 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(resent.EditableEntries["Gas"], Is.EqualTo("-1"));
         });
     }
+
+    [Test]
+    public async Task TestDebugServerRemoteScreenOpenRendersUi()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var dataServerSys = Server.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
+        var routerSys = Server.System<NetworkRouterSystem>();
+
+        EntityUid wsHost = default;
+        EntityUid wsComp = default;
+        EntityUid termProg = default;
+        EntityUid dbgComp = default;
+        string dbgGuid = string.Empty;
+        string dbgPass = string.Empty;
+
+        await Server.WaitPost(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
+            powerSys.SetNeedsPower(wsHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
+
+            // Give the workstation SystemAdmin OS auth
+            var adminId = SEntMan.SpawnEntity("CaptainIDCard", coords);
+            var swipeEv = new InteractUsingEvent(SPlayer, adminId, wsHost, coords);
+            SEntMan.EventBus.RaiseLocalEvent(wsHost, swipeEv);
+
+            dataServerSys.EnsureDebugRepositoryServer();
+            var dbgQuery = SEntMan.EntityQueryEnumerator<Content.Server._Oxyd.Computers.Network.DebugFallbackNetworkEntityComponent, OxydComputerComponent>();
+            while (dbgQuery.MoveNext(out var uid, out var marker, out var oxyd))
+            {
+                if (!marker.IsServer)
+                    continue;
+                dbgComp = uid;
+                dbgGuid = routerSys.EnsureDeviceGuid(uid);
+                dbgPass = oxyd.SshPassword;
+                break;
+            }
+            Assert.That(dbgComp.IsValid(), Is.True, "Debug server computer must exist.");
+            Assert.That(dbgPass, Is.Not.Empty, "Debug server must have a password.");
+
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/terminal.nte", out var tUid, out var tErr, SPlayer), Is.True, tErr);
+            termProg = tUid!.Value;
+            compSys.SwitchActiveProgram(wsComp, termProg);
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+        });
+        await RunTicks(6);
+
+        // SSH into DEV DEBUG SERVER using GUID + Password (with SystemAdmin ID auth)
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ssh {dbgGuid}"), FromServer(termProg));
+        await RunTicks(4);
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage(dbgPass), FromServer(termProg));
+        await RunTicks(4);
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("screen open"), FromServer(termProg));
+        await RunTicks(8);
+
+        await Server.WaitAssertion(() =>
+        {
+            var tComp = SEntMan.GetComponent<TerminalProgramComponent>(termProg);
+            var dbgOxyd = SEntMan.GetComponent<OxydComputerComponent>(dbgComp);
+            var uiSys = Server.System<SharedUserInterfaceSystem>();
+            Assert.That(tComp.ConnectedRemoteGuid, Is.EqualTo(dbgGuid), $"SSH did not connect! History: {string.Join(" | ", tComp.History)}");
+            Assert.That(tComp.IsScreenAttached, Is.True, $"Screen did not attach! History: {string.Join(" | ", tComp.History)}");
+            Assert.That(dbgOxyd.IsBooted, Is.True, "Debug server must be booted.");
+            Assert.That(dbgOxyd.RunningPrograms.Count, Is.GreaterThan(0), "Debug server must have running programs.");
+            Assert.That(uiSys.IsUiOpen(dbgComp, ComputerUiKey.Key, SPlayer), Is.True, "Debug server ComputerUiKey BUI must be open on server for viewer.");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var termUi = GetControlFromChildren<TerminalUiControl>(_ => true, win)!;
+            var remoteView = GetControlFromChildren<Content.Client._Oxyd.Computers.ScreenSharing.RemoteScreenView>(_ => true, termUi);
+            Assert.That(remoteView, Is.Not.Null, "Terminal must render RemoteScreenView.");
+            Assert.That(remoteView!.Visible, Is.True, "RemoteScreenView must be visible.");
+
+            var dbgClientUid = CEntMan.GetEntity(FromServer(dbgComp));
+            Assert.That(CEntMan.EntityExists(dbgClientUid), Is.True, "Client must have received DEV DEBUG SERVER computer entity via PVS.");
+            Assert.That(CEntMan.TryGetComponent<UserInterfaceComponent>(dbgClientUid, out var uiComp), Is.True, "DEV DEBUG SERVER must have UserInterfaceComponent on client.");
+            Assert.That(uiComp!.ClientOpenInterfaces.ContainsKey(ComputerUiKey.Key), Is.True, "DEV DEBUG SERVER ComputerUiKey BUI must be open on client.");
+        });
+    }
 }

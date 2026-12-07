@@ -21,6 +21,7 @@ using Content.Shared.DeviceNetwork.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Humanoid;
+using Content.Shared.Lock;
 using Content.Shared.Mind.Components;
 using Content.Shared.Security;
 using Content.Shared.StationRecords;
@@ -50,6 +51,8 @@ public sealed partial class DataServerSystem : EntitySystem
     [Dependency] private StationRecordsSystem _records = default!;
     [Dependency] private NewsSystem _news = default!;
     [Dependency] private SharedIdCardSystem _idCard = default!;
+    [Dependency] private LockSystem _lock = default!;
+    [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private IChatManager _chat = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -71,7 +74,48 @@ public sealed partial class DataServerSystem : EntitySystem
 
     private EntityUid _debugServerHost;
     private EntityUid _debugServerComp;
+    private MapId _debugServerMapId = MapId.Nullspace;
+    private bool _spawningDebugServer;
     private bool _flushingEntities;
+
+    private MapId ResolveDebugServerMapId()
+    {
+        foreach (var station in _station.GetStationsSet())
+        {
+            if (TryComp<Content.Shared.Station.Components.StationDataComponent>(station, out var stData))
+            {
+                foreach (var grid in stData.Grids)
+                {
+                    if (Exists(grid))
+                    {
+                        var mapId = Transform(grid).MapID;
+                        if (mapId != MapId.Nullspace)
+                            return mapId;
+                    }
+                }
+            }
+        }
+
+        foreach (var mapId in _map.GetAllMapIds())
+        {
+            if (mapId != MapId.Nullspace)
+                return mapId;
+        }
+
+        if (_debugServerMapId == MapId.Nullspace || !_map.MapExists(_debugServerMapId))
+            _map.CreateMap(out _debugServerMapId);
+
+        return _debugServerMapId;
+    }
+
+    public void EnsureDebugServerOnMap(MapId targetMapId)
+    {
+        if (targetMapId == MapId.Nullspace || !Exists(_debugServerHost) || TerminatingOrDeleted(_debugServerHost))
+            return;
+
+        if (Transform(_debugServerHost).MapID != targetMapId)
+            EntityManager.System<SharedTransformSystem>().SetMapCoordinates(_debugServerHost, new MapCoordinates(10000f, 10000f, targetMapId));
+    }
 #endif
 
     public override void Initialize()
@@ -88,8 +132,8 @@ public sealed partial class DataServerSystem : EntitySystem
 
     private void OnDataServerMapInit(Entity<DataServerComponent> ent, ref MapInitEvent args)
     {
-        EnsureInitialRecordSlotsPrefilled(ent.Owner, ent.Comp);
         EnsureShiftStartPassword(ent.Owner);
+        EnsureInitialRecordSlotsPrefilled(ent.Owner, ent.Comp);
         EnsureDownloadAccessComponent(ent.Owner);
     }
 
@@ -125,8 +169,11 @@ public sealed partial class DataServerSystem : EntitySystem
         Dirty(compUid, comp);
 
 #if DEBUG
-        var guid = _router.EnsureDeviceGuid(compUid);
-        _chat.DispatchServerAnnouncement($"[DEBUG] Data Server '{MetaData(serverHostOrComp).EntityName}' [{guid}] password: {password}");
+        if (!_spawningDebugServer && !IsDebugFallbackServer(serverHostOrComp))
+        {
+            var guid = _router.EnsureDeviceGuid(compUid);
+            _chat.DispatchServerAnnouncement($"[DEBUG] Data Server '{MetaData(serverHostOrComp).EntityName}' [{guid}] password: {password}");
+        }
 #endif
     }
 
@@ -191,6 +238,7 @@ public sealed partial class DataServerSystem : EntitySystem
         _flushingEntities = true;
         _debugServerHost = EntityUid.Invalid;
         _debugServerComp = EntityUid.Invalid;
+        _debugServerMapId = MapId.Nullspace;
     }
 
     private void OnAfterEntityFlush()
@@ -203,6 +251,25 @@ public sealed partial class DataServerSystem : EntitySystem
     {
         _debugServerHost = EntityUid.Invalid;
         _debugServerComp = EntityUid.Invalid;
+        _debugServerMapId = MapId.Nullspace;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPlayerSpawnCompleteDebug(PlayerSpawnCompleteEvent ev)
+    {
+        if (_flushingEntities || ev.Player == null)
+            return;
+
+        if (!TryEnsureDebugRepositoryServer(out _, out var dbgCompUid, out _, out _))
+            return;
+
+        if (!_computerQuery.TryComp(dbgCompUid, out var dbgComp) || string.IsNullOrEmpty(dbgComp.SshPassword))
+            return;
+
+        var guid = _router.EnsureDeviceGuid(dbgCompUid);
+        _chat.DispatchServerMessage(
+            ev.Player,
+            $"[DEBUG] {DebugServerName} [{guid}] — Password: {dbgComp.SshPassword} (connect with SystemAdmin ID + Password)");
     }
 #endif
 
@@ -1255,12 +1322,29 @@ public sealed partial class DataServerSystem : EntitySystem
         if (_flushingEntities)
             return false;
 
-        if (!Exists(_debugServerHost) || TerminatingOrDeleted(_debugServerHost))
+        var newlySpawned = !Exists(_debugServerHost) || TerminatingOrDeleted(_debugServerHost);
+        if (newlySpawned)
         {
-            _debugServerHost = Spawn(DebugDataServerPrototype, MapCoordinates.Nullspace);
+            var targetMapId = ResolveDebugServerMapId();
+
+            _spawningDebugServer = true;
+            try
+            {
+                _debugServerHost = Spawn(DebugDataServerPrototype, new MapCoordinates(10000f, 10000f, targetMapId));
+            }
+            finally
+            {
+                _spawningDebugServer = false;
+            }
+
             _meta.SetEntityName(_debugServerHost, DebugServerName);
             _power.SetNeedsPower(_debugServerHost, false);
+            _lock.Unlock(_debugServerHost, null);
             EnsureComp<DebugFallbackNetworkEntityComponent>(_debugServerHost).IsServer = true;
+        }
+        else if (_lock.IsLocked(_debugServerHost))
+        {
+            _lock.Unlock(_debugServerHost, null);
         }
 
         if (!TryComp<EmbeddedComputerHostComponent>(_debugServerHost, out var host) ||
@@ -1273,6 +1357,11 @@ public sealed partial class DataServerSystem : EntitySystem
         _meta.SetEntityName(compUid, DebugServerName);
         EnsureComp<DebugFallbackNetworkEntityComponent>(compUid).IsServer = true;
         EnsureShiftStartPassword(_debugServerHost);
+        if (newlySpawned && _computerQuery.TryComp(compUid, out var newlyComp) && !string.IsNullOrEmpty(newlyComp.SshPassword))
+        {
+            var dbgGuid = _router.EnsureDeviceGuid(compUid);
+            _chat.DispatchServerAnnouncement($"[DEBUG] {DebugServerName} [{dbgGuid}] password: {newlyComp.SshPassword}");
+        }
         if (TryComp<OxydComputerComponent>(compUid, out var comp))
         {
             comp.IsPowered = true;

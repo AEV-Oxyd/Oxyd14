@@ -39,6 +39,7 @@ public sealed class StationRecordEntryDto
     public string Dna { get; }
     public string CriminalStatus { get; }
     public HumanoidCharacterProfile? CharacterProfile { get; }
+    public string PhotoName { get; }
 
     public StationRecordEntryDto(
         string key,
@@ -52,7 +53,8 @@ public sealed class StationRecordEntryDto
         string fingerprint,
         string dna,
         string criminalStatus,
-        HumanoidCharacterProfile? characterProfile = null)
+        HumanoidCharacterProfile? characterProfile = null,
+        string? photoName = null)
     {
         Key = key;
         Name = name;
@@ -66,6 +68,7 @@ public sealed class StationRecordEntryDto
         Dna = dna;
         CriminalStatus = criminalStatus;
         CharacterProfile = characterProfile;
+        PhotoName = string.IsNullOrWhiteSpace(photoName) ? name : photoName;
     }
 }
 
@@ -91,6 +94,7 @@ public sealed class StationRecordsActionMessage : BoundUserInterfaceMessage
     public string Gender { get; }
     public string Fingerprint { get; }
     public string Dna { get; }
+    public string PhotoName { get; }
 
     public StationRecordsActionMessage(
         StationRecordsAction action,
@@ -101,7 +105,8 @@ public sealed class StationRecordsActionMessage : BoundUserInterfaceMessage
         string species = "Human",
         string gender = "Epicene",
         string fingerprint = "",
-        string dna = "")
+        string dna = "",
+        string photoName = "")
     {
         Action = action;
         Key = key;
@@ -112,6 +117,7 @@ public sealed class StationRecordsActionMessage : BoundUserInterfaceMessage
         Gender = gender;
         Fingerprint = fingerprint;
         Dna = dna;
+        PhotoName = photoName;
     }
 }
 
@@ -195,6 +201,7 @@ public sealed class CriminalRecordEntryDto
     public string Gender { get; }
     public int Age { get; }
     public HumanoidCharacterProfile? CharacterProfile { get; }
+    public string PhotoName { get; }
 
     public CriminalRecordEntryDto(
         string key,
@@ -207,7 +214,8 @@ public sealed class CriminalRecordEntryDto
         string species = "Human",
         string gender = "Epicene",
         int age = 25,
-        HumanoidCharacterProfile? characterProfile = null)
+        HumanoidCharacterProfile? characterProfile = null,
+        string? photoName = null)
     {
         Key = key;
         Name = name;
@@ -220,6 +228,7 @@ public sealed class CriminalRecordEntryDto
         Gender = gender;
         Age = age;
         CharacterProfile = characterProfile;
+        PhotoName = string.IsNullOrWhiteSpace(photoName) ? name : photoName;
     }
 }
 
@@ -230,7 +239,8 @@ public enum CriminalRecordsAction : byte
     Select,
     SetStatus,
     AddHistory,
-    DeleteHistory
+    DeleteHistory,
+    SetPhoto
 }
 
 [Serializable, NetSerializable]
@@ -397,10 +407,16 @@ public static class RecordsDbCodec
         string species,
         string gender,
         string fingerprint,
-        string dna)
+        string dna,
+        string? photoName = null)
     {
+        var cleanName = SanitizeField(name);
+        var cleanPhoto = SanitizeField(photoName);
+        if (string.IsNullOrWhiteSpace(cleanPhoto))
+            cleanPhoto = cleanName;
+
         var sb = new StringBuilder(128);
-        sb.Append(SanitizeField(name)).Append('\t');
+        sb.Append(cleanName).Append('\t');
         sb.Append(SanitizeField(jobTitle)).Append('\t');
         sb.Append(SanitizeField(jobPrototype)).Append('\t');
         sb.Append(SanitizeField(jobIcon)).Append('\t');
@@ -408,7 +424,8 @@ public static class RecordsDbCodec
         sb.Append(SanitizeField(species)).Append('\t');
         sb.Append(SanitizeField(gender)).Append('\t');
         sb.Append(SanitizeField(fingerprint)).Append('\t');
-        sb.Append(SanitizeField(dna));
+        sb.Append(SanitizeField(dna)).Append('\t');
+        sb.Append(cleanPhoto);
         return sb.ToString();
     }
 
@@ -435,6 +452,10 @@ public static class RecordsDbCodec
             ? parsedAge
             : 25;
 
+        var photoName = cols.Length > 9 && !string.IsNullOrWhiteSpace(cols[9])
+            ? cols[9]
+            : cols[0];
+
         entry = new StationRecordEntryDto(
             key,
             cols[0],
@@ -446,7 +467,8 @@ public static class RecordsDbCodec
             cols.Length > 6 && !string.IsNullOrWhiteSpace(cols[6]) ? cols[6] : "Epicene",
             cols.Length > 7 ? cols[7] : string.Empty,
             cols.Length > 8 ? cols[8] : string.Empty,
-            criminalStatus);
+            criminalStatus,
+            photoName: photoName);
         return true;
     }
 
@@ -456,10 +478,16 @@ public static class RecordsDbCodec
         SecurityStatus status,
         string reason,
         string initiator,
-        IReadOnlyList<CrimeHistoryEntryDto> history)
+        IReadOnlyList<CrimeHistoryEntryDto> history,
+        string? photoName = null)
     {
+        var cleanName = SanitizeField(name);
+        var cleanPhoto = SanitizeField(photoName);
+        if (string.IsNullOrWhiteSpace(cleanPhoto))
+            cleanPhoto = cleanName;
+
         var sb = new StringBuilder(128);
-        sb.Append(SanitizeField(name)).Append('\t');
+        sb.Append(cleanName).Append('\t');
         sb.Append(SanitizeField(jobTitle)).Append('\t');
         sb.Append(status.ToString()).Append('\t');
         sb.Append(SanitizeField(reason)).Append('\t');
@@ -475,6 +503,7 @@ public static class RecordsDbCodec
             sb.Append(SanitizeField(h.Initiator));
         }
 
+        sb.Append('\t').Append(cleanPhoto);
         return sb.ToString();
     }
 
@@ -514,7 +543,11 @@ public static class RecordsDbCodec
             }
         }
 
-        entry = new CriminalRecordEntryDto(key, cols[0], cols[1], status, reason, initiator, history);
+        var photoName = cols.Length > 6 && !string.IsNullOrWhiteSpace(cols[6])
+            ? cols[6]
+            : cols[0];
+
+        entry = new CriminalRecordEntryDto(key, cols[0], cols[1], status, reason, initiator, history, photoName: photoName);
         return true;
     }
 }

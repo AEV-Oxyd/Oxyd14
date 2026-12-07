@@ -143,9 +143,10 @@ public sealed class NotekeeperUiControl : ProgramUiControl
                 return;
 
             var currentText = Rope.Collapse(_editor.TextRope);
-            if (currentText.Length > SharedFileSystemSystem.MaxTextFileLength)
+            var maxLen = GetMaxEditLength();
+            if (currentText.Length > maxLen)
             {
-                SetEditorText(currentText[..SharedFileSystemSystem.MaxTextFileLength]);
+                SetEditorText(currentText[..maxLen]);
             }
 
             _hasUnsavedEdits = true;
@@ -167,11 +168,19 @@ public sealed class NotekeeperUiControl : ProgramUiControl
         AddChild(root);
     }
 
+    private int GetMaxEditLength()
+    {
+        return _currentPath.EndsWith(".db", StringComparison.OrdinalIgnoreCase)
+            ? 16384
+            : SharedFileSystemSystem.MaxTextFileLength;
+    }
+
     private void SubmitSave()
     {
         var text = Rope.Collapse(_editor.TextRope);
-        if (text.Length > SharedFileSystemSystem.MaxTextFileLength)
-            text = text[..SharedFileSystemSystem.MaxTextFileLength];
+        var maxLen = GetMaxEditLength();
+        if (text.Length > maxLen)
+            text = text[..maxLen];
         _hasUnsavedEdits = false;
         _awaitingServerSync = true;
         SendProgramMessage(new NotekeeperActionMessage(NotekeeperUiAction.SaveFile, _currentPath, text));
@@ -180,15 +189,17 @@ public sealed class NotekeeperUiControl : ProgramUiControl
     private void SubmitPrint()
     {
         var text = Rope.Collapse(_editor.TextRope);
-        if (text.Length > SharedFileSystemSystem.MaxTextFileLength)
-            text = text[..SharedFileSystemSystem.MaxTextFileLength];
+        var maxLen = GetMaxEditLength();
+        if (text.Length > maxLen)
+            text = text[..maxLen];
         SendProgramMessage(new NotekeeperActionMessage(NotekeeperUiAction.PrintFile, _currentPath, text));
     }
 
     private void SetEditorText(string text)
     {
-        if (text.Length > SharedFileSystemSystem.MaxTextFileLength)
-            text = text[..SharedFileSystemSystem.MaxTextFileLength];
+        var maxLen = GetMaxEditLength();
+        if (text.Length > maxLen)
+            text = text[..maxLen];
 
         _suppressEditorChanged = true;
         try

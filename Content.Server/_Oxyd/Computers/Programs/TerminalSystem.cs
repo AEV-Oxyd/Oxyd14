@@ -1276,7 +1276,7 @@ public sealed partial class TerminalSystem : EntitySystem
 
         var first = parts[startIndex];
         var firstLower = first.ToLowerInvariant();
-        if (firstLower is "unlock" or "lock" or "toggle" or "status")
+        if (firstLower is "unlock" or "lock" or "toggle" or "status" or "os" or "login" or "logout")
         {
             action = firstLower;
             if (parts.Length > startIndex + 1)
@@ -1323,25 +1323,35 @@ public sealed partial class TerminalSystem : EntitySystem
             return;
         }
 
-        if (targetComp.HostMachine is not { } targetHostUid ||
-            !Exists(targetHostUid) ||
-            !TryComp<LockComponent>(targetHostUid, out var targetLock))
-        {
-            comp.History.Add($"auth: Target [{resolvedGuid}] does not have a lockable interface.");
-            return;
-        }
-
-        var hostName = MetaData(targetHostUid).EntityName;
+        EntityUid? targetHostUid = targetComp.HostMachine is { Valid: true } hm && Exists(hm) ? hm : null;
+        LockComponent? targetLock = targetHostUid != null && TryComp<LockComponent>(targetHostUid.Value, out var lk) ? lk : null;
+        var hostName = targetHostUid != null ? MetaData(targetHostUid.Value).EntityName : MetaData(targetUid).EntityName;
 
         if (action == "status")
         {
-            comp.History.Add($"auth: [{resolvedGuid}] ({hostName}) lock status: {(targetLock.Locked ? "LOCKED" : "UNLOCKED")}.");
+            var osAuth = _computer.GetEffectiveOsAuthDisplayLabel(targetUid, targetComp);
+            var osPart = string.IsNullOrWhiteSpace(osAuth) ? "OS=UNAUTHENTICATED" : $"OS={osAuth}";
+            var lockPart = targetLock != null ? $", Lock={(targetLock.Locked ? "LOCKED" : "UNLOCKED")}" : string.Empty;
+            comp.History.Add($"auth: [{resolvedGuid}] ({hostName}) status: {osPart}{lockPart}.");
             return;
         }
 
-        // Resolve credentials: explicit access codes file (.acc) if given, otherwise inserted ID card on local device.
+        if (action == "logout")
+        {
+            _computer.ClearOsSession(targetUid, targetComp);
+            comp.History.Add($"auth: Logged out OS session on [{resolvedGuid}] ({hostName}).");
+            if (_fileSystem.TryFindFileSystem(targetUid, out var remLogDrive, out _))
+                _fileSystem.LogSystemActivity(remLogDrive.Value, "ID-AUTH", $"Remote OS logout by {localGuid}");
+            return;
+        }
+
+        // Resolve credentials: explicit access codes file (.acc) if given, inserted ID card on local device, or local OS session.
         EntityUid? insertedCardUid = null;
         AccessCodesVirtualFile? accFile = null;
+        var authTags = new HashSet<ProtoId<AccessLevelPrototype>>();
+        var authUser = string.Empty;
+        var authJob = string.Empty;
+        var authLabel = string.Empty;
         string sourceDesc;
         string packetSummary;
 
@@ -1359,22 +1369,49 @@ public sealed partial class TerminalSystem : EntitySystem
                 return;
             }
 
+            foreach (var t in accFile.AccessTags)
+                authTags.Add(t);
+            authUser = string.IsNullOrWhiteSpace(accFile.OwnerName) ? accFile.Name : accFile.OwnerName;
+            authLabel = string.IsNullOrWhiteSpace(accFile.OwnerName) ? resolvedPath : $"{accFile.OwnerName} (.acc)";
             sourceDesc = $"access file '{resolvedPath}' ({accFile.AccessTags.Count} codes)";
             packetSummary = $"Remote Auth ({action}) via {resolvedPath}";
         }
         else if (_computer.TryGetInsertedIdCard(localCompUid, out var cardUid))
         {
             insertedCardUid = cardUid;
-            var cardLabel = TryComp<IdCardComponent>(cardUid, out var idCard) && !string.IsNullOrWhiteSpace(idCard.FullName)
-                ? idCard.FullName
-                : MetaData(cardUid).EntityName;
-            sourceDesc = $"inserted ID ({cardLabel})";
+            foreach (var t in _access.FindAccessTags(cardUid))
+                authTags.Add(t);
+            if (TryComp<IdCardComponent>(cardUid, out var idCard) && !string.IsNullOrWhiteSpace(idCard.FullName))
+            {
+                authUser = idCard.FullName;
+                authJob = idCard.LocalizedJobTitle ?? string.Empty;
+                authLabel = !string.IsNullOrWhiteSpace(authJob) ? $"{authUser} ({authJob})" : authUser;
+            }
+            else
+            {
+                authUser = MetaData(cardUid).EntityName;
+                authLabel = authUser;
+            }
+            sourceDesc = $"inserted ID ({authLabel})";
             packetSummary = $"Remote Auth ({action}) via inserted ID";
         }
         else
         {
-            comp.History.Add("auth: No ID card inserted in local device. Insert an ID card or pass an access codes file (e.g. auth /keys/engineering.acc).");
-            return;
+            _computer.GetEffectiveSessionCredentials(localCompUid, out var localTags, out var localLabel);
+            if (localTags.Count > 0)
+            {
+                foreach (var t in localTags)
+                    authTags.Add(t);
+                authUser = string.IsNullOrWhiteSpace(localLabel) ? localGuid : localLabel;
+                authLabel = authUser;
+                sourceDesc = $"local OS session ({authLabel})";
+                packetSummary = $"Remote Auth ({action}) via local OS session";
+            }
+            else
+            {
+                comp.History.Add("auth: No credentials available on local device. Insert an ID card, log into local OS, or pass an access codes file (e.g. auth /keys/engineering.acc).");
+                return;
+            }
         }
 
         var pkt = new NetworkDataPacket
@@ -1394,26 +1431,38 @@ public sealed partial class TerminalSystem : EntitySystem
             return;
         }
 
+        // OS-level remote authentication (explicit `auth os`/`auth login`, or target has no physical LockComponent).
+        if (action is "os" or "login" || targetLock == null || targetHostUid == null)
+        {
+            _computer.SetOsSessionFromCredentials(targetUid, authTags, authUser, authJob, authLabel, targetComp);
+            comp.History.Add($"auth: Authenticated OS session on [{resolvedGuid}] ({hostName}) as {authLabel} using {sourceDesc}.");
+            if (_fileSystem.TryFindFileSystem(localCompUid, out var localOsDrive, out _))
+                _fileSystem.LogSystemActivity(localOsDrive.Value, "ID-AUTH", $"OS-AUTH {resolvedGuid} ({hostName}) via {sourceDesc}");
+            if (_fileSystem.TryFindFileSystem(targetUid, out var remOsDrive, out _))
+                _fileSystem.LogSystemActivity(remOsDrive.Value, "ID-AUTH", $"Remote OS-AUTH by {localGuid} as {authLabel}");
+            return;
+        }
+
         if (targetLock.UseAccess)
         {
             var allowed = false;
             if (insertedCardUid != null)
             {
-                allowed = _lock.HasUserAccess((targetHostUid, targetLock), insertedCardUid.Value, quiet: true);
+                allowed = _lock.HasUserAccess((targetHostUid.Value, targetLock), insertedCardUid.Value, quiet: true);
             }
-            else if (accFile != null)
+            else if (authTags.Count > 0)
             {
-                if (!TryComp<AccessReaderComponent>(targetHostUid, out var reader))
+                if (!TryComp<AccessReaderComponent>(targetHostUid.Value, out var reader))
                 {
                     allowed = true;
                 }
-                else if (_access.IsAllowed(accFile.AccessTags, Array.Empty<StationRecordKey>(), targetHostUid, reader))
+                else if (_access.IsAllowed(authTags, Array.Empty<StationRecordKey>(), targetHostUid.Value, reader))
                 {
                     allowed = true;
-                    var logAccessor = string.IsNullOrWhiteSpace(accFile.OwnerName)
-                        ? $"REMOTE-KEY:{accFile.Name}"
-                        : $"{accFile.OwnerName} (Remote Key)";
-                    _access.LogAccess((targetHostUid, reader), logAccessor);
+                    var logAccessor = accFile != null
+                        ? (string.IsNullOrWhiteSpace(accFile.OwnerName) ? $"REMOTE-KEY:{accFile.Name}" : $"{accFile.OwnerName} (Remote Key)")
+                        : $"{authLabel} (Remote)";
+                    _access.LogAccess((targetHostUid.Value, reader), logAccessor);
                 }
             }
 
@@ -1445,19 +1494,22 @@ public sealed partial class TerminalSystem : EntitySystem
                 return;
             }
 
-            _lock.Lock(targetHostUid, null, targetLock);
+            _lock.Lock(targetHostUid.Value, null, targetLock);
+            _computer.ClearOsSession(targetUid, targetComp);
             comp.History.Add($"auth: LOCKED [{resolvedGuid}] ({hostName}) using {sourceDesc}.");
         }
         else
         {
             if (!targetLock.Locked)
             {
-                comp.History.Add($"auth: [{resolvedGuid}] ({hostName}) is already UNLOCKED.");
+                _computer.SetOsSessionFromCredentials(targetUid, authTags, authUser, authJob, authLabel, targetComp);
+                comp.History.Add($"auth: [{resolvedGuid}] ({hostName}) is already UNLOCKED; authenticated OS session as {authLabel}.");
                 return;
             }
 
-            _lock.Unlock(targetHostUid, null, targetLock);
-            comp.History.Add($"auth: UNLOCKED [{resolvedGuid}] ({hostName}) using {sourceDesc}.");
+            _lock.Unlock(targetHostUid.Value, null, targetLock);
+            _computer.SetOsSessionFromCredentials(targetUid, authTags, authUser, authJob, authLabel, targetComp);
+            comp.History.Add($"auth: UNLOCKED & authenticated OS on [{resolvedGuid}] ({hostName}) using {sourceDesc}.");
         }
 
         var stateVerb = wantLock ? "LOCKED" : "UNLOCKED";

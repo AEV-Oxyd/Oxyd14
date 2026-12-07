@@ -8,6 +8,7 @@ using Content.Shared.Clock;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Maths;
@@ -43,6 +44,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentButton _topEjectDiskBtn;
     private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthBtn;
+    private readonly TextureRect _osAuthCardBg;
     private bool _hasOsAuth;
     private string _nextAccPath = string.Empty;
     private readonly OsActiveAppsBar _activeAppsBar;
@@ -51,8 +53,6 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentLabel _dataServerLabel;
     private readonly ContentLabel _statsSummaryLabel;
     private readonly ContentLabel _lastSyncLabel;
-    private readonly ContentButton _autoSyncToggleBtn;
-    private readonly ContentButton _forceSyncBtn;
     private readonly ContentBoxContainer _syncLogsContainer;
 
     private readonly ContentLabel _routerHeaderLabel;
@@ -203,6 +203,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             SendProgramMessage(new NetworkCoreOsActionMessage(
                 _hasOsAuth ? NetworkCoreOsAction.LogoutAuth : NetworkCoreOsAction.SwipeAuth));
         };
+        _osAuthCardBg = OsUiControl.AttachInsertedIdCardBackground(_osAuthBtn, _entMan);
         rightBar.AddChild(_osAuthBtn);
 
         var clockBox = new ContentBoxContainer
@@ -339,20 +340,9 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             HorizontalExpand = true
         };
 
-        var actionRow = new ContentWrapContainer { HorizontalSeparation = 6, VerticalSeparation = 4 };
-        _autoSyncToggleBtn = new ContentButton { Name = "NetCoreAutoSyncToggleBtn", Text = "Auto-Provision Personnel: ON", MinWidth = 200 };
-        _autoSyncToggleBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.ToggleAutoSync));
-
-        _forceSyncBtn = new ContentButton { Name = "NetCoreForceSyncBtn", Text = "Resync Station Records", MinWidth = 180 };
-        _forceSyncBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.ForceSyncAllRecords));
-
-        actionRow.AddChild(_autoSyncToggleBtn);
-        actionRow.AddChild(_forceSyncBtn);
-
         statusCardBox.AddChild(_dataServerLabel);
         statusCardBox.AddChild(_statsSummaryLabel);
         statusCardBox.AddChild(_lastSyncLabel);
-        statusCardBox.AddChild(actionRow);
         statusCard.AddChild(statusCardBox);
         _coreView.AddChild(statusCard);
 
@@ -690,27 +680,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
 
         _topEjectDiskBtn.Visible = !string.IsNullOrWhiteSpace(state.InsertedDiskName);
         _nextAccPath = OsUiControl.UpdateAccSelectorButton(_osAccBtn, hw);
-        _hasOsAuth = !string.IsNullOrWhiteSpace(state.OsAuthLabel);
-        if (_hasOsAuth)
-        {
-            _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = OsUiControl.FormatAuthButtonName(state.OsAuthLabel!);
-            _osAuthBtn.Disabled = false;
-            _osAuthBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
-        }
-        else if (hw.HasInsertedIdCard)
-        {
-            _osAuthBtn.Visible = false;
-        }
-        else
-        {
-            _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = "Auth";
-            _osAuthBtn.Disabled = !hw.HasIdSlot;
-            _osAuthBtn.ToolTip = hw.HasIdSlot
-                ? "Swipe ID card to authenticate OS session"
-                : "No ID card reader installed";
-        }
+        _hasOsAuth = OsUiControl.UpdateOsAuthControl(_osAuthBtn, _osAuthCardBg, state.OsAuthLabel, hw);
 
         _dataServerLabel.Text = $"Data Servers: {state.DataServerSummary}";
         _dataServerLabel.FontColorOverride = state.DataServerOnline
@@ -720,11 +690,6 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         _statsSummaryLabel.Text =
             $"Devices: {state.ConnectedDevicesCount} | Wi-Fi Cameras: {state.ConnectedCamerasCount} | Active Sessions: {state.ActiveConnectionsCount} | Blacklisted: {state.BlacklistedCount} | Packets: {state.RecordedPacketsCount}";
         _lastSyncLabel.Text = $"Provisioned Records: {state.AutoSyncCount} | {state.LastSyncSummary}";
-
-        _autoSyncToggleBtn.Text = state.AutoSyncRecords
-            ? "Auto-Provision Personnel: ON"
-            : "Auto-Provision Personnel: OFF";
-        _autoSyncToggleBtn.Pressed = state.AutoSyncRecords;
 
         _syncLogsContainer.RemoveAllChildren();
         for (var i = state.SyncLogs.Count - 1; i >= 0; i--)

@@ -474,6 +474,9 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         if (!_dataServer.TryGetCoreRecordDrive(routerHostUid, "StationRecordsService", out var hostCompUid, out var driveUid, out var fs))
             return;
 
+        if (!IsDataServerAutoSyncEnabled(hostCompUid))
+            return;
+
         // If the criminal records file is not tampered, keep it aligned with live console changes.
         if (fs.Files.TryGetValue(CriminalRecordsProgramComponent.CacheFilePath, out var raw) &&
             raw is DatabaseVirtualFile crimDb &&
@@ -533,7 +536,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         coreProgEnt.Comp.ProvisionedRecordNames.TryGetValue(ev.Key.Id, out var removedName);
         coreProgEnt.Comp.ProvisionedSlotKeys.TryGetValue(ev.Key.Id, out var trackedSlotKey);
 
-        if (_dataServer.TryGetCoreRecordDrive(routerHostUid, "StationRecordsService", out _, out var recDrive, out var recFs))
+        if (_dataServer.TryGetCoreRecordDrive(routerHostUid, "StationRecordsService", out var recHostComp, out var recDrive, out var recFs) &&
+            IsDataServerAutoSyncEnabled(recHostComp))
         {
             if (recFs.Files.TryGetValue(StationRecordsProgramComponent.CacheFilePath, out var rawSt) &&
                 rawSt is DatabaseVirtualFile stDb &&
@@ -581,7 +585,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         }
 
         if (!string.IsNullOrEmpty(removedName) &&
-            _dataServer.TryGetCoreRecordDrive(routerHostUid, "ManifestService", out _, out var manDrive, out var manFs) &&
+            _dataServer.TryGetCoreRecordDrive(routerHostUid, "ManifestService", out var manHostComp, out var manDrive, out var manFs) &&
+            IsDataServerAutoSyncEnabled(manHostComp) &&
             manFs.Files.TryGetValue(CrewManifestProgramComponent.CacheFilePath, out var rawMan) &&
             rawMan is DatabaseVirtualFile manDb &&
             (!manDb.Data.TryGetValue("__tampered", out var manTamp) || manTamp != "1"))
@@ -633,7 +638,37 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             _stationApps.RefreshOpenWantedLists();
     }
 
-    public int SyncAllStationRecordsToDataServers(Entity<NetworkCoreOsProgramComponent> coreProgEnt, EntityUid coreCompUid, EntityUid station)
+    private bool IsDataServerAutoSyncEnabled(EntityUid hostCompUid)
+    {
+        return !_dataServer.TryGetDataServer(hostCompUid, out var srv) || srv.Comp.AutoSyncRecords;
+    }
+
+    public int ForceResyncStationRecordsForDataServer(EntityUid dataServerCompUid)
+    {
+        var station = _station.GetOwningStation(dataServerCompUid) ?? _station.GetStationsSet().FirstOrDefault();
+        if (station == EntityUid.Invalid)
+            return 0;
+
+        var core = FindOperationalAutoSyncCore();
+        if (core != null)
+        {
+            var (coreProgEnt, coreCompUid, _) = core.Value;
+            var synced = SyncAllStationRecordsToDataServers(coreProgEnt, coreCompUid, station, respectDataServerToggle: false);
+            if (synced > 0)
+            {
+                coreProgEnt.Comp.LastSyncSummary = $"Data Server manual resync ({synced} new entries provisioned).";
+                AppendSyncLog(coreProgEnt.Comp, coreProgEnt.Comp.LastSyncSummary);
+                Dirty(coreProgEnt);
+                UpdateCoreUi(coreProgEnt.Owner);
+                NotifyOpenRecordProgramsUpdated(includeManifest: true, includeStationRecords: true, includeCriminalRecords: true, includeWantedList: false);
+            }
+            return synced;
+        }
+
+        return 0;
+    }
+
+    public int SyncAllStationRecordsToDataServers(Entity<NetworkCoreOsProgramComponent> coreProgEnt, EntityUid coreCompUid, EntityUid station, bool respectDataServerToggle = true)
     {
         if (station == EntityUid.Invalid)
             return 0;
@@ -658,7 +693,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 gen.Gender.ToString(),
                 gen.Fingerprint ?? string.Empty,
                 gen.DNA ?? string.Empty,
-                createIfMissing: true))
+                createIfMissing: true,
+                respectDataServerToggle: respectDataServerToggle))
             {
                 added++;
             }
@@ -682,13 +718,15 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         string gender,
         string fingerprint,
         string dna,
-        bool createIfMissing = false)
+        bool createIfMissing = false,
+        bool respectDataServerToggle = true)
     {
         var anyAppended = false;
         var stationName = Exists(station) ? MetaData(station).EntityName : "Unknown Station";
 
         // 1) Claim lowest waiting slot in /records/crew_manifest.db (preserving existing / tampered / deleted state!)
         if (_dataServer.TryGetCoreRecordDrive(routerHostUid, "ManifestService", out var manHostComp, out var manDrive, out var manFs) &&
+            (!respectDataServerToggle || IsDataServerAutoSyncEnabled(manHostComp)) &&
             TryGetOrOptionallyInitDb(manHostComp, manDrive.Value, manFs, CrewManifestProgramComponent.CacheFilePath, "crew_manifest", "/records/", "crew_manifest", createIfMissing, out var manifestDb))
         {
             if (!manifestDb.Data.ContainsKey("__station"))
@@ -710,7 +748,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         }
 
         // 2) Claim lowest waiting slot in /records/station_records.db & /records/criminal_records.db
-        if (_dataServer.TryGetCoreRecordDrive(routerHostUid, "StationRecordsService", out var recHostComp, out var recDrive, out var recFs))
+        if (_dataServer.TryGetCoreRecordDrive(routerHostUid, "StationRecordsService", out var recHostComp, out var recDrive, out var recFs) &&
+            (!respectDataServerToggle || IsDataServerAutoSyncEnabled(recHostComp)))
         {
             if (TryGetOrOptionallyInitDb(recHostComp, recDrive.Value, recFs, StationRecordsProgramComponent.CacheFilePath, "station_records", "/records/", "station_records", createIfMissing, out var stDb))
             {
@@ -793,6 +832,7 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         bool overwriteIfUntampered)
     {
         if (_dataServer.TryGetCoreRecordDrive(routerHostUid, "StationRecordsService", out var recHostComp, out var recDrive, out var recFs) &&
+            IsDataServerAutoSyncEnabled(recHostComp) &&
             TryGetOrOptionallyInitDb(recHostComp, recDrive.Value, recFs, StationRecordsProgramComponent.CacheFilePath, "station_records", "/records/", "station_records", createIfMissing: false, out var stDb))
         {
             var isTampered = stDb.Data.TryGetValue("__tampered", out var tVal) && tVal == "1";
@@ -815,6 +855,7 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         }
 
         if (_dataServer.TryGetCoreRecordDrive(routerHostUid, "ManifestService", out var manHostComp, out var manDrive, out var manFs) &&
+            IsDataServerAutoSyncEnabled(manHostComp) &&
             TryGetOrOptionallyInitDb(manHostComp, manDrive.Value, manFs, CrewManifestProgramComponent.CacheFilePath, "crew_manifest", "/records/", "crew_manifest", createIfMissing: false, out var manDb))
         {
             var isTampered = manDb.Data.TryGetValue("__tampered", out var tVal) && tVal == "1";

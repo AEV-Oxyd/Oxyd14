@@ -113,6 +113,7 @@ public sealed partial class StationAppsSystem : EntitySystem
     private static readonly ProtoId<StackPrototype> CreditStackProto = "Credit";
 
     private const int MaxAnnouncementLength = 512;
+    private const int MaxDatabaseEditLength = 16384;
     private const int MaxPaperPrintContentLength = 8192;
     private const int MaxPaperLabelLength = 64;
     private const int MaxCargoOrdersPerAccount = 40;
@@ -294,7 +295,7 @@ public sealed partial class StationAppsSystem : EntitySystem
                 if (!string.IsNullOrWhiteSpace(msg.Path))
                 {
                     var normOpen = SharedFileSystemSystem.NormalizePath(msg.Path);
-                    if (fs.Files.TryGetValue(normOpen, out var opened) && opened is TextVirtualFile)
+                    if (fs.Files.TryGetValue(normOpen, out var opened) && opened is TextVirtualFile or DatabaseVirtualFile)
                         ent.Comp.CurrentFilePath = normOpen;
                 }
                 break;
@@ -307,11 +308,13 @@ public sealed partial class StationAppsSystem : EntitySystem
                 var savePath = SharedFileSystemSystem.NormalizePath(rawSaveTarget);
 
                 fs.Files.TryGetValue(savePath, out var existingToWrite);
-                if (existingToWrite != null && existingToWrite is not TextVirtualFile)
+                var isDbTarget = existingToWrite is DatabaseVirtualFile ||
+                                 (existingToWrite == null && savePath.EndsWith(".db", StringComparison.OrdinalIgnoreCase));
+                if (existingToWrite != null && existingToWrite is not TextVirtualFile && existingToWrite is not DatabaseVirtualFile)
                 {
                     if (msg.Action == NotekeeperUiAction.SaveFile)
                     {
-                        statusMessage = $"Cannot write '{savePath}': not a text file.";
+                        statusMessage = $"Cannot write '{savePath}': not a text or database file.";
                         toastSeverity = ComputerToastSeverity.Error;
                     }
                     break;
@@ -327,9 +330,31 @@ public sealed partial class StationAppsSystem : EntitySystem
                     break;
                 }
 
+                bool wrote;
+                if (isDbTarget)
+                {
+                    var clampedDbContent = ComputerRateLimitSystem.Clamp(msg.Content, MaxDatabaseEditLength);
+                    wrote = WriteDatabaseFileFromEditor(driveUid.Value, fs, savePath, existingToWrite as DatabaseVirtualFile, clampedDbContent);
+                    if (wrote)
+                    {
+                        ent.Comp.CurrentFilePath = savePath;
+                        if (msg.Action == NotekeeperUiAction.SaveFile)
+                        {
+                            statusMessage = $"Saved '{savePath}'.";
+                            NotifyRecordDbEdited(savePath);
+                        }
+                    }
+                    else if (msg.Action == NotekeeperUiAction.SaveFile)
+                    {
+                        statusMessage = $"Failed to save '{savePath}' (drive full or protected).";
+                        toastSeverity = ComputerToastSeverity.Error;
+                    }
+                    break;
+                }
+
                 var isNewSystemLog = savePath.Equals("/sys/system.log", StringComparison.OrdinalIgnoreCase);
                 var clampedSaveContent = ComputerRateLimitSystem.Clamp(msg.Content, SharedFileSystemSystem.MaxTextFileLength);
-                var wrote = WriteTextFileAnyExtension(driveUid.Value, fs, savePath, clampedSaveContent, preserveReadOnly: !isNewSystemLog && existingToWrite?.IsReadOnly == true);
+                wrote = WriteTextFileAnyExtension(driveUid.Value, fs, savePath, clampedSaveContent, preserveReadOnly: !isNewSystemLog && existingToWrite?.IsReadOnly == true);
                 if (wrote)
                 {
                     if (isNewSystemLog)
@@ -406,11 +431,12 @@ public sealed partial class StationAppsSystem : EntitySystem
 
                 var printPath = SharedFileSystemSystem.NormalizePath(string.IsNullOrWhiteSpace(msg.Path) ? ent.Comp.CurrentFilePath : msg.Path);
                 var printContent = msg.Content;
-                if (string.IsNullOrEmpty(printContent) &&
-                    fs.Files.TryGetValue(printPath, out var existingNote) &&
-                    existingNote is TextVirtualFile noteVf)
+                if (string.IsNullOrEmpty(printContent) && fs.Files.TryGetValue(printPath, out var existingNote))
                 {
-                    printContent = noteVf.TextContent;
+                    if (existingNote is TextVirtualFile noteVf)
+                        printContent = noteVf.TextContent;
+                    else if (existingNote is DatabaseVirtualFile dbVf)
+                        printContent = FormatDatabaseForEditor(dbVf);
                 }
 
                 printContent = ComputerRateLimitSystem.Clamp(printContent, Math.Min(MaxPaperPrintContentLength, SharedFileSystemSystem.MaxTextFileLength));
@@ -484,6 +510,98 @@ public sealed partial class StationAppsSystem : EntitySystem
         }, fs);
     }
 
+    private static string FormatDatabaseForEditor(DatabaseVirtualFile db)
+    {
+        var sb = new System.Text.StringBuilder();
+        var ordered = db.Data
+            .Where(kv => !kv.Key.Equals("__source_hash", StringComparison.Ordinal) &&
+                         !kv.Key.Equals("__tampered", StringComparison.Ordinal))
+            .OrderBy(kv => kv.Key.StartsWith("__", StringComparison.Ordinal) ? 0 : int.TryParse(kv.Key, out _) ? 1 : 2)
+            .ThenBy(kv => int.TryParse(kv.Key, out var n) ? n : int.MaxValue)
+            .ThenBy(kv => kv.Key, StringComparer.Ordinal);
+
+        var first = true;
+        foreach (var (k, v) in ordered)
+        {
+            if (!first)
+                sb.Append('\n');
+            first = false;
+            sb.Append(k).Append('=').Append(v.Replace("\t", " | "));
+        }
+
+        return sb.ToString();
+    }
+
+    private bool WriteDatabaseFileFromEditor(
+        EntityUid driveUid,
+        FileSystemComponent fs,
+        string fullPath,
+        DatabaseVirtualFile? existing,
+        string editorText)
+    {
+        var parsed = new Dictionary<string, string>();
+        if (existing != null && existing.Data.TryGetValue("__station", out var existingStation))
+            parsed["__station"] = existingStation;
+
+        var lines = (editorText ?? string.Empty).Replace("\r\n", "\n").Split('\n');
+        foreach (var rawLine in lines)
+        {
+            var line = rawLine.Trim();
+            if (string.IsNullOrEmpty(line) || line.StartsWith('#'))
+                continue;
+
+            var eqIdx = line.IndexOf('=');
+            if (eqIdx <= 0)
+                continue;
+
+            var key = line[..eqIdx].Trim();
+            if (string.IsNullOrEmpty(key) ||
+                key.Equals("__source_hash", StringComparison.Ordinal) ||
+                key.Equals("__tampered", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var val = line[(eqIdx + 1)..];
+            if (val.Contains(" | ", StringComparison.Ordinal))
+                val = val.Replace(" | ", "\t");
+            parsed[key] = val;
+        }
+
+        if (fullPath.StartsWith("/records/", StringComparison.OrdinalIgnoreCase))
+            parsed["__tampered"] = "1";
+
+        var idx = fullPath.LastIndexOf('/');
+        var dir = idx >= 0 ? fullPath[..(idx + 1)] : "/records/";
+        var fullName = idx >= 0 ? fullPath[(idx + 1)..] : fullPath;
+        var dot = fullName.LastIndexOf('.');
+        var name = dot > 0 ? fullName[..dot] : fullName;
+        var ext = dot > 0 ? fullName[(dot + 1)..] : "db";
+
+        var db = new DatabaseVirtualFile(parsed)
+        {
+            Name = name,
+            Extension = ext,
+            Directory = dir,
+            TableName = existing?.TableName ?? name,
+            IsReadOnly = false
+        };
+        db.Size = db.CalculateRealSize(_proto);
+        return _fileSystem.TryWriteFile(driveUid, db, fs);
+    }
+
+    private void NotifyRecordDbEdited(string savePath)
+    {
+        if (savePath.Equals(CrewManifestProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase))
+            RefreshOpenCrewManifests();
+        else if (savePath.Equals(WantedListProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase))
+            RefreshOpenWantedLists();
+        else if (savePath.Equals(StationRecordsProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase))
+            EntityManager.System<RecordsProgramsSystem>().RefreshOpenStationRecords();
+        else if (savePath.Equals(CriminalRecordsProgramComponent.CacheFilePath, StringComparison.OrdinalIgnoreCase))
+            EntityManager.System<RecordsProgramsSystem>().RefreshOpenCriminalRecords();
+    }
+
     private void UpdateNotekeeperUi(EntityUid progUid, EntityUid compUid, NotekeeperProgramComponent comp, string statusMessage = "")
     {
         var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasPrinterModule;
@@ -496,7 +614,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         }
 
         var files = fs.Files
-            .Where(kv => kv.Value is TextVirtualFile)
+            .Where(kv => kv.Value is TextVirtualFile or DatabaseVirtualFile)
             .Select(kv => kv.Key)
             .ToList();
 
@@ -505,21 +623,30 @@ public sealed partial class StationAppsSystem : EntitySystem
 
         var content = string.Empty;
         var ro = false;
-        if (fs.Files.TryGetValue(comp.CurrentFilePath, out var cur) && cur is TextVirtualFile tf)
+        if (fs.Files.TryGetValue(comp.CurrentFilePath, out var cur))
         {
-            var rawContent = tf.TextContent ?? string.Empty;
-            if (rawContent.Length > SharedFileSystemSystem.MaxTextFileLength)
+            if (cur is TextVirtualFile tf)
             {
-                // For logs keep the most recent tail; for regular text files keep the leading slice.
-                content = tf.Extension.Equals("log", StringComparison.OrdinalIgnoreCase)
-                    ? rawContent[^SharedFileSystemSystem.MaxTextFileLength..]
-                    : rawContent[..SharedFileSystemSystem.MaxTextFileLength];
+                var rawContent = tf.TextContent ?? string.Empty;
+                if (rawContent.Length > SharedFileSystemSystem.MaxTextFileLength)
+                {
+                    // For logs keep the most recent tail; for regular text files keep the leading slice.
+                    content = tf.Extension.Equals("log", StringComparison.OrdinalIgnoreCase)
+                        ? rawContent[^SharedFileSystemSystem.MaxTextFileLength..]
+                        : rawContent[..SharedFileSystemSystem.MaxTextFileLength];
+                }
+                else
+                {
+                    content = rawContent;
+                }
+                ro = tf.IsReadOnly;
             }
-            else
+            else if (cur is DatabaseVirtualFile db)
             {
-                content = rawContent;
+                var rawDb = FormatDatabaseForEditor(db);
+                content = rawDb.Length > MaxDatabaseEditLength ? rawDb[..MaxDatabaseEditLength] : rawDb;
+                ro = db.IsReadOnly;
             }
-            ro = tf.IsReadOnly;
         }
 
         var fileName = comp.CurrentFilePath.Contains('/')

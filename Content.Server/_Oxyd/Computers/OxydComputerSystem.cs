@@ -292,6 +292,13 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnHostActivated(Entity<EmbeddedComputerHostComponent> ent, ref EmbeddedComputerHostActivatedEvent args)
     {
+        if (HasComp<Content.Shared._Oxyd.Computers.Servers.DataServerComponent>(ent.Owner) ||
+            HasComp<Content.Shared._Oxyd.Computers.Network.NetworkRouterComponent>(ent.Owner))
+        {
+            _popup.PopupEntity("Direct local access unavailable — connect remotely over the network.", ent.Owner, args.User);
+            return;
+        }
+
         // Devices with a LockComponent (e.g., APCs and Air Alarms) always open their UI regardless of access,
         // displaying their locked status and gating all actions until unlocked by swiping an authorized ID card.
         if (!HasComp<LockComponent>(ent.Owner) &&
@@ -994,6 +1001,31 @@ public sealed partial class OxydComputerSystem : EntitySystem
         return true;
     }
 
+    public bool SetOsSessionFromCredentials(
+        EntityUid compUid,
+        IEnumerable<ProtoId<AccessLevelPrototype>> tags,
+        string userName,
+        string jobTitle,
+        string label,
+        OxydComputerComponent? comp = null)
+    {
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return false;
+
+        comp.OsAuthAccessTags.Clear();
+        foreach (var tag in tags)
+            comp.OsAuthAccessTags.Add(tag);
+
+        comp.OsAuthUserName = userName ?? string.Empty;
+        comp.OsAuthJobTitle = jobTitle ?? string.Empty;
+        comp.OsAuthLabel = label ?? string.Empty;
+        comp.OsSuppressInsertedIdCards = false;
+        Dirty(compUid, comp);
+
+        RaiseOsAuthChanged(compUid, comp);
+        return true;
+    }
+
     public string GetEffectiveOsAuthDisplayLabel(EntityUid compUid, OxydComputerComponent? comp = null)
     {
         if (!_computerQuery.Resolve(compUid, ref comp, false))
@@ -1006,6 +1038,23 @@ public sealed partial class OxydComputerSystem : EntitySystem
             TryResolveAccFile(compUid, comp.OsActiveAccFilePath, out var key, out var acc))
         {
             return string.IsNullOrWhiteSpace(acc.OwnerName) ? key : $"{acc.OwnerName} (.acc)";
+        }
+
+        if (!comp.OsSuppressInsertedIdCards)
+        {
+            foreach (var cardUid in GetInsertedIdCards(compUid))
+            {
+                if (TryComp<IdCardComponent>(cardUid, out var idCard) && !string.IsNullOrWhiteSpace(idCard.FullName))
+                {
+                    return !string.IsNullOrWhiteSpace(idCard.LocalizedJobTitle)
+                        ? $"{idCard.FullName} ({idCard.LocalizedJobTitle})"
+                        : idCard.FullName;
+                }
+
+                var name = MetaData(cardUid).EntityName;
+                if (!string.IsNullOrWhiteSpace(name))
+                    return name;
+            }
         }
 
         return string.Empty;
@@ -1821,8 +1870,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             {
                 stats.HasHardDrive = true;
                 stats.PrimaryDriveUid ??= part;
-                var effectiveMax = Math.Min(fs.MaxStorageBytes, SharedFileSystemSystem.MaxComputerTotalDataBytes);
-                stats.StorageBytes = Math.Min(SharedFileSystemSystem.MaxComputerTotalDataBytes, stats.StorageBytes + effectiveMax);
+                stats.StorageBytes += Math.Max(0, fs.MaxStorageBytes);
                 stats.UsedStorageBytes += fs.UsedStorageBytes;
             }
 

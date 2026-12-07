@@ -25,7 +25,9 @@ public static class ComputerActions
     public const string Status = "status";
     public const string StatusRequest = "status_request";
 
-    // Server OS download access policy actions
+    // Server OS download access & record sync actions
     public const string SetDownloadAccess = "set_download_access";
     public const string ClearDownloadAccess = "clear_download_access";
+    public const string ToggleDataServerAutoSync = "toggle_dataserver_autosync";
+    public const string ResyncDataServerRecords = "resync_dataserver_records";
 }

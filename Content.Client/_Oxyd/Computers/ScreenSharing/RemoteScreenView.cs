@@ -527,7 +527,7 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
                     }
                 }
 
-                if (cur.MouseFilter == MouseFilterMode.Stop)
+                if (cur.MouseFilter == MouseFilterMode.Stop && !(cur is TextEdit && cur.Parent is IInputRelayTarget))
                     break;
             }
 

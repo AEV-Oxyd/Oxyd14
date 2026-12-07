@@ -466,14 +466,21 @@ public partial class SharedFileSystemSystem : EntitySystem
 
         var newSize = file.CalculateRealSize(_proto, _compFactory);
         long projectedUsed = (long) comp.UsedStorageBytes - oldSize + newSize;
-        var effectiveDriveLimit = Math.Min(comp.MaxStorageBytes, MaxComputerTotalDataBytes);
-        if (projectedUsed > effectiveDriveLimit)
+        if (projectedUsed > comp.MaxStorageBytes)
             return false;
 
-        // Ensure overall data across all drives on the owning computer never exceeds MaxComputerTotalDataBytes (2 MB).
-        var otherComputerDrivesBytes = GetOtherComputerDrivesUsedBytes(uid);
-        if (otherComputerDrivesBytes + projectedUsed > MaxComputerTotalDataBytes)
-            return false;
+        // Ensure overall actual payload data (text, logs, records, tasks, etc.) across all drives
+        // on the owning computer never exceeds MaxComputerTotalDataBytes (2 MB). Non-duplicated
+        // prototype-backed program/blueprint references do not count toward this ceiling.
+        var newPayload = EstimatePayloadBytes(file);
+        if (newPayload > 0)
+        {
+            var oldPayload = existing != null ? EstimatePayloadBytes(existing) : 0;
+            var projectedPayload = CalculateDrivePayloadBytes(comp) - oldPayload + newPayload;
+            var otherComputerDrivesPayload = GetOtherComputerDrivesPayloadBytes(uid);
+            if (otherComputerDrivesPayload + projectedPayload > MaxComputerTotalDataBytes)
+                return false;
+        }
 
         file.Size = newSize;
 
@@ -603,7 +610,23 @@ public partial class SharedFileSystemSystem : EntitySystem
         return TrySetFilePosition(uid, normSrc, newIndex, comp);
     }
 
-    private long GetOtherComputerDrivesUsedBytes(EntityUid driveUid)
+    private int EstimatePayloadBytes(VirtualFile file)
+    {
+        if (file is ProgramVirtualFile or RecipeBlueprintFile)
+            return 0;
+
+        return Math.Max(0, file.CalculateRealSize(_proto, _compFactory));
+    }
+
+    private long CalculateDrivePayloadBytes(FileSystemComponent comp)
+    {
+        long total = 0;
+        foreach (var f in comp.Files.Values)
+            total += EstimatePayloadBytes(f);
+        return total;
+    }
+
+    private long GetOtherComputerDrivesPayloadBytes(EntityUid driveUid)
     {
         var cur = driveUid;
         EntityUid? owningComp = null;
@@ -637,7 +660,7 @@ public partial class SharedFileSystemSystem : EntitySystem
             foreach (var part in mod.InstalledParts)
             {
                 if (counted.Add(part) && TryComp<FileSystemComponent>(part, out var partFs))
-                    totalOther += Math.Max(0, partFs.UsedStorageBytes);
+                    totalOther += CalculateDrivePayloadBytes(partFs);
             }
         }
 
@@ -646,7 +669,7 @@ public partial class SharedFileSystemSystem : EntitySystem
             foreach (var part in hwContainer.ContainedEntities)
             {
                 if (counted.Add(part) && TryComp<FileSystemComponent>(part, out var partFs))
-                    totalOther += Math.Max(0, partFs.UsedStorageBytes);
+                    totalOther += CalculateDrivePayloadBytes(partFs);
             }
         }
 

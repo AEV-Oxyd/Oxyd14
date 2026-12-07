@@ -6,13 +6,16 @@ using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Clock;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.IoC;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -41,6 +44,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentButton _topEjectDiskBtn;
     private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthLogoutBtn;
+    private readonly TextureRect _osAuthCardBg;
     private bool _hasOsAuth;
     private string _nextAccPath = string.Empty;
 
@@ -193,6 +197,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             else
                 SendProgramMessage(new OsSwipeAuthMessage());
         };
+        _osAuthCardBg = AttachInsertedIdCardBackground(_osAuthLogoutBtn, _entMan);
         rightBar.AddChild(_osAuthLogoutBtn);
 
         var clockBox = new ContentBoxContainer
@@ -494,27 +499,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
 
         _topEjectDiskBtn.Visible = !string.IsNullOrWhiteSpace(state.InsertedDiskName);
         _nextAccPath = UpdateAccSelectorButton(_osAccBtn, state.Hardware);
-        _hasOsAuth = !string.IsNullOrWhiteSpace(state.OsAuthLabel);
-        if (_hasOsAuth)
-        {
-            _osAuthLogoutBtn.Visible = true;
-            _osAuthLogoutBtn.Text = FormatAuthButtonName(state.OsAuthLabel!);
-            _osAuthLogoutBtn.Disabled = false;
-            _osAuthLogoutBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
-        }
-        else if (state.Hardware.HasInsertedIdCard)
-        {
-            _osAuthLogoutBtn.Visible = false;
-        }
-        else
-        {
-            _osAuthLogoutBtn.Visible = true;
-            _osAuthLogoutBtn.Text = "Auth";
-            _osAuthLogoutBtn.Disabled = !state.Hardware.HasIdSlot;
-            _osAuthLogoutBtn.ToolTip = state.Hardware.HasIdSlot
-                ? "Swipe ID card to authenticate OS session"
-                : "No ID card reader installed";
-        }
+        _hasOsAuth = UpdateOsAuthControl(_osAuthLogoutBtn, _osAuthCardBg, state.OsAuthLabel, state.Hardware);
 
         var hw = state.Hardware;
         var ownerPart = !string.IsNullOrWhiteSpace(state.OwnerName)
@@ -534,6 +519,59 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         RebuildDesktopAppGrid(state);
         RebuildSystemView(state);
         SyncVisibleChildProgram();
+    }
+
+    internal static TextureRect AttachInsertedIdCardBackground(ContentButton authBtn, IEntityManager entMan)
+    {
+        Texture? tex = null;
+        if (entMan.TrySystem<SpriteSystem>(out var spriteSys))
+            tex = spriteSys.Frame0(new SpriteSpecifier.Rsi(new ResPath("Objects/Misc/id_cards.rsi"), "default"));
+
+        var bg = new TextureRect
+        {
+            Texture = tex,
+            Stretch = TextureRect.StretchMode.KeepAspectCentered,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            ModulateSelfOverride = Color.White.WithAlpha(0.28f),
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false
+        };
+        authBtn.AddChild(bg);
+        bg.SetPositionFirst();
+        return bg;
+    }
+
+    internal static bool UpdateOsAuthControl(
+        ContentButton btn,
+        TextureRect insertedCardBg,
+        string? osAuthLabel,
+        OsHardwareSummaryDto hw,
+        bool isHostLocked = false,
+        bool? hasInsertedIdOverride = null)
+    {
+        var hasInserted = hasInsertedIdOverride ?? hw.HasInsertedIdCard;
+        var hasAuth = !string.IsNullOrWhiteSpace(osAuthLabel);
+        if (hasAuth)
+        {
+            btn.Visible = true;
+            btn.Text = FormatAuthButtonName(osAuthLabel!);
+            btn.Disabled = isHostLocked;
+            insertedCardBg.Visible = hasInserted;
+            btn.ToolTip = hasInserted
+                ? $"Inserted ID: {osAuthLabel} (click to logout)"
+                : $"Logout: {osAuthLabel}";
+            return true;
+        }
+
+        insertedCardBg.Visible = false;
+        btn.Visible = true;
+        btn.Text = "Auth";
+        btn.Disabled = isHostLocked || !hw.HasIdSlot;
+        btn.ToolTip = hw.HasIdSlot
+            ? "Swipe ID card to authenticate OS session"
+            : "No ID card reader installed";
+        return false;
     }
 
     internal static string UpdateAccSelectorButton(ContentButton btn, OsHardwareSummaryDto hw)
@@ -888,6 +926,28 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             _slotActionsWrap.AddChild(ejId);
         }
 
+        if (state.IsDataServer)
+        {
+            var autoSyncBtn = new ContentButton
+            {
+                Name = "DataServerAutoSyncToggleBtn",
+                Text = state.DataServerAutoSyncRecords ? "Auto Record Sync: ON" : "Auto Record Sync: OFF",
+                Pressed = state.DataServerAutoSyncRecords,
+                ToolTip = "Toggle automatic insertion/updating of station records on this Data Server."
+            };
+            autoSyncBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ToggleDataServerAutoSync));
+            _slotActionsWrap.AddChild(autoSyncBtn);
+
+            var resyncBtn = new ContentButton
+            {
+                Name = "DataServerForceSyncBtn",
+                Text = "Resync Station Records",
+                ToolTip = "Manually provision missing crew records onto this Data Server."
+            };
+            resyncBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ResyncDataServerRecords));
+            _slotActionsWrap.AddChild(resyncBtn);
+        }
+
         foreach (var accPath in hw.AvailableAccFiles)
         {
             var isSelected = string.Equals(accPath, hw.SelectedAccFile, StringComparison.OrdinalIgnoreCase);
@@ -1164,6 +1224,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentLabel _clockBadgeLabel;
     private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthBtn;
+    private readonly TextureRect _osAuthCardBg;
     private bool _hasOsAuth;
     private string _nextAccPath = string.Empty;
     private int _lastStationSeconds = -1;
@@ -1313,6 +1374,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
             else
                 SendProgramMessage(new EmbeddedOsSwipeAuthMessage());
         };
+        _osAuthCardBg = OsUiControl.AttachInsertedIdCardBackground(_osAuthBtn, _entMan);
 
         var shutDownBtn = new ContentButton
         {
@@ -1447,27 +1509,7 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
             activeView = OsShellView.Home;
 
         _nextAccPath = OsUiControl.UpdateAccSelectorButton(_osAccBtn, hw);
-        _hasOsAuth = !string.IsNullOrWhiteSpace(state.OsAuthLabel);
-        if (_hasOsAuth)
-        {
-            _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = OsUiControl.FormatAuthButtonName(state.OsAuthLabel!);
-            _osAuthBtn.Disabled = state.IsHostLocked;
-            _osAuthBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
-        }
-        else if (hw.HasInsertedIdCard)
-        {
-            _osAuthBtn.Visible = false;
-        }
-        else
-        {
-            _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = "Auth";
-            _osAuthBtn.Disabled = state.IsHostLocked || !hw.HasIdSlot;
-            _osAuthBtn.ToolTip = hw.HasIdSlot
-                ? "Swipe ID card to authenticate OS session"
-                : "No ID card reader installed";
-        }
+        _hasOsAuth = OsUiControl.UpdateOsAuthControl(_osAuthBtn, _osAuthCardBg, state.OsAuthLabel, hw, state.IsHostLocked);
 
         ClearInlineRunningTabs();
 

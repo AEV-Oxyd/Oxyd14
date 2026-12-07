@@ -317,6 +317,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
 
     private StationRecordsUiState? _lastState;
     private string _loadedKey = string.Empty;
+    private bool _isCreatingNew;
 
     public RecordSubjectPhotoControl HeadshotControl => _headshotPhoto;
 
@@ -540,10 +541,15 @@ public sealed class StationRecordsUiControl : ProgramUiControl
 
         var btnRow = new ContentWrapContainer { HorizontalSeparation = 6, VerticalSeparation = 4 };
         _saveBtn = new ContentButton { Name = "StationRecordsSaveBtn", Text = "Save Changes", MinWidth = 104 };
-        _saveBtn.OnPressed += _ => SendEdit(StationRecordsAction.SaveEntry);
+        _saveBtn.OnPressed += _ =>
+        {
+            var action = _isCreatingNew ? StationRecordsAction.CreateEntry : StationRecordsAction.SaveEntry;
+            _isCreatingNew = false;
+            SendEdit(action);
+        };
 
-        _newBtn = new ContentButton { Name = "StationRecordsNewBtn", Text = "Add New Record", MinWidth = 114 };
-        _newBtn.OnPressed += _ => SendEdit(StationRecordsAction.CreateEntry);
+        _newBtn = new ContentButton { Name = "StationRecordsNewBtn", Text = "New Record", MinWidth = 104 };
+        _newBtn.OnPressed += _ => BeginBlankRecord();
 
         _deleteBtn = new ContentButton { Name = "StationRecordsDeleteBtn", Text = "Delete", MinWidth = 70 };
         _deleteBtn.OnPressed += _ =>
@@ -564,6 +570,24 @@ public sealed class StationRecordsUiControl : ProgramUiControl
 
         AddChild(root);
         AddChild(_lockBanner);
+    }
+
+    private void BeginBlankRecord()
+    {
+        _isCreatingNew = true;
+        _loadedKey = string.Empty;
+        _nameEdit.Text = string.Empty;
+        _jobEdit.Text = string.Empty;
+        _ageEdit.Text = string.Empty;
+        _speciesEdit.Text = string.Empty;
+        _genderEdit.Text = string.Empty;
+        _fingerprintEdit.Text = string.Empty;
+        _dnaEdit.Text = string.Empty;
+        _crimStatusLabel.Text = "New Blank Record — fill fields and click Create Record.";
+        _crimStatusLabel.FontColorOverride = Color.FromHex("#66EEFF");
+        _saveBtn.Text = "Create Record";
+        _deleteBtn.Disabled = true;
+        _headshotPhoto.ClearPreview();
     }
 
     private void SendEdit(StationRecordsAction action)
@@ -618,10 +642,14 @@ public sealed class StationRecordsUiControl : ProgramUiControl
 
         _saveBtn.Disabled = !state.CanEdit;
         _newBtn.Disabled = !state.CanEdit;
-        _deleteBtn.Disabled = !state.CanEdit;
+        _deleteBtn.Disabled = !state.CanEdit || _isCreatingNew;
 
         RebuildRoster();
 
+        if (_isCreatingNew)
+            return;
+
+        _saveBtn.Text = "Save Changes";
         var selected = state.Entries.FirstOrDefault(e => e.Key == state.SelectedKey) ?? state.Entries.FirstOrDefault();
         if (selected != null)
         {
@@ -639,7 +667,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
                 : Color.FromHex("#FF7A7A");
             _headshotPhoto.SetSubject(
                 selected.Key,
-                selected.Name,
+                selected.PhotoName,
                 selected.Species,
                 selected.Gender,
                 selected.Age,
@@ -681,7 +709,11 @@ public sealed class StationRecordsUiControl : ProgramUiControl
                 HorizontalExpand = true,
                 Pressed = e.Key == _lastState.SelectedKey
             };
-            btn.OnPressed += _ => SendProgramMessage(new StationRecordsActionMessage(StationRecordsAction.Select, key: key));
+            btn.OnPressed += _ =>
+            {
+                _isCreatingNew = false;
+                SendProgramMessage(new StationRecordsActionMessage(StationRecordsAction.Select, key: key));
+            };
             _listContainer.AddChild(btn);
         }
 
@@ -1110,7 +1142,7 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
         _reasonEdit.Text = sel.Reason;
         _subjectPhoto.SetSubject(
             sel.Key,
-            sel.Name,
+            sel.PhotoName,
             sel.Species,
             sel.Gender,
             sel.Age,

@@ -30,6 +30,13 @@ public sealed partial class DataServerComponent : Component
     public bool AllowRemoteAuth = false;
 
     /// <summary>
+    /// Whether newly spawned/updated/departed crew records are automatically inserted/updated
+    /// into this DataServer's /records/*.db databases.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool AutoSyncRecords = true;
+
+    /// <summary>
     /// Number of prefilled slot keys ("1", "2", ... => "[WAITING]") maintained in DataServer record databases.
     /// </summary>
     [DataField]

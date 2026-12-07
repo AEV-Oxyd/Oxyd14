@@ -245,6 +245,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             var cleanJob = string.IsNullOrWhiteSpace(msg.JobTitle) ? "Passenger" : RecordsDbCodec.SanitizeField(msg.JobTitle);
             var existingProto = string.Empty;
             var existingIcon = "JobIconUnknown";
+            var existingPhoto = string.Empty;
 
             if (msg.Action == StationRecordsAction.CreateEntry || string.IsNullOrWhiteSpace(targetKey) || !hostCopy.Data.ContainsKey(targetKey))
             {
@@ -261,7 +262,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 var cols = existingRaw.Split('\t');
                 if (cols.Length > 2) existingProto = cols[2];
                 if (cols.Length > 3) existingIcon = cols[3];
+                if (cols.Length > 9) existingPhoto = cols[9];
             }
+
+            var cleanPhoto = RecordsDbCodec.SanitizeField(msg.PhotoName);
+            if (string.IsNullOrWhiteSpace(cleanPhoto))
+                cleanPhoto = !string.IsNullOrWhiteSpace(existingPhoto) ? existingPhoto : cleanName;
 
             hostCopy.SetEntry(targetKey, RecordsDbCodec.EncodeStationRecordRow(
                 cleanName,
@@ -272,7 +278,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                 string.IsNullOrWhiteSpace(msg.Species) ? "Human" : msg.Species,
                 string.IsNullOrWhiteSpace(msg.Gender) ? "Epicene" : msg.Gender,
                 msg.Fingerprint,
-                msg.Dna));
+                msg.Dna,
+                cleanPhoto));
 
             affectedName = cleanName;
             affectedJob = cleanJob;
@@ -582,12 +589,13 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             {
                 var sel = entries[selIdx];
                 var liveProfilesByName = BuildCharacterProfileLookup(station);
-                if (liveProfilesByName.TryGetValue(sel.Name, out var profile))
+                var photoLookupName = string.IsNullOrWhiteSpace(sel.PhotoName) ? sel.Name : sel.PhotoName;
+                if (liveProfilesByName.TryGetValue(photoLookupName, out var profile))
                 {
                     entries[selIdx] = new StationRecordEntryDto(
                         sel.Key, sel.Name, sel.JobTitle, sel.JobPrototype, sel.JobIcon,
                         sel.Age, sel.Species, sel.Gender, sel.Fingerprint, sel.Dna,
-                        sel.CriminalStatus, profile);
+                        sel.CriminalStatus, profile, sel.PhotoName);
                 }
             }
         }
@@ -677,6 +685,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             case CriminalRecordsAction.SetStatus:
             case CriminalRecordsAction.AddHistory:
             case CriminalRecordsAction.DeleteHistory:
+            case CriminalRecordsAction.SetPhoto:
                 HandleCriminalRecordsMutation(ent, compUid, msg);
                 return;
         }
@@ -725,6 +734,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         var newReason = cur.Reason;
         var newInitiator = cur.Initiator;
         var newHistory = new List<CrimeHistoryEntryDto>(cur.History);
+        var newPhotoName = cur.PhotoName;
         string summary;
 
         if (msg.Action == CriminalRecordsAction.SetStatus)
@@ -733,6 +743,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             newReason = newStatus == SecurityStatus.None ? string.Empty : RecordsDbCodec.SanitizeField(msg.Text, MaxCrimeNoteLength);
             newInitiator = newStatus == SecurityStatus.None ? string.Empty : actorName;
             summary = $"Set {cur.Name} status -> {newStatus}";
+        }
+        else if (msg.Action == CriminalRecordsAction.SetPhoto)
+        {
+            var cleanPhoto = RecordsDbCodec.SanitizeField(msg.Text);
+            newPhotoName = string.IsNullOrWhiteSpace(cleanPhoto) ? cur.Name : cleanPhoto;
+            summary = $"Set {cur.Name} photo -> {newPhotoName}";
         }
         else if (msg.Action == CriminalRecordsAction.AddHistory)
         {
@@ -769,7 +785,7 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         }
 
         hostCopy.SetEntry(msg.Key, RecordsDbCodec.EncodeCriminalRecordRow(
-            cur.Name, cur.JobTitle, newStatus, newReason, newInitiator, newHistory));
+            cur.Name, cur.JobTitle, newStatus, newReason, newInitiator, newHistory, newPhotoName));
         hostCopy.Size = hostCopy.CalculateRealSize(_proto);
 
         var router = _router.FindNearestRouter(compUid);
@@ -1050,7 +1066,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                         species,
                         gender,
                         age,
-                        null));
+                        null,
+                        dto.PhotoName));
                 }
             }
         }
@@ -1068,11 +1085,12 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             {
                 var sel = entries[selIdx];
                 var liveProfilesByName = BuildCharacterProfileLookup(station);
-                if (liveProfilesByName.TryGetValue(sel.Name, out var profile))
+                var photoLookupName = string.IsNullOrWhiteSpace(sel.PhotoName) ? sel.Name : sel.PhotoName;
+                if (liveProfilesByName.TryGetValue(photoLookupName, out var profile))
                 {
                     entries[selIdx] = new CriminalRecordEntryDto(
                         sel.Key, sel.Name, sel.JobTitle, sel.Status, sel.Reason,
-                        sel.Initiator, sel.History, sel.Species, sel.Gender, sel.Age, profile);
+                        sel.Initiator, sel.History, sel.Species, sel.Gender, sel.Age, profile, sel.PhotoName);
                 }
             }
         }

@@ -9,6 +9,7 @@ using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.IoC;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -48,6 +49,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentBoxContainer _utilitiesBar;
     private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthBtn;
+    private readonly TextureRect _osAuthCardBg;
     private bool _hasOsAuth;
     private string _nextAccPath = string.Empty;
 
@@ -197,6 +199,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             else
                 SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.SwipeAuth));
         };
+        _osAuthCardBg = OsUiControl.AttachInsertedIdCardBackground(_osAuthBtn, _entMan);
 
         var shutDownBtn = new ContentButton
         {
@@ -562,27 +565,12 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         _childViewport.Visible = activeView == OsShellView.ActiveApp;
 
         _nextAccPath = OsUiControl.UpdateAccSelectorButton(_osAccBtn, state.Hardware);
-        _hasOsAuth = !string.IsNullOrWhiteSpace(state.OsAuthLabel);
-        if (_hasOsAuth)
-        {
-            _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = OsUiControl.FormatAuthButtonName(state.OsAuthLabel!);
-            _osAuthBtn.Disabled = false;
-            _osAuthBtn.ToolTip = $"Logout: {state.OsAuthLabel}";
-        }
-        else if (state.InsertedIdName != null)
-        {
-            _osAuthBtn.Visible = false;
-        }
-        else
-        {
-            _osAuthBtn.Visible = true;
-            _osAuthBtn.Text = "Auth";
-            _osAuthBtn.Disabled = !state.Hardware.HasIdSlot;
-            _osAuthBtn.ToolTip = state.Hardware.HasIdSlot
-                ? "Swipe ID card to authenticate OS session"
-                : "No ID card reader installed";
-        }
+        _hasOsAuth = OsUiControl.UpdateOsAuthControl(
+            _osAuthBtn,
+            _osAuthCardBg,
+            state.OsAuthLabel,
+            state.Hardware,
+            hasInsertedIdOverride: state.InsertedIdName != null || state.Hardware.HasInsertedIdCard);
 
         RebuildUnifiedTabBar(state, activeView);
         RebuildUtilitiesBar(state);

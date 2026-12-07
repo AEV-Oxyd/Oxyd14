@@ -264,10 +264,29 @@ public sealed class ContentTextEdit : ContentControl
         {
             HorizontalExpand = true,
             VerticalExpand = true,
-            DefaultCursorShape = CursorShape.IBeam
+            DefaultCursorShape = CursorShape.IBeam,
+            MouseFilter = MouseFilterMode.Pass
         };
-        _inner.OnKeyBindDown += args => KeyBindDown(args);
+        _inner.OnKeyBindDown += args =>
+        {
+            KeyBindDown(args);
+            InvalidateAncestorPipSurface();
+        };
+        _inner.OnTextChanged += _ => InvalidateAncestorPipSurface();
         AddChild(_inner);
+    }
+
+    private void InvalidateAncestorPipSurface()
+    {
+        for (var cur = Parent; cur != null; cur = cur.Parent)
+        {
+            if (cur is Content.Client._Oxyd.Computers.ScreenSharing.PipScreenSurface surface && !surface.Disposed)
+            {
+                surface.InvalidateCapture(2);
+                Content.Client._Oxyd.Computers.ScreenSharing.PipSurfaceRegistry.InvalidateDevice(surface.DeviceGuid, 2);
+                break;
+            }
+        }
     }
 
     public void InsertAtCursor(string text) => _inner.InsertAtCursor(text);
@@ -281,6 +300,7 @@ public sealed class ContentTextEdit : ContentControl
         if (args.Function == Robust.Shared.Input.EngineKeyFunctions.UIClick)
         {
             _inner.GrabKeyboardFocus();
+            InvalidateAncestorPipSurface();
             args.Handle();
             return;
         }

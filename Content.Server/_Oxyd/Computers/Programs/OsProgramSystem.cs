@@ -396,6 +396,39 @@ public sealed partial class OsProgramSystem : EntitySystem
                     actor);
                 return;
             }
+            case ComputerActions.ToggleDataServerAutoSync:
+            {
+                var dsSys = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
+                if (!dsSys.TryGetDataServer(compUid, out var dsEnt))
+                    return;
+
+                dsEnt.Comp.AutoSyncRecords = !dsEnt.Comp.AutoSyncRecords;
+                Dirty(dsEnt);
+                _computer.SendComputerToast(
+                    compUid,
+                    dsEnt.Comp.AutoSyncRecords
+                        ? "Automatic record insertion/update ENABLED."
+                        : "Automatic record insertion/update PAUSED.",
+                    ComputerToastSeverity.Info,
+                    sourceTitle,
+                    actor);
+                return;
+            }
+            case ComputerActions.ResyncDataServerRecords:
+            {
+                if (!_rateLimit.TryConsume(actor, ComputerRateLimitSystem.KeyScan))
+                    return;
+
+                var added = EntityManager.System<Content.Server._Oxyd.Computers.Network.NetworkCoreOsSystem>()
+                    .ForceResyncStationRecordsForDataServer(compUid);
+                _computer.SendComputerToast(
+                    compUid,
+                    $"Manual record resync complete ({added} new entries provisioned).",
+                    ComputerToastSeverity.Success,
+                    sourceTitle,
+                    actor);
+                return;
+            }
             default:
                 var safeAction = ComputerRateLimitSystem.Clamp(action, 64);
                 var safeDefaultArg = ComputerRateLimitSystem.Clamp(argument, 256);
@@ -647,6 +680,9 @@ public sealed partial class OsProgramSystem : EntitySystem
                 diskName = insDiskName;
 
             var authLabel = _computer.GetEffectiveOsAuthDisplayLabel(compUid, comp);
+            var isDataServer = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>()
+                .TryGetDataServer(compUid, out var dsEnt);
+            var dsAutoSync = !isDataServer || dsEnt.Comp.AutoSyncRecords;
             var state = new OsUiState(
                 comp.HostTitle,
                 comp.HostSubtitle,
@@ -661,7 +697,9 @@ public sealed partial class OsProgramSystem : EntitySystem
                 running,
                 ports,
                 hwSummary,
-                string.IsNullOrWhiteSpace(authLabel) ? null : authLabel);
+                string.IsNullOrWhiteSpace(authLabel) ? null : authLabel,
+                isDataServer: isDataServer,
+                dataServerAutoSyncRecords: dsAutoSync);
 
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
                 _ui.SetUiState(progUid, ProgramUiKey.Key, state);

@@ -50,9 +50,6 @@
   - type: ApcPowerReceiver
     powerLoad: 250
   - type: ExtensionCableReceiver
-  - type: ActivatableUI
-    key: enum.ComputerUiKey.Key
-    singleUser: false
   - type: UserInterface
     interfaces:
       enum.WiresUiKey.Key:
@@ -143,9 +140,6 @@
   - type: ApcPowerReceiver
     powerLoad: 250
   - type: ExtensionCableReceiver
-  - type: ActivatableUI
-    key: enum.ComputerUiKey.Key
-    singleUser: false
   - type: UserInterface
     interfaces:
       enum.WiresUiKey.Key:

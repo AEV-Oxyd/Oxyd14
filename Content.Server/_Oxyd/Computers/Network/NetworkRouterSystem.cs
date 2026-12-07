@@ -4228,7 +4228,23 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                     (!string.IsNullOrEmpty(targetComp.LockKeySecret) && string.Equals(credentials.AuthToken, targetComp.LockKeySecret, StringComparison.Ordinal));
 
                 if (tokenMatches)
+                {
+                    if (isDataServer &&
+                        !credentials.AllowPublicRead &&
+                        _dataServer.TryGetDataServer(tComp, out var dsEnt) &&
+                        !dsEnt.Comp.AllowRemoteAuth)
+                    {
+                        var hasSysAdmin = (Exists(sComp) && _dataServer.HasSystemAdminAccess(sComp, credentials.Actor)) ||
+                                          CollectCredentialTags(credentials).Contains("SystemAdmin");
+                        if (!hasSysAdmin)
+                        {
+                            error = "Access denied: target data server requires System Administrator ID + password.";
+                            return false;
+                        }
+                    }
+
                     authed = true;
+                }
                 else
                 {
                     error = "Authentication failed: invalid password or access key.";

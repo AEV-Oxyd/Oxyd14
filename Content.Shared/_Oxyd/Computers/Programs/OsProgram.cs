@@ -189,6 +189,8 @@ public sealed class OsUiState : BoundUserInterfaceState
     public List<MirroredDevicePortInfo> DevicePorts { get; }
     public OsHardwareSummaryDto Hardware { get; }
     public string? OsAuthLabel { get; }
+    public bool IsDataServer { get; }
+    public bool DataServerAutoSyncRecords { get; }
 
     public OsUiState(
         string hostTitle,
@@ -204,7 +206,9 @@ public sealed class OsUiState : BoundUserInterfaceState
         List<OsProgramEntryDto> runningPrograms,
         List<MirroredDevicePortInfo> devicePorts,
         OsHardwareSummaryDto hardware,
-        string? osAuthLabel = null)
+        string? osAuthLabel = null,
+        bool isDataServer = false,
+        bool dataServerAutoSyncRecords = true)
     {
         HostTitle = hostTitle;
         HostSubtitle = hostSubtitle;
@@ -220,6 +224,8 @@ public sealed class OsUiState : BoundUserInterfaceState
         DevicePorts = devicePorts;
         Hardware = hardware;
         OsAuthLabel = osAuthLabel;
+        IsDataServer = isDataServer;
+        DataServerAutoSyncRecords = dataServerAutoSyncRecords;
     }
 }
 
