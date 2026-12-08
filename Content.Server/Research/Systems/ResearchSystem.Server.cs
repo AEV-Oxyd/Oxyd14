@@ -167,6 +167,14 @@ public sealed partial class ResearchSystem
         {
             RaiseLocalEvent(client, ref ev);
         }
+        var broadcast = new ResearchServerUpdatedEvent(uid);
+        RaiseLocalEvent(ref broadcast);
         Dirty(uid, component);
     }
 }
+
+/// <summary>
+/// Broadcast event raised whenever a <see cref="ResearchServerComponent"/>'s points or unlocked technologies change.
+/// </summary>
+[ByRefEvent]
+public readonly record struct ResearchServerUpdatedEvent(EntityUid Server);

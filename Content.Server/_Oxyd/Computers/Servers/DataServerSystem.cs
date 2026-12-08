@@ -179,7 +179,7 @@ public sealed partial class DataServerSystem : EntitySystem
 
     public void EnsureInitialRecordSlotsPrefilled(EntityUid uid, DataServerComponent? srv = null)
     {
-        if (!_serverQuery.Resolve(uid, ref srv, false) || srv.RecordSlotsPrefilled || IsDebugFallbackServer(uid))
+        if (!_serverQuery.Resolve(uid, ref srv, false) || srv.RecordSlotsPrefilled || !srv.AutoSyncRecords || IsDebugFallbackServer(uid))
             return;
 
         var driveUid = GetServerDrive(uid, out var fs);
@@ -1243,31 +1243,32 @@ public sealed partial class DataServerSystem : EntitySystem
         return null;
     }
 
-    public bool TryGetFirstOnlineRepositoryServer(
+    public readonly record struct RepositoryServerInfo(
+        EntityUid ServerUid,
+        EntityUid ServerCompUid,
+        EntityUid ServerDriveUid,
+        FileSystemComponent ServerFs,
+        string Guid,
+        string Name);
+
+    public List<RepositoryServerInfo> GetOnlineRepositoryServers(
         EntityUid originCompUid,
-        out EntityUid serverUid,
-        out EntityUid serverCompUid,
-        [NotNullWhen(true)] out EntityUid? serverDriveUid,
-        [NotNullWhen(true)] out FileSystemComponent? serverFs,
         out string error)
     {
-        serverUid = EntityUid.Invalid;
-        serverCompUid = EntityUid.Invalid;
-        serverDriveUid = null;
-        serverFs = null;
         error = string.Empty;
+        var servers = new List<RepositoryServerInfo>();
 
         if (!_router.HasActiveNetworkCard(originCompUid))
         {
             error = "No active network card installed.";
-            return false;
+            return servers;
         }
 
         var originGuid = _router.EnsureDeviceGuid(originCompUid);
         if (_router.IsGuidBlacklisted(originCompUid, originGuid))
         {
             error = "Station network router unreachable or blacklisted.";
-            return false;
+            return servers;
         }
 
         if (_router.IsNetworkConnected(originCompUid))
@@ -1282,29 +1283,101 @@ public sealed partial class DataServerSystem : EntitySystem
                 if (!_router.IsRouterOperational(uid) || !_router.HasActiveNetworkCard(cUid))
                     continue;
 
+                if (!_router.AreEndpointsConnected(originCompUid, cUid, out _, out _, out _))
+                    continue;
+
                 if (_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
                 {
-                    serverUid = uid;
-                    serverCompUid = cUid;
-                    serverDriveUid = dUid;
-                    serverFs = fsComp;
-                    return true;
+                    var srvGuid = _router.EnsureDeviceGuid(cUid);
+                    var srvName = MetaData(uid).EntityName;
+                    servers.Add(new RepositoryServerInfo(uid, cUid, dUid.Value, fsComp, srvGuid, srvName));
                 }
             }
         }
+
+        servers.Sort((a, b) =>
+        {
+            var cmp = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            return cmp != 0 ? cmp : string.Compare(a.Guid, b.Guid, StringComparison.OrdinalIgnoreCase);
+        });
+
+        if (servers.Count > 0)
+            return servers;
+
 #if DEBUG
-        if (TryEnsureDebugRepositoryServer(out serverUid, out serverCompUid, out serverDriveUid, out serverFs))
-            return true;
+        if (TryEnsureDebugRepositoryServer(out var dbgUid, out var dbgCompUid, out var dbgDriveUid, out var dbgFs))
+        {
+            var dbgGuid = _router.EnsureDeviceGuid(dbgCompUid);
+            var dbgName = MetaData(dbgUid).EntityName;
+            servers.Add(new RepositoryServerInfo(dbgUid, dbgCompUid, dbgDriveUid.Value, dbgFs, dbgGuid, dbgName));
+            return servers;
+        }
 #else
         if (!_router.IsNetworkConnected(originCompUid))
         {
             error = "Station network router unreachable or blacklisted.";
-            return false;
+            return servers;
         }
 #endif
 
         error = "No online Data Server reachable on station network.";
-        return false;
+        return servers;
+    }
+
+    public bool TryGetOnlineRepositoryServer(
+        EntityUid originCompUid,
+        string? preferredServerGuid,
+        out EntityUid serverUid,
+        out EntityUid serverCompUid,
+        [NotNullWhen(true)] out EntityUid? serverDriveUid,
+        [NotNullWhen(true)] out FileSystemComponent? serverFs,
+        out string error)
+    {
+        serverUid = EntityUid.Invalid;
+        serverCompUid = EntityUid.Invalid;
+        serverDriveUid = null;
+        serverFs = null;
+
+        var servers = GetOnlineRepositoryServers(originCompUid, out error);
+        if (servers.Count == 0)
+            return false;
+
+        var chosen = servers[0];
+        if (!string.IsNullOrWhiteSpace(preferredServerGuid))
+        {
+            foreach (var srv in servers)
+            {
+                if (srv.Guid.Equals(preferredServerGuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    chosen = srv;
+                    break;
+                }
+            }
+        }
+
+        serverUid = chosen.ServerUid;
+        serverCompUid = chosen.ServerCompUid;
+        serverDriveUid = chosen.ServerDriveUid;
+        serverFs = chosen.ServerFs;
+        return true;
+    }
+
+    public bool TryGetFirstOnlineRepositoryServer(
+        EntityUid originCompUid,
+        out EntityUid serverUid,
+        out EntityUid serverCompUid,
+        [NotNullWhen(true)] out EntityUid? serverDriveUid,
+        [NotNullWhen(true)] out FileSystemComponent? serverFs,
+        out string error)
+    {
+        return TryGetOnlineRepositoryServer(
+            originCompUid,
+            null,
+            out serverUid,
+            out serverCompUid,
+            out serverDriveUid,
+            out serverFs,
+            out error);
     }
 
 #if DEBUG
@@ -1405,6 +1478,7 @@ public sealed partial class DataServerSystem : EntitySystem
             ("/bin/astronav.nte", "astronav", "nte", "AstroNavProgram", "AstroNav"),
             ("/bin/access_encoder.nte", "access_encoder", "nte", "AccessEncoderProgram", "ID Access Encoder"),
             ("/bin/id_console.nte", "id_console", "nte", "IdModifierProgram", "ID Access Modifier"),
+            ("/bin/research_console.nte", "research_console", "nte", "OxydResearchConsoleProgram", "R&D Console"),
             ("/bin/pda_os.ntos", "pda_os", "ntos", "OxydPdaOsProgram", "NTOS Pocket"),
             ("/bin/downloader.nte", "downloader", "nte", "OxydDownloaderProgram", "Downloader"),
         ];

@@ -537,6 +537,7 @@ public sealed partial class IdModifierSystem : EntitySystem
         var targetJobTitle = string.Empty;
         var targetJobProto = string.Empty;
         var targetTags = new List<string>();
+        var unknownTargetAccessCount = 0;
 
         if (slot2Occupied && _idCardQuery.TryComp(targetCard, out var tId))
         {
@@ -547,7 +548,16 @@ public sealed partial class IdModifierSystem : EntitySystem
                 targetJobTitle = tId.LocalizedJobTitle ?? string.Empty;
                 targetJobProto = tId.JobPrototype?.Id ?? string.Empty;
                 if (_accessQuery.TryComp(targetCard, out var accComp))
-                    targetTags = accComp.Tags.Select(t => t.Id).OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList();
+                {
+                    foreach (var tag in accComp.Tags)
+                    {
+                        if (privTags.Contains(tag.Id))
+                            targetTags.Add(tag.Id);
+                        else
+                            unknownTargetAccessCount++;
+                    }
+                    targetTags.Sort(StringComparer.OrdinalIgnoreCase);
+                }
             }
         }
 
@@ -568,7 +578,8 @@ public sealed partial class IdModifierSystem : EntitySystem
             targetJobTitle,
             targetJobProto,
             targetTags,
-            hasDualSlots ? comp.StatusMessage : $"{MissingDualSlotMessage} Currently {slotCount}/2 installed.");
+            hasDualSlots ? comp.StatusMessage : $"{MissingDualSlotMessage} Currently {slotCount}/2 installed.",
+            unknownTargetAccessCount: unknownTargetAccessCount);
 
         _ui.SetUiState(progUid, ProgramUiKey.Key, state);
     }

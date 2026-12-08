@@ -137,6 +137,14 @@ public sealed partial class DownloaderSystem : EntitySystem
                 sendToast = false;
                 break;
 
+            case DownloaderAction.SelectServer:
+                ent.Comp.SelectedServerGuid = string.IsNullOrWhiteSpace(args.Parameter)
+                    ? null
+                    : ComputerRateLimitSystem.Clamp(args.Parameter.Trim().ToUpperInvariant(), 48);
+                ent.Comp.StatusMessage = "Switched repository server.";
+                sendToast = false;
+                break;
+
             case DownloaderAction.DownloadItem:
                 BeginTransfer(ent.Owner, compUid, ent.Comp, args.Parameter, isUpload: false, args.Actor);
                 break;
@@ -194,7 +202,7 @@ public sealed partial class DownloaderSystem : EntitySystem
 
     private void BeginTransfer(EntityUid progUid, EntityUid compUid, DownloaderProgramComponent dlComp, string path, bool isUpload, EntityUid? actor = null)
     {
-        if (!_dataServer.TryGetFirstOnlineRepositoryServer(compUid, out var srvHostUid, out var srvCompUid, out var srvDriveUid, out var srvFs, out var netErr))
+        if (!_dataServer.TryGetOnlineRepositoryServer(compUid, dlComp.SelectedServerGuid, out var srvHostUid, out var srvCompUid, out var srvDriveUid, out var srvFs, out var netErr))
         {
             dlComp.StatusMessage = $"Network error: {netErr}";
             return;
@@ -370,7 +378,30 @@ public sealed partial class DownloaderSystem : EntitySystem
             effectiveActor = null;
 
         var hasNic = _router.HasActiveNetworkCard(compUid);
-        var serverOnline = _dataServer.TryGetFirstOnlineRepositoryServer(compUid, out var srvUid, out var srvCompUid, out var srvDriveUid, out var srvFs, out var err);
+        var servers = _dataServer.GetOnlineRepositoryServers(compUid, out var err);
+        var serverOnline = servers.Count > 0;
+        DataServerSystem.RepositoryServerInfo? selectedServer = null;
+        if (serverOnline)
+        {
+            selectedServer = servers[0];
+            if (!string.IsNullOrWhiteSpace(dlComp.SelectedServerGuid))
+            {
+                foreach (var srv in servers)
+                {
+                    if (srv.Guid.Equals(dlComp.SelectedServerGuid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedServer = srv;
+                        break;
+                    }
+                }
+            }
+
+            dlComp.SelectedServerGuid = selectedServer.Value.Guid;
+        }
+
+        var srvUid = selectedServer?.ServerUid ?? EntityUid.Invalid;
+        var srvCompUid = selectedServer?.ServerCompUid ?? EntityUid.Invalid;
+        var srvFs = selectedServer?.ServerFs;
         var routerOnline = hasNic && (_router.IsNetworkConnected(compUid) || (serverOnline && _dataServer.IsDebugFallbackServer(srvCompUid)));
 
         var stats = CompOrNull<ComputerStatsComponent>(compUid);
@@ -447,9 +478,13 @@ public sealed partial class DownloaderSystem : EntitySystem
 
         _computer.SetProgramDynamicCpuBonus(progUid, activeTransfers.Count * 15f);
 
+        var availableServers = servers
+            .Select(s => new DownloaderServerDto(s.Guid, s.Name))
+            .ToList();
+
         var state = new DownloaderUiState(
-            serverOnline ? MetaData(srvUid).EntityName : "OFFLINE",
-            serverOnline ? _router.EnsureDeviceGuid(srvCompUid) : "---",
+            selectedServer?.Name ?? "OFFLINE",
+            selectedServer?.Guid ?? "---",
             routerOnline,
             serverOnline,
             downBps,
@@ -458,7 +493,8 @@ public sealed partial class DownloaderSystem : EntitySystem
             dlComp.CurrentCategory,
             items,
             localUploadables,
-            activeTransfers);
+            activeTransfers,
+            availableServers);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
             _ui.SetUiState(progUid, ProgramUiKey.Key, state);

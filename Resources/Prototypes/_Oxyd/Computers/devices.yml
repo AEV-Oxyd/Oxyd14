@@ -468,6 +468,47 @@
 
 - type: entity
   parent: BaseOxydEmbeddedController
+  id: BaseOxydResearchServerEmbeddedController
+  name: R&D server controller board
+  components:
+  - type: OxydComputer
+    template: Desktop
+    defaultScreenSize: 980, 680
+    allowRemoteControl: true
+    remoteLocked: true
+    remoteAccessTags:
+    - Research
+    - SystemAdmin
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/file_browser.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveResearchServer
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+
+- type: entity
+  parent: BaseOxydEmbeddedController
+  id: BaseOxydResearchConsoleEmbeddedController
+  name: R&D console controller board
+  components:
+  - type: OxydComputer
+    template: Embedded
+    defaultScreenSize: 1020, 720
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/research_console.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveResearchConsole
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+    - ComputerPartDiskSlotModule
+
+- type: entity
+  parent: BaseOxydEmbeddedController
   id: BaseOxydRecordsEmbeddedController
   name: station records controller board
   components:
@@ -1841,6 +1882,98 @@
         size: 2048
         programId: OxydFileBrowserProgram
         title: "File Browser"
+
+- type: entity
+  parent: ComputerPartHardDriveBasic
+  id: ComputerPartHardDriveResearchServer
+  name: R&D server drive (128 QB)
+  components:
+  - type: ComputerHardDrive
+    capacityBytes: 134217728
+  - type: FileSystem
+    maxStorageBytes: 134217728
+    files:
+      "/bin/os.ntos": !type:ProgramVirtualFile
+        name: os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        programId: OxydOsProgram
+        title: "NTOS R&D Server OS"
+        ramUsageMb: 32
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
+      "/bin/research_console.nte": !type:ProgramVirtualFile
+        name: research_console
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: OxydResearchConsoleProgram
+        title: "R&D Console"
+
+- type: entity
+  parent: ComputerPartHardDriveBasic
+  id: ComputerPartHardDriveResearchConsole
+  name: R&D console drive
+  components:
+  - type: FileSystem
+    maxStorageBytes: 262144
+    files:
+      "/bin/os.ntos": !type:ProgramVirtualFile
+        name: os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        programId: OxydOsProgram
+        title: "NTOS System"
+        ramUsageMb: 32
+      "/bin/research_console.nte": !type:ProgramVirtualFile
+        name: research_console
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: OxydResearchConsoleProgram
+        title: "R&D Console"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
 
 - type: entity
   parent: ComputerPartHardDriveBasic

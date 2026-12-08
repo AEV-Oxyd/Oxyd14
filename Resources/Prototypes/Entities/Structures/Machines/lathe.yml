@@ -17,7 +17,21 @@
         - MachineMask
         layer:
           - MachineLayer
+  - type: ItemSlots
   - type: Lathe
+    diskSlot:
+      name: Data Disk
+      whitelist:
+        components:
+        - FileSystem
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+  - type: EmptyOnMachineDeconstruct
+    containers:
+    - disk_slot
   - type: MaterialStorage
   - type: Destructible
     thresholds:
@@ -598,6 +612,7 @@
       machine_board: !type:Container
       machine_parts: !type:Container
       beaker_slot: !type:ContainerSlot
+      disk_slot: !type:ContainerSlot
   - type: Lathe
     reagentOutputSlotId: beaker_slot
     idleState: icon

@@ -52,27 +52,32 @@ public sealed class ProgramIconResolver
 
     public Texture? ResolveProgramIcon(OsProgramEntryDto entry)
     {
-        if (entry.Icon != null)
+        return ResolveProgramIcon(entry.PrototypeId, entry.Icon);
+    }
+
+    public Texture? ResolveProgramIcon(string? prototypeId, SpriteSpecifier? directIcon = null)
+    {
+        if (directIcon != null)
         {
-            var direct = TryLoadSprite(entry.Icon);
+            var direct = TryLoadSprite(directIcon);
             if (direct != null)
                 return direct;
         }
 
-        if (!string.IsNullOrWhiteSpace(entry.PrototypeId))
+        if (!string.IsNullOrWhiteSpace(prototypeId))
         {
-            if (_protoCache.TryGetValue(entry.PrototypeId, out var cached))
+            if (_protoCache.TryGetValue(prototypeId, out var cached))
                 return cached ?? TryLoadTexture(FallbackIconPath);
 
             Texture? resolved = null;
-            if (_proto.TryIndex<EntityPrototype>(entry.PrototypeId, out var proto) &&
+            if (_proto.TryIndex<EntityPrototype>(prototypeId, out var proto) &&
                 proto.TryGetComponent<ProgramComponent>(out var progComp, _compFactory) &&
                 progComp.Icon != null)
             {
                 resolved = TryLoadSprite(progComp.Icon);
             }
 
-            _protoCache[entry.PrototypeId] = resolved;
+            _protoCache[prototypeId] = resolved;
             if (resolved != null)
                 return resolved;
         }

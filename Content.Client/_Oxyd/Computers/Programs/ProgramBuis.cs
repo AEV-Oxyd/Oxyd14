@@ -37,3 +37,4 @@ public sealed class CargoOrdersProgramBui(EntityUid owner, Enum uiKey) : Program
 public sealed class CrewMonitorProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<CrewMonitorUiControl>(owner, uiKey);
 public sealed class CommsConsoleProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<CommsConsoleUiControl>(owner, uiKey);
 public sealed class SolarControlProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<SolarControlUiControl>(owner, uiKey);
+public sealed class ResearchConsoleProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ResearchConsoleUiControl>(owner, uiKey);

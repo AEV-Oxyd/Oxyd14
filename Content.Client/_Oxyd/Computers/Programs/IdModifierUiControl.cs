@@ -43,7 +43,6 @@ public sealed class IdModifierUiControl : ProgramUiControl
     private readonly ContentWrapContainer _accessGridWrap;
 
     private readonly List<JobPrototype> _cachedJobs = new();
-    private readonly List<AccessLevelPrototype> _cachedAccessLevels = new();
     private string _selectedJobProtoId = string.Empty;
     private string _lastTargetCardKey = string.Empty;
 
@@ -57,10 +56,6 @@ public sealed class IdModifierUiControl : ProgramUiControl
         _cachedJobs.AddRange(_proto.EnumeratePrototypes<JobPrototype>()
             .Where(j => j.SetPreference)
             .OrderBy(j => j.LocalizedName, StringComparer.OrdinalIgnoreCase));
-
-        _cachedAccessLevels.AddRange(_proto.EnumeratePrototypes<AccessLevelPrototype>()
-            .Where(a => a.CanAddToIdCard)
-            .OrderBy(a => a.GetAccessLevelName(), StringComparer.OrdinalIgnoreCase));
 
         _mainRoot = new ContentBoxContainer
         {
@@ -469,22 +464,43 @@ public sealed class IdModifierUiControl : ProgramUiControl
         var privSet = new HashSet<string>(state.PrivilegedTags, StringComparer.OrdinalIgnoreCase);
         var targetSet = new HashSet<string>(state.TargetAccessTags, StringComparer.OrdinalIgnoreCase);
 
+        // Only show access levels available from the authorizing ID card / .acc file.
+        // Any extra access levels on the target card that the authorizing ID lacks are shown as UNKNOWN.
+        var displayTags = privSet
+            .Select(tagId => (
+                TagId: tagId,
+                DisplayName: _proto.TryIndex<AccessLevelPrototype>(tagId, out var accProto)
+                    ? accProto.GetAccessLevelName()
+                    : tagId))
+            .OrderBy(entry => entry.DisplayName, StringComparer.OrdinalIgnoreCase);
+
         _accessGridWrap.RemoveAllChildren();
-        foreach (var acc in _cachedAccessLevels)
+        foreach (var (tagId, displayName) in displayTags)
         {
-            var tagId = acc.ID;
             var isGranted = targetSet.Contains(tagId);
-            var isAllowed = privSet.Contains(tagId);
             var btn = new ContentButton
             {
                 Name = $"IdModAccessBtn_{tagId}",
-                Text = acc.GetAccessLevelName(),
+                Text = displayName,
                 Pressed = isGranted,
-                Disabled = !state.HasRequiredModificationHardware || !state.HasTargetCard || !isAllowed,
+                Disabled = !state.HasRequiredModificationHardware || !state.HasTargetCard,
                 MinHeight = 24
             };
             btn.OnPressed += _ => SendProgramMessage(new IdModifierActionMessage(IdModifierAction.ToggleTargetAccessTag, tagId));
             _accessGridWrap.AddChild(btn);
+        }
+
+        for (var i = 0; i < state.UnknownTargetAccessCount; i++)
+        {
+            var unknownBtn = new ContentButton
+            {
+                Name = $"IdModAccessUnknownBtn_{i}",
+                Text = "UNKNOWN",
+                Pressed = true,
+                Disabled = true,
+                MinHeight = 24
+            };
+            _accessGridWrap.AddChild(unknownBtn);
         }
     }
 

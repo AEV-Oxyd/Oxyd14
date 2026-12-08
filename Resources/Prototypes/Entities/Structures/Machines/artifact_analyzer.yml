@@ -58,6 +58,11 @@
   - type: ApcPowerReceiver
     powerLoad: 5000
   - type: ArtifactAnalyzer
+  - type: ResearchClient
+  - type: UserInterface
+    interfaces:
+      enum.ResearchClientUiKey.Key:
+        type: ResearchClientBoundUserInterface
   - type: ItemPlacer
     whitelist:
       components:

@@ -35,6 +35,14 @@ public sealed partial class ResearchSystem
 
         UnregisterClient(uid, component);
         RegisterClient(uid, serveruid.Value, component, serverComponent);
+
+        if (TryComp<Content.Shared.Xenoarchaeology.Equipment.Components.AnalysisConsoleComponent>(uid, out var console) &&
+            console.AnalyzerEntity is { } analyzer &&
+            TryComp<ResearchClientComponent>(analyzer, out var analyzerClient))
+        {
+            UnregisterClient(analyzer, analyzerClient);
+            RegisterClient(analyzer, serveruid.Value, analyzerClient, serverComponent);
+        }
     }
 
     private void OnClientDeselected(EntityUid uid, ResearchClientComponent component, ResearchClientServerDeselectedMessage args)

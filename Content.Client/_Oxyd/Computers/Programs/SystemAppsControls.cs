@@ -1,12 +1,15 @@
 using System.Linq;
+using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -219,6 +222,7 @@ public sealed class DownloaderUiControl : ProgramUiControl
     private sealed class RepoRowWidgets
     {
         public required ContentBoxContainer Row;
+        public required ContentTextureRect IconRect;
         public required ContentLabel Label;
         public required ContentButton DownloadBtn;
     }
@@ -230,9 +234,16 @@ public sealed class DownloaderUiControl : ProgramUiControl
         public required ContentButton UploadBtn;
     }
 
+    private readonly ProgramIconResolver _icons;
     private readonly ContentLabel _headerLabel;
     private readonly ContentLabel _statusLabel;
     private readonly ContentButton _cancelBtn;
+
+    private readonly ContentBoxContainer _serverSelectorSection;
+    private readonly ContentWrapContainer _serverButtonsWrap;
+    private string _serverSelectorSignature = string.Empty;
+
+    private readonly ContentWrapContainer _catRow;
 
     private readonly ContentBoxContainer _repoSection;
     private readonly ContentLabel _repoOfflineLabel;
@@ -252,6 +263,12 @@ public sealed class DownloaderUiControl : ProgramUiControl
 
     public DownloaderUiControl()
     {
+        _icons = new ProgramIconResolver(
+            IoCManager.Resolve<IEntityManager>(),
+            IoCManager.Resolve<IPrototypeManager>(),
+            IoCManager.Resolve<IResourceCache>(),
+            IoCManager.Resolve<IComponentFactory>());
+
         HorizontalExpand = true;
         VerticalExpand = true;
 
@@ -273,12 +290,36 @@ public sealed class DownloaderUiControl : ProgramUiControl
         root.AddChild(_headerLabel);
         root.AddChild(statusRow);
 
-        var catRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4, Margin = new Thickness(0, 0, 0, 4) };
+        _serverSelectorSection = new ContentBoxContainer
+        {
+            Name = "DownloaderServerSelector",
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            Margin = new Thickness(0, 0, 0, 4),
+            SeparationOverride = 6,
+            Visible = false
+        };
+        _serverSelectorSection.AddChild(new ContentLabel
+        {
+            Text = "Servers:",
+            FontColorOverride = Color.FromHex("#88CCCC"),
+            VerticalAlignment = VAlignment.Center
+        });
+        _serverButtonsWrap = new ContentWrapContainer
+        {
+            HorizontalExpand = true,
+            HorizontalSeparation = 4,
+            VerticalSeparation = 4
+        };
+        _serverSelectorSection.AddChild(_serverButtonsWrap);
+        root.AddChild(_serverSelectorSection);
+
+        _catRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4, Margin = new Thickness(0, 0, 0, 4) };
         void AddCat(string c)
         {
             var btn = new ContentButton { Text = c, MinWidth = 60 };
             btn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.SelectCategory, c));
-            catRow.AddChild(btn);
+            _catRow.AddChild(btn);
         }
         AddCat("All");
         AddCat("Programs");
@@ -287,8 +328,8 @@ public sealed class DownloaderUiControl : ProgramUiControl
         AddCat("Documents");
         var refreshBtn = new ContentButton { Text = "Refresh", MinWidth = 65 };
         refreshBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.Refresh));
-        catRow.AddChild(refreshBtn);
-        root.AddChild(catRow);
+        _catRow.AddChild(refreshBtn);
+        root.AddChild(_catRow);
 
         var scroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true };
         var listContainer = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
@@ -331,6 +372,40 @@ public sealed class DownloaderUiControl : ProgramUiControl
         _cancelBtn.Visible = state.ActiveTransfers.Count > 0;
         _cancelBtn.Text = state.ActiveTransfers.Count > 1 ? $"Cancel All ({state.ActiveTransfers.Count})" : "Cancel Transfer";
 
+        // Server selector: only shown when multiple servers are reachable.
+        if (state.AvailableServers.Count > 1)
+        {
+            _serverSelectorSection.Visible = true;
+            var sig = $"{state.ServerGuid}|{string.Join(",", state.AvailableServers.Select(s => $"{s.Guid}:{s.Name}"))}";
+            if (!string.Equals(_serverSelectorSignature, sig, StringComparison.Ordinal))
+            {
+                _serverSelectorSignature = sig;
+                _serverButtonsWrap.RemoveAllChildren();
+                foreach (var srv in state.AvailableServers)
+                {
+                    var capturedGuid = srv.Guid;
+                    var isSelected = srv.Guid.Equals(state.ServerGuid, StringComparison.OrdinalIgnoreCase);
+                    var srvBtn = new ContentButton
+                    {
+                        Name = $"DownloaderServerBtn_{srv.Guid}",
+                        Text = isSelected ? $"[{srv.Name}]" : srv.Name,
+                        ToolTip = $"{srv.Name} ({srv.Guid})",
+                        MinWidth = 90,
+                        Disabled = isSelected
+                    };
+                    srvBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.SelectServer, capturedGuid));
+                    _serverButtonsWrap.AddChild(srvBtn);
+                }
+            }
+        }
+        else
+        {
+            _serverSelectorSection.Visible = false;
+            _serverSelectorSignature = string.Empty;
+        }
+
+        _catRow.Visible = state.IsServerOnline;
+
         var activeDownloadByPath = new Dictionary<string, DownloaderTransferDto>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in state.ActiveTransfers)
         {
@@ -343,7 +418,16 @@ public sealed class DownloaderUiControl : ProgramUiControl
         _repoOfflineLabel.Visible = !state.IsServerOnline;
         _repoRowsBox.Visible = state.IsServerOnline;
 
-        if (state.IsServerOnline)
+        if (!state.IsServerOnline)
+        {
+            if (_repoRows.Count > 0)
+            {
+                _repoRowsBox.RemoveAllChildren();
+                _repoRows.Clear();
+                _repoOrder.Clear();
+            }
+        }
+        else
         {
             var sortedItems = state.Items
                 .OrderBy(i => !activeDownloadByPath.ContainsKey(i.RemotePath))
@@ -368,22 +452,40 @@ public sealed class DownloaderUiControl : ProgramUiControl
                         Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
                         HorizontalExpand = true,
                         Margin = new Thickness(0, 2),
+                        SeparationOverride = 6,
+                        MouseFilter = MouseFilterMode.Pass
+                    };
+                    var iconRect = new ContentTextureRect
+                    {
+                        Name = "DownloaderItemIcon",
+                        DisplaySize = new Vector2(22, 22),
+                        HorizontalAlignment = HAlignment.Center,
+                        VerticalAlignment = VAlignment.Center,
+                        Visible = false,
                         MouseFilter = MouseFilterMode.Pass
                     };
                     var lbl = new ContentLabel
                     {
                         HorizontalExpand = true,
+                        VerticalAlignment = VAlignment.Center,
                         MouseFilter = MouseFilterMode.Pass
                     };
                     var dlBtn = new ContentButton { MinWidth = 90 };
                     var capturedPath = itemPath;
                     dlBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.DownloadItem, capturedPath));
+                    row.AddChild(iconRect);
                     row.AddChild(lbl);
                     row.AddChild(dlBtn);
 
-                    widgets = new RepoRowWidgets { Row = row, Label = lbl, DownloadBtn = dlBtn };
+                    widgets = new RepoRowWidgets { Row = row, IconRect = iconRect, Label = lbl, DownloadBtn = dlBtn };
                     _repoRows[itemPath] = widgets;
                 }
+
+                var iconTex = !string.IsNullOrWhiteSpace(item.PrototypeId)
+                    ? _icons.ResolveProgramIcon(item.PrototypeId)
+                    : null;
+                widgets.IconRect.Texture = iconTex;
+                widgets.IconRect.Visible = iconTex != null;
 
                 widgets.Row.ToolTip = reqTip;
                 widgets.Label.ToolTip = reqTip;
@@ -472,7 +574,18 @@ public sealed class DownloaderUiControl : ProgramUiControl
         }
 
         // 3. Update local uploadable rows in-place.
-        _uploadSection.Visible = state.LocalUploadables.Count > 0;
+        _uploadSection.Visible = state.IsServerOnline && state.LocalUploadables.Count > 0;
+        if (!state.IsServerOnline)
+        {
+            if (_uploadRows.Count > 0)
+            {
+                _uploadRowsBox.RemoveAllChildren();
+                _uploadRows.Clear();
+                _uploadOrder.Clear();
+            }
+
+            return;
+        }
         var newUploadOrder = new List<string>(state.LocalUploadables.Count);
         foreach (var local in state.LocalUploadables)
         {

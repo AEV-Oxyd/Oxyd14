@@ -37,6 +37,7 @@ public sealed class IdModifierUiState : BoundUserInterfaceState
     public string TargetJobTitle { get; }
     public string TargetJobPrototype { get; }
     public List<string> TargetAccessTags { get; }
+    public int UnknownTargetAccessCount { get; }
     public string StatusMessage { get; }
     public bool IsLocked { get; }
 
@@ -58,7 +59,8 @@ public sealed class IdModifierUiState : BoundUserInterfaceState
         string targetJobPrototype,
         List<string> targetAccessTags,
         string statusMessage,
-        bool isLocked = false)
+        bool isLocked = false,
+        int unknownTargetAccessCount = 0)
     {
         SlotCount = slotCount;
         HasRequiredModificationHardware = hasRequiredModificationHardware;
@@ -76,6 +78,7 @@ public sealed class IdModifierUiState : BoundUserInterfaceState
         TargetJobTitle = targetJobTitle;
         TargetJobPrototype = targetJobPrototype;
         TargetAccessTags = targetAccessTags;
+        UnknownTargetAccessCount = unknownTargetAccessCount;
         StatusMessage = statusMessage;
         IsLocked = isLocked;
     }

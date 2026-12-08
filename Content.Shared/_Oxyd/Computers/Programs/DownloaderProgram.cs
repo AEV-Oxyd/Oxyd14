@@ -99,6 +99,19 @@ public sealed class LocalUploadCandidateDto
 }
 
 [Serializable, NetSerializable]
+public sealed class DownloaderServerDto
+{
+    public string Guid { get; }
+    public string Name { get; }
+
+    public DownloaderServerDto(string guid, string name)
+    {
+        Guid = guid;
+        Name = name;
+    }
+}
+
+[Serializable, NetSerializable]
 public sealed class DownloaderUiState : BoundUserInterfaceState
 {
     public string ServerName { get; }
@@ -112,6 +125,7 @@ public sealed class DownloaderUiState : BoundUserInterfaceState
     public List<RepositoryItemDto> Items { get; }
     public List<LocalUploadCandidateDto> LocalUploadables { get; }
     public List<DownloaderTransferDto> ActiveTransfers { get; }
+    public List<DownloaderServerDto> AvailableServers { get; }
 
     public DownloaderUiState(
         string serverName,
@@ -124,7 +138,8 @@ public sealed class DownloaderUiState : BoundUserInterfaceState
         string selectedCategory,
         List<RepositoryItemDto> items,
         List<LocalUploadCandidateDto> localUploadables,
-        List<DownloaderTransferDto>? activeTransfers = null)
+        List<DownloaderTransferDto>? activeTransfers = null,
+        List<DownloaderServerDto>? availableServers = null)
     {
         ServerName = serverName;
         ServerGuid = serverGuid;
@@ -137,6 +152,7 @@ public sealed class DownloaderUiState : BoundUserInterfaceState
         Items = items;
         LocalUploadables = localUploadables;
         ActiveTransfers = activeTransfers ?? new();
+        AvailableServers = availableServers ?? new();
     }
 }
 
@@ -145,6 +161,7 @@ public enum DownloaderAction : byte
 {
     Refresh,
     SelectCategory,
+    SelectServer,
     DownloadItem,
     UploadFile,
     CancelTransfer,

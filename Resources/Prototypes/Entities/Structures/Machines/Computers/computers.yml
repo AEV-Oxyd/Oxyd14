@@ -569,25 +569,26 @@
   parent: BaseComputerAiAccess
   id: ComputerResearchAndDevelopment
   name: R&D computer
-  description: A computer used to interface with R&D tools.
+  description: A computer used to interface with R&D tools and networked R&D servers.
   components:
   - type: ComputerVisuals
     stateScreen: rdcomp
     stateKeys: rd_key
-  - type: ResearchClient
-  - type: ResearchConsole
   - type: ActiveRadio
     channels:
     - Science
-  - type: TechnologyDatabase
-  - type: ActivatableUI
-    key: enum.ResearchConsoleUiKey.Key
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydResearchConsoleEmbeddedController
+    borderColor: "#B211B2"
+    title: "R&D CONSOLE"
+    subtitle: " | Research Terminal"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
   - type: UserInterface
     interfaces:
-      enum.ResearchConsoleUiKey.Key:
-        type: ResearchConsoleBoundUserInterface
-      enum.ResearchClientUiKey.Key:
-        type: ResearchClientBoundUserInterface
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: ApcPowerReceiver

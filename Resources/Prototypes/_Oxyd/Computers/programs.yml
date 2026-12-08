@@ -791,3 +791,27 @@
     interfaces:
       enum.ProgramUiKey.Key:
         type: SolarControlProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydResearchConsoleProgram
+  name: R&D console program
+  description: Connects to networked R&D servers to view the research tree, spend research points, and unlock technologies.
+  components:
+  - type: Program
+    title: "R&D Console"
+    screenState: "rdcomp"
+    ramUsageMb: 64
+    fileSizeBytes: 131072
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Research
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: ResearchConsoleProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ResearchConsoleProgramBui

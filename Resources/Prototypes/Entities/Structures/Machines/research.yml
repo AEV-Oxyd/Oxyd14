@@ -23,6 +23,42 @@
     color: "#b211b2"
   - type: LitOnPowered
   - type: ResearchServer
+  - type: DeviceNetwork
+    deviceNetId: Wired
+    autoConnect: true
+  - type: DataServer
+    serverProtocols:
+      - ResearchService
+    autoSyncRecords: false
+    allowRemoteAuth: true
+  - type: AccessReader
+    access: [["Research"], ["SystemAdmin"]]
+  - type: Lock
+    locked: true
+    unlockOnClick: false
+    lockOnClick: false
+    showLockVerbs: false
+    toggleOnIdSwipe: true
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydResearchServerEmbeddedController
+    borderColor: "#B211B2"
+    title: "R&D SERVER"
+    subtitle: " | Research Mainframe"
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
   - type: TechnologyDatabase
     supportedDisciplines:
     - Industrial
