@@ -47,11 +47,6 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentButton _deviceTabBtn;
     private readonly OsActiveAppsBar _activeAppsBar;
     private readonly ContentBoxContainer _utilitiesBar;
-    private readonly ContentButton _osAccBtn;
-    private readonly ContentButton _osAuthBtn;
-    private readonly TextureRect _osAuthCardBg;
-    private bool _hasOsAuth;
-    private string _nextAccPath = string.Empty;
 
     private readonly ContentScrollContainer _homeScroll;
     private readonly ContentLabel _roundTimeLabel;
@@ -172,35 +167,6 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             SeparationOverride = 3
         };
 
-        _osAccBtn = new ContentButton
-        {
-            Name = "PdaOsAccSelectorButton",
-            Text = "Key",
-            ToolTip = "Select .acc access keyfile for OS session",
-            Visible = false,
-            VerticalAlignment = VAlignment.Stretch,
-            Margin = new Thickness(0)
-        };
-        _osAccBtn.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.SelectAcc, _nextAccPath));
-
-        _osAuthBtn = new ContentButton
-        {
-            Name = "PdaOsAuthButton",
-            Text = "Auth",
-            ToolTip = "Swipe ID card to authenticate OS session",
-            Visible = false,
-            VerticalAlignment = VAlignment.Stretch,
-            Margin = new Thickness(0)
-        };
-        _osAuthBtn.OnPressed += _ =>
-        {
-            if (_hasOsAuth)
-                SendProgramMessage(new PdaOsLogoutAuthMessage());
-            else
-                SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.SwipeAuth));
-        };
-        _osAuthCardBg = OsUiControl.AttachInsertedIdCardBackground(_osAuthBtn, _entMan);
-
         var shutDownBtn = new ContentButton
         {
             Name = "PdaShutDownButton",
@@ -213,8 +179,6 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
 
         topBarRow.AddChild(_unifiedTabBar);
         topBarRow.AddChild(_utilitiesBar);
-        topBarRow.AddChild(_osAccBtn);
-        topBarRow.AddChild(_osAuthBtn);
         topBarRow.AddChild(shutDownBtn);
         topBarPanel.AddChild(topBarRow);
         root.AddChild(topBarPanel);
@@ -564,14 +528,6 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         _deviceView.Visible = activeView == OsShellView.System;
         _childViewport.Visible = activeView == OsShellView.ActiveApp;
 
-        _nextAccPath = OsUiControl.UpdateAccSelectorButton(_osAccBtn, state.Hardware);
-        _hasOsAuth = OsUiControl.UpdateOsAuthControl(
-            _osAuthBtn,
-            _osAuthCardBg,
-            state.OsAuthLabel,
-            state.Hardware,
-            hasInsertedIdOverride: state.InsertedIdName != null || state.Hardware.HasInsertedIdCard);
-
         RebuildUnifiedTabBar(state, activeView);
         RebuildUtilitiesBar(state);
         RebuildHomeView(state);
@@ -829,19 +785,6 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             AddSlotActionBtn(_slotActionsWrap, "Eject pAI", ComputerActions.EjectPai, disabled: false);
 
         var hw = state.Hardware;
-        foreach (var accPath in hw.AvailableAccFiles)
-        {
-            var isSelected = string.Equals(accPath, hw.SelectedAccFile, StringComparison.OrdinalIgnoreCase);
-            var chip = new ContentButton
-            {
-                Text = $"Key: {accPath}",
-                Pressed = isSelected,
-                ToolTip = isSelected ? $"Clear active key {accPath}" : $"Authenticate OS session with {accPath}"
-            };
-            var captured = accPath;
-            chip.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.SelectAcc, isSelected ? string.Empty : captured));
-            _slotActionsWrap.AddChild(chip);
-        }
         var netStr = hw.HasNetworkCard
             ? $"{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
             : "NONE";

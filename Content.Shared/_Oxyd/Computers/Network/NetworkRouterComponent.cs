@@ -26,16 +26,16 @@ public sealed class ActiveNetworkConnectionRecord
 /// Records routed packets, tracks active connections (Downloads, Uploads, SSH, Screen Shares),
 /// maintains DNS service mappings, and enforces GUID blacklists.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent]
 public sealed partial class NetworkRouterComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HashSet<string> BlacklistedGuids = new();
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HashSet<string> ConnectedDevices = new();
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public Dictionary<string, string> DnsRecords = new();
 
     /// <summary>
@@ -45,7 +45,7 @@ public sealed partial class NetworkRouterComponent : Component
     [ViewVariables]
     public HashSet<string> RemovedDnsKeys = new();
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<string> ConnectionLogs = new();
 
     [ViewVariables]

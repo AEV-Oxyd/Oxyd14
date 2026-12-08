@@ -2704,8 +2704,9 @@ public sealed partial class StationAppsSystem : EntitySystem
 
             case CommsConsoleAction.RevokeAuth:
                 ent.Comp.AuthorizedBySwipedCard = false;
-                _computer.ClearOsSession(compUid, suppressInsertedCards: true);
-                ent.Comp.StatusMessage = "Card authorization revoked.";
+                ent.Comp.StatusMessage = _computer.TryLogoutOsSession(compUid, msg.Actor, out var revokeMsg)
+                    ? "Card authorization revoked."
+                    : revokeMsg;
                 break;
         }
 

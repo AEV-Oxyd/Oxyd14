@@ -829,6 +829,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
         if (!_computerQuery.Resolve(compUid, ref comp, false) || !Exists(cardUid))
             return false;
 
+        if (comp.Template == ComputerTemplate.Pda)
+            return false;
+
         var tags = _access.FindAccessTags(cardUid);
         comp.OsAuthAccessTags.Clear();
         foreach (var t in tags)
@@ -937,31 +940,172 @@ public sealed partial class OxydComputerSystem : EntitySystem
     }
 
     /// <summary>
-    /// Clears any active OS-level user authentication session on this computer (swiped ID, selected .acc, and suppresses inserted ID cards until changed).
+    /// Clears any active OS-level user authentication session on this computer (swiped ID and selected .acc).
+    /// As long as an ID card is still physically in a slot, the computer will not log out.
     /// </summary>
-    public void ClearOsSession(EntityUid compUid, OxydComputerComponent? comp = null, bool suppressInsertedCards = true)
+    public bool ClearOsSession(EntityUid compUid, OxydComputerComponent? comp = null, bool suppressInsertedCards = false)
     {
         if (!_computerQuery.Resolve(compUid, ref comp, false))
-            return;
+            return false;
+
+        if (GetInsertedIdCards(compUid).Count > 0)
+        {
+            if (comp.OsSuppressInsertedIdCards)
+            {
+                comp.OsSuppressInsertedIdCards = false;
+                Dirty(compUid, comp);
+                RaiseOsAuthChanged(compUid, comp);
+            }
+
+            return false;
+        }
 
         var hadSession = !string.IsNullOrEmpty(comp.OsAuthLabel) ||
                          comp.OsAuthAccessTags.Count > 0 ||
                          !string.IsNullOrEmpty(comp.OsActiveAccFilePath) ||
+                         comp.OsSuppressInsertedIdCards ||
                          comp.AuthenticatedRemoteServerGuids.Count > 0;
-        var hasInsertedCards = suppressInsertedCards && GetInsertedIdCards(compUid).Count > 0;
-        if (!hadSession && !hasInsertedCards)
-            return;
+        if (!hadSession)
+            return true;
 
         comp.OsAuthUserName = string.Empty;
         comp.OsAuthJobTitle = string.Empty;
         comp.OsAuthLabel = string.Empty;
         comp.OsAuthAccessTags.Clear();
         comp.OsActiveAccFilePath = null;
-        comp.OsSuppressInsertedIdCards = hasInsertedCards;
+        comp.OsSuppressInsertedIdCards = false;
         comp.AuthenticatedRemoteServerGuids.Clear();
         Dirty(compUid, comp);
 
         RaiseOsAuthChanged(compUid, comp);
+        return true;
+    }
+
+    /// <summary>
+    /// Logs out the OS-level user authentication session. If any ID card is physically inserted
+    /// in a slot, attempts to eject it into the user's hands first; as long as an ID card remains
+    /// physically in a slot, the session will not log out.
+    /// </summary>
+    public bool TryLogoutOsSession(
+        EntityUid compUid,
+        EntityUid? actor,
+        out string message,
+        OxydComputerComponent? comp = null)
+    {
+        message = string.Empty;
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+        {
+            message = "Computer unavailable.";
+            return false;
+        }
+
+        if (comp.Template == ComputerTemplate.Pda)
+        {
+            message = "PDAs use their inserted ID card.";
+            return false;
+        }
+
+        var insertedBefore = GetInsertedIdCards(compUid);
+        var ejectedCount = 0;
+        if (insertedBefore.Count > 0)
+            TryEjectInsertedIdCards(compUid, actor, out ejectedCount, comp);
+
+        if (GetInsertedIdCards(compUid).Count > 0)
+        {
+            message = "Cannot log out while an ID card is still inserted.";
+            return false;
+        }
+
+        ClearOsSession(compUid, comp);
+        message = ejectedCount > 0
+            ? "Ejected ID card and logged out."
+            : "OS session logged out.";
+        return true;
+    }
+
+    private bool IsUserPhysicallyNearHost(EntityUid compUid, EntityUid? hostUid, EntityUid user)
+    {
+        var anchor = hostUid is { Valid: true } h && Exists(h) ? h : compUid;
+        var current = anchor;
+        while (_container.TryGetContainingContainer((current, null), out var container))
+        {
+            if (container.Owner == user)
+                return true;
+            current = container.Owner;
+        }
+
+        return _interaction.InRangeUnobstructed(user, current);
+    }
+
+    public bool TryEjectInsertedIdCards(
+        EntityUid compUid,
+        EntityUid? actor,
+        out int ejectedCount,
+        OxydComputerComponent? comp = null)
+    {
+        ejectedCount = 0;
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return false;
+
+        if (actor is not { Valid: true } user || !Exists(user))
+            return GetInsertedIdCards(compUid).Count == 0;
+
+        if (!IsUserPhysicallyNearHost(compUid, comp.HostMachine, user))
+            return GetInsertedIdCards(compUid).Count == 0;
+
+        if (comp.HostMachine is { } hostUid && Exists(hostUid))
+        {
+            if (TryComp<PdaComponent>(hostUid, out var pda) &&
+                pda.IdSlot.ContainerSlot != null &&
+                pda.IdSlot.Item is { Valid: true } pdaCard &&
+                Exists(pdaCard) &&
+                HasComp<IdCardComponent>(pdaCard) &&
+                _itemSlots.TryEjectToHands(hostUid, pda.IdSlot, user))
+            {
+                ejectedCount++;
+            }
+
+            if (TryComp<ItemSlotsComponent>(hostUid, out var hostSlots))
+            {
+                foreach (var slot in hostSlots.Slots.Values)
+                {
+                    if (slot.Item is { Valid: true } sId &&
+                        Exists(sId) &&
+                        HasComp<IdCardComponent>(sId) &&
+                        _itemSlots.TryEjectToHands(hostUid, slot, user))
+                    {
+                        ejectedCount++;
+                    }
+                }
+            }
+        }
+
+        var orderedParts = new List<EntityUid>();
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModule, out var idMod1) && idMod1.Item is { Valid: true } p1)
+            orderedParts.Add(p1);
+        if (TryGetSlotSafe(compUid, ModularComputerComponent.SlotIdModuleSecondary, out var idMod2) && idMod2.Item is { Valid: true } p2)
+            orderedParts.Add(p2);
+        foreach (var extra in GetInstalledHardwareEntities(compUid).OrderBy(e => e.Id))
+        {
+            if (!orderedParts.Contains(extra))
+                orderedParts.Add(extra);
+        }
+
+        foreach (var part in orderedParts)
+        {
+            if (TryComp<ComputerIdCardSlotModuleComponent>(part, out var reader) &&
+                reader.Mode == ComputerCardReaderMode.Slot &&
+                TryGetSlotSafe(part, reader.CardSlotId, out var cardSlot) &&
+                cardSlot.Item is { Valid: true } slotCard &&
+                Exists(slotCard) &&
+                HasComp<IdCardComponent>(slotCard) &&
+                _itemSlots.TryEjectToHands(part, cardSlot, user))
+            {
+                ejectedCount++;
+            }
+        }
+
+        return GetInsertedIdCards(compUid).Count == 0;
     }
 
     public bool TrySelectOsAccFile(EntityUid compUid, string? pathOrKey, out string message, OxydComputerComponent? comp = null)
@@ -970,6 +1114,12 @@ public sealed partial class OxydComputerSystem : EntitySystem
         if (!_computerQuery.Resolve(compUid, ref comp, false))
         {
             message = "Computer unavailable.";
+            return false;
+        }
+
+        if (comp.Template == ComputerTemplate.Pda)
+        {
+            message = "PDAs use their inserted ID card.";
             return false;
         }
 
@@ -1010,6 +1160,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
         OxydComputerComponent? comp = null)
     {
         if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return false;
+
+        if (comp.Template == ComputerTemplate.Pda)
             return false;
 
         comp.OsAuthAccessTags.Clear();
@@ -1087,6 +1240,12 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 if (!string.IsNullOrWhiteSpace(cardName))
                     labelParts.Add(cardName);
             }
+        }
+
+        if (comp.Template == ComputerTemplate.Pda)
+        {
+            label = string.Join(", ", labelParts.Distinct());
+            return;
         }
 
         if (comp.OsAuthAccessTags.Count > 0)
@@ -1245,12 +1404,19 @@ public sealed partial class OxydComputerSystem : EntitySystem
             ClearOsSession(compUid, comp, suppressInsertedCards: false);
             foreach (var progUid in comp.RunningPrograms.ToList())
             {
+                if (Exists(progUid))
+                    _ui.CloseUis(progUid);
+
                 if (progUid == comp.BootProgram || !Exists(progUid))
                     continue;
 
                 var deactEv = new ProgramDeactivatedEvent(compUid, progUid);
                 RaiseLocalEvent(progUid, ref deactEv);
             }
+        }
+        else if (!comp.SoftwareLocked)
+        {
+            OpenRunningProgramUisForCurrentViewers(compUid, comp);
         }
 
         UpdateComputerDisplayUi(compUid, comp);
@@ -1397,6 +1563,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         foreach (var progUid in comp.RunningPrograms.ToList())
         {
+            if (Exists(progUid))
+                _ui.CloseUis(progUid);
+
             if (progUid == comp.BootProgram || !Exists(progUid))
                 continue;
 
@@ -1426,6 +1595,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
             _fileSystem.LogSystemActivity(driveUid.Value, "SEC-LOCK", logReason, comp: fs);
 
         UpdateComputerDisplayUi(compUid, comp);
+        if (!IsHostLocked(compUid, comp))
+            OpenRunningProgramUisForCurrentViewers(compUid, comp);
     }
 
     [SubscribeLocalEvent]
@@ -2140,6 +2311,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
         }
 
         UpdateComputerDisplayUi(compUid, comp);
+        if (!IsHostLocked(compUid, comp))
+            OpenRunningProgramUisForCurrentViewers(compUid, comp);
     }
 
     public void ShutDownComputer(EntityUid compUid, OxydComputerComponent? comp = null, bool updateUi = true, bool manualShutdown = false)
@@ -2189,6 +2362,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         if (updateUi)
             UpdateComputerDisplayUi(compUid, comp);
+        if (!IsHostLocked(compUid, comp))
+            OpenRunningProgramUisForCurrentViewers(compUid, comp);
     }
 
     public void RebootComputer(EntityUid compUid, OxydComputerComponent? comp = null)
@@ -2501,10 +2676,13 @@ public sealed partial class OxydComputerSystem : EntitySystem
         _ui.OpenUi(compUid, key, actor);
         UpdateComputerDisplayUi(compUid, comp);
 
-        foreach (var progUid in comp.RunningPrograms)
+        if (!comp.SoftwareLocked && !IsHostLocked(compUid, comp))
         {
-            if (Exists(progUid))
-                _ui.OpenUi(progUid, ProgramUiKey.Key, actor);
+            foreach (var progUid in comp.RunningPrograms)
+            {
+                if (Exists(progUid))
+                    _ui.OpenUi(progUid, ProgramUiKey.Key, actor);
+            }
         }
     }
 
@@ -2529,6 +2707,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
     private void OpenRunningProgramUisForCurrentViewers(EntityUid compUid, OxydComputerComponent comp)
     {
+        if (comp.SoftwareLocked || IsHostLocked(compUid, comp))
+            return;
+
         foreach (var actor in GetAllComputerViewers(compUid, comp))
         {
             if (TryComp<ActorComponent>(actor, out var actorComp))
@@ -2548,6 +2729,9 @@ public sealed partial class OxydComputerSystem : EntitySystem
             return;
 
         _remoteScreen.AuthorizeNewProgramForRemoteViewers(compUid, progUid);
+
+        if (comp.SoftwareLocked || IsHostLocked(compUid, comp))
+            return;
 
         var viewers = GetAllComputerViewers(compUid, comp);
         var primaryKey = GetPrimaryUiKey(compUid, comp);
@@ -3125,6 +3309,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
             _remoteScreen.DetachViewer(EntityUid.Invalid, targetComputerUid: compUid);
 
         UpdateComputerDisplayUi(compUid, comp);
+        if (!IsHostLocked(compUid, comp))
+            OpenRunningProgramUisForCurrentViewers(compUid, comp);
     }
 
     public bool SendPacketToHost(

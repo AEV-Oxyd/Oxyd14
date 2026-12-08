@@ -335,9 +335,16 @@ public sealed partial class OsProgramSystem : EntitySystem
                     _computer.SendComputerToast(compUid, swipeMsg, swipeOk ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning, sourceTitle, actor);
                 return;
             case ComputerActions.LogoutAuth:
-                _computer.ClearOsSession(compUid);
-                _computer.SendComputerToast(compUid, "OS session logged out.", ComputerToastSeverity.Info, sourceTitle, actor);
+            {
+                var logoutOk = _computer.TryLogoutOsSession(compUid, actor, out var logoutMsg);
+                _computer.SendComputerToast(
+                    compUid,
+                    string.IsNullOrWhiteSpace(logoutMsg) ? "OS session logged out." : logoutMsg,
+                    logoutOk ? ComputerToastSeverity.Info : ComputerToastSeverity.Warning,
+                    sourceTitle,
+                    actor);
                 return;
+            }
             case ComputerActions.SetDownloadAccess:
             {
                 if (!_computer.HasAnyAccessTag(
@@ -509,7 +516,9 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        _computer.ClearOsSession(compUid);
+        if (!_computer.TryLogoutOsSession(compUid, args.Actor, out var logoutMsg))
+            _computer.SendComputerToast(compUid, logoutMsg, ComputerToastSeverity.Warning, "OS", args.Actor);
+
         UpdateOsUi(ent.Owner);
     }
 

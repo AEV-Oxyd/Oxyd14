@@ -218,17 +218,6 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         var targets = new HashSet<NetEntity> { GetNetEntity(targetComputerUid) };
         var pvsEntities = new HashSet<EntityUid> { targetComputerUid };
 
-        if (targetComp.HostMachine is { Valid: true } hostUid && Exists(hostUid))
-        {
-            pvsEntities.Add(hostUid);
-            if (Transform(hostUid).MapUid is { Valid: true } hostMapUid && Exists(hostMapUid))
-                pvsEntities.Add(hostMapUid);
-        }
-        else if (Transform(targetComputerUid).MapUid is { Valid: true } compMapUid && Exists(compMapUid))
-        {
-            pvsEntities.Add(compMapUid);
-        }
-
         if (TryComp<ComputerStatsComponent>(targetComputerUid, out var stats) &&
             stats.PrimaryDriveUid is { } driveUid &&
             Exists(driveUid))
@@ -260,10 +249,13 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         _ui.OpenUi(targetComputerUid, key, actor);
         _computer.UpdateComputerDisplayUi(targetComputerUid, targetComp);
 
-        foreach (var progUid in targetComp.RunningPrograms)
+        if (!targetComp.SoftwareLocked && !_computer.IsHostLocked(targetComputerUid, targetComp))
         {
-            if (Exists(progUid))
-                _ui.OpenUi(progUid, ProgramUiKey.Key, actor);
+            foreach (var progUid in targetComp.RunningPrograms)
+            {
+                if (Exists(progUid))
+                    _ui.OpenUi(progUid, ProgramUiKey.Key, actor);
+            }
         }
 
         _bandwidth.RecordScreenSharingBandwidth(targetComputerUid, _router.ResolveComputerFromProgram(terminalProgUid));
@@ -376,7 +368,9 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         if (!_ui.IsUiOpen(compUid, key, actor))
             _ui.OpenUi(compUid, key, actor);
 
-        if (TryComp<OxydComputerComponent>(compUid, out var comp))
+        if (TryComp<OxydComputerComponent>(compUid, out var comp) &&
+            !comp.SoftwareLocked &&
+            !_computer.IsHostLocked(compUid, comp))
         {
             foreach (var progUid in comp.RunningPrograms)
             {
@@ -415,10 +409,13 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         _ui.OpenUi(compUid, key, actor);
         _computer.UpdateComputerDisplayUi(compUid, comp);
 
-        foreach (var progUid in comp.RunningPrograms)
+        if (!comp.SoftwareLocked && !_computer.IsHostLocked(compUid, comp))
         {
-            if (Exists(progUid) && !_ui.IsUiOpen(progUid, ProgramUiKey.Key, actor))
-                _ui.OpenUi(progUid, ProgramUiKey.Key, actor);
+            foreach (var progUid in comp.RunningPrograms)
+            {
+                if (Exists(progUid) && !_ui.IsUiOpen(progUid, ProgramUiKey.Key, actor))
+                    _ui.OpenUi(progUid, ProgramUiKey.Key, actor);
+            }
         }
     }
 

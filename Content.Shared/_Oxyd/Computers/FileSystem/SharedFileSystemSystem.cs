@@ -57,15 +57,6 @@ public partial class SharedFileSystemSystem : EntitySystem
         InitializeFileTimestamps(ent.Owner, ent.Comp);
     }
 
-    [SubscribeLocalEvent]
-    private void OnAfterState(Entity<FileSystemComponent> ent, ref AfterAutoHandleStateEvent args)
-    {
-        long total = 0;
-        foreach (var h in ent.Comp.NetworkedHeaders)
-            total += Math.Max(0, h.Size);
-        ent.Comp.UsedStorageBytes = total >= int.MaxValue ? int.MaxValue : (int) total;
-    }
-
     public static string NormalizePath(string rawPath)
     {
         if (string.IsNullOrWhiteSpace(rawPath))
@@ -130,7 +121,7 @@ public partial class SharedFileSystemSystem : EntitySystem
         }
 
         RecalculateStorageUsage(comp);
-        UpdateNetworkedHeaders(uid, comp);
+        Dirty(uid, comp);
     }
 
     /// <summary>
@@ -166,23 +157,15 @@ public partial class SharedFileSystemSystem : EntitySystem
         }
 
         RecalculateStorageUsage(comp);
-        UpdateNetworkedHeaders(uid, comp);
+        Dirty(uid, comp);
         RaiseFileSystemChanged(uid, normPath);
     }
 
     public void RecalculateStorageUsage(FileSystemComponent comp)
     {
         long total = 0;
-        if (comp.Files.Count > 0)
-        {
-            foreach (var f in comp.Files.Values)
-                total += Math.Max(0, f.Size);
-        }
-        else
-        {
-            foreach (var h in comp.NetworkedHeaders)
-                total += Math.Max(0, h.Size);
-        }
+        foreach (var f in comp.Files.Values)
+            total += Math.Max(0, f.Size);
 
         comp.UsedStorageBytes = total >= int.MaxValue ? int.MaxValue : (int) total;
     }
@@ -487,7 +470,7 @@ public partial class SharedFileSystemSystem : EntitySystem
         file.LastModified = _timing.CurTime;
         comp.Files[fullPath] = file;
         RecalculateStorageUsage(comp);
-        UpdateNetworkedHeaders(uid, comp);
+        Dirty(uid, comp);
         RaiseFileSystemChanged(uid, fullPath);
         return true;
     }
@@ -506,7 +489,7 @@ public partial class SharedFileSystemSystem : EntitySystem
             // Rebuild dictionary so subsequent insertions always append at the end instead of reusing freed slots.
             comp.Files = new Dictionary<string, VirtualFile>(comp.Files);
             RecalculateStorageUsage(comp);
-            UpdateNetworkedHeaders(uid, comp);
+            Dirty(uid, comp);
             RaiseFileSystemChanged(uid, normPath);
             return true;
         }
@@ -561,7 +544,6 @@ public partial class SharedFileSystemSystem : EntitySystem
             rebuilt[kv.Key] = kv.Value;
 
         comp.Files = rebuilt;
-        UpdateNetworkedHeaders(uid, comp);
         RaiseFileSystemChanged(uid, normPath);
         return true;
     }
@@ -694,21 +676,6 @@ public partial class SharedFileSystemSystem : EntitySystem
             RaiseLocalEvent(parent, ref ev, broadcast: false);
             cur = parent;
         }
-    }
-
-    protected void UpdateNetworkedHeaders(EntityUid uid, FileSystemComponent comp)
-    {
-        comp.NetworkedHeaders = comp.Files.Values.Select(f => new FileHeader(
-            f.FullPath,
-            f.Name,
-            f.Extension,
-            f.Size,
-            f.FileTypeTag,
-            f.IsEncrypted,
-            f.IsReadOnly,
-            f.LastModified
-        )).ToList();
-        Dirty(uid, comp);
     }
 
     public void LogSystemActivity(

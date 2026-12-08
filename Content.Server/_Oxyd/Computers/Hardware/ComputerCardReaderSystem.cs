@@ -406,7 +406,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
                                 TryComp<ProgramComponent>(tp, out var tpComp) &&
                                 tpComp.PerTargetSwipeAuth;
 
-        if (!retained && !skipOsSessionAuth)
+        if (!skipOsSessionAuth)
             _computer.AuthenticateOsSession(ent.Owner, cardUid, args.User, ent.Comp);
 
         var scanned = new ProgramCardScannedEvent(ent.Owner, args.HostUid, cardUid, args.User, chosen.Value.Owner, retained);

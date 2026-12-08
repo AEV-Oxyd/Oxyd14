@@ -12498,4 +12498,91 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(uiComp!.ClientOpenInterfaces.ContainsKey(ComputerUiKey.Key), Is.True, "DEV DEBUG SERVER ComputerUiKey BUI must be open on client.");
         });
     }
+
+    [Test]
+    public async Task TestInsertedIdLogsInAndEjectsToHandsOnLogout()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var cardSys = Server.System<Content.Server._Oxyd.Computers.Hardware.ComputerCardReaderSystem>();
+        var handsSys = Server.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>();
+        var xformSys = Server.System<SharedTransformSystem>();
+
+        EntityUid wsHost = default;
+        EntityUid wsComp = default;
+        EntityUid bootProg = default;
+        EntityUid capCard = default;
+
+        await Server.WaitPost(() =>
+        {
+            var gridUid = SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid!.Value;
+            var playerCoords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            wsHost = SEntMan.SpawnEntity("ComputerWorkstation", playerCoords);
+            var hostComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost);
+            wsComp = hostComp.ComputerEntity!.Value;
+
+            var readerPart = SEntMan.SpawnEntity("ComputerPartIdCardSlot", playerCoords);
+            cardSys.TryInstallReaderModule(wsComp, readerPart);
+
+            compSys.BootComputer(wsComp);
+            bootProg = SEntMan.GetComponent<OxydComputerComponent>(wsComp).BootProgram!.Value;
+            capCard = SEntMan.SpawnEntity("CaptainIDCard", playerCoords);
+
+            var interactEv = new InteractUsingEvent(SPlayer, capCard, wsHost, playerCoords);
+            SEntMan.EventBus.RaiseLocalEvent(wsHost, interactEv);
+        });
+        await RunTicks(6);
+
+        await Server.WaitAssertion(() =>
+        {
+            var comp = SEntMan.GetComponent<OxydComputerComponent>(wsComp);
+            Assert.That(compSys.GetInsertedIdCards(wsComp), Contains.Item(capCard),
+                "Inserted ID card must be retained in the computer's ID slot.");
+            Assert.That(comp.OsAuthAccessTags, Is.Not.Empty,
+                "Inserting an ID card into a computer must log in the OS session.");
+            Assert.That(compSys.GetEffectiveOsAuthDisplayLabel(wsComp, comp), Is.Not.Empty);
+        });
+
+        // Move player out of physical range -> ClearOsSession / TryLogoutOsSession must NOT unlog while ID is still in the slot.
+        await Server.WaitPost(() =>
+        {
+            var farCoords = SEntMan.GetComponent<TransformComponent>(wsHost).Coordinates.Offset(new System.Numerics.Vector2(25f, 0f));
+            xformSys.SetCoordinates(SPlayer, farCoords);
+        });
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var loggedOut = compSys.TryLogoutOsSession(wsComp, SPlayer, out _);
+            Assert.That(loggedOut, Is.False, "Must not log out when the inserted ID card cannot be ejected from the slot.");
+            Assert.That(compSys.ClearOsSession(wsComp), Is.False, "ClearOsSession must not unlog while an ID card is physically in the slot.");
+            var comp = SEntMan.GetComponent<OxydComputerComponent>(wsComp);
+            Assert.That(compSys.GetInsertedIdCards(wsComp), Contains.Item(capCard));
+            Assert.That(comp.OsAuthAccessTags, Is.Not.Empty, "Session must remain logged in while ID card is physically in slot.");
+            Assert.That(compSys.GetEffectiveOsAuthDisplayLabel(wsComp, comp), Is.Not.Empty);
+        });
+
+        // Move player back in range and log out via OS BUI -> inserted ID card must be placed in hands and session logged out.
+        await Server.WaitPost(() =>
+        {
+            var nearCoords = SEntMan.GetComponent<TransformComponent>(wsHost).Coordinates;
+            xformSys.SetCoordinates(SPlayer, nearCoords);
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+        });
+        await RunTicks(4);
+
+        await SendBui(ProgramUiKey.Key, new OsLogoutAuthMessage(), FromServer(bootProg));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            var comp = SEntMan.GetComponent<OxydComputerComponent>(wsComp);
+            Assert.That(compSys.GetInsertedIdCards(wsComp), Is.Empty,
+                "Logging out with an inserted ID card must eject it from the slot.");
+            Assert.That(handsSys.EnumerateHeld(SPlayer), Contains.Item(capCard),
+                "Ejected ID card must be placed into the user's hands.");
+            Assert.That(comp.OsAuthAccessTags, Is.Empty,
+                "OS session must be logged out once the inserted ID card is ejected.");
+            Assert.That(compSys.GetEffectiveOsAuthDisplayLabel(wsComp, comp), Is.Empty);
+        });
+    }
 }

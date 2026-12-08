@@ -1338,10 +1338,16 @@ public sealed partial class TerminalSystem : EntitySystem
 
         if (action == "logout")
         {
-            _computer.ClearOsSession(targetUid, targetComp);
-            comp.History.Add($"auth: Logged out OS session on [{resolvedGuid}] ({hostName}).");
-            if (_fileSystem.TryFindFileSystem(targetUid, out var remLogDrive, out _))
-                _fileSystem.LogSystemActivity(remLogDrive.Value, "ID-AUTH", $"Remote OS logout by {localGuid}");
+            if (_computer.ClearOsSession(targetUid, targetComp))
+            {
+                comp.History.Add($"auth: Logged out OS session on [{resolvedGuid}] ({hostName}).");
+                if (_fileSystem.TryFindFileSystem(targetUid, out var remLogDrive, out _))
+                    _fileSystem.LogSystemActivity(remLogDrive.Value, "ID-AUTH", $"Remote OS logout by {localGuid}");
+            }
+            else
+            {
+                comp.History.Add($"auth: Cannot log out [{resolvedGuid}] ({hostName}): an ID card is physically inserted.");
+            }
             return;
         }
 

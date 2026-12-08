@@ -145,7 +145,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             return;
         }
 
-        if (_computer.IsHostLocked(compUid))
+        var isSoftwareLocked = TryComp<OxydComputerComponent>(compUid, out var oxydComp) && oxydComp.SoftwareLocked;
+        if (_computer.IsHostLocked(compUid) || isSoftwareLocked)
         {
             ent.Comp.StatusMessage = "Console locked. Swipe an authorized ID card to unlock.";
             _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
@@ -423,7 +424,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
 
     private void SyncStationRecords(EntityUid progUid, EntityUid compUid, StationRecordsProgramComponent comp, EntityUid? actor)
     {
-        if (_computer.IsHostLocked(compUid) || !CanViewStationRecords(compUid, actor))
+        var isSoftwareLocked = TryComp<OxydComputerComponent>(compUid, out var oxydComp) && oxydComp.SoftwareLocked;
+        if (_computer.IsHostLocked(compUid) || isSoftwareLocked || !CanViewStationRecords(compUid, actor))
         {
             SendStationRecordsFromLocalCache(progUid, compUid, comp, false, "Authorization required (Head of Personnel / Command).", actor);
             return;
@@ -517,7 +519,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         string statusMsg,
         EntityUid? actor)
     {
-        if (_computer.IsHostLocked(compUid) || !CanViewStationRecords(compUid, actor))
+        var isSoftwareLocked = TryComp<OxydComputerComponent>(compUid, out var oxydComp) && oxydComp.SoftwareLocked;
+        if (_computer.IsHostLocked(compUid) || isSoftwareLocked || !CanViewStationRecords(compUid, actor))
         {
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
             {
@@ -657,7 +660,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             return;
         }
 
-        if (_computer.IsHostLocked(compUid))
+        var isSoftwareLocked = TryComp<OxydComputerComponent>(compUid, out var oxydComp) && oxydComp.SoftwareLocked;
+        if (_computer.IsHostLocked(compUid) || isSoftwareLocked)
         {
             ent.Comp.StatusMessage = "Console locked. Swipe an authorized ID card to unlock.";
             _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
@@ -1018,7 +1022,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         string statusMsg,
         EntityUid? actor)
     {
-        if (_computer.IsHostLocked(compUid))
+        var isSoftwareLocked = TryComp<OxydComputerComponent>(compUid, out var oxydComp) && oxydComp.SoftwareLocked;
+        if (_computer.IsHostLocked(compUid) || isSoftwareLocked)
         {
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
             {
