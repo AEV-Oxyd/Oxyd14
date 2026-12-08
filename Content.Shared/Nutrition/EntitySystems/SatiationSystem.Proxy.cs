@@ -326,4 +326,30 @@ public abstract partial class SatiationSystem
 
         DirtyField(entity, SatiationComponent.SatiationFieldName);
     }
+
+    /// <summary>
+    /// Switches (or adds) the <see cref="SatiationPrototype"/> backing <paramref name="type"/> on
+    /// <paramref name="entity"/>, optionally preserving its extrapolated current value.
+    /// </summary>
+    public void SetSatiationPrototype(
+        Entity<SatiationComponent?> entity,
+        [ForbidLiteral] ProtoId<SatiationTypePrototype> type,
+        ProtoId<SatiationPrototype> prototype,
+        bool preserveValue = true)
+    {
+        if (!Resolve(entity, ref entity.Comp) || !ProtoMan.Resolve(prototype, out var proto))
+            return;
+
+        var existingValue = preserveValue ? GetValueOrNull((entity.Owner, entity.Comp), type) : null;
+        var satiation = new Satiation
+        {
+            SatiationType = type,
+            Prototype = prototype,
+        };
+        entity.Comp.Satiations[type] = satiation;
+
+        var targetValue = existingValue ?? proto.StartingValueMinimum;
+        SetAuthoritativeValue((entity.Owner, entity.Comp), satiation, proto, targetValue);
+        DirtyField(entity, SatiationComponent.SatiationFieldName);
+    }
 }

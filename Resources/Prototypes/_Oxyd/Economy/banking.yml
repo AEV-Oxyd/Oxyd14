@@ -1,0 +1,36 @@
+# Eris station accounts database. The economy spawns one at round start unless a map already has one.
+- type: entity
+  id: OxydBankingServer
+  name: banking server
+  description: Holds the ship's money accounts.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: OxydBankingServer
+    departments:
+    - id: Cargo
+      name: Cargo Department
+      startingBalance: 2000
+    - id: Guild
+      name: Guild Department
+      startingBalance: 7500
+    - id: Security
+      name: Security Department
+      startingBalance: 1000
+      employer: Cargo
+      wage: 500
+    - id: Engineering
+      name: Engineering Department
+      startingBalance: 1000
+      employer: Cargo
+      wage: 500
+    - id: Service
+      name: Service Department
+      startingBalance: 3500
+      employer: Cargo
+      wage: 500
+    - id: Medical
+      name: Medical Department
+      startingBalance: 1000
+    - id: Science
+      name: Science Department
+      startingBalance: 1000

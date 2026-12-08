@@ -1,3 +1,5 @@
+#nullable enable
+
 using Content.Shared._Oxyd.TileBorder;
 using NUnit.Framework;
 using Robust.Shared.Maths;

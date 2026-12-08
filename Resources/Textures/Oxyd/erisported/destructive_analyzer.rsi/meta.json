@@ -1,0 +1,51 @@
+{
+ "version": 1,
+ "license": "CC-BY-SA-3.0",
+ "copyright": "States taken from CEV-Eris, converted via Tools/eris_dmi.py.",
+ "size": {
+  "x": 32,
+  "y": 32
+ },
+ "states": [
+  {
+   "name": "d_analyzer"
+  },
+  {
+   "name": "d_analyzer_l"
+  },
+  {
+   "name": "d_analyzer_t"
+  },
+  {
+   "name": "d_analyzer_la",
+   "directions": 1,
+   "delays": [
+    [
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ]
+   ]
+  },
+  {
+   "name": "d_analyzer_process",
+   "directions": 1,
+   "delays": [
+    [
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ]
+   ]
+  }
+ ]
+}
