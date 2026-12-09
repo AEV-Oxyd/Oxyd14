@@ -587,6 +587,15 @@
       board: !type:Container
         ents: []
       computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
   - type: UserInterface
     interfaces:
       enum.WiresUiKey.Key:
@@ -635,6 +644,13 @@
     range: 5
     ports:
       - ArtifactAnalyzerSender
+      - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
   - type: UserInterface
     interfaces:
       enum.WiresUiKey.Key:
@@ -1448,15 +1464,21 @@
     stateKeys: rd_key
   - type: RoboticsConsole
     allowBorgControl: false
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydRoboticsConsoleEmbeddedController
+    borderColor: "#B211B2"
+    title: "ROBOTICS CONSOLE"
+    subtitle: " | Cyborg Telemetry"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
   - type: ActiveRadio
     channels:
     - Science
-  - type: ActivatableUI
-    key: enum.RoboticsConsoleUiKey.Key
   - type: UserInterface
     interfaces:
-      enum.RoboticsConsoleUiKey.Key:
-        type: RoboticsConsoleBoundUserInterface
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: ApcPowerReceiver
@@ -1473,8 +1495,6 @@
     board: RoboticsConsoleCircuitboard
   - type: AccessReader # only used for dangerous things
     access: [["ResearchDirector"]]
-  - type: Lock
-    unlockOnClick: false
 
 - type: entity
   parent: BaseComputer

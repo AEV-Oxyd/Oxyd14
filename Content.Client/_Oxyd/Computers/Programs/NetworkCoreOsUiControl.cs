@@ -61,7 +61,13 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentLineEdit _routerGuidInput;
     private readonly ContentLineEdit _routerDnsNameInput;
     private readonly ContentLineEdit _routerDnsGuidInput;
+    private readonly ContentLineEdit _routerNetIdInput;
+    private readonly ContentLineEdit _routerNetPwInput;
+    private readonly ContentLineEdit _routerPeerIdInput;
+    private readonly ContentLineEdit _routerPeerPwInput;
     private readonly ContentBoxContainer _routerAdminList;
+    private string? _lastSyncedNetId;
+    private string? _lastSyncedNetPw;
 
     private readonly ContentBoxContainer _installedView;
     private readonly ContentWrapContainer _appsGrid;
@@ -463,6 +469,62 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         dnsRow.AddChild(setDnsBtn);
         _routerControlsBox.AddChild(dnsRow);
 
+        var netRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        _routerNetIdInput = new ContentLineEdit
+        {
+            Name = "NetCoreNetIdInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Router Network ID (SSID)..."
+        };
+        _routerNetPwInput = new ContentLineEdit
+        {
+            Name = "NetCoreNetPwInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Network Password..."
+        };
+        var setNetBtn = new ContentButton { Name = "NetCoreSetNetButton", Text = "Set Net", MinWidth = 72 };
+        setNetBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+            NetworkCoreOsAction.RouterSetNetworkConfig,
+            command: _routerNetIdInput.Text ?? string.Empty,
+            argument: _routerNetPwInput.Text ?? string.Empty));
+        netRow.AddChild(_routerNetIdInput);
+        netRow.AddChild(_routerNetPwInput);
+        netRow.AddChild(setNetBtn);
+        _routerControlsBox.AddChild(netRow);
+
+        var peerRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        _routerPeerIdInput = new ContentLineEdit
+        {
+            Name = "NetCorePeerIdInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Peer Network ID..."
+        };
+        _routerPeerPwInput = new ContentLineEdit
+        {
+            Name = "NetCorePeerPwInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Peer Password..."
+        };
+        var setPeerBtn = new ContentButton { Name = "NetCoreAddPeerKeyButton", Text = "Add Peer Key", MinWidth = 96 };
+        setPeerBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+            NetworkCoreOsAction.RouterSetPeerPassword,
+            command: _routerPeerIdInput.Text ?? string.Empty,
+            argument: _routerPeerPwInput.Text ?? string.Empty));
+        peerRow.AddChild(_routerPeerIdInput);
+        peerRow.AddChild(_routerPeerPwInput);
+        peerRow.AddChild(setPeerBtn);
+        _routerControlsBox.AddChild(peerRow);
+
         var routerScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
@@ -718,8 +780,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
                 new Vector2(14, 14),
                 isFocused,
                 disabled: false,
-                onSelect: () => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SwitchProgram, programEntity: rEnt)),
-                onClose: () => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.CloseProgram, programEntity: rEnt)));
+                onSelect: () => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SwitchProgram, programEntity: rEnt)));
 
             _activeAppsBar.AddTab(tabPill);
         }
@@ -753,7 +814,17 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
 
         _routerLockLabel.Visible = false;
         _routerControlsBox.Visible = true;
-        _routerHeaderLabel.Text = $"ROUTER [{router.RouterGuid}] | {(router.IsPowered ? "ONLINE" : "OFFLINE")} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.BandwidthBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.UploadBps)}";
+        var netBadge = string.IsNullOrEmpty(router.NetworkId)
+            ? "OPEN"
+            : $"{router.NetworkId}{(string.IsNullOrEmpty(router.NetworkPassword) ? "" : " [LOCKED]")}";
+        _routerHeaderLabel.Text = $"ROUTER [{router.RouterGuid}] ({netBadge}) | {(router.IsPowered ? "ONLINE" : "OFFLINE")} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.BandwidthBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.UploadBps)}";
+        if (_lastSyncedNetId != router.NetworkId || _lastSyncedNetPw != router.NetworkPassword)
+        {
+            _lastSyncedNetId = router.NetworkId;
+            _lastSyncedNetPw = router.NetworkPassword;
+            _routerNetIdInput.Text = router.NetworkId;
+            _routerNetPwInput.Text = router.NetworkPassword;
+        }
 
         // 1. ACTIVE SESSIONS AT THE TOP
         _routerAdminList.AddChild(new ContentLabel
@@ -927,6 +998,45 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
                 _routerAdminList.AddChild(row);
             }
         }
+
+        // 5. PEER NETWORK KEYS
+        _routerAdminList.AddChild(new ContentLabel
+        {
+            Name = "NetCorePeerPasswordsHeader",
+            Text = $"PEER NETWORK KEYS ({router.KnownNetworkPasswords.Count}):",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#BB88FF"),
+            Margin = new Thickness(0, 6, 0, 0)
+        });
+        if (router.KnownNetworkPasswords.Count == 0)
+        {
+            _routerAdminList.AddChild(new ContentLabel
+            {
+                Text = "  (No peer passwords configured)",
+                FontColorOverride = Color.FromHex("#778899"),
+                HorizontalExpand = true
+            });
+        }
+        else
+        {
+            foreach (var (peerId, _) in router.KnownNetworkPasswords)
+            {
+                var capturedPeer = peerId;
+                var row = new ContentBoxContainer
+                {
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 4
+                };
+                row.AddChild(new ContentLabel { Text = $"  {peerId} -> ********", HorizontalExpand = true });
+                var rmPeerBtn = new ContentButton { Name = "NetCoreRemovePeerKeyButton", Text = "Remove", MinWidth = 64 };
+                rmPeerBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+                    NetworkCoreOsAction.RouterRemovePeerPassword,
+                    command: capturedPeer));
+                row.AddChild(rmPeerBtn);
+                _routerAdminList.AddChild(row);
+            }
+        }
     }
 
     private void RebuildAppsGrid(NetworkCoreOsUiState state)
@@ -1013,9 +1123,27 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
 
             if (exec.IsRunning && exec.RunningEntity is { } runEnt)
             {
+                var actionRow = new ContentBoxContainer
+                {
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 4
+                };
+
                 var openBtn = new ContentButton { Text = "Open", HorizontalExpand = true, Pressed = true };
                 openBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SwitchProgram, programEntity: runEnt));
-                col.AddChild(openBtn);
+                actionRow.AddChild(openBtn);
+
+                var closeBtn = new ContentButton
+                {
+                    Text = "x",
+                    MinWidth = 26,
+                    ToolTip = $"Close {exec.Name}"
+                };
+                closeBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.CloseProgram, programEntity: runEnt));
+                actionRow.AddChild(closeBtn);
+
+                col.AddChild(actionRow);
             }
             else
             {

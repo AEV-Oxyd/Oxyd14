@@ -51,15 +51,11 @@
     interfaces:
       enum.LatheUiKey.Key:
         type: LatheBoundUserInterface
-      enum.ResearchClientUiKey.Key:
-        type: ResearchClientBoundUserInterface
   - type: Transform
     anchored: true
   - type: Pullable
   - type: StaticPrice
     price: 800
-  - type: ResearchClient
-  - type: TechnologyDatabase
   - type: ApcPowerReceiver
     powerLoad: 150
   - type: PowerState
@@ -226,6 +222,30 @@
       map: ["enum.MaterialStorageVisualLayers.Inserting"]
     - state: panel
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#B211B2"
+    accentHColor: "#D16BD1"
+    accentVColor: "#5C1B5C"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Protolathe Subsystem"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: Machine
     board: ProtolatheMachineCircuitboard
   - type: MaterialStorage
@@ -288,6 +308,30 @@
       map: ["enum.PowerDeviceVisualLayers.Powered"]
     - state: panel
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#3A7CA5"
+    accentHColor: "#6BAED6"
+    accentVColor: "#1F4E6E"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Circuit Imprinter Subsystem"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: Machine
     board: CircuitImprinterMachineCircuitboard
   - type: Lathe
@@ -316,6 +360,9 @@
     whitelist: *StandardMaterialWhitelist
   - type: OreSiloClient
   - type: RequireProjectileTarget
+  - type: Tag
+    tags:
+    - CircuitImprinter
 
 - type: entity
   id: CircuitImprinterHyperConvection
@@ -365,6 +412,9 @@
   - type: GuideHelp
     guides:
     - Robotics
+  - type: Tag
+    tags:
+    - ExosuitFabricator
 
 - type: entity
   id: Biofabricator

@@ -76,6 +76,7 @@ public sealed partial class DataServerSystem : EntitySystem
     private EntityUid _debugServerComp;
     private MapId _debugServerMapId = MapId.Nullspace;
     private bool _spawningDebugServer;
+    private bool _ensuringDebugServer;
     private bool _flushingEntities;
 
     private MapId ResolveDebugServerMapId()
@@ -714,6 +715,9 @@ public sealed partial class DataServerSystem : EntitySystem
                     continue;
 
                 var cUid = _router.UnwrapComputerEntity(uid);
+                if (cUid == originCompUid)
+                    continue;
+
                 if (!_router.IsRouterOperational(uid) || !_router.HasActiveNetworkCard(cUid))
                     continue;
 
@@ -1280,6 +1284,9 @@ public sealed partial class DataServerSystem : EntitySystem
                     continue;
 
                 var cUid = _router.UnwrapComputerEntity(uid);
+                if (cUid == originCompUid)
+                    continue;
+
                 if (!_router.IsRouterOperational(uid) || !_router.HasActiveNetworkCard(cUid))
                     continue;
 
@@ -1305,7 +1312,9 @@ public sealed partial class DataServerSystem : EntitySystem
             return servers;
 
 #if DEBUG
-        if (TryEnsureDebugRepositoryServer(out var dbgUid, out var dbgCompUid, out var dbgDriveUid, out var dbgFs))
+        if (!IsDebugFallbackServer(originCompUid) &&
+            TryEnsureDebugRepositoryServer(out var dbgUid, out var dbgCompUid, out var dbgDriveUid, out var dbgFs) &&
+            dbgCompUid != originCompUid)
         {
             var dbgGuid = _router.EnsureDeviceGuid(dbgCompUid);
             var dbgName = MetaData(dbgUid).EntityName;
@@ -1395,65 +1404,89 @@ public sealed partial class DataServerSystem : EntitySystem
         if (_flushingEntities)
             return false;
 
-        var newlySpawned = !Exists(_debugServerHost) || TerminatingOrDeleted(_debugServerHost);
-        if (newlySpawned)
+        if (_ensuringDebugServer)
         {
-            var targetMapId = ResolveDebugServerMapId();
-
-            _spawningDebugServer = true;
-            try
+            if (Exists(_debugServerHost) && !TerminatingOrDeleted(_debugServerHost) &&
+                Exists(_debugServerComp) && !TerminatingOrDeleted(_debugServerComp) &&
+                _fileSystem.TryFindFileSystem(_debugServerComp, out var existingDrive, out var existingFs))
             {
-                _debugServerHost = Spawn(DebugDataServerPrototype, new MapCoordinates(10000f, 10000f, targetMapId));
-            }
-            finally
-            {
-                _spawningDebugServer = false;
+                serverUid = _debugServerHost;
+                serverCompUid = _debugServerComp;
+                serverDriveUid = existingDrive;
+                serverFs = existingFs;
+                return true;
             }
 
-            _meta.SetEntityName(_debugServerHost, DebugServerName);
-            _power.SetNeedsPower(_debugServerHost, false);
-            _lock.Unlock(_debugServerHost, null);
-            EnsureComp<DebugFallbackNetworkEntityComponent>(_debugServerHost).IsServer = true;
-        }
-        else if (_lock.IsLocked(_debugServerHost))
-        {
-            _lock.Unlock(_debugServerHost, null);
-        }
-
-        if (!TryComp<EmbeddedComputerHostComponent>(_debugServerHost, out var host) ||
-            !_computer.EnsureComputerBoundToHost((_debugServerHost, host), out var compUid))
-        {
             return false;
         }
 
-        _debugServerComp = compUid;
-        _meta.SetEntityName(compUid, DebugServerName);
-        EnsureComp<DebugFallbackNetworkEntityComponent>(compUid).IsServer = true;
-        EnsureShiftStartPassword(_debugServerHost);
-        if (newlySpawned && _computerQuery.TryComp(compUid, out var newlyComp) && !string.IsNullOrEmpty(newlyComp.SshPassword))
+        _ensuringDebugServer = true;
+        try
         {
-            var dbgGuid = _router.EnsureDeviceGuid(compUid);
-            _chat.DispatchServerAnnouncement($"[DEBUG] {DebugServerName} [{dbgGuid}] password: {newlyComp.SshPassword}");
+            var newlySpawned = !Exists(_debugServerHost) || TerminatingOrDeleted(_debugServerHost);
+            if (newlySpawned)
+            {
+                var targetMapId = ResolveDebugServerMapId();
+
+                _spawningDebugServer = true;
+                try
+                {
+                    _debugServerHost = Spawn(DebugDataServerPrototype, new MapCoordinates(10000f, 10000f, targetMapId));
+                }
+                finally
+                {
+                    _spawningDebugServer = false;
+                }
+
+                _meta.SetEntityName(_debugServerHost, DebugServerName);
+                _power.SetNeedsPower(_debugServerHost, false);
+                EnsureComp<DebugFallbackNetworkEntityComponent>(_debugServerHost).IsServer = true;
+            }
+
+            if (TryComp<LockComponent>(_debugServerHost, out var lockComp) && lockComp.Locked)
+                _lock.Unlock(_debugServerHost, null, lockComp);
+
+            if (!TryComp<EmbeddedComputerHostComponent>(_debugServerHost, out var host) ||
+                !_computer.EnsureComputerBoundToHost((_debugServerHost, host), out var compUid))
+            {
+                return false;
+            }
+
+            _debugServerComp = compUid;
+            _meta.SetEntityName(compUid, DebugServerName);
+            EnsureComp<DebugFallbackNetworkEntityComponent>(compUid).IsServer = true;
+            EnsureShiftStartPassword(_debugServerHost);
+            if (newlySpawned && _computerQuery.TryComp(compUid, out var newlyComp) && !string.IsNullOrEmpty(newlyComp.SshPassword))
+            {
+                var dbgGuid = _router.EnsureDeviceGuid(compUid);
+                _chat.DispatchServerAnnouncement($"[DEBUG] {DebugServerName} [{dbgGuid}] password: {newlyComp.SshPassword}");
+            }
+
+            if (TryComp<OxydComputerComponent>(compUid, out var comp) &&
+                (newlySpawned || !comp.IsPowered || !comp.IsBooted))
+            {
+                comp.IsPowered = true;
+                Dirty(compUid, comp);
+                _computer.RecalculateHardwareStats(compUid, comp);
+                if (!comp.IsBooted)
+                    _computer.RefreshComputerBootState(compUid, comp);
+            }
+
+            if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fsComp))
+                return false;
+
+            EnsureDebugRepositoryCatalog(driveUid.Value, fsComp);
+
+            serverUid = _debugServerHost;
+            serverCompUid = compUid;
+            serverDriveUid = driveUid;
+            serverFs = fsComp;
+            return true;
         }
-        if (TryComp<OxydComputerComponent>(compUid, out var comp))
+        finally
         {
-            comp.IsPowered = true;
-            Dirty(compUid, comp);
-            _computer.RecalculateHardwareStats(compUid, comp);
-            if (!comp.IsBooted)
-                _computer.RefreshComputerBootState(compUid, comp);
+            _ensuringDebugServer = false;
         }
-
-        if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fsComp))
-            return false;
-
-        EnsureDebugRepositoryCatalog(driveUid.Value, fsComp);
-
-        serverUid = _debugServerHost;
-        serverCompUid = compUid;
-        serverDriveUid = driveUid;
-        serverFs = fsComp;
-        return true;
     }
 
     private void EnsureDebugRepositoryCatalog(EntityUid driveUid, FileSystemComponent fs)
@@ -1480,6 +1513,7 @@ public sealed partial class DataServerSystem : EntitySystem
             ("/bin/id_console.nte", "id_console", "nte", "IdModifierProgram", "ID Access Modifier"),
             ("/bin/research_console.nte", "research_console", "nte", "OxydResearchConsoleProgram", "R&D Console"),
             ("/bin/analysis_console.nte", "analysis_console", "nte", "OxydAnalysisConsoleProgram", "Analysis Console"),
+            ("/bin/robotics_console.nte", "robotics_console", "nte", "OxydRoboticsControlProgram", "Robotics Control"),
             ("/bin/pda_os.ntos", "pda_os", "ntos", "OxydPdaOsProgram", "NTOS Pocket"),
             ("/bin/downloader.nte", "downloader", "nte", "OxydDownloaderProgram", "Downloader"),
         ];

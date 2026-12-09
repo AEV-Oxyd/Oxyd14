@@ -608,6 +608,7 @@ public sealed partial class TerminalSystem : EntitySystem
                 comp.History.Add("  hw | lock | reboot              - Hardware, lock, reboot");
                 comp.History.Add("  devlink | apc | atmos | lathe   - DeviceLink machine control");
                 comp.History.Add("  ifconfig | ping <guid> | scan   - Network diagnostics");
+                comp.History.Add("  net [list|auto|<ssid> [pw]]     - Connect to wireless network");
                 comp.History.Add("  netprobe | netquery | discoverable - Probe & visibility");
                 comp.History.Add("  ssh <guid> | auth <guid> [...]  - Remote shell & ID auth");
                 comp.History.Add("  passwd [pass] | keygen          - SSH password & key files");
@@ -739,6 +740,12 @@ public sealed partial class TerminalSystem : EntitySystem
                 var rText = rOnline ? (string.IsNullOrEmpty(netLabel) ? "ONLINE" : $"ONLINE ({netLabel})") : "OFFLINE";
                 comp.History.Add($"eth0: GUID={localGuid} NIC={(nicOn ? "UP" : "MISSING/CUT")} ROUTER={rText}");
                 comp.History.Add($"      DL={stats?.NetworkBandwidthBps ?? 0} B/s  UL={stats?.NetworkUploadBandwidthBps ?? 0} B/s");
+                break;
+
+            case "net":
+            case "wifi":
+            case "netconnect":
+                HandleNetCommand(compUid, comp, parts, actor);
                 break;
 
             case "ping" when parts.Length > 1:
@@ -1802,6 +1809,108 @@ public sealed partial class TerminalSystem : EntitySystem
             var extraPart = string.IsNullOrEmpty(dev.ExtraInfo) ? string.Empty : $" | {dev.ExtraInfo}";
             comp.History.Add($"  {dev.Guid,-9} {dev.DeviceType,-13} {dev.AuthSummary,-19} {dev.Name}{extraPart}");
         }
+    }
+
+    private void HandleNetCommand(EntityUid compUid, TerminalProgramComponent comp, string[] parts, EntityUid actor)
+    {
+        if (!_computerQuery.TryComp(compUid, out var oxydComp))
+            return;
+
+        if (!_router.HasActiveNetworkCard(compUid))
+        {
+            comp.History.Add("net: No active network card installed (or network wire severed).");
+            return;
+        }
+
+        if (parts.Length == 1 ||
+            parts[1].Equals("status", StringComparison.OrdinalIgnoreCase) ||
+            parts[1].Equals("list", StringComparison.OrdinalIgnoreCase))
+        {
+            var ssidText = string.IsNullOrEmpty(oxydComp.NetworkSsid) ? "Auto (Open)" : oxydComp.NetworkSsid;
+            var pwTag = string.IsNullOrEmpty(oxydComp.NetworkPassword) ? string.Empty : " [Password Set]";
+            var linked = _router.IsNetworkConnected(compUid);
+            var linkLabel = oxydComp.NetworkDisconnected
+                ? "DISCONNECTED"
+                : linked ? (_router.GetConnectedNetworkLabel(compUid) ?? "ONLINE") : "OFFLINE";
+            comp.History.Add($"net: Configured SSID={ssidText}{pwTag} | Link={linkLabel}");
+
+            var available = _router.GetAvailableNetworksForComputer(compUid);
+            if (available.Count == 0)
+            {
+                comp.History.Add("  No networks detected in range.");
+            }
+            else
+            {
+                comp.History.Add("  Available networks:");
+                foreach (var net in available)
+                {
+                    var lockTag = net.RequiresPassword ? "[SECURED]" : "[OPEN]";
+                    var connTag = net.IsConnected ? " *" : string.Empty;
+                    comp.History.Add($"    {net.NetworkId} {lockTag}{connTag}");
+                }
+            }
+            return;
+        }
+
+        if (parts[1].Equals("disconnect", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!_computer.IsJailbrokenOs(compUid, oxydComp) &&
+                !_computer.HasAnyAccessTag(compUid, actor,
+                    new[] { new ProtoId<AccessLevelPrototype>("SystemAdmin") },
+                    out _,
+                    comp: oxydComp,
+                    includeSystemAdmin: true))
+            {
+                comp.History.Add("net: Permission denied (SystemAdmin clearance required to disconnect).");
+                return;
+            }
+
+            oxydComp.NetworkDisconnected = true;
+            Dirty(compUid, oxydComp);
+            _router.RefreshAllRouterProgramUis();
+            if (oxydComp.BootProgram is { } dBootUid)
+                EntityManager.System<OsProgramSystem>().UpdateOsUi(dBootUid);
+            comp.History.Add("net: Disconnected from network.");
+            return;
+        }
+
+        string newSsid;
+        string newPw;
+        if (parts[1].Equals("auto", StringComparison.OrdinalIgnoreCase))
+        {
+            newSsid = string.Empty;
+            newPw = string.Empty;
+        }
+        else if (parts[1].Equals("connect", StringComparison.OrdinalIgnoreCase))
+        {
+            if (parts.Length < 3)
+            {
+                comp.History.Add("Usage: net [list|auto|disconnect|connect <ssid> [password]|<ssid> [password]]");
+                return;
+            }
+            newSsid = parts[2];
+            newPw = parts.Length > 3 ? parts[3] : string.Empty;
+        }
+        else
+        {
+            newSsid = parts[1];
+            newPw = parts.Length > 2 ? parts[2] : string.Empty;
+        }
+
+        oxydComp.NetworkSsid = ComputerRateLimitSystem.Clamp(newSsid.Trim(), 48);
+        oxydComp.NetworkPassword = ComputerRateLimitSystem.Clamp(newPw.Trim(), 64);
+        oxydComp.NetworkDisconnected = false;
+        Dirty(compUid, oxydComp);
+
+        _router.RefreshAllRouterProgramUis();
+        if (oxydComp.BootProgram is { } bootUid)
+            EntityManager.System<OsProgramSystem>().UpdateOsUi(bootUid);
+
+        var connected = _router.IsNetworkConnected(compUid);
+        var label = _router.GetConnectedNetworkLabel(compUid);
+        comp.History.Add(string.IsNullOrEmpty(oxydComp.NetworkSsid)
+            ? (connected ? $"Network set to Auto (Connected: {label})." : "Network set to Auto (Offline).")
+            : (connected ? $"Connected to network '{oxydComp.NetworkSsid}'." : $"Configured SSID '{oxydComp.NetworkSsid}' (Offline / Check password)."));
     }
 
     private void HandleDiscoverableCommand(EntityUid compUid, TerminalProgramComponent comp, string? arg)

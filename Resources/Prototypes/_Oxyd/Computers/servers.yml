@@ -20,17 +20,10 @@
     autoConnect: true
   - type: DataServer
     serverProtocols:
-      - ManifestService
-      - StationRecordsService
+      - DownloadService
       - NewsService
   - type: AccessReader
     access: [["SystemAdmin"]]
-  - type: Lock
-    locked: true
-    unlockOnClick: false
-    lockOnClick: false
-    showLockVerbs: false
-    toggleOnIdSwipe: true
   - type: EmbeddedComputerHost
     computerPrototype: BaseOxydServerEmbeddedController
     borderColor: "#00D4FF"
@@ -65,6 +58,11 @@
   - type: DataServer
     serverProtocols:
       - ManifestService
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydManifestServerEmbeddedController
+    borderColor: "#00D4FF"
+    title: "MANIFEST SERVER"
+    subtitle: " | Crew Roster Host"
 
 - type: entity
   id: StationRecordsServer
@@ -75,6 +73,11 @@
   - type: DataServer
     serverProtocols:
       - StationRecordsService
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydRecordsServerEmbeddedController
+    borderColor: "#00D4FF"
+    title: "RECORDS SERVER"
+    subtitle: " | Personnel Database"
 
 - type: entity
   id: HardwareDebuggingTerminal
@@ -115,12 +118,6 @@
   - type: NetworkRouter
   - type: AccessReader
     access: [["Network"], ["SystemAdmin"]]
-  - type: Lock
-    locked: true
-    unlockOnClick: false
-    lockOnClick: false
-    showLockVerbs: false
-    toggleOnIdSwipe: true
   - type: EmbeddedComputerHost
     computerPrototype: BaseOxydRouterEmbeddedController
     borderColor: "#00D4FF"

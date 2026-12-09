@@ -33,12 +33,6 @@
     allowRemoteAuth: true
   - type: AccessReader
     access: [["Research"], ["SystemAdmin"]]
-  - type: Lock
-    locked: true
-    unlockOnClick: false
-    lockOnClick: false
-    showLockVerbs: false
-    toggleOnIdSwipe: true
   - type: EmbeddedComputerHost
     computerPrototype: BaseOxydResearchServerEmbeddedController
     borderColor: "#B211B2"

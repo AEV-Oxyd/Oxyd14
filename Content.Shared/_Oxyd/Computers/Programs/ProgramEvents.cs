@@ -88,7 +88,10 @@ public record struct OsRelayEventIntercept<TEvent>(
 /// Raised locally on a computer's BootProgram whenever the active foreground child program changes or closes.
 /// </summary>
 [ByRefEvent]
-public readonly record struct OsActiveChildChangedEvent(EntityUid ComputerUid, EntityUid? ActiveChildProgram);
+public readonly record struct OsActiveChildChangedEvent(
+    EntityUid ComputerUid,
+    EntityUid? ActiveChildProgram,
+    bool FromClose = false);
 
 /// <summary>
 /// Raised on the active program of a computer after an ID card was read by card scanner / card slot hardware.

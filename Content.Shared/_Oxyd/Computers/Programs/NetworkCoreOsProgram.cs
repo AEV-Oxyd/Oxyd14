@@ -67,7 +67,10 @@ public enum NetworkCoreOsAction : byte
     RouterUnblacklistGuid,
     RouterSetDns,
     RouterRemoveDns,
-    RouterClearPackets
+    RouterClearPackets,
+    RouterSetNetworkConfig,
+    RouterSetPeerPassword,
+    RouterRemovePeerPassword
 }
 
 [Serializable, NetSerializable]

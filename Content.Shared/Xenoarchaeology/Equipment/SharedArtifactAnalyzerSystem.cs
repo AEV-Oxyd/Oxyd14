@@ -39,6 +39,9 @@ public abstract partial class SharedArtifactAnalyzerSystem : EntitySystem
     {
         ent.Comp.CurrentArtifact = args.OtherEntity;
         Dirty(ent);
+
+        var ev = new ArtifactAnalyzerStateChangedEvent(ent.Owner);
+        RaiseLocalEvent(ref ev);
     }
 
     private void OnItemRemoved(Entity<ArtifactAnalyzerComponent> ent, ref ItemRemovedEvent args)
@@ -48,6 +51,9 @@ public abstract partial class SharedArtifactAnalyzerSystem : EntitySystem
 
         ent.Comp.CurrentArtifact = null;
         Dirty(ent);
+
+        var ev = new ArtifactAnalyzerStateChangedEvent(ent.Owner);
+        RaiseLocalEvent(ref ev);
     }
 
     private void OnMapInit(Entity<AnalysisConsoleComponent> ent, ref MapInitEvent args)
@@ -77,6 +83,9 @@ public abstract partial class SharedArtifactAnalyzerSystem : EntitySystem
 
         ent.Comp.AnalyzerEntity = args.Sink;
         Dirty(ent);
+
+        var ev = new ArtifactAnalyzerStateChangedEvent(ent.Owner);
+        RaiseLocalEvent(ref ev);
     }
 
     private void OnNewLinkAnalyzer(Entity<ArtifactAnalyzerComponent> ent, ref NewLinkEvent args)
@@ -107,6 +116,9 @@ public abstract partial class SharedArtifactAnalyzerSystem : EntitySystem
 
         ent.Comp.AnalyzerEntity = null;
         Dirty(ent);
+
+        var ev = new ArtifactAnalyzerStateChangedEvent(ent.Owner);
+        RaiseLocalEvent(ref ev);
     }
 
     private void OnPortDisconnectedAnalyzer(Entity<ArtifactAnalyzerComponent> ent, ref SinkPortDisconnectedEvent args)
@@ -161,3 +173,9 @@ public abstract partial class SharedArtifactAnalyzerSystem : EntitySystem
         return true;
     }
 }
+
+/// <summary>
+/// Broadcast when an artifact analyzer or analysis console state changes (item placed/removed or link updated).
+/// </summary>
+[ByRefEvent]
+public readonly record struct ArtifactAnalyzerStateChangedEvent(EntityUid Entity);

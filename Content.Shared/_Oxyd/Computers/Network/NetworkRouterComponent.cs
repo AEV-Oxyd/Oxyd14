@@ -26,7 +26,7 @@ public sealed class ActiveNetworkConnectionRecord
 /// Records routed packets, tracks active connections (Downloads, Uploads, SSH, Screen Shares),
 /// maintains DNS service mappings, and enforces GUID blacklists.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class NetworkRouterComponent : Component
 {
     [DataField]
@@ -80,4 +80,23 @@ public sealed partial class NetworkRouterComponent : Component
     /// </summary>
     [ViewVariables]
     public HashSet<EntityUid> ExplicitPeerRouters = new();
+
+    /// <summary>
+    /// Logical Network ID (SSID) broadcast by this router. Empty = default/unnamed network.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public string NetworkId = string.Empty;
+
+    /// <summary>
+    /// Optional password required for computers to connect and for other routers to auto-link.
+    /// Intentionally server-only (not networked on the component).
+    /// </summary>
+    [DataField]
+    public string NetworkPassword = string.Empty;
+
+    /// <summary>
+    /// Mapping of remote Router NetworkID -> Password known by this router for automatic peering.
+    /// </summary>
+    [DataField]
+    public Dictionary<string, string> KnownNetworkPasswords = new();
 }

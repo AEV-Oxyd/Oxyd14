@@ -639,6 +639,12 @@ public sealed class RouterUiControl : ProgramUiControl
     private readonly ContentLineEdit _guidInput;
     private readonly ContentLineEdit _dnsNameInput;
     private readonly ContentLineEdit _dnsGuidInput;
+    private readonly ContentLineEdit _netIdInput;
+    private readonly ContentLineEdit _netPwInput;
+    private readonly ContentLineEdit _peerIdInput;
+    private readonly ContentLineEdit _peerPwInput;
+    private string _lastSyncedNetId = string.Empty;
+    private string _lastSyncedNetPw = string.Empty;
 
     public RouterUiControl()
     {
@@ -710,6 +716,26 @@ public sealed class RouterUiControl : ProgramUiControl
         dnsRow.AddChild(setDnsBtn);
         root.AddChild(dnsRow);
 
+        var netRow = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 0, 0, 4) };
+        _netIdInput = new ContentLineEdit { HorizontalExpand = true, PlaceHolder = "Router Network ID (SSID)..." };
+        _netPwInput = new ContentLineEdit { HorizontalExpand = true, PlaceHolder = "Network Password...", Margin = new Thickness(4, 0, 0, 0) };
+        var setNetBtn = new ContentButton { Text = "Set Net", Margin = new Thickness(4, 0, 0, 0) };
+        setNetBtn.OnPressed += _ => SendProgramMessage(new RouterActionMessage(RouterUiAction.SetNetworkConfig, _netIdInput.Text, _netPwInput.Text));
+        netRow.AddChild(_netIdInput);
+        netRow.AddChild(_netPwInput);
+        netRow.AddChild(setNetBtn);
+        root.AddChild(netRow);
+
+        var peerRow = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 0, 0, 4) };
+        _peerIdInput = new ContentLineEdit { HorizontalExpand = true, PlaceHolder = "Peer Network ID..." };
+        _peerPwInput = new ContentLineEdit { HorizontalExpand = true, PlaceHolder = "Peer Password...", Margin = new Thickness(4, 0, 0, 0) };
+        var setPeerBtn = new ContentButton { Text = "Add Peer Key", Margin = new Thickness(4, 0, 0, 0) };
+        setPeerBtn.OnPressed += _ => SendProgramMessage(new RouterActionMessage(RouterUiAction.SetPeerPassword, _peerIdInput.Text, _peerPwInput.Text));
+        peerRow.AddChild(_peerIdInput);
+        peerRow.AddChild(_peerPwInput);
+        peerRow.AddChild(setPeerBtn);
+        root.AddChild(peerRow);
+
         var scroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true };
         _contentList = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
         scroll.AddChild(_contentList);
@@ -738,10 +764,45 @@ public sealed class RouterUiControl : ProgramUiControl
         _mainRoot.Visible = true;
         _lockBanner.Visible = false;
 
-        _headerLabel.Text = $"ROUTER [{state.RouterGuid}] | {(state.IsPowered ? "ONLINE" : "OFFLINE")} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.BandwidthBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.UploadBps)}";
+        var netBadge = string.IsNullOrEmpty(state.NetworkId) ? "OPEN" : $"{state.NetworkId}{(string.IsNullOrEmpty(state.NetworkPassword) ? "" : " [LOCKED]")}";
+        _headerLabel.Text = $"ROUTER [{state.RouterGuid}] ({netBadge}) | {(state.IsPowered ? "ONLINE" : "OFFLINE")} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.BandwidthBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(state.UploadBps)}";
+        if (_lastSyncedNetId != state.NetworkId || _lastSyncedNetPw != state.NetworkPassword)
+        {
+            _lastSyncedNetId = state.NetworkId;
+            _lastSyncedNetPw = state.NetworkPassword;
+            _netIdInput.Text = state.NetworkId;
+            _netPwInput.Text = state.NetworkPassword;
+        }
         _statusLabel.Text = state.StatusMessage;
         _statusLabel.Visible = false;
         _contentList.RemoveAllChildren();
+
+        // 0. KNOWN PEER NETWORK PASSWORDS
+        _contentList.AddChild(new ContentLabel
+        {
+            Name = "RouterPeerPasswordsHeader",
+            Text = $"PEER NETWORK KEYS ({state.KnownNetworkPasswords.Count}):",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#BB88FF"),
+            Margin = new Thickness(0, 0, 0, 2)
+        });
+        if (state.KnownNetworkPasswords.Count == 0)
+        {
+            _contentList.AddChild(new ContentLabel { Text = "  (No peer passwords configured)", FontColorOverride = Color.FromHex("#778899"), HorizontalExpand = true });
+        }
+        else
+        {
+            foreach (var (peerId, _) in state.KnownNetworkPasswords)
+            {
+                var capturedPeer = peerId;
+                var row = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, SeparationOverride = 4 };
+                row.AddChild(new ContentLabel { Text = $"  {peerId} -> ********", HorizontalExpand = true });
+                var rmPeerBtn = new ContentButton { Text = "Remove", MinWidth = 64 };
+                rmPeerBtn.OnPressed += _ => SendProgramMessage(new RouterActionMessage(RouterUiAction.RemovePeerPassword, capturedPeer));
+                row.AddChild(rmPeerBtn);
+                _contentList.AddChild(row);
+            }
+        }
 
         // 1. ACTIVE SESSIONS AT THE TOP
         _contentList.AddChild(new ContentLabel

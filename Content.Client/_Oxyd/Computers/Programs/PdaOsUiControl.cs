@@ -555,8 +555,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 new Vector2(14, 14),
                 isFocused,
                 disabled: false,
-                onSelect: () => SendProgramMessage(new PdaOsSwitchProgramMessage(rEnt)),
-                onClose: () => SendProgramMessage(new PdaOsCloseProgramMessage(rEnt)));
+                onSelect: () => SendProgramMessage(new PdaOsSwitchProgramMessage(rEnt)));
 
             _activeAppsBar.AddTab(tabPill);
         }

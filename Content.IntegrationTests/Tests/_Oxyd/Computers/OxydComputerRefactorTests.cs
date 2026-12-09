@@ -8457,14 +8457,16 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 "Crew Manifest must render the true Security Officer job icon, not a fallback.");
             Assert.That(jobIcons.All(i => i.Texture != noIdIconTex), Is.True);
 
-            // Seamless OS running-program tab pill: single bordered container with borderless app + close buttons
+            // Seamless OS running-program tab pill: single bordered container with borderless icon-only app button (no close button in top bar)
             var tabPill = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentPanelContainer>(
                 p => p.Name == "OsRunningAppTabPill", win);
             Assert.That(tabPill, Is.Not.Null, "Running OS app tab must render as one seamless pill container.");
             var pillBtns = new List<Content.Client.UserInterface.Controls.ContentButton>();
             CollectDescendants(tabPill!, pillBtns);
-            Assert.That(pillBtns.Count, Is.EqualTo(2), "Seamless OS tab pill must contain app name and close button.");
-            Assert.That(pillBtns.All(b => b.Borderless), Is.True, "Buttons inside OS tab pill must be borderless so there is no divider seam.");
+            Assert.That(pillBtns.Count, Is.EqualTo(1), "OS top-bar tab pill must contain only the icon-only app switch button (closing is done from Home/Apps).");
+            Assert.That(pillBtns[0].Borderless, Is.True, "Button inside OS tab pill must be borderless so there is no divider seam.");
+            Assert.That(pillBtns[0].Text, Is.Empty, "Top-bar OS tab pill must only show the application icon.");
+            Assert.That(pillBtns[0].Icon, Is.Not.Null, "Top-bar OS tab pill must display the application icon.");
 
             var labels = new List<Content.Client.UserInterface.Controls.ContentLabel>();
             CollectDescendants(manUi, labels);
@@ -9758,11 +9760,21 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            // All routers and data servers start hardware-locked
-            Assert.That(lockSys.IsLocked(routerHost), Is.True, "StationNetworkRouter must start locked.");
-            Assert.That(lockSys.IsLocked(baseServerHost), Is.True, "BaseDataServer must start locked.");
-            Assert.That(lockSys.IsLocked(manifestServerHost), Is.True, "StationManifestServer must start locked.");
-            Assert.That(lockSys.IsLocked(recordsServerHost), Is.True, "StationRecordsServer must start locked.");
+            // Routers and data servers must NOT have physical LockComponent (locking is software-level only)
+            Assert.That(SEntMan.HasComponent<LockComponent>(routerHost), Is.False, "StationNetworkRouter must not have LockComponent.");
+            Assert.That(SEntMan.HasComponent<LockComponent>(baseServerHost), Is.False, "BaseDataServer must not have LockComponent.");
+            Assert.That(SEntMan.HasComponent<LockComponent>(manifestServerHost), Is.False, "StationManifestServer must not have LockComponent.");
+            Assert.That(SEntMan.HasComponent<LockComponent>(recordsServerHost), Is.False, "StationRecordsServer must not have LockComponent.");
+            Assert.That(lockSys.IsLocked(routerHost), Is.False, "StationNetworkRouter must not start hardware-locked.");
+            Assert.That(lockSys.IsLocked(baseServerHost), Is.False, "BaseDataServer must not start hardware-locked.");
+            Assert.That(lockSys.IsLocked(manifestServerHost), Is.False, "StationManifestServer must not start hardware-locked.");
+            Assert.That(lockSys.IsLocked(recordsServerHost), Is.False, "StationRecordsServer must not start hardware-locked.");
+
+            // Software-level locking is enabled by default on embedded router/server computers
+            Assert.That(SEntMan.GetComponent<OxydComputerComponent>(routerComp).RemoteLocked, Is.True,
+                "StationNetworkRouter must be remote-locked at software level by default.");
+            Assert.That(SEntMan.GetComponent<OxydComputerComponent>(baseServerComp).RemoteLocked, Is.True,
+                "BaseDataServer must be remote-locked at software level by default.");
 
             // Router allows Network OR SystemAdmin, denies Passenger
             Assert.That(accessReaderSys.IsAllowed(networkCard, routerHost), Is.True,
@@ -9783,22 +9795,236 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                     $"Unrelated ID must be denied on data server {SEntMan.ToPrettyString(srv)}.");
             }
 
-            // Program actions are blocked while hardware-locked and permitted once unlocked
+            // Without physical LockComponent, program actions are permitted without swiping an ID on the chassis
             var routerProg = SEntMan.GetComponent<OxydComputerComponent>(routerComp).ActiveProgram
                              ?? SEntMan.GetComponent<OxydComputerComponent>(routerComp).BootProgram!.Value;
             var serverProg = SEntMan.GetComponent<OxydComputerComponent>(baseServerComp).ActiveProgram
                              ?? SEntMan.GetComponent<OxydComputerComponent>(baseServerComp).BootProgram!.Value;
-            Assert.That(compSys.CanExecuteProgramAction(routerProg, SPlayer, out _), Is.False,
-                "Locked StationNetworkRouter must block program actions.");
-            Assert.That(compSys.CanExecuteProgramAction(serverProg, SPlayer, out _), Is.False,
-                "Locked BaseDataServer must block program actions.");
-
-            lockSys.Unlock(routerHost, null);
-            lockSys.Unlock(baseServerHost, null);
             Assert.That(compSys.CanExecuteProgramAction(routerProg, SPlayer, out _), Is.True,
-                "Unlocked StationNetworkRouter must allow program actions.");
+                "StationNetworkRouter without LockComponent must allow program actions without physical swipe.");
             Assert.That(compSys.CanExecuteProgramAction(serverProg, SPlayer, out _), Is.True,
-                "Unlocked BaseDataServer must allow program actions.");
+                "BaseDataServer without LockComponent must allow program actions without physical swipe.");
+        });
+    }
+
+    /// <summary>
+    /// Verifies that routers can configure SSID + Password via NetworkCoreOs and that
+    /// global SSID uniqueness is enforced across all routers (case-insensitively).
+    /// </summary>
+    [Test]
+    public async Task TestRouterSsidPasswordConfigAndGlobalUniqueSsid()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+
+        EntityUid r1Host = default;
+        EntityUid r1Comp = default;
+        EntityUid r1Boot = default;
+        EntityUid r2Host = default;
+        EntityUid r2Comp = default;
+        EntityUid r2Boot = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            r1Host = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            powerSys.SetNeedsPower(r1Host, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((r1Host, SEntMan.GetComponent<EmbeddedComputerHostComponent>(r1Host)), out r1Comp), Is.True);
+
+            r2Host = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            powerSys.SetNeedsPower(r2Host, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((r2Host, SEntMan.GetComponent<EmbeddedComputerHostComponent>(r2Host)), out r2Comp), Is.True);
+        });
+        await RunTicks(8);
+
+        await Server.WaitAssertion(() =>
+        {
+            r1Boot = SEntMan.GetComponent<OxydComputerComponent>(r1Comp).BootProgram!.Value;
+            r2Boot = SEntMan.GetComponent<OxydComputerComponent>(r2Comp).BootProgram!.Value;
+            compSys.OpenComputerForActor(r1Comp, SPlayer);
+            compSys.OpenComputerForActor(r2Comp, SPlayer);
+        });
+        await RunTicks(4);
+
+        // Router 1 sets SSID + Password via NetworkCoreOs
+        await SendBui(ProgramUiKey.Key,
+            new NetworkCoreOsActionMessage(NetworkCoreOsAction.RouterSetNetworkConfig, command: "CommandNet", argument: "hunter2"),
+            FromServer(r1Boot));
+        await RunTicks(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var c1 = SEntMan.GetComponent<NetworkRouterComponent>(r1Host);
+            Assert.That(c1.NetworkId, Is.EqualTo("CommandNet"));
+            Assert.That(c1.NetworkPassword, Is.EqualTo("hunter2"));
+        });
+
+        // Router 2 tries to claim the same SSID (different case) -> must be rejected
+        await SendBui(ProgramUiKey.Key,
+            new NetworkCoreOsActionMessage(NetworkCoreOsAction.RouterSetNetworkConfig, command: "commandnet", argument: "otherpw"),
+            FromServer(r2Boot));
+        await RunTicks(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var c2 = SEntMan.GetComponent<NetworkRouterComponent>(r2Host);
+            Assert.That(c2.NetworkId, Is.EqualTo(string.Empty), "Duplicate SSID must be rejected by global uniqueness check.");
+            Assert.That(c2.NetworkPassword, Is.EqualTo(string.Empty));
+        });
+
+        // Router 2 sets a distinct SSID + Password -> must succeed
+        await SendBui(ProgramUiKey.Key,
+            new NetworkCoreOsActionMessage(NetworkCoreOsAction.RouterSetNetworkConfig, command: "SecNet", argument: "secpass"),
+            FromServer(r2Boot));
+        await RunTicks(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var c2 = SEntMan.GetComponent<NetworkRouterComponent>(r2Host);
+            Assert.That(c2.NetworkId, Is.EqualTo("SecNet"));
+            Assert.That(c2.NetworkPassword, Is.EqualTo("secpass"));
+        });
+
+        // Workstation Terminal can connect to secured SSID using the 'net' console command
+        EntityUid wsHost = default;
+        EntityUid wsComp = default;
+        EntityUid termProg = default;
+        await Server.WaitAssertion(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            wsHost = SEntMan.SpawnEntity("OxydWorkstationComputer", coords);
+            powerSys.SetNeedsPower(wsHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
+            Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/terminal.nte", out var tUid, out var tErr, SPlayer), Is.True, tErr);
+            termProg = tUid!.Value;
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+        });
+        await RunTicks(4);
+
+        await SendBui(ProgramUiKey.Key, new TerminalCommandMessage("net CommandNet hunter2"), FromServer(termProg));
+        await RunTicks(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var oxyd = SEntMan.GetComponent<OxydComputerComponent>(wsComp);
+            Assert.That(oxyd.NetworkSsid, Is.EqualTo("CommandNet"));
+            Assert.That(oxyd.NetworkPassword, Is.EqualTo("hunter2"));
+            Assert.That(Server.System<NetworkRouterSystem>().IsNetworkConnected(wsComp), Is.True);
+        });
+    }
+
+    /// <summary>
+    /// Verifies:
+    /// 1) Disconnecting from the network via OS requires SystemAdmin access.
+    /// 2) StationManifestServer and StationRecordsServer launch multiple startup programs (/bin/terminal.nte + /bin/record_sync.nte),
+    ///    while BaseDataServer and ResearchAndDevelopmentServer do not have RecordSync.
+    /// </summary>
+    [Test]
+    public async Task TestOsNetworkDisconnectSystemAdminAndRecordSyncAppSplit()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var accessSys = Server.System<Content.Shared.Access.Systems.SharedAccessSystem>();
+        var sysAdminTag = new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin");
+
+        EntityUid routerHost = default;
+        EntityUid wsHost = default;
+        EntityUid wsComp = default;
+        EntityUid wsBoot = default;
+        EntityUid manifestHost = default;
+        EntityUid manifestComp = default;
+        EntityUid recordsHost = default;
+        EntityUid recordsComp = default;
+        EntityUid baseHost = default;
+        EntityUid baseComp = default;
+        EntityUid rndHost = default;
+        EntityUid rndComp = default;
+        EntityUid adminCard = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            powerSys.SetNeedsPower(routerHost, false);
+
+            wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
+            powerSys.SetNeedsPower(wsHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
+
+            manifestHost = SEntMan.SpawnEntity("StationManifestServer", coords);
+            powerSys.SetNeedsPower(manifestHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((manifestHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(manifestHost)), out manifestComp), Is.True);
+
+            recordsHost = SEntMan.SpawnEntity("StationRecordsServer", coords);
+            powerSys.SetNeedsPower(recordsHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((recordsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(recordsHost)), out recordsComp), Is.True);
+
+            baseHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            powerSys.SetNeedsPower(baseHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((baseHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(baseHost)), out baseComp), Is.True);
+
+            rndHost = SEntMan.SpawnEntity("ResearchAndDevelopmentServer", coords);
+            powerSys.SetNeedsPower(rndHost, false);
+            Assert.That(compSys.EnsureComputerBoundToHost((rndHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(rndHost)), out rndComp), Is.True);
+
+            adminCard = SEntMan.SpawnEntity("PassengerIDCard", coords);
+            accessSys.TrySetTags(adminCard, new[] { sysAdminTag });
+        });
+        await RunTicks(8);
+
+        await Server.WaitAssertion(() =>
+        {
+            wsBoot = SEntMan.GetComponent<OxydComputerComponent>(wsComp).BootProgram!.Value;
+            compSys.OpenComputerForActor(wsComp, SPlayer);
+            Assert.That(routerSys.IsNetworkConnected(wsComp), Is.True);
+
+            // All data servers boot ServerOsProgram and always run their service-bound apps
+            var mComp = SEntMan.GetComponent<OxydComputerComponent>(manifestComp);
+            Assert.That(SEntMan.HasComponent<DataServerOsProgramComponent>(mComp.BootProgram!.Value), Is.True);
+            Assert.That(mComp.RunningPrograms.Any(p => SEntMan.HasComponent<CrewManifestProgramComponent>(p)), Is.True);
+            Assert.That(mComp.RunningPrograms.Any(p => SEntMan.HasComponent<RecordSyncProgramComponent>(p)), Is.True);
+            Assert.That(mComp.RunningPrograms.Any(p => SEntMan.HasComponent<TerminalProgramComponent>(p)), Is.True);
+
+            var rComp = SEntMan.GetComponent<OxydComputerComponent>(recordsComp);
+            Assert.That(SEntMan.HasComponent<DataServerOsProgramComponent>(rComp.BootProgram!.Value), Is.True);
+            Assert.That(rComp.RunningPrograms.Any(p => SEntMan.HasComponent<StationRecordsProgramComponent>(p)), Is.True);
+            Assert.That(rComp.RunningPrograms.Any(p => SEntMan.HasComponent<RecordSyncProgramComponent>(p)), Is.True);
+            Assert.That(rComp.RunningPrograms.Any(p => SEntMan.HasComponent<TerminalProgramComponent>(p)), Is.True);
+
+            // BaseDataServer runs Downloader supplier; R&D Server runs Research Controller; neither runs RecordSyncProgram
+            var bComp = SEntMan.GetComponent<OxydComputerComponent>(baseComp);
+            Assert.That(SEntMan.HasComponent<DataServerOsProgramComponent>(bComp.BootProgram!.Value), Is.True);
+            Assert.That(bComp.RunningPrograms.Any(p => SEntMan.HasComponent<DownloaderProgramComponent>(p)), Is.True);
+            Assert.That(bComp.RunningPrograms.Any(p => SEntMan.HasComponent<RecordSyncProgramComponent>(p)), Is.False);
+
+            var dComp = SEntMan.GetComponent<OxydComputerComponent>(rndComp);
+            Assert.That(SEntMan.HasComponent<DataServerOsProgramComponent>(dComp.BootProgram!.Value), Is.True);
+            Assert.That(dComp.RunningPrograms.Any(p => SEntMan.HasComponent<ResearchConsoleProgramComponent>(p)), Is.True);
+            Assert.That(dComp.RunningPrograms.Any(p => SEntMan.HasComponent<RecordSyncProgramComponent>(p)), Is.False);
+        });
+        await RunTicks(2);
+
+        // Without SystemAdmin access, disconnect is denied
+        await SendBui(ProgramUiKey.Key, new OsDisconnectNetworkMessage(), FromServer(wsBoot));
+        await RunTicks(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<OxydComputerComponent>(wsComp).NetworkDisconnected, Is.False);
+            Assert.That(routerSys.IsNetworkConnected(wsComp), Is.True);
+        });
+
+        // With SystemAdmin OS auth, disconnect succeeds and reconnect clears it
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(compSys.AuthenticateOsSession(wsComp, adminCard, SPlayer), Is.True);
+        });
+        await SendBui(ProgramUiKey.Key, new OsDisconnectNetworkMessage(), FromServer(wsBoot));
+        await RunTicks(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<OxydComputerComponent>(wsComp).NetworkDisconnected, Is.True);
+            Assert.That(routerSys.IsNetworkConnected(wsComp), Is.False);
         });
     }
 

@@ -9,13 +9,12 @@ using Content.Shared._Oxyd.Computers.Hardware;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Components;
-using Content.Shared.DeviceLinking.Events;
 using Content.Shared.DeviceLinking.Systems;
-using Content.Shared.Placeable;
 using Content.Shared.Popups;
 using Content.Shared.Power;
 using Content.Shared.Research.Components;
 using Content.Shared.Xenoarchaeology.Artifact.Components;
+using Content.Shared.Xenoarchaeology.Equipment;
 using Content.Shared.Xenoarchaeology.Equipment.Components;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Prototypes;
@@ -92,35 +91,35 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnServerUpdated(ref ResearchServerUpdatedEvent ev)
     {
-        RefreshAllOpenUis();
+        var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.Server);
+        if (reachableComputers.Count == 0)
+            return;
+
+        var reachableSet = new HashSet<EntityUid>(reachableComputers.Count);
+        foreach (var compEnt in reachableComputers)
+            reachableSet.Add(compEnt.Owner);
+
+        var query = EntityQueryEnumerator<AnalysisConsoleProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (prog.Computer is not { } compUid || !reachableSet.Contains(compUid))
+                continue;
+
+            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                continue;
+
+            UpdateUi(progUid, compUid, comp);
+        }
     }
 
     [SubscribeLocalEvent]
-    private void OnAnalyzerItemPlaced(Entity<ArtifactAnalyzerComponent> ent, ref ItemPlacedEvent args)
-    {
-        RefreshAllOpenUis();
-    }
-
-    [SubscribeLocalEvent]
-    private void OnAnalyzerItemRemoved(Entity<ArtifactAnalyzerComponent> ent, ref ItemRemovedEvent args)
+    private void OnAnalyzerStateChanged(ref ArtifactAnalyzerStateChangedEvent ev)
     {
         RefreshAllOpenUis();
     }
 
     [SubscribeLocalEvent]
     private void OnAnalyzerPowerChanged(Entity<ArtifactAnalyzerComponent> ent, ref PowerChangedEvent args)
-    {
-        RefreshAllOpenUis();
-    }
-
-    [SubscribeLocalEvent]
-    private void OnConsoleLinked(Entity<AnalysisConsoleComponent> ent, ref NewLinkEvent args)
-    {
-        RefreshAllOpenUis();
-    }
-
-    [SubscribeLocalEvent]
-    private void OnConsoleUnlinked(Entity<AnalysisConsoleComponent> ent, ref SourcePortDisconnectedEvent args)
     {
         RefreshAllOpenUis();
     }

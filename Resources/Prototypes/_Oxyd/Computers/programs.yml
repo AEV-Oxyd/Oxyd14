@@ -414,6 +414,49 @@
 
 - type: entity
   parent: BaseOxydProgram
+  id: RecordSyncProgram
+  name: record sync daemon
+  description: Always-on background synchronization daemon for Crew Manifest and Station Records data servers.
+  components:
+  - type: Program
+    title: "Record Sync"
+    screenState: "medcomp"
+    ramUsageMb: 8
+    fileSizeBytes: 32768
+    cpuUsagePercent: 8.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: crew_manifest
+  - type: RecordSyncProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: RecordSyncProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: ServerOsProgram
+  name: NTOS server operating system
+  description: Universal Server OS that declares fulfilled server services and keeps service-bound applications running.
+  components:
+  - type: Program
+    title: "NTOS Server OS"
+    screenState: "comm_monitor"
+    ramUsageMb: 32
+    fileSizeBytes: 131072
+    cpuUsagePercent: 10.0
+    isOs: true
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: terminal
+  - type: DataServerOsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ServerOsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
   id: NewsReaderProgram
   name: news reader
   description: Fetches and caches station news feeds into /news/articles.db.
@@ -839,3 +882,27 @@
     interfaces:
       enum.ProgramUiKey.Key:
         type: AnalysisConsoleProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydRoboticsControlProgram
+  name: robotics control program
+  description: Interfaces with the robotics control console to monitor and manage station cyborgs.
+  components:
+  - type: Program
+    title: "Robotics Control"
+    screenState: "robot"
+    ramUsageMb: 48
+    fileSizeBytes: 98304
+    cpuUsagePercent: 60.0
+    requiredDownloadAccess:
+    - Research
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: RoboticsControlProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: RoboticsControlProgramBui

@@ -52,6 +52,9 @@ public sealed class RouterUiState : BoundUserInterfaceState
     public Dictionary<string, string> DnsRecords { get; }
     public string StatusMessage { get; }
     public bool IsLocked { get; }
+    public string NetworkId { get; }
+    public string NetworkPassword { get; }
+    public Dictionary<string, string> KnownNetworkPasswords { get; }
 
     public RouterUiState(
         string routerGuid,
@@ -64,7 +67,10 @@ public sealed class RouterUiState : BoundUserInterfaceState
         List<string> blacklistedGuids,
         Dictionary<string, string> dnsRecords,
         string statusMessage,
-        bool isLocked = false)
+        bool isLocked = false,
+        string networkId = "",
+        string networkPassword = "",
+        Dictionary<string, string>? knownNetworkPasswords = null)
     {
         RouterGuid = routerGuid;
         IsPowered = isPowered;
@@ -77,6 +83,9 @@ public sealed class RouterUiState : BoundUserInterfaceState
         DnsRecords = dnsRecords;
         StatusMessage = statusMessage;
         IsLocked = isLocked;
+        NetworkId = networkId;
+        NetworkPassword = networkPassword;
+        KnownNetworkPasswords = knownNetworkPasswords ?? new Dictionary<string, string>();
     }
 }
 
@@ -89,7 +98,10 @@ public enum RouterUiAction : byte
     UnblacklistGuid,
     SetDns,
     RemoveDns,
-    ClearPackets
+    ClearPackets,
+    SetNetworkConfig,
+    SetPeerPassword,
+    RemovePeerPassword
 }
 
 [Serializable, NetSerializable]

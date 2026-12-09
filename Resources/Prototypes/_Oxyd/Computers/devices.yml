@@ -467,6 +467,48 @@
     - ComputerPartIdScannerModule
 
 - type: entity
+  parent: BaseOxydServerEmbeddedController
+  id: BaseOxydManifestServerEmbeddedController
+  name: crew manifest server controller board
+  components:
+  - type: OxydComputer
+    template: Desktop
+    defaultScreenSize: 980, 680
+    allowRemoteControl: true
+    remoteLocked: true
+    remoteAccessTags:
+    - SystemAdmin
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/terminal.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveManifestServer
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+
+- type: entity
+  parent: BaseOxydServerEmbeddedController
+  id: BaseOxydRecordsServerEmbeddedController
+  name: station records server controller board
+  components:
+  - type: OxydComputer
+    template: Desktop
+    defaultScreenSize: 980, 680
+    allowRemoteControl: true
+    remoteLocked: true
+    remoteAccessTags:
+    - SystemAdmin
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/terminal.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveRecordsServer
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+
+- type: entity
   parent: BaseOxydEmbeddedController
   id: BaseOxydResearchServerEmbeddedController
   name: R&D server controller board
@@ -494,7 +536,7 @@
   name: R&D console controller board
   components:
   - type: OxydComputer
-    template: Embedded
+    template: Desktop
     defaultScreenSize: 1020, 720
     allowRemoteControl: true
     requirePowerToBoot: true
@@ -513,7 +555,7 @@
   name: analysis console controller board
   components:
   - type: OxydComputer
-    template: Embedded
+    template: Desktop
     defaultScreenSize: 1020, 720
     allowRemoteControl: true
     requirePowerToBoot: true
@@ -525,6 +567,24 @@
     - ComputerPartNetworkCardHighSpeed
     - ComputerPartIdScannerModule
     - ComputerPartDiskSlotModule
+
+- type: entity
+  parent: BaseOxydEmbeddedController
+  id: BaseOxydRoboticsConsoleEmbeddedController
+  name: robotics console controller board
+  components:
+  - type: OxydComputer
+    template: Desktop
+    defaultScreenSize: 960, 680
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/robotics_console.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveRoboticsConsole
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
 
 - type: entity
   parent: BaseOxydEmbeddedController
@@ -905,28 +965,12 @@
         title: "Terminal"
 
 - type: entity
+  abstract: true
   parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
+  id: BaseComputerPartHardDriveTools
   components:
   - type: FileSystem
-    maxStorageBytes: 262144
     files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
       "/bin/file_browser.nte": !type:ProgramVirtualFile
         name: file_browser
         extension: nte
@@ -941,6 +985,51 @@
         size: 2048
         programId: OxydDownloaderProgram
         title: "Downloader"
+
+- type: entity
+  abstract: true
+  parent: ComputerPartHardDriveBasic
+  id: BaseComputerPartHardDriveEmbeddedConsole
+  components:
+  - type: ComputerHardDrive
+    capacityBytes: 33554432
+  - type: FileSystem
+    maxStorageBytes: 33554432
+    files:
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+
+- type: entity
+  parent: BaseComputerPartHardDriveTools
+  id: ComputerPartHardDriveAnalysisConsole
+  name: analysis console drive
+  components:
+  - type: ComputerHardDrive
+    capacityBytes: 33554432
+  - type: FileSystem
+    maxStorageBytes: 33554432
+    files:
+      "/bin/os.ntos": !type:ProgramVirtualFile
+        name: os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        isReadOnly: false
+        programId: OxydOsProgram
+        title: "NTOS System"
+        ramUsageMb: 32
+      "/bin/analysis_console.nte": !type:ProgramVirtualFile
+        name: analysis_console
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: OxydAnalysisConsoleProgram
+        title: "Analysis Console"
       "/bin/terminal.nte": !type:ProgramVirtualFile
         name: terminal
         extension: nte
@@ -962,20 +1051,13 @@
         size: 2048
         programId: OxydDownloaderProgram
         title: "Downloader"
-      "/bin/security_lock.nte": !type:ProgramVirtualFile
-        name: security_lock
+      "/bin/net_navigator.nte": !type:ProgramVirtualFile
+        name: net_navigator
         extension: nte
         directory: /bin/
-        size: 81920
-        programId: OxydSecurityLockProgram
-        title: "Security Lock"
-      "/bin/crew_manifest.nte": !type:ProgramVirtualFile
-        name: crew_manifest
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: CrewManifestProgram
-        title: "Crew Manifest"
+        size: 114688
+        programId: OxydNetNavigatorProgram
+        title: "NetNavigator"
       "/bin/notekeeper.nte": !type:ProgramVirtualFile
         name: notekeeper
         extension: nte
@@ -983,30 +1065,9 @@
         size: 2048
         programId: NotekeeperProgram
         title: "Notekeeper"
-      "/bin/nanotask.nte": !type:ProgramVirtualFile
-        name: nanotask
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: NanoTaskProgram
-        title: "Tasks"
-      "/bin/news_reader.nte": !type:ProgramVirtualFile
-        name: news_reader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: NewsReaderProgram
-        title: "News Reader"
-      "/bin/access_encoder.nte": !type:ProgramVirtualFile
-        name: access_encoder
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: AccessEncoderProgram
-        title: "ID Access Encoder"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveTools
   id: ComputerPartHardDrivePda
   name: NTOS Pocket PDA drive (8 QB)
   description: Compact solid-state drive preloaded with NTOS Pocket PDA OS and mobile utilities.
@@ -1026,72 +1087,6 @@
         programId: OxydPdaOsProgram
         title: "NTOS Pocket"
         ramUsageMb: 24
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
       "/bin/security_lock.nte": !type:ProgramVirtualFile
         name: security_lock
         extension: nte
@@ -1136,7 +1131,7 @@
         title: "ID Access Encoder"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveTools
   id: ComputerPartHardDriveWorkstation
   name: workstation hard drive (64 QB)
   components:
@@ -1150,54 +1145,10 @@
         extension: ntos
         directory: /bin/
         size: 4096
+        isReadOnly: false
         programId: OxydOsProgram
         title: "NTOS System"
         ramUsageMb: 32
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
       "/bin/terminal.nte": !type:ProgramVirtualFile
         name: terminal
         extension: nte
@@ -1265,14 +1216,22 @@
 - type: entity
   parent: ComputerPartHardDriveBasic
   id: ComputerPartHardDriveLathe
-  name: autolathe controller drive (466 QB)
-  description: Compact embedded fabrication storage drive with limited space for saving additional lathe blueprints.
+  name: lathe controller drive (4 MB)
+  description: Compact embedded fabrication storage drive with space for saving lathe blueprints.
   components:
   - type: ComputerHardDrive
-    capacityBytes: 477184
+    capacityBytes: 4194304
   - type: FileSystem
-    maxStorageBytes: 477184
+    maxStorageBytes: 4194304
     files:
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
+        name: embedded_os
+        extension: ntos
+        directory: /bin/
+        size: 3072
+        programId: OxydEmbeddedOsProgram
+        title: "Lathe Embedded OS"
+        ramUsageMb: 16
       "/bin/lathe_control.nte": !type:ProgramVirtualFile
         name: lathe_control
         extension: nte
@@ -1294,6 +1253,13 @@
         size: 65536
         programId: OxydFileBrowserProgram
         title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
 
 - type: entity
   parent: ComputerPartHardDriveBasic
@@ -1406,58 +1372,6 @@
         size: 2048
         programId: OxydPacketSnifferProgram
         title: "Packet Sniffer"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
       "/bin/file_browser.nte": !type:ProgramVirtualFile
         name: file_browser
         extension: nte
@@ -1467,14 +1381,11 @@
         title: "File Browser"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveRecords
   name: station records drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -1499,65 +1410,6 @@
         size: 4096
         programId: CrewManifestProgram
         title: "Crew Manifest"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
       "/bin/downloader.nte": !type:ProgramVirtualFile
         name: downloader
         extension: nte
@@ -1567,14 +1419,11 @@
         title: "Downloader"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveCriminalRecords
   name: criminal records drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -1599,6 +1448,13 @@
         size: 4096
         programId: WantedListProgram
         title: "Wanted List"
+      "/bin/record_sync.nte": !type:ProgramVirtualFile
+        name: record_sync
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: RecordSyncProgram
+        title: "Record Sync"
       "/bin/crew_manifest.nte": !type:ProgramVirtualFile
         name: crew_manifest
         extension: nte
@@ -1606,75 +1462,13 @@
         size: 4096
         programId: CrewManifestProgram
         title: "Crew Manifest"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveCameraMonitor
   name: surveillance monitor drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -1699,65 +1493,6 @@
         size: 4096
         programId: AccessEncoderProgram
         title: "ID Access Encoder"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
       "/bin/downloader.nte": !type:ProgramVirtualFile
         name: downloader
         extension: nte
@@ -1767,14 +1502,11 @@
         title: "Downloader"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveIdConsole
   name: ID console drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -1812,75 +1544,13 @@
         size: 4096
         programId: CrewManifestProgram
         title: "Crew Manifest"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveCargoOrders
   name: cargo orders drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -1897,75 +1567,13 @@
         size: 4096
         programId: CargoOrdersProgram
         title: "Cargo Orders"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveAtmosConsole
   name: remote atmos control drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -1996,75 +1604,13 @@
         size: 4096
         programId: AccessEncoderProgram
         title: "ID Access Encoder"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDrivePowerConsole
   name: remote power monitor drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -2095,75 +1641,13 @@
         size: 4096
         programId: AccessEncoderProgram
         title: "ID Access Encoder"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveMedicalRecords
   name: medical records drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -2194,75 +1678,13 @@
         size: 4096
         programId: MedTekProgram
         title: "MedTek"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveCrewMonitor
   name: crew monitoring drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -2286,75 +1708,13 @@
         size: 4096
         programId: CrewManifestProgram
         title: "Crew Manifest"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveNewsConsole
   name: news console drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -2378,75 +1738,13 @@
         size: 4096
         programId: NotekeeperProgram
         title: "Notekeeper"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveCommsConsole
   name: communications console drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -2470,75 +1768,13 @@
         size: 4096
         programId: CrewManifestProgram
         title: "Crew Manifest"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveEmbeddedConsole
   id: ComputerPartHardDriveSolarConsole
   name: solar control drive (32 QB)
   components:
-  - type: ComputerHardDrive
-    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 33554432
     files:
       "/bin/embedded_os.ntos": !type:ProgramVirtualFile
         name: embedded_os
@@ -2562,68 +1798,9 @@
         size: 4096
         programId: OxydApcControlProgram
         title: "Remote APC Control"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveTools
   id: ComputerPartHardDriveResearchServer
   name: R&D server drive (128 QB)
   components:
@@ -2632,80 +1809,20 @@
   - type: FileSystem
     maxStorageBytes: 134217728
     files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
+      "/sys/boot.cfg": !type:TextVirtualFile
+        name: boot
+        extension: cfg
+        directory: /sys/
+        size: 64
+        textContent: "/bin/server_os.ntos"
+      "/bin/server_os.ntos": !type:ProgramVirtualFile
+        name: server_os
         extension: ntos
         directory: /bin/
         size: 4096
-        programId: OxydOsProgram
+        programId: ServerOsProgram
         title: "NTOS R&D Server OS"
         ramUsageMb: 32
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
       "/bin/research_console.nte": !type:ProgramVirtualFile
         name: research_console
         extension: nte
@@ -2715,18 +1832,21 @@
         title: "R&D Console"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveTools
   id: ComputerPartHardDriveResearchConsole
   name: R&D console drive
   components:
+  - type: ComputerHardDrive
+    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 262144
+    maxStorageBytes: 33554432
     files:
       "/bin/os.ntos": !type:ProgramVirtualFile
         name: os
         extension: ntos
         directory: /bin/
         size: 4096
+        isReadOnly: false
         programId: OxydOsProgram
         title: "NTOS System"
         ramUsageMb: 32
@@ -2737,6 +1857,13 @@
         size: 4096
         programId: OxydResearchConsoleProgram
         title: "R&D Console"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
       "/bin/file_browser.nte": !type:ProgramVirtualFile
         name: file_browser
         extension: nte
@@ -2751,61 +1878,41 @@
         size: 2048
         programId: OxydDownloaderProgram
         title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
+      "/bin/net_navigator.nte": !type:ProgramVirtualFile
+        name: net_navigator
+        extension: nte
+        directory: /bin/
+        size: 114688
+        programId: OxydNetNavigatorProgram
+        title: "NetNavigator"
+      "/bin/notekeeper.nte": !type:ProgramVirtualFile
+        name: notekeeper
         extension: nte
         directory: /bin/
         size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
+        programId: NotekeeperProgram
+        title: "Notekeeper"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
+  parent: BaseComputerPartHardDriveTools
+  id: ComputerPartHardDriveRoboticsConsole
+  name: robotics console drive
   components:
+  - type: ComputerHardDrive
+    capacityBytes: 33554432
   - type: FileSystem
-    maxStorageBytes: 262144
+    maxStorageBytes: 33554432
     files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
+      "/bin/robotics_console.nte": !type:ProgramVirtualFile
+        name: robotics_console
         extension: nte
         directory: /bin/
         size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
+        programId: OxydRoboticsControlProgram
+        title: "Robotics Control"
 
 - type: entity
-  parent: ComputerPartHardDriveBasic
+  parent: BaseComputerPartHardDriveTools
   id: ComputerPartHardDriveServer
   name: mainframe repository drive (128 QB)
   components:
@@ -2814,73 +1921,20 @@
   - type: FileSystem
     maxStorageBytes: 134217728
     files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
+      "/sys/boot.cfg": !type:TextVirtualFile
+        name: boot
+        extension: cfg
+        directory: /sys/
+        size: 64
+        textContent: "/bin/server_os.ntos"
+      "/bin/server_os.ntos": !type:ProgramVirtualFile
+        name: server_os
         extension: ntos
         directory: /bin/
         size: 4096
-        programId: OxydOsProgram
+        programId: ServerOsProgram
         title: "NTOS Server OS"
         ramUsageMb: 32
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-
-- type: entity
-  parent: ComputerPartHardDriveBasic
-  id: ComputerPartHardDriveAnalysisConsole
-  name: analysis console drive
-  components:
-  - type: FileSystem
-    maxStorageBytes: 262144
-    files:
-      "/bin/os.ntos": !type:ProgramVirtualFile
-        name: os
-        extension: ntos
-        directory: /bin/
-        size: 4096
-        programId: OxydOsProgram
-        title: "NTOS System"
-        ramUsageMb: 32
-      "/bin/analysis_console.nte": !type:ProgramVirtualFile
-        name: analysis_console
-        extension: nte
-        directory: /bin/
-        size: 4096
-        programId: OxydAnalysisConsoleProgram
-        title: "Analysis Console"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
-      "/bin/downloader.nte": !type:ProgramVirtualFile
-        name: downloader
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydDownloaderProgram
-        title: "Downloader"
-      "/bin/terminal.nte": !type:ProgramVirtualFile
-        name: terminal
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydTerminalProgram
-        title: "Terminal"
-      "/bin/file_browser.nte": !type:ProgramVirtualFile
-        name: file_browser
-        extension: nte
-        directory: /bin/
-        size: 2048
-        programId: OxydFileBrowserProgram
-        title: "File Browser"
       "/bin/crew_manifest.nte": !type:ProgramVirtualFile
         name: crew_manifest
         extension: nte
@@ -2911,6 +1965,13 @@
         size: 4096
         programId: WantedListProgram
         title: "Wanted List"
+      "/bin/record_sync.nte": !type:ProgramVirtualFile
+        name: record_sync
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: RecordSyncProgram
+        title: "Record Sync"
       "/bin/cameras.nte": !type:ProgramVirtualFile
         name: cameras
         extension: nte
@@ -3076,6 +2137,16 @@
         directory: /notes/
         size: 512
         textContent: "STANDARD OPERATING PROCEDURE: Maintain Router uptime and verify DeviceLink wiring."
+
+- type: entity
+  parent: ComputerPartHardDriveServer
+  id: ComputerPartHardDriveManifestServer
+  name: crew manifest repository drive (128 QB)
+
+- type: entity
+  parent: ComputerPartHardDriveServer
+  id: ComputerPartHardDriveRecordsServer
+  name: station records repository drive (128 QB)
 
 - type: entity
   parent: BaseItem
@@ -3282,6 +2353,13 @@
         size: 4096
         programId: WantedListProgram
         title: "Wanted List"
+      "/bin/record_sync.nte": !type:ProgramVirtualFile
+        name: record_sync
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: RecordSyncProgram
+        title: "Record Sync"
 
 - type: entity
   parent: BaseProgramDisk

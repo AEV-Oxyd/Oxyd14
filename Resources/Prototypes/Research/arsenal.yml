@@ -34,6 +34,8 @@
   - MagazineBoxMagnumIncendiary
   - MagazineBoxLightRifleIncendiary
   - MagazineBoxRifleIncendiary
+  technologyPrerequisites:
+  - ExplosiveTechnology
 
 - type: technology
   id: WeaponizedLaserManipulation
@@ -82,6 +84,8 @@
   - MagazineBoxLightRifleUranium
   - MagazineBoxRifleUranium
   - BoxShotgunUranium
+  technologyPrerequisites:
+  - DraconicMunitions
 
 - type: technology
   id: ExplosiveTechnology
@@ -114,6 +118,8 @@
   cost: 5000
   recipeUnlocks:
   - ClothingBackpackElectropack
+  technologyPrerequisites:
+  - NonlethalAmmunition
 
 # Tier 2
 
@@ -130,6 +136,8 @@
   - Truncheon
   - TelescopicShield
   - HoloprojectorSecurity
+  technologyPrerequisites:
+  - NonlethalAmmunition
 
 - type: technology
   id: ConcentratedLaserWeaponry
@@ -142,6 +150,8 @@
   cost: 10000
   recipeUnlocks:
   - WeaponLaserCannon
+  technologyPrerequisites:
+  - WeaponizedLaserManipulation
 
 - type: technology
   id: WaveParticleHarnessing
@@ -154,6 +164,8 @@
   cost: 10000
   recipeUnlocks:
   - WeaponXrayCannon
+  technologyPrerequisites:
+  - WeaponizedLaserManipulation
 
 - type: technology
   id: KineticModifications
@@ -168,6 +180,8 @@
   - PKAUpgradeDamage
   - PKAUpgradeRange
   - PKAUpgradeFireRate
+  technologyPrerequisites:
+  - SalvageWeapons
 
 - type: technology
   id: BasicShuttleArmament
@@ -202,6 +216,8 @@
   cost: 10000
   recipeUnlocks:
   - ClothingBackpackHarmpack
+  technologyPrerequisites:
+  - SpecialMeans
 
 # Tier 3
 
@@ -217,6 +233,8 @@
   recipeUnlocks:
   - WeaponAdvancedLaser
   - PortableRecharger
+  technologyPrerequisites:
+  - ConcentratedLaserWeaponry
 
 - type: technology
   id: ThermalWeaponry
@@ -229,6 +247,8 @@
   cost: 15000
   recipeUnlocks:
   - WeaponTemperatureGun
+  technologyPrerequisites:
+  - WaveParticleHarnessing
 
 - type: technology
   id: AdvancedShuttleWeapon

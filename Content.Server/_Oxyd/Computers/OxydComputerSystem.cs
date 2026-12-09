@@ -1741,6 +1741,15 @@ public sealed partial class OxydComputerSystem : EntitySystem
             if (!string.IsNullOrEmpty(host.Comp.EmbeddedDefaultAppPath))
                 comp.EmbeddedDefaultAppPath = host.Comp.EmbeddedDefaultAppPath;
 
+            if (host.Comp.EmbeddedStartupApps.Count > 0)
+                comp.EmbeddedStartupApps = new List<string>(host.Comp.EmbeddedStartupApps);
+
+            if (!string.IsNullOrEmpty(host.Comp.NetworkSsid))
+                comp.NetworkSsid = host.Comp.NetworkSsid;
+
+            if (!string.IsNullOrEmpty(host.Comp.NetworkPassword))
+                comp.NetworkPassword = host.Comp.NetworkPassword;
+
             if (host.Comp.DefaultHardware.Count > 0)
             {
                 ClearHardwareParts(compUid, comp);
@@ -2593,7 +2602,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         if (comp.BootProgram is { } bootUid && Exists(bootUid))
         {
-            var childEv = new OsActiveChildChangedEvent(compUid, comp.ActiveProgram);
+            var childEv = new OsActiveChildChangedEvent(compUid, comp.ActiveProgram, FromClose: true);
             RaiseLocalEvent(bootUid, ref childEv);
         }
 

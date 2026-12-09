@@ -93,51 +93,106 @@ public sealed partial class RoboticsConsoleSystem : SharedRoboticsConsoleSystem
 
     private void OnDisable(Entity<RoboticsConsoleComponent> ent, ref RoboticsConsoleDisableMessage args)
     {
-        if (!ent.Comp.AllowBorgControl)
-            return;
-
         if (_lock.IsLocked(ent.Owner))
             return;
 
-        if (!ent.Comp.CyborgsAddresses.Remove(args.Address, out var uid))
-            return;
-
-        if (!ent.Comp.Cyborgs.Remove(uid, out var data))
-            return;
-
-        var payload = new RoboticsCyborgDisablePayload();
-        _deviceNetwork.SendPacket(ent.Owner, args.Address, ref payload);
-
-        _adminLogger.Add(LogType.Action, LogImpact.High, $"{ToPrettyString(args.Actor):user} disabled borg {data.Name} with address {args.Address}");
+        TryDisableCyborg(ent, args.Address, args.Actor, out _);
     }
 
     private void OnDestroy(Entity<RoboticsConsoleComponent> ent, ref RoboticsConsoleDestroyMessage args)
     {
-        if (!ent.Comp.AllowBorgControl)
-            return;
-
         if (_lock.IsLocked(ent.Owner))
             return;
 
+        TryDestroyCyborg(ent, args.Address, args.Actor, out _);
+    }
+
+    public bool TryDisableCyborg(Entity<RoboticsConsoleComponent> ent, DeviceAddress address, EntityUid actor, out string status)
+    {
+        if (!ent.Comp.AllowBorgControl)
+        {
+            status = "Remote borg control is disabled on this console.";
+            return false;
+        }
+
+        if (!ent.Comp.CyborgsAddresses.Remove(address, out var uid) ||
+            !ent.Comp.Cyborgs.Remove(uid, out var data))
+        {
+            status = "Selected cyborg is no longer registered.";
+            return false;
+        }
+
+        var payload = new RoboticsCyborgDisablePayload();
+        _deviceNetwork.SendPacket(ent.Owner, address, ref payload);
+
+        _adminLogger.Add(LogType.Action, LogImpact.High, $"{ToPrettyString(actor):user} disabled borg {data.Name} with address {address}");
+        status = $"Sent disable command to {data.Name}.";
+        UpdateUserInterface(ent);
+        return true;
+    }
+
+    public bool TryDestroyCyborg(Entity<RoboticsConsoleComponent> ent, DeviceAddress address, EntityUid actor, out string status)
+    {
+        if (!ent.Comp.AllowBorgControl)
+        {
+            status = "Remote borg control is disabled on this console.";
+            return false;
+        }
+
         var now = _timing.CurTime;
         if (now < ent.Comp.NextDestroy)
-            return;
+        {
+            var remaining = (int) Math.Ceiling((ent.Comp.NextDestroy - now).TotalSeconds);
+            status = $"Self-destruct on cooldown ({remaining}s remaining).";
+            return false;
+        }
 
-        if (!ent.Comp.CyborgsAddresses.Remove(args.Address, out var uid))
-            return;
-
-        if (!ent.Comp.Cyborgs.Remove(uid, out var data))
-            return;
+        if (!ent.Comp.CyborgsAddresses.Remove(address, out var uid) ||
+            !ent.Comp.Cyborgs.Remove(uid, out var data))
+        {
+            status = "Selected cyborg is no longer registered.";
+            return false;
+        }
 
         var payload = new RoboticsCyborgDestroyPayload();
-        _deviceNetwork.SendPacket(ent.Owner, args.Address, ref payload);
+        _deviceNetwork.SendPacket(ent.Owner, address, ref payload);
 
         var message = Loc.GetString(ent.Comp.DestroyMessage, ("name", data.Name));
         _radio.SendRadioMessage(ent, message, ent.Comp.RadioChannel, ent);
-        _adminLogger.Add(LogType.Action, LogImpact.Extreme, $"{ToPrettyString(args.Actor):user} destroyed borg {data.Name} with address {args.Address}");
+        _adminLogger.Add(LogType.Action, LogImpact.Extreme, $"{ToPrettyString(actor):user} destroyed borg {data.Name} with address {address}");
 
         ent.Comp.NextDestroy = now + ent.Comp.DestroyCooldown;
         Dirty(ent, ent.Comp);
+        status = $"Sent self-destruct command to {data.Name}.";
+        UpdateUserInterface(ent);
+        return true;
+    }
+
+    public List<(string Address, CyborgControlData Data)> GetCyborgEntries(RoboticsConsoleComponent comp)
+    {
+        var list = new List<(string Address, CyborgControlData Data)>(comp.Cyborgs.Count);
+        foreach (var (addr, uid) in comp.CyborgsAddresses)
+        {
+            if (comp.Cyborgs.TryGetValue(uid, out var data))
+                list.Add((addr.ToString(), data));
+        }
+
+        return list;
+    }
+
+    public bool TryFindAddress(RoboticsConsoleComponent comp, string addressStr, out DeviceAddress address)
+    {
+        foreach (var addr in comp.CyborgsAddresses.Keys)
+        {
+            if (string.Equals(addr.ToString(), addressStr, StringComparison.OrdinalIgnoreCase))
+            {
+                address = addr;
+                return true;
+            }
+        }
+
+        address = default;
+        return false;
     }
 
     private void UpdateUserInterface(Entity<RoboticsConsoleComponent> ent)
@@ -153,5 +208,11 @@ public sealed partial class RoboticsConsoleSystem : SharedRoboticsConsoleSystem
 
         var state = new RoboticsConsoleState(dict, ent.Comp.AllowBorgControl);
         _ui.SetUiState(ent.Owner, RoboticsConsoleUiKey.Key, state);
+
+        var ev = new RoboticsConsoleUpdatedEvent(ent.Owner);
+        RaiseLocalEvent(ref ev);
     }
 }
+
+[ByRefEvent]
+public readonly record struct RoboticsConsoleUpdatedEvent(EntityUid ConsoleUid);

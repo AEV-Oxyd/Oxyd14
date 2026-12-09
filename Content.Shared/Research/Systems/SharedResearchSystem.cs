@@ -32,16 +32,11 @@ public abstract partial class SharedResearchSystem : EntitySystem
             return;
 
         var availableTechnology = GetAvailableTechnologies(uid, component);
-        _random.Shuffle(availableTechnology);
 
         component.CurrentTechnologyCards.Clear();
-        foreach (var discipline in component.SupportedDisciplines)
+        foreach (var tech in availableTechnology)
         {
-            var selected = availableTechnology.FirstOrDefault(p => p.Discipline == discipline);
-            if (selected == null)
-                continue;
-
-            component.CurrentTechnologyCards.Add(selected.ID);
+            component.CurrentTechnologyCards.Add(tech.ID);
         }
         Dirty(uid, component);
     }
@@ -60,10 +55,9 @@ public abstract partial class SharedResearchSystem : EntitySystem
         ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
     {
         var availableTechnologies = new List<TechnologyPrototype>();
-        var disciplineTiers = GetDisciplineTiers(supportedDisciplines, unlockedTechnologies, mainDiscipline);
         foreach (var tech in ProtoMan.EnumeratePrototypes<TechnologyPrototype>())
         {
-            if (IsTechnologyAvailable(supportedDisciplines, unlockedTechnologies, tech, disciplineTiers))
+            if (IsTechnologyAvailable(supportedDisciplines, unlockedTechnologies, tech))
                 availableTechnologies.Add(tech);
         }
 
@@ -82,15 +76,10 @@ public abstract partial class SharedResearchSystem : EntitySystem
         Dictionary<string, int>? disciplineTiers = null,
         ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
     {
-        disciplineTiers ??= GetDisciplineTiers(supportedDisciplines, unlockedTechnologies, mainDiscipline);
-
         if (tech.Hidden)
             return false;
 
         if (!supportedDisciplines.Contains(tech.Discipline))
-            return false;
-
-        if (!disciplineTiers.TryGetValue(tech.Discipline, out var maxTier) || tech.Tier > maxTier)
             return false;
 
         if (unlockedTechnologies.Contains(tech.ID))

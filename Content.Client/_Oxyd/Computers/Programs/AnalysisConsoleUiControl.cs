@@ -65,6 +65,7 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
     private Entity<XenoArtifactComponent>? _currentArtifact;
     private Entity<XenoArtifactNodeComponent>? _currentNode;
     private int _lastExtractionSequence;
+    private bool _hasInitialState;
     private TimeSpan? _hideExtractInfoAt;
 
     public AnalysisConsoleUiControl()
@@ -525,7 +526,12 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
             SetSelectedNode(null);
         }
 
-        if (state.ExtractionSequence > _lastExtractionSequence)
+        if (!_hasInitialState)
+        {
+            _hasInitialState = true;
+            _lastExtractionSequence = state.ExtractionSequence;
+        }
+        else if (state.ExtractionSequence > _lastExtractionSequence)
         {
             _lastExtractionSequence = state.ExtractionSequence;
             ShowExtractionSummary(state);

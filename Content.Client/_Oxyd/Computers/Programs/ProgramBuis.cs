@@ -39,3 +39,6 @@ public sealed class CommsConsoleProgramBui(EntityUid owner, Enum uiKey) : Progra
 public sealed class SolarControlProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<SolarControlUiControl>(owner, uiKey);
 public sealed class ResearchConsoleProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ResearchConsoleUiControl>(owner, uiKey);
 public sealed class AnalysisConsoleProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<AnalysisConsoleUiControl>(owner, uiKey);
+public sealed class RoboticsControlProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<RoboticsControlUiControl>(owner, uiKey);
+public sealed class RecordSyncProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<RecordSyncUiControl>(owner, uiKey);
+public sealed class ServerOsProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ServerOsUiControl>(owner, uiKey);

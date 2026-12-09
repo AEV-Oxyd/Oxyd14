@@ -64,11 +64,15 @@
   parent: [ BaseCheapElectronicsRecipe, BaseMachineRecipeCategory ]
   id: CellRechargerCircuitboard
   result: CellRechargerCircuitboard
+  requiredTags:
+  - CircuitImprinter
 
 - type: latheRecipe
   parent: [ BaseCheapElectronicsRecipe, BaseMachineRecipeCategory ]
   id: WeaponCapacitorRechargerCircuitboard
   result: WeaponCapacitorRechargerCircuitboard
+  requiredTags:
+  - CircuitImprinter
 
 - type: latheRecipe
   parent: [ BaseCircuitboardRecipe, BaseMachineRecipeCategory ]
@@ -86,24 +90,28 @@
   id: ShuttleGunSvalinnMachineGunCircuitboard
   result: ShuttleGunSvalinnMachineGunCircuitboard
   completetime: 6
+  requiredTags: []
 
 - type: latheRecipe
   parent: [ BaseGoldCircuitboardRecipe, BaseMachineRecipeCategory ]
   id: ShuttleGunPerforatorCircuitboard
   result: ShuttleGunPerforatorCircuitboard
   completetime: 10
+  requiredTags: []
 
 - type: latheRecipe
   parent: [ BaseGoldCircuitboardRecipe, BaseMachineRecipeCategory ]
   id: ShuttleGunFriendshipCircuitboard
   result: ShuttleGunFriendshipCircuitboard
   completetime: 8
+  requiredTags: []
 
 - type: latheRecipe
   parent: [ BaseGoldCircuitboardRecipe, BaseMachineRecipeCategory ]
   id: ShuttleGunDusterCircuitboard
   result: ShuttleGunDusterCircuitboard
   completetime: 12
+  requiredTags: []
 
 ## Circuit imprinter
 
@@ -343,6 +351,7 @@
   id: ShuttleGunKineticCircuitboard
   result: ShuttleGunKineticCircuitboard
   completetime: 6
+  requiredTags: []
 
 ## Miscellaneous
 

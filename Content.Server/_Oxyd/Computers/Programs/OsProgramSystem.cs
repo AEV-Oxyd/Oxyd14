@@ -54,6 +54,8 @@ public sealed partial class OsProgramSystem : EntitySystem
             subs.Event<OsShutDownMessage>(OnOsShutDown);
             subs.Event<OsLogoutAuthMessage>(OnOsLogoutAuth);
             subs.Event<OsSwipeAuthMessage>(OnOsSwipeAuth);
+            subs.Event<OsSetNetworkMessage>(OnOsSetNetwork);
+            subs.Event<OsDisconnectNetworkMessage>(OnOsDisconnectNetwork);
         });
 
         Subs.BuiEvents<EmbeddedOsProgramComponent>(ProgramUiKey.Key, subs =>
@@ -68,6 +70,8 @@ public sealed partial class OsProgramSystem : EntitySystem
             subs.Event<EmbeddedOsSwipeAuthMessage>(OnEmbeddedSwipeAuth);
             subs.Event<EmbeddedOsLogoutAuthMessage>(OnEmbeddedLogoutAuth);
             subs.Event<OsHardwareActionMessage>(OnEmbeddedHardwareAction);
+            subs.Event<OsSetNetworkMessage>(OnEmbeddedSetNetwork);
+            subs.Event<OsDisconnectNetworkMessage>(OnEmbeddedDisconnectNetwork);
         });
     }
 
@@ -111,6 +115,13 @@ public sealed partial class OsProgramSystem : EntitySystem
     private void OnOsStartup(Entity<OsProgramComponent> ent, ref ProgramStartupEvent args)
     {
         _computer.SendPacketToHost(args.ComputerUid, "MachineCommandReceiver", new ComputerPacket("status_request"));
+        if (!ent.Comp.DefaultAppLaunched &&
+            _computerQuery.TryComp(args.ComputerUid, out var comp))
+        {
+            ent.Comp.DefaultAppLaunched = true;
+            LaunchStartupPrograms(args.ComputerUid, comp);
+        }
+
         UpdateOsUi(ent.Owner);
     }
 
@@ -139,22 +150,44 @@ public sealed partial class OsProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnOsActiveChildChanged(Entity<OsProgramComponent> ent, ref OsActiveChildChangedEvent args)
     {
-        if (args.ActiveChildProgram != null)
-            ent.Comp.CurrentView = OsShellView.ActiveApp;
-        else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
-            ent.Comp.CurrentView = OsShellView.Home;
-        Dirty(ent);
+        if (args.FromClose)
+        {
+            if (ent.Comp.CurrentView == OsShellView.ActiveApp && args.ActiveChildProgram == null)
+            {
+                ent.Comp.CurrentView = OsShellView.Home;
+                Dirty(ent);
+            }
+        }
+        else
+        {
+            if (args.ActiveChildProgram != null)
+                ent.Comp.CurrentView = OsShellView.ActiveApp;
+            else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+                ent.Comp.CurrentView = OsShellView.Home;
+            Dirty(ent);
+        }
         UpdateOsUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnEmbeddedActiveChildChanged(Entity<EmbeddedOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
     {
-        if (args.ActiveChildProgram != null)
-            ent.Comp.CurrentView = OsShellView.ActiveApp;
-        else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
-            ent.Comp.CurrentView = OsShellView.Home;
-        Dirty(ent);
+        if (args.FromClose)
+        {
+            if (ent.Comp.CurrentView == OsShellView.ActiveApp && args.ActiveChildProgram == null)
+            {
+                ent.Comp.CurrentView = OsShellView.Home;
+                Dirty(ent);
+            }
+        }
+        else
+        {
+            if (args.ActiveChildProgram != null)
+                ent.Comp.CurrentView = OsShellView.ActiveApp;
+            else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+                ent.Comp.CurrentView = OsShellView.Home;
+            Dirty(ent);
+        }
         UpdateOsUi(ent.Owner);
     }
 
@@ -162,11 +195,10 @@ public sealed partial class OsProgramSystem : EntitySystem
     private void OnEmbeddedStartup(Entity<EmbeddedOsProgramComponent> ent, ref ProgramStartupEvent args)
     {
         if (!ent.Comp.DefaultAppLaunched &&
-            _computerQuery.TryComp(args.ComputerUid, out var comp) &&
-            !string.IsNullOrWhiteSpace(comp.EmbeddedDefaultAppPath))
+            _computerQuery.TryComp(args.ComputerUid, out var comp))
         {
             ent.Comp.DefaultAppLaunched = true;
-            _computer.TryLaunchExecutable(args.ComputerUid, comp.EmbeddedDefaultAppPath, out _, out _);
+            LaunchStartupPrograms(args.ComputerUid, comp);
         }
         else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
         {
@@ -399,39 +431,6 @@ public sealed partial class OsProgramSystem : EntitySystem
                     compUid,
                     ok ? $"Cleared download access restriction for {clearPath}." : "Unable to clear download access rule.",
                     ok ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning,
-                    sourceTitle,
-                    actor);
-                return;
-            }
-            case ComputerActions.ToggleDataServerAutoSync:
-            {
-                var dsSys = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
-                if (!dsSys.TryGetDataServer(compUid, out var dsEnt))
-                    return;
-
-                dsEnt.Comp.AutoSyncRecords = !dsEnt.Comp.AutoSyncRecords;
-                Dirty(dsEnt);
-                _computer.SendComputerToast(
-                    compUid,
-                    dsEnt.Comp.AutoSyncRecords
-                        ? "Automatic record insertion/update ENABLED."
-                        : "Automatic record insertion/update PAUSED.",
-                    ComputerToastSeverity.Info,
-                    sourceTitle,
-                    actor);
-                return;
-            }
-            case ComputerActions.ResyncDataServerRecords:
-            {
-                if (!_rateLimit.TryConsume(actor, ComputerRateLimitSystem.KeyScan))
-                    return;
-
-                var added = EntityManager.System<Content.Server._Oxyd.Computers.Network.NetworkCoreOsSystem>()
-                    .ForceResyncStationRecordsForDataServer(compUid);
-                _computer.SendComputerToast(
-                    compUid,
-                    $"Manual record resync complete ({added} new entries provisioned).",
-                    ComputerToastSeverity.Success,
                     sourceTitle,
                     actor);
                 return;
@@ -689,9 +688,6 @@ public sealed partial class OsProgramSystem : EntitySystem
                 diskName = insDiskName;
 
             var authLabel = _computer.GetEffectiveOsAuthDisplayLabel(compUid, comp);
-            var isDataServer = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>()
-                .TryGetDataServer(compUid, out var dsEnt);
-            var dsAutoSync = !isDataServer || dsEnt.Comp.AutoSyncRecords;
             var state = new OsUiState(
                 comp.HostTitle,
                 comp.HostSubtitle,
@@ -706,9 +702,7 @@ public sealed partial class OsProgramSystem : EntitySystem
                 running,
                 ports,
                 hwSummary,
-                string.IsNullOrWhiteSpace(authLabel) ? null : authLabel,
-                isDataServer: isDataServer,
-                dataServerAutoSyncRecords: dsAutoSync);
+                string.IsNullOrWhiteSpace(authLabel) ? null : authLabel);
 
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
                 _ui.SetUiState(progUid, ProgramUiKey.Key, state);
@@ -806,6 +800,10 @@ public sealed partial class OsProgramSystem : EntitySystem
         var installedComponents = BuildInstalledComponentsList(compUid, comp, stats, networkLabel);
         var accFiles = _computer.GetAccessibleAccFiles(compUid).Select(a => a.Key).ToList();
 
+        var availableNetworks = _router.GetAvailableNetworksForComputer(compUid)
+            .Select(n => new OsAvailableNetworkDto(n.NetworkId, n.RequiresPassword, n.IsConnected))
+            .ToList();
+
         return new OsHardwareSummaryDto(
             stats.CpuFrequencyMhz,
             stats.CurrentCpuLoadPercent,
@@ -833,7 +831,118 @@ public sealed partial class OsProgramSystem : EntitySystem
             stats.BatteryMaxCharge,
             !comp.OsSuppressInsertedIdCards && _computer.TryGetInsertedIdCard(compUid, out _),
             accFiles,
-            comp.OsActiveAccFilePath);
+            comp.OsActiveAccFilePath,
+            comp.NetworkSsid,
+            !string.IsNullOrEmpty(comp.NetworkPassword),
+            availableNetworks,
+            comp.NetworkDisconnected);
+    }
+
+    private void LaunchStartupPrograms(EntityUid compUid, OxydComputerComponent comp)
+    {
+        var launchedDefault = false;
+        foreach (var path in comp.EmbeddedStartupApps)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                continue;
+
+            _computer.TryLaunchExecutable(compUid, path, out _, out _);
+            if (!string.IsNullOrWhiteSpace(comp.EmbeddedDefaultAppPath) &&
+                string.Equals(path, comp.EmbeddedDefaultAppPath, StringComparison.OrdinalIgnoreCase))
+            {
+                launchedDefault = true;
+            }
+        }
+
+        if (!launchedDefault && !string.IsNullOrWhiteSpace(comp.EmbeddedDefaultAppPath))
+            _computer.TryLaunchExecutable(compUid, comp.EmbeddedDefaultAppPath, out _, out _);
+    }
+
+    private void OnOsSetNetwork(Entity<OsProgramComponent> ent, ref OsSetNetworkMessage args)
+    {
+        ApplyNetworkConfig(ent.Owner, args.Actor, args.Ssid, args.Password);
+    }
+
+    private void OnEmbeddedSetNetwork(Entity<EmbeddedOsProgramComponent> ent, ref OsSetNetworkMessage args)
+    {
+        ApplyNetworkConfig(ent.Owner, args.Actor, args.Ssid, args.Password);
+    }
+
+    private void OnOsDisconnectNetwork(Entity<OsProgramComponent> ent, ref OsDisconnectNetworkMessage args)
+    {
+        DisconnectNetwork(ent.Owner, args.Actor);
+    }
+
+    private void OnEmbeddedDisconnectNetwork(Entity<EmbeddedOsProgramComponent> ent, ref OsDisconnectNetworkMessage args)
+    {
+        DisconnectNetwork(ent.Owner, args.Actor);
+    }
+
+    public void DisconnectNetwork(EntityUid progUid, EntityUid actor)
+    {
+        if (!_computer.CanExecuteProgramAction(progUid, actor, out var blockReason))
+        {
+            _computer.SendProgramActionToast(progUid, blockReason, actor);
+            return;
+        }
+
+        if (!_programQuery.TryComp(progUid, out var prog) ||
+            prog.Computer is not { } compUid ||
+            !_computerQuery.TryComp(compUid, out var comp))
+        {
+            return;
+        }
+
+        if (!_computer.IsJailbrokenOs(compUid, comp) &&
+            !_computer.HasAnyAccessTag(
+                compUid,
+                actor,
+                new[] { new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>("SystemAdmin") },
+                out _,
+                comp: comp,
+                includeSystemAdmin: true))
+        {
+            _computer.SendProgramActionToast(progUid, "Permission denied (SystemAdmin clearance required).", actor, ComputerToastSeverity.Error);
+            return;
+        }
+
+        comp.NetworkDisconnected = true;
+        Dirty(compUid, comp);
+
+        _computer.SendProgramActionToast(progUid, "Disconnected from network.", actor);
+        _router.RefreshAllRouterProgramUis();
+        UpdateOsUi(progUid);
+    }
+
+    public void ApplyNetworkConfig(EntityUid progUid, EntityUid actor, string ssid, string password)
+    {
+        if (!_computer.CanExecuteProgramAction(progUid, actor, out var blockReason))
+        {
+            _computer.SendProgramActionToast(progUid, blockReason, actor);
+            return;
+        }
+
+        if (!_programQuery.TryComp(progUid, out var prog) ||
+            prog.Computer is not { } compUid ||
+            !_computerQuery.TryComp(compUid, out var comp))
+        {
+            return;
+        }
+
+        comp.NetworkSsid = ComputerRateLimitSystem.Clamp((ssid ?? string.Empty).Trim(), 48);
+        comp.NetworkPassword = ComputerRateLimitSystem.Clamp((password ?? string.Empty).Trim(), 64);
+        comp.NetworkDisconnected = false;
+        Dirty(compUid, comp);
+
+        var connected = _router.IsNetworkConnected(compUid);
+        var label = _router.GetConnectedNetworkLabel(compUid);
+        var msg = string.IsNullOrEmpty(comp.NetworkSsid)
+            ? (connected ? $"Network set to Auto (Connected: {label})." : "Network set to Auto (Offline).")
+            : (connected ? $"Connected to network '{comp.NetworkSsid}'." : $"Configured SSID '{comp.NetworkSsid}' (Offline / Check password).");
+
+        _computer.SendProgramActionToast(progUid, msg, actor);
+        _router.RefreshAllRouterProgramUis();
+        UpdateOsUi(progUid);
     }
 
     private List<OsHardwareComponentDto> BuildInstalledComponentsList(

@@ -5,6 +5,8 @@ using Content.Server._Oxyd.Computers.Hardware;
 using Content.Server._Oxyd.Computers.Network;
 using Content.Server.Atmos.Monitor.Components;
 using Content.Server.Power.Components;
+using Content.Server.Power.EntitySystems;
+using Content.Server.Research.Systems;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
@@ -26,6 +28,7 @@ using Content.Shared.Lathe;
 using Content.Shared.Lock;
 using Content.Shared.PDA;
 using Content.Shared.Popups;
+using Content.Shared.Research.Components;
 using Content.Shared.Research.Prototypes;
 using Content.Shared.StationRecords;
 using Robust.Shared.Audio;
@@ -1946,6 +1949,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnLatheStartup(Entity<LatheControlProgramComponent> ent, ref ProgramStartupEvent args)
     {
+        SyncNetworkResearchBlueprints(args.ComputerUid, ent.Comp);
         SendLatheDeviceLink(args.ComputerUid, ent.Comp, "status", string.Empty, null);
         UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
@@ -1953,8 +1957,32 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnLatheActivated(Entity<LatheControlProgramComponent> ent, ref ProgramActivatedEvent args)
     {
+        SyncNetworkResearchBlueprints(args.ComputerUid, ent.Comp);
         SendLatheDeviceLink(args.ComputerUid, ent.Comp, "status", string.Empty, null);
         UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLatheResearchServerUpdated(ref ResearchServerUpdatedEvent ev)
+    {
+        var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.Server);
+        if (reachableComputers.Count == 0)
+            return;
+
+        var reachableSet = new HashSet<EntityUid>(reachableComputers.Count);
+        foreach (var compEnt in reachableComputers)
+            reachableSet.Add(compEnt.Owner);
+
+        var query = EntityQueryEnumerator<LatheControlProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (prog.Computer is not { } compUid || !reachableSet.Contains(compUid))
+                continue;
+
+            var synced = SyncNetworkResearchBlueprints(compUid, comp);
+            if (synced || (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key)))
+                UpdateLatheUi(progUid, compUid, comp);
+        }
     }
 
     private void OnLatheBuiOpened(Entity<LatheControlProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -1962,6 +1990,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
+        SyncNetworkResearchBlueprints(compUid, ent.Comp);
         SendLatheDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
         UpdateLatheUi(ent.Owner, compUid, ent.Comp);
     }
@@ -2107,6 +2136,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         switch (args.Action)
         {
             case LatheControlAction.Refresh:
+                SyncNetworkResearchBlueprints(compUid, ent.Comp);
                 SendLatheDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
                 break;
 
@@ -2125,6 +2155,11 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 var ejectDiskPkt = new ComputerPacket(ComputerActions.EjectDisk);
                 ejectDiskPkt.SetReference("Actor", args.Actor);
                 _computer.TryInvokeDeviceLinkPort(compUid, "AutolatheCommandSink", isHostPort: true, ComputerActions.EjectDisk, string.Empty, out _, args.Actor, ejectDiskPkt);
+                break;
+
+            case LatheControlAction.SyncResearch:
+                SyncNetworkResearchBlueprints(compUid, ent.Comp, explicitSync: true);
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 break;
 
             case LatheControlAction.DecryptBlueprint:
@@ -2437,6 +2472,10 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 : string.Compare(a.RecipeName, b.RecipeName, StringComparison.OrdinalIgnoreCase);
         });
 
+        var hasResearchSync = cComp?.HostMachine is { } hostUid &&
+                              TryComp<LatheComponent>(hostUid, out var hostLathe) &&
+                              hostLathe.DynamicPacks.Count > 0;
+
         var state = new LatheControlUiState(
             comp.HasTelemetry,
             dlEnabled,
@@ -2455,9 +2494,163 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             hddFs?.MaxStorageBytes ?? 0,
             comp.SelectedRecipeId,
             comp.SelectedRecipeFilePath,
-            comp.SelectedRecipeFromDisk);
+            comp.SelectedRecipeFromDisk,
+            hasResearchSync,
+            comp.ConnectedResearchServerName);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
             _ui.SetUiState(progUid, ProgramUiKey.Key, state);
+    }
+
+    private bool SyncNetworkResearchBlueprints(
+        EntityUid compUid,
+        LatheControlProgramComponent comp,
+        bool explicitSync = false)
+    {
+        if (!_computerQuery.TryComp(compUid, out var cComp) ||
+            cComp.HostMachine is not { } hostUid ||
+            !TryComp<LatheComponent>(hostUid, out var lathe) ||
+            lathe.DynamicPacks.Count == 0)
+        {
+            comp.ConnectedResearchServerName = string.Empty;
+            return false;
+        }
+
+        if (!_router.IsNetworkConnected(compUid))
+        {
+            comp.ConnectedResearchServerName = string.Empty;
+            if (explicitSync)
+                comp.StatusMessage = "Network offline — connect to a station router to sync R&D blueprints.";
+            return false;
+        }
+
+        var clientRouter = _router.FindNearestRouter(compUid);
+        EntityUid? bestSrvUid = null;
+        ResearchServerComponent? bestSrvComp = null;
+        TechnologyDatabaseComponent? bestSrvDb = null;
+        string bestGuid = string.Empty;
+
+        var srvQuery = EntityQueryEnumerator<ResearchServerComponent, TechnologyDatabaseComponent>();
+        while (srvQuery.MoveNext(out var srvUid, out var srvComp, out var srvDb))
+        {
+            var srvRouter = _router.FindNearestRouter(srvUid);
+            if (clientRouter != null && srvRouter != null && clientRouter.Value.Owner != srvRouter.Value.Owner)
+                continue;
+
+            if (!this.IsPowered(srvUid, EntityManager))
+                continue;
+
+            if (HasComp<EmbeddedComputerHostComponent>(srvUid) &&
+                (!_router.IsRouterOperational(srvUid) || !_router.IsNetworkConnected(srvUid)))
+            {
+                continue;
+            }
+
+            var srvCompUid = _router.UnwrapComputerEntity(srvUid);
+            var guid = _router.EnsureDeviceGuid(srvCompUid);
+
+            if (!string.IsNullOrWhiteSpace(comp.SelectedServerGuid) &&
+                string.Equals(guid, comp.SelectedServerGuid, StringComparison.OrdinalIgnoreCase))
+            {
+                bestSrvUid = srvUid;
+                bestSrvComp = srvComp;
+                bestSrvDb = srvDb;
+                bestGuid = guid;
+                break;
+            }
+
+            if (bestSrvUid == null)
+            {
+                bestSrvUid = srvUid;
+                bestSrvComp = srvComp;
+                bestSrvDb = srvDb;
+                bestGuid = guid;
+            }
+        }
+
+        if (bestSrvUid == null || bestSrvComp == null || bestSrvDb == null)
+        {
+            comp.ConnectedResearchServerName = string.Empty;
+            if (explicitSync)
+                comp.StatusMessage = "No reachable R&D Server found on the network.";
+            return false;
+        }
+
+        comp.SelectedServerGuid = bestGuid;
+        comp.ConnectedResearchServerName = bestSrvComp.ServerName;
+
+        if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
+        {
+            if (explicitSync)
+                comp.StatusMessage = "No hard drive installed to store synced R&D blueprints.";
+            return false;
+        }
+
+        var unlockedSet = new HashSet<ProtoId<LatheRecipePrototype>>(bestSrvDb.UnlockedRecipes);
+        var updatedPacks = 0;
+
+        foreach (var packId in lathe.DynamicPacks)
+        {
+            if (!_proto.TryIndex(packId, out var pack) || pack.Recipes.Count == 0)
+                continue;
+
+            var unlockedInPack = new List<ProtoId<LatheRecipePrototype>>();
+            foreach (var recId in pack.Recipes)
+            {
+                if (unlockedSet.Contains(recId))
+                    unlockedInPack.Add(recId);
+            }
+
+            if (unlockedInPack.Count == 0)
+                continue;
+
+            var fileName = SanitizeBlueprintPackName(packId.Id);
+            var fullPath = $"/blueprints/{fileName}.lathe";
+            if (fs.Files.TryGetValue(fullPath, out var existing) &&
+                existing is RecipeBlueprintFile existingBp &&
+                existingBp.Recipes.Count == unlockedInPack.Count &&
+                unlockedInPack.All(r => existingBp.Recipes.Contains(r)))
+            {
+                continue;
+            }
+
+            var bpFile = new RecipeBlueprintFile
+            {
+                Name = fileName,
+                Extension = "lathe",
+                Directory = "/blueprints/",
+                Recipes = unlockedInPack,
+                DrmLocked = false,
+                RemainingUses = null,
+                IsEncrypted = false,
+                IsReadOnly = false
+            };
+            bpFile.Size = bpFile.CalculateSize(_proto);
+            if (_fileSystem.TryWriteFile(driveUid.Value, bpFile, fs))
+                updatedPacks++;
+        }
+
+        if (explicitSync)
+        {
+            comp.StatusMessage = updatedPacks > 0
+                ? $"Synced {updatedPacks} blueprint pack(s) from {bestSrvComp.ServerName}."
+                : $"Blueprints up to date with {bestSrvComp.ServerName}.";
+        }
+
+        return updatedPacks > 0;
+    }
+
+    private static string SanitizeBlueprintPackName(string packId)
+    {
+        var sb = new System.Text.StringBuilder(packId.Length);
+        foreach (var ch in packId)
+        {
+            if (char.IsLetterOrDigit(ch) || ch == '_' || ch == '-')
+                sb.Append(char.ToLowerInvariant(ch));
+            else
+                sb.Append('_');
+        }
+
+        return sb.Length > 0 ? sb.ToString() : "pack";
     }
 }

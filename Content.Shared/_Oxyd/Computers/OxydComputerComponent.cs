@@ -123,6 +123,30 @@ public sealed partial class OxydComputerComponent : Component
     public string? EmbeddedDefaultAppPath;
 
     /// <summary>
+    /// Additional startup app paths launched automatically when the OS boots.
+    /// </summary>
+    [DataField]
+    public List<string> EmbeddedStartupApps = new();
+
+    /// <summary>
+    /// Optional initial Network ID (SSID) applied to the encapsulated computer at initialization.
+    /// </summary>
+    [DataField]
+    public string NetworkSsid = string.Empty;
+
+    /// <summary>
+    /// Optional initial network password applied to the encapsulated computer at initialization.
+    /// </summary>
+    [DataField]
+    public string NetworkPassword = string.Empty;
+
+    /// <summary>
+    /// When true, the OS has disconnected the network interface from all routers.
+    /// </summary>
+    [DataField]
+    public bool NetworkDisconnected;
+
+    /// <summary>
     /// Back-reference to the host device entity (PDA, APC, AirAlarm, Autolathe, Workstation, Router).
     /// </summary>
     [DataField, AutoNetworkedField]
@@ -350,6 +374,24 @@ public sealed partial class EmbeddedComputerHostComponent : Component
 
     [DataField, AutoNetworkedField]
     public string? EmbeddedDefaultAppPath;
+
+    /// <summary>
+    /// Additional startup app paths launched automatically when the embedded OS boots.
+    /// </summary>
+    [DataField]
+    public List<string> EmbeddedStartupApps = new();
+
+    /// <summary>
+    /// Optional initial Network ID (SSID) applied to the encapsulated computer at initialization.
+    /// </summary>
+    [DataField]
+    public string NetworkSsid = string.Empty;
+
+    /// <summary>
+    /// Optional initial network password applied to the encapsulated computer at initialization.
+    /// </summary>
+    [DataField]
+    public string NetworkPassword = string.Empty;
 
     [DataField]
     public string BorderColor = "#00D4FF";

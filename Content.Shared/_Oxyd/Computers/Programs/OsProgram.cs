@@ -17,6 +17,9 @@ public sealed partial class OsProgramComponent : Component
 {
     [DataField]
     public OsShellView CurrentView = OsShellView.Home;
+
+    [DataField]
+    public bool DefaultAppLaunched;
 }
 
 [Serializable, NetSerializable]
@@ -112,6 +115,10 @@ public sealed class OsHardwareSummaryDto
     public bool HasInsertedIdCard { get; }
     public List<string> AvailableAccFiles { get; }
     public string? SelectedAccFile { get; }
+    public string ConfiguredSsid { get; }
+    public bool HasNetworkPassword { get; }
+    public bool IsNetworkDisconnected { get; }
+    public List<OsAvailableNetworkDto> AvailableNetworks { get; }
 
     public OsHardwareSummaryDto(
         int cpuMhz,
@@ -140,7 +147,11 @@ public sealed class OsHardwareSummaryDto
         float batteryMaxCharge = 0f,
         bool hasInsertedIdCard = false,
         List<string>? availableAccFiles = null,
-        string? selectedAccFile = null)
+        string? selectedAccFile = null,
+        string configuredSsid = "",
+        bool hasNetworkPassword = false,
+        List<OsAvailableNetworkDto>? availableNetworks = null,
+        bool isNetworkDisconnected = false)
     {
         CpuMhz = cpuMhz;
         CpuLoadPercent = cpuLoadPercent;
@@ -169,6 +180,25 @@ public sealed class OsHardwareSummaryDto
         HasInsertedIdCard = hasInsertedIdCard;
         AvailableAccFiles = availableAccFiles ?? new List<string>();
         SelectedAccFile = selectedAccFile;
+        ConfiguredSsid = configuredSsid;
+        HasNetworkPassword = hasNetworkPassword;
+        IsNetworkDisconnected = isNetworkDisconnected;
+        AvailableNetworks = availableNetworks ?? new List<OsAvailableNetworkDto>();
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class OsAvailableNetworkDto
+{
+    public string NetworkId { get; }
+    public bool RequiresPassword { get; }
+    public bool IsConnected { get; }
+
+    public OsAvailableNetworkDto(string networkId, bool requiresPassword, bool isConnected)
+    {
+        NetworkId = networkId;
+        RequiresPassword = requiresPassword;
+        IsConnected = isConnected;
     }
 }
 
@@ -315,5 +345,23 @@ public sealed class OsLogoutAuthMessage : BoundUserInterfaceMessage
 
 [Serializable, NetSerializable]
 public sealed class OsSwipeAuthMessage : BoundUserInterfaceMessage
+{
+}
+
+[Serializable, NetSerializable]
+public sealed class OsSetNetworkMessage : BoundUserInterfaceMessage
+{
+    public string Ssid { get; }
+    public string Password { get; }
+
+    public OsSetNetworkMessage(string ssid, string password = "")
+    {
+        Ssid = ssid;
+        Password = password;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class OsDisconnectNetworkMessage : BoundUserInterfaceMessage
 {
 }

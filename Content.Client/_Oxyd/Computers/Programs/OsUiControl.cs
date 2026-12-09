@@ -56,9 +56,14 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentBoxContainer _systemView;
     private readonly ContentLabel _hwDetailsLabel;
     private readonly ContentWrapContainer _slotActionsWrap;
+    private readonly ContentLabel _networkStatusLabel;
+    private readonly ContentWrapContainer _availableNetworksWrap;
+    private readonly ContentLineEdit _networkSsidInput;
+    private readonly ContentLineEdit _networkPasswordInput;
     private readonly ContentLabel _componentsHeaderLabel;
     private readonly ContentBoxContainer _componentsContainer;
     private readonly ContentBoxContainer _portsContainer;
+    private string _lastSyncedSsid = string.Empty;
 
     private readonly ContentBoxContainer _childViewport;
 
@@ -377,6 +382,104 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         hwCard.AddChild(hwCol);
         sysInner.AddChild(hwCard);
 
+        var netCard = new ContentPanelContainer
+        {
+            Name = "SystemNetworkConfigCard",
+            HorizontalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 10,
+                ContentMarginRightOverride = 10,
+                ContentMarginTopOverride = 8,
+                ContentMarginBottomOverride = 8
+            }
+        };
+        var netCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        netCol.AddChild(new ContentLabel
+        {
+            Text = "NETWORK CONFIGURATION",
+            FontColorOverride = Color.FromHex("#00D4FF"),
+            HorizontalExpand = true
+        });
+        _networkStatusLabel = new ContentLabel
+        {
+            Name = "SystemNetworkStatusLabel",
+            Text = "Network: Auto (Open)",
+            FontColorOverride = Color.FromHex("#E0F7FA"),
+            HorizontalExpand = true
+        };
+        netCol.AddChild(_networkStatusLabel);
+
+        _availableNetworksWrap = new ContentWrapContainer
+        {
+            Name = "SystemAvailableNetworksWrap",
+            HorizontalSeparation = 6,
+            VerticalSeparation = 4
+        };
+        netCol.AddChild(_availableNetworksWrap);
+
+        var netInputRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        _networkSsidInput = new ContentLineEdit
+        {
+            Name = "SystemNetworkSsidInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Network SSID (blank = Auto)..."
+        };
+        _networkPasswordInput = new ContentLineEdit
+        {
+            Name = "SystemNetworkPasswordInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Network Password (optional)..."
+        };
+        var connectNetBtn = new ContentButton
+        {
+            Name = "SystemNetworkConnectButton",
+            Text = "Connect",
+            MinWidth = 76
+        };
+        connectNetBtn.OnPressed += _ => SendProgramMessage(new OsSetNetworkMessage(_networkSsidInput.Text, _networkPasswordInput.Text));
+        var autoNetBtn = new ContentButton
+        {
+            Name = "SystemNetworkAutoButton",
+            Text = "Auto",
+            MinWidth = 56
+        };
+        autoNetBtn.OnPressed += _ =>
+        {
+            _networkSsidInput.Text = string.Empty;
+            _networkPasswordInput.Text = string.Empty;
+            SendProgramMessage(new OsSetNetworkMessage(string.Empty, string.Empty));
+        };
+        var disconnectNetBtn = new ContentButton
+        {
+            Name = "SystemNetworkDisconnectButton",
+            Text = "Disconnect",
+            MinWidth = 84
+        };
+        disconnectNetBtn.OnPressed += _ => SendProgramMessage(new OsDisconnectNetworkMessage());
+        netInputRow.AddChild(_networkSsidInput);
+        netInputRow.AddChild(_networkPasswordInput);
+        netInputRow.AddChild(connectNetBtn);
+        netInputRow.AddChild(autoNetBtn);
+        netInputRow.AddChild(disconnectNetBtn);
+        netCol.AddChild(netInputRow);
+
+        netCard.AddChild(netCol);
+        sysInner.AddChild(netCard);
+
         var compCard = new ContentPanelContainer
         {
             Name = "SystemComponentsCard",
@@ -649,8 +752,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
                 new Vector2(15, 15),
                 isFocused,
                 disabled: false,
-                onSelect: () => SendProgramMessage(new OsSwitchProgramMessage(rEnt)),
-                onClose: () => SendProgramMessage(new OsCloseProgramMessage(rEnt)));
+                onSelect: () => SendProgramMessage(new OsSwitchProgramMessage(rEnt)));
 
             _activeAppsBar.AddTab(tabPill);
         }
@@ -668,8 +770,7 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
         Vector2 iconSize,
         bool isFocused,
         bool disabled,
-        Action onSelect,
-        Action? onClose = null)
+        Action onSelect)
     {
         var pill = new ContentPanelContainer
         {
@@ -690,12 +791,6 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             }
         };
 
-        var row = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            SeparationOverride = 0
-        };
-
         var tabBtn = new ContentButton
         {
             Text = icon != null ? string.Empty : name,
@@ -708,28 +803,11 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             Borderless = true
         };
         tabBtn.Label.Margin = icon != null
-            ? new Thickness(2, 4, 0, 4)
-            : new Thickness(onClose != null ? 6 : 8, 4, onClose != null ? 4 : 8, 4);
+            ? new Thickness(2, 4, 2, 4)
+            : new Thickness(8, 4, 8, 4);
         tabBtn.OnPressed += _ => onSelect();
-        row.AddChild(tabBtn);
 
-        if (onClose != null)
-        {
-            var closeBtn = new ContentButton
-            {
-                Text = "x",
-                ToolTip = $"Close {name}",
-                MinWidth = 20,
-                Disabled = disabled,
-                Borderless = true,
-                HoverColorOverride = Color.FromHex("#FF555538")
-            };
-            closeBtn.Label.Margin = new Thickness(4, 4, 6, 4);
-            closeBtn.OnPressed += _ => onClose();
-            row.AddChild(closeBtn);
-        }
-
-        pill.AddChild(row);
+        pill.AddChild(tabBtn);
         return pill;
     }
 
@@ -901,6 +979,50 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             $"DataPort: {(hw.HasDataPort ? "PRESENT" : "NONE")}   |   Remote Control: {(hw.AllowRemoteControl ? "ENABLED" : "DISABLED")}   |   DeviceLink: {(hw.AllowDeviceLink ? "ENABLED" : "DISABLED")}\n" +
             $"Inserted Disk: {state.InsertedDiskName ?? "None"}";
 
+        var ssidText = string.IsNullOrEmpty(hw.ConfiguredSsid) ? "Auto (Open)" : hw.ConfiguredSsid;
+        var linkText = hw.IsNetworkDisconnected ? "DISCONNECTED" : (hw.NetworkLabel ?? "OFFLINE");
+        _networkStatusLabel.Text = $"Configured SSID: {ssidText}{(hw.HasNetworkPassword ? " [Password Set]" : "")}   |   Link: {linkText}";
+        if (_lastSyncedSsid != hw.ConfiguredSsid)
+        {
+            _lastSyncedSsid = hw.ConfiguredSsid;
+            _networkSsidInput.Text = hw.ConfiguredSsid;
+        }
+
+        _availableNetworksWrap.RemoveAllChildren();
+        if (hw.AvailableNetworks.Count == 0)
+        {
+            _availableNetworksWrap.AddChild(new ContentLabel
+            {
+                Text = "No networks detected in range.",
+                FontColorOverride = Color.FromHex("#8899AA")
+            });
+        }
+        else
+        {
+            foreach (var net in hw.AvailableNetworks)
+            {
+                var capturedNetId = net.NetworkId == "(Default Open)" ? string.Empty : net.NetworkId;
+                var lockTag = net.RequiresPassword ? " [SECURED]" : " [OPEN]";
+                var connTag = net.IsConnected ? " *" : string.Empty;
+                var netBtn = new ContentButton
+                {
+                    Text = $"{net.NetworkId}{lockTag}{connTag}",
+                    Pressed = net.IsConnected,
+                    MinHeight = 24
+                };
+                netBtn.OnPressed += _ =>
+                {
+                    _networkSsidInput.Text = capturedNetId;
+                    if (!net.RequiresPassword)
+                    {
+                        _networkPasswordInput.Text = string.Empty;
+                        SendProgramMessage(new OsSetNetworkMessage(capturedNetId, string.Empty));
+                    }
+                };
+                _availableNetworksWrap.AddChild(netBtn);
+            }
+        }
+
         _slotActionsWrap.RemoveAllChildren();
         if (hw.HasDiskSlot || !string.IsNullOrWhiteSpace(state.InsertedDiskName))
         {
@@ -924,28 +1046,6 @@ public sealed class OsUiControl : ProgramUiControl, IOsProgramUiHost
             };
             ejId.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.EjectId));
             _slotActionsWrap.AddChild(ejId);
-        }
-
-        if (state.IsDataServer)
-        {
-            var autoSyncBtn = new ContentButton
-            {
-                Name = "DataServerAutoSyncToggleBtn",
-                Text = state.DataServerAutoSyncRecords ? "Auto Record Sync: ON" : "Auto Record Sync: OFF",
-                Pressed = state.DataServerAutoSyncRecords,
-                ToolTip = "Toggle automatic insertion/updating of station records on this Data Server."
-            };
-            autoSyncBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ToggleDataServerAutoSync));
-            _slotActionsWrap.AddChild(autoSyncBtn);
-
-            var resyncBtn = new ContentButton
-            {
-                Name = "DataServerForceSyncBtn",
-                Text = "Resync Station Records",
-                ToolTip = "Manually provision missing crew records onto this Data Server."
-            };
-            resyncBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ResyncDataServerRecords));
-            _slotActionsWrap.AddChild(resyncBtn);
         }
 
         foreach (var accPath in hw.AvailableAccFiles)
@@ -1236,6 +1336,12 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentBoxContainer _portsView;
     private readonly ContentWrapContainer _appsGrid;
     private readonly ContentLabel _sysDetailsLabel;
+    private readonly ContentPanelContainer _networkCard;
+    private readonly ContentLabel _networkStatusLabel;
+    private readonly ContentWrapContainer _availableNetworksWrap;
+    private readonly ContentLineEdit _networkSsidInput;
+    private readonly ContentLineEdit _networkPasswordInput;
+    private string? _lastSyncedSsid;
     private readonly ContentLabel _embeddedComponentsHeaderLabel;
     private readonly ContentBoxContainer _embeddedComponentsContainer;
     private readonly ContentBoxContainer _portsContainer;
@@ -1440,6 +1546,102 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
             FontColorOverride = Color.FromHex("#B8E0EE")
         };
         pInner.AddChild(_sysDetailsLabel);
+
+        _networkCard = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 10,
+                ContentMarginRightOverride = 10,
+                ContentMarginTopOverride = 8,
+                ContentMarginBottomOverride = 8
+            }
+        };
+        var netCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        netCol.AddChild(new ContentLabel
+        {
+            Text = "NETWORK CONFIGURATION",
+            FontColorOverride = Color.FromHex("#00D4FF"),
+            HorizontalExpand = true
+        });
+        _networkStatusLabel = new ContentLabel
+        {
+            Name = "EmbeddedNetworkStatusLabel",
+            Text = "Network: Auto (Open)",
+            FontColorOverride = Color.FromHex("#E0F7FA"),
+            HorizontalExpand = true
+        };
+        netCol.AddChild(_networkStatusLabel);
+        _availableNetworksWrap = new ContentWrapContainer
+        {
+            Name = "EmbeddedAvailableNetworksWrap",
+            HorizontalSeparation = 6,
+            VerticalSeparation = 4
+        };
+        netCol.AddChild(_availableNetworksWrap);
+        var netInputRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        _networkSsidInput = new ContentLineEdit
+        {
+            Name = "EmbeddedNetworkSsidInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Network SSID (blank = Auto)..."
+        };
+        _networkPasswordInput = new ContentLineEdit
+        {
+            Name = "EmbeddedNetworkPasswordInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Network Password (optional)..."
+        };
+        var connectNetBtn = new ContentButton
+        {
+            Name = "EmbeddedNetworkConnectButton",
+            Text = "Connect",
+            MinWidth = 76
+        };
+        connectNetBtn.OnPressed += _ => SendProgramMessage(new OsSetNetworkMessage(_networkSsidInput.Text, _networkPasswordInput.Text));
+        var autoNetBtn = new ContentButton
+        {
+            Name = "EmbeddedNetworkAutoButton",
+            Text = "Auto",
+            MinWidth = 56
+        };
+        autoNetBtn.OnPressed += _ =>
+        {
+            _networkSsidInput.Text = string.Empty;
+            _networkPasswordInput.Text = string.Empty;
+            SendProgramMessage(new OsSetNetworkMessage(string.Empty, string.Empty));
+        };
+        var disconnectNetBtn = new ContentButton
+        {
+            Name = "EmbeddedNetworkDisconnectButton",
+            Text = "Disconnect",
+            MinWidth = 84
+        };
+        disconnectNetBtn.OnPressed += _ => SendProgramMessage(new OsDisconnectNetworkMessage());
+        netInputRow.AddChild(_networkSsidInput);
+        netInputRow.AddChild(_networkPasswordInput);
+        netInputRow.AddChild(connectNetBtn);
+        netInputRow.AddChild(autoNetBtn);
+        netInputRow.AddChild(disconnectNetBtn);
+        netCol.AddChild(netInputRow);
+        _networkCard.AddChild(netCol);
+        pInner.AddChild(_networkCard);
+
         _embeddedComponentsHeaderLabel = new ContentLabel
         {
             Name = "EmbeddedInstalledComponentsHeader",
@@ -1529,15 +1731,13 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
                 continue;
 
             var isFocused = activeView == OsShellView.ActiveApp && state.ActiveChildProgram == ent;
-            var canClose = !string.Equals(rp.FilePath, _defaultAppPath, StringComparison.OrdinalIgnoreCase);
             var tabPill = OsUiControl.CreateRunningAppTabPill(
                 rp.Name,
                 _icons.ResolveProgramIcon(rp),
                 new Vector2(14, 14),
                 isFocused,
                 disabled: state.IsHostLocked,
-                onSelect: () => SendProgramMessage(new EmbeddedOsSwitchProgramMessage(ent)),
-                onClose: canClose ? () => SendProgramMessage(new EmbeddedOsCloseProgramMessage(ent)) : null);
+                onSelect: () => SendProgramMessage(new EmbeddedOsSwitchProgramMessage(ent)));
 
             _activeAppsBar.AddTab(tabPill);
         }
@@ -1548,6 +1748,54 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
         _sysDetailsLabel.Text =
             $"Host: {state.HostName}   |   GUID: {state.DeviceGuid}\n" +
             $"CPU: {hw.CpuMhz} MHz   |   RAM: {hw.RamUsedMb}/{hw.RamTotalMb} QB   |   HDD: {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)}   |   NIC: {nicText}   |   DataPort: {(hw.HasDataPort ? "OK" : "NO")}";
+
+        _networkCard.Visible = hw.HasNetworkCard;
+        if (hw.HasNetworkCard)
+        {
+            var ssidText = string.IsNullOrEmpty(hw.ConfiguredSsid) ? "Auto (Open)" : hw.ConfiguredSsid;
+            var linkText = hw.IsNetworkDisconnected ? "DISCONNECTED" : (hw.NetworkLabel ?? "OFFLINE");
+            _networkStatusLabel.Text = $"Configured SSID: {ssidText}{(hw.HasNetworkPassword ? " [Password Set]" : "")}   |   Link: {linkText}";
+            if (_lastSyncedSsid != hw.ConfiguredSsid)
+            {
+                _lastSyncedSsid = hw.ConfiguredSsid;
+                _networkSsidInput.Text = hw.ConfiguredSsid;
+            }
+
+            _availableNetworksWrap.RemoveAllChildren();
+            if (hw.AvailableNetworks.Count == 0)
+            {
+                _availableNetworksWrap.AddChild(new ContentLabel
+                {
+                    Text = "No networks detected in range.",
+                    FontColorOverride = Color.FromHex("#8899AA")
+                });
+            }
+            else
+            {
+                foreach (var net in hw.AvailableNetworks)
+                {
+                    var capturedNetId = net.NetworkId == "(Default Open)" ? string.Empty : net.NetworkId;
+                    var lockTag = net.RequiresPassword ? " [SECURED]" : " [OPEN]";
+                    var connTag = net.IsConnected ? " *" : string.Empty;
+                    var netBtn = new ContentButton
+                    {
+                        Text = $"{net.NetworkId}{lockTag}{connTag}",
+                        Pressed = net.IsConnected,
+                        MinHeight = 24
+                    };
+                    netBtn.OnPressed += _ =>
+                    {
+                        _networkSsidInput.Text = capturedNetId;
+                        if (!net.RequiresPassword)
+                        {
+                            _networkPasswordInput.Text = string.Empty;
+                            SendProgramMessage(new OsSetNetworkMessage(capturedNetId, string.Empty));
+                        }
+                    };
+                    _availableNetworksWrap.AddChild(netBtn);
+                }
+            }
+        }
 
         OsUiControl.PopulateInstalledComponents(_embeddedComponentsContainer, _embeddedComponentsHeaderLabel, hw.InstalledComponents);
 
@@ -1608,9 +1856,32 @@ public sealed class EmbeddedOsUiControl : ProgramUiControl, IOsProgramUiHost
 
             if (exec.IsRunning && exec.RunningEntity is { } runEnt)
             {
+                var actionRow = new ContentBoxContainer
+                {
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 4
+                };
+
                 var sw = new ContentButton { Text = "Open", HorizontalExpand = true, Pressed = true, Disabled = state.IsHostLocked };
                 sw.OnPressed += _ => SendProgramMessage(new EmbeddedOsSwitchProgramMessage(runEnt));
-                col.AddChild(sw);
+                actionRow.AddChild(sw);
+
+                var canClose = !string.Equals(exec.FilePath, _defaultAppPath, StringComparison.OrdinalIgnoreCase);
+                if (canClose)
+                {
+                    var closeBtn = new ContentButton
+                    {
+                        Text = "x",
+                        MinWidth = 26,
+                        ToolTip = $"Close {exec.Name}",
+                        Disabled = state.IsHostLocked
+                    };
+                    closeBtn.OnPressed += _ => SendProgramMessage(new EmbeddedOsCloseProgramMessage(runEnt));
+                    actionRow.AddChild(closeBtn);
+                }
+
+                col.AddChild(actionRow);
             }
             else
             {

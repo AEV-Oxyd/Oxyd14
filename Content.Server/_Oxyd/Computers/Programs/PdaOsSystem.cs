@@ -42,7 +42,21 @@ public sealed partial class PdaOsSystem : EntitySystem
             subs.Event<PdaOsInvokeDevicePortMessage>(OnPdaOsInvokePort);
             subs.Event<PdaOsShutDownMessage>(OnPdaOsShutDown);
             subs.Event<PdaOsLogoutAuthMessage>(OnPdaOsLogoutAuth);
+            subs.Event<OsSetNetworkMessage>(OnPdaSetNetwork);
+            subs.Event<OsDisconnectNetworkMessage>(OnPdaDisconnectNetwork);
         });
+    }
+
+    private void OnPdaSetNetwork(Entity<PdaOsProgramComponent> ent, ref OsSetNetworkMessage args)
+    {
+        _osPrograms.ApplyNetworkConfig(ent.Owner, args.Actor, args.Ssid, args.Password);
+        UpdatePdaOsUi(ent.Owner);
+    }
+
+    private void OnPdaDisconnectNetwork(Entity<PdaOsProgramComponent> ent, ref OsDisconnectNetworkMessage args)
+    {
+        _osPrograms.DisconnectNetwork(ent.Owner, args.Actor);
+        UpdatePdaOsUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -66,15 +80,26 @@ public sealed partial class PdaOsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnPdaOsActiveChildChanged(Entity<PdaOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
     {
-        if (args.ActiveChildProgram != null)
+        if (args.FromClose)
         {
-            ent.Comp.CurrentView = OsShellView.ActiveApp;
-            Dirty(ent);
+            if (ent.Comp.CurrentView == OsShellView.ActiveApp && args.ActiveChildProgram == null)
+            {
+                ent.Comp.CurrentView = OsShellView.Home;
+                Dirty(ent);
+            }
         }
-        else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+        else
         {
-            ent.Comp.CurrentView = OsShellView.Home;
-            Dirty(ent);
+            if (args.ActiveChildProgram != null)
+            {
+                ent.Comp.CurrentView = OsShellView.ActiveApp;
+                Dirty(ent);
+            }
+            else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
+            {
+                ent.Comp.CurrentView = OsShellView.Home;
+                Dirty(ent);
+            }
         }
 
         UpdatePdaOsUi(ent.Owner);

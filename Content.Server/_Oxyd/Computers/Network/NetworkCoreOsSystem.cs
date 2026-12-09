@@ -119,15 +119,26 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnActiveChildChanged(Entity<NetworkCoreOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
     {
-        if (args.ActiveChildProgram != null)
+        if (args.FromClose)
         {
-            ent.Comp.CurrentTab = NetworkCoreOsView.ActiveApp;
-            Dirty(ent);
+            if (ent.Comp.CurrentTab == NetworkCoreOsView.ActiveApp && args.ActiveChildProgram == null)
+            {
+                ent.Comp.CurrentTab = NetworkCoreOsView.Apps;
+                Dirty(ent);
+            }
         }
-        else if (ent.Comp.CurrentTab == NetworkCoreOsView.ActiveApp)
+        else
         {
-            ent.Comp.CurrentTab = NetworkCoreOsView.Core;
-            Dirty(ent);
+            if (args.ActiveChildProgram != null)
+            {
+                ent.Comp.CurrentTab = NetworkCoreOsView.ActiveApp;
+                Dirty(ent);
+            }
+            else if (ent.Comp.CurrentTab == NetworkCoreOsView.ActiveApp)
+            {
+                ent.Comp.CurrentTab = NetworkCoreOsView.Core;
+                Dirty(ent);
+            }
         }
 
         UpdateCoreUi(ent.Owner);
@@ -309,6 +320,18 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
 
             case NetworkCoreOsAction.RouterClearPackets:
                 _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.ClearPackets, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterSetNetworkConfig:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.SetNetworkConfig, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterSetPeerPassword:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.SetPeerPassword, msg.Command, msg.Argument, out _);
+                return;
+
+            case NetworkCoreOsAction.RouterRemovePeerPassword:
+                _router.TryExecuteRouterAdminAction(ent.Owner, msg.Actor, RouterUiAction.RemovePeerPassword, msg.Command, msg.Argument, out _);
                 return;
         }
 

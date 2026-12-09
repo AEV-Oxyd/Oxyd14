@@ -572,28 +572,96 @@ namespace Content.Server.Lathe
                 comp.EmbeddedBlueprintsSeeded = true;
             }
 
-            // If emagged, materialize emag static packs into computer memory too.
-            if (_emag.CheckFlag(uid, EmagType.Interaction) &&
-                TryComp<EmagLatheRecipesComponent>(uid, out var emagComp) &&
-                emagComp.EmagStaticPacks.Count > 0)
+            // Materialize unlocked dynamic packs (e.g. Protolathe / Circuit Imprinter R&D recipes) into /blueprints/*.lathe.
+            if (TryComp<TechnologyDatabaseComponent>(uid, out var database) && comp.DynamicPacks.Count > 0)
             {
-                var emagRecipes = new HashSet<ProtoId<LatheRecipePrototype>>();
-                AddRecipesFromPacks(emagRecipes, emagComp.EmagStaticPacks);
-                if (emagRecipes.Count > 0 && !fs.Files.ContainsKey("/blueprints/emag_override.lathe"))
+                var unlockedSet = new HashSet<ProtoId<LatheRecipePrototype>>(database.UnlockedRecipes);
+                foreach (var packId in comp.DynamicPacks)
                 {
-                    var emagFile = new RecipeBlueprintFile
+                    if (!ProtoMan.TryIndex(packId, out var pack) || pack.Recipes.Count == 0)
+                        continue;
+
+                    var unlockedInPack = new List<ProtoId<LatheRecipePrototype>>();
+                    foreach (var recId in pack.Recipes)
                     {
-                        Name = "emag_override",
+                        if (unlockedSet.Contains(recId))
+                            unlockedInPack.Add(recId);
+                    }
+
+                    if (unlockedInPack.Count == 0)
+                        continue;
+
+                    var fileName = FormatPackFileName(packId.Id);
+                    var fullPath = $"/blueprints/{fileName}.lathe";
+                    if (fs.Files.TryGetValue(fullPath, out var existing) && existing is RecipeBlueprintFile existingBp)
+                    {
+                        if (existingBp.Recipes.Count == unlockedInPack.Count &&
+                            unlockedInPack.All(r => existingBp.Recipes.Contains(r)))
+                        {
+                            continue;
+                        }
+                    }
+
+                    var bpFile = new RecipeBlueprintFile
+                    {
+                        Name = fileName,
                         Extension = "lathe",
                         Directory = "/blueprints/",
-                        Recipes = emagRecipes.ToList(),
+                        Recipes = unlockedInPack,
                         DrmLocked = false,
                         RemainingUses = null,
                         IsEncrypted = false,
                         IsReadOnly = false
                     };
-                    emagFile.Size = emagFile.CalculateSize(ProtoMan);
-                    _fileSystem.TryWriteFile(driveUid.Value, emagFile, fs);
+                    bpFile.Size = bpFile.CalculateSize(ProtoMan);
+                    _fileSystem.TryWriteFile(driveUid.Value, bpFile, fs);
+                }
+            }
+
+            // If emagged, materialize emag static and unlocked dynamic packs into computer memory too.
+            if (_emag.CheckFlag(uid, EmagType.Interaction) &&
+                TryComp<EmagLatheRecipesComponent>(uid, out var emagComp))
+            {
+                var emagRecipes = new HashSet<ProtoId<LatheRecipePrototype>>();
+                if (emagComp.EmagStaticPacks.Count > 0)
+                    AddRecipesFromPacks(emagRecipes, emagComp.EmagStaticPacks);
+
+                if (emagComp.EmagDynamicPacks.Count > 0 && TryComp<TechnologyDatabaseComponent>(uid, out var emagDb))
+                {
+                    var unlockedSet = new HashSet<ProtoId<LatheRecipePrototype>>(emagDb.UnlockedRecipes);
+                    foreach (var packId in emagComp.EmagDynamicPacks)
+                    {
+                        if (!ProtoMan.TryIndex(packId, out var pack))
+                            continue;
+                        foreach (var recId in pack.Recipes)
+                        {
+                            if (unlockedSet.Contains(recId))
+                                emagRecipes.Add(recId);
+                        }
+                    }
+                }
+
+                if (emagRecipes.Count > 0)
+                {
+                    var needsWrite = !fs.Files.TryGetValue("/blueprints/emag_override.lathe", out var existingEmag) ||
+                                     existingEmag is not RecipeBlueprintFile existingEmagBp ||
+                                     emagRecipes.Any(r => !existingEmagBp.Recipes.Contains(r));
+                    if (needsWrite)
+                    {
+                        var emagFile = new RecipeBlueprintFile
+                        {
+                            Name = "emag_override",
+                            Extension = "lathe",
+                            Directory = "/blueprints/",
+                            Recipes = emagRecipes.ToList(),
+                            DrmLocked = false,
+                            RemainingUses = null,
+                            IsEncrypted = false,
+                            IsReadOnly = false
+                        };
+                        emagFile.Size = emagFile.CalculateSize(ProtoMan);
+                        _fileSystem.TryWriteFile(driveUid.Value, emagFile, fs);
+                    }
                 }
             }
         }
@@ -1196,6 +1264,7 @@ namespace Content.Server.Lathe
                     ev.Recipes = ev.Recipes.Concat(GetDiskRecipes(dataComp)).ToHashSet();
             }
             RaiseLocalEvent(uid, ev);
+            ev.Recipes.RemoveWhere(id => !ProtoMan.TryIndex(id, out var proto) || !HasRequiredTags(uid, proto));
             return ev.Recipes.ToList();
         }
 
@@ -1547,6 +1616,8 @@ namespace Content.Server.Lathe
 
         private void OnDatabaseModified(EntityUid uid, LatheComponent component, ref TechnologyDatabaseModifiedEvent args)
         {
+            SyncBlueprintsToEmbeddedComputer(uid, component);
+            EmitLatheStatus((uid, component));
             UpdateUserInterfaceState(uid, component);
         }
 

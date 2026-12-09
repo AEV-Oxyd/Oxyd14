@@ -773,12 +773,11 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     }
 
     /// <summary>
-    /// Returns a clear network/server banner label when a device connects through the
-    /// #if DEBUG global fallback network (when no central server is found).
+    /// Returns a clear network/server banner label when a device is connected to an operational
+    /// router, or the #if DEBUG global fallback label when no central server is present.
     /// </summary>
     public string? GetConnectedNetworkLabel(EntityUid origin)
     {
-#if DEBUG
         var compUid = UnwrapComputerEntity(origin);
         if (!HasActiveNetworkCard(compUid))
             return null;
@@ -787,10 +786,17 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (router == null)
             return null;
 
+        var guid = EnsureDeviceGuid(compUid);
+        if (router.Value.Comp.BlacklistedGuids.Contains(guid))
+            return null;
+
+#if DEBUG
         if (IsUsingDebugFallbackRouter(router.Value) || !HasOperationalRealCentralServer())
             return DebugServerDisplayName;
 #endif
-        return null;
+        return string.IsNullOrEmpty(router.Value.Comp.NetworkId)
+            ? "(Default Open)"
+            : router.Value.Comp.NetworkId;
     }
 
     [SubscribeLocalEvent]
@@ -1343,6 +1349,41 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 router.Value.Comp.RecordedPackets.Clear();
                 Dirty(router.Value);
                 statusMessage = "Cleared router packet buffer.";
+                break;
+
+            case RouterUiAction.SetNetworkConfig:
+                if (!TrySetNetworkConfig(router.Value, targetId ?? string.Empty, value ?? string.Empty, out statusMessage))
+                {
+                    _computer.SendProgramActionToast(progUid, statusMessage, actor, ComputerToastSeverity.Error);
+                    RefreshAllRouterProgramUis();
+                    return false;
+                }
+                break;
+
+            case RouterUiAction.SetPeerPassword:
+                var peerId = ComputerRateLimitSystem.Clamp((targetId ?? string.Empty).Trim(), 48);
+                var peerPw = ComputerRateLimitSystem.Clamp((value ?? string.Empty).Trim(), 64);
+                if (!string.IsNullOrWhiteSpace(peerId))
+                {
+                    router.Value.Comp.KnownNetworkPasswords[peerId] = peerPw;
+                    Dirty(router.Value);
+                    MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+                    statusMessage = $"Saved peer password for network '{peerId}'.";
+                }
+                break;
+
+            case RouterUiAction.RemovePeerPassword:
+                var rmPeerId = ComputerRateLimitSystem.Clamp((targetId ?? string.Empty).Trim(), 48);
+                if (RemoveCaseInsensitiveKey(router.Value.Comp.KnownNetworkPasswords, rmPeerId, out var removedPeer))
+                {
+                    Dirty(router.Value);
+                    MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+                    statusMessage = $"Removed peer password for '{removedPeer}'.";
+                }
+                else
+                {
+                    statusMessage = $"Peer network '{rmPeerId}' not found.";
+                }
                 break;
         }
 
@@ -3052,13 +3093,70 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
         if (_computerQuery.TryComp(compUid, out var oxyd))
         {
-            if (oxyd.NetworkWireCut || oxyd.PowerWireCut)
+            if (oxyd.NetworkWireCut || oxyd.PowerWireCut || oxyd.NetworkDisconnected)
                 return false;
             if (!HasActiveNetworkCard(compUid))
+                return false;
+            if (!CanRouterAcceptCredentials(router, oxyd))
                 return false;
         }
 
         return true;
+    }
+
+    private static bool CanRouterAcceptCredentials(Entity<NetworkRouterComponent> router, OxydComputerComponent oxyd)
+    {
+        if (oxyd.HostMachine == router.Owner)
+            return true;
+
+        var routerId = router.Comp.NetworkId;
+        var routerPw = router.Comp.NetworkPassword;
+        var compSsid = oxyd.NetworkSsid;
+
+        if (!string.IsNullOrEmpty(compSsid))
+        {
+            if (!string.Equals(routerId, compSsid, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (!string.IsNullOrEmpty(routerPw) &&
+                !string.Equals(routerPw, oxyd.NetworkPassword, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        // Unconfigured computers cannot auto-connect to password-protected routers.
+        return string.IsNullOrEmpty(routerPw);
+    }
+
+    public List<(string NetworkId, bool RequiresPassword, bool IsConnected)> GetAvailableNetworksForComputer(EntityUid compUid)
+    {
+        var unwrapped = UnwrapComputerEntity(compUid);
+        var currentRouter = FindNearestRouter(unwrapped);
+        var seen = new Dictionary<string, (string NetworkId, bool RequiresPassword, bool IsConnected)>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var rEnt in GetRoutersCoveringEntity(unwrapped))
+        {
+            if (IsDeviceBlacklistedOnRouter(rEnt.Owner, unwrapped))
+                continue;
+
+            var netId = string.IsNullOrEmpty(rEnt.Comp.NetworkId) ? "(Default Open)" : rEnt.Comp.NetworkId;
+            var reqPw = !string.IsNullOrEmpty(rEnt.Comp.NetworkPassword);
+            var isConnected = currentRouter != null && currentRouter.Value.Owner == rEnt.Owner;
+
+            if (seen.TryGetValue(netId, out var existing))
+            {
+                seen[netId] = (netId, existing.RequiresPassword || reqPw, existing.IsConnected || isConnected);
+            }
+            else
+            {
+                seen[netId] = (netId, reqPw, isConnected);
+            }
+        }
+
+        return seen.Values.OrderBy(v => v.NetworkId, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public float GetRouterRange(EntityUid routerUid, NetworkRouterComponent? comp = null)
@@ -3227,17 +3325,21 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             adj[b].Add(a);
         }
 
-        // 1) Opt-in wireless router-to-router peering when both routers have WirelessPeerRange > 0.
+        // 1) Opt-in wireless router-to-router peering when both routers have WirelessPeerRange > 0
+        // and know each other's network password (when password-protected).
         for (var i = 0; i < activeRouters.Count; i++)
         {
-            var (aUid, _, aCoords, aPeerRange) = activeRouters[i];
+            var (aUid, aComp, aCoords, aPeerRange) = activeRouters[i];
             if (aPeerRange <= 0f || aCoords.MapId == MapId.Nullspace)
                 continue;
 
             for (var j = i + 1; j < activeRouters.Count; j++)
             {
-                var (bUid, _, bCoords, bPeerRange) = activeRouters[j];
+                var (bUid, bComp, bCoords, bPeerRange) = activeRouters[j];
                 if (bPeerRange <= 0f || bCoords.MapId != aCoords.MapId)
+                    continue;
+
+                if (!CanRoutersAutoLink(aComp, bComp))
                     continue;
 
                 var minRange = MathF.Min(aPeerRange, bPeerRange);
@@ -4335,8 +4437,17 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
         if (originCoords.MapId != MapId.Nullspace)
         {
+            var compUid = UnwrapComputerEntity(origin);
+            _computerQuery.TryComp(compUid, out var oxyd);
+
             foreach (var rEnt in GetRoutersCoveringEntity(origin))
             {
+                if (IsDeviceBlacklistedOnRouter(rEnt.Owner, origin))
+                    continue;
+
+                if (oxyd != null && !CanRouterAcceptCredentials(rEnt, oxyd))
+                    continue;
+
                 var dist = (_transform.GetMapCoordinates(rEnt.Owner).Position - originCoords.Position).LengthSquared();
                 if (dist < bestDist)
                 {
@@ -4352,7 +4463,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             !_ensuringDebugRouter &&
             LifeStage(origin) == EntityLifeStage.MapInitialized &&
             !TerminatingOrDeleted(origin) &&
-            !HasOperationalRealCentralServer() &&
+            (_debugFallbackQuery.HasComp(origin) || !HasOperationalRealCentralServer()) &&
             TryEnsureDebugGlobalRouter(out var debugRouter))
         {
             return debugRouter;
@@ -4382,7 +4493,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         var routerComp = UnwrapComputerEntity(routerHostOrComp);
         if (_computerQuery.TryComp(routerComp, out var comp))
         {
-            if (comp.NetworkWireCut || comp.PowerWireCut)
+            if (comp.NetworkWireCut || comp.PowerWireCut || comp.NetworkDisconnected)
                 return false;
 
             if (_statsQuery.TryComp(routerComp, out var stats) && !stats.HasNetworkCard)
@@ -5394,7 +5505,132 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             router != null ? new List<NetworkDataPacket>(router.Value.Comp.RecordedPackets) : new(),
             router?.Comp.BlacklistedGuids.ToList() ?? new(),
             router != null ? new Dictionary<string, string>(router.Value.Comp.DnsRecords) : new(),
-            statusMessage);
+            statusMessage,
+            isLocked: false,
+            networkId: router?.Comp.NetworkId ?? string.Empty,
+            networkPassword: router?.Comp.NetworkPassword ?? string.Empty,
+            knownNetworkPasswords: router != null
+                ? new Dictionary<string, string>(router.Value.Comp.KnownNetworkPasswords)
+                : new Dictionary<string, string>());
+    }
+
+    /// <summary>
+    /// Returns true if any other router currently broadcasts the given non-empty SSID (case-insensitive).
+    /// </summary>
+    public bool IsSsidInUse(string ssid, EntityUid? excludeRouter = null)
+    {
+        if (string.IsNullOrWhiteSpace(ssid))
+            return false;
+
+        var trimmed = ssid.Trim();
+        var query = EntityQueryEnumerator<NetworkRouterComponent>();
+        while (query.MoveNext(out var uid, out var comp))
+        {
+            if (excludeRouter == uid || TerminatingOrDeleted(uid))
+                continue;
+
+            if (!string.IsNullOrEmpty(comp.NetworkId) &&
+                string.Equals(comp.NetworkId, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Updates a router's SSID and password while enforcing global SSID uniqueness across all routers.
+    /// </summary>
+    public bool TrySetNetworkConfig(
+        Entity<NetworkRouterComponent> router,
+        string networkId,
+        string networkPassword,
+        out string statusMessage)
+    {
+        var newNetId = ComputerRateLimitSystem.Clamp(networkId.Trim(), 48);
+        var newNetPw = ComputerRateLimitSystem.Clamp(networkPassword.Trim(), 64);
+
+        if (!string.IsNullOrEmpty(newNetId) && IsSsidInUse(newNetId, router.Owner))
+        {
+            statusMessage = $"ERROR: SSID '{newNetId}' is already in use by another router.";
+            return false;
+        }
+
+        router.Comp.NetworkId = newNetId;
+        router.Comp.NetworkPassword = newNetPw;
+        Dirty(router);
+        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        RefreshRouterDevices(router);
+        statusMessage = string.IsNullOrEmpty(newNetId)
+            ? "Router set to open/default network."
+            : string.IsNullOrEmpty(newNetPw)
+                ? $"Router Network ID set to '{newNetId}' (Open)."
+                : $"Router Network ID set to '{newNetId}' (Password-protected).";
+        return true;
+    }
+
+    private static bool CanRoutersAutoLink(NetworkRouterComponent a, NetworkRouterComponent b)
+    {
+        return RouterKnowsOtherPassword(a, b) && RouterKnowsOtherPassword(b, a);
+    }
+
+    private static bool RouterKnowsOtherPassword(NetworkRouterComponent local, NetworkRouterComponent remote)
+    {
+        if (string.IsNullOrEmpty(remote.NetworkPassword))
+            return true;
+
+        if (string.IsNullOrEmpty(remote.NetworkId))
+            return false;
+
+        if (string.Equals(local.NetworkId, remote.NetworkId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(local.NetworkPassword, remote.NetworkPassword, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return TryGetCaseInsensitiveValue(local.KnownNetworkPasswords, remote.NetworkId, out var knownPw) &&
+               string.Equals(knownPw, remote.NetworkPassword, StringComparison.Ordinal);
+    }
+
+    private static bool TryGetCaseInsensitiveValue(Dictionary<string, string> dict, string key, out string value)
+    {
+        if (dict.TryGetValue(key, out value!))
+            return true;
+
+        foreach (var (k, v) in dict)
+        {
+            if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
+            {
+                value = v;
+                return true;
+            }
+        }
+
+        value = string.Empty;
+        return false;
+    }
+
+    private static bool RemoveCaseInsensitiveKey(Dictionary<string, string> dict, string key, out string removedKey)
+    {
+        if (dict.Remove(key))
+        {
+            removedKey = key;
+            return true;
+        }
+
+        foreach (var k in dict.Keys)
+        {
+            if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
+            {
+                dict.Remove(k);
+                removedKey = k;
+                return true;
+            }
+        }
+
+        removedKey = string.Empty;
+        return false;
     }
 
     public void UpdateRouterProgramUi(EntityUid progUid)

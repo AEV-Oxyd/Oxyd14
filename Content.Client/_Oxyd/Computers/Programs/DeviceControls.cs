@@ -3057,6 +3057,7 @@ public sealed class LatheControlUiControl : ProgramUiControl
     private readonly ContentLabel _diskLabel;
     private readonly ContentButton _importDiskBtn;
     private readonly ContentButton _ejectDiskBtn;
+    private readonly ContentButton _researchServerBtn;
     private readonly ContentLineEdit _searchInput;
     private readonly ContentLabel _blueprintCountLabel;
     private readonly ContentScrollContainer _recipeScroll;
@@ -3279,14 +3280,34 @@ public sealed class LatheControlUiControl : ProgramUiControl
         // ---------------------------------------------------------------------
         // 3. Lathe Memory Bar + Inserted Disk Strip + Recipe Search
         // ---------------------------------------------------------------------
+        var memoryRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+
         _memoryLabel = new ContentLabel
         {
             Name = "LatheMemoryLabel",
             Text = "Lathe Memory: ---",
             HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
             FontColorOverride = Color.FromHex("#88CCCC")
         };
-        root.AddChild(_memoryLabel);
+
+        _researchServerBtn = new ContentButton
+        {
+            Name = "LatheResearchServerButton",
+            Text = "Sync R&D",
+            MinWidth = 108,
+            Visible = false
+        };
+        _researchServerBtn.OnPressed += _ => SendProgramMessage(new LatheControlActionMessage(LatheControlAction.SyncResearch));
+
+        memoryRow.AddChild(_memoryLabel);
+        memoryRow.AddChild(_researchServerBtn);
+        root.AddChild(memoryRow);
 
         _diskBar = new ContentPanelContainer
         {
@@ -3425,6 +3446,10 @@ public sealed class LatheControlUiControl : ProgramUiControl
             return;
 
         _lastState = state;
+        _researchServerBtn.Visible = state.HasResearchSync;
+        _researchServerBtn.Text = string.IsNullOrEmpty(state.ResearchServerName)
+            ? "Sync R&D"
+            : $"Sync R&D ({state.ResearchServerName})";
         _productionStartTime = state.ProductionStartTime;
         _productionLength = state.ProductionLength;
 

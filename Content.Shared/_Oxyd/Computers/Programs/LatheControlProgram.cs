@@ -53,6 +53,12 @@ public sealed partial class LatheControlProgramComponent : Component
 
     [DataField]
     public string StatusMessage = "Awaiting DeviceLink telemetry from Autolathe...";
+
+    [DataField]
+    public string SelectedServerGuid = string.Empty;
+
+    [DataField]
+    public string ConnectedResearchServerName = string.Empty;
 }
 
 [Serializable, NetSerializable, DataDefinition]
@@ -132,6 +138,8 @@ public sealed class LatheControlUiState : BoundUserInterfaceState
     public string SelectedRecipeId { get; }
     public string SelectedRecipeFilePath { get; }
     public bool SelectedRecipeFromDisk { get; }
+    public bool HasResearchSync { get; }
+    public string ResearchServerName { get; }
 
     public LatheControlUiState(
         bool hasTelemetry,
@@ -151,7 +159,9 @@ public sealed class LatheControlUiState : BoundUserInterfaceState
         int storageTotalBytes = 0,
         string selectedRecipeId = "",
         string selectedRecipeFilePath = "",
-        bool selectedRecipeFromDisk = false)
+        bool selectedRecipeFromDisk = false,
+        bool hasResearchSync = false,
+        string researchServerName = "")
     {
         HasTelemetry = hasTelemetry;
         IsDeviceLinkEnabled = isDeviceLinkEnabled;
@@ -171,6 +181,8 @@ public sealed class LatheControlUiState : BoundUserInterfaceState
         SelectedRecipeId = selectedRecipeId;
         SelectedRecipeFilePath = selectedRecipeFilePath;
         SelectedRecipeFromDisk = selectedRecipeFromDisk;
+        HasResearchSync = hasResearchSync;
+        ResearchServerName = researchServerName;
     }
 }
 
@@ -184,7 +196,8 @@ public enum LatheControlAction : byte
     ImportDiskBlueprints,
     DecryptBlueprint,
     EjectDisk,
-    SelectRecipe
+    SelectRecipe,
+    SyncResearch
 }
 
 [Serializable, NetSerializable]
