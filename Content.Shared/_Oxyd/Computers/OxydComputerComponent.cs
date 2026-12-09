@@ -174,6 +174,13 @@ public sealed partial class OxydComputerComponent : Component
     public EntityUid? BootProgram;
 
     /// <summary>
+    /// Optional temporary executable path override used when rebooting from a kiosk/restricted OS
+    /// into a full OS (and cleared on logout/shutdown to return to the default boot executable).
+    /// </summary>
+    [DataField]
+    public string? BootExecutableOverride;
+
+    /// <summary>
     /// Currently focused foreground program launched by the OS / computer.
     /// </summary>
     [DataField, AutoNetworkedField]

@@ -629,3 +629,89 @@ public sealed partial class PasswordKeyVirtualFile : VirtualFile
     public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
         => $"[KEY] {KeyLabel} [{KeyId}] -> Target={(string.IsNullOrEmpty(TargetGuid) ? "ANY" : TargetGuid)}";
 }
+
+/// <summary>
+/// Single reagent step inside a <see cref="ChemRecipeVirtualFile"/>.
+/// </summary>
+[Serializable, NetSerializable, DataDefinition]
+public sealed partial class ChemRecipeStep
+{
+    [DataField] public string ReagentId = string.Empty;
+    [DataField] public string Label = string.Empty;
+    [DataField] public int Amount = 10;
+
+    public ChemRecipeStep()
+    {
+    }
+
+    public ChemRecipeStep(string reagentId, string label, int amount)
+    {
+        ReagentId = reagentId;
+        Label = label;
+        Amount = Math.Max(1, amount);
+    }
+}
+
+/// <summary>
+/// Chemical dispenser automation recipe stored as a <c>.chemrecipe</c> file.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed partial class ChemRecipeVirtualFile : VirtualFile
+{
+    [DataField] public string RecipeName = string.Empty;
+    [DataField] public List<ChemRecipeStep> Steps = new();
+
+    public ChemRecipeVirtualFile()
+    {
+        Extension = "chemrecipe";
+        Directory = "/recipes/";
+        Size = 256;
+    }
+
+    public override string FileTypeTag => nameof(ChemRecipeVirtualFile);
+
+    public override int CalculateRealSize(IPrototypeManager proto, IComponentFactory? compFactory = null)
+    {
+        long total = 128L + Encoding.UTF8.GetByteCount(RecipeName ?? string.Empty) + GetMetadataOverheadBytes();
+        foreach (var step in Steps)
+        {
+            total += 16L +
+                     Encoding.UTF8.GetByteCount(step.ReagentId ?? string.Empty) +
+                     Encoding.UTF8.GetByteCount(step.Label ?? string.Empty);
+        }
+
+        return ClampBytes(Math.Max(128L, total));
+    }
+
+    public override VirtualFile Clone()
+    {
+        var copy = new ChemRecipeVirtualFile
+        {
+            RecipeName = RecipeName,
+            Steps = Steps.Select(s => new ChemRecipeStep(s.ReagentId, s.Label, s.Amount)).ToList()
+        };
+        CopyBaseFields(copy);
+        return copy;
+    }
+
+    public override string ToCatString(EntityUid? computerUid = null, int maxEntries = 0)
+    {
+        var title = string.IsNullOrWhiteSpace(RecipeName) ? Name : RecipeName;
+        if (Steps.Count == 0)
+            return $"[CHEMRECIPE] {title}: (empty)";
+
+        var limit = maxEntries > 0 ? Math.Min(maxEntries, Steps.Count) : Steps.Count;
+        var parts = Steps.Take(limit).Select(s =>
+        {
+            var label = string.IsNullOrWhiteSpace(s.Label) ? s.ReagentId : s.Label;
+            return $"{label} x{s.Amount}u";
+        });
+        var suffix = Steps.Count > limit ? $", ... (+{Steps.Count - limit} more)" : string.Empty;
+        return $"[CHEMRECIPE] {title}: {string.Join(", ", parts)}{suffix}";
+    }
+
+    public override string ToNetworkPayloadString()
+    {
+        return string.Join(";", Steps.Select(s => $"{s.ReagentId}|{s.Label}|{s.Amount}"));
+    }
+}

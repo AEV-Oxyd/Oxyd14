@@ -897,10 +897,26 @@ public sealed partial class StationAppsSystem : EntitySystem
         var statusMsg = string.Empty;
 
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
+        if (_dataServer.IsLocalServiceProvider(compUid, "ManifestService") &&
+            _dataServer.TryGetLocalRecordCopyFromHost(
+                compUid,
+                "ManifestService",
+                CrewManifestProgramComponent.CacheFilePath,
+                station,
+                out var localSrvUid,
+                out _,
+                out _))
+        {
+            var localName = _dataServer.GetServerDisplayName(localSrvUid);
+            SendCrewManifestFromLocalCache(progUid, compUid, true, $"Synced from local {localName}.");
+            return;
+        }
+
         if (_router.HasActiveNetworkCard(compUid) &&
             _router.IsNetworkConnected(compUid))
         {
             var router = _router.FindNearestRouter(compUid);
+            var netErr = string.Empty;
             if (router != null &&
                 _dataServer.TryGetLocalRecordCopyFromHost(
                     compUid,
@@ -909,7 +925,7 @@ public sealed partial class StationAppsSystem : EntitySystem
                     station,
                     out var srvCompUid,
                     out var serverCopy,
-                    out var netErr))
+                    out netErr))
             {
                 var editableEntries = new Dictionary<string, string>();
                 var parameters = new Dictionary<string, string>();
@@ -933,7 +949,7 @@ public sealed partial class StationAppsSystem : EntitySystem
                 }
 
                 var size = serverCopy.CalculateRealSize(_proto);
-                var serverName = MetaData(srvCompUid).EntityName;
+                var serverName = _dataServer.GetServerDisplayName(srvCompUid);
                 var pkt = new NetworkDataPacket
                 {
                     PacketId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
@@ -998,7 +1014,7 @@ public sealed partial class StationAppsSystem : EntitySystem
             }
             else
             {
-                statusMsg = $"{(router == null ? "No router" : "Manifest server unavailable")} — showing local cache.";
+                statusMsg = $"{(router == null ? "No router" : string.IsNullOrWhiteSpace(netErr) ? "Manifest server unavailable" : netErr)} — showing local cache.";
             }
         }
         else
@@ -1135,6 +1151,21 @@ public sealed partial class StationAppsSystem : EntitySystem
         var statusMsg = string.Empty;
 
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
+        if (_dataServer.IsLocalServiceProvider(compUid, "StationRecordsService") &&
+            _dataServer.TryGetLocalRecordCopyFromHost(
+                compUid,
+                "StationRecordsService",
+                WantedListProgramComponent.CacheFilePath,
+                station,
+                out var localSrvUid,
+                out _,
+                out _))
+        {
+            var localName = _dataServer.GetServerDisplayName(localSrvUid);
+            SendWantedListFromLocalCache(progUid, compUid, true, $"Synced from local {localName}.");
+            return;
+        }
+
         if (_router.HasActiveNetworkCard(compUid) &&
             _router.IsNetworkConnected(compUid))
         {
@@ -1169,7 +1200,7 @@ public sealed partial class StationAppsSystem : EntitySystem
                 }
 
                 var size = serverCopy.CalculateRealSize(_proto);
-                var serverName = MetaData(srvCompUid).EntityName;
+                var serverName = _dataServer.GetServerDisplayName(srvCompUid);
                 var pkt = new NetworkDataPacket
                 {
                     PacketId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
@@ -1358,6 +1389,21 @@ public sealed partial class StationAppsSystem : EntitySystem
         var status = string.Empty;
 
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
+        if (_dataServer.IsLocalServiceProvider(compUid, "NewsService") &&
+            _dataServer.TryGetLocalRecordCopyFromHost(
+                compUid,
+                "NewsService",
+                NewsReaderProgramComponent.CacheFilePath,
+                station,
+                out var localSrvUid,
+                out _,
+                out _))
+        {
+            var localName = _dataServer.GetServerDisplayName(localSrvUid);
+            SendNewsFromLocalCache(progUid, compUid, comp, $"Synced from local {localName}.");
+            return;
+        }
+
         if (_router.HasActiveNetworkCard(compUid) &&
             _router.IsNetworkConnected(compUid))
         {
@@ -1387,7 +1433,7 @@ public sealed partial class StationAppsSystem : EntitySystem
                 }
 
                 var size = serverCopy.CalculateRealSize(_proto);
-                var serverName = MetaData(srvCompUid).EntityName;
+                var serverName = _dataServer.GetServerDisplayName(srvCompUid);
                 var pkt = new NetworkDataPacket
                 {
                     PacketId = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),

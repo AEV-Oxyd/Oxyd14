@@ -291,6 +291,25 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         }
 
         hostCopy.Size = hostCopy.CalculateRealSize(_proto);
+        if (hostCompUid == compUid)
+        {
+            if (!_dataServer.TryWriteRecordCopyToHost(compUid, "StationRecordsService", StationRecordsProgramComponent.CacheFilePath, hostCopy, out _, out var writeErr))
+            {
+                ent.Comp.StatusMessage = $"Write failed: {writeErr}";
+                SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
+                return;
+            }
+
+            SyncCrewManifestFromRecordsMutation(compUid, station, affectedName, affectedJob, msg.Action == StationRecordsAction.DeleteEntry);
+            WriteLocalCache(compUid, hostCopy);
+            ent.Comp.StatusMessage = actionSummary;
+            _computer.SendProgramActionToast(ent.Owner, actionSummary, msg.Actor);
+            SendStationRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, actionSummary, msg.Actor);
+            _stationApps.RefreshOpenCrewManifests();
+            RefreshOpenStationRecords(excludeProgramUid: ent.Owner);
+            return;
+        }
+
         var router = _router.FindNearestRouter(compUid);
         if (router == null)
         {
@@ -441,6 +460,22 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         var statusMsg = string.Empty;
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
 
+        if (_dataServer.IsLocalServiceProvider(compUid, "StationRecordsService") &&
+            _dataServer.TryGetLocalRecordCopyFromHost(
+                compUid,
+                "StationRecordsService",
+                StationRecordsProgramComponent.CacheFilePath,
+                station,
+                out var localSrvUid,
+                out _,
+                out _))
+        {
+            var localName = _dataServer.GetServerDisplayName(localSrvUid);
+            comp.StatusMessage = $"Synced from local {localName}.";
+            SendStationRecordsFromLocalCache(progUid, compUid, comp, true, comp.StatusMessage, actor);
+            return;
+        }
+
         if (_router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid))
         {
             var router = _router.FindNearestRouter(compUid);
@@ -455,8 +490,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                     out var netErr))
             {
                 serverCopy.Size = serverCopy.CalculateRealSize(_proto);
-                var pkt = BuildStationRecordsPacket(srvCompUid, compUid, serverCopy, $"Station Records [{MetaData(srvCompUid).EntityName}]");
-                var serverName = MetaData(srvCompUid).EntityName;
+                var serverName = _dataServer.GetServerDisplayName(srvCompUid);
+                var pkt = BuildStationRecordsPacket(srvCompUid, compUid, serverCopy, $"Station Records [{serverName}]");
                 var transfer = new QueuedRouterTransfer
                 {
                     Protocol = pkt.Protocol,
@@ -792,6 +827,27 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
             cur.Name, cur.JobTitle, newStatus, newReason, newInitiator, newHistory, newPhotoName));
         hostCopy.Size = hostCopy.CalculateRealSize(_proto);
 
+        if (hostCompUid == compUid)
+        {
+            if (!_dataServer.TryWriteRecordCopyToHost(compUid, "StationRecordsService", CriminalRecordsProgramComponent.CacheFilePath, hostCopy, out _, out var writeErr))
+            {
+                ent.Comp.StatusMessage = $"Write failed: {writeErr}";
+                SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, false, ent.Comp.StatusMessage, msg.Actor);
+                return;
+            }
+
+            SyncWantedListDbFromCriminalDb(compUid, hostCopy);
+            SyncLiveCriminalRecord(station, cur.Name, msg.Action, newStatus, newReason, actorName, msg.Text, msg.HistoryIndex);
+            WriteLocalCache(compUid, hostCopy);
+            ent.Comp.SelectedKey = msg.Key;
+            ent.Comp.StatusMessage = summary;
+            _computer.SendProgramActionToast(ent.Owner, summary, msg.Actor);
+            SendCriminalRecordsFromLocalCache(ent.Owner, compUid, ent.Comp, true, summary, msg.Actor);
+            _stationApps.RefreshOpenWantedLists();
+            RefreshOpenCriminalRecords(excludeProgramUid: ent.Owner);
+            return;
+        }
+
         var router = _router.FindNearestRouter(compUid);
         if (router == null)
         {
@@ -944,6 +1000,22 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         var statusMsg = string.Empty;
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
 
+        if (_dataServer.IsLocalServiceProvider(compUid, "StationRecordsService") &&
+            _dataServer.TryGetLocalRecordCopyFromHost(
+                compUid,
+                "StationRecordsService",
+                CriminalRecordsProgramComponent.CacheFilePath,
+                station,
+                out var localSrvUid,
+                out _,
+                out _))
+        {
+            var localName = _dataServer.GetServerDisplayName(localSrvUid);
+            comp.StatusMessage = $"Synced from local {localName}.";
+            SendCriminalRecordsFromLocalCache(progUid, compUid, comp, true, comp.StatusMessage, actor);
+            return;
+        }
+
         if (_router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid))
         {
             var router = _router.FindNearestRouter(compUid);
@@ -958,8 +1030,8 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
                     out var netErr))
             {
                 serverCopy.Size = serverCopy.CalculateRealSize(_proto);
-                var pkt = BuildCriminalRecordsPacket(srvCompUid, compUid, serverCopy, $"Criminal Records [{MetaData(srvCompUid).EntityName}]");
-                var serverName = MetaData(srvCompUid).EntityName;
+                var serverName = _dataServer.GetServerDisplayName(srvCompUid);
+                var pkt = BuildCriminalRecordsPacket(srvCompUid, compUid, serverCopy, $"Criminal Records [{serverName}]");
                 var transfer = new QueuedRouterTransfer
                 {
                     Protocol = pkt.Protocol,

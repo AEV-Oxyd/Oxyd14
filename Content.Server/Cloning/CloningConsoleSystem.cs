@@ -35,8 +35,6 @@ namespace Content.Server.Cloning
         {
             base.Initialize();
             SubscribeLocalEvent<CloningConsoleComponent, ComponentInit>(OnInit);
-            SubscribeLocalEvent<CloningConsoleComponent, UiButtonPressedMessage>(OnButtonPressed);
-            SubscribeLocalEvent<CloningConsoleComponent, AfterActivatableUIOpenEvent>(OnUIOpen);
             SubscribeLocalEvent<CloningConsoleComponent, PowerChangedEvent>(OnPowerChanged);
             SubscribeLocalEvent<CloningConsoleComponent, MapInitEvent>(OnMapInit);
             SubscribeLocalEvent<CloningConsoleComponent, NewLinkEvent>(OnNewLink);
@@ -47,20 +45,6 @@ namespace Content.Server.Cloning
         private void OnInit(EntityUid uid, CloningConsoleComponent component, ComponentInit args)
         {
             _signalSystem.EnsureSourcePorts(uid, CloningConsoleComponent.ScannerPort, CloningConsoleComponent.PodPort);
-        }
-        private void OnButtonPressed(EntityUid uid, CloningConsoleComponent consoleComponent, UiButtonPressedMessage args)
-        {
-            if (!_powerReceiverSystem.IsPowered(uid))
-                return;
-
-            switch (args.Button)
-            {
-                case UiButton.Clone:
-                    if (consoleComponent.GeneticScanner != null && consoleComponent.CloningPod != null)
-                        TryClone(uid, consoleComponent.CloningPod.Value, consoleComponent.GeneticScanner.Value, consoleComponent: consoleComponent);
-                    break;
-            }
-            UpdateUserInterface(uid, consoleComponent);
         }
 
         private void OnPowerChanged(EntityUid uid, CloningConsoleComponent component, ref PowerChangedEvent args)
@@ -116,11 +100,6 @@ namespace Content.Server.Cloning
             UpdateUserInterface(uid, component);
         }
 
-        private void OnUIOpen(EntityUid uid, CloningConsoleComponent component, AfterActivatableUIOpenEvent args)
-        {
-            UpdateUserInterface(uid, component);
-        }
-
         private void OnAnchorChanged(EntityUid uid, CloningConsoleComponent component, ref AnchorStateChangedEvent args)
         {
             if (args.Anchored)
@@ -133,17 +112,7 @@ namespace Content.Server.Cloning
 
         public void UpdateUserInterface(EntityUid consoleUid, CloningConsoleComponent consoleComponent)
         {
-            if (!_uiSystem.HasUi(consoleUid, CloningConsoleUiKey.Key))
-                return;
-
-            if (!_powerReceiverSystem.IsPowered(consoleUid))
-            {
-                _uiSystem.CloseUis(consoleUid);
-                return;
-            }
-
-            var newState = GetUserInterfaceState(consoleComponent);
-            _uiSystem.SetUiState(consoleUid, CloningConsoleUiKey.Key, newState);
+            RaiseLocalEvent(new CloningConsoleUpdatedEvent(consoleUid));
         }
 
         public void TryClone(EntityUid uid, EntityUid cloningPodUid, EntityUid scannerUid, CloningPodComponent? cloningPod = null, MedicalScannerComponent? scannerComp = null, CloningConsoleComponent? consoleComponent = null)
@@ -190,7 +159,7 @@ namespace Content.Server.Cloning
 
             UpdateUserInterface(console, consoleComp);
         }
-        private CloningConsoleBoundUserInterfaceState GetUserInterfaceState(CloningConsoleComponent consoleComponent)
+        public CloningConsoleBoundUserInterfaceState GetUserInterfaceState(CloningConsoleComponent consoleComponent)
         {
             ClonerStatus clonerStatus = ClonerStatus.Ready;
 
@@ -263,4 +232,6 @@ namespace Content.Server.Cloning
         }
 
     }
+
+    public readonly record struct CloningConsoleUpdatedEvent(EntityUid ConsoleUid);
 }

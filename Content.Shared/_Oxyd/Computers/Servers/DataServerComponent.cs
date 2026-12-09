@@ -13,6 +13,13 @@ public sealed partial class DataServerComponent : Component
     public HashSet<string> ServerProtocols = new();
 
     /// <summary>
+    /// Optional advertised name for this server shown to Crew Manifest, Records, Downloader, and DNS.
+    /// When empty, falls back to the host entity's MetaData name.
+    /// </summary>
+    [DataField]
+    public string ServerName = string.Empty;
+
+    /// <summary>
     /// Authentication master key for this server.
     /// Can be altered mid-round by authorized station heads or engineers.
     /// </summary>

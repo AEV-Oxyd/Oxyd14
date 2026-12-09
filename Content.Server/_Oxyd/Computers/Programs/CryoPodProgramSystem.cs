@@ -1,0 +1,277 @@
+using Content.Server._Oxyd.Computers.Network;
+using Content.Server.Medical;
+using Content.Server.Power.EntitySystems;
+using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared.FixedPoint;
+using Content.Shared.Interaction;
+using Content.Shared.Medical.Cryogenics;
+
+namespace Content.Server._Oxyd.Computers.Programs;
+
+/// <summary>
+/// Server runtime for /bin/cryopod.nte (Embedded CryoPod OS with network access).
+/// </summary>
+public sealed partial class CryoPodProgramSystem : EntitySystem
+{
+    [Dependency] private OxydComputerSystem _computer = default!;
+    [Dependency] private NetworkRouterSystem _router = default!;
+    [Dependency] private CryoPodSystem _cryoPod = default!;
+    [Dependency] private PowerReceiverSystem _power = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedUserInterfaceSystem _ui = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
+
+    [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
+    [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
+    [Dependency] private EntityQuery<CryoPodComponent> _cryoQuery = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        Subs.BuiEvents<CryoPodProgramComponent>(ProgramUiKey.Key, subs =>
+        {
+            subs.Event<BoundUIOpenedEvent>(OnBuiOpened);
+            subs.Event<CryoPodProgramActionMessage>(OnUiAction);
+        });
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStartup(Entity<CryoPodProgramComponent> ent, ref ProgramStartupEvent args)
+    {
+        UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnActivated(Entity<CryoPodProgramComponent> ent, ref ProgramActivatedEvent args)
+    {
+        UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCryoPodUpdated(CryoPodUpdatedEvent ev)
+    {
+        var query = EntityQueryEnumerator<CryoPodProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
+                continue;
+
+            if (cComp.HostMachine == ev.CryoPodUid ||
+                (TryResolveTarget(compUid, cComp, comp, out var targetUid, out _) && targetUid == ev.CryoPodUid))
+            {
+                UpdateUi(progUid, compUid, comp);
+            }
+        }
+    }
+
+    private void OnBuiOpened(Entity<CryoPodProgramComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
+            return;
+
+        UpdateUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private void OnUiAction(Entity<CryoPodProgramComponent> ent, ref CryoPodProgramActionMessage args)
+    {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
+        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
+            return;
+
+        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason, checkHostLock: false))
+        {
+            ent.Comp.StatusMessage = blockReason;
+            UpdateUi(ent.Owner, compUid, ent.Comp);
+            return;
+        }
+
+        if (!_computerQuery.TryComp(compUid, out var cComp))
+            return;
+
+        if (args.Action == CryoPodProgramAction.SelectTarget)
+        {
+            ent.Comp.TargetGuid = string.IsNullOrWhiteSpace(args.TargetGuid) ? null : args.TargetGuid.Trim();
+            ent.Comp.StatusMessage = string.Empty;
+            Dirty(ent);
+            UpdateUi(ent.Owner, compUid, ent.Comp);
+            return;
+        }
+
+        if (args.Action == CryoPodProgramAction.Refresh)
+        {
+            ent.Comp.StatusMessage = string.Empty;
+            UpdateUi(ent.Owner, compUid, ent.Comp);
+            return;
+        }
+
+        if (!TryResolveTarget(compUid, cComp, ent.Comp, out var targetUid, out var cryoPod))
+        {
+            ent.Comp.StatusMessage = "No CryoPod target connected.";
+            UpdateUi(ent.Owner, compUid, ent.Comp);
+            return;
+        }
+
+        if (!_power.IsPowered(targetUid))
+        {
+            ent.Comp.StatusMessage = "CryoPod is unpowered.";
+            UpdateUi(ent.Owner, compUid, ent.Comp);
+            return;
+        }
+
+        switch (args.Action)
+        {
+            case CryoPodProgramAction.EjectPatient:
+                _cryoPod.TryEjectBody(targetUid, args.Actor, cryoPod);
+                ent.Comp.StatusMessage = cryoPod.Locked ? "CryoPod is locked!" : string.Empty;
+                break;
+
+            case CryoPodProgramAction.EjectBeaker:
+                var ejectUser = _interaction.InRangeUnobstructed(args.Actor, targetUid) ? args.Actor : (EntityUid?) null;
+                _cryoPod.TryEjectBeaker((targetUid, cryoPod), ejectUser);
+                ent.Comp.StatusMessage = string.Empty;
+                break;
+
+            case CryoPodProgramAction.Inject:
+                var qty = FixedPoint2.Clamp(args.Quantity, FixedPoint2.Zero, FixedPoint2.New(100));
+                if (qty > FixedPoint2.Zero)
+                    _cryoPod.TryInject((targetUid, cryoPod), qty);
+                ent.Comp.StatusMessage = string.Empty;
+                break;
+        }
+
+        UpdateUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private bool TryResolveTarget(
+        EntityUid compUid,
+        OxydComputerComponent cComp,
+        CryoPodProgramComponent comp,
+        out EntityUid targetUid,
+        out CryoPodComponent cryoPod)
+    {
+        targetUid = EntityUid.Invalid;
+        cryoPod = null!;
+
+        if (string.IsNullOrWhiteSpace(comp.TargetGuid) &&
+            cComp.HostMachine is { Valid: true } hostUid &&
+            _cryoQuery.TryComp(hostUid, out var localCryo))
+        {
+            targetUid = hostUid;
+            cryoPod = localCryo;
+            return true;
+        }
+
+        var reachable = _router.GetReachableDevicesWithComp<CryoPodComponent>(compUid);
+        if (!string.IsNullOrWhiteSpace(comp.TargetGuid))
+        {
+            foreach (var dev in reachable)
+            {
+                if (string.Equals(_router.EnsureDeviceGuid(dev.Owner), comp.TargetGuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    targetUid = dev.Owner;
+                    cryoPod = dev.Comp;
+                    return true;
+                }
+            }
+        }
+
+        if (cComp.HostMachine is { Valid: true } fallbackHost &&
+            _cryoQuery.TryComp(fallbackHost, out var fallbackCryo))
+        {
+            targetUid = fallbackHost;
+            cryoPod = fallbackCryo;
+            return true;
+        }
+
+        if (reachable.Count > 0)
+        {
+            targetUid = reachable[0].Owner;
+            cryoPod = reachable[0].Comp;
+            return true;
+        }
+
+        return false;
+    }
+
+    private void UpdateUi(EntityUid progUid, EntityUid compUid, CryoPodProgramComponent comp)
+    {
+        if (!_computerQuery.TryComp(compUid, out var cComp))
+            return;
+
+        var isRemoteHost = cComp.HostMachine is not { Valid: true } hostUid || !_cryoQuery.HasComp(hostUid);
+        var targets = new List<CryoPodTargetDto>();
+
+        if (!isRemoteHost && cComp.HostMachine is { Valid: true } localHost && _cryoQuery.TryComp(localHost, out var localCryo))
+        {
+            var localGuid = _router.EnsureDeviceGuid(localHost);
+            var patient = localCryo.BodyContainer.ContainedEntity;
+            targets.Add(new CryoPodTargetDto(
+                localGuid,
+                Name(localHost),
+                _power.IsPowered(localHost),
+                patient != null,
+                patient != null ? Name(patient.Value) : string.Empty));
+        }
+
+        foreach (var dev in _router.GetReachableDevicesWithComp<CryoPodComponent>(compUid))
+        {
+            var guid = _router.EnsureDeviceGuid(dev.Owner);
+            if (targets.Exists(t => string.Equals(t.Guid, guid, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var patient = dev.Comp.BodyContainer.ContainedEntity;
+            targets.Add(new CryoPodTargetDto(
+                guid,
+                Name(dev.Owner),
+                _power.IsPowered(dev.Owner),
+                patient != null,
+                patient != null ? Name(patient.Value) : string.Empty));
+        }
+
+        if (!TryResolveTarget(compUid, cComp, comp, out var targetUid, out var cryoPod) ||
+            _cryoPod.BuildCryoPodUiData((targetUid, cryoPod)) is not { } msg)
+        {
+            _ui.SetUiState(progUid, ProgramUiKey.Key, new CryoPodProgramUiState(
+                hasTarget: false,
+                isRemoteHost: isRemoteHost,
+                targetGuid: string.Empty,
+                targetName: string.Empty,
+                availableTargets: targets,
+                powered: false,
+                locked: false,
+                gasMix: null,
+                health: null,
+                beakerCapacity: null,
+                beaker: null,
+                injecting: null,
+                hasDamage: false,
+                statusMessage: string.IsNullOrEmpty(comp.StatusMessage)
+                    ? (isRemoteHost ? "No networked CryoPods found in range." : "No CryoPod host connected.")
+                    : comp.StatusMessage));
+            return;
+        }
+
+        var targetGuid = _router.EnsureDeviceGuid(targetUid);
+        var state = new CryoPodProgramUiState(
+            hasTarget: true,
+            isRemoteHost: isRemoteHost,
+            targetGuid: targetGuid,
+            targetName: Name(targetUid),
+            availableTargets: targets,
+            powered: _power.IsPowered(targetUid),
+            locked: cryoPod.Locked,
+            gasMix: msg.GasMix,
+            health: msg.Health,
+            beakerCapacity: msg.BeakerCapacity,
+            beaker: msg.Beaker,
+            injecting: msg.Injecting,
+            hasDamage: msg.HasDamage,
+            statusMessage: comp.StatusMessage);
+
+        _ui.SetUiState(progUid, ProgramUiKey.Key, state);
+    }
+}

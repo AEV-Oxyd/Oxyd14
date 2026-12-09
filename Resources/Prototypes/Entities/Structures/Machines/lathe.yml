@@ -392,6 +392,30 @@
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
   - type: Machine
     board: ExosuitFabricatorMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#D4A017"
+    accentHColor: "#F0C850"
+    accentVColor: "#6E520A"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Exosuit Fabricator"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: Lathe
     idleState: fab-idle
     runningState: fab-active
@@ -440,6 +464,30 @@
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
   - type: Machine
     board: BiofabricatorMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#E06666"
+    accentHColor: "#EA9999"
+    accentVColor: "#783F04"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Biofabricator"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: MaterialStorage
     ignoreColor: true
     whitelist:
@@ -476,6 +524,30 @@
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
   - type: Machine
     board: SecurityTechFabCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#CC2936"
+    accentHColor: "#E06D77"
+    accentVColor: "#66141B"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Security TechFab"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: Lathe
     idleState: icon
     runningState: icon
@@ -525,6 +597,30 @@
           map: ["enum.WiresVisualLayers.MaintenancePanel"]
     - type: Machine
       board: AmmoTechFabCircuitboard
+    - type: EmbeddedComputerHost
+      computerPrototype: BaseOxydLatheEmbeddedController
+      borderColor: "#CC2936"
+      accentHColor: "#E06D77"
+      accentVColor: "#66141B"
+      title: "FABRICATION TERMINAL"
+      subtitle: " | Ammo TechFab"
+    - type: DeviceLinkSink
+      invokeLimit: 0
+      ports:
+      - AutolatheBlueprintSink
+      - AutolatheCommandSink
+      - AutolatheSetRecipeSink
+      - MachineCommandReceiver
+    - type: DeviceLinkSource
+      ports:
+      - AutolatheStatusSource
+      - MachineStatusSender
+    - type: ContainerContainer
+      containers:
+        machine_board: !type:Container
+        machine_parts: !type:Container
+        disk_slot: !type:ContainerSlot
+        computer_board: !type:ContainerSlot {}
     - type: Lathe
       idleState: icon
       runningState: icon
@@ -575,6 +671,30 @@
     - Chemistry
   - type: Machine
     board: MedicalTechFabCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#2980B9"
+    accentHColor: "#5DADE2"
+    accentVColor: "#154360"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Medical TechFab"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: StealTarget
     stealGroup:
     - MedicalTechFabCircuitboard
@@ -599,6 +719,30 @@
       map: ["enum.LatheVisualLayers.IsRunning"]
   - type: Machine
     board: UniformPrinterMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#5D8AA8"
+    accentHColor: "#89CFF0"
+    accentVColor: "#2C4356"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Uniform Printer"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: Lathe
     producingSound: /Audio/Machines/uniformprinter.ogg
     idleState: icon
@@ -648,6 +792,24 @@
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
   - type: Machine
     board: BiogeneratorMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#4CAF50"
+    accentHColor: "#81C784"
+    accentVColor: "#1B5E20"
+    title: "HYDROPHONICS TERMINAL"
+    subtitle: " | Biogenerator Subsystem"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
   - type: MaterialStorage
   - type: ProduceMaterialExtractor
   - type: ItemSlots
@@ -663,6 +825,7 @@
       machine_parts: !type:Container
       beaker_slot: !type:ContainerSlot
       disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: Lathe
     reagentOutputSlotId: beaker_slot
     idleState: icon
@@ -774,6 +937,30 @@
       map: ["enum.PowerDeviceVisualLayers.Powered"]
     - state: panel
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#5c6b73"
+    accentHColor: "#90a4ae"
+    accentVColor: "#37474f"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Cutter Machine"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
   - type: Machine
     board: CutterMachineCircuitboard
   - type: Lathe

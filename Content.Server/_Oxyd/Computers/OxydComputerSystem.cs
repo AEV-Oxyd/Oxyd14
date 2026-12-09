@@ -165,12 +165,13 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnHostPowerChanged(Entity<EmbeddedComputerHostComponent> ent, ref PowerChangedEvent args)
     {
-        EntityManager.System<NetworkRouterSystem>().NotifyHostPowerChanged(ent.Owner, ent.Comp.ComputerEntity, args.Powered);
+        var powered = args.Powered || ComputeHostPowerState(ent.Owner);
+        EntityManager.System<NetworkRouterSystem>().NotifyHostPowerChanged(ent.Owner, ent.Comp.ComputerEntity, powered);
 
         if (ent.Comp.ComputerEntity is not { } compUid || !_computerQuery.TryComp(compUid, out var comp))
             return;
 
-        ApplyComputerPowerChange(compUid, comp, args.Powered);
+        ApplyComputerPowerChange(compUid, comp, powered);
     }
 
     [SubscribeLocalEvent]
@@ -218,12 +219,44 @@ public sealed partial class OxydComputerSystem : EntitySystem
         }
     }
 
+    private bool ComputeHostPowerState(EntityUid hostUid, Content.Server.Power.Components.ApcPowerReceiverComponent? apcRecv = null)
+    {
+        if (apcRecv == null && !TryComp(hostUid, out apcRecv))
+            return true;
+
+        if (apcRecv.Powered || (!apcRecv.NeedsPower && !apcRecv.PowerDisabled))
+            return true;
+
+        // Machines with a PowerSwitch (such as Freezers/Heaters that start with powerDisabled: true)
+        // still have an active embedded computer as long as they are in range of a powered APC.
+        if (apcRecv.PowerDisabled &&
+            HasComp<Content.Server.Power.Components.PowerSwitchComponent>(hostUid) &&
+            apcRecv.Provider?.Net is Content.Server.Power.NodeGroups.ApcNet apcNet)
+        {
+            foreach (var apc in apcNet.Apcs)
+            {
+                if (!apc.MainBreakerEnabled || apc.TripFlag)
+                    continue;
+
+                if (apc.LastChargeState != Content.Shared.APC.ApcChargeState.Lack ||
+                    apc.LastExternalState != Content.Shared.APC.ApcExternalPowerState.None ||
+                    (TryComp<Content.Server.Power.Components.PowerNetworkBatteryComponent>(apc.Owner, out var netBat) &&
+                     netBat.NetworkBattery.CurrentStorage > 0f))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private bool SyncHostPowerState(EntityUid compUid, OxydComputerComponent comp)
     {
         if (comp.HostMachine is { Valid: true } hostUid &&
             TryComp<Content.Server.Power.Components.ApcPowerReceiverComponent>(hostUid, out var apcRecv))
         {
-            var powered = apcRecv.Powered || (!apcRecv.NeedsPower && !apcRecv.PowerDisabled);
+            var powered = ComputeHostPowerState(hostUid, apcRecv);
             if (comp.IsPowered != powered)
             {
                 comp.IsPowered = powered;
@@ -776,13 +809,18 @@ public sealed partial class OxydComputerSystem : EntitySystem
             return false;
         }
 
+        var alwaysRunApps = _fileSystem.GetBootAlwaysRunApps(fs);
+        var cfgContent = alwaysRunApps.Count > 0
+            ? $"{resolvedPath}\n{string.Join('\n', alwaysRunApps)}"
+            : resolvedPath;
+
         var cfgFile = new TextVirtualFile
         {
             Name = "boot",
             Extension = "cfg",
             Directory = "/sys/",
-            TextContent = resolvedPath,
-            Size = Math.Max(32, resolvedPath.Length)
+            TextContent = cfgContent,
+            Size = Math.Max(32, cfgContent.Length)
         };
 
         if (!_fileSystem.TryWriteFile(driveUid.Value, cfgFile, fs))
@@ -1758,7 +1796,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
             }
 
             if (TryComp<Content.Server.Power.Components.ApcPowerReceiverComponent>(host.Owner, out var apcRecv))
-                comp.IsPowered = apcRecv.Powered || (!apcRecv.NeedsPower && !apcRecv.PowerDisabled);
+                comp.IsPowered = ComputeHostPowerState(host.Owner, apcRecv);
 
             Dirty(compUid, comp);
             BindHostDeviceLinks(host.Owner, compUid);
@@ -1857,7 +1895,10 @@ public sealed partial class OxydComputerSystem : EntitySystem
             {
                 if (srcPort == "ApcStatusSource" ||
                     srcPort == "AirAlarmStatusSource" ||
-                    srcPort == "PdaFlashlightStatusSource")
+                    srcPort == "PdaFlashlightStatusSource" ||
+                    srcPort == "VendingMachineStatusSource" ||
+                    srcPort == "ChemDispenserStatusSource" ||
+                    srcPort == "ChemMasterStatusSource")
                 {
                     hasDedicatedStatusSource = true;
                     break;
@@ -2158,18 +2199,21 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         if (comp.ManuallyShutDown)
         {
+            comp.BootExecutableOverride = null;
             FailBoot(compUid, comp, ComputerBootState.Off, "System powered off. Click Boot to power on.");
             return;
         }
 
         if (comp.PowerWireCut)
         {
+            comp.BootExecutableOverride = null;
             FailBoot(compUid, comp, ComputerBootState.WireCut, "POST ERROR 0x01: Motherboard power bus severed.");
             return;
         }
 
         if (comp.RequirePowerToBoot && !comp.IsPowered && stats.BatteryCharge <= 0f)
         {
+            comp.BootExecutableOverride = null;
             FailBoot(compUid, comp, ComputerBootState.NoPower, "POST ERROR 0x02: Insufficient power to boot computer.");
             return;
         }
@@ -2198,7 +2242,20 @@ public sealed partial class OxydComputerSystem : EntitySystem
             return;
         }
 
-        if (!_fileSystem.TryGetFirstExecutable(driveUid.Value, out var firstPath, out var execFile, fs))
+        string firstPath;
+        ProgramVirtualFile? execFile;
+        if (!string.IsNullOrWhiteSpace(comp.BootExecutableOverride) &&
+            _fileSystem.TryGetFile<ProgramVirtualFile>(driveUid.Value, comp.BootExecutableOverride, out var overrideExec, fs))
+        {
+            firstPath = comp.BootExecutableOverride;
+            execFile = overrideExec;
+        }
+        else if (_fileSystem.TryGetFirstExecutable(driveUid.Value, out var firstExecPath, out var firstExec, fs))
+        {
+            firstPath = firstExecPath;
+            execFile = firstExec;
+        }
+        else
         {
             FailBoot(compUid, comp, ComputerBootState.NoBootProgram, "BOOT FAILURE: No bootable .ntos or .nte executable found on hard drive.");
             return;

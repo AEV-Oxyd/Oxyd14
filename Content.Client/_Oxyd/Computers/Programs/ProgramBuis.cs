@@ -42,3 +42,12 @@ public sealed class AnalysisConsoleProgramBui(EntityUid owner, Enum uiKey) : Pro
 public sealed class RoboticsControlProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<RoboticsControlUiControl>(owner, uiKey);
 public sealed class RecordSyncProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<RecordSyncUiControl>(owner, uiKey);
 public sealed class ServerOsProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ServerOsUiControl>(owner, uiKey);
+public sealed class KioskOsProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<KioskOsUiControl>(owner, uiKey);
+public sealed class VendingProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<VendingUiControl>(owner, uiKey);
+public sealed class ChemDispenserProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ChemDispenserUiControl>(owner, uiKey);
+public sealed class ChemRecipeCreatorProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ChemRecipeCreatorUiControl>(owner, uiKey);
+public sealed class ChemMasterProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ChemMasterUiControl>(owner, uiKey);
+public sealed class ChemMixerProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ChemMixerUiControl>(owner, uiKey);
+public sealed class CloningConsoleProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<CloningConsoleUiControl>(owner, uiKey);
+public sealed class ThermomachineProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ThermomachineUiControl>(owner, uiKey);
+public sealed class CryoPodProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<CryoPodUiControl>(owner, uiKey);

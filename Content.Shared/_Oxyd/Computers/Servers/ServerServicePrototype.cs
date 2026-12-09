@@ -3,8 +3,8 @@ using Robust.Shared.Prototypes;
 namespace Content.Shared._Oxyd.Computers.Servers;
 
 /// <summary>
-/// Declares a logical service that a Server OS can fulfill and the executable paths
-/// that must always remain running while that service is active.
+/// Declares a logical service that a Server OS can provide and the executable paths
+/// required on the server's filesystem to fulfill requests for that service.
 /// </summary>
 [Prototype]
 public sealed partial class ServerServicePrototype : IPrototype
@@ -19,9 +19,9 @@ public sealed partial class ServerServicePrototype : IPrototype
     public string Description { get; private set; } = string.Empty;
 
     /// <summary>
-    /// Executable paths (e.g. "/bin/research_console.nte") that must always run on servers
-    /// fulfilling this service.
+    /// Executable paths (e.g. "/bin/research_console.nte") required on the server
+    /// to fulfill requests for this service.
     /// </summary>
     [DataField]
-    public List<string> AlwaysRunApps { get; private set; } = new();
+    public List<string> RequiredApps { get; private set; } = new();
 }

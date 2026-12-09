@@ -906,3 +906,186 @@
     interfaces:
       enum.ProgramUiKey.Key:
         type: RoboticsControlProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydKioskOsProgram
+  name: kiosk operating system
+  description: Locked public kiosk operating system that exposes only the configured application until unlocked by an authorized ID card.
+  components:
+  - type: Program
+    title: "Kiosk OS"
+    isOperatingSystem: true
+    ramUsageMb: 32
+    fileSizeBytes: 98304
+    cpuUsagePercent: 25.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: KioskOsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: KioskOsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydVendingProgram
+  name: vending interface program
+  description: Interfaces with a vending machine via DeviceLink ports to browse and dispense products.
+  components:
+  - type: Program
+    title: "Vending Interface"
+    ramUsageMb: 32
+    fileSizeBytes: 65536
+    cpuUsagePercent: 30.0
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: wiredmachine
+  - type: VendingProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: VendingProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemDispenserProgram
+  name: chem dispenser control program
+  description: Interfaces with a chemical dispenser via DeviceLink ports and executes .chemrecipe automation files.
+  components:
+  - type: Program
+    title: "Chem Dispenser"
+    ramUsageMb: 48
+    fileSizeBytes: 90112
+    cpuUsagePercent: 45.0
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: wiredmachine
+  - type: ChemDispenserProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemDispenserProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemRecipeCreatorProgram
+  name: chem recipe creator program
+  description: Creates and manages .chemrecipe files for automated chemical dispensing.
+  components:
+  - type: Program
+    title: "Chem Recipe Creator"
+    ramUsageMb: 32
+    fileSizeBytes: 65536
+    cpuUsagePercent: 30.0
+    icon:
+      sprite: Objects/Devices/pda.rsi
+      state: pda-medical
+  - type: ChemRecipeCreatorProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemRecipeCreatorProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemMasterProgram
+  name: chem master control program
+  description: Interfaces with a ChemMaster 4000 via DeviceLink ports for reagent transfer, pill pressing, and bottling.
+  components:
+  - type: Program
+    title: "ChemMaster"
+    ramUsageMb: 48
+    fileSizeBytes: 98304
+    cpuUsagePercent: 50.0
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: wiredmachine
+  - type: ChemMasterProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemMasterProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemMixerProgram
+  name: chem mixer & combiner program
+  description: Mixes and combines stored chemicals in a ChemMaster into pills, bottles, or syringes.
+  components:
+  - type: Program
+    title: "Chem Mixer"
+    ramUsageMb: 48
+    fileSizeBytes: 81920
+    cpuUsagePercent: 45.0
+    icon:
+      sprite: Objects/Devices/pda.rsi
+      state: pda-medical
+  - type: ChemMixerProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemMixerProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydCloningConsoleProgram
+  name: cloning console program
+  description: Interfaces with a cloning console to monitor genetic scanners and cloning pods.
+  components:
+  - type: Program
+    title: "Cloning Console"
+    ramUsageMb: 64
+    fileSizeBytes: 114688
+    cpuUsagePercent: 45.0
+    icon:
+      sprite: Structures/Machines/Computers/computers.rsi
+      state: dna
+  - type: CloningConsoleProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CloningConsoleProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydThermomachineProgram
+  name: thermomachine control program
+  description: Embedded thermal control interface for freezer and heater units.
+  components:
+  - type: Program
+    title: "Thermomachine Control"
+    ramUsageMb: 24
+    fileSizeBytes: 49152
+    cpuUsagePercent: 25.0
+    icon:
+      sprite: Structures/Piping/Atmospherics/thermomachine.rsi
+      state: freezerOff
+  - type: ThermomachineProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ThermomachineProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydCryoPodProgram
+  name: cryo pod control program
+  description: Embedded cryogenic life support monitor and remote control interface.
+  components:
+  - type: Program
+    title: "CryoPod Control"
+    ramUsageMb: 24
+    fileSizeBytes: 49152
+    cpuUsagePercent: 25.0
+    icon:
+      sprite: Structures/Machines/Medical/cryopod.rsi
+      state: pod-open
+  - type: CryoPodProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CryoPodProgramBui

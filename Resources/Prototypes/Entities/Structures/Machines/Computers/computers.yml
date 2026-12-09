@@ -1162,6 +1162,16 @@
     stateScreen: dna
   - type: Computer
     board: CloningConsoleComputerCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCloningConsoleEmbeddedController
+    borderColor: "#1f8c28"
+    title: "CLONING CONSOLE"
+    subtitle: " | Genetics Subsystem"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
   - type: PointLight
     radius: 1.5
     energy: 4.0
@@ -1171,12 +1181,15 @@
     ports:
       - MedicalScannerSender
       - CloningPodSender
+      - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+      - MachineCommandReceiver
   - type: ActivatableUI
-    key: enum.CloningConsoleUiKey.Key
+    key: enum.ComputerUiKey.Key
+    singleUser: false
   - type: UserInterface
     interfaces:
-        enum.CloningConsoleUiKey.Key:
-          type: CloningConsoleBoundUserInterface
         enum.WiresUiKey.Key:
           type: WiresBoundUserInterface
   - type: Speech

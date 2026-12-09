@@ -22,6 +22,12 @@ public sealed partial class VendingMachineComponent : Component
     [DataField]
     public Dictionary<string, VendingMachineInventoryEntry> ContrabandInventory = new();
 
+    [DataField]
+    public Dictionary<string, string> CustomLabels = new();
+
+    [DataField]
+    public Dictionary<string, int> ItemPrices = new();
+
     /// <summary>
     /// If true then unlocks the <see cref="ContrabandInventory"/>
     /// </summary>

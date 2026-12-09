@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._Oxyd.Computers;
 using Content.Shared.Destructible;
 using Content.Shared.DoAfter;
 using Content.Shared.Emag.Components;
@@ -40,7 +41,15 @@ public abstract partial class SharedVendingMachineSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnOpenVendingUIAction(Entity<VendingMachineComponent> entity, ref OpenVendingUIActionEvent args)
     {
-        UISystem.TryToggleUi(entity.Owner, VendingMachineUiKey.Key,args.Performer);
+        if (HasComp<EmbeddedComputerHostComponent>(entity.Owner))
+        {
+            var ev = new EmbeddedComputerHostActivatedEvent(entity.Owner, args.Performer);
+            RaiseLocalEvent(entity.Owner, ref ev);
+        }
+        else
+        {
+            UISystem.TryToggleUi(entity.Owner, VendingMachineUiKey.Key, args.Performer);
+        }
         args.Handled = true;
     }
 
@@ -103,6 +112,8 @@ public abstract partial class SharedVendingMachineSystem : EntitySystem
 
         // only emag if there are emag-only items
         args.Handled = component.EmaggedInventory.Count > 0;
+        if (args.Handled)
+            UpdateUI((uid, component));
     }
 
     [SubscribeLocalEvent]

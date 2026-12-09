@@ -2524,17 +2524,14 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             return false;
         }
 
-        var clientRouter = _router.FindNearestRouter(compUid);
         EntityUid? bestSrvUid = null;
         ResearchServerComponent? bestSrvComp = null;
         TechnologyDatabaseComponent? bestSrvDb = null;
         string bestGuid = string.Empty;
 
-        var srvQuery = EntityQueryEnumerator<ResearchServerComponent, TechnologyDatabaseComponent>();
-        while (srvQuery.MoveNext(out var srvUid, out var srvComp, out var srvDb))
+        foreach (var (srvUid, srvComp) in _router.GetReachableDevicesWithComp<ResearchServerComponent>(compUid))
         {
-            var srvRouter = _router.FindNearestRouter(srvUid);
-            if (clientRouter != null && srvRouter != null && clientRouter.Value.Owner != srvRouter.Value.Owner)
+            if (!TryComp<TechnologyDatabaseComponent>(srvUid, out var srvDb))
                 continue;
 
             if (!this.IsPowered(srvUid, EntityManager))

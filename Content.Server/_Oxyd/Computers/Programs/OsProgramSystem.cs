@@ -369,6 +369,12 @@ public sealed partial class OsProgramSystem : EntitySystem
             case ComputerActions.LogoutAuth:
             {
                 var logoutOk = _computer.TryLogoutOsSession(compUid, actor, out var logoutMsg);
+                if (logoutOk && _computerQuery.TryComp(compUid, out var comp) && !string.IsNullOrWhiteSpace(comp.BootExecutableOverride))
+                {
+                    comp.BootExecutableOverride = null;
+                    _computer.RebootComputer(compUid, comp);
+                    return;
+                }
                 _computer.SendComputerToast(
                     compUid,
                     string.IsNullOrWhiteSpace(logoutMsg) ? "OS session logged out." : logoutMsg,
@@ -517,6 +523,12 @@ public sealed partial class OsProgramSystem : EntitySystem
 
         if (!_computer.TryLogoutOsSession(compUid, args.Actor, out var logoutMsg))
             _computer.SendComputerToast(compUid, logoutMsg, ComputerToastSeverity.Warning, "OS", args.Actor);
+        else if (_computerQuery.TryComp(compUid, out var comp) && !string.IsNullOrWhiteSpace(comp.BootExecutableOverride))
+        {
+            comp.BootExecutableOverride = null;
+            _computer.RebootComputer(compUid, comp);
+            return;
+        }
 
         UpdateOsUi(ent.Owner);
     }

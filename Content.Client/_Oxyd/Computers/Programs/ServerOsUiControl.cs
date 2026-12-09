@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
@@ -44,6 +45,11 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
 
     private readonly ContentBoxContainer _systemView;
     private readonly ContentLabel _hwDetailsLabel;
+    private readonly ContentLineEdit _serverNameInput;
+    private string? _lastSyncedServerName;
+    private readonly ContentButton _remoteControlBtn;
+    private readonly ContentWrapContainer _configServicesWrap;
+    private readonly ContentWrapContainer _configBootAppsWrap;
     private readonly ContentLabel _networkStatusLabel;
     private readonly ContentWrapContainer _availableNetworksWrap;
     private readonly ContentLineEdit _networkSsidInput;
@@ -253,6 +259,117 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
         };
         sysInner.AddChild(_hwDetailsLabel);
 
+        var srvCfgCard = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 10,
+                ContentMarginRightOverride = 10,
+                ContentMarginTopOverride = 8,
+                ContentMarginBottomOverride = 8
+            }
+        };
+        var srvCfgCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        srvCfgCol.AddChild(new ContentLabel
+        {
+            Text = "SERVER CONFIGURATION",
+            FontColorOverride = Color.FromHex("#00D4FF"),
+            HorizontalExpand = true
+        });
+
+        var nameRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        nameRow.AddChild(new ContentLabel
+        {
+            Text = "Advertised Name:",
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#B8E0EE")
+        });
+        _serverNameInput = new ContentLineEdit
+        {
+            Name = "ServerOsNameInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Default (host entity name)..."
+        };
+        var applyNameBtn = new ContentButton { Name = "ServerOsApplyNameBtn", Text = "Apply", MinWidth = 64 };
+        applyNameBtn.OnPressed += _ => SendProgramMessage(new ServerOsSetNameMessage(_serverNameInput.Text));
+        var resetNameBtn = new ContentButton { Name = "ServerOsResetNameBtn", Text = "Reset", MinWidth = 60 };
+        resetNameBtn.OnPressed += _ =>
+        {
+            _serverNameInput.Text = string.Empty;
+            SendProgramMessage(new ServerOsSetNameMessage(string.Empty));
+        };
+        nameRow.AddChild(_serverNameInput);
+        nameRow.AddChild(applyNameBtn);
+        nameRow.AddChild(resetNameBtn);
+        srvCfgCol.AddChild(nameRow);
+
+        var remoteRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        _remoteControlBtn = new ContentButton
+        {
+            Name = "ServerOsRemoteControlBtn",
+            Text = "Remote Control: ON",
+            MinWidth = 180
+        };
+        _remoteControlBtn.OnPressed += _ => SendProgramMessage(new ServerOsToggleRemoteControlMessage());
+        remoteRow.AddChild(_remoteControlBtn);
+        remoteRow.AddChild(new ContentLabel
+        {
+            Text = "(Requires SystemAdmin clearance)",
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#8899AA")
+        });
+        srvCfgCol.AddChild(remoteRow);
+
+        srvCfgCol.AddChild(new ContentLabel
+        {
+            Text = "Provided Services (missing apps return error/nothing on request):",
+            FontColorOverride = Color.FromHex("#B8E0EE"),
+            HorizontalExpand = true
+        });
+        _configServicesWrap = new ContentWrapContainer
+        {
+            Name = "ServerOsConfigServicesWrap",
+            HorizontalSeparation = 6,
+            VerticalSeparation = 4
+        };
+        srvCfgCol.AddChild(_configServicesWrap);
+
+        srvCfgCol.AddChild(new ContentLabel
+        {
+            Text = "Always-Run Boot Apps (/sys/boot.cfg):",
+            FontColorOverride = Color.FromHex("#B8E0EE"),
+            HorizontalExpand = true
+        });
+        _configBootAppsWrap = new ContentWrapContainer
+        {
+            Name = "ServerOsConfigBootAppsWrap",
+            HorizontalSeparation = 6,
+            VerticalSeparation = 4
+        };
+        srvCfgCol.AddChild(_configBootAppsWrap);
+
+        srvCfgCard.AddChild(srvCfgCol);
+        sysInner.AddChild(srvCfgCard);
+
         var netCard = new ContentPanelContainer
         {
             HorizontalExpand = true,
@@ -416,9 +533,10 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
         _systemView.Visible = activeView == OsShellView.System;
         _childViewport.Visible = activeView == OsShellView.ActiveApp;
 
-        var serviceAppPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var bootAppPaths = new HashSet<string>(state.BootAlwaysRunApps, StringComparer.OrdinalIgnoreCase);
+        var enabledServices = state.Services.Where(s => s.IsEnabled).ToList();
         _servicesContainer.RemoveAllChildren();
-        if (state.Services.Count == 0)
+        if (enabledServices.Count == 0)
         {
             _servicesContainer.AddChild(new ContentLabel
             {
@@ -428,18 +546,15 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
         }
         else
         {
-            foreach (var svc in state.Services)
+            foreach (var svc in enabledServices)
             {
-                foreach (var app in svc.AlwaysRunApps)
-                    serviceAppPaths.Add(app);
-
                 var svcCard = new ContentPanelContainer
                 {
                     HorizontalExpand = true,
                     PanelOverride = new StyleBoxFlat
                     {
                         BackgroundColor = Color.FromHex("#0D1824"),
-                        BorderColor = Color.FromHex("#1F4B66"),
+                        BorderColor = svc.HasRequiredApps ? Color.FromHex("#1F4B66") : Color.FromHex("#884422"),
                         BorderThickness = new Thickness(1),
                         ContentMarginLeftOverride = 8,
                         ContentMarginRightOverride = 8,
@@ -453,16 +568,17 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
                     HorizontalExpand = true,
                     SeparationOverride = 2
                 };
-                var appsText = svc.AlwaysRunApps.Count > 0 ? string.Join(", ", svc.AlwaysRunApps) : "None";
+                var appsText = svc.RequiredApps.Count > 0 ? string.Join(", ", svc.RequiredApps) : "None";
+                var statusSuffix = svc.HasRequiredApps ? string.Empty : " [MISSING APP]";
                 svcCol.AddChild(new ContentLabel
                 {
-                    Text = $"{svc.Name} [{svc.ServiceId}]",
-                    FontColorOverride = Color.FromHex("#00FF88"),
+                    Text = $"{svc.Name} [{svc.ServiceId}]{statusSuffix}",
+                    FontColorOverride = svc.HasRequiredApps ? Color.FromHex("#00FF88") : Color.FromHex("#FF8866"),
                     HorizontalExpand = true
                 });
                 svcCol.AddChild(new ContentLabel
                 {
-                    Text = $"{svc.Description} | Always-Run: {appsText}",
+                    Text = $"{svc.Description} | Required: {appsText}",
                     FontColorOverride = Color.FromHex("#B8E0EE"),
                     HorizontalExpand = true
                 });
@@ -494,7 +610,7 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
             if (exec.IsBootProgram)
                 continue;
 
-            var isServiceApp = serviceAppPaths.Contains(exec.FilePath);
+            var isBootApp = bootAppPaths.Contains(exec.FilePath);
             var card = new ContentPanelContainer
             {
                 MinWidth = 172f,
@@ -534,12 +650,12 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
             }
             head.AddChild(new ContentLabel
             {
-                Text = isServiceApp ? $"{exec.Name} [SVC]" : exec.Name,
+                Text = isBootApp ? $"{exec.Name} [BOOT]" : exec.Name,
                 WordWrap = false,
                 ClipText = true,
                 HorizontalExpand = true,
                 VerticalAlignment = VAlignment.Center,
-                FontColorOverride = isServiceApp ? Color.FromHex("#00FF88") : Color.FromHex("#E6F4FA")
+                FontColorOverride = isBootApp ? Color.FromHex("#00FF88") : Color.FromHex("#E6F4FA")
             });
             col.AddChild(head);
 
@@ -555,7 +671,7 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
                 sw.OnPressed += _ => SendProgramMessage(new OsSwitchProgramMessage(runEnt));
                 actionRow.AddChild(sw);
 
-                if (!isServiceApp)
+                if (!isBootApp)
                 {
                     var closeBtn = new ContentButton { Text = "x", MinWidth = 26 };
                     closeBtn.OnPressed += _ => SendProgramMessage(new OsCloseProgramMessage(runEnt));
@@ -581,10 +697,56 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
             ? $"{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
             : "NONE";
         _hwDetailsLabel.Text =
-            $"Host: {hw.HostName}   |   GUID: {hw.DeviceGuid}\n" +
+            $"Host: {hw.HostName}   |   GUID: {hw.DeviceGuid}   |   RemoteCtrl: {(hw.AllowRemoteControl ? "ON" : "OFF")}\n" +
             $"CPU: {hw.CpuMhz} MHz (Max {hw.MaxPrograms} apps)   |   RAM: {hw.RamUsedMb} / {hw.RamTotalMb} QB\n" +
             $"Storage: {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)}   |   NIC: {netStr}\n" +
             $"Inserted Disk: {state.InsertedDiskName ?? "None"}";
+
+        if (_lastSyncedServerName != state.ServerName)
+        {
+            _lastSyncedServerName = state.ServerName;
+            _serverNameInput.Text = state.ServerName;
+        }
+
+        _remoteControlBtn.Text = hw.AllowRemoteControl ? "Remote Control: ENABLED" : "Remote Control: DISABLED";
+        _remoteControlBtn.Pressed = hw.AllowRemoteControl;
+
+        _configServicesWrap.RemoveAllChildren();
+        foreach (var svc in state.Services)
+        {
+            var svcId = svc.ServiceId;
+            var missingTag = !svc.HasRequiredApps ? " [NO APP]" : string.Empty;
+            var svcBtn = new ContentButton
+            {
+                Name = $"ServerOsToggleService_{svcId}",
+                Text = $"{svc.Name}{(svc.IsEnabled ? " [ON]" : " [OFF]")}{missingTag}",
+                Pressed = svc.IsEnabled,
+                MinHeight = 24,
+                ToolTip = $"{svc.Description} (Required: {(svc.RequiredApps.Count > 0 ? string.Join(", ", svc.RequiredApps) : "None")})"
+            };
+            svcBtn.OnPressed += _ => SendProgramMessage(new ServerOsToggleServiceMessage(svcId));
+            _configServicesWrap.AddChild(svcBtn);
+        }
+
+        _configBootAppsWrap.RemoveAllChildren();
+        foreach (var exec in state.InstalledExecutables)
+        {
+            if (exec.IsBootProgram)
+                continue;
+
+            var execPath = exec.FilePath;
+            var isBoot = bootAppPaths.Contains(execPath);
+            var bootBtn = new ContentButton
+            {
+                Name = $"ServerOsToggleBootApp_{exec.Name}",
+                Text = $"{exec.Name}{(isBoot ? " [AUTO]" : string.Empty)}",
+                Pressed = isBoot,
+                MinHeight = 24,
+                ToolTip = $"Toggle {execPath} in /sys/boot.cfg always-run list"
+            };
+            bootBtn.OnPressed += _ => SendProgramMessage(new ServerOsToggleBootAppMessage(execPath));
+            _configBootAppsWrap.AddChild(bootBtn);
+        }
 
         var ssidText = string.IsNullOrEmpty(hw.ConfiguredSsid) ? "Auto (Open)" : hw.ConfiguredSsid;
         var linkText = hw.IsNetworkDisconnected ? "DISCONNECTED" : (hw.NetworkLabel ?? "OFFLINE");

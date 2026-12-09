@@ -290,13 +290,8 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
         if (!_router.IsNetworkConnected(compUid))
             return results;
 
-        var clientRouter = _router.FindNearestRouter(compUid);
-        var query = EntityQueryEnumerator<ResearchServerComponent>();
-        while (query.MoveNext(out var srvUid, out var srvComp))
+        foreach (var (srvUid, srvComp) in _router.GetReachableDevicesWithComp<ResearchServerComponent>(compUid))
         {
-            var srvRouter = _router.FindNearestRouter(srvUid);
-            if (clientRouter != null && srvRouter != null && clientRouter.Value.Owner != srvRouter.Value.Owner)
-                continue;
 
             var srvCompUid = _router.UnwrapComputerEntity(srvUid);
             var guid = _router.EnsureDeviceGuid(srvCompUid);

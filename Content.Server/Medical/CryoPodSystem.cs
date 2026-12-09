@@ -49,9 +49,25 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
 
     protected override void UpdateUi(Entity<CryoPodComponent> entity)
     {
-        if (!UI.IsUiOpen(entity.Owner, CryoPodUiKey.Key)
-            || !TryComp(entity, out CryoPodAirComponent? air))
+        RaiseLocalEvent(new CryoPodUpdatedEvent(entity.Owner));
+
+        if (!UI.IsUiOpen(entity.Owner, CryoPodUiKey.Key))
             return;
+
+        if (BuildCryoPodUiData(entity) is not { } msg)
+            return;
+
+        UI.ServerSendUiMessage(
+            entity.Owner,
+            CryoPodUiKey.Key,
+            msg
+        );
+    }
+
+    public CryoPodUserMessage? BuildCryoPodUiData(Entity<CryoPodComponent> entity)
+    {
+        if (!TryComp(entity, out CryoPodAirComponent? air))
+            return null;
 
         var patient = entity.Comp.BodyContainer.ContainedEntity;
         var gasMix = _gasAnalyzerSystem.GenerateGasMixEntry("Cryo pod", air.Air);
@@ -59,13 +75,9 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
         var injecting = GetInjectingReagents(entity);
         var health = _healthAnalyzerSystem.GetHealthAnalyzerUiState(patient, true);
         health.ScanMode = true;
-        var hasDamage = patient is null ? false : _damageable.GetTotalDamage(patient.Value) > 0;
+        var hasDamage = patient is not null && _damageable.GetTotalDamage(patient.Value) > 0;
 
-        UI.ServerSendUiMessage(
-            entity.Owner,
-            CryoPodUiKey.Key,
-            new CryoPodUserMessage(gasMix, health, beakerCapacity, beaker, injecting, hasDamage)
-        );
+        return new CryoPodUserMessage(gasMix, health, beakerCapacity, beaker, injecting, hasDamage);
     }
 
     private void OnCryoPodUpdateAtmosphere(Entity<CryoPodComponent> entity, ref AtmosDeviceUpdateEvent args)
@@ -102,3 +114,5 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
         }
     }
 }
+
+public readonly record struct CryoPodUpdatedEvent(EntityUid CryoPodUid);

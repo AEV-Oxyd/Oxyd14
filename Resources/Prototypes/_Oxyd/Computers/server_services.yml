@@ -2,14 +2,14 @@
   id: ResearchService
   name: "Research Controller"
   description: "Manages station research points, unlocked technologies, and R&D console synchronization."
-  alwaysRunApps:
+  requiredApps:
   - "/bin/research_console.nte"
 
 - type: serverService
   id: ManifestService
   name: "Crew Manifest Supplier"
   description: "Supplies the station crew manifest database and crew roster synchronization."
-  alwaysRunApps:
+  requiredApps:
   - "/bin/crew_manifest.nte"
   - "/bin/record_sync.nte"
 
@@ -17,7 +17,7 @@
   id: StationRecordsService
   name: "Crew Records Supplier"
   description: "Supplies personnel & criminal records databases and record synchronization."
-  alwaysRunApps:
+  requiredApps:
   - "/bin/station_records.nte"
   - "/bin/record_sync.nte"
 
@@ -25,11 +25,11 @@
   id: DownloadService
   name: "Download Supplier"
   description: "Serves software packages and repository files to networked computers."
-  alwaysRunApps:
+  requiredApps:
   - "/bin/downloader.nte"
 
 - type: serverService
   id: NewsService
   name: "News Feed Service"
   description: "Hosts station news articles and announcements."
-  alwaysRunApps: []
+  requiredApps: []

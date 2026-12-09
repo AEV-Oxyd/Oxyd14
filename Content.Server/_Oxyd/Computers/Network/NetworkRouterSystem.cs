@@ -28,7 +28,9 @@ using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Lathe;
 using Content.Shared.Lock;
+using Content.Shared.Medical.Cryogenics;
 using Content.Shared.Power;
+using Content.Shared.Research.Components;
 using Content.Shared.StationRecords;
 using Content.Shared.SurveillanceCamera.Components;
 using Robust.Shared.Containers;
@@ -125,6 +127,9 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         typeof(SurveillanceCameraComponent),
         typeof(ApcComponent),
         typeof(AirAlarmComponent),
+        typeof(DataServerComponent),
+        typeof(ResearchServerComponent),
+        typeof(CryoPodComponent),
     };
 
     private EntityUid _registryUid;
@@ -2260,15 +2265,14 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 #if DEBUG
         EnsureDebugServerIfNeeded(router.Owner);
 #endif
-        var serverQuery = EntityQueryEnumerator<DataServerComponent>();
-        while (serverQuery.MoveNext(out var sUid, out var sComp))
+        foreach (var (sUid, sComp) in GetReachableDevicesWithComp<DataServerComponent>(router.Owner))
         {
             var targetComp = UnwrapComputerEntity(sUid);
             if (!HasActiveNetworkCard(targetComp))
                 continue;
 
             var guid = EnsureDeviceGuid(targetComp);
-            var serverName = MetaData(sUid).EntityName;
+            var serverName = _dataServer.GetServerDisplayName(sUid);
             if (!router.Comp.RemovedDnsKeys.Contains(serverName.ToLowerInvariant()))
                 router.Comp.DnsRecords[serverName] = guid;
             if (_debugFallbackQuery.HasComp(sUid) && !router.Comp.RemovedDnsKeys.Contains("dev_debug_server"))
@@ -4602,8 +4606,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 TryRegisterEndpoint(mobileCompUid);
         }
 
-        var srvQuery = EntityQueryEnumerator<DataServerComponent>();
-        while (srvQuery.MoveNext(out var sUid, out _))
+        foreach (var (sUid, _) in GetReachableDevicesWithComp<DataServerComponent>(router.Owner))
         {
             var sComp = UnwrapComputerEntity(sUid);
             if (!HasActiveNetworkCard(sComp))

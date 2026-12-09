@@ -1067,9 +1067,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
 
         var dataServerOnline = false;
         var dataServerSummary = "None online (using local Router HDD)";
-        var srvQuery = EntityQueryEnumerator<DataServerComponent>();
         var onlineServerNames = new List<string>();
-        while (srvQuery.MoveNext(out var sUid, out _))
+        foreach (var (sUid, _) in _router.GetReachableDevicesWithComp<DataServerComponent>(compUid))
         {
             if (_dataServer.IsDebugFallbackServer(sUid))
                 continue;
@@ -1077,7 +1076,7 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             var sComp = _router.UnwrapComputerEntity(sUid);
             if (_router.IsRouterOperational(sUid) && _router.HasActiveNetworkCard(sComp))
             {
-                onlineServerNames.Add($"{MetaData(sUid).EntityName} [{_router.EnsureDeviceGuid(sComp)}]");
+                onlineServerNames.Add($"{_dataServer.GetServerDisplayName(sUid)} [{_router.EnsureDeviceGuid(sComp)}]");
             }
         }
         if (onlineServerNames.Count > 0)

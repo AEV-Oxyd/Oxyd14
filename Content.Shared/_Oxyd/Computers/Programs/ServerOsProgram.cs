@@ -32,18 +32,24 @@ public sealed class ServerServiceEntryDto
     public string ServiceId { get; }
     public string Name { get; }
     public string Description { get; }
-    public List<string> AlwaysRunApps { get; }
+    public List<string> RequiredApps { get; }
+    public bool IsEnabled { get; }
+    public bool HasRequiredApps { get; }
 
     public ServerServiceEntryDto(
         string serviceId,
         string name,
         string description,
-        List<string> alwaysRunApps)
+        List<string> requiredApps,
+        bool isEnabled,
+        bool hasRequiredApps)
     {
         ServiceId = serviceId;
         Name = name;
         Description = description;
-        AlwaysRunApps = alwaysRunApps;
+        RequiredApps = requiredApps;
+        IsEnabled = isEnabled;
+        HasRequiredApps = hasRequiredApps;
     }
 }
 
@@ -53,10 +59,12 @@ public sealed class ServerOsUiState : BoundUserInterfaceState
     public string HostTitle { get; }
     public string HostSubtitle { get; }
     public string BorderColor { get; }
+    public string ServerName { get; }
     public string? InsertedDiskName { get; }
     public OsShellView CurrentView { get; }
     public NetEntity? ActiveChildProgram { get; }
     public List<ServerServiceEntryDto> Services { get; }
+    public List<string> BootAlwaysRunApps { get; }
     public List<OsProgramEntryDto> InstalledExecutables { get; }
     public List<OsProgramEntryDto> RunningPrograms { get; }
     public List<MirroredDevicePortInfo> DevicePorts { get; }
@@ -67,10 +75,12 @@ public sealed class ServerOsUiState : BoundUserInterfaceState
         string hostTitle,
         string hostSubtitle,
         string borderColor,
+        string serverName,
         string? insertedDiskName,
         OsShellView currentView,
         NetEntity? activeChildProgram,
         List<ServerServiceEntryDto> services,
+        List<string> bootAlwaysRunApps,
         List<OsProgramEntryDto> installedExecutables,
         List<OsProgramEntryDto> runningPrograms,
         List<MirroredDevicePortInfo> devicePorts,
@@ -80,14 +90,54 @@ public sealed class ServerOsUiState : BoundUserInterfaceState
         HostTitle = hostTitle;
         HostSubtitle = hostSubtitle;
         BorderColor = borderColor;
+        ServerName = serverName;
         InsertedDiskName = insertedDiskName;
         CurrentView = currentView;
         ActiveChildProgram = activeChildProgram;
         Services = services;
+        BootAlwaysRunApps = bootAlwaysRunApps;
         InstalledExecutables = installedExecutables;
         RunningPrograms = runningPrograms;
         DevicePorts = devicePorts;
         Hardware = hardware;
         OsAuthLabel = osAuthLabel;
     }
+}
+
+[Serializable, NetSerializable]
+public sealed class ServerOsSetNameMessage : BoundUserInterfaceMessage
+{
+    public string ServerName { get; }
+
+    public ServerOsSetNameMessage(string serverName)
+    {
+        ServerName = serverName;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class ServerOsToggleServiceMessage : BoundUserInterfaceMessage
+{
+    public string ServiceId { get; }
+
+    public ServerOsToggleServiceMessage(string serviceId)
+    {
+        ServiceId = serviceId;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class ServerOsToggleBootAppMessage : BoundUserInterfaceMessage
+{
+    public string ExecutablePath { get; }
+
+    public ServerOsToggleBootAppMessage(string executablePath)
+    {
+        ExecutablePath = executablePath;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class ServerOsToggleRemoteControlMessage : BoundUserInterfaceMessage
+{
 }

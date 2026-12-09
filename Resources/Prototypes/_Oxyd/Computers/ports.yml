@@ -158,3 +158,40 @@
   id: PdaPenSlotStatusSource
   name: signal-port-oxyd-pda-pen-status
   description: signal-port-desc-oxyd-pda-pen-status
+
+# ==============================================================================
+# Vending, ChemDispenser, ChemMaster Ports
+# ==============================================================================
+
+- type: sinkPort
+  id: VendingMachineCommandSink
+  name: signal-port-oxyd-vending-command-sink
+  description: signal-port-desc-oxyd-vending-command-sink
+
+- type: sourcePort
+  id: VendingMachineStatusSource
+  name: signal-port-oxyd-vending-status-source
+  description: signal-port-desc-oxyd-vending-status-source
+  defaultLinks: [ ComputerStatusReceiver ]
+
+- type: sinkPort
+  id: ChemDispenserCommandSink
+  name: signal-port-oxyd-chem-dispenser-command-sink
+  description: signal-port-desc-oxyd-chem-dispenser-command-sink
+
+- type: sourcePort
+  id: ChemDispenserStatusSource
+  name: signal-port-oxyd-chem-dispenser-status-source
+  description: signal-port-desc-oxyd-chem-dispenser-status-source
+  defaultLinks: [ ComputerStatusReceiver ]
+
+- type: sinkPort
+  id: ChemMasterCommandSink
+  name: signal-port-oxyd-chem-master-command-sink
+  description: signal-port-desc-oxyd-chem-master-command-sink
+
+- type: sourcePort
+  id: ChemMasterStatusSource
+  name: signal-port-oxyd-chem-master-status-source
+  description: signal-port-desc-oxyd-chem-master-status-source
+  defaultLinks: [ ComputerStatusReceiver ]

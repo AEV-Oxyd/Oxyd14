@@ -262,13 +262,31 @@
     - type: GasThermoMachine
     - type: AtmosPipeColor
     - type: AtmosDevice
+    - type: EmbeddedComputerHost
+      computerPrototype: BaseOxydThermomachineEmbeddedController
+      borderColor: "#00a8e8"
+      accentHColor: "#33b5e5"
+      accentVColor: "#005577"
+      title: "THERMOMACHINE"
+      subtitle: " | Thermal Control"
+    - type: ContainerContainer
+      containers:
+        machine_board: !type:Container
+        machine_parts: !type:Container
+        computer_board: !type:ContainerSlot {}
+    - type: DeviceLinkSource
+      ports:
+        - MachineStatusSender
+    - type: DeviceLinkSink
+      ports:
+        - MachineCommandReceiver
     - type: UserInterface
       interfaces:
-        enum.ThermomachineUiKey.Key:
-          type: GasThermomachineBoundUserInterface
+        enum.WiresUiKey.Key:
+          type: WiresBoundUserInterface
     - type: ActivatableUI
       inHandsOnly: false
-      key: enum.ThermomachineUiKey.Key
+      key: enum.ComputerUiKey.Key
     - type: WiresPanel
     - type: WiresVisuals
     - type: PipeRestrictOverlap

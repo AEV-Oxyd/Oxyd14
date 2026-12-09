@@ -568,6 +568,9 @@ public sealed partial class DataServerSystem : EntitySystem
         if (driveUid == null || fs == null)
             return;
 
+        if (!HasRequiredAppsForService(fs, args.Data.ServiceName))
+            return;
+
         if (args.Data.ServiceName == "ManifestService")
         {
             var station = _station.GetOwningStation(ent.Owner) ?? _station.GetStationsSet().FirstOrDefault();
@@ -669,6 +672,25 @@ public sealed partial class DataServerSystem : EntitySystem
         hostFs = null;
         error = string.Empty;
 
+        if (!string.IsNullOrEmpty(serviceProtocol) &&
+            TryGetDataServer(originCompUid, out var selfDs) &&
+            selfDs.Comp.ServerProtocols.Contains(serviceProtocol) &&
+            _fileSystem.TryFindFileSystem(selfDs.Owner, out var selfDrive, out var selfFs))
+        {
+            EnsureInitialRecordSlotsPrefilled(selfDs.Owner, selfDs.Comp);
+            if (!HasRequiredAppsForService(selfFs, serviceProtocol))
+            {
+                error = $"Service '{serviceProtocol}' on {GetServerDisplayName(selfDs.Owner)} is missing required application(s).";
+                return false;
+            }
+
+            hostUid = selfDs.Owner;
+            hostCompUid = _router.UnwrapComputerEntity(selfDs.Owner);
+            hostDriveUid = selfDrive;
+            hostFs = selfFs;
+            return true;
+        }
+
         if (!_router.HasActiveNetworkCard(originCompUid))
         {
             error = "No active network card installed.";
@@ -708,8 +730,8 @@ public sealed partial class DataServerSystem : EntitySystem
             EntityUid? fallbackDrive = null;
             FileSystemComponent? fallbackFs = null;
 
-            var query = EntityQueryEnumerator<DataServerComponent>();
-            while (query.MoveNext(out var uid, out var srvComp))
+            string? missingAppServerName = null;
+            foreach (var (uid, srvComp) in _router.GetReachableDevicesWithComp<DataServerComponent>(originCompUid))
             {
                 if (IsDebugFallbackServer(uid))
                     continue;
@@ -728,6 +750,12 @@ public sealed partial class DataServerSystem : EntitySystem
 
                 if (!string.IsNullOrEmpty(serviceProtocol) && srvComp.ServerProtocols.Contains(serviceProtocol))
                 {
+                    if (!HasRequiredAppsForService(fsComp, serviceProtocol))
+                    {
+                        missingAppServerName ??= GetServerDisplayName(uid);
+                        continue;
+                    }
+
                     hostUid = uid;
                     hostCompUid = cUid;
                     hostDriveUid = dUid;
@@ -742,6 +770,12 @@ public sealed partial class DataServerSystem : EntitySystem
                     fallbackDrive = dUid;
                     fallbackFs = fsComp;
                 }
+            }
+
+            if (missingAppServerName != null)
+            {
+                error = $"Service '{serviceProtocol}' on {missingAppServerName} is missing required application(s).";
+                return false;
             }
 
             // 2. Any online real DataServer computer with an HDD.
@@ -1179,8 +1213,7 @@ public sealed partial class DataServerSystem : EntitySystem
         EntityUid? fallbackDrive = null;
         FileSystemComponent? fallbackFs = null;
 
-            var query = EntityQueryEnumerator<DataServerComponent>();
-        while (query.MoveNext(out var uid, out var srvComp))
+        foreach (var (uid, srvComp) in _router.GetReachableDevicesWithComp<DataServerComponent>(coreRouterHostOrComp))
         {
             if (IsDebugFallbackServer(uid))
                 continue;
@@ -1238,6 +1271,65 @@ public sealed partial class DataServerSystem : EntitySystem
         return false;
     }
 
+    public string GetServerDisplayName(EntityUid serverHostOrComp)
+    {
+        if (TryGetDataServer(serverHostOrComp, out var dsEnt) &&
+            !string.IsNullOrWhiteSpace(dsEnt.Comp.ServerName))
+        {
+            return dsEnt.Comp.ServerName;
+        }
+
+        if (_computerQuery.TryComp(serverHostOrComp, out var comp) &&
+            comp.HostMachine is { } host &&
+            Exists(host))
+        {
+            return MetaData(host).EntityName;
+        }
+
+        return MetaData(serverHostOrComp).EntityName;
+    }
+
+    public bool HasRequiredAppsForService(FileSystemComponent? fs, string serviceProtocol)
+    {
+        if (string.IsNullOrWhiteSpace(serviceProtocol))
+            return true;
+
+        if (!_proto.TryIndex<ServerServicePrototype>(serviceProtocol, out var svcProto) ||
+            svcProto.RequiredApps.Count == 0)
+        {
+            return true;
+        }
+
+        if (fs == null)
+            return false;
+
+        foreach (var appPath in svcProto.RequiredApps)
+        {
+            var normalized = SharedFileSystemSystem.NormalizePath(appPath);
+            if (!fs.Files.TryGetValue(normalized, out var file) || file is not ProgramVirtualFile)
+                return false;
+        }
+
+        return true;
+    }
+
+    public bool IsLocalServiceProvider(EntityUid compUid, string serviceProtocol)
+    {
+        if (string.IsNullOrWhiteSpace(serviceProtocol))
+            return false;
+
+        if (!TryGetDataServer(compUid, out var dsEnt))
+            return false;
+
+        if (!dsEnt.Comp.ServerProtocols.Contains(serviceProtocol))
+            return false;
+
+        if (!_fileSystem.TryFindFileSystem(dsEnt.Owner, out _, out var fs) || fs == null)
+            return false;
+
+        return HasRequiredAppsForService(fs, serviceProtocol);
+    }
+
     public EntityUid? GetServerDrive(EntityUid serverUid, out FileSystemComponent? fs)
     {
         fs = null;
@@ -1277,10 +1369,12 @@ public sealed partial class DataServerSystem : EntitySystem
 
         if (_router.IsNetworkConnected(originCompUid))
         {
-            var query = EntityQueryEnumerator<DataServerComponent>();
-            while (query.MoveNext(out var uid, out _))
+            foreach (var (uid, srvComp) in _router.GetReachableDevicesWithComp<DataServerComponent>(originCompUid))
             {
                 if (IsDebugFallbackServer(uid))
+                    continue;
+
+                if (!srvComp.ServerProtocols.Contains("DownloadService"))
                     continue;
 
                 var cUid = _router.UnwrapComputerEntity(uid);
@@ -1293,10 +1387,11 @@ public sealed partial class DataServerSystem : EntitySystem
                 if (!_router.AreEndpointsConnected(originCompUid, cUid, out _, out _, out _))
                     continue;
 
-                if (_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
+                if (_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp) &&
+                    HasRequiredAppsForService(fsComp, "DownloadService"))
                 {
                     var srvGuid = _router.EnsureDeviceGuid(cUid);
-                    var srvName = MetaData(uid).EntityName;
+                    var srvName = GetServerDisplayName(uid);
                     servers.Add(new RepositoryServerInfo(uid, cUid, dUid.Value, fsComp, srvGuid, srvName));
                 }
             }

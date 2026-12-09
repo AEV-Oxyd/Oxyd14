@@ -53,14 +53,8 @@
       - !type:EjectVendorItems
   - type: Repairable
     doAfterDelay: 8
-  - type: ActivatableUI
-    key: enum.VendingMachineUiKey.Key
-  - type: ActivatableUIRequiresPower
   - type: UserInterface
     interfaces:
-      enum.VendingMachineUiKey.Key:
-        type: VendingMachineBoundUserInterface
-        requireInputValidation: false
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: WiresPanel
@@ -115,6 +109,25 @@
   - type: Input
     context: "human"
   - type: Examiner
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydVendingEmbeddedController
+    borderColor: "#4FC3F7"
+    accentHColor: "#81D4FA"
+    accentVColor: "#0277BD"
+    title: "VENDING TERMINAL"
+    subtitle: " | Automated Retail"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - VendingMachineCommandSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - VendingMachineStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      computer_board: !type:ContainerSlot {}
 
 - type: entity
   id: VendingMachine
@@ -154,13 +167,8 @@
       behaviors: *BehaviorVendorBreak
   - type: Repairable
     doAfterDelay: 8
-  - type: ActivatableUI
-    key: enum.VendingMachineUiKey.Key
-  - type: ActivatableUIRequiresPower
   - type: UserInterface
     interfaces:
-      enum.VendingMachineUiKey.Key:
-        type: VendingMachineBoundUserInterface
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: WiresPanel
@@ -187,6 +195,25 @@
     enabled: false
     usesApcPower: true
   - type: Rotatable
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydVendingEmbeddedController
+    borderColor: "#4FC3F7"
+    accentHColor: "#81D4FA"
+    accentVColor: "#0277BD"
+    title: "VENDING TERMINAL"
+    subtitle: " | Automated Retail"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - VendingMachineCommandSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - VendingMachineStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      computer_board: !type:ContainerSlot {}
 
 # Vending machines
 

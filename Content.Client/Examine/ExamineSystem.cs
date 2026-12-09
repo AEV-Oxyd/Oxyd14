@@ -87,6 +87,27 @@ namespace Content.Client.Examine
             base.Shutdown();
         }
 
+        private Box2Rotated GetMainViewportWorldBounds()
+        {
+            if (_eyeManager.MainViewport is not Control vpControl)
+                return _eyeManager.GetWorldViewbounds();
+
+            var topLeft = vpControl.GlobalPixelPosition;
+            var size = vpControl.PixelSize;
+            var topRight = _eyeManager.ScreenToMap(new Vector2(topLeft.X + size.X, topLeft.Y)).Position;
+            var bottomLeft = _eyeManager.ScreenToMap(new Vector2(topLeft.X, topLeft.Y + size.Y)).Position;
+
+            var eye = _eyeManager.CurrentEye;
+            var rotation = new Angle(eye.Rotation);
+            var center = (bottomLeft + topRight) / 2f;
+
+            var localTopRight = rotation.RotateVec(topRight - center);
+            var localBotLeft = rotation.RotateVec(bottomLeft - center);
+
+            var bounds = new Box2(localBotLeft, localTopRight).Translated(center);
+            return new Box2Rotated(bounds, -eye.Rotation, bounds.Center);
+        }
+
         public override bool CanExamine(EntityUid examiner, MapCoordinates target, Ignored? predicate = null, EntityUid? examined = null, ExaminerComponent? examinerComp = null)
         {
             if (!Resolve(examiner, ref examinerComp, false))
@@ -98,7 +119,7 @@ namespace Content.Client.Examine
             if (examinerComp.CheckInRangeUnOccluded)
             {
                 // Allow examining entities inside either the player's main viewport or an actively viewed surveillance camera feed.
-                var b = _eyeManager.GetWorldViewbounds();
+                var b = GetMainViewportWorldBounds();
                 if (!b.Contains(target.Position) && !IsTargetNearActiveCamera(examiner, target, GetExaminerRange(examiner)))
                     return false;
             }
@@ -197,7 +218,7 @@ namespace Content.Client.Examine
             else
             {
                 var targetWorld = _transform.GetMapCoordinates(target);
-                if (_eyeManager.GetWorldViewbounds().Contains(targetWorld.Position))
+                if (GetMainViewportWorldBounds().Contains(targetWorld.Position))
                 {
                     _popupPos = _eyeManager.CoordinatesToScreen(Transform(target).Coordinates);
                     _popupPos = _userInterfaceManager.ScreenToUIPosition(_popupPos);

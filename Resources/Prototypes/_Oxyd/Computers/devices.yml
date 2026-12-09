@@ -382,6 +382,58 @@
 
 - type: entity
   parent: BaseOxydEmbeddedController
+  id: BaseOxydVendingEmbeddedController
+  name: vending machine controller board
+  components:
+  - type: OxydComputer
+    template: Embedded
+    defaultScreenSize: 540, 580
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/vending.nte"
+    defaultHardware:
+    - ComputerPartCpuBasic
+    - ComputerPartRamBasic
+    - ComputerPartHardDriveVending
+    - ComputerPartNetworkCardBasic
+    - ComputerPartIdScannerModule
+
+- type: entity
+  parent: BaseOxydEmbeddedController
+  id: BaseOxydChemDispenserEmbeddedController
+  name: chem dispenser controller board
+  components:
+  - type: OxydComputer
+    template: Embedded
+    defaultScreenSize: 740, 620
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/chem_dispenser.nte"
+    defaultHardware:
+    - ComputerPartCpuBasic
+    - ComputerPartRamBasic
+    - ComputerPartHardDriveChemDispenser
+    - ComputerPartNetworkCardBasic
+
+- type: entity
+  parent: BaseOxydEmbeddedController
+  id: BaseOxydChemMasterEmbeddedController
+  name: chem master controller board
+  components:
+  - type: OxydComputer
+    template: Embedded
+    defaultScreenSize: 780, 640
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/chem_master.nte"
+    defaultHardware:
+    - ComputerPartCpuBasic
+    - ComputerPartRamBasic
+    - ComputerPartHardDriveChemMaster
+    - ComputerPartNetworkCardBasic
+
+- type: entity
+  parent: BaseOxydEmbeddedController
   id: BaseOxydApcEmbeddedController
   name: APC controller board
   components:
@@ -584,6 +636,67 @@
     - ComputerPartRam1024
     - ComputerPartHardDriveRoboticsConsole
     - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+
+- type: entity
+  parent: BaseOxydEmbeddedController
+  id: BaseOxydCloningConsoleEmbeddedController
+  name: cloning console controller board
+  components:
+  - type: OxydComputer
+    template: Embedded
+    defaultScreenSize: 960, 680
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/cloning_console.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveCloningConsole
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+
+- type: entity
+  parent: BaseOxydEmbeddedController
+  id: BaseOxydThermomachineEmbeddedController
+  name: thermomachine controller board
+  components:
+  - type: OxydComputer
+    template: Embedded
+    defaultScreenSize: 640, 480
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    remoteAccessTags:
+    - Atmospherics
+    - Engineering
+    - Command
+    embeddedDefaultAppPath: "/bin/thermomachine.nte"
+    defaultHardware:
+    - ComputerPartCpuBasic
+    - ComputerPartRamBasic
+    - ComputerPartHardDriveThermomachine
+    - ComputerPartNetworkCardBasic
+    - ComputerPartIdScannerModule
+
+- type: entity
+  parent: BaseOxydEmbeddedController
+  id: BaseOxydCryoPodEmbeddedController
+  name: cryo pod controller board
+  components:
+  - type: OxydComputer
+    template: Embedded
+    defaultScreenSize: 720, 620
+    allowRemoteControl: true
+    requirePowerToBoot: true
+    remoteAccessTags:
+    - Medical
+    - Command
+    embeddedDefaultAppPath: "/bin/cryopod.nte"
+    defaultHardware:
+    - ComputerPartCpuBasic
+    - ComputerPartRamBasic
+    - ComputerPartHardDriveCryoPod
+    - ComputerPartNetworkCardBasic
     - ComputerPartIdScannerModule
 
 - type: entity
@@ -1263,6 +1376,172 @@
 
 - type: entity
   parent: ComputerPartHardDriveBasic
+  id: ComputerPartHardDriveVending
+  name: vending controller drive (4 MB)
+  description: Embedded vending machine storage drive with Kiosk OS and vending interface software.
+  components:
+  - type: ComputerHardDrive
+    capacityBytes: 4194304
+  - type: FileSystem
+    maxStorageBytes: 4194304
+    files:
+      "/bin/kiosk_os.ntos": !type:ProgramVirtualFile
+        name: kiosk_os
+        extension: ntos
+        directory: /bin/
+        size: 3072
+        programId: OxydKioskOsProgram
+        title: "Kiosk OS"
+        ramUsageMb: 16
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
+        name: embedded_os
+        extension: ntos
+        directory: /bin/
+        size: 3072
+        programId: OxydEmbeddedOsProgram
+        title: "Vending Embedded OS"
+        ramUsageMb: 16
+      "/bin/vending.nte": !type:ProgramVirtualFile
+        name: vending
+        extension: nte
+        directory: /bin/
+        size: 65536
+        programId: OxydVendingProgram
+        title: "Vending Interface"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 86016
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 65536
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
+
+- type: entity
+  parent: ComputerPartHardDriveBasic
+  id: ComputerPartHardDriveChemDispenser
+  name: chem dispenser controller drive (4 MB)
+  description: Embedded chemistry storage drive with chem dispenser and .chemrecipe creator software.
+  components:
+  - type: ComputerHardDrive
+    capacityBytes: 4194304
+  - type: FileSystem
+    maxStorageBytes: 4194304
+    files:
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
+        name: embedded_os
+        extension: ntos
+        directory: /bin/
+        size: 3072
+        programId: OxydEmbeddedOsProgram
+        title: "Chem Dispenser Embedded OS"
+        ramUsageMb: 16
+      "/bin/chem_dispenser.nte": !type:ProgramVirtualFile
+        name: chem_dispenser
+        extension: nte
+        directory: /bin/
+        size: 90112
+        programId: OxydChemDispenserProgram
+        title: "Chem Dispenser"
+      "/bin/chem_recipe_creator.nte": !type:ProgramVirtualFile
+        name: chem_recipe_creator
+        extension: nte
+        directory: /bin/
+        size: 65536
+        programId: OxydChemRecipeCreatorProgram
+        title: "Chem Recipe Creator"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 86016
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 65536
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
+
+- type: entity
+  parent: ComputerPartHardDriveBasic
+  id: ComputerPartHardDriveChemMaster
+  name: chem master controller drive (4 MB)
+  description: Embedded chemistry storage drive with ChemMaster and Chem Mixer software.
+  components:
+  - type: ComputerHardDrive
+    capacityBytes: 4194304
+  - type: FileSystem
+    maxStorageBytes: 4194304
+    files:
+      "/bin/embedded_os.ntos": !type:ProgramVirtualFile
+        name: embedded_os
+        extension: ntos
+        directory: /bin/
+        size: 3072
+        programId: OxydEmbeddedOsProgram
+        title: "ChemMaster Embedded OS"
+        ramUsageMb: 16
+      "/bin/chem_master.nte": !type:ProgramVirtualFile
+        name: chem_master
+        extension: nte
+        directory: /bin/
+        size: 98304
+        programId: OxydChemMasterProgram
+        title: "ChemMaster"
+      "/bin/chem_mixer.nte": !type:ProgramVirtualFile
+        name: chem_mixer
+        extension: nte
+        directory: /bin/
+        size: 81920
+        programId: OxydChemMixerProgram
+        title: "Chem Mixer"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 86016
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 65536
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
+
+- type: entity
+  parent: ComputerPartHardDriveBasic
   id: ComputerPartHardDriveApc
   name: APC controller drive
   components:
@@ -1306,6 +1585,70 @@
         size: 86016
         programId: OxydTerminalProgram
         title: "Terminal"
+
+- type: entity
+  parent: ComputerPartHardDriveBasic
+  id: ComputerPartHardDriveThermomachine
+  name: thermomachine controller drive
+  components:
+  - type: FileSystem
+    maxStorageBytes: 8388608
+    files:
+      "/bin/thermomachine.nte": !type:ProgramVirtualFile
+        name: thermomachine
+        extension: nte
+        directory: /bin/
+        size: 49152
+        programId: OxydThermomachineProgram
+        title: "Thermomachine Control"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 86016
+        programId: OxydTerminalProgram
+        title: "Terminal"
+
+- type: entity
+  parent: ComputerPartHardDriveBasic
+  id: ComputerPartHardDriveCryoPod
+  name: cryo pod controller drive
+  components:
+  - type: FileSystem
+    maxStorageBytes: 8388608
+    files:
+      "/bin/cryopod.nte": !type:ProgramVirtualFile
+        name: cryopod
+        extension: nte
+        directory: /bin/
+        size: 49152
+        programId: OxydCryoPodProgram
+        title: "CryoPod Control"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 86016
+        programId: OxydTerminalProgram
+        title: "Terminal"
+
+- type: entity
+  parent: BaseComputerPartHardDriveTools
+  id: ComputerPartHardDriveCloningConsole
+  name: cloning console drive
+  components:
+  - type: ComputerHardDrive
+    capacityBytes: 33554432
+  - type: FileSystem
+    maxStorageBytes: 33554432
+    files:
+      "/bin/cloning_console.nte": !type:ProgramVirtualFile
+        name: cloning_console
+        extension: nte
+        directory: /bin/
+        size: 114688
+        programId: OxydCloningConsoleProgram
+        title: "Cloning Console"
 
 - type: entity
   parent: ComputerPartHardDriveBasic

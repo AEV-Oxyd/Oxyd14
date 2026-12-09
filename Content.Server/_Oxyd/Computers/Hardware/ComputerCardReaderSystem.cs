@@ -402,9 +402,14 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
             ? activeProg
             : ent.Comp.BootProgram;
 
-        var skipOsSessionAuth = targetProg is { Valid: true } tp &&
-                                TryComp<ProgramComponent>(tp, out var tpComp) &&
-                                tpComp.PerTargetSwipeAuth;
+        var isKioskBoot = ent.Comp.BootProgram is { Valid: true } kioskBoot &&
+                           Exists(kioskBoot) &&
+                           HasComp<KioskOsProgramComponent>(kioskBoot);
+
+        var skipOsSessionAuth = isKioskBoot ||
+                                (targetProg is { Valid: true } tp &&
+                                 TryComp<ProgramComponent>(tp, out var tpComp) &&
+                                 tpComp.PerTargetSwipeAuth);
 
         if (!skipOsSessionAuth)
             _computer.AuthenticateOsSession(ent.Owner, cardUid, args.User, ent.Comp);
@@ -412,6 +417,14 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
         var scanned = new ProgramCardScannedEvent(ent.Owner, args.HostUid, cardUid, args.User, chosen.Value.Owner, retained);
         if (targetProg is { Valid: true } progUid && Exists(progUid))
             RaiseLocalEvent(progUid, ref scanned);
+
+        if (!scanned.Handled &&
+            ent.Comp.BootProgram is { Valid: true } bootProgUid &&
+            bootProgUid != targetProg &&
+            Exists(bootProgUid))
+        {
+            RaiseLocalEvent(bootProgUid, ref scanned);
+        }
 
         if (!scanned.Handled && !retained && !skipOsSessionAuth && !string.IsNullOrWhiteSpace(ent.Comp.OsAuthLabel))
             _popup.PopupEntity($"Authenticated: {ent.Comp.OsAuthLabel}", args.HostUid, args.User);

@@ -309,6 +309,90 @@ public partial class SharedFileSystemSystem : EntitySystem
         return false;
     }
 
+    /// <summary>
+    /// Reads always-run executable paths from lines 2+ of /sys/boot.cfg.
+    /// Line 1 is reserved for the primary boot executable (.ntos or .nte).
+    /// </summary>
+    public List<string> GetBootAlwaysRunApps(FileSystemComponent? fs)
+    {
+        var result = new List<string>();
+        if (fs == null ||
+            !fs.Files.TryGetValue(BootConfigPath, out var cfgRaw) ||
+            cfgRaw is not TextVirtualFile cfgFile ||
+            string.IsNullOrWhiteSpace(cfgFile.TextContent))
+        {
+            return result;
+        }
+
+        var lines = cfgFile.TextContent.Replace("\r\n", "\n").Split('\n');
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 1; i < lines.Length; i++)
+        {
+            var trimmed = lines[i].Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith('#'))
+                continue;
+
+            var normalized = NormalizePath(trimmed);
+            if (seen.Add(normalized))
+                result.Add(normalized);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Updates lines 2+ of /sys/boot.cfg with the provided always-run executable paths,
+    /// preserving the primary boot executable on line 1.
+    /// </summary>
+    public bool SetBootAlwaysRunApps(
+        EntityUid driveUid,
+        FileSystemComponent fs,
+        IEnumerable<string> alwaysRunApps,
+        string defaultBootTarget = "/bin/server_os.ntos")
+    {
+        var bootTarget = defaultBootTarget;
+        if (fs.Files.TryGetValue(BootConfigPath, out var cfgRaw) &&
+            cfgRaw is TextVirtualFile existingCfg &&
+            !string.IsNullOrWhiteSpace(existingCfg.TextContent))
+        {
+            var firstLine = existingCfg.TextContent.Replace("\r\n", "\n").Split('\n')[0].Trim();
+            if (!string.IsNullOrWhiteSpace(firstLine))
+                bootTarget = NormalizePath(firstLine);
+        }
+        else if (TryGetFirstExecutable(driveUid, out var firstPath, out _, fs))
+        {
+            bootTarget = firstPath;
+        }
+
+        var sb = new StringBuilder();
+        sb.Append(bootTarget);
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { bootTarget };
+        foreach (var rawPath in alwaysRunApps)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath))
+                continue;
+
+            var normalized = NormalizePath(rawPath);
+            if (!seen.Add(normalized))
+                continue;
+
+            sb.Append('\n').Append(normalized);
+        }
+
+        var content = sb.ToString();
+        var cfgFile = new TextVirtualFile
+        {
+            Name = "boot",
+            Extension = "cfg",
+            Directory = "/sys/",
+            TextContent = content,
+            Size = Math.Max(32, content.Length)
+        };
+
+        return TryWriteFile(driveUid, cfgFile, fs);
+    }
+
     public bool TryGetFile<T>(EntityUid uid, string fullPath, [NotNullWhen(true)] out T? file, FileSystemComponent? comp = null) where T : VirtualFile
     {
         file = null;

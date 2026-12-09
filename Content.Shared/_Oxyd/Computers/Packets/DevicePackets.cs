@@ -123,3 +123,42 @@ public static class AutolatheStatusPacket
     public static bool TryMatch(ComputerPacket? packet, [NotNullWhen(true)] out ComputerPacket? matched)
         => ComputerPacket.TryMatch(packet, PacketType, out matched);
 }
+
+/// <summary>
+/// Static packet helper for matching <c>VendingMachineStatus</c> <see cref="ComputerPacket"/> instances.
+/// </summary>
+public static class VendingMachineStatusPacket
+{
+    public const string PacketType = "VendingMachineStatus";
+
+    public static ComputerPacket Create() => new(PacketType);
+
+    public static bool TryMatch(ComputerPacket? packet, [NotNullWhen(true)] out ComputerPacket? matched)
+        => ComputerPacket.TryMatch(packet, PacketType, out matched);
+}
+
+/// <summary>
+/// Static packet helper for matching <c>ChemDispenserStatus</c> <see cref="ComputerPacket"/> instances.
+/// </summary>
+public static class ChemDispenserStatusPacket
+{
+    public const string PacketType = "ChemDispenserStatus";
+
+    public static ComputerPacket Create() => new(PacketType);
+
+    public static bool TryMatch(ComputerPacket? packet, [NotNullWhen(true)] out ComputerPacket? matched)
+        => ComputerPacket.TryMatch(packet, PacketType, out matched);
+}
+
+/// <summary>
+/// Static packet helper for matching <c>ChemMasterStatus</c> <see cref="ComputerPacket"/> instances.
+/// </summary>
+public static class ChemMasterStatusPacket
+{
+    public const string PacketType = "ChemMasterStatus";
+
+    public static ComputerPacket Create() => new(PacketType);
+
+    public static bool TryMatch(ComputerPacket? packet, [NotNullWhen(true)] out ComputerPacket? matched)
+        => ComputerPacket.TryMatch(packet, PacketType, out matched);
+}
