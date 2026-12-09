@@ -815,3 +815,27 @@
     interfaces:
       enum.ProgramUiKey.Key:
         type: ResearchConsoleProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydAnalysisConsoleProgram
+  name: analysis console program
+  description: Connects to a DeviceLink-linked artifact analyzer pad to inspect node graphs and extract research points to a selected R&D server.
+  components:
+  - type: Program
+    title: "Analysis Console"
+    screenState: "artifact"
+    ramUsageMb: 64
+    fileSizeBytes: 131072
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Research
+    - SystemAdmin
+    icon:
+      sprite: Structures/Machines/artifact_analyzer.rsi
+      state: icon
+  - type: AnalysisConsoleProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: AnalysisConsoleProgramBui

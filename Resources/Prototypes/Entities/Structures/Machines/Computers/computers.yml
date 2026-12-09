@@ -617,8 +617,17 @@
   - type: ComputerVisuals
     stateScreen: artifact
     stateKeys: tech_key
-  - type: ResearchClient
   - type: AnalysisConsole
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydAnalysisConsoleEmbeddedController
+    borderColor: "#B53CA1"
+    title: "ANALYSIS CONSOLE"
+    subtitle: " | Xenoarchaeology"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
   - type: DeviceList
   - type: DeviceNetwork
     deviceNetId: Wired
@@ -626,14 +635,8 @@
     range: 5
     ports:
       - ArtifactAnalyzerSender
-  - type: ActivatableUI
-    key: enum.ArtifactAnalyzerUiKey.Key
   - type: UserInterface
     interfaces:
-      enum.ArtifactAnalyzerUiKey.Key:
-        type: AnalysisConsoleBoundUserInterface
-      enum.ResearchClientUiKey.Key:
-        type: ResearchClientBoundUserInterface
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: ApcPowerReceiver

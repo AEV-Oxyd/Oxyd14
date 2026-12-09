@@ -29,20 +29,6 @@ public sealed partial class ArtifactAnalyzerSystem : SharedArtifactAnalyzerSyste
         base.Initialize();
 
         SubscribeLocalEvent<AnalysisConsoleComponent, AnalysisConsoleExtractButtonPressedMessage>(OnExtractButtonPressed);
-        SubscribeLocalEvent<ArtifactAnalyzerComponent, GetVerbsEvent<AlternativeVerb>>(OnGetAnalyzerVerbs);
-    }
-
-    private void OnGetAnalyzerVerbs(Entity<ArtifactAnalyzerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
-    {
-        if (!args.CanAccess || !args.CanInteract || !HasComp<ResearchClientComponent>(ent))
-            return;
-
-        var user = args.User;
-        args.Verbs.Add(new AlternativeVerb
-        {
-            Text = Loc.GetString("research-client-server-selection-menu-title"),
-            Act = () => _ui.TryToggleUi(ent.Owner, ResearchClientUiKey.Key, user)
-        });
     }
 
     private void OnExtractButtonPressed(Entity<AnalysisConsoleComponent> ent, ref AnalysisConsoleExtractButtonPressedMessage args)
@@ -50,19 +36,7 @@ public sealed partial class ArtifactAnalyzerSystem : SharedArtifactAnalyzerSyste
         if (!TryGetArtifactFromConsole(ent, out var artifact))
             return;
 
-        EntityUid? server = null;
-        ResearchServerComponent? serverComponent = null;
-        if (ent.Comp.AnalyzerEntity is { } analyzer &&
-            _research.TryGetClientServer(analyzer, out server, out serverComponent))
-        {
-            // Awarded via the analysing pad's connected research server.
-        }
-        else if (!_research.TryGetClientServer(ent, out server, out serverComponent))
-        {
-            return;
-        }
-
-        if (server == null || serverComponent == null)
+        if (!_research.TryGetClientServer(ent, out var server, out var serverComponent))
             return;
 
         if (!this.IsPowered(server.Value, EntityManager))

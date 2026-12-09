@@ -1479,6 +1479,7 @@ public sealed partial class DataServerSystem : EntitySystem
             ("/bin/access_encoder.nte", "access_encoder", "nte", "AccessEncoderProgram", "ID Access Encoder"),
             ("/bin/id_console.nte", "id_console", "nte", "IdModifierProgram", "ID Access Modifier"),
             ("/bin/research_console.nte", "research_console", "nte", "OxydResearchConsoleProgram", "R&D Console"),
+            ("/bin/analysis_console.nte", "analysis_console", "nte", "OxydAnalysisConsoleProgram", "Analysis Console"),
             ("/bin/pda_os.ntos", "pda_os", "ntos", "OxydPdaOsProgram", "NTOS Pocket"),
             ("/bin/downloader.nte", "downloader", "nte", "OxydDownloaderProgram", "Downloader"),
         ];
