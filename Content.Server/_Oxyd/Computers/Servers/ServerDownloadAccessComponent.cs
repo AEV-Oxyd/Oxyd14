@@ -24,6 +24,19 @@ public sealed partial class ServerDownloadAccessComponent : Component
     public HashSet<string> DisabledFiles = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// When true, only files explicitly listed in <see cref="AllowedFiles"/> (and not in <see cref="DisabledFiles"/>)
+    /// are available for download by default.
+    /// </summary>
+    [DataField]
+    public bool WhitelistOnly;
+
+    /// <summary>
+    /// Normalized file paths explicitly permitted for download when <see cref="WhitelistOnly"/> is enabled.
+    /// </summary>
+    [DataField]
+    public HashSet<string> AllowedFiles = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Tracks whether default download access rules have been seeded from hosted repository programs.
     /// </summary>
     public bool DefaultsSeeded;

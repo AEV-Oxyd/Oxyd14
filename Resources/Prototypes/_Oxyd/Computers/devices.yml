@@ -2296,6 +2296,15 @@
   - type: FileSystem
     maxStorageBytes: 33554432
     files:
+      "/bin/os.ntos": !type:ProgramVirtualFile
+        name: os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        isReadOnly: false
+        programId: OxydOsProgram
+        title: "NTOS System"
+        ramUsageMb: 32
       "/bin/robotics_console.nte": !type:ProgramVirtualFile
         name: robotics_console
         extension: nte

@@ -20,6 +20,15 @@
     deviceNetId: Wired
     autoConnect: true
   - type: DataServer
+  - type: ServerDownloadAccess
+    disabledFiles:
+    - "/sys/boot.cfg"
+    - "/sys/system.log"
+    - "/bin/server_os.ntos"
+    - "/bin/download_server.nte"
+    - "/bin/news_service.nte"
+    - "/bin/record_sync.nte"
+    - "/bin/gps_service.nte"
   - type: AccessReader
     access: [["SystemAdmin"]]
   - type: EmbeddedComputerHost

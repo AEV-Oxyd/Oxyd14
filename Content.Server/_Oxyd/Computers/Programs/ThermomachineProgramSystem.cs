@@ -8,6 +8,7 @@ using Content.Shared.Atmos;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Atmos.Piping.Unary.Systems;
 using Content.Shared.Database;
+using Content.Shared.Power;
 
 namespace Content.Server._Oxyd.Computers.Programs;
 
@@ -54,6 +55,17 @@ public sealed partial class ThermomachineProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnThermoUpdated(GasThermomachineUpdatedEvent ev)
     {
+        RefreshOpenUisForHost(ev.MachineUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostPowerChanged(Entity<GasThermoMachineComponent> ent, ref PowerChangedEvent args)
+    {
+        RefreshOpenUisForHost(ent.Owner);
+    }
+
+    private void RefreshOpenUisForHost(EntityUid machineUid)
+    {
         var query = EntityQueryEnumerator<ThermomachineProgramComponent, ProgramComponent>();
         while (query.MoveNext(out var progUid, out var comp, out var prog))
         {
@@ -63,7 +75,7 @@ public sealed partial class ThermomachineProgramSystem : EntitySystem
             if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
                 continue;
 
-            if (cComp.HostMachine == ev.MachineUid)
+            if (cComp.HostMachine == machineUid)
                 UpdateUi(progUid, compUid, comp);
         }
     }

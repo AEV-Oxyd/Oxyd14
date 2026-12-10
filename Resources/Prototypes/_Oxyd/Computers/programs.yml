@@ -339,7 +339,6 @@
     fileSizeBytes: 131072
     cpuUsagePercent: 45.0
     requiredDownloadAccess:
-    - Network
     - SystemAdmin
     icon:
       sprite: Objects/Tools/network_configurator.rsi

@@ -428,6 +428,44 @@ public sealed partial class DataServerSystem : EntitySystem
             return accessComp;
 
         accessComp.DefaultsSeeded = true;
+
+        // Normalize any prototype-configured paths in AccessRules, DisabledFiles, and AllowedFiles.
+        if (accessComp.AccessRules.Count > 0)
+        {
+            var normalizedRules = new Dictionary<string, List<ProtoId<AccessLevelPrototype>>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, tags) in accessComp.AccessRules)
+            {
+                var normKey = key.StartsWith('/') ? SharedFileSystemSystem.NormalizePath(key) : key.Trim();
+                if (!string.IsNullOrWhiteSpace(normKey))
+                    normalizedRules[normKey] = tags;
+            }
+            accessComp.AccessRules = normalizedRules;
+        }
+
+        if (accessComp.DisabledFiles.Count > 0)
+        {
+            var normalizedDisabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in accessComp.DisabledFiles)
+            {
+                var norm = SharedFileSystemSystem.NormalizePath(path);
+                if (!string.IsNullOrWhiteSpace(norm))
+                    normalizedDisabled.Add(norm);
+            }
+            accessComp.DisabledFiles = normalizedDisabled;
+        }
+
+        if (accessComp.AllowedFiles.Count > 0)
+        {
+            var normalizedAllowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in accessComp.AllowedFiles)
+            {
+                var norm = SharedFileSystemSystem.NormalizePath(path);
+                if (!string.IsNullOrWhiteSpace(norm))
+                    normalizedAllowed.Add(norm);
+            }
+            accessComp.AllowedFiles = normalizedAllowed;
+        }
+
         var compUid = _router.UnwrapComputerEntity(serverUid);
         if (_fileSystem.TryFindFileSystem(compUid, out _, out var fsComp) && fsComp != null)
         {
@@ -580,7 +618,13 @@ public sealed partial class DataServerSystem : EntitySystem
             return false;
 
         var accessComp = EnsureDownloadAccessComponent(serverHostOrComp);
-        return !accessComp.DisabledFiles.Contains(normPath);
+        if (accessComp.DisabledFiles.Contains(normPath))
+            return false;
+
+        if (accessComp.WhitelistOnly)
+            return accessComp.AllowedFiles.Contains(normPath);
+
+        return true;
     }
 
     public bool SetFileAvailableForDownload(EntityUid serverHostOrComp, string filePath, bool available)
@@ -594,9 +638,16 @@ public sealed partial class DataServerSystem : EntitySystem
 
         var accessComp = EnsureDownloadAccessComponent(srv.Owner);
         if (available)
+        {
             accessComp.DisabledFiles.Remove(normPath);
+            if (accessComp.WhitelistOnly)
+                accessComp.AllowedFiles.Add(normPath);
+        }
         else
+        {
             accessComp.DisabledFiles.Add(normPath);
+            accessComp.AllowedFiles.Remove(normPath);
+        }
 
         return true;
     }

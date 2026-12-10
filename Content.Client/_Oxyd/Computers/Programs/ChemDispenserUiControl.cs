@@ -333,9 +333,11 @@ public sealed class ChemDispenserUiControl : ProgramUiControl
 
             var card = new ContentPanelContainer
             {
-                MinWidth = 112,
+                MinWidth = 128,
                 MaxWidth = 128,
-                MinHeight = 36,
+                MinHeight = 46,
+                MaxHeight = 46,
+                RectClipContent = true,
                 PanelOverride = new StyleBoxFlat
                 {
                     BackgroundColor = _ejectMode ? Color.FromHex("#241515") : Color.FromHex("#122030"),
@@ -357,6 +359,7 @@ public sealed class ChemDispenserUiControl : ProgramUiControl
                     ? $"[EJECT] {item.ReagentLabel}\n{item.Quantity:0.#}u"
                     : $"{item.ReagentLabel}\n{item.Quantity:0.#}u"
             };
+            squareBtn.Label.ClipText = true;
             squareBtn.OnPressed += _ =>
             {
                 var action = _ejectMode ? ChemDispenserAction.EjectJug : ChemDispenserAction.Dispense;
@@ -538,7 +541,11 @@ public sealed class ChemDispenserUiControl : ProgramUiControl
 /// </summary>
 public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
 {
+    private const int MaxRecipeTextLength = 1024;
+    private const int MaxRecipeSteps = 32;
+
     private readonly ContentLineEdit _recipeNameEdit;
+    private readonly ContentLineEdit _importExportEdit;
     private readonly ContentLineEdit _reagentSearchEdit;
     private readonly ContentLineEdit _amountEdit;
     private readonly ContentWrapContainer _reagentPickerWrap;
@@ -591,6 +598,38 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
         topBar.AddChild(_recipeNameEdit);
         topBar.AddChild(saveBtn);
         topBar.AddChild(backBtn);
+
+        var importExportRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+
+        _importExportEdit = new ContentLineEdit
+        {
+            PlaceHolder = "Import/Export text (Name|Reagent:Amt;... max 1024 chars)",
+            HorizontalExpand = true
+        };
+        _importExportEdit.OnTextChanged += args =>
+        {
+            if (args.Text.Length > MaxRecipeTextLength)
+            {
+                _importExportEdit.Text = args.Text[..MaxRecipeTextLength];
+                if (_statusLabel != null)
+                    _statusLabel.Text = $"Recipe text is limited to {MaxRecipeTextLength} characters.";
+            }
+        };
+
+        var exportBtn = new ContentButton { Text = "Export", MinWidth = 65 };
+        exportBtn.OnPressed += _ => ExportRecipeText();
+
+        var importBtn = new ContentButton { Text = "Import", MinWidth = 65 };
+        importBtn.OnPressed += _ => ImportRecipeText();
+
+        importExportRow.AddChild(_importExportEdit);
+        importExportRow.AddChild(exportBtn);
+        importExportRow.AddChild(importBtn);
 
         var addRow = new ContentBoxContainer
         {
@@ -678,6 +717,7 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
         };
 
         root.AddChild(topBar);
+        root.AddChild(importExportRow);
         root.AddChild(addRow);
         root.AddChild(pickerScroll);
         root.AddChild(split);
@@ -791,5 +831,118 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
                 row.AddChild(delBtn);
             _savedBox.AddChild(row);
         }
+    }
+
+    private void ExportRecipeText()
+    {
+        if (_draftSteps.Count == 0)
+        {
+            _statusLabel.Text = "Add at least one step to export.";
+            return;
+        }
+
+        var safeName = (_recipeNameEdit.Text ?? string.Empty).Trim()
+            .Replace("|", " ")
+            .Replace(";", " ");
+        if (string.IsNullOrWhiteSpace(safeName))
+            safeName = "Recipe";
+        if (safeName.Length > 64)
+            safeName = safeName[..64];
+
+        var stepsText = string.Join(";", _draftSteps.Take(MaxRecipeSteps).Select(s => $"{s.ReagentId}:{Math.Clamp(s.Amount, 1, 1000)}"));
+        var exported = $"{safeName}|{stepsText}";
+
+        if (exported.Length > MaxRecipeTextLength)
+        {
+            _statusLabel.Text = $"Export failed: recipe text ({exported.Length} chars) exceeds {MaxRecipeTextLength} character limit.";
+            return;
+        }
+
+        _importExportEdit.Text = exported;
+        _statusLabel.Text = $"Exported recipe text ({exported.Length}/{MaxRecipeTextLength} chars).";
+    }
+
+    private void ImportRecipeText()
+    {
+        var raw = (_importExportEdit.Text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(raw))
+        {
+            _statusLabel.Text = "Paste recipe text to import.";
+            return;
+        }
+
+        if (raw.Length > MaxRecipeTextLength)
+        {
+            _statusLabel.Text = $"Import failed: text exceeds {MaxRecipeTextLength} character limit.";
+            return;
+        }
+
+        var importedName = string.Empty;
+        var stepsPart = raw;
+        var pipeIdx = raw.IndexOf('|');
+        if (pipeIdx >= 0)
+        {
+            importedName = raw[..pipeIdx].Trim();
+            stepsPart = raw[(pipeIdx + 1)..];
+        }
+
+        var reagentLookup = _allReagents.ToDictionary(r => r, r => r, StringComparer.OrdinalIgnoreCase);
+        var parsedSteps = new List<ChemRecipeStep>();
+        var segments = stepsPart.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (var seg in segments)
+        {
+            if (parsedSteps.Count >= MaxRecipeSteps)
+                break;
+
+            var trimmed = seg.Trim();
+            if (string.IsNullOrEmpty(trimmed))
+                continue;
+
+            var sepIdx = trimmed.LastIndexOf(':');
+            if (sepIdx < 0)
+                sepIdx = trimmed.LastIndexOf('=');
+            if (sepIdx <= 0 || sepIdx >= trimmed.Length - 1)
+            {
+                _statusLabel.Text = $"Import failed: invalid step '{trimmed}'. Expected Reagent:Amount.";
+                return;
+            }
+
+            var rawReagent = trimmed[..sepIdx].Trim();
+            var rawAmount = trimmed[(sepIdx + 1)..].Trim();
+
+            if (!int.TryParse(rawAmount, NumberStyles.Integer, CultureInfo.InvariantCulture, out var amt) || amt <= 0)
+            {
+                _statusLabel.Text = $"Import failed: invalid amount '{rawAmount}' for '{rawReagent}'.";
+                return;
+            }
+
+            if (reagentLookup.Count > 0)
+            {
+                if (!reagentLookup.TryGetValue(rawReagent, out var canonicalId))
+                {
+                    _statusLabel.Text = $"Import failed: unknown reagent '{rawReagent}'.";
+                    return;
+                }
+
+                rawReagent = canonicalId;
+            }
+
+            parsedSteps.Add(new ChemRecipeStep(rawReagent, rawReagent, Math.Clamp(amt, 1, 1000)));
+        }
+
+        if (parsedSteps.Count == 0)
+        {
+            _statusLabel.Text = "Import failed: no valid reagent steps found.";
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(importedName))
+            _recipeNameEdit.Text = importedName.Length > 64 ? importedName[..64] : importedName;
+
+        _draftSteps.Clear();
+        _draftSteps.AddRange(parsedSteps);
+        RebuildSteps();
+        _statusLabel.Text = $"Imported {parsedSteps.Count} step(s).";
     }
 }
