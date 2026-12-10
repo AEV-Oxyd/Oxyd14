@@ -3,6 +3,8 @@ using Content.Server.Administration.Logs;
 using Content.Server.Cloning.Components;
 using Content.Server.Medical.Components;
 using Content.Server.Power.EntitySystems;
+using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared.UserInterface;
 using Content.Shared.Cloning;
 using Content.Shared.Cloning.CloningConsole;
@@ -35,32 +37,18 @@ namespace Content.Server.Cloning
         {
             base.Initialize();
             SubscribeLocalEvent<CloningConsoleComponent, ComponentInit>(OnInit);
-            SubscribeLocalEvent<CloningConsoleComponent, UiButtonPressedMessage>(OnButtonPressed);
-            SubscribeLocalEvent<CloningConsoleComponent, AfterActivatableUIOpenEvent>(OnUIOpen);
             SubscribeLocalEvent<CloningConsoleComponent, PowerChangedEvent>(OnPowerChanged);
             SubscribeLocalEvent<CloningConsoleComponent, MapInitEvent>(OnMapInit);
             SubscribeLocalEvent<CloningConsoleComponent, NewLinkEvent>(OnNewLink);
             SubscribeLocalEvent<CloningConsoleComponent, SourcePortDisconnectedEvent>(OnPortDisconnected);
             SubscribeLocalEvent<CloningConsoleComponent, AnchorStateChangedEvent>(OnAnchorChanged);
+            SubscribeLocalEvent<CloningConsoleComponent, SignalReceivedEvent<ComputerPacket>>(OnConsoleComputerPacket);
+            SubscribeLocalEvent<CloningConsoleComponent, SignalReceivedEvent<ComputerDeviceLinkPayload>>(OnConsoleDeviceLinkSignal);
         }
 
         private void OnInit(EntityUid uid, CloningConsoleComponent component, ComponentInit args)
         {
             _signalSystem.EnsureSourcePorts(uid, CloningConsoleComponent.ScannerPort, CloningConsoleComponent.PodPort);
-        }
-        private void OnButtonPressed(EntityUid uid, CloningConsoleComponent consoleComponent, UiButtonPressedMessage args)
-        {
-            if (!_powerReceiverSystem.IsPowered(uid))
-                return;
-
-            switch (args.Button)
-            {
-                case UiButton.Clone:
-                    if (consoleComponent.GeneticScanner != null && consoleComponent.CloningPod != null)
-                        TryClone(uid, consoleComponent.CloningPod.Value, consoleComponent.GeneticScanner.Value, consoleComponent: consoleComponent);
-                    break;
-            }
-            UpdateUserInterface(uid, consoleComponent);
         }
 
         private void OnPowerChanged(EntityUid uid, CloningConsoleComponent component, ref PowerChangedEvent args)
@@ -116,11 +104,6 @@ namespace Content.Server.Cloning
             UpdateUserInterface(uid, component);
         }
 
-        private void OnUIOpen(EntityUid uid, CloningConsoleComponent component, AfterActivatableUIOpenEvent args)
-        {
-            UpdateUserInterface(uid, component);
-        }
-
         private void OnAnchorChanged(EntityUid uid, CloningConsoleComponent component, ref AnchorStateChangedEvent args)
         {
             if (args.Anchored)
@@ -133,17 +116,7 @@ namespace Content.Server.Cloning
 
         public void UpdateUserInterface(EntityUid consoleUid, CloningConsoleComponent consoleComponent)
         {
-            if (!_uiSystem.HasUi(consoleUid, CloningConsoleUiKey.Key))
-                return;
-
-            if (!_powerReceiverSystem.IsPowered(consoleUid))
-            {
-                _uiSystem.CloseUis(consoleUid);
-                return;
-            }
-
-            var newState = GetUserInterfaceState(consoleComponent);
-            _uiSystem.SetUiState(consoleUid, CloningConsoleUiKey.Key, newState);
+            RaiseLocalEvent(new CloningConsoleUpdatedEvent(consoleUid));
         }
 
         public void TryClone(EntityUid uid, EntityUid cloningPodUid, EntityUid scannerUid, CloningPodComponent? cloningPod = null, MedicalScannerComponent? scannerComp = null, CloningConsoleComponent? consoleComponent = null)
@@ -190,7 +163,7 @@ namespace Content.Server.Cloning
 
             UpdateUserInterface(console, consoleComp);
         }
-        private CloningConsoleBoundUserInterfaceState GetUserInterfaceState(CloningConsoleComponent consoleComponent)
+        public CloningConsoleBoundUserInterfaceState GetUserInterfaceState(CloningConsoleComponent consoleComponent)
         {
             ClonerStatus clonerStatus = ClonerStatus.Ready;
 
@@ -262,5 +235,66 @@ namespace Content.Server.Cloning
                 );
         }
 
+        private void OnConsoleDeviceLinkSignal(Entity<CloningConsoleComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+        {
+            if (args.Port != "MachineCommandReceiver")
+                return;
+
+            var cmd = args.Data.Command?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (cmd is "status" or "status_request")
+                EmitConsoleStatus(ent);
+        }
+
+        private void OnConsoleComputerPacket(Entity<CloningConsoleComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+        {
+            if (args.Port != "MachineCommandReceiver")
+                return;
+
+            var cmd = args.Data.PacketType.ToLowerInvariant();
+            if (cmd is "status" or "status_request")
+            {
+                EmitConsoleStatus(ent);
+                return;
+            }
+
+            if (cmd is "refresh" or "recheck")
+            {
+                RecheckConnections(ent.Owner, ent.Comp.CloningPod, ent.Comp.GeneticScanner, ent.Comp);
+                EmitConsoleStatus(ent);
+                return;
+            }
+
+            if (!_powerReceiverSystem.IsPowered(ent.Owner))
+                return;
+
+            if (cmd == "clone")
+            {
+                if (ent.Comp.GeneticScanner != null && ent.Comp.CloningPod != null)
+                {
+                    TryClone(ent.Owner, ent.Comp.CloningPod.Value, ent.Comp.GeneticScanner.Value, consoleComponent: ent.Comp);
+                    UpdateUserInterface(ent.Owner, ent.Comp);
+                }
+                EmitConsoleStatus(ent);
+            }
+        }
+
+        private void EmitConsoleStatus(Entity<CloningConsoleComponent> ent)
+        {
+            if (!TryComp<DeviceLinkSourceComponent>(ent.Owner, out var srcComp))
+                return;
+
+            var state = GetUserInterfaceState(ent.Comp);
+            var pkt = new ComputerPacket("CloningConsoleStatus");
+            pkt.Set("Powered", _powerReceiverSystem.IsPowered(ent.Owner));
+            pkt.Set("CloningStatus", state.CloningStatus.ToString());
+            pkt.Set("ScannerConnected", state.ScannerConnected);
+            pkt.Set("ScannerInRange", state.ScannerInRange);
+            pkt.Set("ClonerConnected", state.ClonerConnected);
+            pkt.Set("ClonerInRange", state.ClonerInRange);
+            _signalSystem.InvokePort((ent.Owner, srcComp), "MachineStatusSender", ref pkt);
+        }
+
     }
+
+    public readonly record struct CloningConsoleUpdatedEvent(EntityUid ConsoleUid);
 }

@@ -44,6 +44,7 @@
       beakerSlot: !type:ContainerSlot {}
       machine_board: !type:Container
       machine_parts: !type:Container
+      computer_board: !type:ContainerSlot {}
   - type: AtmosDevice
   - type: Appearance
   - type: Machine
@@ -81,16 +82,26 @@
         whitelist:
           components:
             - FitsInDispenser
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCryoPodEmbeddedController
+    borderColor: "#3a807f"
+    accentHColor: "#4DD0E1"
+    accentVColor: "#1F4B66"
+    title: "CRYO POD"
+    subtitle: " | Cryogenic Life Support"
+  - type: DeviceLinkSink
+    ports:
+    - CryoPodCommandSink
+  - type: DeviceLinkSource
+    ports:
+    - CryoPodStatusSource
   - type: UserInterface
     interfaces:
-      enum.CryoPodUiKey.Key:
-        type: CryoPodBoundUserInterface
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: ActivatableUI
-    key: enum.CryoPodUiKey.Key
+    key: enum.ComputerUiKey.Key
     requiresComplex: false
-  - type: ActivatableUIRequiresPower
   - type: PointLight
     color: "#3a807f"
     radius: 2

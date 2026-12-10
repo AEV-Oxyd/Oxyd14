@@ -16,8 +16,35 @@
       - ChemDispensable
   - type: ApcPowerReceiver
   - type: ExtensionCableReceiver
+  - type: UserInterface
+    interfaces:
+      enum.StorageUiKey.Key:
+        type: StorageBoundUserInterface
   - type: Machine
     board: ChemDispenserMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydChemDispenserEmbeddedController
+    borderColor: "#26A69A"
+    accentHColor: "#80CBC4"
+    accentVColor: "#004D40"
+    title: "CHEM DISPENSER"
+    subtitle: " | Reagent Dispensing"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - ChemDispenserCommandSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - ChemDispenserStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      beakerSlot: !type:ContainerSlot
+      storagebase: !type:Container
+      computer_board: !type:ContainerSlot {}
   - type: GuideHelp
     guides:
     - Chemicals

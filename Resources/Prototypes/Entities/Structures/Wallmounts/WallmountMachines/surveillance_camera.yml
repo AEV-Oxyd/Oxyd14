@@ -42,6 +42,31 @@
         layer:
         - TabletopMachineLayer
   - type: Eye
+  - type: DeviceGuid
+  - type: OxydNetworkDevice
+    requiredAccess:
+    - Security
+    - Command
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
+  - type: SurveillanceCameraLog
+    maxMemoryBytes: 4096
+    witnessRange: 8.5
+    hasMicrophoneUpgrade: false
+  - type: ContainerContainer
+    containers:
+      camera_mic_slot: !type:ContainerSlot {}
+  - type: ItemSlots
+    slots:
+      camera_mic_slot:
+        name: microphone upgrade slot
+        locked: true
+        whitelist:
+          components:
+            - CameraMicrophoneUpgrade
   - type: PointLight
     enabled: false
     radius: 5
@@ -123,7 +148,7 @@
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraEngineering
-  name: camera
+  name: engineering camera
   suffix: Engineering
   components:
   - type: DeviceNetwork
@@ -131,83 +156,178 @@
     prefix: device-address-prefix-camera
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraEngineering
+    requiredAccess:
+    - Engineering
+    - ChiefEngineer
+    - Security
+    - Command
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
 
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraSecurity
-  name: camera
+  name: security camera
   suffix: Security
   components:
   - type: DeviceNetwork
     receiveFrequencyId: SurveillanceCameraSecurity
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraSecurity
+    requiredAccess:
+    - Security
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
+    - Command
 
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraScience
-  name: camera
+  name: science camera
   suffix: Science
   components:
   - type: DeviceNetwork
     receiveFrequencyId: SurveillanceCameraScience
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraScience
+    requiredAccess:
+    - Research
+    - ResearchDirector
+    - Security
+    - Command
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
 
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraSupply
-  name: camera
+  name: supply camera
   suffix: Supply
   components:
   - type: DeviceNetwork
     receiveFrequencyId: SurveillanceCameraSupply
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraSupply
+    requiredAccess:
+    - Cargo
+    - Quartermaster
+    - Security
+    - Command
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
 
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraCommand
-  name: camera
+  name: command camera
   suffix: Command
   components:
   - type: DeviceNetwork
     receiveFrequencyId: SurveillanceCameraCommand
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraCommand
+    requiredAccess:
+    - Command
+    - Captain
+    - HeadOfSecurity
+    - Security
 
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraService
-  name: camera
+  name: service camera
   suffix: Service
   components:
   - type: DeviceNetwork
     receiveFrequencyId: SurveillanceCameraService
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraService
+    requiredAccess:
+    - Service
+    - HeadOfPersonnel
+    - Security
+    - Command
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
 
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraMedical
-  name: camera
+  name: medical camera
   suffix: Medical
   components:
   - type: DeviceNetwork
     receiveFrequencyId: SurveillanceCameraMedical
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraMedical
+    requiredAccess:
+    - Medical
+    - ChiefMedicalOfficer
+    - Security
+    - Command
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
 
 - type: entity
   parent: SurveillanceCameraBase
   id: SurveillanceCameraGeneral
-  name: camera
+  name: general camera
   suffix: General
   components:
   - type: DeviceNetwork
     receiveFrequencyId: SurveillanceCameraGeneral
   - type: SurveillanceCamera
     networkSet: true
+  - type: OxydNetworkDevice
+    groupingTags:
+    - SurveillanceCameraGeneral
+    requiredAccess:
+    - Security
+    - Command
+    - Detective
+    - Brig
+    - HeadOfSecurity
+    - Captain
+    - Armory
 
 - type: entity
   parent: StructureHealthMachineFlimsy

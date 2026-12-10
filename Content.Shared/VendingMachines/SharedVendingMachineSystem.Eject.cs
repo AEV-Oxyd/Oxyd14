@@ -76,7 +76,7 @@ public abstract partial class SharedVendingMachineSystem
     /// <param name="uid"></param>
     /// <param name="sender">Entity trying to use the vending machine</param>
     /// <param name="vendComponent"></param>
-    public bool IsAuthorized(EntityUid uid, EntityUid sender, VendingMachineComponent? vendComponent = null)
+    public bool IsAuthorized(EntityUid uid, EntityUid sender, VendingMachineComponent? vendComponent = null, bool predicted = true)
     {
         if (!Resolve(uid, ref vendComponent))
             return false;
@@ -92,7 +92,7 @@ public abstract partial class SharedVendingMachineSystem
             return true;
 
         Popup.PopupEntity(Loc.GetString("vending-machine-component-try-eject-access-denied"), uid, sender);
-        Deny((uid, vendComponent), sender);
+        Deny((uid, vendComponent), sender, predicted: predicted);
         return false;
     }
 
@@ -128,7 +128,8 @@ public abstract partial class SharedVendingMachineSystem
         bool throwItem,
         EntityUid? user = null,
         VendingMachineComponent? vendComponent = null,
-        VendingMachineEjectComponent? ejectComponent = null)
+        VendingMachineEjectComponent? ejectComponent = null,
+        bool predicted = true)
     {
         if (!Resolve(uid, ref vendComponent))
             return;
@@ -146,19 +147,22 @@ public abstract partial class SharedVendingMachineSystem
         if (entry == null)
         {
             Popup.PopupEntity(Loc.GetString("vending-machine-component-try-eject-invalid-item"), uid, uid);
-            Deny((uid, vendComponent), ejectComponent: ejectComponent);
+            Deny((uid, vendComponent), ejectComponent: ejectComponent, predicted: predicted);
             return;
         }
 
         if (entry.Amount <= 0)
         {
             Popup.PopupEntity(Loc.GetString("vending-machine-component-try-eject-out-of-stock"), uid, uid);
-            Deny((uid, vendComponent), ejectComponent: ejectComponent);
+            Deny((uid, vendComponent), ejectComponent: ejectComponent, predicted: predicted);
             return;
         }
 
         // Start Ejecting and prevent users from ordering while anim playing
-        ejectComponent.EjectEnd = Timing.CurTime + ejectComponent.EjectDelay;
+        var delay = ejectComponent.EjectDelay > TimeSpan.FromSeconds(0.25)
+            ? TimeSpan.FromSeconds(0.25)
+            : ejectComponent.EjectDelay;
+        ejectComponent.EjectEnd = Timing.CurTime + delay;
         ejectComponent.NextItemToEject = entry.ID;
         ejectComponent.ThrowNextItem = throwItem;
 
@@ -170,10 +174,13 @@ public abstract partial class SharedVendingMachineSystem
         Dirty(uid, ejectComponent);
         UpdateUI((uid, vendComponent));
         OnEjectStateChanged((uid, vendComponent), ejectComponent);
-        Audio.PlayPredicted(ejectComponent.SoundVend, uid, user);
+        if (predicted)
+            Audio.PlayPredicted(ejectComponent.SoundVend, uid, user);
+        else
+            Audio.PlayPvs(ejectComponent.SoundVend, uid);
     }
 
-    public void Deny(Entity<VendingMachineComponent?> entity, EntityUid? user = null, VendingMachineEjectComponent? ejectComponent = null)
+    public void Deny(Entity<VendingMachineComponent?> entity, EntityUid? user = null, VendingMachineEjectComponent? ejectComponent = null, bool predicted = true)
     {
         if (!Resolve(entity.Owner, ref entity.Comp))
             return;
@@ -187,7 +194,10 @@ public abstract partial class SharedVendingMachineSystem
         ejectComponent.DenyEnd = Timing.CurTime + ejectComponent.DenyDelay;
         var audioParams = ejectComponent.SoundDeny?.Params ?? AudioParams.Default;
         audioParams = audioParams.AddVolume(-2f);
-        Audio.PlayPredicted(ejectComponent.SoundDeny, entity.Owner, user, audioParams);
+        if (predicted)
+            Audio.PlayPredicted(ejectComponent.SoundDeny, entity.Owner, user, audioParams);
+        else
+            Audio.PlayPvs(ejectComponent.SoundDeny, entity.Owner, audioParams);
         OnEjectStateChanged(entity, ejectComponent);
         Dirty(entity.Owner, ejectComponent);
     }
@@ -200,14 +210,15 @@ public abstract partial class SharedVendingMachineSystem
     /// <param name="type">The type of inventory the item is from</param>
     /// <param name="itemId">The prototype ID of the item</param>
     /// <param name="component"></param>
-    public void AuthorizedVend(EntityUid uid, EntityUid sender, InventoryType type, string itemId, VendingMachineComponent component)
+    /// <param name="predicted">Whether the action was triggered by a predicted client interaction.</param>
+    public void AuthorizedVend(EntityUid uid, EntityUid sender, InventoryType type, string itemId, VendingMachineComponent component, bool predicted = true)
     {
-        if (!IsAuthorized(uid, sender, component))
+        if (!IsAuthorized(uid, sender, component, predicted))
             return;
 
         if (!TryComp<VendingMachineEjectComponent>(uid, out var ejectComponent))
             return;
 
-        TryEjectVendorItem(uid, type, itemId, ShouldThrowVendItem((uid, ejectComponent)), sender, component, ejectComponent);
+        TryEjectVendorItem(uid, type, itemId, ShouldThrowVendItem((uid, ejectComponent)), sender, component, ejectComponent, predicted);
     }
 }

@@ -53,6 +53,8 @@
   cost: 5000
   recipeUnlocks:
   - TechDiskComputerCircuitboard
+  technologyPrerequisites:
+  - BasicRobotics
 
 - type: technology
   id: MagnetsTech
@@ -78,6 +80,8 @@
   cost: 10000
   recipeUnlocks:
   - WeaponGauntletGorilla
+  technologyPrerequisites:
+  - BasicAnomalousResearch
 
 # Tier 2
 
@@ -92,6 +96,8 @@
   cost: 5000
   recipeUnlocks:
   - ArtifactCrusherMachineCircuitboard
+  technologyPrerequisites:
+  - BasicXenoArcheology
 
 - type: technology
   id: AdvancedAnomalyResearch
@@ -121,6 +127,8 @@
   recipeUnlocks:
   - WeaponParticleDecelerator
   - HoloprojectorField
+  technologyPrerequisites:
+  - BasicRobotics
 
 - type: technology
   id: GravityManipulation
@@ -134,6 +142,8 @@
   recipeUnlocks:
     - WeaponForceGun
     - WeaponTetherGun
+  technologyPrerequisites:
+  - MagnetsTech
 
 # Tier 3
 
@@ -148,6 +158,8 @@
   cost: 10000
   recipeUnlocks:
   - DeviceQuantumSpinInverter
+  technologyPrerequisites:
+  - AdvancedAnomalyResearch
 
 - type: technology
   id: BluespaceTimeManipulation
@@ -160,6 +172,8 @@
   cost: 10000
   recipeUnlocks:
   - DeviceDesynchronizer
+  technologyPrerequisites:
+  - AdvancedAnomalyResearch
 
 - type: technology
   id: TeleSci
@@ -174,3 +188,5 @@
   - StationTeleportersControlCircuitboard
   - StationTeleporterMachineCircuitboard
   - TeleporterChipBlank
+  technologyPrerequisites:
+  - GravityManipulation

@@ -127,6 +127,8 @@
   - FauxTileDesertAstroSand
   - FauxTileAstroIronsand
   - FauxTileAstroIronsandBorderless
+  technologyPrerequisites:
+  - Hydroponics
 
 - type: technology
   id: BiochemicalStasis
@@ -142,6 +144,8 @@
   - CryoPodMachineCircuitboard
   - CryostasisBeaker
   - SyringeCryostasis
+  technologyPrerequisites:
+  - MeatManipulation
 
 - type: technology # Merge with other T2 medical research if possible!
   id: MechanizedTreatment
@@ -155,6 +159,8 @@
   recipeUnlocks:
   - BorgModuleAdvancedTopical
   - AdvancedJetInjector
+  technologyPrerequisites:
+  - MeatManipulation
 
 - type: technology
   id: AdvancedCleaning
@@ -170,6 +176,8 @@
   - MegaSprayBottle
   - BorgModuleAdvancedCleaning
   - TrashBagHolding
+  technologyPrerequisites:
+  - PackagedLights
 
 - type: technology
   id: HONKMech
@@ -190,6 +198,8 @@
   - HonkerPeripheralsElectronics
   - HonkerTargetingElectronics
   - MechEquipmentHorn
+  technologyPrerequisites:
+  - CritterMechs
 
 - type: technology
   id: AdvancedSpray
@@ -203,6 +213,8 @@
   recipeUnlocks:
   - WeaponSprayNozzle
   - ClothingBackpackWaterTank
+  technologyPrerequisites:
+  - AdvancedCleaning
 
 - type: technology
   id: BluespaceCargoTransport
@@ -215,6 +227,8 @@
   cost: 15000
   recipeUnlocks:
   - CargoTelepadMachineCircuitboard
+  technologyPrerequisites:
+  - AudioVisualCommunication
 
 - type: technology
   id: PushHorn
@@ -228,6 +242,8 @@
   recipeUnlocks:
   - PushHorn
   - BorgModuleAdvancedClowning
+  technologyPrerequisites:
+  - AdvancedEntertainment
 
 # Tier 3
 
@@ -242,6 +258,8 @@
   cost: 10000
   recipeUnlocks:
   - ClothingShoesBootsSpeed
+  technologyPrerequisites:
+  - BluespaceCargoTransport
 
 - type: technology
   id: BluespaceChemistry
@@ -255,6 +273,8 @@
   recipeUnlocks:
   - BluespaceBeaker
   - SyringeBluespace
+  technologyPrerequisites:
+  - BiochemicalStasis
 
 - type: technology
   id: LauncherSyringe
@@ -268,3 +288,5 @@
   recipeUnlocks:
   - LauncherSyringe
   - MiniSyringe
+  technologyPrerequisites:
+  - MechanizedTreatment

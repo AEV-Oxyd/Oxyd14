@@ -1,0 +1,1179 @@
+# ==============================================================================
+# NTOS Program Entities (.nte Runtime Process Entities)
+# Each running program is a real EntityUid inside program_container with its own
+# UserInterfaceComponent delivering direct BoundUserInterface states.
+# ==============================================================================
+
+- type: entity
+  abstract: true
+  id: BaseOxydProgram
+  name: computer program
+  components:
+  - type: Program
+  - type: Tag
+    tags:
+    - Oxyd
+    - Program
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydOsProgram
+  name: NTOS system
+  description: Core operating system kernel handling system settings, hardware diagnostics, DeviceLink ports, and launching child programs.
+  components:
+  - type: Program
+    title: "NTOS System"
+    isOperatingSystem: true
+    ramUsageMb: 128
+    fileSizeBytes: 196608
+    cpuUsagePercent: 120.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: OsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: OsProgramBui
+
+- type: entity
+  parent: OxydOsProgram
+  id: OxydJailbrokenOsProgram
+  name: NTOS Jailbreak
+  description: Modified operating system kernel with corporate remote management stripped out and local security restrictions removed.
+  components:
+  - type: Program
+    title: "NTOS Jailbreak"
+    isOperatingSystem: true
+    isJailbrokenOs: true
+    ramUsageMb: 128
+    fileSizeBytes: 196608
+    cpuUsagePercent: 120.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydPdaOsProgram
+  name: NTOS Pocket (PDA OS)
+  description: Dedicated handheld PDA operating system managing pocket hardware slots, station status, utilities, and mobile apps.
+  components:
+  - type: Program
+    title: "NTOS Pocket"
+    isOperatingSystem: true
+    ramUsageMb: 20
+    fileSizeBytes: 163840
+    cpuUsagePercent: 20.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/pda.rsi
+      state: pda
+  - type: PdaOsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: PdaOsProgramBui
+
+- type: entity
+  parent: OxydPdaOsProgram
+  id: OxydJailbrokenPdaOsProgram
+  name: NTOS Pocket [JB]
+  description: Jailbroken handheld PDA operating system with all remote control interfaces disabled and unrestricted local security controls.
+  components:
+  - type: Program
+    title: "NTOS Pocket [JB]"
+    isOperatingSystem: true
+    isJailbrokenOs: true
+    ramUsageMb: 20
+    fileSizeBytes: 163840
+    cpuUsagePercent: 20.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/pda.rsi
+      state: pda
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydEmbeddedOsProgram
+  name: embedded system controller
+  description: Core embedded controller operating system for machinery, APCs, life support, and industrial DeviceLink supervision.
+  components:
+  - type: Program
+    title: "Embedded Controller OS"
+    isOperatingSystem: true
+    ramUsageMb: 64
+    fileSizeBytes: 147456
+    cpuUsagePercent: 40.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: EmbeddedOsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: EmbeddedOsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydApcControlProgram
+  name: APC controller program
+  description: Interfaces with an Area Power Controller via DeviceLink ports.
+  components:
+  - type: Program
+    title: "APC Control"
+    screenState: "power_monitor"
+    ramUsageMb: 64
+    fileSizeBytes: 212992
+    cpuUsagePercent: 95.0
+    perTargetSwipeAuth: true
+    requiredDownloadAccess:
+    - Engineering
+    - SystemAdmin
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: storage
+  - type: ApcControlProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ApcControlProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydLatheControlProgram
+  name: lathe controller program
+  description: Interfaces with an autolathe via DeviceLink ports and reads HDD/disk .lathe blueprints.
+  components:
+  - type: Program
+    title: "Lathe Control"
+    screenState: "rdcomp"
+    ramUsageMb: 48
+    fileSizeBytes: 90112
+    cpuUsagePercent: 60.0
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: wiredmachine
+  - type: LatheControlProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: LatheControlProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydAtmosControlProgram
+  name: air alarm controller program
+  description: Interfaces with an atmospheric alarm via DeviceLink ports.
+  components:
+  - type: Program
+    title: "Atmos Control"
+    screenState: "area_atmos"
+    ramUsageMb: 64
+    fileSizeBytes: 229376
+    cpuUsagePercent: 95.0
+    perTargetSwipeAuth: true
+    requiredDownloadAccess:
+    - Atmospherics
+    - Engineering
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/pda.rsi
+      state: pda-atmos
+  - type: AtmosControlProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: AtmosControlProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydFileBrowserProgram
+  name: file browser program
+  description: Inspects local hard drive files, optical data disks, and runs .nte executables.
+  components:
+  - type: Program
+    title: "File Browser"
+    screenState: "comm_monitor"
+    ramUsageMb: 10
+    fileSizeBytes: 65536
+    cpuUsagePercent: 15.0
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: station_records
+  - type: FileBrowserProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: FileBrowserProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydTerminalProgram
+  name: terminal program
+  description: Interactive NTOS command shell with SSH, file transfers, DeviceLink commands, and remote display streaming.
+  components:
+  - type: Program
+    title: "Terminal"
+    screenState: "command"
+    ramUsageMb: 12
+    fileSizeBytes: 86016
+    cpuUsagePercent: 20.0
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: comms_console
+  - type: TerminalProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: TerminalProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydDownloaderProgram
+  name: central downloader program
+  description: Downloads and uploads .nte programs, .lathe blueprints, and databases via station data servers.
+  components:
+  - type: Program
+    title: "Downloader"
+    screenState: "tech"
+    ramUsageMb: 12
+    fileSizeBytes: 77824
+    cpuUsagePercent: 15.0
+    icon:
+      sprite: Structures/Machines/server.rsi
+      state: server
+  - type: DownloaderProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: DownloaderProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydRouterProgram
+  name: router admin program
+  description: Manages connected network devices, active sessions, DNS records, and GUID firewalls.
+  components:
+  - type: Program
+    title: "Router Admin"
+    screenState: "comm_monitor"
+    ramUsageMb: 64
+    fileSizeBytes: 196608
+    cpuUsagePercent: 90.0
+    requiredDownloadAccess:
+    - Network
+    - SystemAdmin
+    icon:
+      sprite: Objects/Tools/network_configurator.rsi
+      state: icon
+  - type: RouterProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: RouterProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydPacketSnifferProgram
+  name: packet sniffer program
+  description: Captures and inspects routed network frames, dumps captures to HDD, and injects raw packets.
+  components:
+  - type: Program
+    title: "Packet Sniffer"
+    screenState: "radar"
+    ramUsageMb: 64
+    fileSizeBytes: 131072
+    cpuUsagePercent: 95.0
+    requiredDownloadAccess:
+    - Network
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: mass_scanner
+  - type: PacketSnifferProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: PacketSnifferProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydNetNavigatorProgram
+  name: net navigator program
+  description: Probes the station network to discover reachable devices, GUIDs, types, auth requirements, and services.
+  components:
+  - type: Program
+    title: "NetNavigator"
+    screenState: "radar"
+    ramUsageMb: 16
+    fileSizeBytes: 114688
+    cpuUsagePercent: 25.0
+    icon:
+      sprite: Objects/Tools/network_configurator.rsi
+      state: icon
+  - type: NetNavigatorProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NetNavigatorProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydNetworkMasterProgram
+  name: network master program
+  description: Maps all routers, router-to-router uplinks, and connected network devices with their GUIDs on the station GPS map.
+  components:
+  - type: Program
+    title: "Network Master"
+    screenState: "radar"
+    ramUsageMb: 32
+    fileSizeBytes: 131072
+    cpuUsagePercent: 45.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Objects/Tools/network_configurator.rsi
+      state: icon
+  - type: NetworkMasterProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NetworkMasterProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydSecurityLockProgram
+  name: security lock program
+  description: Locks a computer behind a password, key-based password (.key file), and/or required ID card access levels.
+  components:
+  - type: Program
+    title: "Security Lock"
+    screenState: "comm_monitor"
+    ramUsageMb: 8
+    fileSizeBytes: 81920
+    cpuUsagePercent: 10.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-sec
+  - type: SecurityLockProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: SecurityLockProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: NotekeeperProgram
+  name: notekeeper
+  description: Creates, edits, and stores boot-resistant .txt notes on the local hard drive.
+  components:
+  - type: Program
+    title: "Notekeeper"
+    screenState: "comm_monitor"
+    ramUsageMb: 8
+    fileSizeBytes: 32768
+    cpuUsagePercent: 10.0
+    icon:
+      sprite: Objects/Misc/books.rsi
+      state: book_icon
+  - type: NotekeeperProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NotekeeperProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: NanoTaskProgram
+  name: task manager
+  description: Manages checklists persisted to /tasks/tasks.tsk on the local hard drive.
+  components:
+  - type: Program
+    title: "Tasks"
+    screenState: "comm_monitor"
+    ramUsageMb: 8
+    fileSizeBytes: 36864
+    cpuUsagePercent: 10.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: nano_task
+  - type: NanoTaskProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NanoTaskProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: CrewManifestProgram
+  name: crew manifest
+  description: Syncs station personnel roster over the network into /records/crew_manifest.db.
+  components:
+  - type: Program
+    title: "Crew Manifest"
+    screenState: "medcomp"
+    ramUsageMb: 8
+    fileSizeBytes: 45056
+    cpuUsagePercent: 12.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: crew_manifest
+  - type: CrewManifestProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CrewManifestProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: RecordSyncProgram
+  name: record sync daemon
+  description: Always-on background synchronization daemon for Crew Manifest and Station Records data servers.
+  components:
+  - type: Program
+    title: "Record Sync"
+    screenState: "medcomp"
+    ramUsageMb: 8
+    fileSizeBytes: 32768
+    cpuUsagePercent: 8.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: crew_manifest
+  - type: RecordSyncProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: RecordSyncProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: ServerOsProgram
+  name: NTOS server operating system
+  description: Universal Server OS that declares fulfilled server services and keeps service-bound applications running.
+  components:
+  - type: Program
+    title: "NTOS Server OS"
+    screenState: "comm_monitor"
+    ramUsageMb: 32
+    fileSizeBytes: 131072
+    cpuUsagePercent: 10.0
+    isOs: true
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: terminal
+  - type: DataServerOsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ServerOsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: NewsReaderProgram
+  name: news reader
+  description: Fetches and caches station news feeds into /news/articles.db.
+  components:
+  - type: Program
+    title: "News Reader"
+    screenState: "comm_monitor"
+    ramUsageMb: 8
+    fileSizeBytes: 40960
+    cpuUsagePercent: 10.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: news_read
+  - type: NewsReaderProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NewsReaderProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: WantedListProgram
+  name: wanted list
+  description: Fetches and caches station criminal security records into /records/wanted_list.db.
+  components:
+  - type: Program
+    title: "Wanted List"
+    screenState: "security"
+    ramUsageMb: 10
+    fileSizeBytes: 49152
+    cpuUsagePercent: 15.0
+    requiredDownloadAccess:
+    - Security
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-sec
+  - type: WantedListProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: WantedListProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: NetProbeProgram
+  name: netprobe scanner
+  description: Probes DeviceNetwork transceivers in the field and logs discoveries to /logs/netprobe.db.
+  components:
+  - type: Program
+    title: "NetProbe"
+    ramUsageMb: 10
+    fileSizeBytes: 65536
+    cpuUsagePercent: 15.0
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-y
+  - type: NetProbeProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NetProbeProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: LogProbeProgram
+  name: logprobe auditor
+  description: Pulls access reader logs and saves audit snapshots to /logs/logprobe.db.
+  components:
+  - type: Program
+    title: "LogProbe"
+    ramUsageMb: 10
+    fileSizeBytes: 65536
+    cpuUsagePercent: 15.0
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-log
+  - type: LogProbeProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: LogProbeProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: MedTekProgram
+  name: medtek diagnostics
+  description: Activates biometric health scanning capability on portable terminals.
+  components:
+  - type: Program
+    title: "MedTek"
+    screenState: "medcomp"
+    ramUsageMb: 12
+    fileSizeBytes: 73728
+    cpuUsagePercent: 18.0
+    requiredDownloadAccess:
+    - Medical
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-med
+  - type: MedTekProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: MedTekProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: AstroNavProgram
+  name: astronav telemetry
+  description: Activates GPS transponder tracking on portable terminals.
+  components:
+  - type: Program
+    title: "AstroNav"
+    screenState: "helm"
+    ramUsageMb: 10
+    fileSizeBytes: 73728
+    cpuUsagePercent: 15.0
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-nav
+  - type: AstroNavProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: AstroNavProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: AccessEncoderProgram
+  name: ID access encoder
+  description: Extracts access codes from an ID card inserted into an ID card slot (or PDA slot) and saves them as .acc files in /keys/.
+  components:
+  - type: Program
+    title: "ID Access Encoder"
+    screenState: "id"
+    ramUsageMb: 12
+    fileSizeBytes: 81920
+    cpuUsagePercent: 18.0
+    requiredDownloadAccess:
+    - Command
+    - Security
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-sec
+  - type: AccessEncoderProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: AccessEncoderProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: IdModifierProgram
+  name: ID access modifier
+  description: Security & command ID card modification console requiring dual ID card slots to authorize and rewrite target ID credentials.
+  components:
+  - type: Program
+    title: "ID Access Modifier"
+    screenState: "id"
+    ramUsageMb: 64
+    fileSizeBytes: 114688
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - HeadOfPersonnel
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Objects/Misc/module.rsi
+      state: id_mod
+  - type: IdModifierProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: IdModifierProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydNetworkCoreOsProgram
+  name: station network core OS
+  description: Specialized station network core operating system that automatically provisions joining crew into Data Server databases and supervises routing, DNS, firewall, and Wi-Fi cameras.
+  components:
+  - type: Program
+    title: "Network Core OS"
+    isOperatingSystem: true
+    ramUsageMb: 128
+    fileSizeBytes: 229376
+    cpuUsagePercent: 120.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Objects/Tools/network_configurator.rsi
+      state: icon
+  - type: NetworkCoreOsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NetworkCoreOsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: StationRecordsProgram
+  name: station records manager
+  description: Views and edits authoritative station personnel records stored in /records/station_records.db on Data Servers.
+  components:
+  - type: Program
+    title: "Station Records"
+    screenState: "medcomp"
+    ramUsageMb: 64
+    fileSizeBytes: 118784
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - HeadOfPersonnel
+    - Security
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: station_records
+  - type: StationRecordsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: StationRecordsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: CriminalRecordsProgram
+  name: criminal records manager
+  description: Security records application for managing crew security statuses and crime history in /records/criminal_records.db on Data Servers.
+  components:
+  - type: Program
+    title: "Criminal Records"
+    screenState: "security"
+    ramUsageMb: 64
+    fileSizeBytes: 122880
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Security
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-sec
+  - type: CriminalRecordsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CriminalRecordsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: SurveillanceCameraProgram
+  name: surveillance camera monitor
+  description: Connects via the closest Station Network Router to Wi-Fi surveillance cameras with full examine support, live microphone audio, and downloadable witness logs.
+  components:
+  - type: Program
+    title: "Surveillance Cameras"
+    screenState: "cameras"
+    ramUsageMb: 96
+    fileSizeBytes: 262144
+    cpuUsagePercent: 100.0
+    requiredDownloadAccess:
+    - Security
+    - Engineering
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Structures/Wallmounts/camera.rsi
+      state: camera
+  - type: SurveillanceCameraProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: SurveillanceCameraProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: CargoOrdersProgram
+  name: cargo orders & bank manager
+  description: Authenticates station bank accounts via Account ID and PIN to withdraw funds and place or approve cargo supply orders.
+  components:
+  - type: Program
+    title: "Cargo Orders"
+    screenState: "request"
+    ramUsageMb: 64
+    fileSizeBytes: 106496
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Cargo
+    - Quartermaster
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Objects/Devices/cartridge.rsi
+      state: cart-y
+  - type: CargoOrdersProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CargoOrdersProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: CrewMonitorProgram
+  name: crew suit sensor monitor
+  description: Displays live crew suit sensor vitals and coordinates across the station.
+  components:
+  - type: Program
+    title: "Crew Monitor"
+    screenState: "crew"
+    ramUsageMb: 64
+    fileSizeBytes: 131072
+    cpuUsagePercent: 90.0
+    requiredDownloadAccess:
+    - Medical
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: crew_monitor
+  - type: CrewMonitorProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CrewMonitorProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: CommsConsoleProgram
+  name: station communications console
+  description: Broadcasts station-wide announcements and manages station alert levels.
+  components:
+  - type: Program
+    title: "Communications"
+    screenState: "comm"
+    ramUsageMb: 64
+    fileSizeBytes: 126976
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: comms_console
+  - type: CommsConsoleProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CommsConsoleProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: SolarControlProgram
+  name: solar array tracking controller
+  description: Monitors solar power generation and adjusts solar array angle and tracking velocity.
+  components:
+  - type: Program
+    title: "Solar Control"
+    screenState: "solar_screen"
+    ramUsageMb: 64
+    fileSizeBytes: 98304
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Engineering
+    - SystemAdmin
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: storage
+  - type: SolarControlProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: SolarControlProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydResearchConsoleProgram
+  name: R&D console program
+  description: Connects to networked R&D servers to view the research tree, spend research points, and unlock technologies.
+  components:
+  - type: Program
+    title: "R&D Console"
+    screenState: "rdcomp"
+    ramUsageMb: 64
+    fileSizeBytes: 131072
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Research
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: ResearchConsoleProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ResearchConsoleProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydAnalysisConsoleProgram
+  name: analysis console program
+  description: Connects to a DeviceLink-linked artifact analyzer pad to inspect node graphs and extract research points to a selected R&D server.
+  components:
+  - type: Program
+    title: "Analysis Console"
+    screenState: "artifact"
+    ramUsageMb: 64
+    fileSizeBytes: 131072
+    cpuUsagePercent: 85.0
+    requiredDownloadAccess:
+    - Research
+    - SystemAdmin
+    icon:
+      sprite: Structures/Machines/artifact_analyzer.rsi
+      state: icon
+  - type: AnalysisConsoleProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: AnalysisConsoleProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydRoboticsControlProgram
+  name: robotics control program
+  description: Interfaces with the robotics control console to monitor and manage station cyborgs.
+  components:
+  - type: Program
+    title: "Robotics Control"
+    screenState: "robot"
+    ramUsageMb: 48
+    fileSizeBytes: 98304
+    cpuUsagePercent: 60.0
+    requiredDownloadAccess:
+    - Research
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: RoboticsControlProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: RoboticsControlProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydKioskOsProgram
+  name: kiosk operating system
+  description: Locked public kiosk operating system that exposes only the configured application until unlocked by an authorized ID card.
+  components:
+  - type: Program
+    title: "Kiosk OS"
+    isOperatingSystem: true
+    ramUsageMb: 32
+    fileSizeBytes: 98304
+    cpuUsagePercent: 25.0
+    requiredDownloadAccess:
+    - SystemAdmin
+    icon:
+      sprite: Interface/Actions/actions_ai.rsi
+      state: ai_core
+  - type: KioskOsProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: KioskOsProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydVendingProgram
+  name: vending interface program
+  description: Interfaces with a vending machine via DeviceLink ports to browse and dispense products.
+  components:
+  - type: Program
+    title: "Vending Interface"
+    ramUsageMb: 32
+    fileSizeBytes: 65536
+    cpuUsagePercent: 30.0
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: wiredmachine
+  - type: VendingProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: VendingProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemDispenserProgram
+  name: chem dispenser control program
+  description: Interfaces with a chemical dispenser via DeviceLink ports and executes .chemrecipe automation files.
+  components:
+  - type: Program
+    title: "Chem Dispenser"
+    ramUsageMb: 48
+    fileSizeBytes: 90112
+    cpuUsagePercent: 45.0
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: wiredmachine
+  - type: ChemDispenserProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemDispenserProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemRecipeCreatorProgram
+  name: chem recipe creator program
+  description: Creates and manages .chemrecipe files for automated chemical dispensing.
+  components:
+  - type: Program
+    title: "Chem Recipe Creator"
+    ramUsageMb: 32
+    fileSizeBytes: 65536
+    cpuUsagePercent: 30.0
+    icon:
+      sprite: Objects/Devices/pda.rsi
+      state: pda-medical
+  - type: ChemRecipeCreatorProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemRecipeCreatorProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemMasterProgram
+  name: chem master control program
+  description: Interfaces with a ChemMaster 4000 via DeviceLink ports for reagent transfer, pill pressing, and bottling.
+  components:
+  - type: Program
+    title: "ChemMaster"
+    ramUsageMb: 48
+    fileSizeBytes: 98304
+    cpuUsagePercent: 50.0
+    icon:
+      sprite: Structures/Power/power.rsi
+      state: wiredmachine
+  - type: ChemMasterProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemMasterProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydChemMixerProgram
+  name: chem mixer & combiner program
+  description: Mixes and combines stored chemicals in a ChemMaster into pills, bottles, or syringes.
+  components:
+  - type: Program
+    title: "Chem Mixer"
+    ramUsageMb: 48
+    fileSizeBytes: 81920
+    cpuUsagePercent: 45.0
+    icon:
+      sprite: Objects/Devices/pda.rsi
+      state: pda-medical
+  - type: ChemMixerProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ChemMixerProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydCloningConsoleProgram
+  name: cloning console program
+  description: Interfaces with a cloning console to monitor genetic scanners and cloning pods.
+  components:
+  - type: Program
+    title: "Cloning Console"
+    ramUsageMb: 64
+    fileSizeBytes: 114688
+    cpuUsagePercent: 45.0
+    icon:
+      sprite: Structures/Machines/Computers/computers.rsi
+      state: dna
+  - type: CloningConsoleProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CloningConsoleProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydThermomachineProgram
+  name: thermomachine control program
+  description: Embedded thermal control interface for freezer and heater units.
+  components:
+  - type: Program
+    title: "Thermomachine Control"
+    ramUsageMb: 24
+    fileSizeBytes: 49152
+    cpuUsagePercent: 25.0
+    icon:
+      sprite: Structures/Piping/Atmospherics/thermomachine.rsi
+      state: freezerOff
+  - type: ThermomachineProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: ThermomachineProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: OxydCryoPodProgram
+  name: cryo pod control program
+  description: Embedded cryogenic life support monitor and remote control interface.
+  components:
+  - type: Program
+    title: "CryoPod Control"
+    ramUsageMb: 24
+    fileSizeBytes: 49152
+    cpuUsagePercent: 25.0
+    icon:
+      sprite: Structures/Machines/Medical/cryopod.rsi
+      state: pod-open
+  - type: CryoPodProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: CryoPodProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: GpsServiceProgram
+  name: GPS telemetry service provider
+  description: Always-run service provider daemon for station-wide GPS telemetry.
+  components:
+  - type: Program
+    title: "GPS Telemetry Service"
+    screenState: "terminal"
+    ramUsageMb: 12
+    fileSizeBytes: 32768
+    cpuUsagePercent: 10.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: terminal
+  - type: SimpleServiceProgram
+    serviceId: GpsService
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: SimpleServiceProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: NewsServiceProgram
+  name: news feed service provider
+  description: Always-run service provider daemon for station news feeds.
+  components:
+  - type: Program
+    title: "News Feed Service"
+    screenState: "comm_monitor"
+    ramUsageMb: 10
+    fileSizeBytes: 32768
+    cpuUsagePercent: 10.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: news_read
+  - type: SimpleServiceProgram
+    serviceId: NewsService
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: SimpleServiceProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: DownloadServerProgram
+  name: download service provider
+  description: Always-run service provider managing repository file availability and download access rules.
+  components:
+  - type: Program
+    title: "Download Service"
+    screenState: "terminal"
+    ramUsageMb: 16
+    fileSizeBytes: 49152
+    cpuUsagePercent: 15.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: terminal
+  - type: DownloadServerProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: DownloadServerProgramBui

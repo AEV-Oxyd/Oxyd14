@@ -256,12 +256,12 @@
 
 - type: entity
   parent: BaseFlatpack
-  id: CrewMonitoringServerFlatpack
-  name: crew monitoring server flatpack
-  description: A flatpack used for constructing a crew monitoring server.
+  id: GpsServerFlatpack
+  name: GPS server flatpack
+  description: A flatpack used for constructing a GPS server.
   components:
   - type: Flatpack
-    entity: CrewMonitoringServer
+    entity: GpsServer
 
 - type: entity
   parent: BaseFlatpack

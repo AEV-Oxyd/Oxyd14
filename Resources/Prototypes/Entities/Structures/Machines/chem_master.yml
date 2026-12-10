@@ -47,13 +47,6 @@
       - !type:PlaySoundBehavior
         sound:
           collection: MetalGlassBreak
-  - type: ActivatableUI
-    key: enum.ChemMasterUiKey.Key
-  - type: ActivatableUIRequiresPower
-  - type: UserInterface
-    interfaces:
-      enum.ChemMasterUiKey.Key:
-        type: ChemMasterBoundUserInterface
   - type: ApcPowerReceiver
     powerLoad: 250
   - type: Appearance
@@ -67,12 +60,29 @@
   - type: WiresPanel
   - type: Machine
     board: ChemMasterMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydChemMasterEmbeddedController
+    borderColor: "#00BCD4"
+    accentHColor: "#4DD0E1"
+    accentVColor: "#006064"
+    title: "CHEMMASTER 4000"
+    subtitle: " | Chemical Processing"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - ChemMasterCommandSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - ChemMasterStatusSource
+    - MachineStatusSender
   - type: ContainerContainer
     containers:
       beakerSlot: !type:ContainerSlot
       outputSlot: !type:ContainerSlot
       machine_board: !type:Container
       machine_parts: !type:Container
+      computer_board: !type:ContainerSlot {}
   - type: ItemSlots
     slots:
       beakerSlot:
@@ -88,6 +98,7 @@
           tags:
           - Bottle
           - PillCanister
+          - Syringe
   - type: Solution # Chemmaster is special in how it interacts with reagents. For now.
     id: buffer
   - type: DumpableSolution

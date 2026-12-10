@@ -1,0 +1,46 @@
+- type: serverService
+  id: ResearchService
+  name: "Research Controller"
+  description: "Manages station research points, unlocked technologies, and R&D console synchronization."
+  requiredApps:
+  - "/bin/research_console.nte"
+
+- type: serverService
+  id: ManifestService
+  name: "Crew Manifest Supplier"
+  description: "Supplies the station crew manifest database and crew roster synchronization."
+  uniqueInNetwork: true
+  requiredApps:
+  - "/bin/crew_manifest.nte"
+  - "/bin/record_sync.nte"
+
+- type: serverService
+  id: StationRecordsService
+  name: "Crew Records Supplier"
+  description: "Supplies personnel & criminal records databases and record synchronization."
+  uniqueInNetwork: true
+  requiredApps:
+  - "/bin/station_records.nte"
+  - "/bin/record_sync.nte"
+
+- type: serverService
+  id: DownloadService
+  name: "Download Supplier"
+  description: "Serves software packages and repository files to networked computers."
+  requiredApps:
+  - "/bin/download_server.nte"
+
+- type: serverService
+  id: NewsService
+  name: "News Feed Service"
+  description: "Hosts station news articles and announcements."
+  requiredApps:
+  - "/bin/news_service.nte"
+
+- type: serverService
+  id: GpsService
+  name: "GPS Telemetry Service"
+  description: "Resolves and provides grid-local entity positions for Crew Monitor, Cameras, APC/Atmos maps, and terminal locate."
+  uniqueInNetwork: true
+  requiredApps:
+  - "/bin/gps_service.nte"

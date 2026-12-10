@@ -1,7 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Content.Server._Oxyd.Computers.Network;
+using Content.Server._Oxyd.Computers.Servers;
 using Content.Server.Administration.Logs;
 using Content.Server.Radio.EntitySystems;
+using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared.Access.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Research.Components;
@@ -22,6 +26,9 @@ namespace Content.Server.Research.Systems
         [Dependency] private UserInterfaceSystem _uiSystem = default!;
         [Dependency] private SharedPopupSystem _popup = default!;
         [Dependency] private RadioSystem _radio = default!;
+        [Dependency] private DataServerSystem _dataServer = default!;
+        [Dependency] private SharedFileSystemSystem _fileSystem = default!;
+        [Dependency] private NetworkRouterSystem _router = default!;
 
         public override void Initialize()
         {
@@ -83,8 +90,23 @@ namespace Content.Server.Research.Systems
             if (clientXform.GridUid is not { } grid)
                 return [];
 
+            var isComputer = HasComp<EmbeddedComputerHostComponent>(client) || HasComp<OxydComputerComponent>(client);
+            if (isComputer && !_router.IsNetworkConnected(client))
+                return [];
+
+            var clientRouter = _router.FindNearestRouter(client);
             var set = new HashSet<Entity<ResearchServerComponent>>();
             _lookup.GetGridEntities(grid, set);
+
+            if (clientRouter != null)
+            {
+                set.RemoveWhere(srv =>
+                {
+                    var srvRouter = _router.FindNearestRouter(srv.Owner);
+                    return srvRouter != null && srvRouter.Value.Owner != clientRouter.Value.Owner;
+                });
+            }
+
             return set;
         }
 

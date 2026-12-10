@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared.Database;
 using Content.Shared.Research.Components;
 using Content.Shared.Research.Prototypes;
@@ -132,6 +133,38 @@ public sealed partial class ResearchSystem
 
         var ev = new TechnologyDatabaseModifiedEvent(addedRecipes);
         RaiseLocalEvent(uid, ref ev);
+
+        if (HasComp<ResearchServerComponent>(uid))
+        {
+            CreateResearchBlueprintFile(uid, technology);
+            var broadcast = new ResearchServerUpdatedEvent(uid);
+            RaiseLocalEvent(ref broadcast);
+        }
+    }
+
+    /// <summary>
+    /// Creates a local .ntrsf research blueprint file on the RnD server's hard drive
+    /// containing all lathe recipes unlocked by <paramref name="technology"/>.
+    /// </summary>
+    public void CreateResearchBlueprintFile(EntityUid serverUid, TechnologyPrototype technology)
+    {
+        var driveUid = _dataServer.GetServerDrive(serverUid, out var fs);
+        if (driveUid == null || fs == null)
+            return;
+
+        var file = new RecipeBlueprintFile
+        {
+            Name = technology.ID,
+            Extension = "ntrsf",
+            Directory = "/research/",
+            Recipes = new List<ProtoId<LatheRecipePrototype>>(technology.RecipeUnlocks),
+            RemainingUses = null,
+            DrmLocked = false,
+            IsEncrypted = false,
+            IsReadOnly = true
+        };
+        file.Size = file.CalculateRealSize(ProtoMan);
+        _fileSystem.TryWriteFile(driveUid.Value, file, fs);
     }
 
     /// <summary>

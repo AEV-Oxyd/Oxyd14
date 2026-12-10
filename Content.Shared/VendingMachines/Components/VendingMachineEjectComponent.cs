@@ -27,7 +27,7 @@ public sealed partial class VendingMachineEjectComponent : Component
     /// Used by the client to determine how long the eject animation should be played.
     /// </summary>
     [DataField]
-    public TimeSpan EjectDelay = TimeSpan.FromSeconds(1.2);
+    public TimeSpan EjectDelay = TimeSpan.FromSeconds(0.25);
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan? EjectEnd;
