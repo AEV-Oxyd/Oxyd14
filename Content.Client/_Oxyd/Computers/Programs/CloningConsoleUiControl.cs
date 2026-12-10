@@ -14,8 +14,11 @@ namespace Content.Client._Oxyd.Computers.Programs;
 public sealed class CloningConsoleUiControl : ProgramUiControl
 {
     private readonly ContentLabel _statusBanner;
+    private readonly ContentPanelContainer _targetsPanel;
+    private readonly ContentWrapContainer _targetsWrap;
     private readonly ContentLabel _scannerStatusLabel;
     private readonly ContentLabel _scannerBodyLabel;
+    private readonly ContentLabel _podTitleLabel;
     private readonly ContentLabel _podStatusLabel;
     private readonly ContentLabel _podMindLabel;
     private readonly ContentLabel _podBodyLabel;
@@ -61,6 +64,29 @@ public sealed class CloningConsoleUiControl : ProgramUiControl
             FontColorOverride = Color.FromHex("#FFB347")
         };
 
+        _targetsPanel = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0E1D2B"),
+                BorderColor = Color.FromHex("#1E4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 6,
+                ContentMarginRightOverride = 6,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+        _targetsWrap = new ContentWrapContainer
+        {
+            HorizontalExpand = true,
+            HorizontalSeparation = 4,
+            VerticalSeparation = 4
+        };
+        _targetsPanel.AddChild(_targetsWrap);
+
         var columns = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
@@ -99,11 +125,12 @@ public sealed class CloningConsoleUiControl : ProgramUiControl
             VerticalExpand = true,
             SeparationOverride = 6
         };
-        podCol.AddChild(new ContentLabel
+        _podTitleLabel = new ContentLabel
         {
             Text = "CLONING POD",
             FontColorOverride = Color.FromHex("#00D4FF")
-        });
+        };
+        podCol.AddChild(_podTitleLabel);
         _podStatusLabel = new ContentLabel { Text = "Status: Unknown" };
         _podMindLabel = new ContentLabel { Text = "Mind Activity: None" };
         _podBodyLabel = new ContentLabel { Text = "Occupant: None", HorizontalExpand = true };
@@ -126,6 +153,7 @@ public sealed class CloningConsoleUiControl : ProgramUiControl
             SendProgramMessage(new CloningConsoleProgramActionMessage(CloningConsoleProgramAction.Clone));
 
         root.AddChild(topBar);
+        root.AddChild(_targetsPanel);
         root.AddChild(_statusBanner);
         root.AddChild(columns);
         root.AddChild(_cloneBtn);
@@ -158,6 +186,7 @@ public sealed class CloningConsoleUiControl : ProgramUiControl
 
         if (!state.HasHostConsole)
         {
+            _targetsPanel.Visible = false;
             _statusBanner.Text = string.IsNullOrWhiteSpace(state.StatusMessage)
                 ? "No Cloning Console hardware host connected."
                 : state.StatusMessage;
@@ -165,6 +194,31 @@ public sealed class CloningConsoleUiControl : ProgramUiControl
             _cloneBtn.Disabled = true;
             return;
         }
+
+        _targetsPanel.Visible = state.AvailablePods.Count > 0;
+        _targetsWrap.RemoveAllChildren();
+        foreach (var pod in state.AvailablePods)
+        {
+            var capturedGuid = pod.Guid;
+            var isSelected = string.Equals(pod.Guid, state.TargetPodGuid, StringComparison.OrdinalIgnoreCase);
+            var occTag = pod.Occupied
+                ? (string.IsNullOrEmpty(pod.OccupantName) ? " [Occupied]" : $" [{pod.OccupantName}]")
+                : string.Empty;
+            var powerTag = pod.Powered ? string.Empty : " (No Power)";
+            var btn = new ContentButton
+            {
+                Text = $"{pod.Name}{occTag}{powerTag}",
+                Pressed = isSelected,
+                MinHeight = 24
+            };
+            btn.OnPressed += _ =>
+                SendProgramMessage(new CloningConsoleProgramActionMessage(CloningConsoleProgramAction.SelectPod, capturedGuid));
+            _targetsWrap.AddChild(btn);
+        }
+
+        _podTitleLabel.Text = string.IsNullOrWhiteSpace(state.TargetPodName)
+            ? "CLONING POD"
+            : $"CLONING POD: {state.TargetPodName}";
 
         if (!state.Powered)
         {

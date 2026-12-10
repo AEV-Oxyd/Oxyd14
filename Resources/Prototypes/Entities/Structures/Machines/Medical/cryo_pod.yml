@@ -89,6 +89,12 @@
     accentVColor: "#1F4B66"
     title: "CRYO POD"
     subtitle: " | Cryogenic Life Support"
+  - type: DeviceLinkSink
+    ports:
+    - CryoPodCommandSink
+  - type: DeviceLinkSource
+    ports:
+    - CryoPodStatusSource
   - type: UserInterface
     interfaces:
       enum.WiresUiKey.Key:

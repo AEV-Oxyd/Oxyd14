@@ -195,3 +195,14 @@
   name: signal-port-oxyd-chem-master-status-source
   description: signal-port-desc-oxyd-chem-master-status-source
   defaultLinks: [ ComputerStatusReceiver ]
+
+- type: sinkPort
+  id: CryoPodCommandSink
+  name: signal-port-oxyd-cryo-pod-command-sink
+  description: signal-port-desc-oxyd-cryo-pod-command-sink
+
+- type: sourcePort
+  id: CryoPodStatusSource
+  name: signal-port-oxyd-cryo-pod-status-source
+  description: signal-port-desc-oxyd-cryo-pod-status-source
+  defaultLinks: [ ComputerStatusReceiver ]

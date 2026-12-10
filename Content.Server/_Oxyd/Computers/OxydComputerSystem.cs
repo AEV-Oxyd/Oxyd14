@@ -1898,7 +1898,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
                     srcPort == "PdaFlashlightStatusSource" ||
                     srcPort == "VendingMachineStatusSource" ||
                     srcPort == "ChemDispenserStatusSource" ||
-                    srcPort == "ChemMasterStatusSource")
+                    srcPort == "ChemMasterStatusSource" ||
+                    srcPort == "CryoPodStatusSource")
                 {
                     hasDedicatedStatusSource = true;
                     break;
@@ -3857,7 +3858,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
                     return true;
                 }
 
-                if (TryInvokeDeviceLinkPort(compUid, match.PortId, match.IsHostPort, portCmd, portArg, out var err, actor))
+                var pkt = BuildCommandPacket(portCmd, portArg);
+                if (TryInvokeDeviceLinkPort(compUid, match.PortId, match.IsHostPort, portCmd, portArg, out var err, actor, pkt))
                 {
                     output = $"Invoked {(match.IsHostPort ? "host" : "computer")} port '{match.PortId}'.";
                 }
@@ -3886,19 +3888,20 @@ public sealed partial class OxydComputerSystem : EntitySystem
             return true;
         }
 
-        if (cmd is "apc" or "atmos" or "lathe")
+        if (cmd is "apc" or "atmos" or "lathe" or "cryo" or "clone")
         {
             var sinkPort = cmd switch
             {
                 "apc" => "ApcCommandSink",
                 "atmos" => "AirAlarmCommandSink",
+                "cryo" => "CryoPodCommandSink",
+                "clone" => "MachineCommandReceiver",
                 _ => "AutolatheCommandSink"
             };
             var action = parts.Length > 1 ? parts[1] : "status";
             var arg = parts.Length > 2 ? string.Join(" ", parts.Skip(2)) : string.Empty;
 
-            var pkt = new ComputerPacket(action);
-            pkt.Set("Argument", arg);
+            var pkt = BuildCommandPacket(action, arg);
             if (TryInvokeDeviceLinkPort(compUid, sinkPort, isHostPort: true, action, arg, out var err, actor, pkt))
                 output = $"Dispatched DeviceLink '{action}' -> {sinkPort}.";
             else
@@ -3915,5 +3918,38 @@ public sealed partial class OxydComputerSystem : EntitySystem
         }
 
         return false;
+    }
+
+    private static ComputerPacket? BuildCommandPacket(string command, string rawArg)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+            return null;
+
+        var pkt = new ComputerPacket(command);
+        if (string.IsNullOrWhiteSpace(rawArg))
+            return pkt;
+
+        var positional = new List<string>();
+        var tokens = rawArg.Split(new[] { ' ', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var tok in tokens)
+        {
+            var eqIdx = tok.IndexOf('=');
+            if (eqIdx > 0)
+            {
+                var k = tok[..eqIdx].Trim();
+                var v = tok[(eqIdx + 1)..].Trim();
+                if (!string.IsNullOrEmpty(k))
+                    pkt.Set(k, v);
+            }
+            else
+            {
+                positional.Add(tok);
+            }
+        }
+
+        if (positional.Count > 0)
+            pkt.Set("Argument", string.Join(" ", positional));
+
+        return pkt;
     }
 }

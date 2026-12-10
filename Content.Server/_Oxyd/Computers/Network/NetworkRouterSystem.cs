@@ -8,6 +8,7 @@ using Content.Server._Oxyd.Computers.Servers;
 using Content.Server._Oxyd.Framework;
 using Content.Server.Atmos.Monitor.Components;
 using Content.Server.Power.Components;
+using Content.Shared.Cloning;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Cameras;
@@ -130,6 +131,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         typeof(DataServerComponent),
         typeof(ResearchServerComponent),
         typeof(CryoPodComponent),
+        typeof(CloningPodComponent),
     };
 
     private EntityUid _registryUid;

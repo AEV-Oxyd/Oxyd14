@@ -6,6 +6,7 @@ using Content.Server.Fluids.EntitySystems;
 using Content.Server.Materials;
 using Content.Server.Popups;
 using Content.Server.Power.EntitySystems;
+using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared.Atmos;
 using Content.Shared.CCVar;
 using Content.Shared.Chemistry.Components;
@@ -74,6 +75,7 @@ public sealed partial class CloningPodSystem : EntitySystem
         SubscribeLocalEvent<CloningPodComponent, AnchorStateChangedEvent>(OnAnchor);
         SubscribeLocalEvent<CloningPodComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<CloningPodComponent, GotEmaggedEvent>(OnEmagged);
+        SubscribeLocalEvent<CloningPodComponent, SignalReceivedEvent<ComputerPacket>>(OnCloningPodComputerPacket);
     }
 
     private void OnComponentInit(Entity<CloningPodComponent> ent, ref ComponentInit args)
@@ -326,5 +328,42 @@ public sealed partial class CloningPodSystem : EntitySystem
     public void Reset(RoundRestartCleanupEvent ev)
     {
         ClonesWaitingForMind.Clear();
+    }
+
+    private void OnCloningPodComputerPacket(Entity<CloningPodComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+    {
+        if (args.Port != ent.Comp.PodPort)
+            return;
+
+        if (!_powerReceiverSystem.IsPowered(ent.Owner) || Deleted(ent))
+            return;
+
+        var cmd = args.Data.PacketType.ToLowerInvariant();
+        switch (cmd)
+        {
+            case "clone":
+                if (ent.Comp.ConnectedConsole is { } consoleUid &&
+                    TryComp<CloningConsoleComponent>(consoleUid, out var console) &&
+                    console.GeneticScanner != null)
+                {
+                    _cloningConsoleSystem.TryClone(consoleUid, ent.Owner, console.GeneticScanner.Value, ent.Comp, consoleComponent: console);
+                    _cloningConsoleSystem.UpdateUserInterface(consoleUid, console);
+                }
+                break;
+
+            case "eject":
+                if (!HasComp<ActiveCloningPodComponent>(ent.Owner) && ent.Comp.BodyContainer.ContainedEntity != null)
+                {
+                    _containerSystem.EmptyContainer(ent.Comp.BodyContainer);
+                    UpdateStatus(ent.Owner, CloningPodStatus.Idle, ent.Comp);
+                }
+                break;
+
+            case "reset":
+            case "clear":
+                if (!HasComp<ActiveCloningPodComponent>(ent.Owner))
+                    UpdateStatus(ent.Owner, CloningPodStatus.Idle, ent.Comp);
+                break;
+        }
     }
 }

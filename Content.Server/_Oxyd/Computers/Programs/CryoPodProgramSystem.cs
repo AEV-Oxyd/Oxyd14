@@ -2,6 +2,7 @@ using Content.Server._Oxyd.Computers.Network;
 using Content.Server.Medical;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction;
@@ -40,13 +41,27 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStartup(Entity<CryoPodProgramComponent> ent, ref ProgramStartupEvent args)
     {
+        if (IsTargetingLocalHost(args.ComputerUid, ent.Comp))
+            RequestLocalStatus(args.ComputerUid, ent.Comp);
         UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
     private void OnActivated(Entity<CryoPodProgramComponent> ent, ref ProgramActivatedEvent args)
     {
+        if (IsTargetingLocalHost(args.ComputerUid, ent.Comp))
+            RequestLocalStatus(args.ComputerUid, ent.Comp);
         UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCryoDeviceLink(Entity<CryoPodProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+    {
+        if (!CryoPodStatusPacket.TryMatch(args.Packet, out _))
+            return;
+
+        if (IsTargetingLocalHost(args.ComputerUid, ent.Comp))
+            UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -70,6 +85,9 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
     {
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
+
+        if (IsTargetingLocalHost(compUid, ent.Comp))
+            RequestLocalStatus(compUid, ent.Comp);
 
         UpdateUi(ent.Owner, compUid, ent.Comp);
     }
@@ -104,6 +122,8 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
         if (args.Action == CryoPodProgramAction.Refresh)
         {
             ent.Comp.StatusMessage = string.Empty;
+            if (IsTargetingLocalHost(compUid, ent.Comp))
+                RequestLocalStatus(compUid, ent.Comp, args.Actor);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -118,6 +138,45 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
         if (!_power.IsPowered(targetUid))
         {
             ent.Comp.StatusMessage = "CryoPod is unpowered.";
+            UpdateUi(ent.Owner, compUid, ent.Comp);
+            return;
+        }
+
+        var isLocalHostTarget = cComp.HostMachine is { Valid: true } host && targetUid == host;
+        if (isLocalHostTarget)
+        {
+            switch (args.Action)
+            {
+                case CryoPodProgramAction.EjectPatient:
+                {
+                    var pkt = new ComputerPacket("eject_patient");
+                    pkt.SetReference("ActorUid", args.Actor);
+                    SendLocalCryoDeviceLink(compUid, ent.Comp, "eject_patient", string.Empty, args.Actor, pkt);
+                    if (string.IsNullOrEmpty(ent.Comp.StatusMessage) && cryoPod.Locked)
+                        ent.Comp.StatusMessage = "CryoPod is locked!";
+                    break;
+                }
+                case CryoPodProgramAction.EjectBeaker:
+                {
+                    var pkt = new ComputerPacket("eject_beaker");
+                    if (_interaction.InRangeUnobstructed(args.Actor, targetUid))
+                        pkt.SetReference("ActorUid", args.Actor);
+                    SendLocalCryoDeviceLink(compUid, ent.Comp, "eject_beaker", string.Empty, args.Actor, pkt);
+                    break;
+                }
+                case CryoPodProgramAction.Inject:
+                {
+                    var qty = FixedPoint2.Clamp(args.Quantity, FixedPoint2.Zero, FixedPoint2.New(100));
+                    if (qty > FixedPoint2.Zero)
+                    {
+                        var pkt = new ComputerPacket("inject");
+                        pkt.Set("Quantity", qty.Float());
+                        SendLocalCryoDeviceLink(compUid, ent.Comp, "inject", qty.ToString(), args.Actor, pkt);
+                    }
+                    break;
+                }
+            }
+
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }
@@ -144,6 +203,37 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
         }
 
         UpdateUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private bool IsTargetingLocalHost(EntityUid compUid, CryoPodProgramComponent comp)
+    {
+        if (!_computerQuery.TryComp(compUid, out var cComp))
+            return false;
+
+        return TryResolveTarget(compUid, cComp, comp, out var targetUid, out _) &&
+               cComp.HostMachine is { Valid: true } hostUid &&
+               targetUid == hostUid;
+    }
+
+    private void RequestLocalStatus(EntityUid compUid, CryoPodProgramComponent comp, EntityUid? actor = null)
+    {
+        var pkt = new ComputerPacket("status_request");
+        SendLocalCryoDeviceLink(compUid, comp, "status_request", string.Empty, actor, pkt);
+    }
+
+    private void SendLocalCryoDeviceLink(
+        EntityUid compUid,
+        CryoPodProgramComponent comp,
+        string cmd,
+        string arg,
+        EntityUid? actor,
+        ComputerPacket pkt)
+    {
+        var sent = _computer.TryInvokeDeviceLinkPort(compUid, "CryoPodCommandSink", isHostPort: true, cmd, arg, out var err, actor, pkt);
+        if (!sent)
+            sent = _computer.TryInvokeDeviceLinkPort(compUid, "MachineCommandReceiver", isHostPort: true, cmd, arg, out err, actor, pkt);
+
+        comp.StatusMessage = sent ? string.Empty : $"DeviceLink error: {err}";
     }
 
     private bool TryResolveTarget(
@@ -189,9 +279,28 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
 
         if (reachable.Count > 0)
         {
-            targetUid = reachable[0].Owner;
-            cryoPod = reachable[0].Comp;
-            return true;
+            var compCoords = Transform(compUid).Coordinates;
+            Entity<CryoPodComponent>? closest = null;
+            var bestDist = float.MaxValue;
+
+            foreach (var dev in reachable)
+            {
+                var dist = compCoords.TryDistance(EntityManager, Transform(dev.Owner).Coordinates, out var d)
+                    ? d
+                    : float.MaxValue;
+                if (closest == null || dist < bestDist)
+                {
+                    bestDist = dist;
+                    closest = dev;
+                }
+            }
+
+            if (closest != null)
+            {
+                targetUid = closest.Value.Owner;
+                cryoPod = closest.Value.Comp;
+                return true;
+            }
         }
 
         return false;
@@ -217,7 +326,16 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
                 patient != null ? Name(patient.Value) : string.Empty));
         }
 
-        foreach (var dev in _router.GetReachableDevicesWithComp<CryoPodComponent>(compUid))
+        var compCoords = Transform(compUid).Coordinates;
+        var remoteDevs = _router.GetReachableDevicesWithComp<CryoPodComponent>(compUid);
+        remoteDevs.Sort((a, b) =>
+        {
+            var da = compCoords.TryDistance(EntityManager, Transform(a.Owner).Coordinates, out var distA) ? distA : float.MaxValue;
+            var db = compCoords.TryDistance(EntityManager, Transform(b.Owner).Coordinates, out var distB) ? distB : float.MaxValue;
+            return da.CompareTo(db);
+        });
+
+        foreach (var dev in remoteDevs)
         {
             var guid = _router.EnsureDeviceGuid(dev.Owner);
             if (targets.Exists(t => string.Equals(t.Guid, guid, StringComparison.OrdinalIgnoreCase)))

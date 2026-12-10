@@ -3,6 +3,8 @@ using Content.Server.Administration.Logs;
 using Content.Server.Cloning.Components;
 using Content.Server.Medical.Components;
 using Content.Server.Power.EntitySystems;
+using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared.UserInterface;
 using Content.Shared.Cloning;
 using Content.Shared.Cloning.CloningConsole;
@@ -40,6 +42,8 @@ namespace Content.Server.Cloning
             SubscribeLocalEvent<CloningConsoleComponent, NewLinkEvent>(OnNewLink);
             SubscribeLocalEvent<CloningConsoleComponent, SourcePortDisconnectedEvent>(OnPortDisconnected);
             SubscribeLocalEvent<CloningConsoleComponent, AnchorStateChangedEvent>(OnAnchorChanged);
+            SubscribeLocalEvent<CloningConsoleComponent, SignalReceivedEvent<ComputerPacket>>(OnConsoleComputerPacket);
+            SubscribeLocalEvent<CloningConsoleComponent, SignalReceivedEvent<ComputerDeviceLinkPayload>>(OnConsoleDeviceLinkSignal);
         }
 
         private void OnInit(EntityUid uid, CloningConsoleComponent component, ComponentInit args)
@@ -229,6 +233,65 @@ namespace Content.Server.Cloning
                 clonerConnected,
                 clonerInRange
                 );
+        }
+
+        private void OnConsoleDeviceLinkSignal(Entity<CloningConsoleComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+        {
+            if (args.Port != "MachineCommandReceiver")
+                return;
+
+            var cmd = args.Data.Command?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (cmd is "status" or "status_request")
+                EmitConsoleStatus(ent);
+        }
+
+        private void OnConsoleComputerPacket(Entity<CloningConsoleComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+        {
+            if (args.Port != "MachineCommandReceiver")
+                return;
+
+            var cmd = args.Data.PacketType.ToLowerInvariant();
+            if (cmd is "status" or "status_request")
+            {
+                EmitConsoleStatus(ent);
+                return;
+            }
+
+            if (cmd is "refresh" or "recheck")
+            {
+                RecheckConnections(ent.Owner, ent.Comp.CloningPod, ent.Comp.GeneticScanner, ent.Comp);
+                EmitConsoleStatus(ent);
+                return;
+            }
+
+            if (!_powerReceiverSystem.IsPowered(ent.Owner))
+                return;
+
+            if (cmd == "clone")
+            {
+                if (ent.Comp.GeneticScanner != null && ent.Comp.CloningPod != null)
+                {
+                    TryClone(ent.Owner, ent.Comp.CloningPod.Value, ent.Comp.GeneticScanner.Value, consoleComponent: ent.Comp);
+                    UpdateUserInterface(ent.Owner, ent.Comp);
+                }
+                EmitConsoleStatus(ent);
+            }
+        }
+
+        private void EmitConsoleStatus(Entity<CloningConsoleComponent> ent)
+        {
+            if (!TryComp<DeviceLinkSourceComponent>(ent.Owner, out var srcComp))
+                return;
+
+            var state = GetUserInterfaceState(ent.Comp);
+            var pkt = new ComputerPacket("CloningConsoleStatus");
+            pkt.Set("Powered", _powerReceiverSystem.IsPowered(ent.Owner));
+            pkt.Set("CloningStatus", state.CloningStatus.ToString());
+            pkt.Set("ScannerConnected", state.ScannerConnected);
+            pkt.Set("ScannerInRange", state.ScannerInRange);
+            pkt.Set("ClonerConnected", state.ClonerConnected);
+            pkt.Set("ClonerInRange", state.ClonerInRange);
+            _signalSystem.InvokePort((ent.Owner, srcComp), "MachineStatusSender", ref pkt);
         }
 
     }

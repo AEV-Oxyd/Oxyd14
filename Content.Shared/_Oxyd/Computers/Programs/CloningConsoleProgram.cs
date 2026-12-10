@@ -12,7 +12,29 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 public sealed partial class CloningConsoleProgramComponent : Component
 {
     [DataField]
+    public string? TargetPodGuid;
+
+    [DataField]
     public string StatusMessage = string.Empty;
+}
+
+[Serializable, NetSerializable]
+public sealed class CloningPodTargetDto
+{
+    public string Guid { get; }
+    public string Name { get; }
+    public bool Powered { get; }
+    public bool Occupied { get; }
+    public string OccupantName { get; }
+
+    public CloningPodTargetDto(string guid, string name, bool powered, bool occupied, string occupantName = "")
+    {
+        Guid = guid;
+        Name = name;
+        Powered = powered;
+        Occupied = occupied;
+        OccupantName = occupantName;
+    }
 }
 
 [Serializable, NetSerializable]
@@ -20,6 +42,9 @@ public sealed class CloningConsoleProgramUiState : BoundUserInterfaceState
 {
     public bool HasHostConsole { get; }
     public bool Powered { get; }
+    public string TargetPodGuid { get; }
+    public string TargetPodName { get; }
+    public List<CloningPodTargetDto> AvailablePods { get; }
     public string? ScannerBodyInfo { get; }
     public string? ClonerBodyInfo { get; }
     public bool MindPresent { get; }
@@ -41,10 +66,16 @@ public sealed class CloningConsoleProgramUiState : BoundUserInterfaceState
         bool scannerInRange,
         bool clonerConnected,
         bool clonerInRange,
-        string statusMessage = "")
+        string statusMessage = "",
+        string targetPodGuid = "",
+        string targetPodName = "",
+        List<CloningPodTargetDto>? availablePods = null)
     {
         HasHostConsole = hasHostConsole;
         Powered = powered;
+        TargetPodGuid = targetPodGuid;
+        TargetPodName = targetPodName;
+        AvailablePods = availablePods ?? new List<CloningPodTargetDto>();
         ScannerBodyInfo = scannerBodyInfo;
         ClonerBodyInfo = clonerBodyInfo;
         MindPresent = mindPresent;
@@ -61,6 +92,7 @@ public sealed class CloningConsoleProgramUiState : BoundUserInterfaceState
 public enum CloningConsoleProgramAction : byte
 {
     Refresh,
+    SelectPod,
     Clone
 }
 
@@ -68,9 +100,11 @@ public enum CloningConsoleProgramAction : byte
 public sealed class CloningConsoleProgramActionMessage : BoundUserInterfaceMessage
 {
     public CloningConsoleProgramAction Action { get; }
+    public string TargetPodGuid { get; }
 
-    public CloningConsoleProgramActionMessage(CloningConsoleProgramAction action)
+    public CloningConsoleProgramActionMessage(CloningConsoleProgramAction action, string targetPodGuid = "")
     {
         Action = action;
+        TargetPodGuid = targetPodGuid;
     }
 }

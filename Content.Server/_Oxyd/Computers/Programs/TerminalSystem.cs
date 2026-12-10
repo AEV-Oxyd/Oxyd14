@@ -606,7 +606,7 @@ public sealed partial class TerminalSystem : EntitySystem
                 comp.History.Add("  run <f.nte> | ps | kill <id>    - Run/manage programs");
                 comp.History.Add("  view [app|pid|boot] | boot <os> - Screen focus / switch OS");
                 comp.History.Add("  hw | lock | reboot              - Hardware, lock, reboot");
-                comp.History.Add("  devlink | apc | atmos | lathe   - DeviceLink machine control");
+                comp.History.Add("  devlink | apc | atmos | lathe | cryo | clone - DeviceLink control");
                 comp.History.Add("  ifconfig | ping <guid> | scan   - Network diagnostics");
                 comp.History.Add("  net [list|auto|<ssid> [pw]]     - Connect to wireless network");
                 comp.History.Add("  netprobe | netquery | discoverable - Probe & visibility");
@@ -998,7 +998,7 @@ public sealed partial class TerminalSystem : EntitySystem
                 comp.History.Add("  screen [open|close|info]         - Live remote GUI stream");
                 comp.History.Add("  auth [unlock|lock|status] [acc]  - Authorize via ID or .acc");
                 comp.History.Add("  scp <file> | upload <file>       - Transfer files (fetch/put)");
-                comp.History.Add("  devlink | apc | atmos | lathe    - Remote DeviceLink control");
+                comp.History.Add("  devlink | apc | atmos | lathe | cryo | clone - Remote DeviceLink");
                 comp.History.Add("  top | hw | packets | reboot      - Telemetry, sniff, reboot");
                 comp.History.Add("  local | clear | exit             - Local shell / clear / exit");
                 break;

@@ -162,3 +162,16 @@ public static class ChemMasterStatusPacket
     public static bool TryMatch(ComputerPacket? packet, [NotNullWhen(true)] out ComputerPacket? matched)
         => ComputerPacket.TryMatch(packet, PacketType, out matched);
 }
+
+/// <summary>
+/// Static packet helper for matching <c>CryoPodStatus</c> <see cref="ComputerPacket"/> instances.
+/// </summary>
+public static class CryoPodStatusPacket
+{
+    public const string PacketType = "CryoPodStatus";
+
+    public static ComputerPacket Create() => new(PacketType);
+
+    public static bool TryMatch(ComputerPacket? packet, [NotNullWhen(true)] out ComputerPacket? matched)
+        => ComputerPacket.TryMatch(packet, PacketType, out matched);
+}
