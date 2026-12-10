@@ -561,6 +561,28 @@
     - ComputerPartIdScannerModule
 
 - type: entity
+  parent: BaseOxydServerEmbeddedController
+  id: BaseOxydGpsServerEmbeddedController
+  name: GPS server controller board
+  components:
+  - type: OxydComputer
+    template: Desktop
+    defaultScreenSize: 980, 680
+    allowRemoteControl: true
+    remoteLocked: true
+    remoteAccessTags:
+    - SystemAdmin
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/terminal.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveGpsServer
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+    - ComputerPartGpsModule
+
+- type: entity
   parent: BaseOxydEmbeddedController
   id: BaseOxydResearchServerEmbeddedController
   name: R&D server controller board
@@ -1171,6 +1193,13 @@
         size: 114688
         programId: OxydNetNavigatorProgram
         title: "NetNavigator"
+      "/bin/net_master.nte": !type:ProgramVirtualFile
+        name: net_master
+        extension: nte
+        directory: /bin/
+        size: 131072
+        programId: OxydNetworkMasterProgram
+        title: "Network Master"
       "/bin/notekeeper.nte": !type:ProgramVirtualFile
         name: notekeeper
         extension: nte
@@ -1290,6 +1319,13 @@
         size: 114688
         programId: OxydNetNavigatorProgram
         title: "NetNavigator"
+      "/bin/net_master.nte": !type:ProgramVirtualFile
+        name: net_master
+        extension: nte
+        directory: /bin/
+        size: 131072
+        programId: OxydNetworkMasterProgram
+        title: "Network Master"
       "/bin/security_lock.nte": !type:ProgramVirtualFile
         name: security_lock
         extension: nte
@@ -1701,6 +1737,13 @@
         size: 114688
         programId: OxydNetNavigatorProgram
         title: "NetNavigator"
+      "/bin/net_master.nte": !type:ProgramVirtualFile
+        name: net_master
+        extension: nte
+        directory: /bin/
+        size: 131072
+        programId: OxydNetworkMasterProgram
+        title: "Network Master"
       "/bin/security_lock.nte": !type:ProgramVirtualFile
         name: security_lock
         extension: nte
@@ -2157,7 +2200,7 @@
         extension: cfg
         directory: /sys/
         size: 64
-        textContent: "/bin/server_os.ntos"
+        textContent: "/bin/server_os.ntos\n/bin/research_console.nte"
       "/bin/server_os.ntos": !type:ProgramVirtualFile
         name: server_os
         extension: ntos
@@ -2228,6 +2271,13 @@
         size: 114688
         programId: OxydNetNavigatorProgram
         title: "NetNavigator"
+      "/bin/net_master.nte": !type:ProgramVirtualFile
+        name: net_master
+        extension: nte
+        directory: /bin/
+        size: 131072
+        programId: OxydNetworkMasterProgram
+        title: "Network Master"
       "/bin/notekeeper.nte": !type:ProgramVirtualFile
         name: notekeeper
         extension: nte
@@ -2269,7 +2319,7 @@
         extension: cfg
         directory: /sys/
         size: 64
-        textContent: "/bin/server_os.ntos"
+        textContent: "/bin/server_os.ntos\n/bin/download_server.nte\n/bin/news_service.nte"
       "/bin/server_os.ntos": !type:ProgramVirtualFile
         name: server_os
         extension: ntos
@@ -2278,6 +2328,20 @@
         programId: ServerOsProgram
         title: "NTOS Server OS"
         ramUsageMb: 32
+      "/bin/download_server.nte": !type:ProgramVirtualFile
+        name: download_server
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: DownloadServerProgram
+        title: "Download Service"
+      "/bin/news_service.nte": !type:ProgramVirtualFile
+        name: news_service
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: NewsServiceProgram
+        title: "News Feed Service"
       "/bin/crew_manifest.nte": !type:ProgramVirtualFile
         name: crew_manifest
         extension: nte
@@ -2372,6 +2436,13 @@
         size: 114688
         programId: OxydNetNavigatorProgram
         title: "NetNavigator"
+      "/bin/net_master.nte": !type:ProgramVirtualFile
+        name: net_master
+        extension: nte
+        directory: /bin/
+        size: 131072
+        programId: OxydNetworkMasterProgram
+        title: "Network Master"
       "/bin/security_lock.nte": !type:ProgramVirtualFile
         name: security_lock
         extension: nte
@@ -2485,11 +2556,50 @@
   parent: ComputerPartHardDriveServer
   id: ComputerPartHardDriveManifestServer
   name: crew manifest repository drive (128 QB)
+  components:
+  - type: FileSystem
+    files:
+      "/sys/boot.cfg": !type:TextVirtualFile
+        name: boot
+        extension: cfg
+        directory: /sys/
+        size: 64
+        textContent: "/bin/server_os.ntos\n/bin/record_sync.nte"
 
 - type: entity
   parent: ComputerPartHardDriveServer
   id: ComputerPartHardDriveRecordsServer
   name: station records repository drive (128 QB)
+  components:
+  - type: FileSystem
+    files:
+      "/sys/boot.cfg": !type:TextVirtualFile
+        name: boot
+        extension: cfg
+        directory: /sys/
+        size: 64
+        textContent: "/bin/server_os.ntos\n/bin/record_sync.nte"
+
+- type: entity
+  parent: ComputerPartHardDriveServer
+  id: ComputerPartHardDriveGpsServer
+  name: GPS telemetry server drive (128 QB)
+  components:
+  - type: FileSystem
+    files:
+      "/sys/boot.cfg": !type:TextVirtualFile
+        name: boot
+        extension: cfg
+        directory: /sys/
+        size: 64
+        textContent: "/bin/server_os.ntos\n/bin/gps_service.nte"
+      "/bin/gps_service.nte": !type:ProgramVirtualFile
+        name: gps_service
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: GpsServiceProgram
+        title: "GPS Telemetry Service"
 
 - type: entity
   parent: BaseItem
@@ -2558,6 +2668,20 @@
   - type: ComputerSensorModule
     size: Small
   - type: ComputerHealthScannerModule
+    size: Small
+
+- type: entity
+  parent: BaseItem
+  id: ComputerPartGpsModule
+  name: modular GPS telemetry module
+  description: Precision spatial telemetry hardware module required by a GPS server to resolve and broadcast entity coordinates.
+  components:
+  - type: Sprite
+    sprite: Objects/Misc/module.rsi
+    state: command
+  - type: ComputerSensorModule
+    size: Small
+  - type: ComputerGpsModule
     size: Small
 
 - type: entity

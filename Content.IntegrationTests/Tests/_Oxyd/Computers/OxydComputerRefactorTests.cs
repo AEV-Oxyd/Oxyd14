@@ -7456,6 +7456,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(cardSys.GetSlotReaders(wsIdComp), Has.Count.EqualTo(1),
                 "OxydWorkstationComputerIdSlot must come pre-equipped with 1 ID Card Slot hardware module.");
 
+            var gpsHost = SEntMan.SpawnEntity("GpsServer", new EntityCoordinates(gridUid, 2.5f, 3.5f));
+            powerSys.SetNeedsPower(gpsHost, false);
+            compSys.EnsureComputerBoundToHost((gpsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(gpsHost)), out _);
+
             crewHost = SEntMan.SpawnEntity("ComputerCrewMonitoring", new EntityCoordinates(gridUid, 2.5f, 3.5f));
             powerSys.SetNeedsPower(crewHost, false);
             compSys.EnsureComputerBoundToHost((crewHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(crewHost)), out crewCompUid);
@@ -11361,6 +11365,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             compSys.CloseProgram(wsComp, atmosProg);
 
             var cCoords = SEntMan.GetCoordinates(TargetCoords);
+            var gpsHost = SEntMan.SpawnEntity("GpsServer", cCoords);
+            powerSys.SetNeedsPower(gpsHost, false);
+            compSys.EnsureComputerBoundToHost((gpsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(gpsHost)), out _);
+
             crewHost = SEntMan.SpawnEntity("ComputerCrewMonitoring", cCoords);
             powerSys.SetNeedsPower(crewHost, false);
             compSys.EnsureComputerBoundToHost((crewHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(crewHost)), out crewComp);

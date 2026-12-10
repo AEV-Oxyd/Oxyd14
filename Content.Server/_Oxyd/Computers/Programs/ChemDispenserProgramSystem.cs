@@ -430,6 +430,9 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
 
     private void UpdateDispenserUi(EntityUid progUid, EntityUid compUid, ChemDispenserProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var recipes = CollectChemRecipes(compUid);
         var state = new ChemDispenserUiState(
             comp.HasTelemetry,
@@ -446,6 +449,9 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
 
     private void UpdateCreatorUi(EntityUid progUid, EntityUid compUid, ChemRecipeCreatorProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var recipes = CollectChemRecipes(compUid);
         var state = new ChemRecipeCreatorUiState(
             recipes,

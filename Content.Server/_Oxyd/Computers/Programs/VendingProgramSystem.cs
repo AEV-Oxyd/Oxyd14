@@ -175,6 +175,9 @@ public sealed partial class VendingProgramSystem : EntitySystem
 
     private void UpdateUi(EntityUid progUid, VendingProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var isKioskLocked = _programQuery.TryComp(progUid, out var prog) &&
                             prog.Computer is { Valid: true } compUid &&
                             IsKioskLocked(compUid);

@@ -109,6 +109,9 @@ public sealed partial class RecordSyncProgramSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!TryComp<RecordSyncProgramComponent>(progUid, out var syncComp))
             return;
 

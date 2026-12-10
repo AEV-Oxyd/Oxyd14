@@ -75,6 +75,11 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentBoxContainer _systemView;
     private readonly ContentLabel _sysDetailsLabel;
     private readonly ContentWrapContainer _slotActionsWrap;
+    private readonly ContentLabel _sysNetworkSummaryLabel;
+    private readonly ContentLineEdit _sysDnsNameInput;
+    private readonly ContentLineEdit _sysDnsGuidInput;
+    private readonly ContentBoxContainer _sysDnsAddRow;
+    private readonly ContentBoxContainer _sysDnsList;
     private readonly ContentLabel _componentsHeaderLabel;
     private readonly ContentBoxContainer _componentsContainer;
     private readonly ContentBoxContainer _portsContainer;
@@ -641,6 +646,87 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         _slotActionsWrap = new ContentWrapContainer { HorizontalSeparation = 6, VerticalSeparation = 4 };
         sysInner.AddChild(_slotActionsWrap);
 
+        var sysNetworkCard = new ContentPanelContainer
+        {
+            Name = "NetCoreConfigNetworkCard",
+            HorizontalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 10,
+                ContentMarginRightOverride = 10,
+                ContentMarginTopOverride = 8,
+                ContentMarginBottomOverride = 8
+            }
+        };
+        var sysNetCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        sysNetCol.AddChild(new ContentLabel
+        {
+            Name = "NetCoreConfigNetworkHeader",
+            Text = "NETWORK",
+            FontColorOverride = Color.FromHex("#00D4FF"),
+            HorizontalExpand = true
+        });
+        _sysNetworkSummaryLabel = new ContentLabel
+        {
+            Name = "NetCoreConfigNetworkLabel",
+            Text = "Network: OPEN | Shared DNS Records: 0",
+            FontColorOverride = Color.FromHex("#E0F7FA"),
+            HorizontalExpand = true
+        };
+        sysNetCol.AddChild(_sysNetworkSummaryLabel);
+
+        _sysDnsAddRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        _sysDnsNameInput = new ContentLineEdit
+        {
+            Name = "NetCoreConfigDnsNameInput",
+            HorizontalExpand = true,
+            PlaceHolder = "DNS Tag..."
+        };
+        _sysDnsGuidInput = new ContentLineEdit
+        {
+            Name = "NetCoreConfigDnsGuidInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Target GUID..."
+        };
+        var sysAddDnsBtn = new ContentButton
+        {
+            Name = "NetCoreConfigAddDnsButton",
+            Text = "Add DNS",
+            MinWidth = 72
+        };
+        sysAddDnsBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+            NetworkCoreOsAction.RouterSetDns,
+            command: _sysDnsNameInput.Text ?? string.Empty,
+            argument: _sysDnsGuidInput.Text ?? string.Empty));
+        _sysDnsAddRow.AddChild(_sysDnsNameInput);
+        _sysDnsAddRow.AddChild(_sysDnsGuidInput);
+        _sysDnsAddRow.AddChild(sysAddDnsBtn);
+        sysNetCol.AddChild(_sysDnsAddRow);
+
+        _sysDnsList = new ContentBoxContainer
+        {
+            Name = "NetCoreConfigDnsList",
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 3
+        };
+        sysNetCol.AddChild(_sysDnsList);
+        sysNetworkCard.AddChild(sysNetCol);
+        sysInner.AddChild(sysNetworkCard);
+
         _componentsHeaderLabel = new ContentLabel
         {
             Name = "NetCoreInstalledComponentsHeader",
@@ -1192,6 +1278,70 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             var captured = accPath;
             chip.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SelectAcc, argument: isSelected ? string.Empty : captured));
             _slotActionsWrap.AddChild(chip);
+        }
+
+        _sysDnsList.RemoveAllChildren();
+        if (state.RouterAdmin is { } routerState)
+        {
+            var ssidDisplay = string.IsNullOrEmpty(routerState.NetworkId)
+                ? "OPEN"
+                : $"{routerState.NetworkId}{(string.IsNullOrEmpty(routerState.NetworkPassword) ? string.Empty : " [LOCKED]")}";
+            _sysNetworkSummaryLabel.Text = $"Network: {ssidDisplay}   |   Shared DNS Records: {routerState.DnsRecords.Count}";
+            _sysDnsAddRow.Visible = !routerState.IsLocked;
+
+            if (routerState.IsLocked)
+            {
+                _sysDnsList.AddChild(new ContentLabel
+                {
+                    Text = "  Router locked — swipe authorized ID card to modify DNS.",
+                    FontColorOverride = Color.FromHex("#FF8888"),
+                    HorizontalExpand = true
+                });
+            }
+            else if (routerState.DnsRecords.Count == 0)
+            {
+                _sysDnsList.AddChild(new ContentLabel
+                {
+                    Text = "  (No shared DNS records)",
+                    FontColorOverride = Color.FromHex("#778899"),
+                    HorizontalExpand = true
+                });
+            }
+            else
+            {
+                foreach (var (k, v) in routerState.DnsRecords)
+                {
+                    var capturedKey = k;
+                    var row = new ContentBoxContainer
+                    {
+                        Name = "NetCoreConfigDnsRow",
+                        Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                        HorizontalExpand = true,
+                        SeparationOverride = 4
+                    };
+                    row.AddChild(new ContentLabel
+                    {
+                        Text = $"  {k} -> {v}",
+                        HorizontalExpand = true
+                    });
+                    var rmBtn = new ContentButton
+                    {
+                        Name = "NetCoreConfigRemoveDnsButton",
+                        Text = "Remove",
+                        MinWidth = 64
+                    };
+                    rmBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
+                        NetworkCoreOsAction.RouterRemoveDns,
+                        command: capturedKey));
+                    row.AddChild(rmBtn);
+                    _sysDnsList.AddChild(row);
+                }
+            }
+        }
+        else
+        {
+            _sysNetworkSummaryLabel.Text = "Network: No active router";
+            _sysDnsAddRow.Visible = false;
         }
 
         OsUiControl.PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);

@@ -217,6 +217,9 @@ public sealed partial class KioskOsSystem : EntitySystem
 
     private void UpdateKioskUi(EntityUid progUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!TryComp<KioskOsProgramComponent>(progUid, out var kiosk) ||
             !_programQuery.TryComp(progUid, out var prog) ||
             prog.Computer is not { Valid: true } compUid ||

@@ -99,4 +99,26 @@ public sealed partial class NetworkRouterComponent : Component
     /// </summary>
     [DataField]
     public Dictionary<string, string> KnownNetworkPasswords = new();
+
+    /// <summary>
+    /// If true, this router can index and serve devices across different grids and in open space.
+    /// Standard station routers are grid-defined (same-grid only) unless enabled on special routers.
+    /// </summary>
+    [DataField]
+    public bool AllowCrossGridAndSpace = false;
+
+    /// <summary>
+    /// If true, this router is a mobile router (can operate while unanchored and move).
+    /// Mobile routers cannot form their own <c>RouterNetwork</c> and do not trigger topology rebuilds;
+    /// instead they uplink to a single available static router.
+    /// </summary>
+    [DataField]
+    public bool IsMobileRouter = false;
+
+    /// <summary>
+    /// For mobile routers (<see cref="IsMobileRouter"/>), the single static router this mobile router
+    /// is currently uplinked to (if any).
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? UplinkStaticRouter;
 }

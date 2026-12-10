@@ -666,6 +666,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     public void UpdateOsUi(EntityUid progUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!_programQuery.TryComp(progUid, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -1152,6 +1155,17 @@ public sealed partial class OsProgramSystem : EntitySystem
                 partName,
                 "Thermal paper printer module",
                 "READY",
+                true);
+        }
+
+        if (HasComp<ComputerGpsModuleComponent>(partUid))
+        {
+            return new OsHardwareComponentDto(
+                slotLabel,
+                "GPS",
+                partName,
+                "Station GPS telemetry transceiver module",
+                "ONLINE",
                 true);
         }
 

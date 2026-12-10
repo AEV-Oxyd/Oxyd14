@@ -1053,6 +1053,9 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
 
     public void UpdateCoreUi(EntityUid progUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!TryComp<NetworkCoreOsProgramComponent>(progUid, out var coreComp) ||
             !_programQuery.TryComp(progUid, out var prog) ||
             prog.Computer is not { } compUid ||

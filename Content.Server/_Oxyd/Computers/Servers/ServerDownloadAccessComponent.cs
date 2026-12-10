@@ -18,6 +18,12 @@ public sealed partial class ServerDownloadAccessComponent : Component
     public Dictionary<string, List<ProtoId<AccessLevelPrototype>>> AccessRules = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Normalized file paths explicitly disabled/hidden from the DownloadService repository.
+    /// </summary>
+    [DataField]
+    public HashSet<string> DisabledFiles = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Tracks whether default download access rules have been seeded from hosted repository programs.
     /// </summary>
     public bool DefaultsSeeded;

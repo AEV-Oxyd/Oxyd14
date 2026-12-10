@@ -20,13 +20,13 @@ public sealed partial class NetworkBandwidthComponent : Component
     /// <summary>
     /// Current download throughput utilized in the current evaluation window.
     /// </summary>
-    [AutoNetworkedField, ViewVariables]
+    [ViewVariables]
     public int CurrentBytesReceived = 0;
 
     /// <summary>
     /// Current upload throughput utilized in the current evaluation window.
     /// </summary>
-    [AutoNetworkedField, ViewVariables]
+    [ViewVariables]
     public int CurrentBytesSent = 0;
 
     /// <summary>

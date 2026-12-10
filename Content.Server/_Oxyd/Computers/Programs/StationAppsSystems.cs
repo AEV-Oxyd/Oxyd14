@@ -604,6 +604,9 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void UpdateNotekeeperUi(EntityUid progUid, EntityUid compUid, NotekeeperProgramComponent comp, string statusMessage = "")
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasPrinterModule;
 
         if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
@@ -1644,6 +1647,9 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void UpdateNetProbeUi(EntityUid progUid, EntityUid compUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var list = new List<ProbedNetworkDevice>();
         if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) &&
             _fileSystem.TryGetFile<DatabaseVirtualFile>(driveUid.Value, NetProbeProgramComponent.CacheFilePath, out var db, fs))
@@ -1748,6 +1754,9 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void UpdateLogProbeUi(EntityUid progUid, EntityUid compUid, LogProbeProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var entityName = comp.EntityName;
         if (string.IsNullOrEmpty(entityName) &&
             _fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) &&
@@ -2341,6 +2350,9 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void UpdateCargoOrdersUi(EntityUid progUid, EntityUid compUid, CargoOrdersProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var isOnline = _router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid);
         if (!isOnline)
         {
@@ -2461,7 +2473,11 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void UpdateCrewMonitorUi(EntityUid progUid, EntityUid compUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var isOnline = _router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid);
+        var hasGps = isOnline && _dataServer.IsGpsServiceAvailable(compUid, out _);
         var anchorUid = _computerQuery.TryComp(compUid, out var cComp) && cComp.HostMachine is { } hm ? hm : compUid;
         var station = _station.GetOwningStation(anchorUid) ?? _station.GetStationsSet().FirstOrDefault();
         var stationName = station != EntityUid.Invalid && Exists(station) ? MetaData(station).EntityName : "Station Telemetry";
@@ -2469,7 +2485,7 @@ public sealed partial class StationAppsSystem : EntitySystem
         if (!isOnline)
         {
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
-                _ui.SetUiState(progUid, ProgramUiKey.Key, new CrewMonitorUiState(stationName, new List<CrewSensorEntryDto>(), null, isOnline: false));
+                _ui.SetUiState(progUid, ProgramUiKey.Key, new CrewMonitorUiState(stationName, new List<CrewSensorEntryDto>(), null, isOnline: false, hasGpsService: false));
             return;
         }
 
@@ -2556,8 +2572,8 @@ public sealed partial class StationAppsSystem : EntitySystem
                 healthRatio = Math.Clamp(1f - dmg / critLimit, 0f, 1f);
             }
 
-            var hasCoords = sensor.Mode == SuitSensorMode.SensorCords;
-            var coords = "Hidden";
+            var hasCoords = hasGps && sensor.Mode == SuitSensorMode.SensorCords;
+            var coords = sensor.Mode == SuitSensorMode.SensorCords && !hasGps ? "No GPS" : "Hidden";
             NetEntity? gridNet = null;
             var localPos = Vector2.Zero;
             if (hasCoords)
@@ -2595,7 +2611,7 @@ public sealed partial class StationAppsSystem : EntitySystem
 
         list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
-            _ui.SetUiState(progUid, ProgramUiKey.Key, new CrewMonitorUiState(stationName, list, stationGridNet, isOnline: true));
+            _ui.SetUiState(progUid, ProgramUiKey.Key, new CrewMonitorUiState(stationName, list, hasGps ? stationGridNet : null, isOnline: true, hasGpsService: hasGps));
     }
 
     // =========================================================================
@@ -2773,6 +2789,9 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void UpdateCommsUi(EntityUid progUid, EntityUid compUid, CommsConsoleProgramComponent comp, EntityUid? actor)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var isOnline = _router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid);
         var canBroadcast = isOnline && HasCommsAccess(compUid, comp);
         var station = _station.GetOwningStation(compUid) ?? _station.GetStationsSet().FirstOrDefault();
@@ -2894,6 +2913,9 @@ public sealed partial class StationAppsSystem : EntitySystem
 
     private void UpdateSolarUi(EntityUid progUid, EntityUid compUid, SolarControlProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var isOnline = _router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid);
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
         {

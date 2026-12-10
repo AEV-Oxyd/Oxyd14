@@ -1595,6 +1595,16 @@ public sealed class CrewMonitorUiControl : ProgramUiControl
             return;
 
         _lastState = state;
+        _mapModeBtn.Disabled = !state.HasGpsService;
+        _mapModeBtn.ToolTip = state.HasGpsService
+            ? "View crew positions on station map"
+            : "GPS service unavailable — requires an operational GPS server";
+        if (!state.HasGpsService && _mapMode)
+        {
+            SetMapMode(false);
+            return;
+        }
+
         _headerLabel.Text = $"{state.StationName} — SUIT SENSORS ({state.Sensors.Count})";
 
         _listContainer.RemoveAllChildren();

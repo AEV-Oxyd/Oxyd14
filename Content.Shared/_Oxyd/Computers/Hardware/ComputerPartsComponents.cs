@@ -123,6 +123,16 @@ public sealed partial class ComputerHealthScannerModuleComponent : Component
 }
 
 /// <summary>
+/// GPS telemetry transceiver hardware module required for a GPS server to resolve entity positions.
+/// </summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+public sealed partial class ComputerGpsModuleComponent : Component
+{
+    [DataField, AutoNetworkedField]
+    public HardwarePartSize Size = HardwarePartSize.Small;
+}
+
+/// <summary>
 /// Thermal paper printer hardware module required for printing notes and tasks.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]

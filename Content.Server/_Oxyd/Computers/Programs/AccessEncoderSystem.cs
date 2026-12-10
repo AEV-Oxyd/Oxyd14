@@ -355,7 +355,7 @@ public sealed partial class AccessEncoderSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid, EntityUid compUid, AccessEncoderProgramComponent comp)
     {
-        if (!_ui.HasUi(progUid, ProgramUiKey.Key))
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
             return;
 
         if (_computer.IsHostLocked(compUid))

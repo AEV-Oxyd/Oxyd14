@@ -73,6 +73,9 @@ public sealed partial class ComputerStatsComponent : Component
     public bool HasHealthScannerModule;
 
     [DataField, AutoNetworkedField]
+    public bool HasGpsModule;
+
+    [DataField, AutoNetworkedField]
     public bool HasPrinterModule;
 
     [DataField, AutoNetworkedField]

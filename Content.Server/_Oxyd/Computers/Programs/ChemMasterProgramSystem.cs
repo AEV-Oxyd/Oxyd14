@@ -386,6 +386,9 @@ public sealed partial class ChemMasterProgramSystem : EntitySystem
 
     private void UpdateMasterUi(EntityUid progUid, ChemMasterProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var state = new ChemMasterUiState(
             comp.HasTelemetry,
             comp.Mode,
@@ -413,6 +416,9 @@ public sealed partial class ChemMasterProgramSystem : EntitySystem
 
     private void UpdateMixerUi(EntityUid progUid, EntityUid compUid, ChemMixerProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var recipes = _dispenserProg.CollectChemRecipes(compUid);
         var state = new ChemMixerUiState(
             comp.HasTelemetry,

@@ -484,13 +484,15 @@ public sealed class CrewMonitorUiState : BoundUserInterfaceState
     public List<CrewSensorEntryDto> Sensors { get; }
     public NetEntity? StationGrid { get; }
     public bool IsOnline { get; }
+    public bool HasGpsService { get; }
 
-    public CrewMonitorUiState(string stationName, List<CrewSensorEntryDto> sensors, NetEntity? stationGrid = null, bool isOnline = true)
+    public CrewMonitorUiState(string stationName, List<CrewSensorEntryDto> sensors, NetEntity? stationGrid = null, bool isOnline = true, bool hasGpsService = true)
     {
         StationName = stationName;
         Sensors = sensors;
         StationGrid = stationGrid;
         IsOnline = isOnline;
+        HasGpsService = hasGpsService;
     }
 }
 

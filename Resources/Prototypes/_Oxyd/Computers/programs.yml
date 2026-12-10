@@ -328,6 +328,30 @@
 
 - type: entity
   parent: BaseOxydProgram
+  id: OxydNetworkMasterProgram
+  name: network master program
+  description: Maps all routers, router-to-router uplinks, and connected network devices with their GUIDs on the station GPS map.
+  components:
+  - type: Program
+    title: "Network Master"
+    screenState: "radar"
+    ramUsageMb: 32
+    fileSizeBytes: 131072
+    cpuUsagePercent: 45.0
+    requiredDownloadAccess:
+    - Network
+    - SystemAdmin
+    icon:
+      sprite: Objects/Tools/network_configurator.rsi
+      state: icon
+  - type: NetworkMasterProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NetworkMasterProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
   id: OxydSecurityLockProgram
   name: security lock program
   description: Locks a computer behind a password, key-based password (.key file), and/or required ID card access levels.
@@ -1089,3 +1113,68 @@
     interfaces:
       enum.ProgramUiKey.Key:
         type: CryoPodProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: GpsServiceProgram
+  name: GPS telemetry service provider
+  description: Always-run service provider daemon for station-wide GPS telemetry.
+  components:
+  - type: Program
+    title: "GPS Telemetry Service"
+    screenState: "terminal"
+    ramUsageMb: 12
+    fileSizeBytes: 32768
+    cpuUsagePercent: 10.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: terminal
+  - type: SimpleServiceProgram
+    serviceId: GpsService
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: SimpleServiceProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: NewsServiceProgram
+  name: news feed service provider
+  description: Always-run service provider daemon for station news feeds.
+  components:
+  - type: Program
+    title: "News Feed Service"
+    screenState: "comm_monitor"
+    ramUsageMb: 10
+    fileSizeBytes: 32768
+    cpuUsagePercent: 10.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: news_read
+  - type: SimpleServiceProgram
+    serviceId: NewsService
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: SimpleServiceProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: DownloadServerProgram
+  name: download service provider
+  description: Always-run service provider managing repository file availability and download access rules.
+  components:
+  - type: Program
+    title: "Download Service"
+    screenState: "terminal"
+    ramUsageMb: 16
+    fileSizeBytes: 49152
+    cpuUsagePercent: 15.0
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: terminal
+  - type: DownloadServerProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: DownloadServerProgramBui

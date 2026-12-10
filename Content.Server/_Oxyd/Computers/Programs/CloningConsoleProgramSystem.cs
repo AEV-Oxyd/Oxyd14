@@ -67,6 +67,9 @@ public sealed partial class CloningConsoleProgramSystem : EntitySystem
         var query = EntityQueryEnumerator<CloningConsoleProgramComponent, ProgramComponent>();
         while (query.MoveNext(out var progUid, out var comp, out var prog))
         {
+            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                continue;
+
             if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
                 continue;
 
@@ -234,6 +237,9 @@ public sealed partial class CloningConsoleProgramSystem : EntitySystem
 
     private void UpdateUi(EntityUid progUid, EntityUid compUid, CloningConsoleProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!_computerQuery.TryComp(compUid, out var cComp) ||
             cComp.HostMachine is not { Valid: true } hostUid ||
             !_cloningQuery.TryComp(hostUid, out var console))

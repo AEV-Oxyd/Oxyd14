@@ -220,6 +220,9 @@ public sealed class ApcControlUiControl : ProgramUiControl
             VerticalAlignment = VAlignment.Center
         });
 
+        if (!state.HasGpsService && _mapMode)
+            _mapMode = false;
+
         var listModeBtn = new ContentButton
         {
             Name = "ApcListModeButton",
@@ -241,6 +244,10 @@ public sealed class ApcControlUiControl : ProgramUiControl
             Name = "ApcViewModeToggleButton",
             Text = "Map Mode",
             Pressed = _mapMode,
+            Disabled = !state.HasGpsService,
+            ToolTip = state.HasGpsService
+                ? "View APCs on station map"
+                : "GPS service unavailable — requires an operational GPS server",
             MinWidth = 78,
             MinHeight = 24
         };
@@ -1385,6 +1392,9 @@ public sealed class AtmosControlUiControl : ProgramUiControl
             VerticalAlignment = VAlignment.Center
         });
 
+        if (!state.HasGpsService && _mapMode)
+            _mapMode = false;
+
         var listModeBtn = new ContentButton
         {
             Name = "AtmosListModeButton",
@@ -1406,6 +1416,10 @@ public sealed class AtmosControlUiControl : ProgramUiControl
             Name = "AtmosViewModeToggleButton",
             Text = "Map Mode",
             Pressed = _mapMode,
+            Disabled = !state.HasGpsService,
+            ToolTip = state.HasGpsService
+                ? "View air alarms on station map"
+                : "GPS service unavailable — requires an operational GPS server",
             MinWidth = 78,
             MinHeight = 24
         };

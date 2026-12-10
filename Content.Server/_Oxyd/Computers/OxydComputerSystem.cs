@@ -780,6 +780,55 @@ public sealed partial class OxydComputerSystem : EntitySystem
     }
 
     /// <summary>
+    /// Collects all distinct access level tags currently held by the computer's active
+    /// authentication context (inserted ID card, OS auth session, actor ID card, or .acc file).
+    /// </summary>
+    public List<ProtoId<AccessLevelPrototype>> GetEffectiveAccessTags(
+        EntityUid compUid,
+        EntityUid? actor,
+        OxydComputerComponent? comp = null)
+    {
+        var result = new List<ProtoId<AccessLevelPrototype>>();
+        if (!_computerQuery.Resolve(compUid, ref comp, false))
+            return result;
+
+        var seen = new HashSet<ProtoId<AccessLevelPrototype>>();
+        void AddRange(IEnumerable<ProtoId<AccessLevelPrototype>> tags)
+        {
+            foreach (var tag in tags)
+            {
+                if (seen.Add(tag))
+                    result.Add(tag);
+            }
+        }
+
+        if (!comp.OsSuppressInsertedIdCards)
+        {
+            foreach (var cardUid in GetInsertedIdCards(compUid))
+                AddRange(_access.FindAccessTags(cardUid));
+        }
+
+        if (comp.OsAuthAccessTags.Count > 0)
+            AddRange(comp.OsAuthAccessTags);
+
+        if (actor is { Valid: true } cardEntity && Exists(cardEntity) && HasComp<IdCardComponent>(cardEntity))
+            AddRange(_access.FindAccessTags(cardEntity));
+
+        if (!string.IsNullOrWhiteSpace(comp.OsActiveAccFilePath) &&
+            TryResolveAccFile(compUid, comp.OsActiveAccFilePath, out _, out var activeAcc))
+        {
+            AddRange(activeAcc.AccessTags);
+        }
+        else
+        {
+            foreach (var (_, acc) in GetAccessibleAccFiles(compUid))
+                AddRange(acc.AccessTags);
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Writes /sys/boot.cfg to select an installed .ntos or .nte executable as the computer's boot target
     /// and optionally triggers a clean reboot.
     /// </summary>
@@ -2059,6 +2108,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
         stats.BatteryMaxCharge = 0f;
         stats.HasSensorModule = false;
         stats.HasHealthScannerModule = false;
+        stats.HasGpsModule = false;
         stats.HasPrinterModule = false;
         stats.HasIdSlotModule = false;
         stats.HasDiskSlotModule = false;
@@ -2115,6 +2165,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
                 stats.HasSensorModule = true;
             if (HasComp<ComputerHealthScannerModuleComponent>(part))
                 stats.HasHealthScannerModule = true;
+            if (HasComp<ComputerGpsModuleComponent>(part))
+                stats.HasGpsModule = true;
             if (HasComp<ComputerPrinterModuleComponent>(part))
                 stats.HasPrinterModule = true;
             if (HasComp<ComputerIdCardSlotModuleComponent>(part))

@@ -508,13 +508,13 @@
         Cable: 1
 
 - type: entity
-  id: CrewMonitoringServerMachineCircuitboard
+  id: GpsServerMachineCircuitboard
   parent: BaseMachineCircuitboard
-  name: crew monitoring server machine board
-  description: A machine printed circuit board for a crew monitoring server.
+  name: GPS server machine board
+  description: A machine printed circuit board for a GPS server.
   components:
     - type: MachineBoard
-      prototype: CrewMonitoringServer
+      prototype: GpsServer
       stackRequirements:
         Steel: 1
         Cable: 2

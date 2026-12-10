@@ -124,7 +124,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             comp.CurrentQueuedPackets = Math.Max(0, comp.CurrentQueuedPackets - drainRate);
             var maxQueue = comp.BufferQueueLimit * 2;
             comp.CurrentQueuedPackets = Math.Min(comp.CurrentQueuedPackets, maxQueue);
-            Dirty(uid, comp);
 
             if (comp.CurrentBytesReceived == 0 &&
                 comp.CurrentBytesSent == 0 &&
@@ -259,9 +258,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 }
             }
 
-            if (routerDirty)
-                Dirty(routerUid, router);
-
             if (queue.Transfers.Count == 0)
                 RemCompDeferred<ActiveRouterTransferQueueComponent>(routerUid);
         }
@@ -347,7 +343,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             resolvedRoute,
             transfer.InitiatorProgramUid,
             connType.ToProtocolTag());
-        Dirty(router);
         return true;
     }
 
@@ -369,9 +364,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             xfer.OnAborted?.Invoke(xfer, reason);
             cancelled = true;
         }
-
-        if (cancelled)
-            Dirty(router);
 
         if (queue.Transfers.Count == 0)
             RemCompDeferred<ActiveRouterTransferQueueComponent>(router.Owner);
@@ -457,9 +449,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             xfer.OnAborted?.Invoke(xfer, reason);
             count++;
         }
-
-        if (count > 0)
-            Dirty(router);
 
         if (queue.Transfers.Count == 0)
             RemCompDeferred<ActiveRouterTransferQueueComponent>(router.Owner);
@@ -577,7 +566,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             comp.StoredPackets.RemoveAt(0);
         }
 
-        Dirty(uid, comp);
         return clone;
     }
 
@@ -644,8 +632,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             router.Comp.RecordedPackets.RemoveAt(0);
         }
 
-        Dirty(router);
-
         if (sanitizedPkt.IsPlayerRelevant)
         {
             var ev = new RouterPacketRecordedEvent(sanitizedPkt);
@@ -671,7 +657,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         }
 
         ActivateBandwidthWindow(compUid, comp);
-        Dirty(compUid, comp);
     }
 
     public int GetEffectiveTransferRateBps(
@@ -943,7 +928,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             RemoveRouterConnectionRecord(router.Comp, xfer.ConnectionId);
             xfer.OnAborted?.Invoke(xfer, reason);
         }
-        Dirty(router);
     }
 
     private static bool RemoveRouterConnectionRecord(NetworkRouterComponent router, string connectionId)

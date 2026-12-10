@@ -73,6 +73,9 @@ public sealed partial class RoboticsControlProgramSystem : EntitySystem
         var query = EntityQueryEnumerator<RoboticsControlProgramComponent, ProgramComponent>();
         while (query.MoveNext(out var progUid, out var comp, out var prog))
         {
+            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                continue;
+
             if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
                 continue;
 
@@ -163,7 +166,7 @@ public sealed partial class RoboticsControlProgramSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid, EntityUid compUid, RoboticsControlProgramComponent comp, EntityUid? actor = null)
     {
-        if (!_ui.HasUi(progUid, ProgramUiKey.Key))
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
             return;
 
         if (!_computerQuery.TryComp(compUid, out var cComp) ||

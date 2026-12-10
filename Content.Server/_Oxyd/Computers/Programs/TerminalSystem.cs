@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using Content.Server._Oxyd.Computers.Network;
 using Content.Server._Oxyd.Computers.ScreenSharing;
 using Content.Server._Oxyd.Computers.Servers;
@@ -608,6 +609,7 @@ public sealed partial class TerminalSystem : EntitySystem
                 comp.History.Add("  hw | lock | reboot              - Hardware, lock, reboot");
                 comp.History.Add("  devlink | apc | atmos | lathe | cryo | clone - DeviceLink control");
                 comp.History.Add("  ifconfig | ping <guid> | scan   - Network diagnostics");
+                comp.History.Add("  locate <guid|dns>               - Query GPS grid-local coordinates");
                 comp.History.Add("  net [list|auto|<ssid> [pw]]     - Connect to wireless network");
                 comp.History.Add("  netprobe | netquery | discoverable - Probe & visibility");
                 comp.History.Add("  ssh <guid> | auth <guid> [...]  - Remote shell & ID auth");
@@ -752,6 +754,17 @@ public sealed partial class TerminalSystem : EntitySystem
                 if (!RequireNetwork(compUid, comp))
                     break;
                 HandlePingCommand(compUid, comp, string.Join(" ", parts.Skip(1)));
+                break;
+
+            case "locate":
+                if (parts.Length < 2)
+                {
+                    comp.History.Add("Usage: locate <guid|dns>");
+                    break;
+                }
+                if (!RequireNetwork(compUid, comp))
+                    break;
+                HandleLocateCommand(compUid, comp, string.Join(" ", parts.Skip(1)));
                 break;
 
             case "scan":
@@ -1760,6 +1773,55 @@ public sealed partial class TerminalSystem : EntitySystem
             comp.History.Add($"PING {guid}: Dropped by router firewall.");
     }
 
+    private void HandleLocateCommand(EntityUid localCompUid, TerminalProgramComponent comp, string rawTarget)
+    {
+        if (!_dataServer.IsGpsServiceAvailable(localCompUid, out var gpsErr))
+        {
+            comp.History.Add($"locate: {gpsErr}");
+            return;
+        }
+
+        var target = rawTarget.Trim();
+        var guid = _router.ResolveDns(localCompUid, target) ?? target.ToUpperInvariant();
+        if (_router.IsGuidBlacklisted(localCompUid, guid))
+        {
+            comp.History.Add($"locate: {guid} blocked by router blacklist.");
+            return;
+        }
+
+        if (!_router.TryFindDeviceByGuid(guid, out var tUid) || !Exists(tUid))
+        {
+            comp.History.Add($"locate: Could not find entity '{target}'.");
+            return;
+        }
+
+        if (tUid != localCompUid && !_router.CanConnect(localCompUid, tUid, out _, out _, out var connErr))
+        {
+            comp.History.Add($"locate: {guid} unreachable ({connErr}).");
+            return;
+        }
+
+        var physUid = _computerQuery.TryComp(tUid, out var targetComp) &&
+                      targetComp.HostMachine is { Valid: true } hostUid &&
+                      Exists(hostUid)
+            ? hostUid
+            : tUid;
+
+        var xform = Transform(physUid);
+        var entityName = MetaData(physUid).EntityName;
+        if (xform.GridUid is { Valid: true } gridUid && Exists(gridUid))
+        {
+            var gridName = MetaData(gridUid).EntityName;
+            var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
+            comp.History.Add($"GPS [{guid}] {entityName}: Grid '{gridName}' ({localPos.X:0.0}, {localPos.Y:0.0})");
+        }
+        else
+        {
+            var mapCoords = _transform.GetMapCoordinates(physUid, xform);
+            comp.History.Add($"GPS [{guid}] {entityName}: Space/Map {mapCoords.MapId} ({mapCoords.X:0.0}, {mapCoords.Y:0.0})");
+        }
+    }
+
     private void AppendNetworkScan(EntityUid localCompUid, TerminalProgramComponent comp)
     {
         var router = _router.FindNearestRouter(localCompUid);
@@ -2697,6 +2759,9 @@ public sealed partial class TerminalSystem : EntitySystem
 
     public void UpdateTerminalUi(EntityUid progUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!_updating.Add(progUid))
             return;
 

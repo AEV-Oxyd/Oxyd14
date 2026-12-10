@@ -287,6 +287,9 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     public void UpdatePdaOsUi(EntityUid progUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!TryComp<PdaOsProgramComponent>(progUid, out var pdaOsComp))
             return;
 

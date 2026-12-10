@@ -10,6 +10,7 @@ using Content.Server.Power.EntitySystems;
 using Content.Server.Station.Systems;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
+using Content.Shared._Oxyd.Computers.Hardware;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.Servers;
@@ -60,6 +61,9 @@ public sealed partial class DataServerSystem : EntitySystem
     [Dependency] private EntityQuery<DataServerComponent> _serverQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<TerminalProgramComponent> _terminalQuery = default!;
+    [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
+
+    public const string GpsServiceId = "GpsService";
 
     private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
     private const string PasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -133,9 +137,36 @@ public sealed partial class DataServerSystem : EntitySystem
 
     private void OnDataServerMapInit(Entity<DataServerComponent> ent, ref MapInitEvent args)
     {
+        EnforceUniqueNetworkProtocols(ent);
         EnsureShiftStartPassword(ent.Owner);
         EnsureInitialRecordSlotsPrefilled(ent.Owner, ent.Comp);
         EnsureDownloadAccessComponent(ent.Owner);
+    }
+
+    private void EnforceUniqueNetworkProtocols(Entity<DataServerComponent> ent)
+    {
+        if (ent.Comp.ServerProtocols.Count == 0 || IsDebugFallbackServer(ent.Owner))
+            return;
+
+        List<string>? toRemove = null;
+        foreach (var protoId in ent.Comp.ServerProtocols)
+        {
+            if (_router.IsUniqueNetworkService(protoId) &&
+                _router.HasOtherServerWithServiceOnNetwork(ent.Owner, protoId, out _))
+            {
+                toRemove ??= new List<string>();
+                toRemove.Add(protoId);
+            }
+        }
+
+        if (toRemove == null)
+            return;
+
+        foreach (var protoId in toRemove)
+            ent.Comp.ServerProtocols.Remove(protoId);
+
+        Dirty(ent);
+        _router.UpdateDeviceGroupingTags(ent.Owner);
     }
 
     public void EnsureShiftStartPassword(EntityUid serverHostOrComp)
@@ -542,6 +573,34 @@ public sealed partial class DataServerSystem : EntitySystem
         return result;
     }
 
+    public bool IsFileAvailableForDownload(EntityUid serverHostOrComp, string filePath)
+    {
+        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        if (string.IsNullOrWhiteSpace(normPath))
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(serverHostOrComp);
+        return !accessComp.DisabledFiles.Contains(normPath);
+    }
+
+    public bool SetFileAvailableForDownload(EntityUid serverHostOrComp, string filePath, bool available)
+    {
+        if (!TryGetDataServer(serverHostOrComp, out var srv))
+            return false;
+
+        var normPath = SharedFileSystemSystem.NormalizePath(filePath);
+        if (string.IsNullOrWhiteSpace(normPath) || normPath.Length > MaxDownloadAccessPathLength)
+            return false;
+
+        var accessComp = EnsureDownloadAccessComponent(srv.Owner);
+        if (available)
+            accessComp.DisabledFiles.Remove(normPath);
+        else
+            accessComp.DisabledFiles.Add(normPath);
+
+        return true;
+    }
+
 #if DEBUG
     /// <summary>
     /// Ensures the #if DEBUG fallback central server ("DEV DEBUG SERVER") is spawned, booted, and populated.
@@ -724,13 +783,60 @@ public sealed partial class DataServerSystem : EntitySystem
 
         if (_router.IsNetworkConnected(originCompUid))
         {
-            // 1. Prefer an online real DataServer computer explicitly serving this protocol.
-            EntityUid fallbackSrvUid = EntityUid.Invalid;
-            EntityUid fallbackSrvComp = EntityUid.Invalid;
-            EntityUid? fallbackDrive = null;
-            FileSystemComponent? fallbackFs = null;
-
+            // 1. Prefer an online real DataServer computer tagged with this service protocol.
+            //    Unique network services must resolve unambiguously via network DNS.
             string? missingAppServerName = null;
+            if (!string.IsNullOrEmpty(serviceProtocol))
+            {
+                var isUniqueSvc = _router.IsUniqueNetworkService(serviceProtocol);
+                var resolvedGuid = isUniqueSvc ? _router.ResolveDns(originCompUid, serviceProtocol) : null;
+                if (!isUniqueSvc || !string.IsNullOrEmpty(resolvedGuid))
+                {
+                    foreach (var (uid, srvComp) in _router.GetReachableDevicesByTagWithComp<DataServerComponent>(originCompUid, serviceProtocol))
+                    {
+                        if (IsDebugFallbackServer(uid))
+                            continue;
+
+                        var cUid = _router.UnwrapComputerEntity(uid);
+                        if (cUid == originCompUid)
+                            continue;
+
+                        if (isUniqueSvc &&
+                            !string.Equals(_router.EnsureDeviceGuid(cUid), resolvedGuid, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        if (!_router.IsRouterOperational(uid) || !_router.HasActiveNetworkCard(cUid))
+                            continue;
+
+                        EnsureInitialRecordSlotsPrefilled(uid, srvComp);
+
+                        if (!_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
+                            continue;
+
+                        if (!HasRequiredAppsForService(fsComp, serviceProtocol))
+                        {
+                            missingAppServerName ??= GetServerDisplayName(uid);
+                            continue;
+                        }
+
+                        hostUid = uid;
+                        hostCompUid = cUid;
+                        hostDriveUid = dUid;
+                        hostFs = fsComp;
+                        return true;
+                    }
+                }
+            }
+
+            if (missingAppServerName != null)
+            {
+                error = $"Service '{serviceProtocol}' on {missingAppServerName} is missing required application(s).";
+                return false;
+            }
+
+            // 2. Any online real DataServer computer with an HDD.
             foreach (var (uid, srvComp) in _router.GetReachableDevicesWithComp<DataServerComponent>(originCompUid))
             {
                 if (IsDebugFallbackServer(uid))
@@ -748,43 +854,10 @@ public sealed partial class DataServerSystem : EntitySystem
                 if (!_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
                     continue;
 
-                if (!string.IsNullOrEmpty(serviceProtocol) && srvComp.ServerProtocols.Contains(serviceProtocol))
-                {
-                    if (!HasRequiredAppsForService(fsComp, serviceProtocol))
-                    {
-                        missingAppServerName ??= GetServerDisplayName(uid);
-                        continue;
-                    }
-
-                    hostUid = uid;
-                    hostCompUid = cUid;
-                    hostDriveUid = dUid;
-                    hostFs = fsComp;
-                    return true;
-                }
-
-                if (fallbackDrive == null)
-                {
-                    fallbackSrvUid = uid;
-                    fallbackSrvComp = cUid;
-                    fallbackDrive = dUid;
-                    fallbackFs = fsComp;
-                }
-            }
-
-            if (missingAppServerName != null)
-            {
-                error = $"Service '{serviceProtocol}' on {missingAppServerName} is missing required application(s).";
-                return false;
-            }
-
-            // 2. Any online real DataServer computer with an HDD.
-            if (fallbackDrive != null && fallbackFs != null)
-            {
-                hostUid = fallbackSrvUid;
-                hostCompUid = fallbackSrvComp;
-                hostDriveUid = fallbackDrive;
-                hostFs = fallbackFs;
+                hostUid = uid;
+                hostCompUid = cUid;
+                hostDriveUid = dUid;
+                hostFs = fsComp;
                 return true;
             }
 
@@ -1209,9 +1282,39 @@ public sealed partial class DataServerSystem : EntitySystem
         hostDriveUid = null;
         hostFs = null;
 
-        EntityUid fallbackComp = EntityUid.Invalid;
-        EntityUid? fallbackDrive = null;
-        FileSystemComponent? fallbackFs = null;
+        if (!string.IsNullOrEmpty(serviceProtocol))
+        {
+            var isUniqueSvc = _router.IsUniqueNetworkService(serviceProtocol);
+            var resolvedGuid = isUniqueSvc ? _router.ResolveDns(coreRouterHostOrComp, serviceProtocol) : null;
+            if (!isUniqueSvc || !string.IsNullOrEmpty(resolvedGuid))
+            {
+                foreach (var (uid, srvComp) in _router.GetReachableDevicesByTagWithComp<DataServerComponent>(coreRouterHostOrComp, serviceProtocol))
+                {
+                    if (IsDebugFallbackServer(uid))
+                        continue;
+
+                    var cUid = _router.UnwrapComputerEntity(uid);
+                    if (isUniqueSvc &&
+                        !string.Equals(_router.EnsureDeviceGuid(cUid), resolvedGuid, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (!_router.IsRouterOperational(uid) || !_router.HasActiveNetworkCard(cUid))
+                        continue;
+
+                    EnsureInitialRecordSlotsPrefilled(uid, srvComp);
+
+                    if (!_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
+                        continue;
+
+                    hostCompUid = cUid;
+                    hostDriveUid = dUid;
+                    hostFs = fsComp;
+                    return true;
+                }
+            }
+        }
 
         foreach (var (uid, srvComp) in _router.GetReachableDevicesWithComp<DataServerComponent>(coreRouterHostOrComp))
         {
@@ -1227,27 +1330,9 @@ public sealed partial class DataServerSystem : EntitySystem
             if (!_fileSystem.TryFindFileSystem(uid, out var dUid, out var fsComp))
                 continue;
 
-            if (!string.IsNullOrEmpty(serviceProtocol) && srvComp.ServerProtocols.Contains(serviceProtocol))
-            {
-                hostCompUid = cUid;
-                hostDriveUid = dUid;
-                hostFs = fsComp;
-                return true;
-            }
-
-            if (fallbackDrive == null)
-            {
-                fallbackComp = cUid;
-                fallbackDrive = dUid;
-                fallbackFs = fsComp;
-            }
-        }
-
-        if (fallbackDrive != null && fallbackFs != null)
-        {
-            hostCompUid = fallbackComp;
-            hostDriveUid = fallbackDrive;
-            hostFs = fallbackFs;
+            hostCompUid = cUid;
+            hostDriveUid = dUid;
+            hostFs = fsComp;
             return true;
         }
 
@@ -1330,6 +1415,126 @@ public sealed partial class DataServerSystem : EntitySystem
         return HasRequiredAppsForService(fs, serviceProtocol);
     }
 
+    private bool HasOperationalGpsHardware(EntityUid compUid)
+    {
+        if (_computerQuery.TryComp(compUid, out var comp) &&
+            (!comp.IsBooted || comp.NetworkWireCut || comp.PowerWireCut || comp.NetworkDisconnected))
+        {
+            return false;
+        }
+
+        return _statsQuery.TryComp(compUid, out var stats) && stats.IsBooted && stats.HasGpsModule;
+    }
+
+    /// <summary>
+    /// Checks whether an operational GPS service (<c>GpsService</c>) with an installed
+    /// <see cref="ComputerGpsModuleComponent"/> is available locally or reachable on the network.
+    /// </summary>
+    public bool IsGpsServiceAvailable(EntityUid originCompUid, out string error)
+    {
+        error = string.Empty;
+
+        if (TryGetDataServer(originCompUid, out var selfDs) &&
+            selfDs.Comp.ServerProtocols.Contains(GpsServiceId))
+        {
+            var selfCompUid = _router.UnwrapComputerEntity(selfDs.Owner);
+            _fileSystem.TryFindFileSystem(selfDs.Owner, out _, out var selfFs);
+            if (!HasRequiredAppsForService(selfFs, GpsServiceId))
+            {
+                error = $"Service '{GpsServiceId}' on {GetServerDisplayName(selfDs.Owner)} is missing required application(s).";
+                return false;
+            }
+
+            if (!HasOperationalGpsHardware(selfCompUid))
+            {
+                error = $"GPS service on {GetServerDisplayName(selfDs.Owner)} is missing required GPS telemetry hardware.";
+                return false;
+            }
+
+            return true;
+        }
+
+        if (!_router.HasActiveNetworkCard(originCompUid))
+        {
+            error = "No active network card installed.";
+            return false;
+        }
+
+        var originGuid = _router.EnsureDeviceGuid(originCompUid);
+        if (_router.IsGuidBlacklisted(originCompUid, originGuid))
+        {
+            error = "Station network router unreachable or blacklisted.";
+            return false;
+        }
+
+        if (!_router.IsNetworkConnected(originCompUid))
+        {
+            error = "Network offline or router unreachable.";
+            return false;
+        }
+
+        var resolvedGuid = _router.ResolveDns(originCompUid, GpsServiceId);
+        if (string.IsNullOrEmpty(resolvedGuid))
+        {
+            error = $"DNS record for '{GpsServiceId}' not found on router.";
+            return false;
+        }
+
+        if (_router.IsGuidBlacklisted(originCompUid, resolvedGuid))
+        {
+            error = $"GPS server [{resolvedGuid}] is blacklisted on router.";
+            return false;
+        }
+
+        Entity<DataServerComponent>? matchedServer = null;
+        foreach (var (uid, srvComp) in _router.GetReachableDevicesByTagWithComp<DataServerComponent>(originCompUid, GpsServiceId))
+        {
+            if (IsDebugFallbackServer(uid))
+                continue;
+
+            var compUid = _router.UnwrapComputerEntity(uid);
+            if (string.Equals(_router.EnsureDeviceGuid(compUid), resolvedGuid, StringComparison.OrdinalIgnoreCase))
+            {
+                matchedServer = (uid, srvComp);
+                break;
+            }
+        }
+
+        if (matchedServer is not { } srvEnt)
+        {
+            error = $"GPS server [{resolvedGuid}] with '{GpsServiceId}' service not reachable.";
+            return false;
+        }
+
+        var cUid = _router.UnwrapComputerEntity(srvEnt.Owner);
+        if (!_router.IsRouterOperational(srvEnt.Owner) || !_router.HasActiveNetworkCard(cUid))
+        {
+            error = $"GPS server {GetServerDisplayName(srvEnt.Owner)} is offline.";
+            return false;
+        }
+
+        if (!_router.CanConnect(originCompUid, cUid, out _, out _, out var connErr))
+        {
+            error = $"GPS server {GetServerDisplayName(srvEnt.Owner)} unreachable ({connErr}).";
+            return false;
+        }
+
+        _fileSystem.TryFindFileSystem(srvEnt.Owner, out _, out var fsComp);
+        if (!HasRequiredAppsForService(fsComp, GpsServiceId))
+        {
+            error = $"Service '{GpsServiceId}' on {GetServerDisplayName(srvEnt.Owner)} is missing required application(s).";
+            return false;
+        }
+
+        if (!HasOperationalGpsHardware(cUid))
+        {
+            error = $"GPS service on {GetServerDisplayName(srvEnt.Owner)} is missing required GPS telemetry hardware.";
+            return false;
+        }
+
+        return true;
+    }
+
     public EntityUid? GetServerDrive(EntityUid serverUid, out FileSystemComponent? fs)
     {
         fs = null;
@@ -1369,12 +1574,9 @@ public sealed partial class DataServerSystem : EntitySystem
 
         if (_router.IsNetworkConnected(originCompUid))
         {
-            foreach (var (uid, srvComp) in _router.GetReachableDevicesWithComp<DataServerComponent>(originCompUid))
+            foreach (var (uid, srvComp) in _router.GetReachableDevicesByTagWithComp<DataServerComponent>(originCompUid, "DownloadService"))
             {
                 if (IsDebugFallbackServer(uid))
-                    continue;
-
-                if (!srvComp.ServerProtocols.Contains("DownloadService"))
                     continue;
 
                 var cUid = _router.UnwrapComputerEntity(uid);
@@ -1589,6 +1791,8 @@ public sealed partial class DataServerSystem : EntitySystem
         (string Path, string Name, string Ext, string ProtoId, string Title)[] catalog =
         [
             ("/bin/notekeeper.nte", "notekeeper", "nte", "NotekeeperProgram", "Notekeeper"),
+            ("/bin/download_server.nte", "download_server", "nte", "DownloadServerProgram", "Download Service"),
+            ("/bin/news_service.nte", "news_service", "nte", "NewsServiceProgram", "News Feed Service"),
             ("/bin/file_browser.nte", "file_browser", "nte", "OxydFileBrowserProgram", "File Browser"),
             ("/bin/nanotask.nte", "nanotask", "nte", "NanoTaskProgram", "Tasks"),
             ("/bin/crew_manifest.nte", "crew_manifest", "nte", "CrewManifestProgram", "Crew Manifest"),
@@ -1600,6 +1804,7 @@ public sealed partial class DataServerSystem : EntitySystem
             ("/bin/netprobe.nte", "netprobe", "nte", "NetProbeProgram", "NetProbe"),
             ("/bin/logprobe.nte", "logprobe", "nte", "LogProbeProgram", "LogProbe"),
             ("/bin/net_navigator.nte", "net_navigator", "nte", "OxydNetNavigatorProgram", "NetNavigator"),
+            ("/bin/net_master.nte", "net_master", "nte", "OxydNetworkMasterProgram", "Network Master"),
             ("/bin/security_lock.nte", "security_lock", "nte", "OxydSecurityLockProgram", "Security Lock"),
             ("/bin/packet_sniffer.nte", "packet_sniffer", "nte", "OxydPacketSnifferProgram", "Packet Sniffer"),
             ("/bin/medtek.nte", "medtek", "nte", "MedTekProgram", "MedTek"),

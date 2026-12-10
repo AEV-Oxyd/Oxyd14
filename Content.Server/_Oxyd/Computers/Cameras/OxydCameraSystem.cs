@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using Content.Server._Oxyd.Computers.Hardware;
 using Content.Server._Oxyd.Computers.Network;
+using Content.Server._Oxyd.Computers.Servers;
 using Content.Server.Power.Components;
 using Content.Server.SurveillanceCamera;
 using Content.Server.SurveillanceCamera.Systems;
@@ -67,6 +68,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
 {
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
+    [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private SharedDeviceGuidSystem _guid = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
@@ -1449,7 +1451,11 @@ public sealed partial class OxydCameraSystem : EntitySystem
 
     public void UpdateProgramUi(EntityUid progUid, EntityUid compUid, SurveillanceCameraProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var online = _router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid);
+        var hasGps = online && _dataServer.IsGpsServiceAvailable(compUid, out _);
         var routerLabel = "OFFLINE";
         var dirEntries = new List<CameraDirectoryEntryDto>();
         var zoneSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "All" };
@@ -1475,11 +1481,16 @@ public sealed partial class OxydCameraSystem : EntitySystem
                 var hasLog = _logQuery.TryComp(cam.Owner, out var lc);
                 var hasMic = hasLog ? lc!.HasMicrophoneUpgrade : HasComp<SurveillanceCameraMicrophoneComponent>(cam.Owner);
 
-                var camXform = Transform(cam.Owner);
-                NetEntity? camGridNet = camXform.GridUid is { Valid: true } gUid ? GetNetEntity(gUid) : null;
-                var camLocalPos = camXform.GridUid is { Valid: true } g2
-                    ? Vector2.Transform(_transform.GetWorldPosition(camXform), _transform.GetInvWorldMatrix(g2))
-                    : _transform.GetWorldPosition(camXform);
+                NetEntity? camGridNet = null;
+                var camLocalPos = Vector2.Zero;
+                if (hasGps)
+                {
+                    var camXform = Transform(cam.Owner);
+                    camGridNet = camXform.GridUid is { Valid: true } gUid ? GetNetEntity(gUid) : null;
+                    camLocalPos = camXform.GridUid is { Valid: true } g2
+                        ? Vector2.Transform(_transform.GetWorldPosition(camXform), _transform.GetInvWorldMatrix(g2))
+                        : _transform.GetWorldPosition(camXform);
+                }
 
                 dirEntries.Add(new CameraDirectoryEntryDto(
                     GetNetEntity(cam.Owner),
@@ -1604,7 +1615,8 @@ public sealed partial class OxydCameraSystem : EntitySystem
                 effectiveAuthLabel,
                 comp.SelectedAccFilePath,
                 accFiles,
-                stationGrid));
+                hasGps ? stationGrid : null,
+                hasGps));
         }
     }
 
@@ -1689,6 +1701,9 @@ public sealed partial class OxydCameraSystem : EntitySystem
         var q = EntityQueryEnumerator<SurveillanceCameraProgramComponent, ProgramComponent>();
         while (q.MoveNext(out var progUid, out var comp, out var prog))
         {
+            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                continue;
+
             if ((comp.ActiveCameraUid == camUid || comp.ActiveCameraUids.Contains(camUid)) &&
                 prog.Computer is { } compUid)
             {
@@ -1702,6 +1717,9 @@ public sealed partial class OxydCameraSystem : EntitySystem
         var q = EntityQueryEnumerator<SurveillanceCameraProgramComponent, ProgramComponent>();
         while (q.MoveNext(out var progUid, out var comp, out var prog))
         {
+            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                continue;
+
             if ((comp.ActiveViewers.Count > 0 || comp.ActiveCameraUid == camUid || comp.ActiveCameraUids.Contains(camUid)) &&
                 prog.Computer is { } compUid)
             {

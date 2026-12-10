@@ -55,6 +55,8 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
     private Vector2 _lastBoundsMin;
     private Vector2 _lastBoundsMax;
 
+    public event Action<DrawingHandleScreen>? PostDrawAction;
+
     public OxydFittedNavMap()
     {
         WorldMinRange = 4f;
@@ -350,6 +352,44 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
         _lastBoundsMax = max;
         _lastHadGeometry = hasTileGeometry;
         return hasTileGeometry;
+    }
+
+    protected override void Draw(DrawingHandleScreen handle)
+    {
+        base.Draw(handle);
+        PostDrawAction?.Invoke(handle);
+    }
+
+    public bool TryCoordsToScreen(NetEntity? gridEntity, Vector2 localPos, out Vector2 screenPos)
+    {
+        screenPos = Vector2.Zero;
+        if (MapUid == null || Xform == null)
+            return false;
+
+        var offset = GetOffset();
+        if (gridEntity is { } gNet && EntManager.TryGetEntity(gNet, out var gUid))
+        {
+            if (gUid == MapUid)
+            {
+                var pos = localPos - offset;
+                screenPos = ScalePosition(new Vector2(pos.X, -pos.Y));
+                return true;
+            }
+
+            var xformSys = EntManager.System<SharedTransformSystem>();
+            var mapPos = xformSys.ToMapCoordinates(new EntityCoordinates(gUid.Value, localPos));
+            if (mapPos.MapId == MapId.Nullspace)
+                return false;
+
+            var gridPos = Vector2.Transform(mapPos.Position, xformSys.GetInvWorldMatrix(Xform)) - offset;
+            screenPos = ScalePosition(new Vector2(gridPos.X, -gridPos.Y));
+            return true;
+        }
+
+        var xform = EntManager.System<SharedTransformSystem>();
+        var fallbackGridPos = Vector2.Transform(localPos, xform.GetInvWorldMatrix(Xform)) - offset;
+        screenPos = ScalePosition(new Vector2(fallbackGridPos.X, -fallbackGridPos.Y));
+        return true;
     }
 }
 

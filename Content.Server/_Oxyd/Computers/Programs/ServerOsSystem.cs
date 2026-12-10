@@ -381,9 +381,22 @@ public sealed partial class ServerOsSystem : EntitySystem
             return;
         }
 
+        var svcName = string.IsNullOrWhiteSpace(svcProto.Name) ? svcProto.ID : svcProto.Name;
         var enabled = !dsEnt.Comp.ServerProtocols.Contains(svcProto.ID);
         if (enabled)
         {
+            if (svcProto.UniqueInNetwork &&
+                _router.HasOtherServerWithServiceOnNetwork(dsEnt.Owner, svcProto.ID, out _))
+            {
+                _computer.SendProgramActionToast(
+                    ent.Owner,
+                    $"Service '{svcName}' is already provided by another server on this network.",
+                    args.Actor,
+                    ComputerToastSeverity.Warning);
+                UpdateUi(ent.Owner);
+                return;
+            }
+
             dsEnt.Comp.ServerProtocols.Add(svcProto.ID);
         }
         else
@@ -394,9 +407,9 @@ public sealed partial class ServerOsSystem : EntitySystem
         }
 
         Dirty(dsEnt);
+        _router.UpdateDeviceGroupingTags(dsEnt.Owner);
         _router.RefreshAllRouterProgramUis();
 
-        var svcName = string.IsNullOrWhiteSpace(svcProto.Name) ? svcProto.ID : svcProto.Name;
         _computer.SendProgramActionToast(
             ent.Owner,
             enabled ? $"Enabled service '{svcName}'." : $"Disabled service '{svcName}'.",
@@ -559,6 +572,9 @@ public sealed partial class ServerOsSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!TryComp<DataServerOsProgramComponent>(progUid, out var osComp) ||
             !_programQuery.TryComp(progUid, out var prog) ||
             prog.Computer is not { } compUid ||

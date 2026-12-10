@@ -196,3 +196,13 @@ public sealed partial class ActiveMobileNetworkEndpointComponent : Component
     public TimeSpan NextUpdate = TimeSpan.Zero;
     public EntityUid? LastRouter;
 }
+
+/// <summary>
+/// Active Component attached ONLY to mobile routers (<see cref="NetworkRouterComponent.IsMobileRouter"/>)
+/// so their single static-router uplink is refreshed at a 1.0s cadence without triggering topology rebuilds.
+/// </summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class ActiveMobileRouterComponent : Component
+{
+    public TimeSpan NextUpdate = TimeSpan.Zero;
+}

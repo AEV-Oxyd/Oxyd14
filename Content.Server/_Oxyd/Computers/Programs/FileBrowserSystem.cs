@@ -297,6 +297,9 @@ public sealed partial class FileBrowserSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid, EntityUid compUid, FileBrowserProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var files = new List<FileBrowserItemDto>();
         var hasHdd = _fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fsComp);
 

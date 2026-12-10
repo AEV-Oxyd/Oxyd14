@@ -291,7 +291,7 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid, EntityUid compUid, ResearchConsoleProgramComponent comp)
     {
-        if (!_ui.HasUi(progUid, ProgramUiKey.Key))
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
             return;
 
         if (_computer.IsHostLocked(compUid))

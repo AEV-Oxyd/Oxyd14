@@ -14,6 +14,7 @@ public sealed class DownloaderProgramBui(EntityUid owner, Enum uiKey) : ProgramB
 public sealed class RouterProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<RouterUiControl>(owner, uiKey);
 public sealed class PacketSnifferProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<PacketSnifferUiControl>(owner, uiKey);
 public sealed class NetNavigatorProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<NetNavigatorUiControl>(owner, uiKey);
+public sealed class NetworkMasterProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<NetworkMasterUiControl>(owner, uiKey);
 public sealed class SecurityLockProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<SecurityLockUiControl>(owner, uiKey);
 public sealed class ApcControlProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ApcControlUiControl>(owner, uiKey);
 public sealed class AtmosControlProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<AtmosControlUiControl>(owner, uiKey);
@@ -41,6 +42,8 @@ public sealed class ResearchConsoleProgramBui(EntityUid owner, Enum uiKey) : Pro
 public sealed class AnalysisConsoleProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<AnalysisConsoleUiControl>(owner, uiKey);
 public sealed class RoboticsControlProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<RoboticsControlUiControl>(owner, uiKey);
 public sealed class RecordSyncProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<RecordSyncUiControl>(owner, uiKey);
+public sealed class SimpleServiceProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<SimpleServiceUiControl>(owner, uiKey);
+public sealed class DownloadServerProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<DownloadServerUiControl>(owner, uiKey);
 public sealed class ServerOsProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<ServerOsUiControl>(owner, uiKey);
 public sealed class KioskOsProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<KioskOsUiControl>(owner, uiKey);
 public sealed class VendingProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<VendingUiControl>(owner, uiKey);

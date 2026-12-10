@@ -57,6 +57,9 @@ public sealed partial class ThermomachineProgramSystem : EntitySystem
         var query = EntityQueryEnumerator<ThermomachineProgramComponent, ProgramComponent>();
         while (query.MoveNext(out var progUid, out var comp, out var prog))
         {
+            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                continue;
+
             if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
                 continue;
 
@@ -130,6 +133,9 @@ public sealed partial class ThermomachineProgramSystem : EntitySystem
 
     private void UpdateUi(EntityUid progUid, EntityUid compUid, ThermomachineProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!_computerQuery.TryComp(compUid, out var cComp) ||
             cComp.HostMachine is not { Valid: true } hostUid ||
             !_thermoQuery.TryComp(hostUid, out var thermo))

@@ -368,6 +368,7 @@ public sealed class AtmosControlUiState : BoundUserInterfaceState
     public string? SelectedAccFilePath { get; }
     public List<string> AvailableAccFiles { get; }
     public List<RemoteAtmosTargetDto> AvailableTargets { get; }
+    public bool HasGpsService { get; }
 
     public AtmosControlUiState(
         bool hasTelemetry,
@@ -393,7 +394,8 @@ public sealed class AtmosControlUiState : BoundUserInterfaceState
         string? selectedAccFilePath = null,
         List<string>? availableAccFiles = null,
         List<RemoteAtmosTargetDto>? availableTargets = null,
-        bool isRemoteConsole = false)
+        bool isRemoteConsole = false,
+        bool hasGpsService = true)
     {
         HasTelemetry = hasTelemetry;
         IsDeviceLinkEnabled = isDeviceLinkEnabled;
@@ -419,6 +421,7 @@ public sealed class AtmosControlUiState : BoundUserInterfaceState
         SelectedAccFilePath = selectedAccFilePath;
         AvailableAccFiles = availableAccFiles ?? new List<string>();
         AvailableTargets = availableTargets ?? new List<RemoteAtmosTargetDto>();
+        HasGpsService = hasGpsService;
     }
 }
 

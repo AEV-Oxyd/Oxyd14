@@ -234,6 +234,12 @@ public sealed partial class DownloaderSystem : EntitySystem
             return;
         }
 
+        if (!isUpload && !_dataServer.IsFileAvailableForDownload(srvHostUid, cleanPath))
+        {
+            dlComp.StatusMessage = $"Download refused: '{cleanPath}' is not published by the repository server.";
+            return;
+        }
+
         if (!isUpload && !CanDownloadFile(compUid, actor, srvHostUid, sourceFile, out var requiredLabels))
         {
             dlComp.StatusMessage = $"Download denied: requires {string.Join(" / ", requiredLabels)} access.";
@@ -373,6 +379,9 @@ public sealed partial class DownloaderSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid, EntityUid compUid, DownloaderProgramComponent dlComp, EntityUid? actor = null)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var effectiveActor = actor ?? dlComp.LastActor;
         if (effectiveActor != null && !Exists(effectiveActor.Value))
             effectiveActor = null;
@@ -416,6 +425,9 @@ public sealed partial class DownloaderSystem : EntitySystem
             foreach (var (path, file) in srvFs.Files)
             {
                 if (_fileSystem.IsCopyProtected(file))
+                    continue;
+
+                if (!_dataServer.IsFileAvailableForDownload(srvUid, path))
                     continue;
 
                 var cat = file switch

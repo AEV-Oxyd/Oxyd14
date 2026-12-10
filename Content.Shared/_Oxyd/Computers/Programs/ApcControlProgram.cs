@@ -102,6 +102,7 @@ public sealed class ApcControlUiState : BoundUserInterfaceState
     public string? SelectedAccFilePath { get; }
     public List<string> AvailableAccFiles { get; }
     public List<RemoteApcTargetDto> AvailableTargets { get; }
+    public bool HasGpsService { get; }
 
     public ApcControlUiState(
         bool hasTelemetry,
@@ -119,7 +120,8 @@ public sealed class ApcControlUiState : BoundUserInterfaceState
         string? selectedAccFilePath = null,
         List<string>? availableAccFiles = null,
         List<RemoteApcTargetDto>? availableTargets = null,
-        bool isRemoteConsole = false)
+        bool isRemoteConsole = false,
+        bool hasGpsService = true)
     {
         HasTelemetry = hasTelemetry;
         IsDeviceLinkEnabled = isDeviceLinkEnabled;
@@ -137,6 +139,7 @@ public sealed class ApcControlUiState : BoundUserInterfaceState
         SelectedAccFilePath = selectedAccFilePath;
         AvailableAccFiles = availableAccFiles ?? new List<string>();
         AvailableTargets = availableTargets ?? new List<RemoteApcTargetDto>();
+        HasGpsService = hasGpsService;
     }
 }
 

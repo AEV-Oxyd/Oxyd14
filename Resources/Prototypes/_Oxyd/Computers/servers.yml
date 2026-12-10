@@ -1,5 +1,6 @@
 - type: entity
-  id: BaseDataServer
+  abstract: true
+  id: BaseOxydDataServer
   parent: [ BaseMachinePowered, ConstructibleMachine, StructureHealthMachineStrong ]
   name: data server
   description: A high-capacity network server hosting station databases and network files via its internal computer module.
@@ -19,9 +20,6 @@
     deviceNetId: Wired
     autoConnect: true
   - type: DataServer
-    serverProtocols:
-      - DownloadService
-      - NewsService
   - type: AccessReader
     access: [["SystemAdmin"]]
   - type: EmbeddedComputerHost
@@ -50,8 +48,19 @@
   - type: Appearance
 
 - type: entity
+  id: BaseDataServer
+  parent: BaseOxydDataServer
+  name: data server
+  description: A high-capacity network server hosting station databases and network files via its internal computer module.
+  components:
+  - type: DataServer
+    serverProtocols:
+      - DownloadService
+      - NewsService
+
+- type: entity
   id: StationManifestServer
-  parent: BaseDataServer
+  parent: BaseOxydDataServer
   name: crew manifest server
   description: Physical mainframe maintaining the station crew roster and department allocations.
   components:
@@ -66,7 +75,7 @@
 
 - type: entity
   id: StationRecordsServer
-  parent: BaseDataServer
+  parent: BaseOxydDataServer
   name: station records server
   description: Secure database server hosting personnel employment and security records.
   components:

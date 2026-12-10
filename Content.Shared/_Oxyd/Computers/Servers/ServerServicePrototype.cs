@@ -24,4 +24,10 @@ public sealed partial class ServerServicePrototype : IPrototype
     /// </summary>
     [DataField]
     public List<string> RequiredApps { get; private set; } = new();
+
+    /// <summary>
+    /// Whether only one server on a network may advertise/fulfill this service at a time.
+    /// </summary>
+    [DataField]
+    public bool UniqueInNetwork { get; private set; }
 }

@@ -457,6 +457,12 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
             return;
 
         _lastState = state;
+        _mapModeBtn.Disabled = !state.HasGpsService;
+        _mapModeBtn.ToolTip = state.HasGpsService
+            ? "View cameras on station map"
+            : "GPS service unavailable — requires an operational GPS server";
+        if (!state.HasGpsService && _mapMode)
+            SetMapMode(false);
 
         // Rebuild zone buttons
         _zoneBar.RemoveAllChildren();

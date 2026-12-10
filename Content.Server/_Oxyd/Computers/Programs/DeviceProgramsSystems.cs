@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Server._Oxyd.Computers.Hardware;
 using Content.Server._Oxyd.Computers.Network;
+using Content.Server._Oxyd.Computers.Servers;
 using Content.Server.Atmos.Monitor.Components;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
@@ -47,6 +48,7 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
+    [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private LockSystem _lock = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
@@ -461,9 +463,13 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
     private void UpdateApcUi(EntityUid progUid, EntityUid compUid, ApcControlProgramComponent comp, bool skipRemoteStatusSync = false)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var dlEnabled = _computerQuery.TryComp(compUid, out var cComp) && cComp.AllowDeviceLink && !cComp.DeviceLinkWireCut;
         var isRemoteConsole = cComp?.HostMachine == null || !_apcQuery.HasComp(cComp.HostMachine.Value);
-        var targets = GetAvailableApcTargets(compUid, comp, out var selectedApcUid, out var selectedGuid);
+        var hasGps = _dataServer.IsGpsServiceAvailable(compUid, out _);
+        var targets = GetAvailableApcTargets(compUid, comp, out var selectedApcUid, out var selectedGuid, hasGps);
         var accFiles = GetAvailableAccFilePaths(compUid, ref comp.SelectedAccFilePath);
         var isAuthorized = selectedApcUid != null && IsApcTargetAuthorized(compUid, comp, selectedApcUid.Value, selectedGuid);
 
@@ -502,7 +508,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             comp.SelectedAccFilePath,
             accFiles,
             targets,
-            isRemoteConsole);
+            isRemoteConsole,
+            hasGps);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
             _ui.SetUiState(progUid, ProgramUiKey.Key, state);
@@ -1183,9 +1190,13 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
     private void UpdateAtmosUi(EntityUid progUid, EntityUid compUid, AtmosControlProgramComponent comp, bool skipRemoteStatusSync = false)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var dlEnabled = _computerQuery.TryComp(compUid, out var cComp) && cComp.AllowDeviceLink && !cComp.DeviceLinkWireCut;
         var isRemoteConsole = cComp?.HostMachine == null || !_airAlarmQuery.HasComp(cComp.HostMachine.Value);
-        var targets = GetAvailableAtmosTargets(compUid, comp, out var selectedAlarmUid, out var selectedAlarmGuid, out _, out var selectedApcGuid);
+        var hasGps = _dataServer.IsGpsServiceAvailable(compUid, out _);
+        var targets = GetAvailableAtmosTargets(compUid, comp, out var selectedAlarmUid, out var selectedAlarmGuid, out _, out var selectedApcGuid, hasGps);
         var accFiles = GetAvailableAccFilePaths(compUid, ref comp.SelectedAccFilePath);
         var isAuthorized = selectedAlarmUid != null &&
                            IsAtmosTargetAuthorized(compUid, comp, selectedAlarmUid.Value, selectedAlarmGuid, selectedApcGuid);
@@ -1239,7 +1250,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 comp.SelectedAccFilePath,
                 accFiles,
                 targets,
-                true);
+                true,
+                hasGps);
 
             if (_ui.HasUi(progUid, ProgramUiKey.Key))
                 _ui.SetUiState(progUid, ProgramUiKey.Key, lockedState);
@@ -1280,7 +1292,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             comp.SelectedAccFilePath,
             accFiles,
             targets,
-            isRemoteConsole);
+            isRemoteConsole,
+            hasGps);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
             _ui.SetUiState(progUid, ProgramUiKey.Key, state);
@@ -1418,7 +1431,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         EntityUid compUid,
         ApcControlProgramComponent comp,
         out EntityUid? selectedApcUid,
-        out string selectedGuid)
+        out string selectedGuid,
+        bool hasGps = true)
     {
         selectedApcUid = null;
         selectedGuid = string.Empty;
@@ -1449,11 +1463,16 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
                 load = (int) MathF.Ceiling(netBat.NetworkBattery.CurrentSupply);
             }
 
-            var apcXform = Transform(apcUid);
-            NetEntity? gridNet = apcXform.GridUid is { Valid: true } gUid ? GetNetEntity(gUid) : null;
-            var localPos = apcXform.GridUid is { Valid: true } g2
-                ? Vector2.Transform(_transform.GetWorldPosition(apcXform), _transform.GetInvWorldMatrix(g2))
-                : _transform.GetWorldPosition(apcXform);
+            NetEntity? gridNet = null;
+            var localPos = Vector2.Zero;
+            if (hasGps)
+            {
+                var apcXform = Transform(apcUid);
+                gridNet = apcXform.GridUid is { Valid: true } gUid ? GetNetEntity(gUid) : null;
+                localPos = apcXform.GridUid is { Valid: true } g2
+                    ? Vector2.Transform(_transform.GetWorldPosition(apcXform), _transform.GetInvWorldMatrix(g2))
+                    : _transform.GetWorldPosition(apcXform);
+            }
 
             entries.Add((apcUid, guid, new RemoteApcTargetDto(
                 guid,
@@ -1503,7 +1522,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
         out EntityUid? selectedAlarmUid,
         out string selectedAlarmGuid,
         out EntityUid? selectedApcUid,
-        out string selectedApcGuid)
+        out string selectedApcGuid,
+        bool hasGps = true)
     {
         selectedAlarmUid = null;
         selectedAlarmGuid = string.Empty;
@@ -1582,11 +1602,16 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
             var areaLabel = MetaData(alarmUid).EntityName;
 
-            var alarmXform = Transform(alarmUid);
-            NetEntity? gridNet = alarmXform.GridUid is { Valid: true } gUid ? GetNetEntity(gUid) : null;
-            var localPos = alarmXform.GridUid is { Valid: true } g2
-                ? Vector2.Transform(_transform.GetWorldPosition(alarmXform), _transform.GetInvWorldMatrix(g2))
-                : _transform.GetWorldPosition(alarmXform);
+            NetEntity? gridNet = null;
+            var localPos = Vector2.Zero;
+            if (hasGps)
+            {
+                var alarmXform = Transform(alarmUid);
+                gridNet = alarmXform.GridUid is { Valid: true } gUid ? GetNetEntity(gUid) : null;
+                localPos = alarmXform.GridUid is { Valid: true } g2
+                    ? Vector2.Transform(_transform.GetWorldPosition(alarmXform), _transform.GetInvWorldMatrix(g2))
+                    : _transform.GetWorldPosition(alarmXform);
+            }
 
             entries.Add((alarmUid, alarmGuid, apcUid, apcGuid, new RemoteAtmosTargetDto(
                 alarmGuid,
@@ -2449,6 +2474,9 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
 
     private void UpdateLatheUi(EntityUid progUid, EntityUid compUid, LatheControlProgramComponent comp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         var dlEnabled = _computerQuery.TryComp(compUid, out var cComp) && cComp.AllowDeviceLink && !cComp.DeviceLinkWireCut;
         var recipes = new List<LatheBlueprintEntryDto>();
         var seen = new HashSet<(bool FromDisk, string RecipeId, string FilePath)>();

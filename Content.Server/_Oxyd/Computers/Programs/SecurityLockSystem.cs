@@ -513,6 +513,9 @@ public sealed partial class SecurityLockSystem : EntitySystem
 
     public void UpdateUi(EntityUid progUid, EntityUid compUid, SecurityLockProgramComponent progComp)
     {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
         if (!_computerQuery.TryComp(compUid, out var comp))
             return;
 

@@ -334,6 +334,7 @@ public sealed class SurveillanceCameraUiState : BoundUserInterfaceState
     public string? SelectedAccFilePath { get; }
     public List<string> AvailableAccFiles { get; }
     public NetEntity? StationGrid { get; }
+    public bool HasGpsService { get; }
 
     public SurveillanceCameraUiState(
         bool online,
@@ -358,7 +359,8 @@ public sealed class SurveillanceCameraUiState : BoundUserInterfaceState
         string authorizedByLabel = "",
         string? selectedAccFilePath = null,
         List<string>? availableAccFiles = null,
-        NetEntity? stationGrid = null)
+        NetEntity? stationGrid = null,
+        bool hasGpsService = true)
     {
         Online = online;
         RouterLabel = routerLabel;
@@ -383,5 +385,6 @@ public sealed class SurveillanceCameraUiState : BoundUserInterfaceState
         SelectedAccFilePath = selectedAccFilePath;
         AvailableAccFiles = availableAccFiles ?? new List<string>();
         StationGrid = stationGrid;
+        HasGpsService = hasGpsService;
     }
 }
