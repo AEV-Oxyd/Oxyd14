@@ -77,7 +77,7 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             Dirty(ent);
         }
 
-        AppendSyncLog(ent.Comp, "Network Core OS initialized. Automatic record provisioning armed.");
+        AppendSyncLog(ent.Comp, "Network Core OS initialized.");
         if (ent.Comp.AutoSyncRecords)
         {
             var station = _station.GetOwningStation(args.ComputerUid) ?? _station.GetStationsSet().FirstOrDefault();
@@ -194,8 +194,8 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             case NetworkCoreOsAction.ToggleAutoSync:
                 ent.Comp.AutoSyncRecords = !ent.Comp.AutoSyncRecords;
                 AppendSyncLog(ent.Comp, ent.Comp.AutoSyncRecords
-                    ? "Auto-provisioning of joining crew ENABLED."
-                    : "Auto-provisioning of joining crew PAUSED.");
+                    ? "Auto-provisioning of new crew ENABLED."
+                    : "Auto-provisioning of new crew DISABLED.");
                 Dirty(ent);
                 break;
 

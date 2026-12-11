@@ -1841,6 +1841,13 @@
         size: 4096
         programId: RecordSyncProgram
         title: "Record Sync"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
       "/bin/crew_manifest.nte": !type:ProgramVirtualFile
         name: crew_manifest
         extension: nte
@@ -2388,6 +2395,13 @@
         size: 4096
         programId: RecordSyncProgram
         title: "Record Sync"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
       "/bin/cameras.nte": !type:ProgramVirtualFile
         name: cameras
         extension: nte
@@ -2573,7 +2587,50 @@
         extension: cfg
         directory: /sys/
         size: 64
-        textContent: "/bin/server_os.ntos\n/bin/record_sync.nte"
+        textContent: "/bin/server_os.ntos\n/bin/crew_manifest.nte\n/bin/record_sync.nte"
+      "/bin/server_os.ntos": !type:ProgramVirtualFile
+        name: server_os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        programId: ServerOsProgram
+        title: "NTOS Server OS"
+        ramUsageMb: 32
+      "/bin/crew_manifest.nte": !type:ProgramVirtualFile
+        name: crew_manifest
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: CrewManifestProgram
+        title: "Crew Manifest"
+      "/bin/record_sync.nte": !type:ProgramVirtualFile
+        name: record_sync
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: RecordSyncProgram
+        title: "Record Sync"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
 
 - type: entity
   parent: ComputerPartHardDriveServer
@@ -2587,7 +2644,66 @@
         extension: cfg
         directory: /sys/
         size: 64
-        textContent: "/bin/server_os.ntos\n/bin/record_sync.nte"
+        textContent: "/bin/server_os.ntos\n/bin/station_records.nte\n/bin/record_sync.nte"
+      "/bin/server_os.ntos": !type:ProgramVirtualFile
+        name: server_os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        programId: ServerOsProgram
+        title: "NTOS Server OS"
+        ramUsageMb: 32
+      "/bin/station_records.nte": !type:ProgramVirtualFile
+        name: station_records
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: StationRecordsProgram
+        title: "Station Records"
+        ramUsageMb: 12
+      "/bin/criminal_records.nte": !type:ProgramVirtualFile
+        name: criminal_records
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: CriminalRecordsProgram
+        title: "Criminal Records"
+        ramUsageMb: 12
+      "/bin/wanted_list.nte": !type:ProgramVirtualFile
+        name: wanted_list
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: WantedListProgram
+        title: "Wanted List"
+      "/bin/record_sync.nte": !type:ProgramVirtualFile
+        name: record_sync
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: RecordSyncProgram
+        title: "Record Sync"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
 
 - type: entity
   parent: ComputerPartHardDriveServer
@@ -2602,6 +2718,14 @@
         directory: /sys/
         size: 64
         textContent: "/bin/server_os.ntos\n/bin/gps_service.nte"
+      "/bin/server_os.ntos": !type:ProgramVirtualFile
+        name: server_os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        programId: ServerOsProgram
+        title: "NTOS Server OS"
+        ramUsageMb: 32
       "/bin/gps_service.nte": !type:ProgramVirtualFile
         name: gps_service
         extension: nte
@@ -2609,6 +2733,27 @@
         size: 4096
         programId: GpsServiceProgram
         title: "GPS Telemetry Service"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
 
 - type: entity
   parent: BaseItem
@@ -2836,6 +2981,13 @@
         size: 4096
         programId: RecordSyncProgram
         title: "Record Sync"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
 
 - type: entity
   parent: BaseProgramDisk
