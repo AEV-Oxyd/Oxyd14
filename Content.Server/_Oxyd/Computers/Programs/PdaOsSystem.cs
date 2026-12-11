@@ -252,18 +252,31 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     private void OnPdaOsInvokePort(Entity<PdaOsProgramComponent> ent, ref PdaOsInvokeDevicePortMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        _computer.TryInvokeDeviceLinkPort(compUid, args.PortId, args.IsHostPort, args.Command, args.Argument, out _, args.Actor);
+        _computer.TryInvokeDeviceLinkPort(
+            compUid,
+            ComputerRateLimitSystem.Clamp(args.PortId, 64),
+            args.IsHostPort,
+            ComputerRateLimitSystem.Clamp(args.Command, 64),
+            ComputerRateLimitSystem.Clamp(args.Argument, 256),
+            out _,
+            args.Actor);
         UpdatePdaOsUi(ent.Owner);
     }
 
     private void OnPdaOsShutDown(Entity<PdaOsProgramComponent> ent, ref PdaOsShutDownMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -275,6 +288,9 @@ public sealed partial class PdaOsSystem : EntitySystem
 
     private void OnPdaOsLogoutAuth(Entity<PdaOsProgramComponent> ent, ref PdaOsLogoutAuthMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 

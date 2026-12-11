@@ -90,6 +90,20 @@ public sealed class DownloadServerUiControl : ProgramUiControl
         headerCard.AddChild(headerCol);
         root.AddChild(headerCard);
 
+        var bodyScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
+        var bodyCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+
         // Selected file access configuration panel
         var accessCard = new ContentPanelContainer
         {
@@ -141,22 +155,31 @@ public sealed class DownloadServerUiControl : ProgramUiControl
         };
         accessHeaderRow.AddChild(_clearAccessBtn);
 
+        var authedTagsScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            MaxHeight = 140,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
         _authedTagsWrap = new ContentWrapContainer
         {
             Name = "DownloadServerAuthedTagsWrap",
+            HorizontalExpand = true,
             HorizontalSeparation = 6,
             VerticalSeparation = 4
         };
+        authedTagsScroll.AddChild(_authedTagsWrap);
 
         accessCol.AddChild(_selectedFileLabel);
         accessCol.AddChild(_selectedFileRulesLabel);
         accessCol.AddChild(accessHeaderRow);
-        accessCol.AddChild(_authedTagsWrap);
+        accessCol.AddChild(authedTagsScroll);
         accessCard.AddChild(accessCol);
-        root.AddChild(accessCard);
+        bodyCol.AddChild(accessCard);
 
         // Repository files list
-        root.AddChild(new ContentLabel
+        bodyCol.AddChild(new ContentLabel
         {
             Name = "DownloadServerFilesHeaderLabel",
             Text = "REPOSITORY FILES:",
@@ -164,11 +187,6 @@ public sealed class DownloadServerUiControl : ProgramUiControl
             FontColorOverride = Color.FromHex("#00D4FF")
         });
 
-        var scroll = new ContentScrollContainer
-        {
-            HorizontalExpand = true,
-            VerticalExpand = true
-        };
         _filesContainer = new ContentBoxContainer
         {
             Name = "DownloadServerFilesContainer",
@@ -176,8 +194,9 @@ public sealed class DownloadServerUiControl : ProgramUiControl
             HorizontalExpand = true,
             SeparationOverride = 4
         };
-        scroll.AddChild(_filesContainer);
-        root.AddChild(scroll);
+        bodyCol.AddChild(_filesContainer);
+        bodyScroll.AddChild(bodyCol);
+        root.AddChild(bodyScroll);
 
         AddChild(root);
     }

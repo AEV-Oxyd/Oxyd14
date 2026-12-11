@@ -28,19 +28,14 @@ public sealed partial class NetworkMasterSystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    private EntityQuery<OxydComputerComponent> _computerQuery;
-    private EntityQuery<NetworkRouterComponent> _routerQuery;
-    private EntityQuery<DeviceGuidComponent> _guidQuery;
-    private EntityQuery<MapGridComponent> _gridQuery;
+    [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
+    [Dependency] private EntityQuery<NetworkRouterComponent> _routerQuery = default!;
+    [Dependency] private EntityQuery<DeviceGuidComponent> _guidQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     public override void Initialize()
     {
         base.Initialize();
-
-        _computerQuery = GetEntityQuery<OxydComputerComponent>();
-        _routerQuery = GetEntityQuery<NetworkRouterComponent>();
-        _guidQuery = GetEntityQuery<DeviceGuidComponent>();
-        _gridQuery = GetEntityQuery<MapGridComponent>();
 
         Subs.BuiEvents<NetworkMasterProgramComponent>(ProgramUiKey.Key, subs =>
         {
@@ -57,6 +52,12 @@ public sealed partial class NetworkMasterSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnActivated(Entity<NetworkMasterProgramComponent> ent, ref ProgramActivatedEvent args)
     {
+        if (IsOnScanCooldown(ent.Comp, out _) && ent.Comp.LastScanState != null)
+        {
+            PushCachedState(ent.Owner, ent.Comp, ent.Comp.StatusMessage);
+            return;
+        }
+
         ScanAndUpdateUi(ent.Owner, ent.Comp);
     }
 
@@ -76,10 +77,54 @@ public sealed partial class NetworkMasterSystem : EntitySystem
         switch (msg.Action)
         {
             case NetworkMasterAction.Refresh:
+                if (IsOnScanCooldown(ent.Comp, out var remainingSeconds))
+                {
+                    var cooldownMsg = $"Scan on cooldown — wait {remainingSeconds}s before scanning again.";
+                    ent.Comp.StatusMessage = cooldownMsg;
+                    _computer.SendProgramActionToast(ent.Owner, cooldownMsg, msg.Actor);
+                    PushCachedState(ent.Owner, ent.Comp, cooldownMsg);
+                    break;
+                }
+
                 ScanAndUpdateUi(ent.Owner, ent.Comp);
                 _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
                 break;
         }
+    }
+
+    private bool IsOnScanCooldown(NetworkMasterProgramComponent comp, out int remainingSeconds)
+    {
+        remainingSeconds = 0;
+        if (comp.LastScanTime is not { } lastScan)
+            return false;
+
+        var remaining = NetworkMasterProgramComponent.ScanCooldown - (_timing.CurTime - lastScan);
+        if (remaining <= TimeSpan.Zero)
+            return false;
+
+        remainingSeconds = Math.Max(1, (int) Math.Ceiling(remaining.TotalSeconds));
+        return true;
+    }
+
+    private void PushCachedState(EntityUid progUid, NetworkMasterProgramComponent comp, string statusMessage)
+    {
+        if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            return;
+
+        if (comp.LastScanState is not { } cached)
+            return;
+
+        _ui.SetUiState(progUid, ProgramUiKey.Key, new NetworkMasterUiState(
+            cached.LocalGuid,
+            cached.ConnectedRouterGuid,
+            cached.HasNetworkCard,
+            cached.IsOnline,
+            cached.HasGpsService,
+            statusMessage,
+            cached.StationGrid,
+            cached.Devices,
+            cached.RouterLinks,
+            comp.LastScanTime));
     }
 
     public void ScanAndUpdateUi(EntityUid progUid, NetworkMasterProgramComponent comp)
@@ -305,7 +350,7 @@ public sealed partial class NetworkMasterSystem : EntitySystem
         var deviceCount = devices.Count - routerCount;
         comp.StatusMessage = $"GPS Topology Active — {routerCount} router(s), {deviceCount} device(s), {routerLinks.Count} router link(s).";
 
-        _ui.SetUiState(progUid, ProgramUiKey.Key, new NetworkMasterUiState(
+        var state = new NetworkMasterUiState(
             localGuid,
             connectedRouterGuid,
             hasNic,
@@ -315,7 +360,9 @@ public sealed partial class NetworkMasterSystem : EntitySystem
             stationGridNet,
             devices,
             routerLinks,
-            comp.LastScanTime));
+            comp.LastScanTime);
+        comp.LastScanState = state;
+        _ui.SetUiState(progUid, ProgramUiKey.Key, state);
     }
 
     private bool TryGetGridLocalCoords(EntityUid targetUid, out NetEntity? gridNet, out Vector2 localPos)

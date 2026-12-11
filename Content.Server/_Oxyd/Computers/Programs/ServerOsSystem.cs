@@ -20,6 +20,7 @@ namespace Content.Server._Oxyd.Computers.Programs;
 public sealed partial class ServerOsSystem : EntitySystem
 {
     [Dependency] private OxydComputerSystem _computer = default!;
+    [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
     [Dependency] private OsProgramSystem _osPrograms = default!;
     [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
@@ -123,6 +124,9 @@ public sealed partial class ServerOsSystem : EntitySystem
 
     private void OnSetView(Entity<DataServerOsProgramComponent> ent, ref OsSetViewMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
         {
             UpdateUi(ent.Owner);
@@ -149,6 +153,9 @@ public sealed partial class ServerOsSystem : EntitySystem
 
     private void OnLaunchProgram(Entity<DataServerOsProgramComponent> ent, ref OsLaunchProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -332,10 +339,14 @@ public sealed partial class ServerOsSystem : EntitySystem
 
     private void OnSetServerName(Entity<DataServerOsProgramComponent> ent, ref ServerOsSetNameMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
+        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _) ||
+            !HasServerAdminAccess(compUid, args.Actor, ent.Owner))
         {
             UpdateUi(ent.Owner);
             return;
@@ -363,10 +374,14 @@ public sealed partial class ServerOsSystem : EntitySystem
 
     private void OnToggleService(Entity<DataServerOsProgramComponent> ent, ref ServerOsToggleServiceMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
+        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _) ||
+            !HasServerAdminAccess(compUid, args.Actor, ent.Owner))
         {
             UpdateUi(ent.Owner);
             return;
@@ -420,10 +435,14 @@ public sealed partial class ServerOsSystem : EntitySystem
 
     private void OnToggleBootApp(Entity<DataServerOsProgramComponent> ent, ref ServerOsToggleBootAppMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
+        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _) ||
+            !HasServerAdminAccess(compUid, args.Actor, ent.Owner))
         {
             UpdateUi(ent.Owner);
             return;
@@ -468,6 +487,9 @@ public sealed partial class ServerOsSystem : EntitySystem
 
     private void OnToggleRemoteControl(Entity<DataServerOsProgramComponent> ent, ref ServerOsToggleRemoteControlMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid ||
             !_computerQuery.TryComp(compUid, out var comp))
         {
@@ -542,6 +564,18 @@ public sealed partial class ServerOsSystem : EntitySystem
                 return true;
         }
 
+        return false;
+    }
+
+    private bool HasServerAdminAccess(EntityUid compUid, EntityUid actor, EntityUid progUid)
+    {
+        if (_computer.IsJailbrokenOs(compUid) ||
+            _computer.HasAnyAccessTag(compUid, actor, new[] { SystemAdminAccess }, out _, includeSystemAdmin: true))
+        {
+            return true;
+        }
+
+        _computer.SendProgramActionToast(progUid, "Permission denied (SystemAdmin clearance required).", actor, ComputerToastSeverity.Error);
         return false;
     }
 

@@ -23,6 +23,7 @@ public sealed partial class ClientRemoteScreenSystem : SharedRemoteScreenSystem
 
     private LayoutContainer? _offscreenStash;
     private readonly HashSet<RemoteScreenView.RemoteBuiTarget> _allTargets = new();
+    private readonly List<RemoteScreenView.RemoteBuiTarget> _syncScratch = new();
     private readonly Dictionary<EntityUid, RemoteScreenView.RemoteBuiTarget> _activeTargetsByUid = new();
     private readonly Dictionary<BaseWindow, RemoteScreenView.RemoteBuiTarget> _activeTargetsByWindow = new();
 
@@ -140,11 +141,13 @@ public sealed partial class ClientRemoteScreenSystem : SharedRemoteScreenSystem
         if (_allTargets.Count == 0)
             return;
 
-        var snapshot = new List<RemoteScreenView.RemoteBuiTarget>(_allTargets);
-        for (var i = 0; i < snapshot.Count; i++)
+        _syncScratch.Clear();
+        _syncScratch.AddRange(_allTargets);
+        for (var i = 0; i < _syncScratch.Count; i++)
         {
-            snapshot[i].SyncAttachment();
+            _syncScratch[i].SyncAttachment();
         }
+        _syncScratch.Clear();
     }
 
     [SubscribeLocalEvent]

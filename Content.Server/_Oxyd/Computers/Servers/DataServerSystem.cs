@@ -417,13 +417,13 @@ public sealed partial class DataServerSystem : EntitySystem
     }
 
     /// <summary>
-    /// Ensures the DataServer's <see cref="ServerDownloadAccessComponent"/> has been seeded with
+    /// Ensures the DataServer's <see cref="DataServerDownloadAccessComponent"/> has been seeded with
     /// initial download access rules from hosted <see cref="ProgramVirtualFile"/> prototypes.
     /// </summary>
-    public ServerDownloadAccessComponent EnsureDownloadAccessComponent(EntityUid serverHostOrComp)
+    public DataServerDownloadAccessComponent EnsureDownloadAccessComponent(EntityUid serverHostOrComp)
     {
         var serverUid = TryGetDataServer(serverHostOrComp, out var srv) ? srv.Owner : serverHostOrComp;
-        var accessComp = EnsureComp<ServerDownloadAccessComponent>(serverUid);
+        var accessComp = EnsureComp<DataServerDownloadAccessComponent>(serverUid);
         if (accessComp.DefaultsSeeded)
             return accessComp;
 

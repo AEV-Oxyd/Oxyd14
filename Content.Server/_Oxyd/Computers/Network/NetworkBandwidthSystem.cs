@@ -603,15 +603,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 return;
             }
         }
-
-        var routerQuery = EntityQueryEnumerator<NetworkRouterComponent>();
-        while (routerQuery.MoveNext(out var rUid, out var netRouter))
-        {
-            if (!IsRouterHostOperational(rUid))
-                continue;
-
-            LogPacketToSpecificRouter((rUid, netRouter), pkt);
-        }
     }
 
     public void LogPacketToSpecificRouter(Entity<NetworkRouterComponent> router, NetworkDataPacket pkt)

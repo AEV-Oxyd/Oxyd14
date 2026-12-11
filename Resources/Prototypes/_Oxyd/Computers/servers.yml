@@ -20,7 +20,7 @@
     deviceNetId: Wired
     autoConnect: true
   - type: DataServer
-  - type: ServerDownloadAccess
+  - type: DataServerDownloadAccess
     disabledFiles:
     - "/sys/boot.cfg"
     - "/sys/system.log"

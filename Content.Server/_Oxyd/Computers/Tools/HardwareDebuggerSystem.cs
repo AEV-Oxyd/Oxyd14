@@ -63,13 +63,14 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
         if (args.Handled || !args.CanReach || args.Target is not { } target)
             return;
 
-        args.Handled = true;
         var compUid = _router.UnwrapComputerEntity(target);
         if (!TryComp<OxydComputerComponent>(compUid, out var oxyd))
         {
             _popup.PopupEntity("No computer circuit detected on target.", target, args.User);
             return;
         }
+
+        args.Handled = true;
 
         if (!TryComp<ComputerDataPortComponent>(compUid, out var dataPort) || !dataPort.Enabled)
         {
@@ -308,8 +309,17 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
                     ent.Comp.History.Add("No hard drive installed.");
                     break;
                 }
+                var dirFilter = parts.Length > 1 ? SharedFileSystemSystem.NormalizeDirectory(parts[1]) : null;
                 foreach (var (fPath, vFile) in lsFs.Files)
+                {
+                    if (dirFilter != null &&
+                        !vFile.Directory.Equals(dirFilter, StringComparison.OrdinalIgnoreCase) &&
+                        !vFile.Directory.StartsWith(dirFilter.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     ent.Comp.History.Add($"  {fPath} ({ComputerSizeFormat.FormatStorageQb(vFile.Size)}){(vFile.IsReadOnly ? " [RO]" : "")}");
+                }
                 break;
 
             case "cat" when parts.Length > 1:
@@ -382,7 +392,10 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
         history.Add($"POST Status: {(comp.IsBooted ? "OK (BOOTED)" : $"FAIL ({comp.BootError})")}");
         history.Add($"CPU: {(stats.HasCpu ? $"{stats.CpuFrequencyMhz} MHz (max {stats.MaxConcurrentPrograms} procs)" : "MISSING")}");
         history.Add($"RAM: {(stats.HasRam ? $"{stats.UsedRamMb}/{stats.RamMb} QB" : "MISSING")}");
-        history.Add($"HDD: {(stats.HasHardDrive ? $"{ComputerSizeFormat.FormatStorageQb(stats.UsedStorageBytes)} / {ComputerSizeFormat.FormatStorageQb(stats.StorageBytes)} ({MetaData(stats.PrimaryDriveUid!.Value).EntityName})" : "MISSING")}");
+        var hddLabel = stats.HasHardDrive && stats.PrimaryDriveUid is { Valid: true } pDrive && Exists(pDrive)
+            ? MetaData(pDrive).EntityName
+            : "UNKNOWN";
+        history.Add($"HDD: {(stats.HasHardDrive ? $"{ComputerSizeFormat.FormatStorageQb(stats.UsedStorageBytes)} / {ComputerSizeFormat.FormatStorageQb(stats.StorageBytes)} ({hddLabel})" : "MISSING")}");
         history.Add($"NIC: {(stats.HasNetworkCard ? $"DL={ComputerSizeFormat.FormatRateQb(stats.NetworkBandwidthBps)} UL={ComputerSizeFormat.FormatRateQb(stats.NetworkUploadBandwidthBps)}" : "NONE/OFFLINE")}");
         history.Add($"Wires: PWR={(comp.PowerWireCut ? "CUT" : "OK")} NET={(comp.NetworkWireCut ? "CUT" : "OK")} STO={(comp.StorageWireCut ? "CUT" : "OK")} DVL={(comp.DeviceLinkWireCut ? "CUT" : "OK")} REM={(comp.RemoteControlWireCut ? "CUT" : "OK")}");
     }

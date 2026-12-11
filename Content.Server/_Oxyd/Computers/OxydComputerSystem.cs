@@ -400,8 +400,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
 
         var candidate = ComputerRateLimitSystem.Clamp((args.Secret ?? string.Empty).Trim(), 128);
         var matchesPassword =
-            (!string.IsNullOrEmpty(ent.Comp.LockPassword) && string.Equals(ent.Comp.LockPassword, candidate, StringComparison.Ordinal)) ||
-            (!string.IsNullOrEmpty(ent.Comp.SshPassword) && string.Equals(ent.Comp.SshPassword, candidate, StringComparison.Ordinal));
+            !string.IsNullOrEmpty(ent.Comp.LockPassword) &&
+            string.Equals(ent.Comp.LockPassword, candidate, StringComparison.Ordinal);
         var matchesKey =
             !string.IsNullOrEmpty(ent.Comp.LockKeySecret) &&
             string.Equals(ent.Comp.LockKeySecret, candidate, StringComparison.Ordinal);
@@ -2024,14 +2024,30 @@ public sealed partial class OxydComputerSystem : EntitySystem
         {
             if (TryComp<ComputerCpuComponent>(partUid, out var cpu) && cpu.Size > mod.MaxCpuSize)
                 return false;
-            if (TryComp<ComputerRamComponent>(partUid, out var ram) && ram.Size > mod.MaxRamSize)
-                return false;
-            if (TryComp<ComputerHardDriveComponent>(partUid, out var hdd) && hdd.Size > mod.MaxHardDriveSize)
-                return false;
+            if (TryComp<ComputerRamComponent>(partUid, out var ram))
+            {
+                if (ram.Size > mod.MaxRamSize)
+                    return false;
+                if (mod.MaxRamSlots > 0 && GetInstalledHardwareEntities(compUid).Count(HasComp<ComputerRamComponent>) >= mod.MaxRamSlots)
+                    return false;
+            }
+            if (TryComp<ComputerHardDriveComponent>(partUid, out var hdd))
+            {
+                if (hdd.Size > mod.MaxHardDriveSize)
+                    return false;
+                if (mod.MaxHardDriveSlots > 0 && GetInstalledHardwareEntities(compUid).Count(HasComp<ComputerHardDriveComponent>) >= mod.MaxHardDriveSlots)
+                    return false;
+            }
             if (TryComp<ComputerNetworkCardComponent>(partUid, out var nic) && nic.Size > mod.MaxNetworkCardSize)
                 return false;
             if (TryComp<ComputerBatteryModuleComponent>(partUid, out var bat) && bat.Size > mod.MaxBatterySize)
                 return false;
+            if (HasComp<ComputerIdCardSlotModuleComponent>(partUid) &&
+                mod.MaxIdModuleSlots > 0 &&
+                GetInstalledHardwareEntities(compUid).Count(HasComp<ComputerIdCardSlotModuleComponent>) >= mod.MaxIdModuleSlots)
+            {
+                return false;
+            }
         }
 
         if (!TryComp<ItemSlotsComponent>(compUid, out var itemSlots))

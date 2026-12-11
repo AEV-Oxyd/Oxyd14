@@ -484,7 +484,9 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
                 {
                     var ratio = Math.Clamp(curPixelPos.X / Math.Max(1f, cur.PixelWidth), 0f, 1f);
                     slider.Value = slider.MinValue + ratio * (slider.MaxValue - slider.MinValue);
-                    break;
+                    _surface.InvalidateCapture(2);
+                    args.Handle();
+                    return;
                 }
 
                 if (cur is TabContainer tabContainer && args.Function == EngineKeyFunctions.UIClick)
@@ -494,7 +496,9 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
                         var tabWidth = Math.Max(1f, (float)tabContainer.PixelWidth / tabContainer.ChildCount);
                         var tabIdx = Math.Clamp((int)(curPixelPos.X / tabWidth), 0, tabContainer.ChildCount - 1);
                         tabContainer.CurrentTab = tabIdx;
-                        break;
+                        _surface.InvalidateCapture(2);
+                        args.Handle();
+                        return;
                     }
                 }
 
@@ -502,7 +506,9 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
                 {
                     var ratio = Math.Clamp(curPixelPos.Y / Math.Max(1f, scrollBar.PixelHeight), 0f, 1f);
                     scrollBar.ValueTarget = scrollBar.MinValue + ratio * (scrollBar.MaxValue - scrollBar.MinValue);
-                    break;
+                    _surface.InvalidateCapture(2);
+                    args.Handle();
+                    return;
                 }
 
                 if (cur is IInputRelayTarget relay)
@@ -789,7 +795,7 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
     {
         base.TextEntered(args);
 
-        if (_uiManager.KeyboardFocused is IInputRelayTarget relay)
+        if (_uiManager.KeyboardFocused is IInputRelayTarget relay && !ReferenceEquals(relay, this))
         {
             relay.RelayTextEntered(args);
             _surface.InvalidateCapture(2);
@@ -800,7 +806,7 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
     {
         base.TextEditing(args);
 
-        if (_uiManager.KeyboardFocused is IInputRelayTarget relay)
+        if (_uiManager.KeyboardFocused is IInputRelayTarget relay && !ReferenceEquals(relay, this))
         {
             relay.RelayTextEditing(args);
             _surface.InvalidateCapture(2);
@@ -811,7 +817,7 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
     {
         base.KeyHeld(args);
 
-        if (_uiManager.KeyboardFocused is IInputRelayTarget relay)
+        if (_uiManager.KeyboardFocused is IInputRelayTarget relay && !ReferenceEquals(relay, this))
         {
             relay.RelayKeyHeld(args);
             _surface.InvalidateCapture(2);
@@ -1006,9 +1012,6 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
 
         public void FrameUpdate(FrameEventArgs args)
         {
-            if (_routedBui?.RootControl is ApcMenu apcMenu)
-                apcMenu.SetAccessEnabled(true);
-
             // Never modify WindowRoot or RemoteOffscreenStash children synchronously inside
             // Control.DoFrameUpdateRecursive, as WindowRoot enumerates its Children live.
             var needsSync = _currentBui == null ||
@@ -1101,9 +1104,6 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
                 return;
 
             AttachWindow(control);
-
-            if (control is ApcMenu apcMenu)
-                apcMenu.SetAccessEnabled(true);
 
             ApplyLatestState();
         }
@@ -1301,11 +1301,9 @@ public sealed partial class RemoteScreenView : LayoutContainer, IInputRelayTarge
                 uiSys.SetUiState(uid, UiKey, _latestState);
             }
 
-            if (_routedBui?.RootControl is ApcMenu apcMenu)
+            if (_routedBui?.RootControl is ApcMenu apcMenu && _latestState is ApcBoundInterfaceState apcState)
             {
-                if (_latestState is ApcBoundInterfaceState apcState)
-                    apcMenu.UpdateState(apcState);
-                apcMenu.SetAccessEnabled(true);
+                apcMenu.UpdateState(apcState);
             }
             if (_routedBui?.RootControl is UI.ComputerDisplayWindow compWindow && _latestState is Content.Shared._Oxyd.Computers.ComputerDisplayUiState compState)
             {

@@ -462,12 +462,22 @@ public sealed partial class OsProgramSystem : EntitySystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
             return;
 
-        _computer.TryInvokeDeviceLinkPort(compUid, args.PortId, args.IsHostPort, args.Command, args.Argument, out _, args.Actor);
+        _computer.TryInvokeDeviceLinkPort(
+            compUid,
+            ComputerRateLimitSystem.Clamp(args.PortId, 64),
+            args.IsHostPort,
+            ComputerRateLimitSystem.Clamp(args.Command, 64),
+            ComputerRateLimitSystem.Clamp(args.Argument, 256),
+            out _,
+            args.Actor);
         UpdateOsUi(ent.Owner);
     }
 
     private void OnOsShutDown(Entity<OsProgramComponent> ent, ref OsShutDownMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -479,6 +489,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsLogoutAuth(Entity<OsProgramComponent> ent, ref OsLogoutAuthMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -491,6 +504,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnOsSwipeAuth(Entity<OsProgramComponent> ent, ref OsSwipeAuthMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -503,6 +519,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedSwipeAuth(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsSwipeAuthMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -515,6 +534,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedLogoutAuth(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsLogoutAuthMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -535,6 +557,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedSetView(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsSetViewMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _, checkHostLock: false))
             return;
 
@@ -578,6 +603,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedLaunchProgram(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsLaunchProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -587,7 +615,8 @@ public sealed partial class OsProgramSystem : EntitySystem
             return;
         }
 
-        if (_computer.TryLaunchExecutable(compUid, args.ExecutablePath, out _, out var launchErr, args.Actor))
+        var execPath = ComputerRateLimitSystem.Clamp(args.ExecutablePath, 192);
+        if (_computer.TryLaunchExecutable(compUid, execPath, out _, out var launchErr, args.Actor))
         {
             ent.Comp.CurrentView = OsShellView.ActiveApp;
             Dirty(ent);
@@ -601,6 +630,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedSwitchProgram(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsSwitchProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -621,6 +653,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedCloseProgram(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsCloseProgramMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -637,6 +672,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     private void OnEmbeddedInvokePort(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsInvokePortMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -646,12 +684,22 @@ public sealed partial class OsProgramSystem : EntitySystem
             return;
         }
 
-        _computer.TryInvokeDeviceLinkPort(compUid, args.PortId, args.IsHostPort, args.Command, args.Argument, out _, args.Actor);
+        _computer.TryInvokeDeviceLinkPort(
+            compUid,
+            ComputerRateLimitSystem.Clamp(args.PortId, 64),
+            args.IsHostPort,
+            ComputerRateLimitSystem.Clamp(args.Command, 64),
+            ComputerRateLimitSystem.Clamp(args.Argument, 256),
+            out _,
+            args.Actor);
         UpdateOsUi(ent.Owner);
     }
 
     private void OnEmbeddedShutDown(Entity<EmbeddedOsProgramComponent> ent, ref EmbeddedOsShutDownMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
+            return;
+
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
@@ -895,6 +943,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     public void DisconnectNetwork(EntityUid progUid, EntityUid actor)
     {
+        if (!_rateLimit.TryConsume(actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_computer.CanExecuteProgramAction(progUid, actor, out var blockReason))
         {
             _computer.SendProgramActionToast(progUid, blockReason, actor);
@@ -931,6 +982,9 @@ public sealed partial class OsProgramSystem : EntitySystem
 
     public void ApplyNetworkConfig(EntityUid progUid, EntityUid actor, string ssid, string password)
     {
+        if (!_rateLimit.TryConsume(actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
         if (!_computer.CanExecuteProgramAction(progUid, actor, out var blockReason))
         {
             _computer.SendProgramActionToast(progUid, blockReason, actor);

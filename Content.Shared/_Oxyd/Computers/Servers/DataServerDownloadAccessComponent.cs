@@ -1,14 +1,14 @@
 using Content.Shared.Access;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._Oxyd.Computers.Servers;
+namespace Content.Shared._Oxyd.Computers.Servers;
 
 /// <summary>
-/// Server-only component attached to <c>DataServer</c> entities storing the runtime-configurable
+/// Component attached to <c>DataServer</c> entities storing the runtime-configurable
 /// download access rules per repository file path or program ID.
 /// </summary>
 [RegisterComponent]
-public sealed partial class ServerDownloadAccessComponent : Component
+public sealed partial class DataServerDownloadAccessComponent : Component
 {
     /// <summary>
     /// Maps a normalized file path (e.g. "/bin/cameras.nte") or program prototype ID to the list of

@@ -21,6 +21,7 @@ namespace Content.Server._Oxyd.Computers.Programs;
 public sealed partial class DownloadServerProgramSystem : EntitySystem
 {
     private const string DownloadServiceId = "DownloadService";
+    private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
 
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
@@ -109,6 +110,9 @@ public sealed partial class DownloadServerProgramSystem : EntitySystem
                 if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
                     return;
 
+                if (!HasDownloadAdminAccess(compUid, msg.Actor, ent.Owner))
+                    break;
+
                 var enabled = !dsEnt.Comp.ServerProtocols.Contains(DownloadServiceId);
                 if (enabled)
                     dsEnt.Comp.ServerProtocols.Add(DownloadServiceId);
@@ -132,6 +136,9 @@ public sealed partial class DownloadServerProgramSystem : EntitySystem
             case DownloadServerAction.ToggleFileAvailable:
                 if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
                     return;
+
+                if (!HasDownloadAdminAccess(compUid, msg.Actor, ent.Owner))
+                    break;
 
                 var availPath = SharedFileSystemSystem.NormalizePath(
                     ComputerRateLimitSystem.Clamp(msg.FilePath, 192));
@@ -189,6 +196,9 @@ public sealed partial class DownloadServerProgramSystem : EntitySystem
                 if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyGeneral))
                     return;
 
+                if (!HasDownloadAdminAccess(compUid, msg.Actor, ent.Owner))
+                    break;
+
                 var clearPath = SharedFileSystemSystem.NormalizePath(
                     ComputerRateLimitSystem.Clamp(msg.FilePath, 192));
                 if (_dataServer.ClearDownloadAccessRule(dsEnt.Owner, clearPath))
@@ -200,6 +210,18 @@ public sealed partial class DownloadServerProgramSystem : EntitySystem
         }
 
         UpdateUi(ent.Owner, msg.Actor);
+    }
+
+    private bool HasDownloadAdminAccess(EntityUid compUid, EntityUid actor, EntityUid progUid)
+    {
+        if (_computer.IsJailbrokenOs(compUid) ||
+            _computer.HasAnyAccessTag(compUid, actor, new[] { SystemAdminAccess }, out _, includeSystemAdmin: true))
+        {
+            return true;
+        }
+
+        _computer.SendProgramActionToast(progUid, "Permission denied (SystemAdmin clearance required).", actor, ComputerToastSeverity.Error);
+        return false;
     }
 
     public void UpdateUi(EntityUid progUid, EntityUid? actor = null)

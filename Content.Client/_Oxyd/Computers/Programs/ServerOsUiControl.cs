@@ -152,16 +152,12 @@ public sealed class ServerOsUiControl : ProgramUiControl, IOsProgramUiHost
                 SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, _nextAccPath));
         };
 
-        _osAuthCardBg = new TextureRect
-        {
-            Stretch = TextureRect.StretchMode.KeepAspectCentered,
-            Visible = false
-        };
         _osAuthBtn = new ContentButton
         {
             Name = "ServerOsAuthBtn",
             Text = "Login"
         };
+        _osAuthCardBg = OsUiControl.AttachInsertedIdCardBackground(_osAuthBtn, _entMan);
         _osAuthBtn.OnPressed += _ =>
         {
             if (_hasOsAuth)

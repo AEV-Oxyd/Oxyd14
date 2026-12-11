@@ -951,40 +951,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         _router.RecordAndValidatePacket(coreCompUid, hostCompUid, pkt);
     }
 
-    private DatabaseVirtualFile LoadOrInitDb(
-        EntityUid driveUid,
-        FileSystemComponent fs,
-        string path,
-        string name,
-        string dir,
-        string tableName)
-    {
-        if (_fileSystem.TryGetFile<DatabaseVirtualFile>(driveUid, path, out var existing, fs))
-            return (DatabaseVirtualFile) existing.Clone();
-
-        return new DatabaseVirtualFile
-        {
-            Name = name,
-            Extension = "db",
-            Directory = dir,
-            TableName = tableName,
-            Size = 128
-        };
-    }
-
-    private static int FindNextNumericKey(IReadOnlyDictionary<string, string> data, string prefix)
-    {
-        var max = -1;
-        foreach (var k in data.Keys)
-        {
-            if (!k.StartsWith(prefix, StringComparison.Ordinal))
-                continue;
-            if (int.TryParse(k[prefix.Length..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var num) && num > max)
-                max = num;
-        }
-        return max + 1;
-    }
-
     private (Entity<NetworkCoreOsProgramComponent> Prog, EntityUid CompUid, EntityUid RouterHostUid)? FindOperationalAutoSyncCore()
     {
         (Entity<NetworkCoreOsProgramComponent> Prog, EntityUid CompUid, EntityUid RouterHostUid)? debugFallback = null;

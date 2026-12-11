@@ -45,6 +45,7 @@ public sealed partial class TerminalSystem : EntitySystem
     [Dependency] private AccessReaderSystem _access = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
@@ -438,6 +439,15 @@ public sealed partial class TerminalSystem : EntitySystem
 
     private void OnRemoteScreenAction(Entity<TerminalProgramComponent> ent, ref TerminalRemoteScreenActionMessage args)
     {
+        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
+            return;
+
+        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason))
+        {
+            _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
+            return;
+        }
+
         if (args.Action == "detach")
         {
             DetachRemoteScreenSession(ent.Owner, ent.Comp, args.Actor, forceDetachAll: true);
@@ -1134,6 +1144,9 @@ public sealed partial class TerminalSystem : EntitySystem
                     _router.UnregisterActiveConnection(localCompUid, $"SCREEN-{localGuid}-{targetGuid}");
                     comp.ConnectedRemoteGuid = null;
                     comp.SshLocalMode = false;
+                    comp.IsPhysicalLink = false;
+                    comp.PhysicalTargetComputer = null;
+                    RemCompDeferred<ActivePhysicalTerminalLinkComponent>(progUid);
                     comp.History.Add($"Remote computer [{targetGuid}] rebooted. Session closed (re-authentication required).");
                 }
                 else
@@ -1930,8 +1943,8 @@ public sealed partial class TerminalSystem : EntitySystem
             oxydComp.NetworkDisconnected = true;
             Dirty(compUid, oxydComp);
             _router.RefreshAllRouterProgramUis();
-            if (oxydComp.BootProgram is { } dBootUid)
-                EntityManager.System<OsProgramSystem>().UpdateOsUi(dBootUid);
+            if (oxydComp.BootProgram is { } dBootUid && Exists(dBootUid))
+                RefreshOsUiAfterNetChange(compUid, dBootUid);
             comp.History.Add("net: Disconnected from network.");
             return;
         }
@@ -1965,8 +1978,8 @@ public sealed partial class TerminalSystem : EntitySystem
         Dirty(compUid, oxydComp);
 
         _router.RefreshAllRouterProgramUis();
-        if (oxydComp.BootProgram is { } bootUid)
-            EntityManager.System<OsProgramSystem>().UpdateOsUi(bootUid);
+        if (oxydComp.BootProgram is { } bootUid && Exists(bootUid))
+            RefreshOsUiAfterNetChange(compUid, bootUid);
 
         var connected = _router.IsNetworkConnected(compUid);
         var label = _router.GetConnectedNetworkLabel(compUid);
@@ -2552,11 +2565,19 @@ public sealed partial class TerminalSystem : EntitySystem
 
         if (sub == "set" && args.Length >= 3)
         {
-            var path = SharedFileSystemSystem.NormalizePath(args[1]);
-            var tags = args[2]
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(t => new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(t))
-                .ToList();
+            var path = SharedFileSystemSystem.NormalizePath(ComputerRateLimitSystem.Clamp(args[1], 192));
+            var rawTags = ComputerRateLimitSystem.Clamp(args[2], 256)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var tags = new List<Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>>();
+            foreach (var rawTag in rawTags)
+            {
+                if (!_proto.HasIndex<Content.Shared.Access.AccessLevelPrototype>(rawTag))
+                {
+                    comp.History.Add($"dlaccess: Unknown access level '{rawTag}'.");
+                    return;
+                }
+                tags.Add(new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(rawTag));
+            }
             _dataServer.SetDownloadAccessRule(srv.Owner, path, tags);
             comp.History.Add($"dlaccess: Set '{path}' -> {(tags.Count == 0 ? "PUBLIC" : string.Join(", ", tags.Select(t => t.Id)))}.");
             return;
@@ -2564,8 +2585,14 @@ public sealed partial class TerminalSystem : EntitySystem
 
         if (sub == "add" && args.Length >= 3)
         {
-            var path = SharedFileSystemSystem.NormalizePath(args[1]);
-            var tag = new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(args[2].Trim());
+            var path = SharedFileSystemSystem.NormalizePath(ComputerRateLimitSystem.Clamp(args[1], 192));
+            var rawTag = ComputerRateLimitSystem.Clamp(args[2].Trim(), 64);
+            if (!_proto.HasIndex<Content.Shared.Access.AccessLevelPrototype>(rawTag))
+            {
+                comp.History.Add($"dlaccess: Unknown access level '{rawTag}'.");
+                return;
+            }
+            var tag = new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(rawTag);
             _dataServer.AddDownloadAccessTag(srv.Owner, path, tag);
             comp.History.Add($"dlaccess: Added '{tag.Id}' to '{path}'.");
             return;
@@ -2573,8 +2600,14 @@ public sealed partial class TerminalSystem : EntitySystem
 
         if (sub == "remove" && args.Length >= 3)
         {
-            var path = SharedFileSystemSystem.NormalizePath(args[1]);
-            var tag = new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(args[2].Trim());
+            var path = SharedFileSystemSystem.NormalizePath(ComputerRateLimitSystem.Clamp(args[1], 192));
+            var rawTag = ComputerRateLimitSystem.Clamp(args[2].Trim(), 64);
+            if (!_proto.HasIndex<Content.Shared.Access.AccessLevelPrototype>(rawTag))
+            {
+                comp.History.Add($"dlaccess: Unknown access level '{rawTag}'.");
+                return;
+            }
+            var tag = new Robust.Shared.Prototypes.ProtoId<Content.Shared.Access.AccessLevelPrototype>(rawTag);
             var removed = _dataServer.RemoveDownloadAccessTag(srv.Owner, path, tag);
             comp.History.Add(removed
                 ? $"dlaccess: Removed '{tag.Id}' from '{path}'."
@@ -2583,6 +2616,14 @@ public sealed partial class TerminalSystem : EntitySystem
         }
 
         comp.History.Add("Usage: dlaccess <list|set <path> <Tag1,Tag2>|add <path> <Tag>|remove <path> <Tag>|clear <path>>");
+    }
+
+    private void RefreshOsUiAfterNetChange(EntityUid compUid, EntityUid bootUid)
+    {
+        var hwEv = new ComputerHardwareChangedEvent(compUid);
+        RaiseLocalEvent(bootUid, ref hwEv);
+        if (HasComp<PdaOsProgramComponent>(bootUid))
+            EntityManager.System<PdaOsSystem>().UpdatePdaOsUi(bootUid);
     }
 
     private void AppendProcessList(EntityUid compUid, TerminalProgramComponent comp, string guid)

@@ -78,29 +78,6 @@ public abstract class ProgramBoundUserInterface<TControl> : ProgramBoundUserInte
     {
     }
 
-    /// <summary>
-    /// Binds or rebinds this open program BUI once its <see cref="ProgramComponent.Computer"/> state arrives.
-    /// </summary>
-    public void BindResolvedComputer(EntityUid computerUid, bool isBootProgram)
-    {
-        if (Control == null || Control.Disposed)
-            return;
-
-        if (ComputerUid == computerUid && IsBootProgram == isBootProgram)
-            return;
-
-        var uiSys = EntMan.System<ClientComputerUiSystem>();
-        if (ComputerUid.IsValid())
-            uiSys.UnregisterProgramUi(ComputerUid, Owner, Control);
-
-        ComputerUid = computerUid;
-        IsBootProgram = isBootProgram;
-        Control.ComputerUid = computerUid;
-
-        if (ComputerUid.IsValid())
-            uiSys.RegisterProgramUi(ComputerUid, Owner, IsBootProgram, Control);
-    }
-
     protected override void Open()
     {
         var wasOpened = IsOpened;

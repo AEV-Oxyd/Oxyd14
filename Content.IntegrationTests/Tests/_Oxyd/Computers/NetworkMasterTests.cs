@@ -153,5 +153,46 @@ public sealed class NetworkMasterTests : InteractionTest
             var mapCtrl = GetControlFromChildren<OxydDeviceNavMapControl>(_ => true, ui)!;
             Assert.That(mapCtrl.MarkerCount, Is.GreaterThanOrEqualTo(5));
         });
+
+        // 3) Immediate rescan must be blocked by the 20-second cooldown while preserving mapped devices.
+        TimeSpan firstScanTime = default;
+        await Server.WaitAssertion(() =>
+        {
+            var progComp = SEntMan.GetComponent<NetworkMasterProgramComponent>(masterProg);
+            Assert.That(progComp.LastScanTime, Is.Not.Null);
+            firstScanTime = progComp.LastScanTime!.Value;
+        });
+
+        await SendBui(ProgramUiKey.Key, new NetworkMasterActionMessage(NetworkMasterAction.Refresh), FromServer(masterProg));
+        await RunTicks(6);
+
+        await Server.WaitAssertion(() =>
+        {
+            var progComp = SEntMan.GetComponent<NetworkMasterProgramComponent>(masterProg);
+            Assert.That(progComp.LastScanTime, Is.EqualTo(firstScanTime), "Rescan within 20s cooldown must not update LastScanTime.");
+            Assert.That(progComp.StatusMessage, Does.Contain("cooldown"));
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var win = GetWindow<ComputerDisplayWindow>();
+            var ui = GetControlFromChildren<NetworkMasterUiControl>(_ => true, win)!;
+            Assert.That(ui.LastState, Is.Not.Null);
+            Assert.That(ui.LastState!.Devices, Is.Not.Empty, "Cooldown UI update must preserve plotted devices.");
+            Assert.That(ui.LastState.StatusMessage, Does.Contain("cooldown"));
+        });
+
+        // 4) After 20 seconds elapse, scanning must succeed again.
+        await RunSeconds(21f);
+        await SendBui(ProgramUiKey.Key, new NetworkMasterActionMessage(NetworkMasterAction.Refresh), FromServer(masterProg));
+        await RunTicks(8);
+
+        await Server.WaitAssertion(() =>
+        {
+            var progComp = SEntMan.GetComponent<NetworkMasterProgramComponent>(masterProg);
+            Assert.That(progComp.LastScanTime, Is.Not.Null);
+            Assert.That(progComp.LastScanTime!.Value, Is.GreaterThan(firstScanTime));
+            Assert.That(progComp.StatusMessage, Does.Contain("GPS Topology Active"));
+        });
     }
 }

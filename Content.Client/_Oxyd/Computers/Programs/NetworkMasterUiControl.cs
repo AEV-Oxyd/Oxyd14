@@ -8,6 +8,7 @@ using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Timing;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -19,6 +20,7 @@ namespace Content.Client._Oxyd.Computers.Programs;
 public sealed class NetworkMasterUiControl : ProgramUiControl
 {
     [Dependency] private IResourceCache _cache = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
     private readonly ContentLabel _headerLabel;
     private readonly ContentLabel _statusLabel;
@@ -214,6 +216,12 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
         AddChild(root);
     }
 
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        UpdateScanCooldownUi();
+    }
+
     public override void UpdateProgramState(BoundUserInterfaceState raw)
     {
         if (raw is not NetworkMasterUiState state)
@@ -221,6 +229,27 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
 
         _lastState = state;
         RebuildMap();
+        UpdateScanCooldownUi();
+    }
+
+    private void UpdateScanCooldownUi()
+    {
+        if (_lastState?.LastScanTime is { } lastScan)
+        {
+            var remaining = NetworkMasterProgramComponent.ScanCooldown - (_timing.CurTime - lastScan);
+            if (remaining > TimeSpan.Zero)
+            {
+                var secs = Math.Max(1, (int) Math.Ceiling(remaining.TotalSeconds));
+                _scanBtn.Disabled = true;
+                _scanBtn.Text = $"Scan ({secs}s)";
+                _scanBtn.ToolTip = $"Scan topology on cooldown ({secs}s remaining)";
+                return;
+            }
+        }
+
+        _scanBtn.Disabled = false;
+        _scanBtn.Text = "Scan Topology";
+        _scanBtn.ToolTip = "Scan network topology";
     }
 
     private void RebuildMap()

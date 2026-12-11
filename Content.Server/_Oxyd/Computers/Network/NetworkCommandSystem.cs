@@ -4,8 +4,10 @@ using Content.Server._Oxyd.Computers.Servers;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Network;
+using Content.Shared.Access;
 using Content.Shared.DeviceNetwork.Events;
 using Content.Shared.DeviceNetwork.Systems;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Computers.Network;
 
@@ -53,7 +55,19 @@ public sealed partial class NetworkCommandSystem : EntitySystem
             return;
 
         var isDataServer = _dataServer.TryGetDataServer(uid, out _);
-        var isPublic = isDataServer && _dataServer.IsFilePublicAccess(uid, file);
+        if (isDataServer && !_dataServer.IsFileAvailableForDownload(uid, cleanPath))
+            return;
+
+        var reqTags = isDataServer
+            ? _dataServer.GetRequiredDownloadAccess(uid, file)
+            : new List<ProtoId<AccessLevelPrototype>>();
+        var isPublic = isDataServer && reqTags.Count == 0 && _dataServer.IsFilePublicAccess(uid, file);
+        if (isDataServer && reqTags.Count > 0 && Exists(args.Sender))
+        {
+            var senderComp = _router.UnwrapComputerEntity(args.Sender);
+            if (!_computer.HasAnyAccessTag(senderComp, null, reqTags, out _, includeSystemAdmin: true))
+                return;
+        }
         var creds = new NetworkConnectionCredentials
         {
             AuthToken = args.Data.AuthToken,
@@ -172,6 +186,20 @@ public sealed partial class NetworkCommandSystem : EntitySystem
             TextContent = rawContent,
             Size = Math.Max(16, Encoding.UTF8.GetByteCount(rawContent))
         };
+
+        var targetPath = file.FullPath;
+        if (targetPath.StartsWith("/bin/", StringComparison.OrdinalIgnoreCase) ||
+            targetPath.StartsWith("/records/", StringComparison.OrdinalIgnoreCase) ||
+            targetPath.StartsWith("/sys/", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (fsComp.Files.TryGetValue(targetPath, out var existingFile) &&
+            (existingFile.IsReadOnly || existingFile is ProgramVirtualFile or DatabaseVirtualFile))
+        {
+            return;
+        }
 
         var senderAddr = args.SenderAddress;
         var router = _router.FindNearestRouter(uid);

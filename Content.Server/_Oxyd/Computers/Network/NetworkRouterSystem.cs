@@ -1677,9 +1677,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         }
 
         var localGuid = EnsureDeviceGuid(compUid);
-        var srcGuid = string.IsNullOrWhiteSpace(msg.SourceGuid) ? localGuid : msg.SourceGuid.Trim().ToUpperInvariant();
-        if (srcGuid.Length > 48)
-            srcGuid = srcGuid[..48];
+        var srcGuid = localGuid;
 
         var rawProtocol = string.IsNullOrWhiteSpace(msg.Protocol) ? string.Empty : msg.Protocol.Trim();
         var payload = (msg.Payload ?? string.Empty).Trim();
@@ -3441,6 +3439,14 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (dCoords.MapId != rCoords.MapId)
             return false;
 
+        if (_routerQuery.TryComp(routerUid, out var rComp) && !rComp.AllowCrossGridAndSpace)
+        {
+            var rGrid = Transform(routerUid).GridUid;
+            var dGrid = Transform(carrier).GridUid;
+            if (rGrid != null && dGrid != rGrid)
+                return false;
+        }
+
         var range = GetRouterRange(routerUid);
         return (rCoords.Position - dCoords.Position).LengthSquared() <= range * range;
     }
@@ -5100,6 +5106,15 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (IsDnsKeyRemovedInNetwork(router.Value, network, lowered))
             return null;
 
+        // Check explicit DnsRecords on the router (and synced network) first.
+        if (router.Value.Comp.DnsRecords.TryGetValue(lowered, out var explicitGuid) &&
+            !string.IsNullOrWhiteSpace(explicitGuid) &&
+            TryFindDeviceByGuid(explicitGuid, out var explicitDev) &&
+            CanConnect(origin, explicitDev, out _, out _, out _))
+        {
+            return explicitGuid;
+        }
+
         // Tag-based lookup across the current network (RouterNetwork.TagBuckets).
         // Returns a matching device/server GUID (preferring non-fallback devices; if multiple exist, returns one).
         string? fallbackGuid = null;
@@ -5683,6 +5698,23 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     public void CloseConnection(EntityUid routerUid, string connectionId, string reason = "Connection closed by router.")
     {
+        EntityUid? singleHopSource = null;
+        EntityUid? singleHopTarget = null;
+        if (_routerQuery.TryComp(routerUid, out var rComp))
+        {
+            foreach (var rec in rComp.ActiveConnections)
+            {
+                if (!string.Equals(rec.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (TryFindDeviceByGuid(rec.SourceGuid, out var srcUid))
+                    singleHopSource = srcUid;
+                if (TryFindDeviceByGuid(rec.TargetGuid, out var dstUid))
+                    singleHopTarget = dstUid;
+                break;
+            }
+        }
+
         var routeRef = RemoveConnectionFromAllRouters(routerUid, connectionId, cancelTransfers: true, reason: reason);
 
         var notified = new List<ActiveNetworkConnectionEndpointRecord>();
@@ -5711,6 +5743,13 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             StripFromEntity(routeRef.SourceUid);
             if (routeRef.TargetUid != routeRef.SourceUid)
                 StripFromEntity(routeRef.TargetUid);
+        }
+        else
+        {
+            if (singleHopSource is { Valid: true } sUid)
+                StripFromEntity(sUid);
+            if (singleHopTarget is { Valid: true } tUid && tUid != singleHopSource)
+                StripFromEntity(tUid);
         }
 
         if (notified.Count == 0)

@@ -68,11 +68,15 @@ public sealed class NetworkMasterRouterLinkDto
 [RegisterComponent, NetworkedComponent]
 public sealed partial class NetworkMasterProgramComponent : Component
 {
+    public static readonly TimeSpan ScanCooldown = TimeSpan.FromSeconds(20);
+
     [DataField]
     public string StatusMessage = "Ready — click Scan Topology to map network devices.";
 
     [DataField]
     public TimeSpan? LastScanTime;
+
+    public NetworkMasterUiState? LastScanState;
 }
 
 [Serializable, NetSerializable]

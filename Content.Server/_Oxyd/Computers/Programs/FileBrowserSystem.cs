@@ -30,8 +30,15 @@ public sealed partial class FileBrowserSystem : EntitySystem
 
         Subs.BuiEvents<FileBrowserProgramComponent>(ProgramUiKey.Key, subs =>
         {
+            subs.Event<BoundUIOpenedEvent>(OnBuiOpened);
             subs.Event<FileBrowserActionMessage>(OnUiAction);
         });
+    }
+
+    private void OnBuiOpened(Entity<FileBrowserProgramComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+            UpdateUi(ent.Owner, compUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -192,16 +199,10 @@ public sealed partial class FileBrowserSystem : EntitySystem
                 break;
 
             case FileBrowserAction.EjectDisk:
-                if (TryComp<OxydComputerComponent>(compUid, out var oxyd) &&
-                    oxyd.HostMachine is { } hostUid &&
-                    TryComp<ItemSlotsComponent>(hostUid, out var hostSlots) &&
-                    _itemSlots.TryGetSlot((hostUid, hostSlots), PdaComponent.PdaDiskSlotId, out var diskSlot))
-                {
-                    if (IsHeldOrWornByUser(hostUid, args.Actor) || _interaction.InRangeUnobstructed(args.Actor, hostUid))
-                        _itemSlots.TryEjectToHands(hostUid, diskSlot, args.Actor);
-                    else
-                        _itemSlots.TryEject(hostUid, diskSlot, null, out _);
-                }
+                if (_computer.TryEjectInsertedDisk(compUid, args.Actor, out var ejectMsg))
+                    ent.Comp.StatusMessage = ejectMsg;
+                else
+                    ent.Comp.StatusMessage = ejectMsg;
                 break;
 
             case FileBrowserAction.MoveFileUp:

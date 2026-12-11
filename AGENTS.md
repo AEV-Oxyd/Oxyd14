@@ -6,6 +6,7 @@ Arhitecture
 Components which implement "active" behaviours , such as only processing when Y condition is fulfilled should be implemented under the Active Component pattern on the Entity System.
 meaning that components that should be running behaviour/logic on EntSys Update() should be given a ActiveComponent , that the EntSys will query,  instead of iterating through all instances
 of the component & checking wheter the condition is fulfilled.
+Component Naming: `ComponentFactory.CalculateComponentName` strips leading `Server`, `Client`, or `Shared` prefixes from component class names at runtime (e.g., `ServerFooComponent` registers as `Foo`). Do not prefix component names with `Server` or `Client` unless they are intentionally isolated; otherwise YAML `- type:` entries will fail with `UnknownComponentException`.
 
 UI State Management
 Server sends UI states to Clients at the end of each tick, only sending the most recently assigned state.

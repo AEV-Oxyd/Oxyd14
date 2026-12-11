@@ -28,7 +28,7 @@ public partial class SharedFileSystemSystem : EntitySystem
     public const int MaxExtensionLength = 16;
     public const int MaxDirectoryLength = 128;
     public const int MaxDirectoryDepth = 8;
-    public const int MaxTextFileLength = 2024;
+    public const int MaxTextFileLength = 2048;
     public const int MaxComputerTotalDataBytes = 2 * 1024 * 1024; // 2 MB overall computer data ceiling
     private const string DefaultLogHeader = "=== NTOS 1.4™ SYSTEM AUDIT LOG ===\n----------------------------------------";
     private const int MaxLogEntries = 148;
@@ -489,14 +489,10 @@ public partial class SharedFileSystemSystem : EntitySystem
             return false;
 
         if (IsCopyProtected(file) && HasComp<ComputerHardDriveComponent>(uid))
-        {
-            if (file is RecipeBlueprintFile bp && (bp.IsEncrypted || !string.IsNullOrWhiteSpace(bp.EncryptionKeyHash)))
-                return false;
-        }
+            return false;
 
-        // Clamp .txt files to MaxTextFileLength so oversized text files cannot stall non-recycling UI editors.
+        // Clamp text files to MaxTextFileLength so oversized text files cannot stall non-recycling UI editors.
         if (file is TextVirtualFile textFile &&
-            textFile.Extension.Equals("txt", StringComparison.OrdinalIgnoreCase) &&
             textFile.TextContent.Length > MaxTextFileLength)
         {
             textFile.TextContent = textFile.TextContent[..MaxTextFileLength];
