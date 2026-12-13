@@ -273,6 +273,30 @@ namespace Content.Server.Power.EntitySystems
             };
         }
 
+        /// <summary>
+        /// Returns true if the given APC network currently has an enabled power supply
+        /// or a discharge-enabled battery with stored charge.
+        /// </summary>
+        public bool CanProvidePower(ApcNet net)
+        {
+            var network = net.NetworkNode;
+            foreach (var supplyId in network.Supplies)
+            {
+                var supply = _powerState.Supplies[supplyId];
+                if (supply.Enabled && supply.MaxSupply > 0f)
+                    return true;
+            }
+
+            foreach (var dischargerId in network.BatterySupplies)
+            {
+                var battery = _powerState.Batteries[dischargerId];
+                if (battery.Enabled && battery.CanDischarge && battery.CurrentStorage > 0f)
+                    return true;
+            }
+
+            return false;
+        }
+
         public override void Update(float frameTime)
         {
             base.Update(frameTime);

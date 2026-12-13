@@ -469,8 +469,7 @@ public sealed partial class NetworkRouterSystem
             var fallbackResult = new List<Entity<TComp>>(fallbackCandidates.Count);
             foreach (var candidate in fallbackCandidates)
             {
-                var closest = FindClosestRouterForDevice(candidate.Owner);
-                if (closest != null && closest.Value.Owner == router.Value.Owner)
+                if (CanConnect(router.Value, candidate.Owner))
                     fallbackResult.Add(candidate);
             }
 
@@ -490,32 +489,34 @@ public sealed partial class NetworkRouterSystem
         for (var i = 0; i < buckets.Count; i++)
         {
             var bucket = buckets[i];
-            if (!_routerQuery.TryComp(bucket.RouterUid, out var bucketRouter))
+            if (!_routerQuery.TryComp(bucket.RouterUid, out var bucketRouter) ||
+                !IsRouterOperational(bucket.RouterUid))
+            {
                 continue;
+            }
+
+            var bucketRouterEnt = (bucket.RouterUid, bucketRouter);
 
             foreach (var devUid in bucket.Devices)
             {
                 if (bucket.Cache.PendingRemovalDevices.Contains(devUid))
                     continue;
-                if (!seen.Add(devUid))
+                if (seen.Contains(devUid))
                     continue;
                 if (!Exists(devUid) || TerminatingOrDeleted(devUid))
                     continue;
                 if (!compQuery.TryComp(devUid, out var comp))
                     continue;
-
-                var closest = FindClosestRouterForDevice(devUid);
-                if (closest == null || !network.Routers.Contains(closest.Value.Owner))
+                if (bucket.Cache.MobileEndpoints.Contains(devUid) && !IsEntityWithinRouterRange(bucket.RouterUid, devUid))
                     continue;
-
-                if (!CanConnect(closest.Value, devUid))
+                if (!CanConnect(bucketRouterEnt, devUid))
                     continue;
 
                 if (hasBlacklist)
                 {
                     if (!network.TryFindRoute(
                             router.Value.Owner,
-                            closest.Value.Owner,
+                            bucket.RouterUid,
                             out _,
                             hop => IsRouterOperational(hop) &&
                                    !IsDeviceBlacklistedOnRouter(hop, originComp) &&
@@ -525,6 +526,7 @@ public sealed partial class NetworkRouterSystem
                     }
                 }
 
+                seen.Add(devUid);
                 result.Add((devUid, comp));
             }
         }
@@ -572,12 +574,12 @@ public sealed partial class NetworkRouterSystem
             {
                 if (cache.PendingRemovalDevices.Contains(devUid) || !Exists(devUid) || TerminatingOrDeleted(devUid))
                     continue;
+                if (cache.MobileEndpoints.Contains(devUid) && !IsEntityWithinRouterRange(router.Value.Owner, devUid))
+                    continue;
                 if (!CanConnect(router.Value, devUid))
                     continue;
 
-                var closest = FindClosestRouterForDevice(devUid);
-                if (closest != null && closest.Value.Owner == router.Value.Owner)
-                    result.Add(devUid);
+                result.Add(devUid);
             }
 
             return result;
@@ -595,26 +597,30 @@ public sealed partial class NetworkRouterSystem
             var bucket = network.TagBuckets[i];
             if (!bucket.DevicesByTag.TryGetValue(groupingTag, out var tagged))
                 continue;
+            if (!_routerQuery.TryComp(bucket.RouterUid, out var bucketRouter) ||
+                !IsRouterOperational(bucket.RouterUid))
+            {
+                continue;
+            }
+
+            var bucketRouterEnt = (bucket.RouterUid, bucketRouter);
 
             foreach (var devUid in tagged)
             {
-                if (bucket.Cache.PendingRemovalDevices.Contains(devUid) || !seen.Add(devUid))
+                if (bucket.Cache.PendingRemovalDevices.Contains(devUid) || seen.Contains(devUid))
                     continue;
                 if (!Exists(devUid) || TerminatingOrDeleted(devUid))
                     continue;
-
-                var closest = FindClosestRouterForDevice(devUid);
-                if (closest == null || !network.Routers.Contains(closest.Value.Owner))
+                if (bucket.Cache.MobileEndpoints.Contains(devUid) && !IsEntityWithinRouterRange(bucket.RouterUid, devUid))
                     continue;
-
-                if (!CanConnect(closest.Value, devUid))
+                if (!CanConnect(bucketRouterEnt, devUid))
                     continue;
 
                 if (hasBlacklist)
                 {
                     if (!network.TryFindRoute(
                             router.Value.Owner,
-                            closest.Value.Owner,
+                            bucket.RouterUid,
                             out _,
                             hop => IsRouterOperational(hop) &&
                                    !IsDeviceBlacklistedOnRouter(hop, originComp) &&
@@ -624,6 +630,7 @@ public sealed partial class NetworkRouterSystem
                     }
                 }
 
+                seen.Add(devUid);
                 result.Add(devUid);
             }
         }
@@ -915,15 +922,14 @@ public sealed partial class NetworkRouterSystem
         if (!HasActiveNetworkCard(compUid))
             return false;
 
-        var router = FindNearestRouter(compUid);
-        if (router == null)
+        if (!TryGetAnyReachableRouter(compUid, out var router))
             return false;
 
         var guid = EnsureDeviceGuid(compUid);
-        if (router.Value.Comp.BlacklistedGuids.Contains(guid))
+        if (router.Comp.BlacklistedGuids.Contains(guid))
             return false;
 
-        RegisterDeviceOnRouter(router.Value, guid);
+        RegisterDeviceOnRouter(router, guid);
         return true;
     }
 

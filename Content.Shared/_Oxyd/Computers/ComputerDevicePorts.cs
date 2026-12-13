@@ -19,4 +19,11 @@ public static class ComputerDevicePorts
     public static readonly ProtoId<SourcePortPrototype> SourceComputerCommandSender = ComputerCommandSender;
     public static readonly ProtoId<SinkPortPrototype> SinkMachineCommandReceiver = MachineCommandReceiver;
     public static readonly ProtoId<SinkPortPrototype> SinkCryoPodCommand = CryoPodCommandSink;
+
+    public static readonly ProtoId<SinkPortPrototype> SinkModuleSensor = "ModuleSensorSink";
+    public static readonly ProtoId<SinkPortPrototype> SinkModuleHealthScanner = "ModuleHealthScannerSink";
+    public static readonly ProtoId<SinkPortPrototype> SinkModuleGps = "ModuleGpsSink";
+    public static readonly ProtoId<SinkPortPrototype> SinkModulePrinter = "ModulePrinterSink";
+    public static readonly ProtoId<SinkPortPrototype> SinkModuleIdReader = "ModuleIdReaderSink";
+    public static readonly ProtoId<SinkPortPrototype> SinkModuleDiskSlot = "ModuleDiskSlotSink";
 }

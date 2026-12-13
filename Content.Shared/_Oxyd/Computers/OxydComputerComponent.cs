@@ -83,31 +83,31 @@ public sealed partial class OxydComputerComponent : Component
 {
     public const string ContainerPrograms = "program_container";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public ComputerTemplate Template = ComputerTemplate.Pda;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public Vector2i DefaultScreenSize = new(600, 480);
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool AllowRemoteControl = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool AllowDeviceLink = true;
 
     /// <summary>
     /// Whether this device advertises itself to network probe / NetNavigator discovery queries.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool NetworkDiscoverable = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool IsPowered = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool RequirePowerToBoot = false;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool AutoBootWhenPowered = true;
 
     /// <summary>
@@ -119,7 +119,7 @@ public sealed partial class OxydComputerComponent : Component
     /// <summary>
     /// Optional explicit startup app launched by EmbeddedOS after the boot program initializes.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string? EmbeddedDefaultAppPath;
 
     /// <summary>
@@ -149,28 +149,28 @@ public sealed partial class OxydComputerComponent : Component
     /// <summary>
     /// Back-reference to the host device entity (PDA, APC, AirAlarm, Autolathe, Workstation, Router).
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public EntityUid? HostMachine;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string HostTitle = "NTOS 1.4";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string HostSubtitle = " | Terminal";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string BorderColor = "#00D4FF";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string AccentHColor = "#00D4FF";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string AccentVColor = "#005577";
 
     /// <summary>
     /// First .nte program spawned at boot. Has total ownership of the display UI.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public EntityUid? BootProgram;
 
     /// <summary>
@@ -186,43 +186,43 @@ public sealed partial class OxydComputerComponent : Component
     [DataField, AutoNetworkedField]
     public EntityUid? ActiveProgram;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<EntityUid> RunningPrograms = new();
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public ComputerBootState BootState = ComputerBootState.Off;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool IsBooted;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool ManuallyShutDown;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string BootError = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool RequireIdAccess;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool LockIdSlot;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool PowerWireCut;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool RemoteControlWireCut;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool NetworkWireCut;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool StorageWireCut;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool DeviceLinkWireCut;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HashSet<string> LockedDeviceLinkPorts = new();
 
     [DataField]
@@ -233,21 +233,21 @@ public sealed partial class OxydComputerComponent : Component
     /// require either a configured password/key or an access level in <see cref="RemoteAccessTags"/>
     /// (defaulting to SystemAdmin on standard corporate NTOS computers and PDAs).
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool RemoteLocked;
 
     /// <summary>
     /// Access levels permitted to remotely manage this device when running a non-jailbroken OS.
     /// Defaults to SystemAdmin on standard NTOS installations.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<ProtoId<AccessLevelPrototype>> RemoteAccessTags = new() { "SystemAdmin" };
 
     /// <summary>
     /// Software security lock state configured via the Security Lock app (/bin/security_lock.nte).
     /// When true, the computer displays a full-screen lock prompt and blocks all program actions until unlocked.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool SoftwareLocked;
 
     /// <summary>
@@ -260,13 +260,13 @@ public sealed partial class OxydComputerComponent : Component
     /// <summary>
     /// Human-readable label for the bound key-based password (shown on the lock screen as a hint).
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string LockKeyLabel = string.Empty;
 
     /// <summary>
     /// Short public fingerprint of the bound key-based password (safe to show on UI).
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string LockKeyId = string.Empty;
 
     /// <summary>
@@ -280,20 +280,20 @@ public sealed partial class OxydComputerComponent : Component
     /// <summary>
     /// Optional set of ID card access levels allowed to unlock this computer.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<ProtoId<AccessLevelPrototype>> RequiredAccessTags = new();
 
     /// <summary>
     /// When true, an ID card / .acc file must satisfy ALL tags in <see cref="RequiredAccessTags"/>;
     /// when false, ANY single matching tag unlocks the computer.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool LockRequiresAllAccess = true;
 
     /// <summary>
     /// Transient feedback displayed on the software lock screen (e.g. "Invalid password or key.").
     /// </summary>
-    [AutoNetworkedField]
+    [ViewVariables]
     public string LockStatusMessage = string.Empty;
 
     /// <summary>
@@ -306,7 +306,7 @@ public sealed partial class OxydComputerComponent : Component
     [ViewVariables]
     public bool InitializingHardware;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool DisableLocalShell;
 
     /// <summary>
@@ -322,13 +322,13 @@ public sealed partial class OxydComputerComponent : Component
     /// Read/control applications (Cameras, APC, Atmos, Station Records, Comms) inherit this session's
     /// access tags without requiring a physically retained ID card.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string OsAuthUserName = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string OsAuthJobTitle = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string OsAuthLabel = string.Empty;
 
     /// <summary>
@@ -359,6 +359,14 @@ public sealed partial class OxydComputerComponent : Component
 }
 
 /// <summary>
+/// Marker component placed on embedded computer host machines that expose their own dedicated
+/// status DeviceLink source port, suppressing automatic linking of the generic
+/// <c>MachineStatusSender</c> port when binding host DeviceLinks.
+/// </summary>
+[RegisterComponent]
+public sealed partial class DedicatedStatusSourceComponent : Component;
+
+/// <summary>
 /// Attached to host devices (PDAs, APCs, AirAlarms, Autolathes, Workstations, Routers, Servers)
 /// to encapsulate their computer inside a dedicated child entity container.
 /// </summary>
@@ -379,7 +387,7 @@ public sealed partial class EmbeddedComputerHostComponent : Component
     [DataField]
     public List<EntProtoId> DefaultHardware = new();
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string? EmbeddedDefaultAppPath;
 
     /// <summary>

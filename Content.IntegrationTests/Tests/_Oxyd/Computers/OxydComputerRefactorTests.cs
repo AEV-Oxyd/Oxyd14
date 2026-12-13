@@ -12215,10 +12215,14 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 allMapCameras.Add(camUid);
             }
 
-            // Place 2 default StationNetworkRouters at opposite ends of dev_map (within 256m wireless peer range)
+            // Place 2 StationNetworkRouters at opposite ends of dev_map (within 256m wireless peer range)
             // without manually DeviceLinking them, plus a Camera Monitor near Router 1.
+            // Upgrade r1 to a CrossGridRouter so it also covers cameras on dev_map's secondary grid.
             r1 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(mainGrid, 26.5f, 25.5f));
+            SEntMan.RemoveComponent<Content.Shared._Oxyd.Computers.Network.StaticRouterComponent>(r1);
+            SEntMan.EnsureComponent<Content.Shared._Oxyd.Computers.Network.CrossGridRouterComponent>(r1);
             powerSys.SetNeedsPower(r1, false);
+            routerSys.RefreshRouterChunkIndex(r1);
 
             r2 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(mainGrid, 58.5f, 41.5f));
             powerSys.SetNeedsPower(r2, false);

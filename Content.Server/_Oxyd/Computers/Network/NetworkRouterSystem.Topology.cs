@@ -107,6 +107,191 @@ public sealed partial class NetworkRouterSystem
         return results;
     }
 
+    /// <summary>
+    /// Fast, allocation-free check that returns the first operational covering router
+    /// reachable by <paramref name="origin"/> without scanning all covering routers or comparing distances.
+    /// </summary>
+    public bool TryGetAnyReachableRouter(
+        EntityUid origin,
+        out Entity<NetworkRouterComponent> router,
+        float maxRange = RouterLookupRange,
+        bool checkCanConnect = false)
+    {
+        router = default;
+        var carrier = GetCarrierEntity(origin);
+        if (!Exists(carrier) || TerminatingOrDeleted(carrier))
+            return false;
+
+        var originCoords = _transform.GetMapCoordinates(carrier);
+        if (originCoords.MapId == MapId.Nullspace)
+            return false;
+
+        _xformQuery.TryComp(carrier, out var xform);
+        var compUid = UnwrapComputerEntity(origin);
+        _computerQuery.TryComp(compUid, out var oxyd);
+
+        bool AcceptsRouter(Entity<NetworkRouterComponent> rEnt)
+        {
+            if (checkCanConnect)
+                return CanConnect(rEnt, origin);
+
+            if (IsDeviceBlacklistedOnRouter(rEnt.Owner, origin))
+                return false;
+
+            if (oxyd != null && !CanRouterAcceptCredentials(rEnt, oxyd))
+                return false;
+
+            return true;
+        }
+
+        bool TryMatchStaticRouter(EntityUid rUid, out Entity<NetworkRouterComponent> matched)
+        {
+            matched = default;
+            if (!_routerQuery.TryComp(rUid, out var rComp))
+                return false;
+
+            if (!IsRouterOperational(rUid))
+                return false;
+
+            if (!_crossGridRouterQuery.HasComp(rUid))
+            {
+                if (xform?.GridUid is not { Valid: true } originGridUid ||
+                    !_xformQuery.TryComp(rUid, out var rXform) ||
+                    rXform.GridUid != originGridUid)
+                {
+                    return false;
+                }
+            }
+
+            var rCoords = _transform.GetMapCoordinates(rUid);
+            if (rCoords.MapId != originCoords.MapId)
+                return false;
+
+            var effectiveRange = MathF.Min(maxRange, GetRouterRange(rUid, rComp));
+            if ((rCoords.Position - originCoords.Position).LengthSquared() > effectiveRange * effectiveRange)
+                return false;
+
+            var rEnt = (rUid, rComp);
+            if (!AcceptsRouter(rEnt))
+                return false;
+
+            matched = rEnt;
+            return true;
+        }
+
+        if (xform != null && xform.GridUid is { Valid: true } gridUid)
+        {
+            var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
+            var chunkIdx = ChunkEntitySystem.GetChunkIndices(localPos);
+            if (_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) &&
+                _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+            {
+                foreach (var rUid in netChunk.StaticRouters)
+                {
+                    if (TryMatchStaticRouter(rUid, out router))
+                        return true;
+                }
+            }
+        }
+
+        if (TryGetRegistry(out var reg))
+        {
+            foreach (var rUid in reg!.UnindexedCrossGridRouters)
+            {
+                if (TryMatchStaticRouter(rUid, out router))
+                    return true;
+            }
+
+            if (reg.CrossGridRoutersByMap.TryGetValue(originCoords.MapId, out var mapRouters))
+            {
+                foreach (var rUid in mapRouters)
+                {
+                    if (TryMatchStaticRouter(rUid, out router))
+                        return true;
+                }
+            }
+        }
+
+        var mobileRouterQuery = EntityQueryEnumerator<ActiveMobileRouterComponent, MobileRouterComponent, NetworkRouterComponent>();
+        while (mobileRouterQuery.MoveNext(out var mrUid, out _, out var mrMobile, out var mrComp))
+        {
+            var mrEnt = (mrUid, mrMobile, mrComp);
+            if (!IsRouterOperational(mrEnt))
+                continue;
+
+            if (ResolveMobileRouterUplink(mrEnt) == null)
+                continue;
+
+            var rCoords = _transform.GetMapCoordinates(mrUid);
+            if (rCoords.MapId != originCoords.MapId)
+                continue;
+
+            var effectiveRange = MathF.Min(maxRange, GetRouterRange(mrUid, mrComp));
+            if ((rCoords.Position - originCoords.Position).LengthSquared() > effectiveRange * effectiveRange)
+                continue;
+
+            var rEnt = (mrUid, mrComp);
+            if (!AcceptsRouter(rEnt))
+                continue;
+
+            router = rEnt;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Fast check for whether at least one operational covering router accepts <paramref name="origin"/>.
+    /// </summary>
+    public bool HasReachableRouter(EntityUid origin, float maxRange = RouterLookupRange)
+    {
+        return TryGetAnyReachableRouter(origin, out _, maxRange);
+    }
+
+    /// <summary>
+    /// Returns all operational covering routers that accept <paramref name="entity"/>
+    /// (honoring blacklists, credentials, and optionally full <see cref="CanConnect(Entity{NetworkRouterComponent}, EntityUid)"/>).
+    /// </summary>
+    public List<Entity<NetworkRouterComponent>> GetConnectableRoutersForEntity(
+        EntityUid entity,
+        float maxRange = RouterLookupRange,
+        bool requireFullCanConnect = false)
+    {
+        var covering = GetRoutersCoveringEntity(entity, maxRange);
+        if (covering.Count == 0)
+            return covering;
+
+        var compUid = UnwrapComputerEntity(entity);
+        _computerQuery.TryComp(compUid, out var oxyd);
+
+        var writeIdx = 0;
+        for (var i = 0; i < covering.Count; i++)
+        {
+            var rEnt = covering[i];
+            if (requireFullCanConnect)
+            {
+                if (!CanConnect(rEnt, entity))
+                    continue;
+            }
+            else
+            {
+                if (IsDeviceBlacklistedOnRouter(rEnt.Owner, entity))
+                    continue;
+
+                if (oxyd != null && !CanRouterAcceptCredentials(rEnt, oxyd))
+                    continue;
+            }
+
+            covering[writeIdx++] = rEnt;
+        }
+
+        if (writeIdx < covering.Count)
+            covering.RemoveRange(writeIdx, covering.Count - writeIdx);
+
+        return covering;
+    }
+
     public Entity<NetworkRouterComponent>? FindClosestRouterForDevice(EntityUid deviceUid, float maxRange = RouterLookupRange)
     {
         var carrier = GetCarrierEntity(deviceUid);
@@ -1065,11 +1250,17 @@ public sealed partial class NetworkRouterSystem
             return false;
 
         var unwrapped = UnwrapComputerEntity(targetDevice);
-        var ownerRouter = _computerQuery.HasComp(unwrapped)
-            ? FindNearestRouter(unwrapped)
-            : FindClosestRouterForDevice(targetDevice);
-        if (ownerRouter != null && network.Routers.Contains(ownerRouter.Value.Owner))
-            return network.TryFindRoute(sourceRouter, ownerRouter.Value.Owner, out route, routerFilter);
+
+        // Fast path: if sourceRouter itself covers and can connect to targetDevice, return a 1-hop route.
+        if ((routerFilter == null || routerFilter(sourceRouter)) &&
+            _routerQuery.TryComp(sourceRouter, out var sourceComp) &&
+            IsEntityWithinRouterRange(sourceRouter, targetDevice) &&
+            (CanConnect((sourceRouter, sourceComp), targetDevice) ||
+             (unwrapped != targetDevice && CanConnect((sourceRouter, sourceComp), unwrapped))))
+        {
+            route = new RouterRoute(network.NetworkId, new[] { sourceRouter });
+            return true;
+        }
 
         if (network.TryFindRouteToDevice(sourceRouter, targetDevice, out route, routerFilter, (rUid, dev) => _routerQuery.TryComp(rUid, out var r) && CanConnect((rUid, r), dev)))
             return true;
@@ -1079,6 +1270,144 @@ public sealed partial class NetworkRouterSystem
         {
             return true;
         }
+
+        return false;
+    }
+
+    private bool TryFindBestRouteBetweenCoveringRouters(
+        EntityUid sComp,
+        EntityUid targetUid,
+        List<Entity<NetworkRouterComponent>> sourceRouters,
+        List<Entity<NetworkRouterComponent>> targetRouters,
+        out Entity<NetworkRouterComponent>? startRouter,
+        out RouterRoute? route,
+        out string error)
+    {
+        startRouter = null;
+        route = null;
+        error = string.Empty;
+
+        var sawBlacklist = false;
+
+        // 1) Fast path: direct shared covering router (1-hop).
+        for (var i = 0; i < sourceRouters.Count; i++)
+        {
+            var sRouter = sourceRouters[i];
+            for (var j = 0; j < targetRouters.Count; j++)
+            {
+                if (sRouter.Owner != targetRouters[j].Owner)
+                    continue;
+
+                if (IsDeviceBlacklistedOnRouter(sRouter.Owner, sComp) ||
+                    IsDeviceBlacklistedOnRouter(sRouter.Owner, targetUid))
+                {
+                    sawBlacklist = true;
+                    continue;
+                }
+
+                var singleNet = GetRouterNetwork(sRouter.Owner);
+                startRouter = sRouter;
+                route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { sRouter.Owner });
+                return true;
+            }
+        }
+
+        // 2) Cross-router path across any shared RouterNetwork (shortest valid route wins).
+        RouterRoute? bestRoute = null;
+        Entity<NetworkRouterComponent>? bestStart = null;
+        var sawSameNetwork = false;
+        var sawMissingUplink = false;
+
+        for (var i = 0; i < sourceRouters.Count; i++)
+        {
+            var sRouter = sourceRouters[i];
+            var sHop = _mobileRouterQuery.TryComp(sRouter.Owner, out var sMobile)
+                ? ResolveMobileRouterUplink((sRouter.Owner, sMobile, sRouter.Comp))
+                : sRouter;
+
+            if (sHop == null)
+            {
+                sawMissingUplink = true;
+                continue;
+            }
+
+            var sNet = GetRouterNetwork(sHop.Value.Owner);
+            if (sNet == null)
+                continue;
+
+            for (var j = 0; j < targetRouters.Count; j++)
+            {
+                var tRouter = targetRouters[j];
+                var tHop = _mobileRouterQuery.TryComp(tRouter.Owner, out var tMobile)
+                    ? ResolveMobileRouterUplink((tRouter.Owner, tMobile, tRouter.Comp))
+                    : tRouter;
+
+                if (tHop == null)
+                {
+                    sawMissingUplink = true;
+                    continue;
+                }
+
+                if (!sNet.Routers.Contains(tHop.Value.Owner))
+                    continue;
+
+                sawSameNetwork = true;
+
+                if (!sNet.TryFindRoute(
+                        sHop.Value.Owner,
+                        tHop.Value.Owner,
+                        out var coreRoute,
+                        hop => IsRouterOperational(hop) &&
+                               !IsDeviceBlacklistedOnRouter(hop, sComp) &&
+                               !IsDeviceBlacklistedOnRouter(hop, targetUid)) ||
+                    coreRoute == null)
+                {
+                    sawBlacklist = true;
+                    continue;
+                }
+
+                RouterRoute candidateRoute;
+                if (sHop.Value.Owner == sRouter.Owner && tHop.Value.Owner == tRouter.Owner)
+                {
+                    candidateRoute = coreRoute;
+                }
+                else
+                {
+                    var fullHops = new List<EntityUid>(coreRoute.Hops.Count + 2);
+                    if (sHop.Value.Owner != sRouter.Owner)
+                        fullHops.Add(sRouter.Owner);
+                    fullHops.AddRange(coreRoute.Hops);
+                    if (tHop.Value.Owner != tRouter.Owner)
+                        fullHops.Add(tRouter.Owner);
+                    candidateRoute = new RouterRoute(coreRoute.NetworkId, fullHops);
+                }
+
+                if (bestRoute == null || candidateRoute.HopCount < bestRoute.HopCount)
+                {
+                    bestRoute = candidateRoute;
+                    bestStart = sRouter;
+                    if (bestRoute.HopCount <= 2)
+                        break;
+                }
+            }
+
+            if (bestRoute is { HopCount: <= 2 })
+                break;
+        }
+
+        if (bestRoute != null && bestStart != null)
+        {
+            startRouter = bestStart;
+            route = bestRoute;
+            return true;
+        }
+
+        if (sawBlacklist)
+            error = "Connection blocked by an intermediate network router firewall.";
+        else if (sawMissingUplink && !sawSameNetwork)
+            error = "Mobile router has no active static router uplink.";
+        else
+            error = "Target device is on a different network router.";
 
         return false;
     }
@@ -1095,86 +1424,25 @@ public sealed partial class NetworkRouterSystem
         var sComp = UnwrapComputerEntity(sourceUid);
         var tComp = UnwrapComputerEntity(targetUid);
 
-        var sRouter = FindNearestRouter(sComp);
-        if (sRouter == null)
+        var sourceRouters = GetConnectableRoutersForEntity(sComp);
+        if (sourceRouters.Count == 0)
         {
             error = "No operational station network router reachable from this computer.";
             return false;
         }
 
         var targetIsComputer = _computerQuery.HasComp(tComp);
-        var tRouter = targetIsComputer
-            ? FindNearestRouter(tComp)
-            : FindClosestRouterForDevice(targetUid);
+        var targetRouters = targetIsComputer
+            ? GetConnectableRoutersForEntity(tComp)
+            : GetConnectableRoutersForEntity(targetUid, requireFullCanConnect: true);
 
-        if (tRouter == null)
+        if (targetRouters.Count == 0)
         {
             error = "Target device is not connected to an operational station network router.";
             return false;
         }
 
-        if (sRouter.Value.Owner == tRouter.Value.Owner)
-        {
-            if (IsDeviceBlacklistedOnRouter(sRouter.Value.Owner, sComp) ||
-                IsDeviceBlacklistedOnRouter(sRouter.Value.Owner, targetUid))
-            {
-                error = "Device GUID is blacklisted on the station network router.";
-                return false;
-            }
-
-            var singleNet = GetRouterNetwork(sRouter.Value.Owner);
-            route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { sRouter.Value.Owner });
-            return true;
-        }
-
-        var sHop = _mobileRouterQuery.TryComp(sRouter.Value.Owner, out var sMobile)
-            ? ResolveMobileRouterUplink((sRouter.Value.Owner, sMobile, sRouter.Value.Comp))
-            : sRouter;
-        var tHop = _mobileRouterQuery.TryComp(tRouter.Value.Owner, out var tMobile)
-            ? ResolveMobileRouterUplink((tRouter.Value.Owner, tMobile, tRouter.Value.Comp))
-            : tRouter;
-
-        if (sHop == null || tHop == null)
-        {
-            error = "Mobile router has no active static router uplink.";
-            return false;
-        }
-
-        var sNet = GetRouterNetwork(sHop.Value.Owner);
-        if (sNet == null || !sNet.Routers.Contains(tHop.Value.Owner))
-        {
-            error = "Target device is on a different network router.";
-            return false;
-        }
-
-        if (!sNet.TryFindRoute(
-                sHop.Value.Owner,
-                tHop.Value.Owner,
-                out var coreRoute,
-                hop => IsRouterOperational(hop) &&
-                       !IsDeviceBlacklistedOnRouter(hop, sComp) &&
-                       !IsDeviceBlacklistedOnRouter(hop, targetUid)) ||
-            coreRoute == null)
-        {
-            error = "Connection blocked by an intermediate network router firewall.";
-            return false;
-        }
-
-        if (sHop.Value.Owner == sRouter.Value.Owner && tHop.Value.Owner == tRouter.Value.Owner)
-        {
-            route = coreRoute;
-            return true;
-        }
-
-        var fullHops = new List<EntityUid>(coreRoute.Hops.Count + 2);
-        if (sHop.Value.Owner != sRouter.Value.Owner)
-            fullHops.Add(sRouter.Value.Owner);
-        fullHops.AddRange(coreRoute.Hops);
-        if (tHop.Value.Owner != tRouter.Value.Owner)
-            fullHops.Add(tRouter.Value.Owner);
-
-        route = new RouterRoute(coreRoute.NetworkId, fullHops);
-        return true;
+        return TryFindBestRouteBetweenCoveringRouters(sComp, targetUid, sourceRouters, targetRouters, out _, out route, out error);
     }
 
     public IReadOnlyList<EntityUid> GetRouteRouters(EntityUid sourceUid, EntityUid targetUid)
@@ -1286,63 +1554,27 @@ public sealed partial class NetworkRouterSystem
             }
         }
 
-        var sRouter = FindNearestRouter(sComp);
-        if (sRouter == null)
+        var sourceRouters = GetConnectableRoutersForEntity(sComp, requireFullCanConnect: true);
+        if (sourceRouters.Count == 0)
         {
-            error = "No operational station network router reachable from this computer.";
+            error = GetRoutersCoveringEntity(sComp).Count > 0
+                ? "Device GUID is blacklisted or cannot connect to the station network router."
+                : "No operational station network router reachable from this computer.";
             return false;
         }
 
-        var tRouter = targetIsComputer
-            ? FindNearestRouter(tComp)
-            : FindClosestRouterForDevice(targetUid);
+        var targetRouters = targetIsComputer
+            ? GetConnectableRoutersForEntity(tComp, requireFullCanConnect: true)
+            : GetConnectableRoutersForEntity(targetUid, requireFullCanConnect: true);
 
-        if (tRouter == null)
+        if (targetRouters.Count == 0)
         {
-            error = "Target device is not connected to an operational station network router.";
+            error = GetRoutersCoveringEntity(targetIsComputer ? tComp : targetUid).Count > 0
+                ? "Device GUID is blacklisted or cannot connect to the station network router."
+                : "Target device is not connected to an operational station network router.";
             return false;
         }
 
-        if (!CanConnect(sRouter.Value, sComp) || !CanConnect(tRouter.Value, targetUid))
-        {
-            error = "Device GUID is blacklisted or cannot connect to the station network router.";
-            return false;
-        }
-
-        if (sRouter.Value.Owner == tRouter.Value.Owner)
-        {
-            if (!CanConnect(sRouter.Value, targetUid))
-            {
-                error = "Device GUID is blacklisted or cannot connect to the station network router.";
-                return false;
-            }
-
-            var singleNet = GetRouterNetwork(sRouter.Value.Owner);
-            route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { sRouter.Value.Owner });
-            sharedRouter = sRouter;
-            return true;
-        }
-
-        var network = GetRouterNetwork(sRouter.Value.Owner);
-        if (network == null || !network.Routers.Contains(tRouter.Value.Owner))
-        {
-            error = "Target device is on a different network router.";
-            return false;
-        }
-
-        if (!network.TryFindRoute(
-                sRouter.Value.Owner,
-                tRouter.Value.Owner,
-                out route,
-                hop => IsRouterOperational(hop) &&
-                       !IsDeviceBlacklistedOnRouter(hop, sComp) &&
-                       !IsDeviceBlacklistedOnRouter(hop, targetUid)))
-        {
-            error = "Device GUID is blacklisted or blocked along the network route.";
-            return false;
-        }
-
-        sharedRouter = sRouter;
-        return true;
+        return TryFindBestRouteBetweenCoveringRouters(sComp, targetUid, sourceRouters, targetRouters, out sharedRouter, out route, out error);
     }
 }

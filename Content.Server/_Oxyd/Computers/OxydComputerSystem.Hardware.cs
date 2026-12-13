@@ -56,7 +56,7 @@ public sealed partial class OxydComputerSystem
                     continue;
 
                 var partUid = Spawn(protoId, coords);
-                if (!TryInsertHardwarePartIntoSlot(compUid, partUid))
+                if (!TryInsertHardwarePartIntoSlot(compUid, partUid, playSound: false))
                     _container.Insert(partUid, hwContainer);
             }
         }
@@ -66,7 +66,7 @@ public sealed partial class OxydComputerSystem
         }
     }
 
-    public bool TryInsertHardwarePartIntoSlot(EntityUid compUid, EntityUid partUid)
+    public bool TryInsertHardwarePartIntoSlot(EntityUid compUid, EntityUid partUid, bool playSound = true)
     {
         if (TryComp<ModularComputerComponent>(compUid, out var mod))
         {
@@ -107,7 +107,7 @@ public sealed partial class OxydComputerSystem
                 continue;
 
             if (_itemSlots.CanInsert(compUid, slot, partUid, null, swap: false))
-                return _itemSlots.TryInsert(compUid, slot, partUid, null);
+                return _itemSlots.TryInsert(compUid, slot, partUid, null, playSound: playSound);
         }
 
         return false;
@@ -170,12 +170,7 @@ public sealed partial class OxydComputerSystem
         stats.HasBattery = false;
         stats.BatteryCharge = 0f;
         stats.BatteryMaxCharge = 0f;
-        stats.HasSensorModule = false;
-        stats.HasHealthScannerModule = false;
-        stats.HasGpsModule = false;
-        stats.HasPrinterModule = false;
-        stats.HasIdSlotModule = false;
-        stats.HasDiskSlotModule = false;
+        stats.ModuleSinkPorts.Clear();
         stats.HasDataPort = TryComp<ComputerDataPortComponent>(compUid, out var dp) && dp.Enabled;
 
         var modComp = CompOrNull<ModularComputerComponent>(compUid);
@@ -225,18 +220,11 @@ public sealed partial class OxydComputerSystem
                 stats.BatteryMaxCharge += bat.MaxCharge;
             }
 
-            if (HasComp<ComputerSensorModuleComponent>(part))
-                stats.HasSensorModule = true;
-            if (HasComp<ComputerHealthScannerModuleComponent>(part))
-                stats.HasHealthScannerModule = true;
-            if (HasComp<ComputerGpsModuleComponent>(part))
-                stats.HasGpsModule = true;
-            if (HasComp<ComputerPrinterModuleComponent>(part))
-                stats.HasPrinterModule = true;
-            if (HasComp<ComputerIdCardSlotModuleComponent>(part))
-                stats.HasIdSlotModule = true;
-            if (HasComp<ComputerDiskSlotModuleComponent>(part))
-                stats.HasDiskSlotModule = true;
+            if (_sinkQuery.TryComp(part, out var partSinks))
+            {
+                foreach (var sinkPort in partSinks.Ports)
+                    stats.ModuleSinkPorts.Add(sinkPort);
+            }
         }
 
         // Sync running resource footprint.
@@ -277,11 +265,12 @@ public sealed partial class OxydComputerSystem
             }
         }
 
+        var hasIdReader = stats.HasModuleSink(ComputerDevicePorts.SinkModuleIdReader);
         if (comp.HostMachine is { Valid: true } hostUid &&
             _hostQuery.TryComp(hostUid, out var hostComp) &&
-            hostComp.HasIdReaderHardware != stats.HasIdSlotModule)
+            hostComp.HasIdReaderHardware != hasIdReader)
         {
-            hostComp.HasIdReaderHardware = stats.HasIdSlotModule;
+            hostComp.HasIdReaderHardware = hasIdReader;
             Dirty(hostUid, hostComp);
         }
 

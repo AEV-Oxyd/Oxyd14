@@ -76,21 +76,7 @@ public sealed partial class OxydComputerSystem
 
         if (_sourceQuery.TryComp(hostUid, out var hostSources))
         {
-            var hasDedicatedStatusSource = false;
-            foreach (var srcPort in hostSources.Ports)
-            {
-                if (srcPort == "ApcStatusSource" ||
-                    srcPort == "AirAlarmStatusSource" ||
-                    srcPort == "PdaFlashlightStatusSource" ||
-                    srcPort == "VendingMachineStatusSource" ||
-                    srcPort == "ChemDispenserStatusSource" ||
-                    srcPort == "ChemMasterStatusSource" ||
-                    srcPort == "CryoPodStatusSource")
-                {
-                    hasDedicatedStatusSource = true;
-                    break;
-                }
-            }
+            var hasDedicatedStatusSource = HasComp<DedicatedStatusSourceComponent>(hostUid);
 
             var inLinks = new List<DeviceLink>();
             foreach (var srcPort in hostSources.Ports)

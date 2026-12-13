@@ -267,70 +267,34 @@ public sealed partial class NetworkRouterSystem
             return false;
         }
 
-        var sRouter = FindNearestRouter(sComp);
-        var tRouter = FindNearestRouter(tComp);
-        if (sRouter == null)
+        var sourceRouters = GetConnectableRoutersForEntity(sComp);
+        if (sourceRouters.Count == 0)
         {
             error = "No operational station network router reachable from this computer.";
             return false;
         }
 
-        if (tRouter == null)
+        var targetRouters = GetConnectableRoutersForEntity(tComp);
+        if (targetRouters.Count == 0)
         {
             error = "Target device is not connected to an operational station network router.";
             return false;
         }
 
+        if (!TryFindBestRouteBetweenCoveringRouters(sComp, tComp, sourceRouters, targetRouters, out var startRouter, out route, out error) ||
+            startRouter == null ||
+            route == null)
+        {
+            return false;
+        }
+
         var sGuid = EnsureDeviceGuid(sComp);
         var tGuid = EnsureDeviceGuid(tComp);
+        RegisterDeviceOnRouter(startRouter.Value, sGuid);
+        if (_routerQuery.TryComp(route.EndRouter, out var endRouterComp))
+            RegisterDeviceOnRouter((route.EndRouter, endRouterComp), tGuid);
 
-        if (sRouter.Value.Owner == tRouter.Value.Owner)
-        {
-            if (sRouter.Value.Comp.BlacklistedGuids.Contains(sGuid) || sRouter.Value.Comp.BlacklistedGuids.Contains(tGuid))
-            {
-                error = "Device GUID is blacklisted on the station network router.";
-                return false;
-            }
-
-            var singleNet = GetRouterNetwork(sRouter.Value.Owner);
-            route = new RouterRoute(singleNet?.NetworkId ?? 0, new[] { sRouter.Value.Owner });
-            RegisterDeviceOnRouter(sRouter.Value, sGuid);
-            RegisterDeviceOnRouter(sRouter.Value, tGuid);
-            sharedRouter = sRouter;
-            return true;
-        }
-
-        if (sRouter.Value.Comp.BlacklistedGuids.Contains(sGuid) ||
-            sRouter.Value.Comp.BlacklistedGuids.Contains(tGuid) ||
-            tRouter.Value.Comp.BlacklistedGuids.Contains(sGuid) ||
-            tRouter.Value.Comp.BlacklistedGuids.Contains(tGuid))
-        {
-            error = "Device GUID is blacklisted on the station network router.";
-            return false;
-        }
-
-        var network = GetRouterNetwork(sRouter.Value.Owner);
-        if (network == null || !network.Routers.Contains(tRouter.Value.Owner))
-        {
-            error = "Target device is on a different network router.";
-            return false;
-        }
-
-        if (!network.TryFindRoute(
-                sRouter.Value.Owner,
-                tRouter.Value.Owner,
-                out route,
-                hop => IsRouterOperational(hop) &&
-                       !IsGuidBlacklistedOnRouter(hop, sGuid) &&
-                       !IsGuidBlacklistedOnRouter(hop, tGuid)))
-        {
-            error = "Device GUID is blacklisted on an intermediate station network router.";
-            return false;
-        }
-
-        RegisterDeviceOnRouter(sRouter.Value, sGuid);
-        RegisterDeviceOnRouter(tRouter.Value, tGuid);
-        sharedRouter = sRouter;
+        sharedRouter = startRouter;
         return true;
     }
 
@@ -1138,6 +1102,27 @@ public sealed partial class NetworkRouterSystem
         RaiseLocalEvent(programUid, ref ev);
     }
 
+    private bool IsEntityReachableFromRouterOrNetwork(EntityUid entityUid, EntityUid? routerUid, RouterNetwork? network)
+    {
+        foreach (var rEnt in GetConnectableRoutersForEntity(entityUid))
+        {
+            if (routerUid != null && rEnt.Owner == routerUid.Value)
+                return true;
+
+            if (network == null)
+                continue;
+
+            var hopUid = _mobileRouterQuery.TryComp(rEnt.Owner, out var mobile)
+                ? ResolveMobileRouterUplink((rEnt.Owner, mobile, rEnt.Comp))?.Owner
+                : rEnt.Owner;
+
+            if (hopUid != null && network.Routers.Contains(hopUid.Value))
+                return true;
+        }
+
+        return false;
+    }
+
     private void ReconcileServiceSubscribersForNewServer(
         EntityUid routerUid,
         EntityUid serverUid,
@@ -1161,13 +1146,7 @@ public sealed partial class NetworkRouterSystem
                 continue;
             }
 
-            var subRouter = FindNearestRouter(compUid);
-            if (subRouter == null)
-                continue;
-
-            var sameReach = subRouter.Value.Owner == routerUid ||
-                            (serverNet != null && serverNet.Routers.Contains(subRouter.Value.Owner));
-            if (!sameReach)
+            if (!IsEntityReachableFromRouterOrNetwork(compUid, routerUid, serverNet))
                 continue;
 
             var entriesSnapshot = subs.Subscriptions.ToList();
@@ -1225,8 +1204,7 @@ public sealed partial class NetworkRouterSystem
                     continue;
                 }
 
-                var subRouter = FindNearestRouter(compUid);
-                if (subRouter == null || !network.Routers.Contains(subRouter.Value.Owner))
+                if (!IsEntityReachableFromRouterOrNetwork(compUid, null, network))
                     continue;
 
                 var entriesSnapshot = subs.Subscriptions.ToList();

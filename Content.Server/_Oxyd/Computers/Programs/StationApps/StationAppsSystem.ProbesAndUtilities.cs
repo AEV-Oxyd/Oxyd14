@@ -218,7 +218,7 @@ public sealed partial class StationAppsSystem
     private void UpdateMedTekState(EntityUid progUid, EntityUid compUid)
     {
         var target = _computerQuery.TryComp(compUid, out var comp) && comp.HostMachine is { } hm ? hm : compUid;
-        var hasScanner = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasHealthScannerModule;
+        var hasScanner = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasModuleSink(ComputerDevicePorts.SinkModuleHealthScanner);
 
         if (hasScanner)
         {

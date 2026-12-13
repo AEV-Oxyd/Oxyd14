@@ -125,7 +125,7 @@ public sealed partial class KioskOsSystem : EntitySystem
         }
 
         var hostUid = comp.HostMachine is { Valid: true } hm && Exists(hm) ? hm : compUid;
-        if (!_statsQuery.TryComp(compUid, out var stats) || !stats.HasIdSlotModule)
+        if (!_statsQuery.TryComp(compUid, out var stats) || !stats.HasModuleSink(ComputerDevicePorts.SinkModuleIdReader))
         {
             ent.Comp.StatusMessage = "No ID card reader installed.";
             UpdateKioskUi(ent.Owner);
@@ -237,7 +237,7 @@ public sealed partial class KioskOsSystem : EntitySystem
             ? MetaData(hm).EntityName
             : MetaData(compUid).EntityName;
 
-        var hasReader = _statsQuery.TryComp(compUid, out var stats) && stats.HasIdSlotModule;
+        var hasReader = _statsQuery.TryComp(compUid, out var stats) && stats.HasModuleSink(ComputerDevicePorts.SinkModuleIdReader);
         NetEntity? activeChild = comp.ActiveProgram is { Valid: true } active &&
                                  active != progUid &&
                                  Exists(active)

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
 using Content.Shared._Oxyd.Computers.Servers;
@@ -15,7 +16,7 @@ public sealed partial class DataServerSystem
             return false;
         }
 
-        return _statsQuery.TryComp(compUid, out var stats) && stats.IsBooted && stats.HasGpsModule;
+        return _statsQuery.TryComp(compUid, out var stats) && stats.IsBooted && stats.HasModuleSink(ComputerDevicePorts.SinkModuleGps);
     }
 
     /// <summary>

@@ -502,7 +502,7 @@ public sealed partial class OxydComputerSystem
             return false;
         }
 
-        var hasReader = _statsQuery.TryComp(compUid, out var stats) && stats.HasIdSlotModule;
+        var hasReader = _statsQuery.TryComp(compUid, out var stats) && stats.HasModuleSink(ComputerDevicePorts.SinkModuleIdReader);
         if (!hasReader)
         {
             message = "No ID card reader installed.";

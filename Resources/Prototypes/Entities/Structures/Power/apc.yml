@@ -91,6 +91,7 @@
     ports:
     - ApcCommandSink
     - MachineCommandReceiver
+  - type: DedicatedStatusSource
   - type: DeviceLinkSource
     ports:
     - ApcStatusSource

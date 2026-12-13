@@ -98,6 +98,7 @@
     - PdaIdSlotEjectSink
     - PdaPenSlotEjectSink
     - MachineCommandReceiver
+  - type: DedicatedStatusSource
   - type: DeviceLinkSource
     ports:
     - PdaFlashlightStatusSource

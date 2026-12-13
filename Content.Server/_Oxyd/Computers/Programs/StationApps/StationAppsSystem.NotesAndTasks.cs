@@ -216,7 +216,7 @@ public sealed partial class StationAppsSystem
                 if (!_rateLimit.TryConsume(msg.Actor, ComputerRateLimitSystem.KeyEntityAction))
                     return;
 
-                var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var printStats) && printStats.HasPrinterModule;
+                var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var printStats) && printStats.HasModuleSink(ComputerDevicePorts.SinkModulePrinter);
                 if (!hasPrinter)
                 {
                     statusMessage = "Paper printer module required.";
@@ -407,7 +407,7 @@ public sealed partial class StationAppsSystem
         if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
             return;
 
-        var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasPrinterModule;
+        var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasModuleSink(ComputerDevicePorts.SinkModulePrinter);
 
         if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
         {
@@ -555,7 +555,7 @@ public sealed partial class StationAppsSystem
                 break;
 
             case NanoTaskPrintTask print when print.Item != null && print.Item.Validate():
-                var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var printStats) && printStats.HasPrinterModule;
+                var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var printStats) && printStats.HasModuleSink(ComputerDevicePorts.SinkModulePrinter);
                 if (!hasPrinter)
                 {
                     statusMessage = "Paper printer module required.";
@@ -605,7 +605,7 @@ public sealed partial class StationAppsSystem
 
     private void UpdateNanoTaskUi(EntityUid progUid, EntityUid compUid, string statusMessage = "")
     {
-        var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasPrinterModule;
+        var hasPrinter = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasModuleSink(ComputerDevicePorts.SinkModulePrinter);
         if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
         {
             if (_ui.HasUi(progUid, ProgramUiKey.Key))

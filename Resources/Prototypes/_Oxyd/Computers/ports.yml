@@ -206,3 +206,37 @@
   name: signal-port-oxyd-cryo-pod-status-source
   description: signal-port-desc-oxyd-cryo-pod-status-source
   defaultLinks: [ ComputerStatusReceiver ]
+
+# ==============================================================================
+# Modular Computer Hardware Peripheral Sink Ports
+# ==============================================================================
+
+- type: sinkPort
+  id: ModuleSensorSink
+  name: signal-port-oxyd-module-sensor-sink
+  description: signal-port-desc-oxyd-module-sensor-sink
+
+- type: sinkPort
+  id: ModuleHealthScannerSink
+  name: signal-port-oxyd-module-health-scanner-sink
+  description: signal-port-desc-oxyd-module-health-scanner-sink
+
+- type: sinkPort
+  id: ModuleGpsSink
+  name: signal-port-oxyd-module-gps-sink
+  description: signal-port-desc-oxyd-module-gps-sink
+
+- type: sinkPort
+  id: ModulePrinterSink
+  name: signal-port-oxyd-module-printer-sink
+  description: signal-port-desc-oxyd-module-printer-sink
+
+- type: sinkPort
+  id: ModuleIdReaderSink
+  name: signal-port-oxyd-module-id-reader-sink
+  description: signal-port-desc-oxyd-module-id-reader-sink
+
+- type: sinkPort
+  id: ModuleDiskSlotSink
+  name: signal-port-oxyd-module-disk-slot-sink
+  description: signal-port-desc-oxyd-module-disk-slot-sink

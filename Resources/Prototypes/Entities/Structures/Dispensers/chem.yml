@@ -34,6 +34,7 @@
     ports:
     - ChemDispenserCommandSink
     - MachineCommandReceiver
+  - type: DedicatedStatusSource
   - type: DeviceLinkSource
     ports:
     - ChemDispenserStatusSource

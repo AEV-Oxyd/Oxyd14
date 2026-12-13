@@ -10,6 +10,8 @@ using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Programs;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._Oxyd.Computers;
 
@@ -40,6 +42,18 @@ public sealed class NetworkMasterTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
+            // Ensure floor tiles exist under all spawned machines so static routers anchor on-grid.
+            var mapSys = Server.System<SharedMapSystem>();
+            var tileDefMan = Server.ResolveDependency<ITileDefinitionManager>();
+            var platingTile = new Tile(tileDefMan[Plating].TileId);
+            for (var x = 0; x <= 6; x++)
+            {
+                for (var y = 0; y <= 4; y++)
+                {
+                    mapSys.SetTile(MapData.Grid.Owner, MapData.Grid.Comp, new Vector2i(x, y), platingTile);
+                }
+            }
+
             var coords = SEntMan.GetCoordinates(TargetCoords);
 
             routerA = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);

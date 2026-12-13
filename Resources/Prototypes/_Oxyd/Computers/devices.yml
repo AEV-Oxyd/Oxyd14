@@ -2909,6 +2909,9 @@
     state: command
   - type: ComputerSensorModule
     size: Small
+  - type: DeviceLinkSink
+    ports:
+    - ModuleSensorSink
 
 - type: entity
   parent: BaseItem
@@ -2923,6 +2926,10 @@
     size: Small
   - type: ComputerHealthScannerModule
     size: Small
+  - type: DeviceLinkSink
+    ports:
+    - ModuleSensorSink
+    - ModuleHealthScannerSink
 
 - type: entity
   parent: BaseItem
@@ -2937,6 +2944,10 @@
     size: Small
   - type: ComputerGpsModule
     size: Small
+  - type: DeviceLinkSink
+    ports:
+    - ModuleSensorSink
+    - ModuleGpsSink
 
 - type: entity
   parent: BaseItem
@@ -2949,6 +2960,9 @@
     state: service
   - type: ComputerPrinterModule
     size: Small
+  - type: DeviceLinkSink
+    ports:
+    - ModulePrinterSink
 
 - type: entity
   parent: BaseItem
@@ -2962,6 +2976,9 @@
   - type: ComputerIdCardSlotModule
     size: Small
     mode: Slot
+  - type: DeviceLinkSink
+    ports:
+    - ModuleIdReaderSink
   - type: ItemSlots
     slots:
       card_slot:
@@ -2988,6 +3005,9 @@
   - type: ComputerIdCardSlotModule
     size: Small
     mode: Scanner
+  - type: DeviceLinkSink
+    ports:
+    - ModuleIdReaderSink
 
 - type: entity
   parent: BaseItem
@@ -2999,6 +3019,9 @@
     state: flopdrive
   - type: ComputerDiskSlotModule
     size: Small
+  - type: DeviceLinkSink
+    ports:
+    - ModuleDiskSlotSink
 
 # ==============================================================================
 # Blueprint & Software Disks

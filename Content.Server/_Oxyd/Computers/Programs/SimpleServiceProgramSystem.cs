@@ -152,7 +152,7 @@ public sealed partial class SimpleServiceProgramSystem : EntitySystem
             supported = true;
             enabled = dsEnt.Comp.ServerProtocols.Contains(svcId);
             if (string.Equals(svcId, DataServerSystem.GpsServiceId, StringComparison.OrdinalIgnoreCase))
-                hasHardware = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasGpsModule;
+                hasHardware = TryComp<ComputerStatsComponent>(compUid, out var stats) && stats.HasModuleSink(ComputerDevicePorts.SinkModuleGps);
         }
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))

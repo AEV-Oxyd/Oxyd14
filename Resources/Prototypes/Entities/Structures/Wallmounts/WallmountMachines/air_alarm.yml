@@ -20,6 +20,7 @@
     range: 200
   - type: DeviceList
   - type: DeviceNetworkRequiresPower
+  - type: DedicatedStatusSource
   - type: DeviceLinkSource
     ports:
     - AirDanger

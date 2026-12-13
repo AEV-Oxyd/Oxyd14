@@ -1,4 +1,6 @@
+using Content.Shared.DeviceLinking;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Oxyd.Computers.Hardware;
 
@@ -66,23 +68,14 @@ public sealed partial class ComputerStatsComponent : Component
     [DataField, AutoNetworkedField]
     public bool HasDataPort;
 
+    /// <summary>
+    /// Generic set of DeviceLink sink ports exposed by all installed peripheral hardware modules.
+    /// Programs query this set via <see cref="HasModuleSink"/> instead of relying on hardcoded per-module flags.
+    /// </summary>
     [DataField, AutoNetworkedField]
-    public bool HasSensorModule;
+    public HashSet<ProtoId<SinkPortPrototype>> ModuleSinkPorts = new();
 
-    [DataField, AutoNetworkedField]
-    public bool HasHealthScannerModule;
-
-    [DataField, AutoNetworkedField]
-    public bool HasGpsModule;
-
-    [DataField, AutoNetworkedField]
-    public bool HasPrinterModule;
-
-    [DataField, AutoNetworkedField]
-    public bool HasIdSlotModule;
-
-    [DataField, AutoNetworkedField]
-    public bool HasDiskSlotModule;
+    public bool HasModuleSink(ProtoId<SinkPortPrototype> port) => ModuleSinkPorts.Contains(port);
 
     [DataField, AutoNetworkedField]
     public float CurrentCpuLoadPercent;

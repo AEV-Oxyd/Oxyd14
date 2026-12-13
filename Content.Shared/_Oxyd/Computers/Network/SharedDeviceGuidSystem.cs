@@ -22,10 +22,21 @@ public sealed partial class SharedDeviceGuidSystem : EntitySystem
 
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
 
+    private bool TryGetRegistry(out DeviceGuidRegistryComponent? registry)
+    {
+        if (TrySingle<DeviceGuidRegistryComponent>(out var ent) && !TerminatingOrDeleted(ent.Value.Owner))
+        {
+            registry = ent.Value.Comp;
+            return true;
+        }
+
+        registry = null;
+        return false;
+    }
+
     private Dictionary<string, EntityUid> GetRegistryMap()
     {
-        var query = EntityQueryEnumerator<DeviceGuidRegistryComponent>();
-        if (query.MoveNext(out _, out var reg))
+        if (TryGetRegistry(out var reg) && reg != null)
             return reg.GuidToEntity;
 
         var singleton = Spawn(null, MapCoordinates.Nullspace);
@@ -36,8 +47,7 @@ public sealed partial class SharedDeviceGuidSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
     {
-        var query = EntityQueryEnumerator<DeviceGuidRegistryComponent>();
-        while (query.MoveNext(out _, out var reg))
+        if (TryGetRegistry(out var reg) && reg != null)
             reg.GuidToEntity.Clear();
     }
 
@@ -66,8 +76,8 @@ public sealed partial class SharedDeviceGuidSystem : EntitySystem
         if (string.IsNullOrEmpty(ent.Comp.Guid))
             return;
 
-        var query = EntityQueryEnumerator<DeviceGuidRegistryComponent>();
-        if (query.MoveNext(out _, out var reg) &&
+        if (TryGetRegistry(out var reg) &&
+            reg != null &&
             reg.GuidToEntity.TryGetValue(ent.Comp.Guid, out var existing) &&
             existing == ent.Owner)
         {
@@ -119,8 +129,8 @@ public sealed partial class SharedDeviceGuidSystem : EntitySystem
             return false;
         }
 
-        var query = EntityQueryEnumerator<DeviceGuidRegistryComponent>();
-        if (query.MoveNext(out _, out var reg) &&
+        if (TryGetRegistry(out var reg) &&
+            reg != null &&
             reg.GuidToEntity.TryGetValue(guid.Trim(), out var uid) &&
             Exists(uid) &&
             !TerminatingOrDeleted(uid))

@@ -92,6 +92,7 @@
   - type: DeviceLinkSink
     ports:
     - CryoPodCommandSink
+  - type: DedicatedStatusSource
   - type: DeviceLinkSource
     ports:
     - CryoPodStatusSource

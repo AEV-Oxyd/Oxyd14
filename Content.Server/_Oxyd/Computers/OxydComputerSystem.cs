@@ -3,6 +3,7 @@ using Content.Server._Oxyd.Computers.Hardware;
 using Content.Server._Oxyd.Computers.Network;
 using Content.Server._Oxyd.Computers.ScreenSharing;
 using Content.Server.Power.Components;
+using Content.Server.Power.EntitySystems;
 using Content.Server.Power.NodeGroups;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
@@ -87,6 +88,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [Dependency] private SharedOxydHelpers _help = default!;
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
+    [Dependency] private PowerNetSystem _powerNet = default!;
 
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
@@ -114,23 +116,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     private void OnHostShutdown(Entity<EmbeddedComputerHostComponent> ent, ref ComponentShutdown args)
     {
         if (ent.Comp.ComputerEntity is { } compUid && Exists(compUid))
-        {
-            var hostCoords = Transform(ent.Owner).Coordinates;
-            foreach (var part in GetInstalledHardwareEntities(compUid))
-            {
-                if (TryComp<ComputerIdCardSlotModuleComponent>(part, out var reader) &&
-                    reader.Mode == ComputerCardReaderMode.Slot &&
-                    TryGetSlotSafe(part, reader.CardSlotId, out var slot) &&
-                    slot.Item != null &&
-                    _itemSlots.TryEject(part, slot, null, out var ejected, excludeUserAudio: true) &&
-                    Exists(ejected.Value))
-                {
-                    Transform(ejected.Value).Coordinates = hostCoords;
-                }
-            }
-
             QueueDel(compUid);
-        }
     }
 
     [SubscribeLocalEvent]
@@ -221,21 +207,10 @@ public sealed partial class OxydComputerSystem : EntitySystem
         // still have an active embedded computer as long as they are in range of a powered APC.
         if (apcRecv.PowerDisabled &&
             HasComp<PowerSwitchComponent>(hostUid) &&
-            apcRecv.Provider?.Net is ApcNet apcNet)
+            apcRecv.Provider?.Net is ApcNet apcNet &&
+            _powerNet.CanProvidePower(apcNet))
         {
-            foreach (var apc in apcNet.Apcs)
-            {
-                if (!apc.MainBreakerEnabled || apc.TripFlag)
-                    continue;
-
-                if (apc.LastChargeState != ApcChargeState.Lack ||
-                    apc.LastExternalState != ApcExternalPowerState.None ||
-                    (TryComp<PowerNetworkBatteryComponent>(apc.Owner, out var netBat) &&
-                     netBat.NetworkBattery.CurrentStorage > 0f))
-                {
-                    return true;
-                }
-            }
+            return true;
         }
 
         return false;
@@ -287,9 +262,6 @@ public sealed partial class OxydComputerSystem : EntitySystem
     {
         var viewers = GetAllComputerViewers(compUid, comp);
 
-        // Detach any remote screen viewers before shutting down and closing all computer UIs.
-        _remoteScreen.DetachViewer(EntityUid.Invalid, targetComputerUid: compUid);
-
         if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null)
             _fileSystem.LogSystemActivity(driveUid.Value, "POWER", "Power lost — immediate system shutdown.", comp: fs);
 
@@ -315,10 +287,8 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnHostActivated(Entity<EmbeddedComputerHostComponent> ent, ref EmbeddedComputerHostActivatedEvent args)
     {
-        if (HasComp<DataServerComponent>(ent.Owner) ||
-            HasComp<NetworkRouterComponent>(ent.Owner))
+        if (HasComp<DataServerComponent>(ent.Owner) || HasComp<NetworkRouterComponent>(ent.Owner))
         {
-            _popup.PopupEntity("Direct local access unavailable — connect remotely over the network.", ent.Owner, args.User);
             return;
         }
 
@@ -410,9 +380,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     private void OnComputerUserDetached(Entity<UserInterfaceUserComponent> ent, ref PlayerDetachedEvent args)
     {
         RevokeAllTrackedPvsForSession(args.Player);
-        _ui.CloseUserUis<ComputerUiKey>((ent.Owner, ent.Comp));
-        _ui.CloseUserUis<PdaUiKey>((ent.Owner, ent.Comp));
-        _ui.CloseUserUis<ProgramUiKey>((ent.Owner, ent.Comp));
+        _ui.CloseUserUis((ent.Owner, ent.Comp));
     }
 
     public void OnRemoteControlCut(EntityUid compUid, OxydComputerComponent? comp = null)
