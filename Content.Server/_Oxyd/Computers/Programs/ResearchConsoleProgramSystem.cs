@@ -5,6 +5,7 @@ using Content.Server.Power.EntitySystems;
 using Content.Server.Radio.EntitySystems;
 using Content.Server.Research.Systems;
 using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
@@ -50,6 +51,7 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
         Subs.BuiEvents<ResearchConsoleProgramComponent>(ProgramUiKey.Key, subs =>
         {
             subs.Event<BoundUIOpenedEvent>(OnBuiOpened);
+            subs.Event<BoundUIClosedEvent>(OnBuiClosed);
             subs.Event<ResearchConsoleActionMessage>(OnUiAction);
         });
     }
@@ -73,29 +75,31 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnResearchServiceChanged(ref NetworkResearchServiceChangedEvent ev)
+    private void OnTerminated(Entity<ResearchConsoleProgramComponent> ent, ref ProgramTerminatedEvent args)
     {
-        var query = EntityQueryEnumerator<ResearchConsoleProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (prog.Computer is not { } compUid)
-                continue;
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Research console terminated.");
+    }
 
-            if (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                UpdateUi(progUid, compUid, comp);
-        }
+    [SubscribeLocalEvent]
+    private void OnServiceSubscriptionChanged(Entity<ResearchConsoleProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.ResearchSubscription)
+            return;
+
+        UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
     private void OnServerUpdated(ref ResearchServerUpdatedEvent ev)
     {
-        var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.Server);
-        if (reachableComputers.Count == 0)
-            return;
-
-        _computer.ForEachRunningProgramOnComputers<ResearchConsoleProgramComponent>(
-            reachableComputers,
-            (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
+        _router.ForEachServiceSubscriber(
+            ev.Server,
+            NetworkConnectionType.ResearchSubscription,
+            (progUid, compUid) =>
+            {
+                if (TryComp<ResearchConsoleProgramComponent>(progUid, out var comp))
+                    UpdateUi(progUid, compUid, comp);
+            });
     }
 
     private void OnBuiOpened(Entity<ResearchConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -103,7 +107,18 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
+        ent.Comp.ManuallyDisconnected = false;
         UpdateUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private void OnBuiClosed(Entity<ResearchConsoleProgramComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (!_ui.IsUiOpen(ent.Owner, ProgramUiKey.Key) &&
+            _programQuery.TryComp(ent.Owner, out var prog) &&
+            prog.Computer is { } compUid)
+        {
+            _router.UnsubscribeFromService(compUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Research console closed.");
+        }
     }
 
     private void OnUiAction(Entity<ResearchConsoleProgramComponent> ent, ref ResearchConsoleActionMessage args)
@@ -130,6 +145,7 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
                 if (string.IsNullOrEmpty(targetGuid))
                     break;
 
+                ent.Comp.ManuallyDisconnected = false;
                 ent.Comp.SelectedServerGuid = targetGuid;
                 if (TryResolveConnectedServer(compUid, ent.Comp, out var srvUid, out var srvComp, out _))
                     ent.Comp.StatusMessage = $"Connected to {srvComp.ServerName} [{targetGuid}].";
@@ -138,8 +154,20 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
                 break;
 
             case ResearchConsoleAction.DisconnectServer:
-                ent.Comp.SelectedServerGuid = string.Empty;
-                ent.Comp.StatusMessage = "Disconnected from R&D Server.";
+                var onlineServers = DiscoverResearchServers(compUid).Where(s => s.Online).ToList();
+                if (onlineServers.Count == 1)
+                {
+                    var onlySrv = onlineServers[0];
+                    ent.Comp.ManuallyDisconnected = false;
+                    ent.Comp.SelectedServerGuid = onlySrv.Guid;
+                    ent.Comp.StatusMessage = $"Reconnected to {onlySrv.Server.ServerName} — only 1 R&D Server available on the network.";
+                }
+                else
+                {
+                    ent.Comp.ManuallyDisconnected = true;
+                    _router.UnsubscribeFromService(compUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Disconnected from R&D Server.");
+                    ent.Comp.StatusMessage = "Disconnected from R&D Server.";
+                }
                 break;
 
             case ResearchConsoleAction.UnlockTechnology:
@@ -257,6 +285,9 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
         srvComp = null;
         srvDb = null;
 
+        if (comp.ManuallyDisconnected)
+            return false;
+
         var servers = DiscoverResearchServers(compUid);
         if (servers.Count == 0)
             return false;
@@ -298,6 +329,7 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
 
         if (_computer.IsHostLocked(compUid))
         {
+            _router.UnsubscribeFromService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Terminal locked.");
             _ui.SetUiState(progUid, ProgramUiKey.Key, new ResearchConsoleUiState(
                 isLocked: true,
                 isNetworkConnected: false,
@@ -324,7 +356,16 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
                 s.Online))
             .ToList();
 
-        var connected = TryResolveConnectedServer(compUid, comp, out _, out var srvComp, out var srvDb);
+        var connected = TryResolveConnectedServer(compUid, comp, out var srvUid, out var srvComp, out var srvDb);
+        if (!comp.ManuallyDisconnected)
+        {
+            _router.SubscribeToService(
+                compUid,
+                progUid,
+                NetworkConnectionType.ResearchSubscription,
+                "Research Console Subscription",
+                preferredServerUid: connected ? srvUid : null);
+        }
 
         var supportedDisciplines = connected
             ? srvDb!.SupportedDisciplines.Select(d => d.Id).ToList()

@@ -255,6 +255,7 @@
     autoConnect: true
   - type: DeviceNetworkRouter
   - type: NetworkRouter
+  - type: StaticRouter
   - type: AccessReader
     access: [["Network"], ["SystemAdmin"]]
   - type: EmbeddedComputerHost

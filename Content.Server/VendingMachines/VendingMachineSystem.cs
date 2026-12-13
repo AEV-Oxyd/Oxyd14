@@ -7,6 +7,9 @@ using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared.Access;
+using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.Cargo;
 using Content.Shared.Damage.Systems;
 using Content.Shared.DeviceLinking;
@@ -15,12 +18,18 @@ using Content.Shared.DeviceLinking.Events;
 using Content.Shared.DeviceLinking.Systems;
 using Content.Shared.Emag.Systems;
 using Content.Shared.Emp;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
+using Content.Shared.Item;
+using Content.Shared.PDA;
 using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Throwing;
 using Content.Shared.VendingMachines;
 using Content.Shared.VendingMachines.Components;
 using Content.Shared.Wall;
+using Content.Shared.Wires;
+using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
@@ -33,6 +42,10 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
     [Dependency] private ThrowingSystem _throwingSystem = default!;
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private SharedPowerReceiverSystem _powerReceiver = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private AccessReaderSystem _access = default!;
 
     private static readonly ProtoId<SourcePortPrototype> PortVendingStatusSource = "VendingMachineStatusSource";
     private static readonly ProtoId<SourcePortPrototype> PortMachineStatusSender = "MachineStatusSender";
@@ -71,7 +84,17 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
             spawnCoordinates = spawnCoordinates.Offset(offset);
         }
 
-        var ent = Spawn(item, spawnCoordinates);
+        EntityUid ent;
+        if (_container.TryGetContainer(uid, VendingMachineComponent.StorageContainerId, out var storageContainer) &&
+            TryTakeStoredEntity(storageContainer, item, out var storedEnt))
+        {
+            _transform.SetCoordinates(storedEnt, spawnCoordinates);
+            ent = storedEnt;
+        }
+        else
+        {
+            ent = Spawn(item, spawnCoordinates);
+        }
 
         if (ejectComponent.ThrowNextItem)
         {
@@ -287,7 +310,104 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
 
             Dirty(ent);
             EmitVendingStatus(ent);
+            return;
         }
+
+        if (cmd is "toggle_access_tag")
+        {
+            var rawTag = packet.GetString("TagId", string.Empty)?.Trim();
+            if (string.IsNullOrWhiteSpace(rawTag) || !ProtoMan.HasIndex<AccessLevelPrototype>(rawTag))
+                return;
+
+            var tag = new ProtoId<AccessLevelPrototype>(rawTag);
+            var reader = EnsureComp<AccessReaderComponent>(ent.Owner);
+            var updated = new HashSet<ProtoId<AccessLevelPrototype>>();
+            if (reader.AccessLists.Count > 0)
+            {
+                foreach (var existing in reader.AccessLists[0])
+                    updated.Add(existing);
+            }
+
+            if (!updated.Remove(tag))
+                updated.Add(tag);
+
+            var nextLists = updated.Count > 0
+                ? new List<HashSet<ProtoId<AccessLevelPrototype>>> { updated }
+                : new List<HashSet<ProtoId<AccessLevelPrototype>>>();
+            _access.TrySetAccesses((ent.Owner, reader), nextLists);
+            EmitVendingStatus(ent);
+            return;
+        }
+
+        if (cmd is "clear_access")
+        {
+            if (TryComp<AccessReaderComponent>(ent.Owner, out var reader))
+                _access.TrySetAccesses((ent.Owner, reader), new List<HashSet<ProtoId<AccessLevelPrototype>>>());
+
+            EmitVendingStatus(ent);
+            return;
+        }
+
+        if (cmd is "toggle_storage_mode")
+        {
+            ent.Comp.StorageMode = !ent.Comp.StorageMode;
+            Dirty(ent);
+            EmitVendingStatus(ent);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnInteractUsing(Entity<VendingMachineComponent> ent, ref InteractUsingEvent args)
+    {
+        if (args.Handled || !ent.Comp.StorageMode || ent.Comp.Broken || !_powerReceiver.IsPowered(ent.Owner))
+            return;
+
+        // Don't swallow maintenance panel interactions, restock packs, or ID/PDA swipes.
+        if (TryComp<WiresPanelComponent>(ent.Owner, out var panel) && panel.Open)
+            return;
+
+        if (!HasComp<ItemComponent>(args.Used) ||
+            HasComp<VendingMachineRestockComponent>(args.Used) ||
+            HasComp<IdCardComponent>(args.Used) ||
+            HasComp<PdaComponent>(args.Used))
+        {
+            return;
+        }
+
+        if (MetaData(args.Used).EntityPrototype is not { } proto)
+            return;
+
+        var storageContainer = _container.EnsureContainer<Container>(ent.Owner, VendingMachineComponent.StorageContainerId);
+        if (!_hands.TryDropIntoContainer(args.User, args.Used, storageContainer))
+            return;
+
+        if (ent.Comp.Inventory.TryGetValue(proto.ID, out var entry))
+            entry.Amount++;
+        else
+            ent.Comp.Inventory[proto.ID] = new VendingMachineInventoryEntry(InventoryType.Regular, proto.ID, 1);
+
+        Popup.PopupEntity($"Deposited {Name(args.Used)}.", ent.Owner, args.User);
+        Dirty(ent);
+        UpdateUI((ent.Owner, ent.Comp));
+        args.Handled = true;
+    }
+
+    private bool TryTakeStoredEntity(BaseContainer container, string protoId, out EntityUid taken)
+    {
+        foreach (var contained in container.ContainedEntities)
+        {
+            if (MetaData(contained).EntityPrototype?.ID == protoId)
+            {
+                if (_container.Remove(contained, container))
+                {
+                    taken = contained;
+                    return true;
+                }
+            }
+        }
+
+        taken = default;
+        return false;
     }
 
     [SubscribeLocalEvent]
@@ -311,6 +431,22 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
         pkt.Set("Broken", ent.Comp.Broken);
         pkt.Set("Contraband", ent.Comp.Contraband);
         pkt.Set("Ejecting", TryComp<VendingMachineEjectComponent>(ent.Owner, out var eject) && eject.Ejecting);
+        pkt.Set("StorageMode", ent.Comp.StorageMode);
+
+        var reqTags = new List<string>();
+        if (TryComp<AccessReaderComponent>(ent.Owner, out var accessReader))
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var list in accessReader.AccessLists)
+            {
+                foreach (var tag in list)
+                {
+                    if (seen.Add(tag.Id))
+                        reqTags.Add(tag.Id);
+                }
+            }
+        }
+        pkt.Set("RequiredAccessRaw", string.Join(";", reqTags));
 
         var items = GetAvailableInventory(ent.Owner, ent.Comp);
         pkt.Set("ItemsRaw", string.Join(";", items.Select(i =>

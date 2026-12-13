@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.Linq;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared.Access;
 using Content.Shared.VendingMachines;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._Oxyd.Computers.Programs;
 
@@ -16,6 +19,7 @@ public sealed partial class VendingProgramSystem : EntitySystem
     [Dependency] private KioskOsSystem _kiosk = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
@@ -57,8 +61,9 @@ public sealed partial class VendingProgramSystem : EntitySystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
+        ent.Comp.LastActor = args.Actor;
         RequestStatus(compUid);
-        UpdateUi(ent.Owner, ent.Comp);
+        UpdateUi(ent.Owner, ent.Comp, args.Actor);
     }
 
     [SubscribeLocalEvent]
@@ -72,7 +77,16 @@ public sealed partial class VendingProgramSystem : EntitySystem
         ent.Comp.Broken = pkt.GetBool("Broken", false);
         ent.Comp.Contraband = pkt.GetBool("Contraband", false);
         ent.Comp.Ejecting = pkt.GetBool("Ejecting", false);
+        ent.Comp.StorageMode = pkt.GetBool("StorageMode", false);
         ent.Comp.StatusMessage = string.Empty;
+
+        var reqRaw = pkt.GetString("RequiredAccessRaw", string.Empty) ?? string.Empty;
+        ent.Comp.RequiredAccessTags = reqRaw
+            .Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => t.Trim())
+            .Where(t => !string.IsNullOrEmpty(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         var items = new List<VendingInventoryItemDto>();
         var raw = pkt.GetString("ItemsRaw", string.Empty) ?? string.Empty;
@@ -119,6 +133,8 @@ public sealed partial class VendingProgramSystem : EntitySystem
 
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _, checkHostLock: false))
             return;
+
+        ent.Comp.LastActor = args.Actor;
 
         if (args.Action == VendingProgramAction.Refresh)
         {
@@ -177,6 +193,59 @@ public sealed partial class VendingProgramSystem : EntitySystem
 
             if (!_computer.TryInvokeDeviceLinkPort(compUid, "VendingMachineCommandSink", isHostPort: true, "configure", itemId, out _, args.Actor, pkt))
                 _computer.TryInvokeDeviceLinkPort(compUid, "MachineCommandReceiver", isHostPort: true, "configure", itemId, out _, args.Actor, pkt);
+            return;
+        }
+
+        if (args.Action == VendingProgramAction.ToggleAccessTag)
+        {
+            if (IsKioskLocked(compUid))
+                return;
+
+            var rawTag = ComputerRateLimitSystem.Clamp(args.ItemId.Trim(), 64);
+            if (string.IsNullOrWhiteSpace(rawTag))
+                return;
+
+            var authedTags = _computer.GetEffectiveAccessTags(compUid, args.Actor);
+            var matchedAuthed = authedTags.FirstOrDefault(t => string.Equals(t.Id, rawTag, StringComparison.OrdinalIgnoreCase));
+            if (string.IsNullOrEmpty(matchedAuthed.Id))
+            {
+                _computer.SendProgramActionToast(ent.Owner, $"Access denied: '{rawTag}' is not in your currently authenticated access.", args.Actor, ComputerToastSeverity.Warning);
+                return;
+            }
+
+            var pkt = new ComputerPacket("toggle_access_tag");
+            pkt.Set("TagId", matchedAuthed.Id);
+            pkt.SetReference("ActorUid", args.Actor);
+
+            if (!_computer.TryInvokeDeviceLinkPort(compUid, "VendingMachineCommandSink", isHostPort: true, "toggle_access_tag", matchedAuthed.Id, out _, args.Actor, pkt))
+                _computer.TryInvokeDeviceLinkPort(compUid, "MachineCommandReceiver", isHostPort: true, "toggle_access_tag", matchedAuthed.Id, out _, args.Actor, pkt);
+            return;
+        }
+
+        if (args.Action == VendingProgramAction.ClearAccess)
+        {
+            if (IsKioskLocked(compUid))
+                return;
+
+            var pkt = new ComputerPacket("clear_access");
+            pkt.SetReference("ActorUid", args.Actor);
+
+            if (!_computer.TryInvokeDeviceLinkPort(compUid, "VendingMachineCommandSink", isHostPort: true, "clear_access", string.Empty, out _, args.Actor, pkt))
+                _computer.TryInvokeDeviceLinkPort(compUid, "MachineCommandReceiver", isHostPort: true, "clear_access", string.Empty, out _, args.Actor, pkt);
+            _computer.SendProgramActionToast(ent.Owner, "Cleared vending machine access requirements (Public).", args.Actor, ComputerToastSeverity.Info);
+            return;
+        }
+
+        if (args.Action == VendingProgramAction.ToggleStorageMode)
+        {
+            if (IsKioskLocked(compUid))
+                return;
+
+            var pkt = new ComputerPacket("toggle_storage_mode");
+            pkt.SetReference("ActorUid", args.Actor);
+
+            if (!_computer.TryInvokeDeviceLinkPort(compUid, "VendingMachineCommandSink", isHostPort: true, "toggle_storage_mode", string.Empty, out _, args.Actor, pkt))
+                _computer.TryInvokeDeviceLinkPort(compUid, "MachineCommandReceiver", isHostPort: true, "toggle_storage_mode", string.Empty, out _, args.Actor, pkt);
         }
     }
 
@@ -195,18 +264,43 @@ public sealed partial class VendingProgramSystem : EntitySystem
             _computer.TryInvokeDeviceLinkPort(compUid, "MachineCommandReceiver", isHostPort: true, "status_request", string.Empty, out _, actor, pkt);
     }
 
-    private void UpdateUi(EntityUid progUid, VendingProgramComponent comp)
+    private void UpdateUi(EntityUid progUid, VendingProgramComponent comp, EntityUid? actor = null)
     {
         if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
             return;
-        if(!_programQuery.TryComp(progUid, out var prog))
+        if (!_programQuery.TryComp(progUid, out var prog))
             return;
         if (TerminatingOrDeleted(prog.Computer))
             return;
         if (!_computerQuery.TryComp(prog.Computer, out var compComp))
             return;
-        var isKioskLocked = IsKioskLocked(prog.Computer.Value);
+
+        var compUid = prog.Computer.Value;
+        var effectiveActor = actor ?? comp.LastActor;
+        if (effectiveActor != null && !Exists(effectiveActor.Value))
+            effectiveActor = null;
+
+        var isKioskLocked = IsKioskLocked(compUid);
         var isOsAuthed = !string.IsNullOrWhiteSpace(compComp.OsAuthUserName);
+
+        var authedTagDtos = new List<VendingAccessTagDto>();
+        foreach (var tag in _computer.GetEffectiveAccessTags(compUid, effectiveActor))
+        {
+            var label = _proto.TryIndex(tag, out var accProto)
+                ? accProto.GetAccessLevelName()
+                : tag.Id;
+            authedTagDtos.Add(new VendingAccessTagDto(tag.Id, label));
+        }
+        authedTagDtos.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase));
+
+        var reqLabels = new List<string>(comp.RequiredAccessTags.Count);
+        foreach (var reqId in comp.RequiredAccessTags)
+        {
+            var reqLabel = _proto.TryIndex<AccessLevelPrototype>(reqId, out var reqProto)
+                ? reqProto.GetAccessLevelName()
+                : reqId;
+            reqLabels.Add(reqLabel);
+        }
 
         var state = new VendingProgramUiState(
             comp.HasTelemetry,
@@ -214,8 +308,12 @@ public sealed partial class VendingProgramSystem : EntitySystem
             comp.Broken,
             comp.Contraband,
             comp.Ejecting,
+            comp.StorageMode,
             isKioskLocked,
             isOsAuthed,
+            comp.RequiredAccessTags,
+            reqLabels,
+            authedTagDtos,
             comp.Items,
             comp.StatusMessage);
         _ui.SetUiState(progUid, ProgramUiKey.Key, state);

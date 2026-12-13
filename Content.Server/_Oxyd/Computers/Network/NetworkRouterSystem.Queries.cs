@@ -843,15 +843,55 @@ public sealed partial class NetworkRouterSystem
 
     public bool IsRouterOperational(EntityUid routerHostOrComp)
     {
-        if (_routerQuery.TryComp(routerHostOrComp, out var rComp) && !rComp.IsMobileRouter)
+        if (_routerQuery.TryComp(routerHostOrComp, out var rComp))
         {
-            if (!_xformQuery.TryComp(routerHostOrComp, out var rXform) || !rXform.Anchored)
-                return false;
+            if (_mobileRouterQuery.TryComp(routerHostOrComp, out var mobileComp))
+                return IsRouterOperational((routerHostOrComp, mobileComp, rComp));
 
-            if (!rComp.AllowCrossGridAndSpace && rXform.GridUid is not { Valid: true })
+            if (_crossGridRouterQuery.TryComp(routerHostOrComp, out var crossGridComp))
+                return IsRouterOperational((routerHostOrComp, crossGridComp, rComp));
+
+            if (_staticRouterQuery.TryComp(routerHostOrComp, out var staticComp))
+                return IsRouterOperational((routerHostOrComp, staticComp, rComp));
+
+            if (!_xformQuery.TryComp(routerHostOrComp, out var fallbackXform) ||
+                !fallbackXform.Anchored ||
+                fallbackXform.GridUid is not { Valid: true })
+            {
                 return false;
+            }
         }
 
+        return IsRouterHardwareOperational(routerHostOrComp);
+    }
+
+    public bool IsRouterOperational(Entity<StaticRouterComponent, NetworkRouterComponent> ent)
+    {
+        if (!_xformQuery.TryComp(ent.Owner, out var rXform) ||
+            !rXform.Anchored ||
+            rXform.GridUid is not { Valid: true })
+        {
+            return false;
+        }
+
+        return IsRouterHardwareOperational(ent.Owner);
+    }
+
+    public bool IsRouterOperational(Entity<CrossGridRouterComponent, NetworkRouterComponent> ent)
+    {
+        if (!_xformQuery.TryComp(ent.Owner, out var rXform) || !rXform.Anchored)
+            return false;
+
+        return IsRouterHardwareOperational(ent.Owner);
+    }
+
+    public bool IsRouterOperational(Entity<MobileRouterComponent, NetworkRouterComponent> ent)
+    {
+        return IsRouterHardwareOperational(ent.Owner);
+    }
+
+    private bool IsRouterHardwareOperational(EntityUid routerHostOrComp)
+    {
         if (_powerQuery.TryComp(routerHostOrComp, out var apc) && !apc.Powered)
             return false;
 
@@ -1182,11 +1222,13 @@ public sealed partial class NetworkRouterSystem
             }
         }
 
-        var mobileQuery = EntityQueryEnumerator<ActiveMobileNetworkEndpointComponent, OxydComputerComponent>();
-        while (mobileQuery.MoveNext(out var mobileCompUid, out var mobile, out _))
+        if (_routerCacheQuery.TryComp(router.Owner, out var cache) && cache.MobileEndpoints.Count > 0)
         {
-            if (mobile.LastRouter == router.Owner || FindNearestRouter(mobileCompUid)?.Owner == router.Owner)
-                TryRegisterEndpoint(mobileCompUid);
+            foreach (var mobileCompUid in cache.MobileEndpoints)
+            {
+                if (_computerQuery.HasComp(mobileCompUid))
+                    TryRegisterEndpoint(mobileCompUid);
+            }
         }
 
         foreach (var (sUid, _) in GetReachableDevicesWithComp<DataServerComponent>(router.Owner))

@@ -85,6 +85,9 @@ public abstract partial class SharedVendingMachineSystem
         if (uid == sender)
             return true;
 
+        if (vendComponent.StorageMode)
+            return true;
+
         if (!TryComp<AccessReaderComponent>(uid, out var accessReader))
             return true;
 

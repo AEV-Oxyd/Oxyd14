@@ -798,23 +798,56 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
 {
     private const int MaxRecipeTextLength = 1024;
     private const int MaxRecipeSteps = 32;
+    private static readonly int[] QuickAmounts = { 1, 5, 10, 15, 20, 30, 50, 100 };
+
+    private readonly IPrototypeManager _proto;
+    private readonly IClipboardManager _clipboard;
 
     private readonly ContentLineEdit _recipeNameEdit;
-    private readonly ContentLineEdit _importExportEdit;
     private readonly ContentLineEdit _reagentSearchEdit;
-    private readonly ContentLineEdit _amountEdit;
     private readonly ContentWrapContainer _reagentPickerWrap;
+    private readonly ContentLabel _planHeaderLabel;
     private readonly ContentBoxContainer _stepsBox;
-    private readonly ContentBoxContainer _savedBox;
     private readonly ContentLabel _statusLabel;
 
+    // Overlay: Set Amount for clicked reagent
+    private readonly ContentPanelContainer _amountOverlay;
+    private readonly ContentLabel _amountOverlayTitle;
+    private readonly ContentLineEdit _amountOverlayEdit;
+    private string _pendingReagentId = string.Empty;
+    private string _pendingReagentLabel = string.Empty;
+
+    // Overlay: Import / Export recipe string
+    private readonly ContentPanelContainer _importExportOverlay;
+    private readonly ContentLabel _importExportTitle;
+    private readonly ContentLabel _importExportHint;
+    private readonly ContentLineEdit _importExportEdit;
+    private readonly ContentButton _importExportCopyBtn;
+    private readonly ContentButton _importExportPasteBtn;
+    private readonly ContentButton _importExportConfirmBtn;
+    private bool _importExportIsExport;
+
+    // Overlay: Saved .chemrecipe files (Load / Check / View)
+    private readonly ContentPanelContainer _savedRecipesOverlay;
+    private readonly ContentBoxContainer _savedBox;
+
     private readonly List<ChemRecipeStep> _draftSteps = new();
-    private List<string> _allReagents = new();
+    private List<ChemDispenserInventoryItemDto> _availableCartridges = new();
 
     public ChemRecipeCreatorUiControl()
     {
+        _proto = IoCManager.Resolve<IPrototypeManager>();
+        _clipboard = IoCManager.Resolve<IClipboardManager>();
+
         HorizontalExpand = true;
         VerticalExpand = true;
+
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
 
         var root = new ContentBoxContainer
         {
@@ -824,21 +857,35 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
             Margin = new Thickness(6),
             SeparationOverride = 6
         };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
 
+        // -----------------------------------------------------------------
+        // TOP BAR: Recipe Name + Recipes + Import + Export + Save + Back
+        // -----------------------------------------------------------------
         var topBar = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            SeparationOverride = 6
+            SeparationOverride = 5
         };
 
         _recipeNameEdit = new ContentLineEdit
         {
+            Name = "ChemRecipeNameEdit",
             PlaceHolder = "Recipe Name (e.g. Bicardine Mix)",
             HorizontalExpand = true
         };
 
-        var saveBtn = new ContentButton { Text = "Save .chemrecipe" };
+        var recipesBtn = new ContentButton { Name = "ChemRecipeLoadViewBtn", Text = "Recipes", MinWidth = 72 };
+        recipesBtn.OnPressed += _ => ShowSavedRecipesOverlay();
+
+        var importBtn = new ContentButton { Name = "ChemRecipeImportBtn", Text = "Import", MinWidth = 62 };
+        importBtn.OnPressed += _ => OpenImportOverlay();
+
+        var exportBtn = new ContentButton { Name = "ChemRecipeExportBtn", Text = "Export", MinWidth = 62 };
+        exportBtn.OnPressed += _ => OpenExportOverlay();
+
+        var saveBtn = new ContentButton { Name = "ChemRecipeSaveBtn", Text = "Save", MinWidth = 58 };
         saveBtn.OnPressed += _ =>
         {
             SendProgramMessage(new ChemRecipeCreatorActionMessage(
@@ -847,123 +894,159 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
                 steps: _draftSteps));
         };
 
-        var backBtn = new ContentButton { Text = "Back to Dispenser" };
+        var backBtn = new ContentButton { Name = "ChemRecipeBackBtn", Text = "Dispenser", MinWidth = 80 };
         backBtn.OnPressed += _ => SendProgramMessage(new ChemRecipeCreatorActionMessage(ChemRecipeCreatorAction.ReturnToDispenser));
 
         topBar.AddChild(_recipeNameEdit);
+        topBar.AddChild(recipesBtn);
+        topBar.AddChild(importBtn);
+        topBar.AddChild(exportBtn);
         topBar.AddChild(saveBtn);
         topBar.AddChild(backBtn);
 
-        var importExportRow = new ContentBoxContainer
+        // -----------------------------------------------------------------
+        // AVAILABLE REAGENTS (DISPENSER CARTRIDGES ONLY)
+        // -----------------------------------------------------------------
+        var reagentsCard = new ContentPanelContainer
         {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            SeparationOverride = 6
-        };
-
-        _importExportEdit = new ContentLineEdit
-        {
-            PlaceHolder = "Import/Export text (Name|Reagent:Amt;... max 1024 chars)",
-            HorizontalExpand = true
-        };
-        _importExportEdit.OnTextChanged += args =>
-        {
-            if (args.Text.Length > MaxRecipeTextLength)
+            PanelOverride = new StyleBoxFlat
             {
-                _importExportEdit.Text = args.Text[..MaxRecipeTextLength];
-                if (_statusLabel != null)
-                    _statusLabel.Text = $"Recipe text is limited to {MaxRecipeTextLength} characters.";
+                BackgroundColor = Color.FromHex("#0B1420"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
             }
         };
 
-        var exportBtn = new ContentButton { Text = "Export", MinWidth = 65 };
-        exportBtn.OnPressed += _ => ExportRecipeText();
+        var reagentsCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 5
+        };
 
-        var importBtn = new ContentButton { Text = "Import", MinWidth = 65 };
-        importBtn.OnPressed += _ => ImportRecipeText();
-
-        importExportRow.AddChild(_importExportEdit);
-        importExportRow.AddChild(exportBtn);
-        importExportRow.AddChild(importBtn);
-
-        var addRow = new ContentBoxContainer
+        var reagentsHeader = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            SeparationOverride = 6
+            SeparationOverride = 8,
+            VerticalAlignment = VAlignment.Center
         };
+        reagentsHeader.AddChild(new ContentLabel
+        {
+            Text = "AVAILABLE CARTRIDGES (CLICK TO ADD)",
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#00D4FF")
+        });
 
         _reagentSearchEdit = new ContentLineEdit
         {
-            PlaceHolder = "Filter reagents...",
-            HorizontalExpand = true
+            Name = "ChemRecipeReagentSearchEdit",
+            PlaceHolder = "Filter cartridges...",
+            MinWidth = 150,
+            MaxWidth = 210
         };
         _reagentSearchEdit.OnTextChanged += _ => RebuildReagentPicker();
-
-        _amountEdit = new ContentLineEdit
-        {
-            Text = "10",
-            MinWidth = 60,
-            PlaceHolder = "Amount"
-        };
-
-        addRow.AddChild(_reagentSearchEdit);
-        addRow.AddChild(new ContentLabel { Text = "Amount (u):" });
-        addRow.AddChild(_amountEdit);
+        reagentsHeader.AddChild(_reagentSearchEdit);
 
         var pickerScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
-            MinHeight = 80,
-            MaxHeight = 110
+            MinHeight = 82,
+            MaxHeight = 148,
+            HScrollEnabled = false,
+            VScrollEnabled = true
         };
         _reagentPickerWrap = new ContentWrapContainer
         {
+            Name = "ChemRecipeReagentPickerWrap",
             HorizontalExpand = true,
-            HorizontalSeparation = 4,
-            VerticalSeparation = 4
+            HorizontalSeparation = 6,
+            VerticalSeparation = 6
         };
         pickerScroll.AddChild(_reagentPickerWrap);
 
-        var split = new ContentBoxContainer
+        reagentsCol.AddChild(reagentsHeader);
+        reagentsCol.AddChild(pickerScroll);
+        reagentsCard.AddChild(reagentsCol);
+
+        // -----------------------------------------------------------------
+        // BOTTOM SECTION: DEDICATED RECIPE PLAN
+        // -----------------------------------------------------------------
+        var planCard = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SizeFlagsStretchRatio = 1.0f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+
+        var planCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 6
+        };
+
+        var planHeaderRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            VerticalExpand = true,
-            SizeFlagsStretchRatio = 1.0f,
-            SeparationOverride = 8
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
         };
-
-        var leftCol = new ContentBoxContainer
+        _planHeaderLabel = new ContentLabel
         {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            Name = "ChemRecipePlanHeaderLabel",
+            Text = "RECIPE PLAN (0 steps · 0u)",
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#00D4FF")
+        };
+        var clearPlanBtn = new ContentButton { Name = "ChemRecipeClearPlanBtn", Text = "Clear Plan", MinWidth = 82 };
+        clearPlanBtn.OnPressed += _ =>
+        {
+            _draftSteps.Clear();
+            RebuildSteps();
+        };
+        planHeaderRow.AddChild(_planHeaderLabel);
+        planHeaderRow.AddChild(clearPlanBtn);
+
+        var stepsScroll = new ContentScrollContainer
+        {
             HorizontalExpand = true,
             VerticalExpand = true,
             SizeFlagsStretchRatio = 1.0f,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
+        _stepsBox = new ContentBoxContainer
+        {
+            Name = "ChemRecipePlanStepsBox",
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
             SeparationOverride = 4
         };
-        leftCol.AddChild(new ContentLabel { Text = "Recipe Steps:", FontColorOverride = Color.FromHex("#00D4FF") });
-        var stepsScroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true, SizeFlagsStretchRatio = 1.0f };
-        _stepsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, SeparationOverride = 3 };
         stepsScroll.AddChild(_stepsBox);
-        leftCol.AddChild(stepsScroll);
 
-        var rightCol = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            VerticalExpand = true,
-            SizeFlagsStretchRatio = 1.0f,
-            SeparationOverride = 4
-        };
-        rightCol.AddChild(new ContentLabel { Text = "Saved .chemrecipe Files:", FontColorOverride = Color.FromHex("#00D4FF") });
-        var savedScroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true, SizeFlagsStretchRatio = 1.0f };
-        _savedBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, SeparationOverride = 3 };
-        savedScroll.AddChild(_savedBox);
-        rightCol.AddChild(savedScroll);
-
-        split.AddChild(leftCol);
-        split.AddChild(rightCol);
+        planCol.AddChild(planHeaderRow);
+        planCol.AddChild(stepsScroll);
+        planCard.AddChild(planCol);
 
         _statusLabel = new ContentLabel
         {
@@ -972,123 +1055,324 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
         };
 
         root.AddChild(topBar);
-        root.AddChild(importExportRow);
-        root.AddChild(addRow);
-        root.AddChild(pickerScroll);
-        root.AddChild(split);
+        root.AddChild(reagentsCard);
+        root.AddChild(planCard);
         root.AddChild(_statusLabel);
-        AddChild(root);
+
+        // -----------------------------------------------------------------
+        // OVERLAY 1: SET AMOUNT FORM (CLICKED REAGENT)
+        // -----------------------------------------------------------------
+        _amountOverlay = CreateModalBackdrop("ChemRecipeAmountOverlay");
+        var amountCard = CreateModalCard(320f, 380f, 240f);
+        var amountCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+
+        _amountOverlayTitle = new ContentLabel
+        {
+            Name = "ChemRecipeAmountOverlayTitle",
+            Text = "ADD REAGENT",
+            FontColorOverride = Color.FromHex("#88EEFF"),
+            HorizontalExpand = true
+        };
+
+        _amountOverlayEdit = new ContentLineEdit
+        {
+            Name = "ChemRecipeAmountInput",
+            Text = "10",
+            PlaceHolder = "1 - 1000",
+            HorizontalExpand = true
+        };
+        _amountOverlayEdit.OnTextEntered += _ => ConfirmAddPendingReagent();
+
+        var quickWrap = new ContentWrapContainer
+        {
+            HorizontalExpand = true,
+            HorizontalSeparation = 5,
+            VerticalSeparation = 5
+        };
+        foreach (var preset in QuickAmounts)
+        {
+            var capturedAmt = preset;
+            var presetBtn = new ContentButton
+            {
+                Text = $"{preset}u",
+                MinWidth = 56,
+                SetWidth = 56,
+                SetHeight = 26
+            };
+            presetBtn.OnPressed += _ =>
+            {
+                _amountOverlayEdit.Text = capturedAmt.ToString(CultureInfo.InvariantCulture);
+                ConfirmAddPendingReagent();
+            };
+            quickWrap.AddChild(presetBtn);
+        }
+
+        var customAmtRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
+        };
+        customAmtRow.AddChild(new ContentLabel
+        {
+            Text = "Custom (u):",
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#B8E0EE")
+        });
+        customAmtRow.AddChild(_amountOverlayEdit);
+
+        var amountBtnRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        var addStepBtn = new ContentButton { Name = "ChemRecipeAmountConfirmBtn", Text = "Add Step", HorizontalExpand = true, MinHeight = 26 };
+        addStepBtn.OnPressed += _ => ConfirmAddPendingReagent();
+        var cancelAmtBtn = new ContentButton { Name = "ChemRecipeAmountCancelBtn", Text = "Cancel", MinWidth = 80, MinHeight = 26 };
+        cancelAmtBtn.OnPressed += _ => CloseAllOverlays();
+        amountBtnRow.AddChild(addStepBtn);
+        amountBtnRow.AddChild(cancelAmtBtn);
+
+        amountCol.AddChild(_amountOverlayTitle);
+        amountCol.AddChild(quickWrap);
+        amountCol.AddChild(customAmtRow);
+        amountCol.AddChild(amountBtnRow);
+        amountCard.AddChild(amountCol);
+        _amountOverlay.AddChild(amountCard);
+
+        // -----------------------------------------------------------------
+        // OVERLAY 2: IMPORT / EXPORT RECIPE STRING
+        // -----------------------------------------------------------------
+        _importExportOverlay = CreateModalBackdrop("ChemRecipeImportExportOverlay");
+        var ieCard = CreateModalCard(420f, 520f, 240f);
+        var ieCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+
+        _importExportTitle = new ContentLabel
+        {
+            Name = "ChemRecipeImportExportTitle",
+            Text = "IMPORT / EXPORT RECIPE",
+            FontColorOverride = Color.FromHex("#88EEFF"),
+            HorizontalExpand = true
+        };
+        _importExportHint = new ContentLabel
+        {
+            Text = "Format: Name|Reagent:Amt;Reagent2:Amt",
+            FontColorOverride = Color.FromHex("#B8E0EE"),
+            WordWrap = true
+        };
+        _importExportEdit = new ContentLineEdit
+        {
+            Name = "ChemRecipeImportExportInput",
+            PlaceHolder = "Name|Reagent:Amt;... (max 1024 chars)",
+            HorizontalExpand = true
+        };
+        _importExportEdit.OnTextChanged += args =>
+        {
+            if (args.Text.Length > MaxRecipeTextLength)
+            {
+                _importExportEdit.Text = args.Text[..MaxRecipeTextLength];
+                _statusLabel.Text = $"Recipe text is limited to {MaxRecipeTextLength} characters.";
+            }
+        };
+        _importExportEdit.OnTextEntered += _ =>
+        {
+            if (!_importExportIsExport)
+                ImportRecipeText();
+        };
+
+        var ieBtnRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        _importExportCopyBtn = new ContentButton { Name = "ChemRecipeOverlayCopyBtn", Text = "Copy", MinWidth = 78, MinHeight = 26 };
+        _importExportCopyBtn.OnPressed += _ =>
+        {
+            if (!string.IsNullOrEmpty(_importExportEdit.Text))
+            {
+                _clipboard.SetText(_importExportEdit.Text);
+                _statusLabel.Text = "Copied recipe string to clipboard.";
+            }
+        };
+
+        _importExportPasteBtn = new ContentButton { Name = "ChemRecipeOverlayPasteBtn", Text = "Paste", MinWidth = 78, MinHeight = 26 };
+        _importExportPasteBtn.OnPressed += _ => PasteIntoImportField();
+
+        _importExportConfirmBtn = new ContentButton { Name = "ChemRecipeOverlayImportConfirmBtn", Text = "Import", HorizontalExpand = true, MinHeight = 26 };
+        _importExportConfirmBtn.OnPressed += _ => ImportRecipeText();
+
+        var ieCloseBtn = new ContentButton { Name = "ChemRecipeOverlayCloseBtn", Text = "Close", MinWidth = 78, MinHeight = 26 };
+        ieCloseBtn.OnPressed += _ => CloseAllOverlays();
+
+        ieBtnRow.AddChild(_importExportCopyBtn);
+        ieBtnRow.AddChild(_importExportPasteBtn);
+        ieBtnRow.AddChild(_importExportConfirmBtn);
+        ieBtnRow.AddChild(ieCloseBtn);
+
+        ieCol.AddChild(_importExportTitle);
+        ieCol.AddChild(_importExportHint);
+        ieCol.AddChild(_importExportEdit);
+        ieCol.AddChild(ieBtnRow);
+        ieCard.AddChild(ieCol);
+        _importExportOverlay.AddChild(ieCard);
+
+        // -----------------------------------------------------------------
+        // OVERLAY 3: SAVED RECIPES (LOAD / CHECK / VIEW)
+        // -----------------------------------------------------------------
+        _savedRecipesOverlay = CreateModalBackdrop("ChemRecipeSavedOverlay");
+        var savedCard = CreateModalCard(440f, 560f, 380f);
+        var savedCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8
+        };
+
+        var savedHeader = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
+        };
+        savedHeader.AddChild(new ContentLabel
+        {
+            Text = "SAVED .CHEMRECIPE FILES",
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#88EEFF")
+        });
+        var savedCloseBtn = new ContentButton { Name = "ChemRecipeSavedCloseBtn", Text = "Close", MinWidth = 74 };
+        savedCloseBtn.OnPressed += _ => CloseAllOverlays();
+        savedHeader.AddChild(savedCloseBtn);
+
+        var savedScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
+        _savedBox = new ContentBoxContainer
+        {
+            Name = "ChemRecipeSavedListBox",
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 5
+        };
+        savedScroll.AddChild(_savedBox);
+
+        savedCol.AddChild(savedHeader);
+        savedCol.AddChild(savedScroll);
+        savedCard.AddChild(savedCol);
+        _savedRecipesOverlay.AddChild(savedCard);
+
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_amountOverlay);
+        rootLayout.AddChild(_importExportOverlay);
+        rootLayout.AddChild(_savedRecipesOverlay);
+        AddChild(rootLayout);
     }
 
-    public override void UpdateProgramState(BoundUserInterfaceState raw)
+    private static ContentPanelContainer CreateModalBackdrop(string name)
     {
-        if (raw is not ChemRecipeCreatorUiState state)
+        var panel = new ContentPanelContainer
+        {
+            Name = name,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A101AE8")
+            }
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(panel, LayoutContainer.LayoutPreset.Wide);
+        return panel;
+    }
+
+    private static ContentPanelContainer CreateModalCard(float minWidth, float maxWidth, float maxHeight)
+    {
+        return new ContentPanelContainer
+        {
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = minWidth,
+            MaxWidth = maxWidth,
+            MaxHeight = maxHeight,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0F1A26"),
+                BorderColor = OxydComputerTheme.AccentCyan,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 14,
+                ContentMarginRightOverride = 14,
+                ContentMarginTopOverride = 12,
+                ContentMarginBottomOverride = 12
+            }
+        };
+    }
+
+    private void CloseAllOverlays()
+    {
+        _amountOverlay.Visible = false;
+        _importExportOverlay.Visible = false;
+        _savedRecipesOverlay.Visible = false;
+    }
+
+    private void OpenAmountOverlay(string reagentId, string label, Color color)
+    {
+        CloseAllOverlays();
+        _pendingReagentId = reagentId;
+        _pendingReagentLabel = label;
+        _amountOverlayTitle.Text = $"ADD REAGENT: {label}";
+        _amountOverlayTitle.FontColorOverride = color;
+        _amountOverlayEdit.Text = "10";
+        _amountOverlay.Visible = true;
+    }
+
+    private void ConfirmAddPendingReagent()
+    {
+        if (string.IsNullOrWhiteSpace(_pendingReagentId))
+        {
+            CloseAllOverlays();
             return;
+        }
 
-        _allReagents = state.AvailableReagentIds;
-        _statusLabel.Text = state.StatusMessage;
+        if (_draftSteps.Count >= MaxRecipeSteps)
+        {
+            _statusLabel.Text = $"Recipe is limited to {MaxRecipeSteps} steps.";
+            CloseAllOverlays();
+            return;
+        }
 
-        RebuildReagentPicker();
+        if (!int.TryParse(_amountOverlayEdit.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) || parsed <= 0)
+        {
+            _statusLabel.Text = "Enter a valid positive integer amount (1-1000).";
+            return;
+        }
+
+        var amt = Math.Clamp(parsed, 1, 1000);
+        _draftSteps.Add(new ChemRecipeStep(_pendingReagentId, _pendingReagentLabel, amt));
         RebuildSteps();
-        RebuildSaved(state.SavedRecipes);
+        CloseAllOverlays();
     }
 
-    private void RebuildReagentPicker()
-    {
-        _reagentPickerWrap.RemoveAllChildren();
-        var filter = _reagentSearchEdit.Text.Trim();
-        var shown = 0;
-
-        foreach (var rid in _allReagents)
-        {
-            if (!string.IsNullOrEmpty(filter) && !rid.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            var btn = new ContentButton { Text = $"+ {rid}" };
-            var captured = rid;
-            btn.OnPressed += _ =>
-            {
-                var amt = int.TryParse(_amountEdit.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-                    ? Math.Max(1, parsed)
-                    : 10;
-                _draftSteps.Add(new ChemRecipeStep(captured, captured, amt));
-                RebuildSteps();
-            };
-            _reagentPickerWrap.AddChild(btn);
-            shown++;
-            if (shown >= 40)
-                break;
-        }
-    }
-
-    private void RebuildSteps()
-    {
-        _stepsBox.RemoveAllChildren();
-        for (var i = 0; i < _draftSteps.Count; i++)
-        {
-            var step = _draftSteps[i];
-            var row = new ContentBoxContainer
-            {
-                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                SeparationOverride = 4
-            };
-            row.AddChild(new ContentLabel
-            {
-                Text = $"{i + 1}. {step.ReagentId} x{step.Amount}u",
-                HorizontalExpand = true
-            });
-            var idx = i;
-            var remBtn = new ContentButton { Text = "X", MinWidth = 28 };
-            remBtn.OnPressed += _ =>
-            {
-                if (idx >= 0 && idx < _draftSteps.Count)
-                    _draftSteps.RemoveAt(idx);
-                RebuildSteps();
-            };
-            row.AddChild(remBtn);
-            _stepsBox.AddChild(row);
-        }
-    }
-
-    private void RebuildSaved(List<ChemRecipeSummaryDto> saved)
-    {
-        _savedBox.RemoveAllChildren();
-        foreach (var rec in saved)
-        {
-            var row = new ContentBoxContainer
-            {
-                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                SeparationOverride = 4
-            };
-            row.AddChild(new ContentLabel
-            {
-                Text = $"{rec.RecipeName} ({rec.Steps.Count} steps)",
-                HorizontalExpand = true
-            });
-
-            var loadBtn = new ContentButton { Text = "Load" };
-            loadBtn.OnPressed += _ =>
-            {
-                _recipeNameEdit.Text = rec.RecipeName;
-                _draftSteps.Clear();
-                _draftSteps.AddRange(rec.Steps.Select(s => new ChemRecipeStep(s.ReagentId, s.Label, s.Amount)));
-                RebuildSteps();
-            };
-
-            var delBtn = new ContentButton { Text = "Del" };
-            var path = rec.FilePath;
-            delBtn.OnPressed += _ => SendProgramMessage(new ChemRecipeCreatorActionMessage(ChemRecipeCreatorAction.DeleteRecipe, filePath: path));
-
-            row.AddChild(loadBtn);
-            if (!rec.FromDisk)
-                row.AddChild(delBtn);
-            _savedBox.AddChild(row);
-        }
-    }
-
-    private void ExportRecipeText()
+    private void OpenExportOverlay()
     {
         if (_draftSteps.Count == 0)
         {
@@ -1113,8 +1397,360 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
             return;
         }
 
+        CloseAllOverlays();
+        _importExportIsExport = true;
+        _importExportTitle.Text = "EXPORT RECIPE STRING";
+        _importExportHint.Text = $"Copy this recipe string ({exported.Length}/{MaxRecipeTextLength} chars):";
         _importExportEdit.Text = exported;
-        _statusLabel.Text = $"Exported recipe text ({exported.Length}/{MaxRecipeTextLength} chars).";
+        _importExportCopyBtn.Visible = true;
+        _importExportPasteBtn.Visible = false;
+        _importExportConfirmBtn.Visible = false;
+        _importExportOverlay.Visible = true;
+    }
+
+    private void OpenImportOverlay()
+    {
+        CloseAllOverlays();
+        _importExportIsExport = false;
+        _importExportTitle.Text = "IMPORT RECIPE STRING";
+        _importExportHint.Text = "Paste a recipe string (Name|Reagent:Amt;Reagent2:Amt):";
+        _importExportEdit.Text = string.Empty;
+        _importExportCopyBtn.Visible = false;
+        _importExportPasteBtn.Visible = true;
+        _importExportConfirmBtn.Visible = true;
+        _importExportOverlay.Visible = true;
+    }
+
+    private async void PasteIntoImportField()
+    {
+        var clipText = await _clipboard.GetText();
+        if (Disposed || string.IsNullOrEmpty(clipText))
+            return;
+
+        var filtered = new string(clipText.Where(c => !char.IsControl(c)).ToArray());
+        if (filtered.Length > MaxRecipeTextLength)
+            filtered = filtered[..MaxRecipeTextLength];
+        _importExportEdit.Text = filtered;
+    }
+
+    private void ShowSavedRecipesOverlay()
+    {
+        CloseAllOverlays();
+        _savedRecipesOverlay.Visible = true;
+    }
+
+    public override void UpdateProgramState(BoundUserInterfaceState raw)
+    {
+        if (raw is not ChemRecipeCreatorUiState state)
+            return;
+
+        _availableCartridges = state.AvailableCartridges;
+        _statusLabel.Text = state.StatusMessage;
+
+        RebuildReagentPicker();
+        RebuildSteps();
+        RebuildSaved(state.SavedRecipes);
+    }
+
+    private void RebuildReagentPicker()
+    {
+        _reagentPickerWrap.RemoveAllChildren();
+        var filter = _reagentSearchEdit.Text.Trim();
+
+        // Deduplicate by ReagentId (summing available units across cartridges) and sort alphabetically.
+        var grouped = new Dictionary<string, (string Label, float Qty, Color Color)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in _availableCartridges)
+        {
+            if (string.IsNullOrWhiteSpace(item.ReagentId))
+                continue;
+
+            var label = string.IsNullOrWhiteSpace(item.ReagentLabel) ? item.ReagentId : item.ReagentLabel;
+            if (grouped.TryGetValue(item.ReagentId, out var existing))
+            {
+                grouped[item.ReagentId] = (existing.Label, existing.Qty + item.Quantity, existing.Color);
+            }
+            else
+            {
+                grouped[item.ReagentId] = (label, item.Quantity, item.Color);
+            }
+        }
+
+        if (grouped.Count == 0)
+        {
+            _reagentPickerWrap.AddChild(new ContentLabel
+            {
+                Text = "No cartridges detected in dispenser.",
+                FontColorOverride = Color.FromHex("#8BA0B0")
+            });
+            return;
+        }
+
+        var sorted = grouped
+            .OrderBy(kv => kv.Value.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var shown = 0;
+        foreach (var (reagentId, info) in sorted)
+        {
+            if (!string.IsNullOrEmpty(filter) &&
+                !info.Label.Contains(filter, StringComparison.OrdinalIgnoreCase) &&
+                !reagentId.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var card = new ContentPanelContainer
+            {
+                MinWidth = 124,
+                MaxWidth = 124,
+                MinHeight = 32,
+                MaxHeight = 32,
+                RectClipContent = true,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = new Color(info.Color.R, info.Color.G, info.Color.B, 0.22f),
+                    BorderColor = info.Color,
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 1,
+                    ContentMarginRightOverride = 1,
+                    ContentMarginTopOverride = 1,
+                    ContentMarginBottomOverride = 1
+                }
+            };
+
+            var capturedId = reagentId;
+            var capturedLabel = info.Label;
+            var capturedColor = info.Color;
+            var btn = new ContentButton
+            {
+                Name = $"ChemRecipeReagentBtn_{reagentId}",
+                HorizontalExpand = true,
+                VerticalExpand = true,
+                Borderless = true,
+                Text = info.Label,
+                ToolTip = $"{info.Label} ({info.Qty:0.#}u in dispenser)"
+            };
+            btn.Label.ClipText = true;
+            btn.Label.Margin = new Thickness(4, 2);
+            btn.OnPressed += _ => OpenAmountOverlay(capturedId, capturedLabel, capturedColor);
+
+            card.AddChild(btn);
+            _reagentPickerWrap.AddChild(card);
+            shown++;
+        }
+
+        if (shown == 0)
+        {
+            _reagentPickerWrap.AddChild(new ContentLabel
+            {
+                Text = "No matching cartridges found.",
+                FontColorOverride = Color.FromHex("#8BA0B0")
+            });
+        }
+    }
+
+    private void RebuildSteps()
+    {
+        _stepsBox.RemoveAllChildren();
+        var totalUnits = _draftSteps.Sum(s => s.Amount);
+        _planHeaderLabel.Text = $"RECIPE PLAN ({_draftSteps.Count} step{(_draftSteps.Count == 1 ? string.Empty : "s")} · {totalUnits}u total)";
+
+        if (_draftSteps.Count == 0)
+        {
+            _stepsBox.AddChild(new ContentLabel
+            {
+                Text = "No steps added yet. Click an available cartridge above to add a reagent step.",
+                FontColorOverride = Color.FromHex("#8BA0B0")
+            });
+            return;
+        }
+
+        for (var i = 0; i < _draftSteps.Count; i++)
+        {
+            var step = _draftSteps[i];
+            var reagentColor = ResolveReagentColor(step.ReagentId);
+            var displayName = ResolveReagentName(step.ReagentId, step.Label);
+
+            var rowPanel = new ContentPanelContainer
+            {
+                HorizontalExpand = true,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = Color.FromHex("#101D2B"),
+                    BorderColor = new Color(reagentColor.R, reagentColor.G, reagentColor.B, 0.7f),
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 8,
+                    ContentMarginRightOverride = 6,
+                    ContentMarginTopOverride = 4,
+                    ContentMarginBottomOverride = 4
+                }
+            };
+
+            var row = new ContentBoxContainer
+            {
+                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                HorizontalExpand = true,
+                SeparationOverride = 8,
+                VerticalAlignment = VAlignment.Center
+            };
+
+            var swatch = new ContentPanelContainer
+            {
+                MinWidth = 10,
+                MaxWidth = 10,
+                MinHeight = 16,
+                MaxHeight = 16,
+                VerticalAlignment = VAlignment.Center,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = reagentColor
+                }
+            };
+
+            row.AddChild(swatch);
+            row.AddChild(new ContentLabel
+            {
+                Text = $"{i + 1}. {displayName}",
+                HorizontalExpand = true,
+                VerticalAlignment = VAlignment.Center,
+                FontColorOverride = Color.FromHex("#E0F7FA")
+            });
+            row.AddChild(new ContentLabel
+            {
+                Text = $"{step.Amount}u",
+                MinWidth = 48,
+                TextAlignment = HAlignment.Right,
+                VerticalAlignment = VAlignment.Center,
+                FontColorOverride = Color.FromHex("#88EEFF")
+            });
+
+            var idx = i;
+            var remBtn = new ContentButton { Text = "X", MinWidth = 28 };
+            remBtn.OnPressed += _ =>
+            {
+                if (idx >= 0 && idx < _draftSteps.Count)
+                    _draftSteps.RemoveAt(idx);
+                RebuildSteps();
+            };
+            row.AddChild(remBtn);
+
+            rowPanel.AddChild(row);
+            _stepsBox.AddChild(rowPanel);
+        }
+    }
+
+    private Color ResolveReagentColor(string reagentId)
+    {
+        foreach (var item in _availableCartridges)
+        {
+            if (string.Equals(item.ReagentId, reagentId, StringComparison.OrdinalIgnoreCase))
+                return item.Color;
+        }
+
+        if (_proto.TryIndex<ReagentPrototype>(reagentId, out var rProto))
+            return rProto.SubstanceColor;
+
+        return Color.FromHex("#4FC3F7");
+    }
+
+    private string ResolveReagentName(string reagentId, string fallbackLabel)
+    {
+        if (!string.IsNullOrWhiteSpace(fallbackLabel) &&
+            !string.Equals(fallbackLabel, reagentId, StringComparison.OrdinalIgnoreCase))
+            return fallbackLabel;
+
+        if (_proto.TryIndex<ReagentPrototype>(reagentId, out var rProto))
+            return rProto.LocalizedName;
+
+        return string.IsNullOrWhiteSpace(fallbackLabel) ? reagentId : fallbackLabel;
+    }
+
+    private void RebuildSaved(List<ChemRecipeSummaryDto> saved)
+    {
+        _savedBox.RemoveAllChildren();
+        if (saved.Count == 0)
+        {
+            _savedBox.AddChild(new ContentLabel
+            {
+                Text = "No saved .chemrecipe files found.",
+                FontColorOverride = Color.FromHex("#8BA0B0")
+            });
+            return;
+        }
+
+        foreach (var rec in saved)
+        {
+            var card = new ContentPanelContainer
+            {
+                HorizontalExpand = true,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = Color.FromHex("#132436"),
+                    BorderColor = Color.FromHex("#2A5E82"),
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 8,
+                    ContentMarginRightOverride = 8,
+                    ContentMarginTopOverride = 5,
+                    ContentMarginBottomOverride = 5
+                }
+            };
+
+            var row = new ContentBoxContainer
+            {
+                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                HorizontalExpand = true,
+                SeparationOverride = 6,
+                VerticalAlignment = VAlignment.Center
+            };
+
+            var totalUnits = rec.Steps.Sum(s => s.Amount);
+            var diskTag = rec.FromDisk ? " [DISK]" : string.Empty;
+            var stepsSummary = string.Join(", ", rec.Steps.Select(s =>
+                $"{ResolveReagentName(s.ReagentId, s.Label)} {s.Amount}u"));
+
+            var infoCol = new ContentBoxContainer
+            {
+                Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+                HorizontalExpand = true,
+                SeparationOverride = 2
+            };
+            infoCol.AddChild(new ContentLabel
+            {
+                Text = $"{rec.RecipeName}{diskTag} ({rec.Steps.Count} steps · {totalUnits}u)",
+                FontColorOverride = Color.FromHex("#E0F7FA")
+            });
+            infoCol.AddChild(new ContentLabel
+            {
+                Text = stepsSummary,
+                FontColorOverride = Color.FromHex("#9CC4D8"),
+                WordWrap = true
+            });
+
+            var capturedRec = rec;
+            var loadBtn = new ContentButton { Text = "Load", MinWidth = 58 };
+            loadBtn.OnPressed += _ =>
+            {
+                _recipeNameEdit.Text = capturedRec.RecipeName;
+                _draftSteps.Clear();
+                _draftSteps.AddRange(capturedRec.Steps.Select(s => new ChemRecipeStep(s.ReagentId, s.Label, s.Amount)));
+                RebuildSteps();
+                CloseAllOverlays();
+            };
+
+            row.AddChild(infoCol);
+            row.AddChild(loadBtn);
+
+            if (!rec.FromDisk)
+            {
+                var delBtn = new ContentButton { Text = "Del", MinWidth = 48 };
+                var path = rec.FilePath;
+                delBtn.OnPressed += _ => SendProgramMessage(new ChemRecipeCreatorActionMessage(ChemRecipeCreatorAction.DeleteRecipe, filePath: path));
+                row.AddChild(delBtn);
+            }
+
+            card.AddChild(row);
+            _savedBox.AddChild(card);
+        }
     }
 
     private void ImportRecipeText()
@@ -1141,7 +1777,9 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
             stepsPart = raw[(pipeIdx + 1)..];
         }
 
-        var reagentLookup = _allReagents.ToDictionary(r => r, r => r, StringComparer.OrdinalIgnoreCase);
+        var reagentLookup = _proto.EnumeratePrototypes<ReagentPrototype>()
+            .ToDictionary(p => p.ID, p => p, StringComparer.OrdinalIgnoreCase);
+
         var parsedSteps = new List<ChemRecipeStep>();
         var segments = stepsPart.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
 
@@ -1172,18 +1810,20 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
                 return;
             }
 
+            var label = rawReagent;
             if (reagentLookup.Count > 0)
             {
-                if (!reagentLookup.TryGetValue(rawReagent, out var canonicalId))
+                if (!reagentLookup.TryGetValue(rawReagent, out var rProto))
                 {
                     _statusLabel.Text = $"Import failed: unknown reagent '{rawReagent}'.";
                     return;
                 }
 
-                rawReagent = canonicalId;
+                rawReagent = rProto.ID;
+                label = rProto.LocalizedName;
             }
 
-            parsedSteps.Add(new ChemRecipeStep(rawReagent, rawReagent, Math.Clamp(amt, 1, 1000)));
+            parsedSteps.Add(new ChemRecipeStep(rawReagent, label, Math.Clamp(amt, 1, 1000)));
         }
 
         if (parsedSteps.Count == 0)
@@ -1198,6 +1838,7 @@ public sealed class ChemRecipeCreatorUiControl : ProgramUiControl
         _draftSteps.Clear();
         _draftSteps.AddRange(parsedSteps);
         RebuildSteps();
+        CloseAllOverlays();
         _statusLabel.Text = $"Imported {parsedSteps.Count} step(s).";
     }
 }

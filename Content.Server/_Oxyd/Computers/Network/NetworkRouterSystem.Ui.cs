@@ -350,7 +350,7 @@ public sealed partial class NetworkRouterSystem
                 {
                     router.Value.Comp.KnownNetworkPasswords[peerId] = peerPw;
                     Dirty(router.Value);
-                    MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+                    MarkRouterTopologyDirty(router.Value.Owner, validateActiveRoutes: true);
                     statusMessage = $"Saved peer password for network '{peerId}'.";
                 }
                 break;
@@ -360,7 +360,7 @@ public sealed partial class NetworkRouterSystem
                 if (RemoveCaseInsensitiveKey(router.Value.Comp.KnownNetworkPasswords, rmPeerId, out var removedPeer))
                 {
                     Dirty(router.Value);
-                    MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+                    MarkRouterTopologyDirty(router.Value.Owner, validateActiveRoutes: true);
                     statusMessage = $"Removed peer password for '{removedPeer}'.";
                 }
                 else
@@ -586,21 +586,20 @@ public sealed partial class NetworkRouterSystem
         if (string.IsNullOrWhiteSpace(ssid))
             return false;
 
-        var trimmed = ssid.Trim();
-        var query = EntityQueryEnumerator<NetworkRouterComponent>();
-        while (query.MoveNext(out var uid, out var comp))
-        {
-            if (excludeRouter == uid || TerminatingOrDeleted(uid))
-                continue;
+        if (!TryGetRegistry(out var reg))
+            return false;
 
-            if (!string.IsNullOrEmpty(comp.NetworkId) &&
-                string.Equals(comp.NetworkId, trimmed, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+        var trimmed = ssid.Trim();
+        if (!reg!.RoutersBySsid.TryGetValue(trimmed, out var ownerUid))
+            return false;
+
+        if (!Exists(ownerUid) || TerminatingOrDeleted(ownerUid))
+        {
+            UnregisterRouterSsid(reg, ownerUid);
+            return false;
         }
 
-        return false;
+        return excludeRouter != ownerUid;
     }
 
     /// <summary>
@@ -623,8 +622,9 @@ public sealed partial class NetworkRouterSystem
 
         router.Comp.NetworkId = newNetId;
         router.Comp.NetworkPassword = newNetPw;
+        RegisterRouterSsid(router.Owner, newNetId);
         Dirty(router);
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        MarkRouterTopologyDirty(router.Owner, validateActiveRoutes: true);
         RefreshRouterDevices(router);
         statusMessage = string.IsNullOrEmpty(newNetId)
             ? "Router set to open/default network."

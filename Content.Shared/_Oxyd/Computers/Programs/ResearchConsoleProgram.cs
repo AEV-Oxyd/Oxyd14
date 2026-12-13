@@ -15,6 +15,9 @@ public sealed partial class ResearchConsoleProgramComponent : Component
     public string SelectedServerGuid = string.Empty;
 
     [DataField]
+    public bool ManuallyDisconnected;
+
+    [DataField]
     public string StatusMessage = "Select an R&D Server on the network.";
 }
 

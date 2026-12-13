@@ -17,6 +17,9 @@ public sealed partial class DownloaderProgramComponent : Component
     [DataField]
     public string? SelectedServerGuid;
 
+    [DataField]
+    public bool ManuallyDisconnected;
+
     /// <summary>
     /// Last interacting actor used to keep access visibility consistent across background transfer progress ticks.
     /// </summary>
@@ -162,6 +165,7 @@ public enum DownloaderAction : byte
     Refresh,
     SelectCategory,
     SelectServer,
+    DisconnectServer,
     DownloadItem,
     UploadFile,
     CancelTransfer,

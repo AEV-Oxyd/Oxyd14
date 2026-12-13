@@ -28,6 +28,8 @@ public sealed partial class VendingMachineComponent : Component
     [DataField]
     public Dictionary<string, int> ItemPrices = new();
 
+    public const string StorageContainerId = "vending_storage";
+
     /// <summary>
     /// If true then unlocks the <see cref="ContrabandInventory"/>
     /// </summary>
@@ -36,6 +38,12 @@ public sealed partial class VendingMachineComponent : Component
 
     [DataField]
     public bool Broken;
+
+    /// <summary>
+    /// If true, anyone can deposit items into the machine and withdraw them for free.
+    /// </summary>
+    [DataField]
+    public bool StorageMode;
 
     /// <summary>
     /// The quality of the stock in the vending machine on spawn.

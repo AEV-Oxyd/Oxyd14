@@ -41,6 +41,9 @@ public sealed partial class ChemRecipeCreatorProgramComponent : Component
     public string LoadedFilePath = string.Empty;
 
     [DataField]
+    public List<ChemDispenserInventoryItemDto> DispenserInventory = new();
+
+    [DataField]
     public string StatusMessage = "Create or edit .chemrecipe automation files.";
 }
 
@@ -190,18 +193,18 @@ public sealed class ChemDispenserActionMessage : BoundUserInterfaceMessage
 public sealed class ChemRecipeCreatorUiState : BoundUserInterfaceState
 {
     public List<ChemRecipeSummaryDto> SavedRecipes { get; }
-    public List<string> AvailableReagentIds { get; }
+    public List<ChemDispenserInventoryItemDto> AvailableCartridges { get; }
     public string LoadedFilePath { get; }
     public string StatusMessage { get; }
 
     public ChemRecipeCreatorUiState(
         List<ChemRecipeSummaryDto> savedRecipes,
-        List<string> availableReagentIds,
+        List<ChemDispenserInventoryItemDto> availableCartridges,
         string loadedFilePath = "",
         string statusMessage = "")
     {
         SavedRecipes = savedRecipes;
-        AvailableReagentIds = availableReagentIds;
+        AvailableCartridges = availableCartridges;
         LoadedFilePath = loadedFilePath;
         StatusMessage = statusMessage;
     }

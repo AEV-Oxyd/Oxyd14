@@ -23,6 +23,7 @@ public enum NetworkConnectionType : byte
     ScreenShare = 8,
     ServiceRequest = 9,
     RecordSubscription = 10,
+    ResearchSubscription = 11,
 }
 
 public static class NetworkConnectionTypeExtensions
@@ -39,6 +40,7 @@ public static class NetworkConnectionTypeExtensions
         NetworkConnectionType.ScreenShare => "SCREEN",
         NetworkConnectionType.ServiceRequest => "SVC",
         NetworkConnectionType.RecordSubscription => "RECSUB",
+        NetworkConnectionType.ResearchSubscription => "RESSUB",
         _ => "NET",
     };
 }

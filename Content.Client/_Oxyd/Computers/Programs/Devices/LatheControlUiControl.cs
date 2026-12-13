@@ -6,6 +6,7 @@ using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Lathe;
+using Content.Shared.Lathe.Prototypes;
 using Content.Shared.Materials;
 using Content.Shared.Research.Prototypes;
 using Content.Shared.Stacks;
@@ -51,11 +52,20 @@ public sealed class LatheControlUiControl : ProgramUiControl
     private readonly ContentBoxContainer _queueContainer;
 
     private readonly ContentWrapContainer _materialsContainer;
+    private readonly ContentPanelContainer _researchBar;
+    private readonly ContentLabel _researchServerLabel;
+    private readonly ContentButton _researchServerBtn;
+    private readonly ContentButton _researchDisconnectBtn;
+    private readonly ContentPanelContainer _serverOverlay;
+    private readonly ContentBoxContainer _serverOverlayList;
+    private readonly ContentLabel _serverOverlayEmptyLabel;
+    private readonly ContentButton _serverOverlayDisconnectBtn;
     private readonly ContentPanelContainer _diskBar;
     private readonly ContentLabel _diskLabel;
     private readonly ContentButton _importDiskBtn;
     private readonly ContentButton _ejectDiskBtn;
     private readonly ContentLineEdit _searchInput;
+    private readonly ContentDropdown _categoryDropdown;
     private readonly ContentLabel _blueprintCountLabel;
     private readonly ContentRecyclerView _recipeRecycler;
 
@@ -65,6 +75,10 @@ public sealed class LatheControlUiControl : ProgramUiControl
     private TimeSpan? _productionStartTime;
     private TimeSpan? _productionLength;
     private bool _isPrinting;
+    private bool _showServerOverlay;
+    private bool _openOverlayOnDisconnect;
+    private string _selectedCategoryId = string.Empty;
+    private string _categoryOptionsSignature = string.Empty;
 
     public LatheControlUiControl()
     {
@@ -79,6 +93,20 @@ public sealed class LatheControlUiControl : ProgramUiControl
         HorizontalExpand = true;
         VerticalExpand = true;
 
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
+
+        var dropdownOverlay = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore
+        };
+
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -87,6 +115,75 @@ public sealed class LatheControlUiControl : ProgramUiControl
             Margin = new Thickness(6),
             SeparationOverride = 6
         };
+
+        _researchBar = new ContentPanelContainer
+        {
+            Name = "LatheResearchServerBar",
+            HorizontalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#111726"),
+                BorderColor = Color.FromHex("#7B3FA0"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 4,
+                ContentMarginBottomOverride = 4
+            }
+        };
+
+        var researchRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+
+        _researchServerLabel = new ContentLabel
+        {
+            Name = "LatheResearchServerLabel",
+            Text = "R&D: Disconnected",
+            FontColorOverride = Color.FromHex("#D6A8FF"),
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            WordWrap = false,
+            ClipText = true
+        };
+
+        _researchServerBtn = new ContentButton
+        {
+            Name = "LatheSelectServerBtn",
+            Text = "R&D Server",
+            MinWidth = 96,
+            MinHeight = 24
+        };
+        _researchServerBtn.OnPressed += _ =>
+        {
+            _showServerOverlay = true;
+            if (_lastState != null)
+                UpdateResearchServerOverlay(_lastState);
+        };
+
+        _researchDisconnectBtn = new ContentButton
+        {
+            Name = "LatheDisconnectServerBtn",
+            Text = "Disconnect",
+            MinWidth = 88,
+            MinHeight = 24,
+            Visible = false
+        };
+        _researchDisconnectBtn.OnPressed += _ =>
+        {
+            _openOverlayOnDisconnect = true;
+            SendProgramMessage(new LatheControlActionMessage(LatheControlAction.DisconnectServer));
+        };
+
+        researchRow.AddChild(_researchServerLabel);
+        researchRow.AddChild(_researchServerBtn);
+        researchRow.AddChild(_researchDisconnectBtn);
+        _researchBar.AddChild(researchRow);
+        root.AddChild(_researchBar);
 
         var printQueueBox = new ContentPanelContainer
         {
@@ -335,12 +432,24 @@ public sealed class LatheControlUiControl : ProgramUiControl
         {
             Name = "LatheRecipeSearch",
             HorizontalExpand = true,
-            MinWidth = 220f,
+            MinWidth = 160f,
             MinHeight = 26f,
             VerticalAlignment = VAlignment.Center,
             PlaceHolder = "Filter blueprints..."
         };
         _searchInput.OnTextChanged += _ => RebuildRecipeList();
+
+        _categoryDropdown = new ContentDropdown(dropdownOverlay, minWidth: 140f, minHeight: 26f)
+        {
+            Name = "LatheCategoryFilterDropdown",
+            VerticalAlignment = VAlignment.Center
+        };
+        _categoryDropdown.SetOptions(new[] { (string.Empty, "All Categories") }, string.Empty);
+        _categoryDropdown.OnSelected += key =>
+        {
+            _selectedCategoryId = key;
+            RebuildRecipeList();
+        };
 
         _blueprintCountLabel = new ContentLabel
         {
@@ -352,6 +461,7 @@ public sealed class LatheControlUiControl : ProgramUiControl
         };
 
         filterRow.AddChild(_searchInput);
+        filterRow.AddChild(_categoryDropdown);
         filterRow.AddChild(_blueprintCountLabel);
         root.AddChild(filterRow);
 
@@ -368,7 +478,116 @@ public sealed class LatheControlUiControl : ProgramUiControl
         };
         root.AddChild(_recipeRecycler);
 
-        AddChild(root);
+        _serverOverlay = new ContentPanelContainer
+        {
+            Name = "LatheServerSelectionOverlay",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A101AE8")
+            }
+        };
+        var overlayCenter = new ContentPanelContainer
+        {
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 360f,
+            MaxWidth = 440f,
+            MaxHeight = 360f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#111726"),
+                BorderColor = Color.FromHex("#7B3FA0"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 14,
+                ContentMarginRightOverride = 14,
+                ContentMarginTopOverride = 12,
+                ContentMarginBottomOverride = 12
+            }
+        };
+        var overlayCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8
+        };
+        var overlayHeaderRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+        overlayHeaderRow.AddChild(new ContentLabel
+        {
+            Text = "SELECT R&D SERVER",
+            FontColorOverride = Color.FromHex("#D6A8FF"),
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
+        });
+        _serverOverlayDisconnectBtn = new ContentButton
+        {
+            Name = "LatheOverlayDisconnectBtn",
+            Text = "Disconnect",
+            MinWidth = 88,
+            MinHeight = 24,
+            Visible = false
+        };
+        _serverOverlayDisconnectBtn.OnPressed += _ =>
+            SendProgramMessage(new LatheControlActionMessage(LatheControlAction.DisconnectServer));
+        var overlayCloseBtn = new ContentButton
+        {
+            Name = "LatheServerOverlayCloseBtn",
+            Text = "Close",
+            MinWidth = 64,
+            MinHeight = 24
+        };
+        overlayCloseBtn.OnPressed += _ =>
+        {
+            _showServerOverlay = false;
+            _serverOverlay.Visible = false;
+        };
+        overlayHeaderRow.AddChild(_serverOverlayDisconnectBtn);
+        overlayHeaderRow.AddChild(overlayCloseBtn);
+        overlayCol.AddChild(overlayHeaderRow);
+
+        _serverOverlayEmptyLabel = new ContentLabel
+        {
+            Text = "No R&D servers found on network.",
+            FontColorOverride = OxydComputerTheme.TextSecondary,
+            WordWrap = true,
+            Visible = false
+        };
+        overlayCol.AddChild(_serverOverlayEmptyLabel);
+
+        var overlayScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
+        _serverOverlayList = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        overlayScroll.AddChild(_serverOverlayList);
+        overlayCol.AddChild(overlayScroll);
+        overlayCenter.AddChild(overlayCol);
+        _serverOverlay.AddChild(overlayCenter);
+
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_serverOverlay, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(dropdownOverlay, LayoutContainer.LayoutPreset.Wide);
+
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_serverOverlay);
+        rootLayout.AddChild(dropdownOverlay);
+        AddChild(rootLayout);
     }
 
     protected override void EnteredTree()
@@ -404,6 +623,8 @@ public sealed class LatheControlUiControl : ProgramUiControl
 
         UpdatePrintingAndQueue(state);
         UpdateMaterialsStrip(state);
+        UpdateResearchServerBar(state);
+        UpdateCategoryFilterOptions(state);
 
         var hasDisk = !string.IsNullOrEmpty(state.InsertedDiskName);
         _diskBar.Visible = hasDisk;
@@ -640,6 +861,117 @@ public sealed class LatheControlUiControl : ProgramUiControl
         }
     }
 
+    private void UpdateResearchServerBar(LatheControlUiState state)
+    {
+        _researchBar.Visible = state.HasResearchSync;
+        if (!state.HasResearchSync)
+        {
+            _showServerOverlay = false;
+            _openOverlayOnDisconnect = false;
+            _serverOverlay.Visible = false;
+            return;
+        }
+
+        var hasServer = !string.IsNullOrEmpty(state.ConnectedResearchServerGuid);
+        _researchServerLabel.Text = !state.IsNetworkConnected
+            ? "R&D: Network OFFLINE"
+            : hasServer
+                ? $"R&D: {state.ResearchServerName} [{state.ConnectedResearchServerGuid}]"
+                : "R&D: Disconnected";
+        _researchDisconnectBtn.Visible = hasServer;
+
+        if (_openOverlayOnDisconnect)
+        {
+            _openOverlayOnDisconnect = false;
+            if (!hasServer)
+                _showServerOverlay = true;
+        }
+
+        UpdateResearchServerOverlay(state);
+    }
+
+    private void UpdateResearchServerOverlay(LatheControlUiState state)
+    {
+        _serverOverlay.Visible = state.HasResearchSync && _showServerOverlay;
+        if (!_serverOverlay.Visible)
+            return;
+
+        var hasServer = !string.IsNullOrEmpty(state.ConnectedResearchServerGuid);
+        _serverOverlayDisconnectBtn.Visible = hasServer;
+
+        _serverOverlayList.RemoveAllChildren();
+        _serverOverlayEmptyLabel.Visible = !state.IsNetworkConnected || state.AvailableResearchServers.Count == 0;
+        _serverOverlayEmptyLabel.Text = !state.IsNetworkConnected
+            ? "Network offline — connect to a router to discover R&D servers."
+            : "No R&D servers advertised on the network.";
+
+        foreach (var srv in state.AvailableResearchServers)
+        {
+            var guidCopy = srv.Guid;
+            var isCurrent = hasServer && string.Equals(guidCopy, state.ConnectedResearchServerGuid, StringComparison.OrdinalIgnoreCase);
+            var statusTag = srv.Online
+                ? isCurrent ? $"{srv.Points} pts (CONNECTED)" : $"{srv.Points} pts"
+                : "OFFLINE";
+            var btn = new ContentButton
+            {
+                Name = $"LatheServerBtn_{guidCopy}",
+                Text = $"{srv.Name} [{guidCopy}] — {statusTag}",
+                HorizontalExpand = true,
+                Disabled = !srv.Online || isCurrent,
+                MinHeight = 28
+            };
+            btn.OnPressed += _ =>
+            {
+                _showServerOverlay = false;
+                _serverOverlay.Visible = false;
+                SendProgramMessage(new LatheControlActionMessage(LatheControlAction.SelectServer, guidCopy));
+            };
+            _serverOverlayList.AddChild(btn);
+        }
+    }
+
+    private void UpdateCategoryFilterOptions(LatheControlUiState state)
+    {
+        var categoryMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var bp in state.AvailableRecipes)
+        {
+            if (!_proto.TryIndex<LatheRecipePrototype>(bp.RecipeId, out var rProto))
+                continue;
+
+            foreach (var catId in rProto.Categories)
+            {
+                if (categoryMap.ContainsKey(catId.Id))
+                    continue;
+
+                var label = _proto.TryIndex(catId, out var catProto) && !string.IsNullOrEmpty(catProto.Name)
+                    ? Loc.GetString(catProto.Name)
+                    : catId.Id;
+                categoryMap[catId.Id] = label;
+            }
+        }
+
+        var sorted = categoryMap
+            .OrderBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var sig = string.Join("|", sorted.Select(kv => $"{kv.Key}={kv.Value}"));
+        if (string.Equals(sig, _categoryOptionsSignature, StringComparison.Ordinal))
+            return;
+
+        _categoryOptionsSignature = sig;
+        if (!string.IsNullOrEmpty(_selectedCategoryId) && !categoryMap.ContainsKey(_selectedCategoryId))
+            _selectedCategoryId = string.Empty;
+
+        var options = new List<(string Key, string Label)>(sorted.Count + 1)
+        {
+            (string.Empty, "All Categories")
+        };
+        foreach (var kv in sorted)
+            options.Add((kv.Key, kv.Value));
+
+        _categoryDropdown.SetOptions(options, _selectedCategoryId);
+    }
+
     private void RebuildRecipeList()
     {
         if (_lastState == null)
@@ -655,6 +987,15 @@ public sealed class LatheControlUiControl : ProgramUiControl
         foreach (var bp in _lastState.AvailableRecipes)
         {
             _proto.TryIndex<LatheRecipePrototype>(bp.RecipeId, out var rProto);
+
+            if (!string.IsNullOrEmpty(_selectedCategoryId))
+            {
+                var matchesCategory = rProto != null &&
+                                      rProto.Categories.Any(c => string.Equals(c.Id, _selectedCategoryId, StringComparison.Ordinal));
+                if (!matchesCategory)
+                    continue;
+            }
+
             var displayName = rProto != null ? _lathe.GetRecipeName(rProto) : bp.RecipeName;
             var desc = rProto != null ? _lathe.GetRecipeDescription(rProto) : string.Empty;
             var usage = rProto != null ? FormatRecipeMaterialCosts(rProto, _lastState.MaterialUseMultiplier) : "No materials";

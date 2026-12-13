@@ -23,6 +23,15 @@ public sealed partial class VendingProgramComponent : Component
     public bool Ejecting;
 
     [DataField]
+    public bool StorageMode;
+
+    [DataField]
+    public List<string> RequiredAccessTags = new();
+
+    [ViewVariables]
+    public EntityUid? LastActor;
+
+    [DataField]
     public List<VendingInventoryItemDto> Items = new();
 
     [DataField]
@@ -62,6 +71,19 @@ public sealed partial class VendingInventoryItemDto
 }
 
 [Serializable, NetSerializable]
+public sealed class VendingAccessTagDto
+{
+    public string TagId { get; }
+    public string DisplayName { get; }
+
+    public VendingAccessTagDto(string tagId, string displayName)
+    {
+        TagId = tagId;
+        DisplayName = displayName;
+    }
+}
+
+[Serializable, NetSerializable]
 public sealed class VendingProgramUiState : BoundUserInterfaceState
 {
     public bool HasTelemetry { get; }
@@ -69,8 +91,12 @@ public sealed class VendingProgramUiState : BoundUserInterfaceState
     public bool Broken { get; }
     public bool Contraband { get; }
     public bool Ejecting { get; }
+    public bool StorageMode { get; }
     public bool IsKioskLocked { get; }
     public bool IsOsAuthed { get; }
+    public List<string> RequiredAccessTags { get; }
+    public List<string> RequiredAccessLabels { get; }
+    public List<VendingAccessTagDto> AuthedAccessTags { get; }
     public List<VendingInventoryItemDto> Items { get; }
     public string StatusMessage { get; }
 
@@ -80,8 +106,12 @@ public sealed class VendingProgramUiState : BoundUserInterfaceState
         bool broken,
         bool contraband,
         bool ejecting,
+        bool storageMode,
         bool isKioskLocked,
         bool isOsAuthed,
+        List<string> requiredAccessTags,
+        List<string> requiredAccessLabels,
+        List<VendingAccessTagDto> authedAccessTags,
         List<VendingInventoryItemDto> items,
         string statusMessage = "")
     {
@@ -90,8 +120,12 @@ public sealed class VendingProgramUiState : BoundUserInterfaceState
         Broken = broken;
         Contraband = contraband;
         Ejecting = ejecting;
+        StorageMode = storageMode;
         IsKioskLocked = isKioskLocked;
         IsOsAuthed = isOsAuthed;
+        RequiredAccessTags = requiredAccessTags;
+        RequiredAccessLabels = requiredAccessLabels;
+        AuthedAccessTags = authedAccessTags;
         Items = items;
         StatusMessage = statusMessage;
     }
@@ -103,7 +137,10 @@ public enum VendingProgramAction : byte
     Refresh,
     Auth,
     Vend,
-    ConfigureItem
+    ConfigureItem,
+    ToggleAccessTag,
+    ClearAccess,
+    ToggleStorageMode
 }
 
 [Serializable, NetSerializable]

@@ -163,6 +163,140 @@ public sealed class RouterNetwork
         adjB.Add(routerA);
     }
 
+    public bool RemoveLink(EntityUid routerA, EntityUid routerB)
+    {
+        var removed = false;
+        if (Adjacency.TryGetValue(routerA, out var adjA))
+            removed |= adjA.Remove(routerB);
+        if (Adjacency.TryGetValue(routerB, out var adjB))
+            removed |= adjB.Remove(routerA);
+        return removed;
+    }
+
+    public bool RemoveRouter(EntityUid routerUid)
+    {
+        if (!Routers.Remove(routerUid))
+            return false;
+
+        if (Adjacency.Remove(routerUid, out var neighbors))
+        {
+            foreach (var neighbor in neighbors)
+            {
+                if (Adjacency.TryGetValue(neighbor, out var neighborAdj))
+                    neighborAdj.Remove(routerUid);
+            }
+        }
+
+        RouterCaches.Remove(routerUid);
+
+        for (var i = DeviceBuckets.Count - 1; i >= 0; i--)
+        {
+            if (DeviceBuckets[i].RouterUid == routerUid)
+                DeviceBuckets.RemoveAt(i);
+        }
+
+        for (var i = TagBuckets.Count - 1; i >= 0; i--)
+        {
+            if (TagBuckets[i].RouterUid == routerUid)
+                TagBuckets.RemoveAt(i);
+        }
+
+        foreach (var list in CompTypeBuckets.Values)
+        {
+            for (var i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i].RouterUid == routerUid)
+                    list.RemoveAt(i);
+            }
+        }
+
+        return true;
+    }
+
+    public void MergeFrom(RouterNetwork other)
+    {
+        if (ReferenceEquals(this, other))
+            return;
+
+        foreach (var routerUid in other.Routers)
+        {
+            if (other.RouterCaches.TryGetValue(routerUid, out var cache))
+                AddRouter(routerUid, cache);
+        }
+
+        foreach (var (routerUid, neighbors) in other.Adjacency)
+        {
+            foreach (var neighbor in neighbors)
+                AddLink(routerUid, neighbor);
+        }
+    }
+
+    public RouterNetwork SplitOff(HashSet<EntityUid> subset, int newNetworkId)
+    {
+        var splitNet = new RouterNetwork(newNetworkId);
+
+        foreach (var routerUid in subset)
+        {
+            if (RouterCaches.TryGetValue(routerUid, out var cache))
+                splitNet.AddRouter(routerUid, cache);
+        }
+
+        foreach (var routerUid in subset)
+        {
+            if (!Adjacency.TryGetValue(routerUid, out var neighbors))
+                continue;
+
+            foreach (var neighbor in neighbors)
+            {
+                if (subset.Contains(neighbor))
+                    splitNet.AddLink(routerUid, neighbor);
+            }
+        }
+
+        foreach (var routerUid in subset)
+            RemoveRouter(routerUid);
+
+        return splitNet;
+    }
+
+    public List<HashSet<EntityUid>> FindConnectedComponents()
+    {
+        var components = new List<HashSet<EntityUid>>();
+        if (Routers.Count == 0)
+            return components;
+
+        var visited = new HashSet<EntityUid>(Routers.Count);
+        var bfs = new Queue<EntityUid>();
+
+        foreach (var seed in Routers)
+        {
+            if (!visited.Add(seed))
+                continue;
+
+            var component = new HashSet<EntityUid>();
+            bfs.Enqueue(seed);
+
+            while (bfs.Count > 0)
+            {
+                var cur = bfs.Dequeue();
+                component.Add(cur);
+
+                if (!Adjacency.TryGetValue(cur, out var neighbors))
+                    continue;
+
+                foreach (var next in neighbors)
+                {
+                    if (visited.Add(next))
+                        bfs.Enqueue(next);
+                }
+            }
+
+            components.Add(component);
+        }
+
+        return components;
+    }
+
     public bool AreDirectlyLinked(EntityUid routerA, EntityUid routerB)
     {
         return Adjacency.TryGetValue(routerA, out var neighbors) && neighbors.Contains(routerB);

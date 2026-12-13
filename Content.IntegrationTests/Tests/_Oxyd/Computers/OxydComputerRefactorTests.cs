@@ -12676,4 +12676,269 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(compSys.GetEffectiveOsAuthDisplayLabel(wsComp, comp), Is.Empty);
         });
     }
+
+    [Test]
+    public async Task TestTargetedRouterTopologyAndSplitComponents()
+    {
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+        var xformSys = Server.System<SharedTransformSystem>();
+
+        EntityUid rA = default, rB = default, rC = default, rD = default, rMobile = default;
+        EntityCoordinates originCoords = default;
+
+        await Server.WaitPost(() =>
+        {
+            originCoords = SEntMan.GetCoordinates(TargetCoords);
+            var gridUid = SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid!.Value;
+            var grid = SEntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(gridUid);
+            var mapSys = Server.System<SharedMapSystem>();
+            var tile = new Tile(1);
+            for (var x = -2; x <= 22; x++)
+            {
+                for (var y = -2; y <= 2; y++)
+                    mapSys.SetTile(gridUid, grid, new Robust.Shared.Maths.Vector2i(x, y), tile);
+            }
+
+            EntityUid SpawnStatic(Vector2 offset)
+            {
+                var uid = SEntMan.SpawnEntity("OxydStationNetworkRouter", originCoords.Offset(offset));
+                powerSys.SetNeedsPower(uid, false);
+                var rc = SEntMan.GetComponent<NetworkRouterComponent>(uid);
+                rc.WirelessPeerRange = 0f;
+                rc.LookupRange = 6f;
+                routerSys.RefreshRouterChunkIndex(uid);
+                routerSys.MarkRouterTopologyDirty(uid);
+                return uid;
+            }
+
+            rA = SpawnStatic(new Vector2(0f, 0f));
+            rB = SpawnStatic(new Vector2(1f, 0f));
+            rC = SpawnStatic(new Vector2(2f, 0f));
+            rD = SpawnStatic(new Vector2(3f, 0f));
+
+            routerSys.LinkRouters(rA, rB);
+            routerSys.LinkRouters(rC, rD);
+
+            // Spawn a mobile router with a large own LookupRange (64f) to verify it uplinks using the static router's range (6f).
+            rMobile = SEntMan.SpawnEntity("OxydStationNetworkRouter", originCoords.Offset(new Vector2(0f, 2f)));
+            powerSys.SetNeedsPower(rMobile, false);
+            SEntMan.RemoveComponent<StaticRouterComponent>(rMobile);
+            var mobileComp = SEntMan.AddComponent<MobileRouterComponent>(rMobile);
+            var mobileRouter = SEntMan.GetComponent<NetworkRouterComponent>(rMobile);
+            mobileRouter.LookupRange = 64f;
+            mobileRouter.WirelessPeerRange = 0f;
+            xformSys.Unanchor(rMobile, SEntMan.GetComponent<TransformComponent>(rMobile));
+            Assert.That(mobileComp, Is.Not.Null);
+        });
+        await RunTicks(5);
+
+        RouterNetwork? netCdBefore = null;
+        int cdNetworkIdBefore = 0;
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<StaticRouterComponent>(rA), Is.True);
+            Assert.That(SEntMan.HasComponent<MobileRouterComponent>(rMobile), Is.True);
+
+            var netA = routerSys.GetRouterNetwork(rA);
+            var netB = routerSys.GetRouterNetwork(rB);
+            var netC = routerSys.GetRouterNetwork(rC);
+            var netD = routerSys.GetRouterNetwork(rD);
+
+            Assert.That(netA, Is.Not.Null);
+            Assert.That(netA, Is.SameAs(netB), "Linked routers A and B must share a RouterNetwork.");
+            Assert.That(netC, Is.Not.Null);
+            Assert.That(netC, Is.SameAs(netD), "Linked routers C and D must share a RouterNetwork.");
+            Assert.That(netA, Is.Not.SameAs(netC), "Unlinked router pairs must be separate RouterNetworks.");
+
+            netCdBefore = netC;
+            cdNetworkIdBefore = netC!.NetworkId;
+
+            // Mobile router within static router range (2 tiles <= 6 tiles) should uplink to a static router.
+            var mobileNet = routerSys.GetRouterNetwork(rMobile);
+            Assert.That(mobileNet, Is.Not.Null, "Mobile router within static router's range must uplink.");
+            Assert.That(SEntMan.GetComponent<MobileRouterComponent>(rMobile).UplinkStaticRouter, Is.Not.Null);
+        });
+
+        // Unlink A-B -> A and B must split locally without touching C-D's RouterNetwork instance or NetworkId!
+        await Server.WaitPost(() =>
+        {
+            routerSys.UnlinkRouters(rA, rB);
+        });
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var netA = routerSys.GetRouterNetwork(rA);
+            var netB = routerSys.GetRouterNetwork(rB);
+            var netC = routerSys.GetRouterNetwork(rC);
+            var netD = routerSys.GetRouterNetwork(rD);
+
+            Assert.That(netA, Is.Not.Null);
+            Assert.That(netB, Is.Not.Null);
+            Assert.That(netA, Is.Not.SameAs(netB), "Unlinked routers A and B must split into separate RouterNetworks.");
+            Assert.That(netC, Is.SameAs(netCdBefore), "Splitting A-B must NOT rebuild unrelated network C-D.");
+            Assert.That(netD, Is.SameAs(netCdBefore));
+            Assert.That(netC!.NetworkId, Is.EqualTo(cdNetworkIdBefore));
+        });
+
+        // Re-link A-B -> merges A and B locally without touching C-D.
+        await Server.WaitPost(() =>
+        {
+            routerSys.LinkRouters(rA, rB);
+        });
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var netA = routerSys.GetRouterNetwork(rA);
+            var netB = routerSys.GetRouterNetwork(rB);
+            var netC = routerSys.GetRouterNetwork(rC);
+
+            Assert.That(netA, Is.SameAs(netB), "Re-linked routers A and B must merge back into one RouterNetwork.");
+            Assert.That(netC, Is.SameAs(netCdBefore), "Merging A-B must NOT rebuild unrelated network C-D.");
+            Assert.That(netC!.NetworkId, Is.EqualTo(cdNetworkIdBefore));
+        });
+
+        // Move mobile router outside static router's 6f range (to 20 tiles away) -> even though mobile LookupRange is 64f,
+        // uplink uses static router range so mobile router must lose uplink!
+        await Server.WaitPost(() =>
+        {
+            xformSys.SetCoordinates(rMobile, originCoords.Offset(new Vector2(20f, 0f)));
+        });
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var mobileNet = routerSys.GetRouterNetwork(rMobile);
+            Assert.That(mobileNet, Is.Null, "Mobile router outside static router's range must not uplink.");
+            Assert.That(SEntMan.GetComponent<MobileRouterComponent>(rMobile).UplinkStaticRouter, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task TestUnifiedNetworkServiceSubscriptionLifecycle()
+    {
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var powerSys = Server.System<Content.Server.Power.EntitySystems.PowerReceiverSystem>();
+        var mapSys = Server.System<Robust.Shared.GameObjects.SharedMapSystem>();
+        var tileDefMan = Server.ResolveDependency<Robust.Shared.Map.ITileDefinitionManager>();
+
+        EntityUid routerUid = default;
+        EntityUid wsHostUid = default;
+        EntityUid compUid = default;
+        EntityUid progUid = default;
+        EntityUid srv1Uid = default;
+        EntityUid srv2Uid = default;
+        EntityCoordinates originCoords = default;
+
+        await Server.WaitPost(() =>
+        {
+            originCoords = SEntMan.GetComponent<TransformComponent>(ToServer(Player)).Coordinates;
+            if (originCoords.EntityId.Valid && SEntMan.TryGetComponent<Robust.Shared.Map.Components.MapGridComponent>(originCoords.EntityId, out var grid))
+            {
+                var tile = new Robust.Shared.Map.Tile(tileDefMan["FloorSteel"].TileId);
+                for (var x = -2; x <= 8; x++)
+                for (var y = -2; y <= 4; y++)
+                    mapSys.SetTile(originCoords.EntityId, grid, new Robust.Shared.Maths.Vector2i(x, y), tile);
+            }
+
+            routerUid = SEntMan.SpawnAtPosition("OxydStationNetworkRouter", originCoords.Offset(new Vector2(0f, 0f)));
+            powerSys.SetNeedsPower(routerUid, false);
+            routerSys.RefreshRouterChunkIndex(routerUid);
+            routerSys.MarkRouterTopologyDirty(routerUid);
+
+            wsHostUid = SEntMan.SpawnAtPosition("OxydWorkstationComputer", originCoords.Offset(new Vector2(1f, 0f)));
+            powerSys.SetNeedsPower(wsHostUid, false);
+            compUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHostUid).ComputerEntity!.Value;
+            SEntMan.GetComponent<OxydComputerComponent>(compUid).IsBooted = true;
+            SEntMan.GetComponent<OxydComputerComponent>(compUid).IsPowered = true;
+
+            progUid = SEntMan.SpawnAtPosition(null, originCoords);
+            var prog = SEntMan.AddComponent<ProgramComponent>(progUid);
+            prog.Computer = compUid;
+        });
+        await RunTicks(4);
+
+        // 1) Subscribe when NO R&D Server exists on the network -> subscription stays registered, currently unbound.
+        await Server.WaitAssertion(() =>
+        {
+            var initialBound = routerSys.SubscribeToService(
+                compUid,
+                progUid,
+                NetworkConnectionType.ResearchSubscription,
+                "Test Unified Research Subscription");
+
+            Assert.That(initialBound, Is.Null, "No R&D server exists yet, so initial bound server must be null.");
+            Assert.That(SEntMan.HasComponent<NetworkServiceSubscriptionsComponent>(compUid), Is.True,
+                "Service subscription must remain registered even when no server is online.");
+            Assert.That(routerSys.HasBoundServiceSubscription(compUid, progUid, NetworkConnectionType.ResearchSubscription), Is.False);
+        });
+
+        // 2) Spawn R&D Server 1 on the same network -> router must automatically bind the waiting subscription.
+        await Server.WaitPost(() =>
+        {
+            srv1Uid = SEntMan.SpawnAtPosition("ResearchAndDevelopmentServer", originCoords.Offset(new Vector2(2f, 0f)));
+            powerSys.SetNeedsPower(srv1Uid, false);
+            routerSys.RefreshEndpointChunkIndex(srv1Uid);
+        });
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(
+                routerSys.TryGetSubscribedServiceServer(compUid, progUid, NetworkConnectionType.ResearchSubscription, out var boundSrv),
+                Is.True,
+                "Waiting service subscription must automatically bind when a server joins the network.");
+            Assert.That(boundSrv, Is.EqualTo(srv1Uid));
+        });
+
+        // 3) Delete R&D Server 1 -> subscription must unbind automatically while keeping subscription intent.
+        await Server.WaitPost(() =>
+        {
+            SEntMan.DeleteEntity(srv1Uid);
+        });
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(routerSys.HasBoundServiceSubscription(compUid, progUid, NetworkConnectionType.ResearchSubscription), Is.False,
+                "Service subscription must unbind when its server goes offline/deletes.");
+            Assert.That(SEntMan.HasComponent<NetworkServiceSubscriptionsComponent>(compUid), Is.True,
+                "Subscription intent must persist after server disconnect so future servers auto-bind.");
+        });
+
+        // 4) Spawn R&D Server 2 -> same subscription must automatically rebind without re-subscribing.
+        await Server.WaitPost(() =>
+        {
+            srv2Uid = SEntMan.SpawnAtPosition("ResearchAndDevelopmentServer", originCoords.Offset(new Vector2(3f, 0f)));
+            powerSys.SetNeedsPower(srv2Uid, false);
+            routerSys.RefreshEndpointChunkIndex(srv2Uid);
+        });
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(
+                routerSys.TryGetSubscribedServiceServer(compUid, progUid, NetworkConnectionType.ResearchSubscription, out var boundSrv),
+                Is.True,
+                "Persistent service subscription must automatically rebind when a new server comes online.");
+            Assert.That(boundSrv, Is.EqualTo(srv2Uid));
+        });
+
+        // 5) Unsubscribe -> removes subscription component and closes underlying connection.
+        await Server.WaitAssertion(() =>
+        {
+            routerSys.UnsubscribeFromService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Test complete.");
+            Assert.That(routerSys.HasBoundServiceSubscription(compUid, progUid, NetworkConnectionType.ResearchSubscription), Is.False);
+        });
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<NetworkServiceSubscriptionsComponent>(compUid), Is.False,
+                "Unsubscribing the last service subscription must clean up NetworkServiceSubscriptionsComponent.");
+        });
+    }
 }

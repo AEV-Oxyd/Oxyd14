@@ -45,9 +45,11 @@ public sealed class DownloaderUiControl : ProgramUiControl
     private readonly ProgramIconResolver _icons;
     private readonly ContentButton _cancelBtn;
 
-    private readonly ContentBoxContainer _serverSelectorSection;
-    private readonly ContentWrapContainer _serverButtonsWrap;
-    private string _serverSelectorSignature = string.Empty;
+    private readonly ContentLabel _connectionLabel;
+    private readonly ContentButton _disconnectBtn;
+    private readonly ContentPanelContainer _serverOverlay;
+    private readonly ContentBoxContainer _serverOverlayList;
+    private readonly ContentLabel _serverOverlayEmptyLabel;
 
     private readonly ContentWrapContainer _catRow;
 
@@ -78,6 +80,13 @@ public sealed class DownloaderUiControl : ProgramUiControl
         HorizontalExpand = true;
         VerticalExpand = true;
 
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
+
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -86,32 +95,53 @@ public sealed class DownloaderUiControl : ProgramUiControl
             Margin = new Thickness(4)
         };
 
-        _cancelBtn = new ContentButton { Name = "DownloaderCancelTransferBtn", Text = "Cancel Transfer", MinWidth = 110, Visible = false };
-        _cancelBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.CancelTransfer));
-
-        _serverSelectorSection = new ContentBoxContainer
+        var headerPanel = new ContentPanelContainer
         {
-            Name = "DownloaderServerSelector",
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             Margin = new Thickness(0, 0, 0, 4),
-            SeparationOverride = 6,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0F1A26"),
+                BorderColor = OxydComputerTheme.AccentCyan,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 4,
+                ContentMarginBottomOverride = 4
+            }
+        };
+        var headerRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+        _connectionLabel = new ContentLabel
+        {
+            Name = "DownloaderConnectionLabel",
+            Text = "Disconnected",
+            FontColorOverride = Color.FromHex("#88EEFF"),
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            WordWrap = false,
+            ClipText = true
+        };
+        _disconnectBtn = new ContentButton
+        {
+            Name = "DownloaderDisconnectBtn",
+            Text = "Disconnect",
+            MinWidth = 92,
+            MinHeight = 24,
             Visible = false
         };
-        _serverSelectorSection.AddChild(new ContentLabel
-        {
-            Text = "Servers:",
-            FontColorOverride = Color.FromHex("#88CCCC"),
-            VerticalAlignment = VAlignment.Center
-        });
-        _serverButtonsWrap = new ContentWrapContainer
-        {
-            HorizontalExpand = true,
-            HorizontalSeparation = 4,
-            VerticalSeparation = 4
-        };
-        _serverSelectorSection.AddChild(_serverButtonsWrap);
-        root.AddChild(_serverSelectorSection);
+        _disconnectBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.DisconnectServer));
+        headerRow.AddChild(_connectionLabel);
+        headerRow.AddChild(_disconnectBtn);
+        headerPanel.AddChild(headerRow);
+        root.AddChild(headerPanel);
+
+        _cancelBtn = new ContentButton { Name = "DownloaderCancelTransferBtn", Text = "Cancel Transfer", MinWidth = 110, Visible = false };
+        _cancelBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.CancelTransfer));
 
         _catRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4, Margin = new Thickness(0, 0, 0, 4) };
         void AddCat(string c)
@@ -237,7 +267,82 @@ public sealed class DownloaderUiControl : ProgramUiControl
         scroll.AddChild(listContainer);
         root.AddChild(scroll);
 
-        AddChild(root);
+        _serverOverlay = new ContentPanelContainer
+        {
+            Name = "DownloaderServerSelectionOverlay",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A101AE8")
+            }
+        };
+        var overlayCenter = new ContentPanelContainer
+        {
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 360f,
+            MaxWidth = 440f,
+            MaxHeight = 360f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0F1A26"),
+                BorderColor = OxydComputerTheme.AccentCyan,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 14,
+                ContentMarginRightOverride = 14,
+                ContentMarginTopOverride = 12,
+                ContentMarginBottomOverride = 12
+            }
+        };
+        var overlayCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8
+        };
+        overlayCol.AddChild(new ContentLabel
+        {
+            Text = "SELECT REPOSITORY SERVER",
+            FontColorOverride = Color.FromHex("#88EEFF"),
+            HorizontalAlignment = HAlignment.Left,
+            VerticalAlignment = VAlignment.Center
+        });
+        _serverOverlayEmptyLabel = new ContentLabel
+        {
+            Text = "No repository servers found on network.",
+            FontColorOverride = OxydComputerTheme.TextSecondary,
+            WordWrap = true,
+            Visible = false
+        };
+        overlayCol.AddChild(_serverOverlayEmptyLabel);
+
+        var overlayScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
+        _serverOverlayList = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        overlayScroll.AddChild(_serverOverlayList);
+        overlayCol.AddChild(overlayScroll);
+        overlayCenter.AddChild(overlayCol);
+        _serverOverlay.AddChild(overlayCenter);
+
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_serverOverlay, LayoutContainer.LayoutPreset.Wide);
+
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_serverOverlay);
+        AddChild(rootLayout);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -248,35 +353,37 @@ public sealed class DownloaderUiControl : ProgramUiControl
         _cancelBtn.Visible = state.ActiveTransfers.Count > 0;
         _cancelBtn.Text = state.ActiveTransfers.Count > 1 ? $"Cancel All ({state.ActiveTransfers.Count})" : "Cancel Transfer";
 
-        if (state.AvailableServers.Count > 1)
+        var hasServer = state.IsServerOnline;
+        _connectionLabel.Text = !state.IsNetworkConnected
+            ? "Network: OFFLINE"
+            : hasServer
+                ? $"{state.ServerName} [{state.ServerGuid}]"
+                : "Disconnected";
+        _disconnectBtn.Visible = hasServer;
+
+        var showOverlay = !hasServer && state.AvailableServers.Count > 0;
+        _serverOverlay.Visible = showOverlay;
+        _serverOverlayList.RemoveAllChildren();
+        if (showOverlay)
         {
-            _serverSelectorSection.Visible = true;
-            var sig = $"{state.ServerGuid}|{string.Join(",", state.AvailableServers.Select(s => $"{s.Guid}:{s.Name}"))}";
-            if (!string.Equals(_serverSelectorSignature, sig, StringComparison.Ordinal))
+            _serverOverlayEmptyLabel.Visible = !state.IsNetworkConnected || state.AvailableServers.Count == 0;
+            _serverOverlayEmptyLabel.Text = !state.IsNetworkConnected
+                ? "Network offline — connect to a router to discover repository servers."
+                : "No repository servers advertised on the network.";
+
+            foreach (var srv in state.AvailableServers)
             {
-                _serverSelectorSignature = sig;
-                _serverButtonsWrap.RemoveAllChildren();
-                foreach (var srv in state.AvailableServers)
+                var capturedGuid = srv.Guid;
+                var btn = new ContentButton
                 {
-                    var capturedGuid = srv.Guid;
-                    var isSelected = srv.Guid.Equals(state.ServerGuid, StringComparison.OrdinalIgnoreCase);
-                    var srvBtn = new ContentButton
-                    {
-                        Name = $"DownloaderServerBtn_{srv.Guid}",
-                        Text = isSelected ? $"[{srv.Name}]" : srv.Name,
-                        ToolTip = $"{srv.Name} ({srv.Guid})",
-                        MinWidth = 90,
-                        Disabled = isSelected
-                    };
-                    srvBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.SelectServer, capturedGuid));
-                    _serverButtonsWrap.AddChild(srvBtn);
-                }
+                    Name = $"DownloaderOverlayServerBtn_{capturedGuid}",
+                    Text = $"{srv.Name} [{capturedGuid}]",
+                    HorizontalExpand = true,
+                    MinHeight = 28
+                };
+                btn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.SelectServer, capturedGuid));
+                _serverOverlayList.AddChild(btn);
             }
-        }
-        else
-        {
-            _serverSelectorSection.Visible = false;
-            _serverSelectorSignature = string.Empty;
         }
 
         _catRow.Visible = state.IsServerOnline;

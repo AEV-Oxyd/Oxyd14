@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
@@ -20,10 +21,22 @@ public sealed class VendingUiControl : ProgramUiControl
     private readonly ContentLineEdit _searchEdit;
     private readonly ContentButton _authBtn;
     private readonly ContentButton _configureBtn;
+    private readonly ContentPanelContainer _configBar;
+    private readonly ContentButton _setAccessBtn;
+    private readonly ContentButton _storageModeBtn;
+    private readonly ContentLabel _storageBannerLabel;
     private readonly ContentLabel _statusLabel;
     private readonly ContentBoxContainer _itemsBox;
+
+    // Access requirements overlay (same philosophy as DownloadServerUiControl)
+    private readonly ContentPanelContainer _accessOverlay;
+    private readonly ContentLabel _accessRulesLabel;
+    private readonly ContentButton _clearAccessBtn;
+    private readonly ContentWrapContainer _authedTagsWrap;
+
     private VendingProgramUiState? _lastState;
     private bool _configureMode;
+    private bool _showAccessOverlay;
 
     public VendingUiControl()
     {
@@ -31,6 +44,14 @@ public sealed class VendingUiControl : ProgramUiControl
 
         HorizontalExpand = true;
         VerticalExpand = true;
+        RectClipContent = true;
+
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
 
         var root = new ContentBoxContainer
         {
@@ -40,6 +61,7 @@ public sealed class VendingUiControl : ProgramUiControl
             Margin = new Thickness(6),
             SeparationOverride = 6
         };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
 
         var topBar = new ContentBoxContainer
         {
@@ -60,19 +82,67 @@ public sealed class VendingUiControl : ProgramUiControl
 
         _configureBtn = new ContentButton
         {
+            Name = "VendingConfigureButton",
             Text = "Configure",
             ToggleMode = true,
             Visible = false
-        };
-        _configureBtn.OnToggled += args =>
-        {
-            _configureMode = args.Pressed;
-            RebuildList();
         };
 
         topBar.AddChild(_searchEdit);
         topBar.AddChild(_configureBtn);
         topBar.AddChild(_authBtn);
+
+        // Configuration mode toolbar: Set Access Requirements + Storage Mode
+        _configBar = new ContentPanelContainer
+        {
+            Name = "VendingConfigBar",
+            HorizontalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 5,
+                ContentMarginBottomOverride = 5
+            }
+        };
+        var configRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 8,
+            VerticalAlignment = VAlignment.Center
+        };
+        _setAccessBtn = new ContentButton
+        {
+            Name = "VendingSetAccessButton",
+            Text = "Set Access Requirements",
+            MinWidth = 165
+        };
+
+        _storageModeBtn = new ContentButton
+        {
+            Name = "VendingStorageModeButton",
+            Text = "Storage Mode: OFF",
+            MinWidth = 148
+        };
+        _storageModeBtn.OnPressed += _ =>
+            SendProgramMessage(new VendingProgramActionMessage(VendingProgramAction.ToggleStorageMode));
+
+        configRow.AddChild(_setAccessBtn);
+        configRow.AddChild(_storageModeBtn);
+        _configBar.AddChild(configRow);
+
+        _storageBannerLabel = new ContentLabel
+        {
+            Name = "VendingStorageBannerLabel",
+            Text = "STORAGE MODE ACTIVE — Anyone may deposit items or withdraw for FREE.",
+            FontColorOverride = Color.FromHex("#7FD8BE"),
+            Visible = false
+        };
 
         _statusLabel = new ContentLabel
         {
@@ -97,9 +167,143 @@ public sealed class VendingUiControl : ProgramUiControl
         scroll.AddChild(_itemsBox);
 
         root.AddChild(topBar);
+        root.AddChild(_configBar);
+        root.AddChild(_storageBannerLabel);
         root.AddChild(_statusLabel);
         root.AddChild(scroll);
-        AddChild(root);
+
+        // Machine access requirements configuration overlay
+        _accessOverlay = new ContentPanelContainer
+        {
+            Name = "VendingAccessOverlay",
+            Visible = false,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A141F"),
+                BorderColor = Color.FromHex("#00D4FF"),
+                BorderThickness = new Thickness(2),
+                ContentMarginLeftOverride = 12,
+                ContentMarginRightOverride = 12,
+                ContentMarginTopOverride = 10,
+                ContentMarginBottomOverride = 10
+            }
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_accessOverlay, LayoutContainer.LayoutPreset.Wide, margin: 18);
+
+        var accessCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 6
+        };
+        var overlayTopRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        overlayTopRow.AddChild(new ContentLabel
+        {
+            Text = "VENDING MACHINE ACCESS REQUIREMENTS",
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#88FFAA")
+        });
+        var closeOverlayBtn = new ContentButton { Name = "VendingAccessOverlayCloseBtn", Text = "Close", MinWidth = 70f };
+        closeOverlayBtn.OnPressed += _ =>
+        {
+            _showAccessOverlay = false;
+            _accessOverlay.Visible = false;
+        };
+        overlayTopRow.AddChild(closeOverlayBtn);
+
+        _accessRulesLabel = new ContentLabel
+        {
+            Name = "VendingAccessRulesLabel",
+            Text = "Required Access: Public (anyone)",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#B8E0EE")
+        };
+
+        var accessHeaderRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        accessHeaderRow.AddChild(new ContentLabel
+        {
+            Text = "Toggle Required Access (from your currently authenticated ID card access):",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#C6D8E8")
+        });
+        _clearAccessBtn = new ContentButton
+        {
+            Name = "VendingClearAccessButton",
+            Text = "Make Public",
+            MinWidth = 96
+        };
+        _clearAccessBtn.OnPressed += _ =>
+            SendProgramMessage(new VendingProgramActionMessage(VendingProgramAction.ClearAccess));
+        accessHeaderRow.AddChild(_clearAccessBtn);
+
+        var authedTagsScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
+        _authedTagsWrap = new ContentWrapContainer
+        {
+            Name = "VendingAuthedTagsWrap",
+            HorizontalExpand = true,
+            HorizontalSeparation = 6,
+            VerticalSeparation = 4
+        };
+        authedTagsScroll.AddChild(_authedTagsWrap);
+
+        accessCol.AddChild(overlayTopRow);
+        accessCol.AddChild(_accessRulesLabel);
+        accessCol.AddChild(accessHeaderRow);
+        accessCol.AddChild(authedTagsScroll);
+        _accessOverlay.AddChild(accessCol);
+
+        _configureBtn.OnToggled += args =>
+        {
+            _configureMode = args.Pressed;
+            if (!_configureMode)
+            {
+                _showAccessOverlay = false;
+                _accessOverlay.Visible = false;
+            }
+            UpdateConfigBarVisibility();
+            RebuildList();
+        };
+
+        _setAccessBtn.OnPressed += _ =>
+        {
+            _showAccessOverlay = true;
+            _accessOverlay.Visible = true;
+        };
+
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_accessOverlay);
+        AddChild(rootLayout);
+    }
+
+    private void UpdateConfigBarVisibility()
+    {
+        var canConfig = _lastState != null && _configureMode && !_lastState.IsKioskLocked;
+        _configBar.Visible = canConfig;
+        if (!canConfig)
+        {
+            _showAccessOverlay = false;
+            _accessOverlay.Visible = false;
+        }
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -115,6 +319,23 @@ public sealed class VendingUiControl : ProgramUiControl
             _configureMode = false;
             _configureBtn.Pressed = false;
         }
+        UpdateConfigBarVisibility();
+
+        _storageModeBtn.Text = state.StorageMode ? "Storage Mode: ON" : "Storage Mode: OFF";
+        _storageModeBtn.Pressed = state.StorageMode;
+        _storageModeBtn.ModulateSelfOverride = state.StorageMode
+            ? Color.FromHex("#55EE88")
+            : Color.FromHex("#778899");
+        _storageBannerLabel.Visible = state.HasTelemetry && state.StorageMode;
+
+        _accessRulesLabel.Text = state.RequiredAccessLabels.Count > 0
+            ? $"Required Access: {string.Join(", ", state.RequiredAccessLabels)}"
+            : "Required Access: Public (anyone)";
+        _clearAccessBtn.Disabled = state.RequiredAccessTags.Count == 0;
+        _accessOverlay.Visible = _showAccessOverlay && _configureMode && !state.IsKioskLocked;
+
+        RebuildAccessOverlayTags(state);
+
         if (!state.HasTelemetry)
         {
             _statusLabel.Text = string.IsNullOrWhiteSpace(state.StatusMessage)
@@ -134,7 +355,9 @@ public sealed class VendingUiControl : ProgramUiControl
         }
         else if (state.Items.Count == 0)
         {
-            _statusLabel.Text = "Out of stock.";
+            _statusLabel.Text = state.StorageMode
+                ? "Storage empty — use an item on the machine to deposit it."
+                : "Out of stock.";
             _statusLabel.Visible = true;
         }
         else
@@ -143,6 +366,42 @@ public sealed class VendingUiControl : ProgramUiControl
         }
 
         RebuildList();
+    }
+
+    private void RebuildAccessOverlayTags(VendingProgramUiState state)
+    {
+        _authedTagsWrap.RemoveAllChildren();
+        if (state.AuthedAccessTags.Count == 0)
+        {
+            _authedTagsWrap.AddChild(new ContentLabel
+            {
+                Text = "(No authenticated access tags detected — click Auth or swipe your ID card to configure access)",
+                FontColorOverride = Color.FromHex("#8899AA"),
+                WordWrap = true
+            });
+            return;
+        }
+
+        foreach (var tag in state.AuthedAccessTags)
+        {
+            var capturedTagId = tag.TagId;
+            var active = state.RequiredAccessTags.Any(t =>
+                string.Equals(t, capturedTagId, StringComparison.OrdinalIgnoreCase));
+            var btn = new ContentButton
+            {
+                Name = $"VendingAccessTagBtn_{capturedTagId}",
+                Text = tag.DisplayName,
+                ToolTip = tag.DisplayName,
+                Pressed = active,
+                SetWidth = 156f,
+                SetHeight = 26f,
+                ModulateSelfOverride = active ? Color.FromHex("#55EE88") : Color.FromHex("#778899")
+            };
+            btn.Label.ClipText = true;
+            btn.OnPressed += _ =>
+                SendProgramMessage(new VendingProgramActionMessage(VendingProgramAction.ToggleAccessTag, itemId: capturedTagId));
+            _authedTagsWrap.AddChild(btn);
+        }
     }
 
     private void RebuildList()
@@ -203,7 +462,8 @@ public sealed class VendingUiControl : ProgramUiControl
                 : entry.Type == InventoryType.Emagged ? " [SPECIAL]"
                 : string.Empty;
 
-            var priceText = entry.Price > 0 ? $"${entry.Price}" : "FREE";
+            var effectivePrice = _lastState.StorageMode ? 0 : entry.Price;
+            var priceText = effectivePrice > 0 ? $"${effectivePrice}" : "FREE";
 
             row.AddChild(icon);
 
@@ -257,12 +517,12 @@ public sealed class VendingUiControl : ProgramUiControl
                 {
                     Text = priceText,
                     MinWidth = 48,
-                    FontColorOverride = entry.Price > 0 ? Color.FromHex("#FFD54F") : Color.FromHex("#7FD8BE")
+                    FontColorOverride = effectivePrice > 0 ? Color.FromHex("#FFD54F") : Color.FromHex("#7FD8BE")
                 };
 
                 var vendBtn = new ContentButton
                 {
-                    Text = "Vend",
+                    Text = _lastState.StorageMode ? "Take" : "Vend",
                     MinWidth = 64,
                     Disabled = !canVend || entry.Amount == 0
                 };

@@ -37,8 +37,16 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Computers.Network;
 
+/// <summary>
+/// Directed local event raised on a subscribed program entity whenever its network-level service
+/// subscription binds to a server, switches servers, or loses its server (<see cref="ServerUid"/> is null).
+/// </summary>
 [ByRefEvent]
-public readonly record struct NetworkResearchServiceChangedEvent(EntityUid? ServerUid, bool Added);
+public readonly record struct NetworkServiceSubscriptionChangedEvent(
+    NetworkConnectionType ServiceType,
+    EntityUid ComputerUid,
+    EntityUid? ServerUid,
+    string Reason);
 
 public sealed partial class NetworkRouterSystem : EntitySystem
 {
@@ -70,10 +78,14 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private EntityQuery<ComputerNetworkCardComponent> _nicQuery = default!;
     [Dependency] private EntityQuery<OxydNetworkDeviceComponent> _netDeviceQuery = default!;
     [Dependency] private EntityQuery<ActiveNetworkConnectionsComponent> _activeConnQuery = default!;
+    [Dependency] private EntityQuery<NetworkServiceSubscriptionsComponent> _serviceSubQuery = default!;
     [Dependency] private EntityQuery<RouterDeviceCacheComponent> _routerCacheQuery = default!;
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<NetworkRouterComponent> _routerQuery = default!;
+    [Dependency] private EntityQuery<StaticRouterComponent> _staticRouterQuery = default!;
+    [Dependency] private EntityQuery<CrossGridRouterComponent> _crossGridRouterQuery = default!;
+    [Dependency] private EntityQuery<MobileRouterComponent> _mobileRouterQuery = default!;
     [Dependency] private EntityQuery<NetworkChunkComponent> _netChunkQuery = default!;
     [Dependency] private EntityQuery<RegisteredRouterChunksComponent> _regRouterQuery = default!;
     [Dependency] private EntityQuery<RegisteredEndpointChunkComponent> _regEndpointQuery = default!;
@@ -111,7 +123,6 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         typeof(CloningPodComponent),
     };
 
-    private EntityUid _registryUid;
     private float _mobilePollAccum;
     private FrozenSet<Type> _indexedCompTypes = FrozenSet<Type>.Empty;
 
@@ -183,7 +194,11 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 !HasActiveNetworkCard(compUid))
             {
                 if (mobile.LastRouter is { Valid: true } prevR)
+                {
+                    if (_routerCacheQuery.TryComp(prevR, out var prevCache))
+                        prevCache.MobileEndpoints.Remove(compUid);
                     MarkDeviceForRouterRemovalOn(prevR, compUid, "Mobile endpoint lost network card or re-anchored.");
+                }
 
                 RemCompDeferred<ActiveMobileNetworkEndpointComponent>(compUid);
                 RefreshEndpointChunkIndex(compUid);
@@ -195,29 +210,29 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             if (mobile.LastRouter != newRouterUid)
             {
                 if (mobile.LastRouter is { Valid: true } oldRouter)
+                {
+                    if (_routerCacheQuery.TryComp(oldRouter, out var oldCache))
+                        oldCache.MobileEndpoints.Remove(compUid);
                     MarkDeviceForRouterRemovalOn(oldRouter, compUid, "Mobile endpoint moved out of router range.");
+                }
 
                 mobile.LastRouter = newRouterUid;
                 if (newRouterUid is { Valid: true } nr)
+                {
+                    EnsureComp<RouterDeviceCacheComponent>(nr).MobileEndpoints.Add(compUid);
                     AddDeviceToRouterCache(nr, compUid);
+                }
             }
         }
 
-        var mobileRouterQuery = EntityQueryEnumerator<ActiveMobileRouterComponent, NetworkRouterComponent>();
-        while (mobileRouterQuery.MoveNext(out var mrUid, out var mrActive, out var mrComp))
+        var mobileRouterQuery = EntityQueryEnumerator<ActiveMobileRouterComponent, MobileRouterComponent, NetworkRouterComponent>();
+        while (mobileRouterQuery.MoveNext(out var mrUid, out var mrActive, out var mobileComp, out var mrComp))
         {
             if (curTime < mrActive.NextUpdate)
                 continue;
 
             mrActive.NextUpdate = curTime + TimeSpan.FromSeconds(MobileEndpointPollInterval);
-            if (!mrComp.IsMobileRouter)
-            {
-                mrComp.UplinkStaticRouter = null;
-                RemCompDeferred<ActiveMobileRouterComponent>(mrUid);
-                continue;
-            }
-
-            RefreshMobileRouterUplink((mrUid, mrComp));
+            RefreshMobileRouterUplink((mrUid, mobileComp, mrComp));
         }
     }
 
@@ -236,20 +251,10 @@ public sealed partial class NetworkRouterSystem : EntitySystem
 
     private bool TryGetRegistry(out NetworkRouterRegistrySingletonComponent? registry)
     {
-        if (Exists(_registryUid) && !TerminatingOrDeleted(_registryUid) &&
-            TryComp<NetworkRouterRegistrySingletonComponent>(_registryUid, out var existing))
+        if (TrySingle<NetworkRouterRegistrySingletonComponent>(out var ent) &&
+            !TerminatingOrDeleted(ent.Value.Owner))
         {
-            registry = existing;
-            return true;
-        }
-
-        var query = EntityQueryEnumerator<NetworkRouterRegistrySingletonComponent>();
-        while (query.MoveNext(out var uid, out var comp))
-        {
-            if (TerminatingOrDeleted(uid))
-                continue;
-            _registryUid = uid;
-            registry = comp;
+            registry = ent.Value.Comp;
             return true;
         }
 
@@ -267,158 +272,261 @@ public sealed partial class NetworkRouterSystem : EntitySystem
             return null;
 #endif
 
-        _registryUid = Spawn(null, MapCoordinates.Nullspace);
-        return AddComp<NetworkRouterRegistrySingletonComponent>(_registryUid);
+        var uid = Spawn(null, MapCoordinates.Nullspace);
+        return AddComp<NetworkRouterRegistrySingletonComponent>(uid);
     }
 
     [SubscribeLocalEvent]
     private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
     {
-        _registryUid = EntityUid.Invalid;
     }
 
     [SubscribeLocalEvent]
     private void OnPostGridSplit(ref PostGridSplitEvent ev)
     {
-        var routerQuery = EntityQueryEnumerator<NetworkRouterComponent, TransformComponent>();
-        while (routerQuery.MoveNext(out var rUid, out _, out var rXform))
+        var affectedRouters = new HashSet<EntityUid>();
+        var affectedEndpoints = new HashSet<EntityUid>();
+
+        void CollectFromGridChunks(EntityUid gridUid)
         {
-            if (rXform.GridUid == ev.OldGrid || rXform.GridUid == ev.Grid)
-                RefreshRouterChunkIndex(rUid);
+            if (!gridUid.Valid)
+                return;
+
+            var chunks = _chunkEntities.GetChunks(gridUid);
+            while (chunks.MoveNext(out var chunkEnt))
+            {
+                if (!_netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+                    continue;
+
+                foreach (var rUid in netChunk.StaticRouters)
+                    affectedRouters.Add(rUid);
+
+                foreach (var epUid in netChunk.StaticDevices)
+                    affectedEndpoints.Add(epUid);
+            }
         }
 
-        var epQuery = EntityQueryEnumerator<RegisteredEndpointChunkComponent>();
-        var toRefresh = new List<EntityUid>();
-        while (epQuery.MoveNext(out var epUid, out var reg))
+        CollectFromGridChunks(ev.OldGrid);
+        CollectFromGridChunks(ev.Grid);
+
+        if (TryGetRegistry(out var reg))
         {
-            if (reg.GridUid == ev.OldGrid || reg.GridUid == ev.Grid)
-                toRefresh.Add(epUid);
+            if (reg!.StaticRoutersByGrid.TryGetValue(ev.OldGrid, out var oldGridRouters))
+            {
+                foreach (var rUid in oldGridRouters)
+                    affectedRouters.Add(rUid);
+            }
+
+            if (reg.StaticRoutersByGrid.TryGetValue(ev.Grid, out var newGridRouters))
+            {
+                foreach (var rUid in newGridRouters)
+                    affectedRouters.Add(rUid);
+            }
         }
 
-        foreach (var epUid in toRefresh)
+        foreach (var rUid in affectedRouters)
+            RefreshRouterChunkIndex(rUid);
+
+        foreach (var epUid in affectedEndpoints)
             RefreshEndpointChunkIndex(epUid);
 
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        if (affectedRouters.Count > 0)
+            MarkRoutersTopologyDirty(affectedRouters, validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
-    private void OnRouterStartup(Entity<NetworkRouterComponent> ent, ref ComponentStartup args)
+    private void OnStaticRouterStartup(Entity<StaticRouterComponent> ent, ref ComponentStartup args)
     {
-        if (ent.Comp.IsMobileRouter)
-        {
-            EnsureComp<ActiveMobileRouterComponent>(ent.Owner);
-            RefreshMobileRouterUplink(ent);
+        if (!_routerQuery.TryComp(ent.Owner, out var router))
             return;
-        }
 
-        RefreshRouterChunkIndex(ent.Owner);
-        MarkRouterNetworkTopologyDirty();
+        RegisterRouterSsid(ent.Owner, router.NetworkId);
+        RefreshRouterChunkIndex((ent.Owner, ent.Comp, router));
+        MarkRouterTopologyDirty(ent.Owner);
     }
 
     [SubscribeLocalEvent]
-    private void OnRouterAnchorChanged(Entity<NetworkRouterComponent> ent, ref AnchorStateChangedEvent args)
+    private void OnStaticRouterAnchorChanged(Entity<StaticRouterComponent> ent, ref AnchorStateChangedEvent args)
     {
-        if (ent.Comp.IsMobileRouter)
-        {
-            RefreshMobileRouterUplink(ent);
+        if (!_routerQuery.TryComp(ent.Owner, out var router))
             return;
-        }
 
         if (!args.Anchored)
-            CloseAllConnectionsOnRouter(ent, "Station network router unanchored.");
+            CloseAllConnectionsOnRouter((ent.Owner, router), "Station network router unanchored.");
 
-        RefreshRouterChunkIndex(ent.Owner);
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        RefreshRouterChunkIndex((ent.Owner, ent.Comp, router));
+        MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
-    private void OnRouterParentChanged(Entity<NetworkRouterComponent> ent, ref EntParentChangedMessage args)
+    private void OnStaticRouterParentChanged(Entity<StaticRouterComponent> ent, ref EntParentChangedMessage args)
     {
-        if (ent.Comp.IsMobileRouter)
-        {
-            RefreshMobileRouterUplink(ent);
+        if (!_routerQuery.TryComp(ent.Owner, out var router))
             return;
-        }
 
-        RefreshRouterChunkIndex(ent.Owner);
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        RefreshRouterChunkIndex((ent.Owner, ent.Comp, router));
+        MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
-    private void OnRouterMoved(Entity<NetworkRouterComponent> ent, ref MoveEvent args)
+    private void OnStaticRouterTerminating(Entity<StaticRouterComponent> ent, ref EntityTerminatingEvent args)
     {
-        if (ent.Comp.IsMobileRouter)
+        CleanupTopologyRouter(ent.Owner, "Station network router terminated.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStaticRouterShutdown(Entity<StaticRouterComponent> ent, ref ComponentShutdown args)
+    {
+        CleanupTopologyRouter(ent.Owner, "Station network router shut down.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrossGridRouterStartup(Entity<CrossGridRouterComponent> ent, ref ComponentStartup args)
+    {
+        if (!_routerQuery.TryComp(ent.Owner, out var router))
             return;
 
-        if (!ent.Comp.AllowCrossGridAndSpace && _xformQuery.TryComp(ent.Owner, out var rXform) && rXform.Anchored)
+        RegisterRouterSsid(ent.Owner, router.NetworkId);
+        RefreshRouterChunkIndex((ent.Owner, ent.Comp, router));
+        MarkRouterTopologyDirty(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrossGridRouterAnchorChanged(Entity<CrossGridRouterComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        if (!_routerQuery.TryComp(ent.Owner, out var router))
             return;
 
+        if (!args.Anchored)
+            CloseAllConnectionsOnRouter((ent.Owner, router), "Station network router unanchored.");
+
+        RefreshRouterChunkIndex((ent.Owner, ent.Comp, router));
+        MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrossGridRouterParentChanged(Entity<CrossGridRouterComponent> ent, ref EntParentChangedMessage args)
+    {
+        if (!_routerQuery.TryComp(ent.Owner, out var router))
+            return;
+
+        RefreshRouterChunkIndex((ent.Owner, ent.Comp, router));
+        MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: true);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrossGridRouterMoved(Entity<CrossGridRouterComponent> ent, ref MoveEvent args)
+    {
         if (args.NewPosition.EntityId != args.OldPosition.EntityId ||
             (args.NewPosition.Position - args.OldPosition.Position).LengthSquared() > 0.01f)
         {
-            MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+            if (_routerQuery.TryComp(ent.Owner, out var router))
+                RefreshRouterChunkIndex((ent.Owner, ent.Comp, router));
+            MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: true);
         }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrossGridRouterTerminating(Entity<CrossGridRouterComponent> ent, ref EntityTerminatingEvent args)
+    {
+        CleanupTopologyRouter(ent.Owner, "Station network router terminated.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrossGridRouterShutdown(Entity<CrossGridRouterComponent> ent, ref ComponentShutdown args)
+    {
+        CleanupTopologyRouter(ent.Owner, "Station network router shut down.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobileRouterStartup(Entity<MobileRouterComponent> ent, ref ComponentStartup args)
+    {
+        if (!_routerQuery.TryComp(ent.Owner, out var router))
+            return;
+
+        RegisterRouterSsid(ent.Owner, router.NetworkId);
+        EnsureComp<ActiveMobileRouterComponent>(ent.Owner);
+        RefreshMobileRouterUplink((ent.Owner, ent.Comp, router));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobileRouterAnchorChanged(Entity<MobileRouterComponent> ent, ref AnchorStateChangedEvent args)
+    {
+        if (_routerQuery.TryComp(ent.Owner, out var router))
+            RefreshMobileRouterUplink((ent.Owner, ent.Comp, router));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobileRouterParentChanged(Entity<MobileRouterComponent> ent, ref EntParentChangedMessage args)
+    {
+        if (_routerQuery.TryComp(ent.Owner, out var router))
+            RefreshMobileRouterUplink((ent.Owner, ent.Comp, router));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobileRouterTerminating(Entity<MobileRouterComponent> ent, ref EntityTerminatingEvent args)
+    {
+        CleanupMobileRouter(ent, "Station network router terminated.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobileRouterShutdown(Entity<MobileRouterComponent> ent, ref ComponentShutdown args)
+    {
+        CleanupMobileRouter(ent, "Station network router shut down.");
+    }
+
+    private void CleanupTopologyRouter(EntityUid routerUid, string reason)
+    {
+        if (_routerQuery.TryComp(routerUid, out var router))
+        {
+            CloseAllConnectionsOnRouter((routerUid, router), reason);
+            CleanupRouterPeerLinks(routerUid, router);
+        }
+
+        UnregisterRouterFromChunks(routerUid);
+        if (TryGetRegistry(out var reg))
+        {
+            reg!.UnindexedCrossGridRouters.Remove(routerUid);
+            UnregisterStaticRouterFromGrid(reg, routerUid);
+            UnregisterCrossGridRouterFromMap(reg, routerUid);
+            UnregisterRouterSsid(reg, routerUid);
+        }
+
+        MarkRouterTopologyDirty(routerUid, validateActiveRoutes: true);
+    }
+
+    private void CleanupMobileRouter(Entity<MobileRouterComponent> ent, string reason)
+    {
+        if (_routerQuery.TryComp(ent.Owner, out var router))
+            CloseAllConnectionsOnRouter((ent.Owner, router), reason);
+
+        ent.Comp.UplinkStaticRouter = null;
+        RemCompDeferred<ActiveMobileRouterComponent>(ent.Owner);
+
+        if (TryGetRegistry(out var reg))
+            UnregisterRouterSsid(reg!, ent.Owner);
     }
 
     [SubscribeLocalEvent]
     private void OnRouterNewLink(Entity<NetworkRouterComponent> ent, ref NewLinkEvent args)
     {
         if (_routerQuery.HasComp(args.Source) && _routerQuery.HasComp(args.Sink))
-            MarkRouterNetworkTopologyDirty();
+        {
+            MarkRouterTopologyDirty(args.Source);
+            MarkRouterTopologyDirty(args.Sink);
+        }
     }
 
     [SubscribeLocalEvent]
     private void OnRouterSourcePortDisconnected(Entity<NetworkRouterComponent> ent, ref SourcePortDisconnectedEvent args)
     {
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
     private void OnRouterSinkPortDisconnected(Entity<NetworkRouterComponent> ent, ref SinkPortDisconnectedEvent args)
     {
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnRouterTerminating(Entity<NetworkRouterComponent> ent, ref EntityTerminatingEvent args)
-    {
-        CloseAllConnectionsOnRouter(ent, "Station network router terminated.");
-        if (ent.Comp.IsMobileRouter)
-        {
-            ent.Comp.UplinkStaticRouter = null;
-            RemCompDeferred<ActiveMobileRouterComponent>(ent.Owner);
-            return;
-        }
-
-        UnregisterRouterFromChunks(ent.Owner);
-        CleanupRouterPeerLinks(ent.Owner, ent.Comp);
-        if (TryGetRegistry(out var reg))
-        {
-            reg!.UnindexedRouters.Remove(ent.Owner);
-            UnregisterAnchoredRouterFromMap(reg, ent.Owner);
-        }
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnRouterShutdown(Entity<NetworkRouterComponent> ent, ref ComponentShutdown args)
-    {
-        CloseAllConnectionsOnRouter(ent, "Station network router shut down.");
-        if (ent.Comp.IsMobileRouter)
-        {
-            ent.Comp.UplinkStaticRouter = null;
-            RemCompDeferred<ActiveMobileRouterComponent>(ent.Owner);
-            return;
-        }
-
-        UnregisterRouterFromChunks(ent.Owner);
-        CleanupRouterPeerLinks(ent.Owner, ent.Comp);
-        if (TryGetRegistry(out var reg))
-        {
-            reg!.UnindexedRouters.Remove(ent.Owner);
-            UnregisterAnchoredRouterFromMap(reg, ent.Owner);
-        }
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: true);
     }
 
     [SubscribeLocalEvent]
@@ -435,14 +543,26 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (ent.Comp.HostMachine is { Valid: true } routerHost &&
             _routerQuery.TryComp(routerHost, out var hostRouter))
         {
-            if (!IsRouterOperational(routerHost))
+            if (_mobileRouterQuery.TryComp(routerHost, out var mobileRouter))
+            {
+                if (!IsRouterOperational((routerHost, mobileRouter, hostRouter)))
+                {
+                    CloseAllConnectionsOnRouter((routerHost, hostRouter), "Station network router lost network interface or power.");
+                    mobileRouter.UplinkStaticRouter = null;
+                }
+                else
+                {
+                    RefreshMobileRouterUplink((routerHost, mobileRouter, hostRouter));
+                }
+            }
+            else if (!IsRouterOperational(routerHost))
             {
                 CloseAllConnectionsOnRouter((routerHost, hostRouter), "Station network router lost network interface or power.");
-                MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+                MarkRouterTopologyDirty(routerHost, validateActiveRoutes: true);
             }
             else
             {
-                MarkRouterNetworkTopologyDirty();
+                MarkRouterTopologyDirty(routerHost);
             }
         }
 
@@ -505,16 +625,16 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     {
         if (_routerQuery.TryComp(hostUid, out var routerComp))
         {
-            if (routerComp.IsMobileRouter)
+            if (_mobileRouterQuery.TryComp(hostUid, out var mobileComp))
             {
                 if (!powered)
                 {
                     CloseAllConnectionsOnRouter((hostUid, routerComp), "Station network router lost power.");
-                    routerComp.UplinkStaticRouter = null;
+                    mobileComp.UplinkStaticRouter = null;
                 }
                 else
                 {
-                    RefreshMobileRouterUplink((hostUid, routerComp));
+                    RefreshMobileRouterUplink((hostUid, mobileComp, routerComp));
                 }
             }
             else
@@ -524,7 +644,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
                 else
                     RefreshRouterChunkIndex(hostUid);
 
-                MarkRouterNetworkTopologyDirty(validateActiveRoutes: !powered);
+                MarkRouterTopologyDirty(hostUid, validateActiveRoutes: !powered);
             }
         }
 
@@ -601,9 +721,15 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     private void OnNetDevicePowerChanged(Entity<OxydNetworkDeviceComponent> ent, ref PowerChangedEvent args)
     {
         if (!args.Powered)
+        {
             MarkDeviceForRouterRemoval(ent.Owner, "Network device lost power.");
+        }
         else
+        {
             RefreshEndpointChunkIndex(ent.Owner);
+            if (FindNearestRouter(ent.Owner) is { } router)
+                ReconcileServiceSubscribersOnDeviceAdded(router.Owner, ent.Owner);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -701,9 +827,11 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     private void OnRouterMapInit(Entity<NetworkRouterComponent> ent, ref MapInitEvent args)
     {
         EnsureDeviceGuid(ent.Owner);
+        RegisterRouterSsid(ent.Owner, ent.Comp.NetworkId);
         if (_pendingChunkIndexQuery.TryComp(ent.Owner, out var pending))
             TryProcessPendingChunkIndex((ent.Owner, pending));
-        MarkRouterNetworkTopologyDirty();
+        if (!_mobileRouterQuery.HasComp(ent.Owner))
+            MarkRouterTopologyDirty(ent.Owner);
         RefreshDnsDirectory(ent);
     }
 
@@ -720,8 +848,29 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         if (!args.Powered)
             CloseAllConnectionsOnRouter(ent, "Station network router lost power.");
 
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: !args.Powered);
+        if (_mobileRouterQuery.TryComp(ent.Owner, out var mobileComp))
+        {
+            if (!args.Powered)
+                mobileComp.UplinkStaticRouter = null;
+            else
+                RefreshMobileRouterUplink((ent.Owner, mobileComp, ent.Comp));
+        }
+        else
+        {
+            MarkRouterTopologyDirty(ent.Owner, validateActiveRoutes: !args.Powered);
+        }
+
         RefreshAllRouterProgramUis(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnServiceSubscriptionsShutdown(Entity<NetworkServiceSubscriptionsComponent> ent, ref ComponentShutdown args)
+    {
+        if (!TryGetRegistry(out var reg) || reg == null)
+            return;
+
+        foreach (var set in reg.ServiceSubscribersByType.Values)
+            set.Remove(ent.Owner);
     }
 
     /// <summary>

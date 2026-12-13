@@ -106,6 +106,8 @@ public sealed partial class RouterDeviceCacheComponent : Component
     public FrozenDictionary<Type, HashSet<EntityUid>> CachedDevicesByCompType = FrozenDictionary<Type, HashSet<EntityUid>>.Empty;
     [ViewVariables]
     public HashSet<EntityUid> PendingRemovalDevices = new();
+    [ViewVariables]
+    public HashSet<EntityUid> MobileEndpoints = new();
 }
 
 /// <summary>
@@ -130,22 +132,58 @@ public sealed partial class PendingNetworkChunkIndexComponent : Component
 }
 
 /// <summary>
-/// Singleton entity component storing global unindexed (unanchored/off-grid) routers and devices
-/// as well as consolidated multi-router <see cref="RouterNetwork"/> instances instead of keeping
-/// mutable state directly on <see cref="NetworkRouterSystem"/>.
+/// Singleton entity component storing per-grid/per-map router indices, SSID lookup,
+/// unindexed off-grid devices, and consolidated multi-router <see cref="RouterNetwork"/> instances
+/// maintained incrementally without global topology rebuilds.
 /// </summary>
 [RegisterComponent, UnsavedComponent]
 public sealed partial class NetworkRouterRegistrySingletonComponent : Component
 {
-    public HashSet<EntityUid> UnindexedRouters = new();
+    public HashSet<EntityUid> UnindexedCrossGridRouters = new();
     public HashSet<EntityUid> UnindexedDevices = new();
-    public Dictionary<Robust.Shared.Map.MapId, HashSet<EntityUid>> AnchoredRoutersByMap = new();
-    public Dictionary<EntityUid, Robust.Shared.Map.MapId> AnchoredRouterMap = new();
 
-    public bool TopologyDirty = true;
+    public Dictionary<EntityUid, HashSet<EntityUid>> StaticRoutersByGrid = new();
+    public Dictionary<EntityUid, EntityUid> StaticRouterGrid = new();
+
+    public Dictionary<Robust.Shared.Map.MapId, HashSet<EntityUid>> CrossGridRoutersByMap = new();
+    public Dictionary<EntityUid, Robust.Shared.Map.MapId> CrossGridRouterMap = new();
+
+    public Dictionary<string, EntityUid> RoutersBySsid = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<EntityUid, string> RouterSsid = new();
+
+    public HashSet<EntityUid> DirtyRouters = new();
     public int NextNetworkId = 1;
     public Dictionary<int, RouterNetwork> Networks = new();
     public Dictionary<EntityUid, RouterNetwork> RouterToNetwork = new();
+
+    /// <summary>
+    /// Computers that currently hold one or more network-level service subscriptions, indexed by service type
+    /// so newly connected servers or merged networks only inspect actual subscribers.
+    /// </summary>
+    public Dictionary<NetworkConnectionType, HashSet<EntityUid>> ServiceSubscribersByType = new();
+}
+
+/// <summary>
+/// Represents a program's persistent intent to subscribe to a network service (such as Research or Records),
+/// independent of whether a server providing that service is currently online.
+/// </summary>
+public sealed class NetworkServiceSubscriptionEntry
+{
+    public EntityUid ProgramUid;
+    public NetworkConnectionType ServiceType;
+    public string Description = string.Empty;
+    public EntityUid? BoundServerUid;
+    public EntityUid? PreferredServerUid;
+}
+
+/// <summary>
+/// Active Component attached to a computer entity ONLY while one or more programs on it
+/// hold a network-level service subscription.
+/// </summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class NetworkServiceSubscriptionsComponent : Component
+{
+    public List<NetworkServiceSubscriptionEntry> Subscriptions = new();
 }
 
 /// <summary>
@@ -197,8 +235,8 @@ public sealed partial class ActiveMobileNetworkEndpointComponent : Component
 }
 
 /// <summary>
-/// Active Component attached ONLY to mobile routers (<see cref="NetworkRouterComponent.IsMobileRouter"/>)
-/// so their single static-router uplink is refreshed at a 1.0s cadence without triggering topology rebuilds.
+/// Active Component attached ONLY to mobile routers (<see cref="Content.Shared._Oxyd.Computers.Network.MobileRouterComponent"/>)
+/// so their single static/cross-grid router uplink is refreshed at a 1.0s cadence without triggering topology updates.
 /// </summary>
 [RegisterComponent, UnsavedComponent]
 public sealed partial class ActiveMobileRouterComponent : Component

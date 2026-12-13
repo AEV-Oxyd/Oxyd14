@@ -77,7 +77,14 @@ public sealed partial class ChemMasterProgramSystem : EntitySystem
         {
             var isWarn = ent.Comp.StatusMessage.Contains("Insert", StringComparison.OrdinalIgnoreCase) ||
                          ent.Comp.StatusMessage.Contains("Insufficient", StringComparison.OrdinalIgnoreCase) ||
-                         ent.Comp.StatusMessage.Contains("Not enough", StringComparison.OrdinalIgnoreCase);
+                         ent.Comp.StatusMessage.Contains("Not enough", StringComparison.OrdinalIgnoreCase) ||
+                         ent.Comp.StatusMessage.Contains("empty", StringComparison.OrdinalIgnoreCase) ||
+                         ent.Comp.StatusMessage.Contains("full", StringComparison.OrdinalIgnoreCase) ||
+                         ent.Comp.StatusMessage.Contains("space", StringComparison.OrdinalIgnoreCase) ||
+                         ent.Comp.StatusMessage.Contains("Invalid", StringComparison.OrdinalIgnoreCase) ||
+                         ent.Comp.StatusMessage.Contains("too long", StringComparison.OrdinalIgnoreCase) ||
+                         ent.Comp.StatusMessage.Contains("must be", StringComparison.OrdinalIgnoreCase) ||
+                         ent.Comp.StatusMessage.Contains("does not hold", StringComparison.OrdinalIgnoreCase);
             _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage,
                 severity: isWarn ? ComputerToastSeverity.Warning : ComputerToastSeverity.Info);
         }

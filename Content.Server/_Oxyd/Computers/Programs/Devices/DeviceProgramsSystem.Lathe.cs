@@ -5,6 +5,7 @@ using Content.Server.Research.Systems;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Lathe;
@@ -19,7 +20,7 @@ public sealed partial class DeviceProgramsSystem
     [SubscribeLocalEvent]
     private void OnLatheStartup(Entity<LatheControlProgramComponent> ent, ref ProgramStartupEvent args)
     {
-        SyncNetworkResearchBlueprints(args.ComputerUid, ent.Comp);
+        SyncNetworkResearchBlueprints(ent.Owner, args.ComputerUid, ent.Comp);
         SendLatheDeviceLink(args.ComputerUid, ent.Comp, "status", string.Empty, null);
         UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
@@ -27,7 +28,7 @@ public sealed partial class DeviceProgramsSystem
     [SubscribeLocalEvent]
     private void OnLatheActivated(Entity<LatheControlProgramComponent> ent, ref ProgramActivatedEvent args)
     {
-        SyncNetworkResearchBlueprints(args.ComputerUid, ent.Comp);
+        SyncNetworkResearchBlueprints(ent.Owner, args.ComputerUid, ent.Comp);
         SendLatheDeviceLink(args.ComputerUid, ent.Comp, "status", string.Empty, null);
         UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
@@ -35,41 +36,53 @@ public sealed partial class DeviceProgramsSystem
     [SubscribeLocalEvent]
     private void OnLatheHardwareChanged(Entity<LatheControlProgramComponent> ent, ref ComputerHardwareChangedEvent args)
     {
-        SyncNetworkResearchBlueprints(args.ComputerUid, ent.Comp);
+        SyncNetworkResearchBlueprints(ent.Owner, args.ComputerUid, ent.Comp);
         UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
-    private void OnLatheResearchServiceChanged(ref Content.Server._Oxyd.Computers.Network.NetworkResearchServiceChangedEvent ev)
+    private void OnLatheTerminated(Entity<LatheControlProgramComponent> ent, ref ProgramTerminatedEvent args)
     {
-        var query = EntityQueryEnumerator<LatheControlProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (prog.Computer is not { } compUid)
-                continue;
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Lathe control program terminated.");
+    }
 
-            var synced = SyncNetworkResearchBlueprints(compUid, comp);
-            if (synced || (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key)))
-                UpdateLatheUi(progUid, compUid, comp);
+    [SubscribeLocalEvent]
+    private void OnLatheServiceSubscriptionChanged(
+        Entity<LatheControlProgramComponent> ent,
+        ref Content.Server._Oxyd.Computers.Network.NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.ResearchSubscription)
+            return;
+
+        if (args.ServerUid == null)
+        {
+            ent.Comp.ConnectedResearchServerName = string.Empty;
+            if (_ui.HasUi(ent.Owner, ProgramUiKey.Key) && _ui.IsUiOpen(ent.Owner, ProgramUiKey.Key))
+                UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
+            return;
         }
+
+        var synced = SyncNetworkResearchBlueprints(ent.Owner, args.ComputerUid, ent.Comp);
+        if (synced || (_ui.HasUi(ent.Owner, ProgramUiKey.Key) && _ui.IsUiOpen(ent.Owner, ProgramUiKey.Key)))
+            UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
     private void OnLatheResearchServerUpdated(ref ResearchServerUpdatedEvent ev)
     {
-        var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.Server);
-        if (reachableComputers.Count == 0)
-            return;
-
-        _computer.ForEachRunningProgramOnComputers<LatheControlProgramComponent>(
-            reachableComputers,
-            (progUid, compUid, comp) =>
+        _router.ForEachServiceSubscriber(
+            ev.Server,
+            NetworkConnectionType.ResearchSubscription,
+            (progUid, compUid) =>
             {
-                var synced = SyncNetworkResearchBlueprints(compUid, comp);
+                if (!TryComp<LatheControlProgramComponent>(progUid, out var comp))
+                    return;
+
+                var synced = SyncNetworkResearchBlueprints(progUid, compUid, comp);
                 if (synced || (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key)))
                     UpdateLatheUi(progUid, compUid, comp);
             },
-            onlyOpenUi: false);
+            requireOpenUi: false);
     }
 
     private void OnLatheBuiOpened(Entity<LatheControlProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -77,7 +90,26 @@ public sealed partial class DeviceProgramsSystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
-        SyncNetworkResearchBlueprints(compUid, ent.Comp);
+        ent.Comp.ManuallyDisconnected = false;
+
+        var needsResearchLink = _computerQuery.TryComp(compUid, out var cComp) &&
+                                cComp.HostMachine is { } hostUid &&
+                                TryComp<LatheComponent>(hostUid, out var lathe) &&
+                                lathe.DynamicPacks.Count > 0;
+        var hadSubscription = _router.HasBoundServiceSubscription(compUid, ent.Owner, NetworkConnectionType.ResearchSubscription);
+
+        SyncNetworkResearchBlueprints(ent.Owner, compUid, ent.Comp);
+
+        if (needsResearchLink && !hadSubscription &&
+            !_router.HasBoundServiceSubscription(compUid, ent.Owner, NetworkConnectionType.ResearchSubscription))
+        {
+            _computer.SendProgramActionToast(
+                ent.Owner,
+                "Unable to connect to an R&D Server for blueprint updates.",
+                args.Actor,
+                ComputerToastSeverity.Warning);
+        }
+
         SendLatheDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
         UpdateLatheUi(ent.Owner, compUid, ent.Comp);
     }
@@ -223,7 +255,7 @@ public sealed partial class DeviceProgramsSystem
         switch (args.Action)
         {
             case LatheControlAction.Refresh:
-                SyncNetworkResearchBlueprints(compUid, ent.Comp);
+                SyncNetworkResearchBlueprints(ent.Owner, compUid, ent.Comp);
                 SendLatheDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
                 break;
 
@@ -245,7 +277,40 @@ public sealed partial class DeviceProgramsSystem
                 break;
 
             case LatheControlAction.SyncResearch:
-                SyncNetworkResearchBlueprints(compUid, ent.Comp, explicitSync: true);
+                ent.Comp.ManuallyDisconnected = false;
+                SyncNetworkResearchBlueprints(ent.Owner, compUid, ent.Comp, explicitSync: true);
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
+                break;
+
+            case LatheControlAction.SelectServer:
+                var targetGuid = (args.RecipeId ?? string.Empty).Trim().ToUpperInvariant();
+                if (string.IsNullOrEmpty(targetGuid))
+                    break;
+
+                ent.Comp.ManuallyDisconnected = false;
+                ent.Comp.SelectedServerGuid = targetGuid;
+                SyncNetworkResearchBlueprints(ent.Owner, compUid, ent.Comp, explicitSync: true);
+                _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
+                break;
+
+            case LatheControlAction.DisconnectServer:
+                var onlineServers = DiscoverLatheResearchServers(compUid).FindAll(s => s.Online);
+                if (onlineServers.Count == 1)
+                {
+                    var onlySrv = onlineServers[0];
+                    ent.Comp.ManuallyDisconnected = false;
+                    ent.Comp.SelectedServerGuid = onlySrv.Guid;
+                    SyncNetworkResearchBlueprints(ent.Owner, compUid, ent.Comp);
+                    ent.Comp.StatusMessage = $"Reconnected to {onlySrv.Server.ServerName} — only 1 R&D Server available on the network.";
+                }
+                else
+                {
+                    ent.Comp.ManuallyDisconnected = true;
+                    ent.Comp.ConnectedResearchServerName = string.Empty;
+                    _router.UnsubscribeFromService(compUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Disconnected from R&D Server.");
+                    ent.Comp.StatusMessage = "Disconnected from R&D Server.";
+                }
+
                 _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 break;
 
@@ -566,6 +631,26 @@ public sealed partial class DeviceProgramsSystem
                               TryComp<LatheComponent>(hostUid, out var hostLathe) &&
                               hostLathe.DynamicPacks.Count > 0;
 
+        var isNetConnected = hasResearchSync && _router.IsNetworkConnected(compUid);
+        var availableServers = new List<ResearchServerSummaryDto>();
+        var connectedGuid = string.Empty;
+        if (hasResearchSync)
+        {
+            var discovered = DiscoverLatheResearchServers(compUid);
+            foreach (var s in discovered)
+            {
+                availableServers.Add(new ResearchServerSummaryDto(
+                    s.Guid,
+                    s.Server.ServerName,
+                    s.Server.Points,
+                    s.Db.UnlockedTechnologies.Count,
+                    s.Online));
+            }
+
+            if (!comp.ManuallyDisconnected && !string.IsNullOrEmpty(comp.ConnectedResearchServerName))
+                connectedGuid = comp.SelectedServerGuid;
+        }
+
         var state = new LatheControlUiState(
             comp.HasTelemetry,
             dlEnabled,
@@ -586,13 +671,50 @@ public sealed partial class DeviceProgramsSystem
             comp.SelectedRecipeFilePath,
             comp.SelectedRecipeFromDisk,
             hasResearchSync,
-            comp.ConnectedResearchServerName);
+            comp.ConnectedResearchServerName,
+            isNetConnected,
+            connectedGuid,
+            availableServers);
 
         if (_ui.HasUi(progUid, ProgramUiKey.Key))
             _ui.SetUiState(progUid, ProgramUiKey.Key, state);
     }
 
+    private List<(EntityUid ServerUid, ResearchServerComponent Server, TechnologyDatabaseComponent Db, string Guid, bool Online)>
+        DiscoverLatheResearchServers(EntityUid compUid)
+    {
+        var results = new List<(EntityUid, ResearchServerComponent, TechnologyDatabaseComponent, string, bool)>();
+        if (!_router.IsNetworkConnected(compUid))
+            return results;
+
+        foreach (var (srvUid, srvComp) in _router.GetReachableDevicesWithComp<ResearchServerComponent>(compUid))
+        {
+            if (!TryComp<TechnologyDatabaseComponent>(srvUid, out var srvDb))
+                continue;
+
+            var srvCompUid = _router.UnwrapComputerEntity(srvUid);
+            var guid = _router.EnsureDeviceGuid(srvCompUid);
+            var powered = this.IsPowered(srvUid, EntityManager);
+            var netOk = !HasComp<EmbeddedComputerHostComponent>(srvUid) ||
+                        (_router.IsRouterOperational(srvUid) && _router.IsNetworkConnected(srvUid));
+            var online = powered && netOk;
+
+            results.Add((srvUid, srvComp, srvDb, guid, online));
+        }
+
+        results.Sort((a, b) =>
+        {
+            var onlineCmp = b.Item5.CompareTo(a.Item5);
+            return onlineCmp != 0
+                ? onlineCmp
+                : string.Compare(a.Item2.ServerName, b.Item2.ServerName, StringComparison.OrdinalIgnoreCase);
+        });
+
+        return results;
+    }
+
     private bool SyncNetworkResearchBlueprints(
+        EntityUid progUid,
         EntityUid compUid,
         LatheControlProgramComponent comp,
         bool explicitSync = false)
@@ -605,12 +727,21 @@ public sealed partial class DeviceProgramsSystem
             lathe.DynamicPacks.Count == 0)
         {
             comp.ConnectedResearchServerName = string.Empty;
+            _router.UnsubscribeFromService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Lathe has no dynamic research packs.");
+            return !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
+        }
+
+        if (comp.ManuallyDisconnected)
+        {
+            comp.ConnectedResearchServerName = string.Empty;
+            _router.UnsubscribeFromService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Disconnected from R&D Server.");
             return !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
         }
 
         if (!_router.IsNetworkConnected(compUid))
         {
             comp.ConnectedResearchServerName = string.Empty;
+            _router.SubscribeToService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Lathe R&D Blueprint Subscription");
             if (explicitSync)
                 comp.StatusMessage = "Network offline — connect to a station router to sync R&D blueprints.";
             return !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
@@ -660,6 +791,7 @@ public sealed partial class DeviceProgramsSystem
         if (bestSrvUid == null || bestSrvComp == null || bestSrvDb == null)
         {
             comp.ConnectedResearchServerName = string.Empty;
+            _router.SubscribeToService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Lathe R&D Blueprint Subscription");
             if (explicitSync)
                 comp.StatusMessage = "No reachable R&D Server found on the network.";
             return !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
@@ -667,6 +799,7 @@ public sealed partial class DeviceProgramsSystem
 
         comp.SelectedServerGuid = bestGuid;
         comp.ConnectedResearchServerName = bestSrvComp.ServerName;
+        _router.SubscribeToService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Lathe R&D Blueprint Subscription", preferredServerUid: bestSrvUid.Value);
 
         if (!_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
         {

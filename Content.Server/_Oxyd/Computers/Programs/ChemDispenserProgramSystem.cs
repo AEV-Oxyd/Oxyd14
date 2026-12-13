@@ -23,8 +23,8 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
-
-    private List<string>? _cachedReagentIds;
+    [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
+    [Dependency] private EntityQuery<ChemDispenserProgramComponent> _dispenserProgQuery = default!;
 
     public override void Initialize()
     {
@@ -102,21 +102,7 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
         }
         ent.Comp.OutputReagents = outReagents;
 
-        var inv = new List<ChemDispenserInventoryItemDto>();
-        var invRaw = pkt.GetString("InventoryRaw", string.Empty) ?? string.Empty;
-        foreach (var entry in invRaw.Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var parts = entry.Split('|');
-            if (parts.Length < 5)
-                continue;
-            var locKey = parts[0];
-            var label = parts[1];
-            var reagentId = parts[2];
-            float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var qty);
-            var color = Color.TryFromHex(parts[4], out var parsedCol) ? parsedCol : Color.White;
-            inv.Add(new ChemDispenserInventoryItemDto(locKey, label, reagentId, qty, color));
-        }
-        ent.Comp.Inventory = inv;
+        ent.Comp.Inventory = ParseDispenserInventory(pkt);
 
         var feedback = pkt.GetString("StatusFeedback", string.Empty) ?? string.Empty;
         ent.Comp.StatusMessage = feedback;
@@ -219,12 +205,27 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCreatorStartup(Entity<ChemRecipeCreatorProgramComponent> ent, ref ProgramStartupEvent args)
     {
+        SeedCreatorInventoryFromRunningDispenser(args.ComputerUid, ent.Comp);
+        RequestStatus(args.ComputerUid);
         UpdateCreatorUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
     private void OnCreatorActivated(Entity<ChemRecipeCreatorProgramComponent> ent, ref ProgramActivatedEvent args)
     {
+        SeedCreatorInventoryFromRunningDispenser(args.ComputerUid, ent.Comp);
+        RequestStatus(args.ComputerUid);
+        UpdateCreatorUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCreatorDeviceLink(Entity<ChemRecipeCreatorProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+    {
+        if (!ChemDispenserStatusPacket.TryMatch(args.Packet, out var pkt))
+            return;
+
+        ent.Comp.DispenserInventory = ParseDispenserInventory(pkt);
+        Dirty(ent);
         UpdateCreatorUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
@@ -238,7 +239,11 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
     private void OnCreatorBuiOpened(Entity<ChemRecipeCreatorProgramComponent> ent, ref BoundUIOpenedEvent args)
     {
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+        {
+            SeedCreatorInventoryFromRunningDispenser(compUid, ent.Comp);
+            RequestStatus(compUid, args.Actor);
             UpdateCreatorUi(ent.Owner, compUid, ent.Comp);
+        }
     }
 
     private void OnCreatorAction(Entity<ChemRecipeCreatorProgramComponent> ent, ref ChemRecipeCreatorActionMessage args)
@@ -255,6 +260,7 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
         switch (args.Action)
         {
             case ChemRecipeCreatorAction.Refresh:
+                RequestStatus(compUid, args.Actor);
                 UpdateCreatorUi(ent.Owner, compUid, ent.Comp);
                 return;
 
@@ -396,16 +402,39 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
         return list.OrderBy(r => r.RecipeName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private List<string> GetAllReagentIds()
+    private static List<ChemDispenserInventoryItemDto> ParseDispenserInventory(ComputerPacket pkt)
     {
-        if (_cachedReagentIds != null)
-            return _cachedReagentIds;
+        var inv = new List<ChemDispenserInventoryItemDto>();
+        var invRaw = pkt.GetString("InventoryRaw", string.Empty) ?? string.Empty;
+        foreach (var entry in invRaw.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split('|');
+            if (parts.Length < 5)
+                continue;
+            var locKey = parts[0];
+            var label = parts[1];
+            var reagentId = parts[2];
+            float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var qty);
+            var color = Color.TryFromHex(parts[4], out var parsedCol) ? parsedCol : Color.White;
+            inv.Add(new ChemDispenserInventoryItemDto(locKey, label, reagentId, qty, color));
+        }
 
-        _cachedReagentIds = _proto.EnumeratePrototypes<ReagentPrototype>()
-            .Select(p => p.ID)
-            .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        return _cachedReagentIds;
+        return inv;
+    }
+
+    private void SeedCreatorInventoryFromRunningDispenser(EntityUid compUid, ChemRecipeCreatorProgramComponent creatorComp)
+    {
+        if (creatorComp.DispenserInventory.Count > 0 || !_computerQuery.TryComp(compUid, out var comp))
+            return;
+
+        foreach (var progUid in comp.RunningPrograms)
+        {
+            if (_dispenserProgQuery.TryComp(progUid, out var dispProg) && dispProg.Inventory.Count > 0)
+            {
+                creatorComp.DispenserInventory = new List<ChemDispenserInventoryItemDto>(dispProg.Inventory);
+                return;
+            }
+        }
     }
 
     private void RequestStatus(EntityUid compUid, EntityUid? actor = null)
@@ -446,7 +475,7 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
         var recipes = CollectChemRecipes(compUid);
         var state = new ChemRecipeCreatorUiState(
             recipes,
-            GetAllReagentIds(),
+            comp.DispenserInventory,
             comp.LoadedFilePath,
             comp.StatusMessage);
         _ui.SetUiState(progUid, ProgramUiKey.Key, state);

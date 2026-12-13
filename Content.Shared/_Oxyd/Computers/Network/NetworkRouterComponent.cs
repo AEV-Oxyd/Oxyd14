@@ -99,25 +99,38 @@ public sealed partial class NetworkRouterComponent : Component
     /// </summary>
     [DataField]
     public Dictionary<string, string> KnownNetworkPasswords = new();
+}
 
-    /// <summary>
-    /// If true, this router can index and serve devices across different grids and in open space.
-    /// Standard station routers are grid-defined (same-grid only) unless enabled on special routers.
-    /// </summary>
-    [DataField]
-    public bool AllowCrossGridAndSpace = false;
+/// <summary>
+/// Grid-bound, anchored-only station network router.
+/// Indexes chunks strictly on its own grid and participates in <c>RouterNetwork</c> topology.
+/// </summary>
+[RegisterComponent]
+public sealed partial class StaticRouterComponent : Component
+{
+}
 
-    /// <summary>
-    /// If true, this router is a mobile router (can operate while unanchored and move).
-    /// Mobile routers cannot form their own <c>RouterNetwork</c> and do not trigger topology rebuilds;
-    /// instead they uplink to a single available static router.
-    /// </summary>
-    [DataField]
-    public bool IsMobileRouter = false;
+/// <summary>
+/// Cross-grid and open-space capable network router.
+/// Can serve devices and peer with routers across different grids and in open space on the same map,
+/// and participates in <c>RouterNetwork</c> topology.
+/// </summary>
+[RegisterComponent]
+public sealed partial class CrossGridRouterComponent : Component
+{
+}
 
+/// <summary>
+/// Portable/mobile network router that can operate while unanchored and move.
+/// Mobile routers do not form their own <c>RouterNetwork</c> or trigger topology updates;
+/// instead they uplink to a single reachable <see cref="StaticRouterComponent"/> or
+/// <see cref="CrossGridRouterComponent"/>.
+/// </summary>
+[RegisterComponent]
+public sealed partial class MobileRouterComponent : Component
+{
     /// <summary>
-    /// For mobile routers (<see cref="IsMobileRouter"/>), the single static router this mobile router
-    /// is currently uplinked to (if any).
+    /// The single static or cross-grid router this mobile router is currently uplinked to (if any).
     /// </summary>
     [ViewVariables]
     public EntityUid? UplinkStaticRouter;

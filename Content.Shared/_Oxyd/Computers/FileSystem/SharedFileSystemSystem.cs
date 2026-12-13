@@ -248,7 +248,7 @@ public partial class SharedFileSystemSystem : EntitySystem
 
     /// <summary>
     /// Returns the configured boot executable from /sys/boot.cfg if present and valid,
-    /// otherwise prefers the first OS kernel (.ntos) or standalone app (.nte) on the drive.
+    /// otherwise returns the first bootable executable (.ntos or .nte) found on the drive.
     /// </summary>
     public bool TryGetFirstExecutable(
         EntityUid driveUid,
@@ -277,33 +277,14 @@ public partial class SharedFileSystemSystem : EntitySystem
             }
         }
 
-        string? firstAppPath = null;
-        ProgramVirtualFile? firstAppFile = null;
-
         foreach (var (path, file) in fs.Files)
         {
-            if (file is not ProgramVirtualFile progFile)
-                continue;
-
-            if (IsOsExecutable(progFile))
+            if (file is ProgramVirtualFile progFile && IsBootableExecutable(progFile))
             {
                 fullPath = path;
                 execFile = progFile;
                 return true;
             }
-
-            if (firstAppFile == null && IsAppExecutable(progFile))
-            {
-                firstAppPath = path;
-                firstAppFile = progFile;
-            }
-        }
-
-        if (firstAppPath != null && firstAppFile != null)
-        {
-            fullPath = firstAppPath;
-            execFile = firstAppFile;
-            return true;
         }
 
         return false;

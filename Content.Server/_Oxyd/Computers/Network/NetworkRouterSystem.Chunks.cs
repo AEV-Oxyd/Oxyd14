@@ -76,48 +76,122 @@ public sealed partial class NetworkRouterSystem
         return true;
     }
 
-    private static void RegisterAnchoredRouterOnMap(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid, MapId mapId)
+    private static void RegisterStaticRouterOnGrid(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid, EntityUid gridUid)
     {
-        UnregisterAnchoredRouterFromMap(reg, routerUid);
-        if (mapId == MapId.Nullspace)
+        UnregisterStaticRouterFromGrid(reg, routerUid);
+        if (!gridUid.Valid)
             return;
 
-        if (!reg.AnchoredRoutersByMap.TryGetValue(mapId, out var set))
+        if (!reg.StaticRoutersByGrid.TryGetValue(gridUid, out var set))
         {
             set = new HashSet<EntityUid>();
-            reg.AnchoredRoutersByMap[mapId] = set;
+            reg.StaticRoutersByGrid[gridUid] = set;
         }
 
         set.Add(routerUid);
-        reg.AnchoredRouterMap[routerUid] = mapId;
+        reg.StaticRouterGrid[routerUid] = gridUid;
     }
 
-    private static void UnregisterAnchoredRouterFromMap(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid)
+    private static void UnregisterStaticRouterFromGrid(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid)
     {
-        if (!reg.AnchoredRouterMap.Remove(routerUid, out var oldMapId))
+        if (!reg.StaticRouterGrid.Remove(routerUid, out var oldGridUid))
             return;
 
-        if (reg.AnchoredRoutersByMap.TryGetValue(oldMapId, out var set))
+        if (reg.StaticRoutersByGrid.TryGetValue(oldGridUid, out var set))
         {
             set.Remove(routerUid);
             if (set.Count == 0)
-                reg.AnchoredRoutersByMap.Remove(oldMapId);
+                reg.StaticRoutersByGrid.Remove(oldGridUid);
         }
+    }
+
+    private static void RegisterCrossGridRouterOnMap(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid, MapId mapId)
+    {
+        UnregisterCrossGridRouterFromMap(reg, routerUid);
+        if (mapId == MapId.Nullspace)
+            return;
+
+        if (!reg.CrossGridRoutersByMap.TryGetValue(mapId, out var set))
+        {
+            set = new HashSet<EntityUid>();
+            reg.CrossGridRoutersByMap[mapId] = set;
+        }
+
+        set.Add(routerUid);
+        reg.CrossGridRouterMap[routerUid] = mapId;
+    }
+
+    private static void UnregisterCrossGridRouterFromMap(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid)
+    {
+        if (!reg.CrossGridRouterMap.Remove(routerUid, out var oldMapId))
+            return;
+
+        if (reg.CrossGridRoutersByMap.TryGetValue(oldMapId, out var set))
+        {
+            set.Remove(routerUid);
+            if (set.Count == 0)
+                reg.CrossGridRoutersByMap.Remove(oldMapId);
+        }
+    }
+
+    private void RegisterRouterSsid(EntityUid routerUid, string? ssid)
+    {
+        var reg = GetOrCreateRegistry();
+        if (reg == null)
+            return;
+
+        UnregisterRouterSsid(reg, routerUid);
+        if (string.IsNullOrWhiteSpace(ssid))
+            return;
+
+        var trimmed = ssid.Trim();
+        reg.RoutersBySsid[trimmed] = routerUid;
+        reg.RouterSsid[routerUid] = trimmed;
+    }
+
+    private static void UnregisterRouterSsid(NetworkRouterRegistrySingletonComponent reg, EntityUid routerUid)
+    {
+        if (!reg.RouterSsid.Remove(routerUid, out var oldSsid))
+            return;
+
+        if (reg.RoutersBySsid.TryGetValue(oldSsid, out var owner) && owner == routerUid)
+            reg.RoutersBySsid.Remove(oldSsid);
     }
 
     public void RefreshRouterChunkIndex(EntityUid routerUid)
     {
-        UnregisterRouterFromChunks(routerUid);
-        if (TryGetRegistry(out var existingReg))
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid) || !_routerQuery.TryComp(routerUid, out var router))
         {
-            existingReg!.UnindexedRouters.Remove(routerUid);
-            UnregisterAnchoredRouterFromMap(existingReg, routerUid);
+            UnregisterRouterFromChunks(routerUid);
+            if (TryGetRegistry(out var existingReg))
+            {
+                existingReg!.UnindexedCrossGridRouters.Remove(routerUid);
+                UnregisterStaticRouterFromGrid(existingReg, routerUid);
+                UnregisterCrossGridRouterFromMap(existingReg, routerUid);
+            }
+            return;
         }
 
-        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid))
+        if (_crossGridRouterQuery.TryComp(routerUid, out var crossGrid))
+        {
+            RefreshRouterChunkIndex((routerUid, crossGrid, router));
             return;
+        }
 
-        if (!_routerQuery.TryComp(routerUid, out var rComp) || rComp.IsMobileRouter)
+        if (_staticRouterQuery.TryComp(routerUid, out var staticRouter))
+        {
+            RefreshRouterChunkIndex((routerUid, staticRouter, router));
+        }
+    }
+
+    public void RefreshRouterChunkIndex(Entity<StaticRouterComponent, NetworkRouterComponent> ent)
+    {
+        var routerUid = ent.Owner;
+        UnregisterRouterFromChunks(routerUid);
+        if (TryGetRegistry(out var existingReg))
+            UnregisterStaticRouterFromGrid(existingReg!, routerUid);
+
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid))
             return;
 
         if (!_xformQuery.TryComp(routerUid, out var xform))
@@ -125,8 +199,6 @@ public sealed partial class NetworkRouterSystem
 
         if (!xform.Anchored || xform.GridUid is not { Valid: true } gridUid || !_gridQuery.TryComp(gridUid, out var grid))
         {
-            if (rComp.AllowCrossGridAndSpace)
-                GetOrCreateRegistry()?.UnindexedRouters.Add(routerUid);
             RebuildRouterDeviceCache(routerUid);
             return;
         }
@@ -138,48 +210,67 @@ public sealed partial class NetworkRouterSystem
             return;
         }
 
-        var rCoords = _transform.GetMapCoordinates(routerUid, xform);
-        if (rComp.AllowCrossGridAndSpace && rCoords.MapId != MapId.Nullspace && GetOrCreateRegistry() is { } regSingleton)
-            RegisterAnchoredRouterOnMap(regSingleton, routerUid, rCoords.MapId);
+        if (GetOrCreateRegistry() is { } regSingleton)
+            RegisterStaticRouterOnGrid(regSingleton, routerUid, gridUid);
 
+        var rCoords = _transform.GetMapCoordinates(routerUid, xform);
         var worldPos = rCoords.Position;
-        var range = GetRouterRange(routerUid);
+        var range = GetRouterRange(routerUid, ent.Comp2);
         var rangeSq = range * range;
         var reg = EnsureComp<RegisteredRouterChunksComponent>(routerUid);
 
-        void IndexGridChunks(EntityUid targetGridUid, MapGridComponent targetGrid)
+        IndexRouterGridChunks(routerUid, reg, gridUid, grid, worldPos, range, rangeSq);
+        RebuildRouterDeviceCache(routerUid);
+    }
+
+    public void RefreshRouterChunkIndex(Entity<CrossGridRouterComponent, NetworkRouterComponent> ent)
+    {
+        var routerUid = ent.Owner;
+        UnregisterRouterFromChunks(routerUid);
+        if (TryGetRegistry(out var existingReg))
         {
-            if (!_xformQuery.TryComp(targetGridUid, out var targetGridXform) ||
-                ShouldDeferGridChunkIndexing(targetGridUid, targetGridXform))
-            {
-                return;
-            }
-
-            var localPos = Vector2.Transform(worldPos, _transform.GetInvWorldMatrix(targetGridUid));
-            var enumerator = new ChunkIndicesEnumerator(localPos, range, ChunkEntitySystem.ChunkSize);
-
-            while (enumerator.MoveNext(out var chunkIdxNullable))
-            {
-                var chunkIdx = chunkIdxNullable.Value;
-                if (!_mapSystem.HasChunk(targetGridUid, targetGrid, chunkIdx))
-                    continue;
-
-                var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
-                var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
-                var clamped = Vector2.Clamp(localPos, chunkMin, chunkMax);
-                if ((clamped - localPos).LengthSquared() > rangeSq)
-                    continue;
-
-                var chunkEnt = _chunkEntities.GetOrCreateChunk(targetGridUid, chunkIdx);
-                EnsureComp<NetworkChunkComponent>(chunkEnt.Owner).StaticRouters.Add(routerUid);
-                reg.Chunks.Add((targetGridUid, chunkIdx));
-            }
+            existingReg!.UnindexedCrossGridRouters.Remove(routerUid);
+            UnregisterCrossGridRouterFromMap(existingReg, routerUid);
         }
 
-        IndexGridChunks(gridUid, grid);
+        if (!Exists(routerUid) || TerminatingOrDeleted(routerUid))
+            return;
 
-        // Also index chunks on any other grids on the same map within range only for special cross-grid routers.
-        if (rComp.AllowCrossGridAndSpace && rCoords.MapId != MapId.Nullspace)
+        if (!_xformQuery.TryComp(routerUid, out var xform))
+            return;
+
+        var rCoords = _transform.GetMapCoordinates(routerUid, xform);
+        if (!xform.Anchored || xform.GridUid is not { Valid: true } gridUid || !_gridQuery.TryComp(gridUid, out var grid))
+        {
+            if (GetOrCreateRegistry() is { } unindexedReg)
+            {
+                unindexedReg.UnindexedCrossGridRouters.Add(routerUid);
+                if (rCoords.MapId != MapId.Nullspace)
+                    RegisterCrossGridRouterOnMap(unindexedReg, routerUid, rCoords.MapId);
+            }
+
+            RebuildRouterDeviceCache(routerUid);
+            return;
+        }
+
+        if (ShouldDeferGridChunkIndexing(gridUid, xform))
+        {
+            var pending = EnsureComp<PendingNetworkChunkIndexComponent>(routerUid);
+            pending.IsRouter = true;
+            return;
+        }
+
+        if (rCoords.MapId != MapId.Nullspace && GetOrCreateRegistry() is { } regSingleton)
+            RegisterCrossGridRouterOnMap(regSingleton, routerUid, rCoords.MapId);
+
+        var worldPos = rCoords.Position;
+        var range = GetRouterRange(routerUid, ent.Comp2);
+        var rangeSq = range * range;
+        var reg = EnsureComp<RegisteredRouterChunksComponent>(routerUid);
+
+        IndexRouterGridChunks(routerUid, reg, gridUid, grid, worldPos, range, rangeSq);
+
+        if (rCoords.MapId != MapId.Nullspace)
         {
             var rangeVec = new Vector2(range, range);
             var worldAabb = new Box2(worldPos - rangeVec, worldPos + rangeVec);
@@ -190,11 +281,47 @@ public sealed partial class NetworkRouterSystem
                 if (nearbyGrid.Owner == gridUid)
                     continue;
 
-                IndexGridChunks(nearbyGrid.Owner, nearbyGrid.Comp);
+                IndexRouterGridChunks(routerUid, reg, nearbyGrid.Owner, nearbyGrid.Comp, worldPos, range, rangeSq);
             }
         }
 
         RebuildRouterDeviceCache(routerUid);
+    }
+
+    private void IndexRouterGridChunks(
+        EntityUid routerUid,
+        RegisteredRouterChunksComponent reg,
+        EntityUid targetGridUid,
+        MapGridComponent targetGrid,
+        Vector2 worldPos,
+        float range,
+        float rangeSq)
+    {
+        if (!_xformQuery.TryComp(targetGridUid, out var targetGridXform) ||
+            ShouldDeferGridChunkIndexing(targetGridUid, targetGridXform))
+        {
+            return;
+        }
+
+        var localPos = Vector2.Transform(worldPos, _transform.GetInvWorldMatrix(targetGridUid));
+        var enumerator = new ChunkIndicesEnumerator(localPos, range, ChunkEntitySystem.ChunkSize);
+
+        while (enumerator.MoveNext(out var chunkIdxNullable))
+        {
+            var chunkIdx = chunkIdxNullable.Value;
+            if (!_mapSystem.HasChunk(targetGridUid, targetGrid, chunkIdx))
+                continue;
+
+            var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
+            var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
+            var clamped = Vector2.Clamp(localPos, chunkMin, chunkMax);
+            if ((clamped - localPos).LengthSquared() > rangeSq)
+                continue;
+
+            var chunkEnt = _chunkEntities.GetOrCreateChunk(targetGridUid, chunkIdx);
+            EnsureComp<NetworkChunkComponent>(chunkEnt.Owner).StaticRouters.Add(routerUid);
+            reg.Chunks.Add((targetGridUid, chunkIdx));
+        }
     }
 
     private void UnregisterRouterFromChunks(EntityUid routerUid)
@@ -273,10 +400,17 @@ public sealed partial class NetworkRouterSystem
             if (HasActiveNetworkCard(deviceUid))
             {
                 var mobile = EnsureComp<ActiveMobileNetworkEndpointComponent>(deviceUid);
+                var oldRouter = mobile.LastRouter;
                 var nr = FindNearestRouter(deviceUid);
+                if (oldRouter is { Valid: true } prevR && prevR != nr?.Owner && _routerCacheQuery.TryComp(prevR, out var prevCache))
+                    prevCache.MobileEndpoints.Remove(deviceUid);
+
                 mobile.LastRouter = nr?.Owner;
                 if (nr != null)
+                {
+                    EnsureComp<RouterDeviceCacheComponent>(nr.Value.Owner).MobileEndpoints.Add(deviceUid);
                     AddDeviceToRouterCache(nr.Value.Owner, deviceUid);
+                }
             }
             else
             {
@@ -314,22 +448,27 @@ public sealed partial class NetworkRouterSystem
         if (!_xformQuery.TryComp(gridUid, out var gridXform) || gridXform.MapID == MapId.Nullspace)
             return;
 
+        if (!TryGetRegistry(out var reg))
+            return;
+
         var gridMapId = gridXform.MapID;
         var invGridMatrix = _transform.GetInvWorldMatrix(gridUid);
         var chunkMin = new Vector2(chunkIdx.X * ChunkEntitySystem.ChunkSize, chunkIdx.Y * ChunkEntitySystem.ChunkSize);
         var chunkMax = chunkMin + new Vector2(ChunkEntitySystem.ChunkSize, ChunkEntitySystem.ChunkSize);
 
-        var routerQuery = EntityQueryEnumerator<NetworkRouterComponent, TransformComponent>();
-        while (routerQuery.MoveNext(out var rUid, out var rComp, out var rXform))
+        void TryRegisterCandidate(EntityUid rUid)
         {
-            if (rComp.IsMobileRouter || !rXform.Anchored || rXform.MapID != gridMapId)
-                continue;
-
-            if (!rComp.AllowCrossGridAndSpace && rXform.GridUid != gridUid)
-                continue;
-
             if (netChunk.StaticRouters.Contains(rUid))
-                continue;
+                return;
+
+            if (!Exists(rUid) || TerminatingOrDeleted(rUid) ||
+                !_routerQuery.TryComp(rUid, out var rComp) ||
+                !_xformQuery.TryComp(rUid, out var rXform) ||
+                !rXform.Anchored ||
+                rXform.MapID != gridMapId)
+            {
+                return;
+            }
 
             var range = GetRouterRange(rUid, rComp);
             var rLocal = Vector2.Transform(_transform.GetWorldPosition(rXform), invGridMatrix);
@@ -339,6 +478,18 @@ public sealed partial class NetworkRouterSystem
                 netChunk.StaticRouters.Add(rUid);
                 EnsureComp<RegisteredRouterChunksComponent>(rUid).Chunks.Add((gridUid, chunkIdx));
             }
+        }
+
+        if (reg!.StaticRoutersByGrid.TryGetValue(gridUid, out var gridRouters))
+        {
+            foreach (var rUid in gridRouters)
+                TryRegisterCandidate(rUid);
+        }
+
+        if (reg.CrossGridRoutersByMap.TryGetValue(gridMapId, out var mapCrossRouters))
+        {
+            foreach (var rUid in mapCrossRouters)
+                TryRegisterCandidate(rUid);
         }
     }
 
@@ -386,11 +537,28 @@ public sealed partial class NetworkRouterSystem
                 AddDeviceToRouterCache(routerUid, devUid, cache);
         }
 
-        var mobileQuery = EntityQueryEnumerator<ActiveMobileNetworkEndpointComponent>();
-        while (mobileQuery.MoveNext(out var mobileUid, out var mobile))
+        if (cache.MobileEndpoints.Count > 0)
         {
-            if (mobile.LastRouter == routerUid)
+            List<EntityUid>? staleMobile = null;
+            foreach (var mobileUid in cache.MobileEndpoints)
+            {
+                if (!Exists(mobileUid) || TerminatingOrDeleted(mobileUid) ||
+                    !_mobileEndpointQuery.TryComp(mobileUid, out var mobile) ||
+                    mobile.LastRouter != routerUid)
+                {
+                    staleMobile ??= new List<EntityUid>();
+                    staleMobile.Add(mobileUid);
+                    continue;
+                }
+
                 AddDeviceToRouterCache(routerUid, mobileUid, cache);
+            }
+
+            if (staleMobile != null)
+            {
+                foreach (var staleUid in staleMobile)
+                    cache.MobileEndpoints.Remove(staleUid);
+            }
         }
     }
 
@@ -412,8 +580,8 @@ public sealed partial class NetworkRouterSystem
             return;
 
         cache ??= EnsureComp<RouterDeviceCacheComponent>(routerUid);
-        cache.PendingRemovalDevices.Remove(deviceUid);
-        cache.CachedDevices.Add(deviceUid);
+        var wasPendingRemoval = cache.PendingRemovalDevices.Remove(deviceUid);
+        var newlyAdded = cache.CachedDevices.Add(deviceUid);
         EnsureTypedCacheBuckets(cache);
         ComponentTypeSubscriptionHelper.IndexEntity(EntityManager, cache.CachedDevicesByCompType, deviceUid);
 
@@ -430,6 +598,9 @@ public sealed partial class NetworkRouterSystem
 
             set.Add(deviceUid);
         }
+
+        if (newlyAdded || wasPendingRemoval)
+            ReconcileServiceSubscribersOnDeviceAdded(routerUid, deviceUid);
     }
 
     public void MarkDeviceForRouterRemoval(EntityUid deviceUid, string reason = "Device disconnected.", bool immediateClose = false)
@@ -453,7 +624,7 @@ public sealed partial class NetworkRouterSystem
 
         if (TryGetRegistry(out var registry))
         {
-            foreach (var rUid in registry!.UnindexedRouters)
+            foreach (var rUid in registry!.UnindexedCrossGridRouters)
                 MarkDeviceForRouterRemovalOn(rUid, deviceUid, reason);
         }
     }
@@ -536,6 +707,8 @@ public sealed partial class NetworkRouterSystem
 
     private void UpdateIndexedComponentInRouterCaches(EntityUid uid, Type compType, bool added)
     {
+        List<EntityUid>? appliedRouters = null;
+
         void ApplyToRouter(EntityUid routerUid)
         {
             if (!_routerCacheQuery.TryComp(routerUid, out var cache) || !cache.CacheInitialized)
@@ -548,6 +721,8 @@ public sealed partial class NetworkRouterSystem
 
                 EnsureTypedCacheBuckets(cache);
                 ComponentTypeSubscriptionHelper.AddToBucket(cache.CachedDevicesByCompType, compType, uid);
+                appliedRouters ??= new List<EntityUid>();
+                appliedRouters.Add(routerUid);
             }
             else
             {
@@ -568,15 +743,28 @@ public sealed partial class NetworkRouterSystem
 
         if (TryGetRegistry(out var registry))
         {
-            foreach (var rUid in registry!.UnindexedRouters)
+            foreach (var rUid in registry!.UnindexedCrossGridRouters)
                 ApplyToRouter(rUid);
         }
 
-        if (compType == typeof(Content.Shared.Research.Components.ResearchServerComponent))
+        if (added && appliedRouters != null && TryGetServiceTypeForComponent(compType, out var serviceType))
         {
-            var ev = new NetworkResearchServiceChangedEvent(uid, added);
-            RaiseLocalEvent(ref ev);
+            foreach (var rUid in appliedRouters)
+                ReconcileServiceSubscribersForNewServer(rUid, uid, serviceType);
         }
+    }
+
+    private void ReconcileServiceSubscribersOnDeviceAdded(EntityUid routerUid, EntityUid deviceUid)
+    {
+        if (HasComp<Content.Shared.Research.Components.ResearchServerComponent>(deviceUid))
+            ReconcileServiceSubscribersForNewServer(routerUid, deviceUid, NetworkConnectionType.ResearchSubscription);
+
+        if (HasComp<DataServerComponent>(deviceUid))
+            ReconcileServiceSubscribersForNewServer(routerUid, deviceUid, NetworkConnectionType.RecordSubscription);
+
+        var compUid = UnwrapComputerEntity(deviceUid);
+        if (_serviceSubQuery.HasComp(compUid))
+            ReconcileServiceSubscriptionsForComputer(compUid, "Computer connected to router.");
     }
 
     private void SyncDeviceGroupingTagsFromCamera(EntityUid camUid, SurveillanceCameraComponent cam)

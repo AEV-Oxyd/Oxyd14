@@ -6,6 +6,7 @@ using Content.Shared._Oxyd.Computers.Network;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 
 namespace Content.Server._Oxyd.Computers.Network;
 
@@ -28,7 +29,7 @@ public sealed partial class NetworkRouterSystem
         var seen = new HashSet<EntityUid>();
         _xformQuery.TryComp(carrier, out var xform);
 
-        void TryAddRouter(EntityUid rUid)
+        void TryAddStaticRouter(EntityUid rUid)
         {
             if (!seen.Add(rUid) || !_routerQuery.TryComp(rUid, out var rComp))
                 return;
@@ -36,10 +37,7 @@ public sealed partial class NetworkRouterSystem
             if (requireOperational && !IsRouterOperational(rUid))
                 return;
 
-            if (rComp.IsMobileRouter && ResolveMobileRouterUplink((rUid, rComp)) == null)
-                return;
-
-            if (!rComp.AllowCrossGridAndSpace)
+            if (!_crossGridRouterQuery.HasComp(rUid))
             {
                 if (xform?.GridUid is not { Valid: true } originGridUid ||
                     !_xformQuery.TryComp(rUid, out var rXform) ||
@@ -58,6 +56,26 @@ public sealed partial class NetworkRouterSystem
                 results.Add((rUid, rComp));
         }
 
+        void TryAddMobileRouter(Entity<MobileRouterComponent, NetworkRouterComponent> mrEnt)
+        {
+            if (!seen.Add(mrEnt.Owner))
+                return;
+
+            if (requireOperational && !IsRouterOperational(mrEnt))
+                return;
+
+            if (ResolveMobileRouterUplink(mrEnt) == null)
+                return;
+
+            var rCoords = _transform.GetMapCoordinates(mrEnt.Owner);
+            if (rCoords.MapId != originCoords.MapId)
+                return;
+
+            var effectiveRange = MathF.Min(maxRange, GetRouterRange(mrEnt.Owner, mrEnt.Comp2));
+            if ((rCoords.Position - originCoords.Position).LengthSquared() <= effectiveRange * effectiveRange)
+                results.Add((mrEnt.Owner, mrEnt.Comp2));
+        }
+
         if (xform != null && xform.GridUid is { Valid: true } gridUid)
         {
             var localPos = Vector2.Transform(_transform.GetWorldPosition(xform), _transform.GetInvWorldMatrix(gridUid));
@@ -66,26 +84,25 @@ public sealed partial class NetworkRouterSystem
                 _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
             {
                 foreach (var rUid in netChunk.StaticRouters)
-                    TryAddRouter(rUid);
+                    TryAddStaticRouter(rUid);
             }
         }
 
         if (TryGetRegistry(out var reg))
         {
-            foreach (var rUid in reg!.UnindexedRouters)
-                TryAddRouter(rUid);
+            foreach (var rUid in reg!.UnindexedCrossGridRouters)
+                TryAddStaticRouter(rUid);
 
-            // Include anchored cross-grid/space routers on other grids on the same map.
-            if (reg.AnchoredRoutersByMap.TryGetValue(originCoords.MapId, out var mapRouters))
+            if (reg.CrossGridRoutersByMap.TryGetValue(originCoords.MapId, out var mapRouters))
             {
                 foreach (var rUid in mapRouters)
-                    TryAddRouter(rUid);
+                    TryAddStaticRouter(rUid);
             }
         }
 
-        var mobileRouterQuery = EntityQueryEnumerator<ActiveMobileRouterComponent>();
-        while (mobileRouterQuery.MoveNext(out var mrUid, out _))
-            TryAddRouter(mrUid);
+        var mobileRouterQuery = EntityQueryEnumerator<ActiveMobileRouterComponent, MobileRouterComponent, NetworkRouterComponent>();
+        while (mobileRouterQuery.MoveNext(out var mrUid, out _, out var mrMobile, out var mrComp))
+            TryAddMobileRouter((mrUid, mrMobile, mrComp));
 
         return results;
     }
@@ -222,7 +239,7 @@ public sealed partial class NetworkRouterSystem
 
         router.LookupRange = MathF.Max(0.5f, range);
         RefreshRouterChunkIndex(routerUid);
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        MarkRouterTopologyDirty(routerUid, validateActiveRoutes: true);
     }
 
     public void SetRouterWirelessPeerRange(EntityUid routerUid, float peerRange)
@@ -231,7 +248,7 @@ public sealed partial class NetworkRouterSystem
             return;
 
         router.WirelessPeerRange = MathF.Max(0f, peerRange);
-        MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        MarkRouterTopologyDirty(routerUid, validateActiveRoutes: true);
     }
 
     public bool LinkRouters(EntityUid routerA, EntityUid routerB)
@@ -249,7 +266,10 @@ public sealed partial class NetworkRouterSystem
         var added = compA.ExplicitPeerRouters.Add(routerB);
         added |= compB.ExplicitPeerRouters.Add(routerA);
         if (added)
-            MarkRouterNetworkTopologyDirty();
+        {
+            MarkRouterTopologyDirty(routerA);
+            MarkRouterTopologyDirty(routerB);
+        }
 
         return true;
     }
@@ -263,7 +283,10 @@ public sealed partial class NetworkRouterSystem
             removed |= compB.ExplicitPeerRouters.Remove(routerA);
 
         if (removed)
-            MarkRouterNetworkTopologyDirty(validateActiveRoutes: true);
+        {
+            MarkRouterTopologyDirty(routerA, validateActiveRoutes: true);
+            MarkRouterTopologyDirty(routerB, validateActiveRoutes: true);
+        }
 
         return removed;
     }
@@ -284,6 +307,38 @@ public sealed partial class NetworkRouterSystem
 
     private bool IsEntityWithinRouterRange(EntityUid routerUid, EntityUid deviceUid)
     {
+        if (!_routerQuery.TryComp(routerUid, out var router))
+            return false;
+
+        if (_crossGridRouterQuery.TryComp(routerUid, out var crossGrid))
+            return IsEntityWithinRouterRange((routerUid, crossGrid, router), deviceUid);
+
+        if (_mobileRouterQuery.TryComp(routerUid, out var mobile))
+            return IsEntityWithinRouterRange((routerUid, mobile, router), deviceUid);
+
+        if (_staticRouterQuery.TryComp(routerUid, out var staticRouter))
+            return IsEntityWithinRouterRange((routerUid, staticRouter, router), deviceUid);
+
+        return IsEntityWithinGridBoundRange(routerUid, router, deviceUid);
+    }
+
+    private bool IsEntityWithinRouterRange(Entity<StaticRouterComponent, NetworkRouterComponent> router, EntityUid deviceUid)
+    {
+        return IsEntityWithinGridBoundRange(router.Owner, router.Comp2, deviceUid);
+    }
+
+    private bool IsEntityWithinRouterRange(Entity<CrossGridRouterComponent, NetworkRouterComponent> router, EntityUid deviceUid)
+    {
+        return IsEntityWithinMapRange(router.Owner, router.Comp2, deviceUid);
+    }
+
+    private bool IsEntityWithinRouterRange(Entity<MobileRouterComponent, NetworkRouterComponent> router, EntityUid deviceUid)
+    {
+        return IsEntityWithinMapRange(router.Owner, router.Comp2, deviceUid);
+    }
+
+    private bool IsEntityWithinGridBoundRange(EntityUid routerUid, NetworkRouterComponent router, EntityUid deviceUid)
+    {
         var rCoords = _transform.GetMapCoordinates(routerUid);
         if (rCoords.MapId == MapId.Nullspace)
             return true;
@@ -296,179 +351,438 @@ public sealed partial class NetworkRouterSystem
         if (dCoords.MapId != rCoords.MapId)
             return false;
 
-        if (_routerQuery.TryComp(routerUid, out var rComp) && !rComp.AllowCrossGridAndSpace)
-        {
-            var rGrid = Transform(routerUid).GridUid;
-            var dGrid = Transform(carrier).GridUid;
-            if (rGrid != null && dGrid != rGrid)
-                return false;
-        }
+        var rGrid = _xformQuery.TryComp(routerUid, out var rXform) ? rXform.GridUid : null;
+        var dGrid = _xformQuery.TryComp(carrier, out var dXform) ? dXform.GridUid : null;
+        if (rGrid != null && dGrid != rGrid)
+            return false;
 
-        var range = GetRouterRange(routerUid);
+        var range = GetRouterRange(routerUid, router);
         return (rCoords.Position - dCoords.Position).LengthSquared() <= range * range;
     }
 
-    public void MarkRouterNetworkTopologyDirty(bool validateActiveRoutes = false)
+    private bool IsEntityWithinMapRange(EntityUid routerUid, NetworkRouterComponent router, EntityUid deviceUid)
     {
-        if (!TryGetRegistry(out var reg))
-            return;
+        var rCoords = _transform.GetMapCoordinates(routerUid);
+        if (rCoords.MapId == MapId.Nullspace)
+            return true;
 
-        reg!.TopologyDirty = true;
-        if (validateActiveRoutes && HasAnyActiveTransitConnections())
-        {
-            EnsureRouterNetworksBuilt();
-            ValidateActiveCrossRouterConnections();
-        }
+        var carrier = GetCarrierEntity(deviceUid);
+        if (!Exists(carrier) || TerminatingOrDeleted(carrier))
+            return false;
 
-        var ev = new NetworkResearchServiceChangedEvent(null, true);
-        RaiseLocalEvent(ref ev);
+        var dCoords = _transform.GetMapCoordinates(carrier);
+        if (dCoords.MapId != rCoords.MapId)
+            return false;
+
+        var range = GetRouterRange(routerUid, router);
+        return (rCoords.Position - dCoords.Position).LengthSquared() <= range * range;
     }
 
-    private bool HasAnyActiveTransitConnections()
+    public void MarkRouterTopologyDirty(EntityUid routerUid, bool validateActiveRoutes = false)
     {
-        var query = EntityQueryEnumerator<ActiveRouterTransitConnectionsComponent>();
-        return query.MoveNext(out _, out _);
+        if (!routerUid.Valid || _mobileRouterQuery.HasComp(routerUid))
+            return;
+
+        var reg = GetOrCreateRegistry();
+        if (reg == null)
+            return;
+
+        reg.DirtyRouters.Add(routerUid);
+
+        if (validateActiveRoutes &&
+            reg.RouterToNetwork.TryGetValue(routerUid, out var existingNet) &&
+            NetworkHasActiveTransitConnections(existingNet))
+        {
+            var routersToValidate = new HashSet<EntityUid>(existingNet.Routers);
+            ReconcileDirtyRouters(reg, routersToValidate);
+            ValidateActiveCrossRouterConnections(routersToValidate);
+        }
+    }
+
+    public void MarkRoutersTopologyDirty(IEnumerable<EntityUid> routerUids, bool validateActiveRoutes = false)
+    {
+        var reg = GetOrCreateRegistry();
+        if (reg == null)
+            return;
+
+        HashSet<EntityUid>? routersToValidate = null;
+        var anyAdded = false;
+        foreach (var routerUid in routerUids)
+        {
+            if (!routerUid.Valid || _mobileRouterQuery.HasComp(routerUid))
+                continue;
+
+            reg.DirtyRouters.Add(routerUid);
+            anyAdded = true;
+
+            if (validateActiveRoutes &&
+                reg.RouterToNetwork.TryGetValue(routerUid, out var existingNet) &&
+                NetworkHasActiveTransitConnections(existingNet))
+            {
+                routersToValidate ??= new HashSet<EntityUid>();
+                foreach (var member in existingNet.Routers)
+                    routersToValidate.Add(member);
+            }
+        }
+
+        if (anyAdded && routersToValidate != null && routersToValidate.Count > 0)
+        {
+            ReconcileDirtyRouters(reg, routersToValidate);
+            ValidateActiveCrossRouterConnections(routersToValidate);
+        }
+    }
+
+    private bool NetworkHasActiveTransitConnections(RouterNetwork network)
+    {
+        foreach (var rUid in network.Routers)
+        {
+            if (_transitConnQuery.TryComp(rUid, out var transit) && transit.Connections.Count > 0)
+                return true;
+        }
+
+        return false;
     }
 
     private void EnsureRouterNetworksBuilt()
     {
         var reg = GetOrCreateRegistry();
-        if (reg == null || !reg.TopologyDirty)
+        if (reg == null || reg.DirtyRouters.Count == 0)
             return;
 
-        RebuildRouterNetworks(reg);
+        ReconcileDirtyRouters(reg, null);
     }
 
-    private void RebuildRouterNetworks(NetworkRouterRegistrySingletonComponent reg)
+    private void ReconcileDirtyRouters(
+        NetworkRouterRegistrySingletonComponent reg,
+        HashSet<EntityUid>? routersToValidate)
     {
-        reg.Networks.Clear();
-        reg.RouterToNetwork.Clear();
-        reg.TopologyDirty = false;
-
-        var activeRouters = new List<(EntityUid Uid, NetworkRouterComponent Comp, MapCoordinates Coords, EntityUid? GridUid, float PeerRange)>();
-        var activeSet = new HashSet<EntityUid>();
-
-        var query = EntityQueryEnumerator<NetworkRouterComponent>();
-        while (query.MoveNext(out var rUid, out var rComp))
-        {
-            if (rComp.IsMobileRouter || TerminatingOrDeleted(rUid) || !IsRouterOperational(rUid))
-                continue;
-
-            var cache = EnsureComp<RouterDeviceCacheComponent>(rUid);
-            if (!cache.CacheInitialized)
-                RebuildRouterDeviceCache(rUid);
-            else
-                EnsureTypedCacheBuckets(cache);
-
-            var coords = _transform.GetMapCoordinates(rUid);
-            var gridUid = _xformQuery.TryComp(rUid, out var rXform) && rXform.GridUid is { Valid: true } g ? g : (EntityUid?) null;
-            var peerRange = MathF.Max(0f, rComp.WirelessPeerRange);
-            activeRouters.Add((rUid, rComp, coords, gridUid, peerRange));
-            activeSet.Add(rUid);
-        }
-
-        if (activeRouters.Count == 0)
+        if (reg.DirtyRouters.Count == 0)
             return;
 
-        var adj = new Dictionary<EntityUid, HashSet<EntityUid>>(activeRouters.Count);
-        foreach (var (rUid, _, _, _, _) in activeRouters)
-            adj[rUid] = new HashSet<EntityUid>();
+        var dirtyBatch = reg.DirtyRouters.ToList();
+        reg.DirtyRouters.Clear();
 
-        void Connect(EntityUid a, EntityUid b)
+        var modifiedNetworks = new HashSet<RouterNetwork>();
+
+        foreach (var routerUid in dirtyBatch)
         {
-            if (a == b || !activeSet.Contains(a) || !activeSet.Contains(b))
-                return;
+            if (!Exists(routerUid) ||
+                TerminatingOrDeleted(routerUid) ||
+                _mobileRouterQuery.HasComp(routerUid) ||
+                !_routerQuery.TryComp(routerUid, out var routerComp) ||
+                !IsRouterOperational(routerUid))
+            {
+                RemoveRouterFromTopology(reg, routerUid, modifiedNetworks, routersToValidate);
+                continue;
+            }
 
-            adj[a].Add(b);
-            adj[b].Add(a);
+            ReconcileOperationalRouter(reg, routerUid, routerComp, modifiedNetworks, routersToValidate);
         }
 
-        // 1) Opt-in wireless router-to-router peering when both routers have WirelessPeerRange > 0
-        // and know each other's network password (when password-protected).
-        for (var i = 0; i < activeRouters.Count; i++)
+        foreach (var net in modifiedNetworks)
         {
-            var (aUid, aComp, aCoords, aGrid, aPeerRange) = activeRouters[i];
-            if (aPeerRange <= 0f || aCoords.MapId == MapId.Nullspace)
-                continue;
-
-            for (var j = i + 1; j < activeRouters.Count; j++)
+            if (net.Routers.Count > 0 && reg.Networks.ContainsKey(net.NetworkId))
             {
-                var (bUid, bComp, bCoords, bGrid, bPeerRange) = activeRouters[j];
-                if (bPeerRange <= 0f || bCoords.MapId != aCoords.MapId)
-                    continue;
+                SyncMergedDnsRecordsOnNetwork(net);
+                ReconcileUnboundServiceSubscribersInNetwork(net);
+            }
+        }
+    }
 
-                if (!aComp.AllowCrossGridAndSpace && !bComp.AllowCrossGridAndSpace &&
-                    (aGrid == null || aGrid != bGrid))
+    private void RemoveRouterFromTopology(
+        NetworkRouterRegistrySingletonComponent reg,
+        EntityUid routerUid,
+        HashSet<RouterNetwork> modifiedNetworks,
+        HashSet<EntityUid>? routersToValidate)
+    {
+        if (!reg.RouterToNetwork.Remove(routerUid, out var network))
+            return;
+
+        var oldNeighborCount = network.Adjacency.TryGetValue(routerUid, out var oldAdj) ? oldAdj.Count : 0;
+        network.RemoveRouter(routerUid);
+
+        if (network.Routers.Count == 0)
+        {
+            reg.Networks.Remove(network.NetworkId);
+            modifiedNetworks.Remove(network);
+            return;
+        }
+
+        modifiedNetworks.Add(network);
+        if (routersToValidate != null)
+        {
+            foreach (var r in network.Routers)
+                routersToValidate.Add(r);
+        }
+
+        if (oldNeighborCount >= 2)
+            SplitNetworkIfDisconnected(reg, network, modifiedNetworks, routersToValidate);
+    }
+
+    private void ReconcileOperationalRouter(
+        NetworkRouterRegistrySingletonComponent reg,
+        EntityUid routerUid,
+        NetworkRouterComponent routerComp,
+        HashSet<RouterNetwork> modifiedNetworks,
+        HashSet<EntityUid>? routersToValidate)
+    {
+        var cache = EnsureComp<RouterDeviceCacheComponent>(routerUid);
+        if (!cache.CacheInitialized)
+            RebuildRouterDeviceCache(routerUid);
+        else
+            EnsureTypedCacheBuckets(cache);
+
+        var desiredNeighbors = ComputeValidNeighbors(reg, routerUid, routerComp);
+
+        if (!reg.RouterToNetwork.TryGetValue(routerUid, out var currentNet))
+        {
+            currentNet = new RouterNetwork(reg.NextNetworkId++);
+            currentNet.AddRouter(routerUid, cache);
+            reg.Networks[currentNet.NetworkId] = currentNet;
+            reg.RouterToNetwork[routerUid] = currentNet;
+            modifiedNetworks.Add(currentNet);
+        }
+
+        // 1) Remove dropped edges from routerUid.
+        List<EntityUid>? dropped = null;
+        if (currentNet.Adjacency.TryGetValue(routerUid, out var existingNeighbors))
+        {
+            foreach (var oldNeighbor in existingNeighbors)
+            {
+                if (!desiredNeighbors.Contains(oldNeighbor))
                 {
-                    continue;
+                    dropped ??= new List<EntityUid>();
+                    dropped.Add(oldNeighbor);
                 }
-
-                if (!CanRoutersAutoLink(aComp, bComp))
-                    continue;
-
-                var minRange = MathF.Min(aPeerRange, bPeerRange);
-                if ((aCoords.Position - bCoords.Position).LengthSquared() <= minRange * minRange)
-                    Connect(aUid, bUid);
             }
         }
 
-        // 2) Explicit peer links & 3) DeviceLink peer links between routers.
-        foreach (var (rUid, rComp, _, _, _) in activeRouters)
+        if (dropped != null)
         {
-            foreach (var peerUid in rComp.ExplicitPeerRouters)
-                Connect(rUid, peerUid);
+            foreach (var oldNeighbor in dropped)
+                currentNet.RemoveLink(routerUid, oldNeighbor);
 
-            if (_sourceQuery.TryComp(rUid, out var srcComp))
+            modifiedNetworks.Add(currentNet);
+            if (routersToValidate != null)
             {
-                foreach (var portId in _deviceLink.GetSourcePortIds((rUid, srcComp)))
+                foreach (var r in currentNet.Routers)
+                    routersToValidate.Add(r);
+            }
+
+            SplitNetworkIfDisconnected(reg, currentNet, modifiedNetworks, routersToValidate);
+            currentNet = reg.RouterToNetwork[routerUid];
+        }
+
+        // 2) Add new edges and merge networks if needed.
+        foreach (var neighborUid in desiredNeighbors)
+        {
+            if (!reg.RouterToNetwork.TryGetValue(neighborUid, out var neighborNet))
+            {
+                var neighborCache = EnsureComp<RouterDeviceCacheComponent>(neighborUid);
+                if (!neighborCache.CacheInitialized)
+                    RebuildRouterDeviceCache(neighborUid);
+                else
+                    EnsureTypedCacheBuckets(neighborCache);
+
+                currentNet.AddRouter(neighborUid, neighborCache);
+                reg.RouterToNetwork[neighborUid] = currentNet;
+                currentNet.AddLink(routerUid, neighborUid);
+                modifiedNetworks.Add(currentNet);
+                continue;
+            }
+
+            if (neighborNet == currentNet)
+            {
+                if (!currentNet.AreDirectlyLinked(routerUid, neighborUid))
                 {
-                    foreach (var sinkEnt in _deviceLink.GetLinkedSinks((rUid, srcComp), portId))
+                    currentNet.AddLink(routerUid, neighborUid);
+                    modifiedNetworks.Add(currentNet);
+                }
+                continue;
+            }
+
+            // Merge the smaller network into the larger one.
+            var targetNet = currentNet.Routers.Count >= neighborNet.Routers.Count ? currentNet : neighborNet;
+            var absorbedNet = ReferenceEquals(targetNet, currentNet) ? neighborNet : currentNet;
+
+            targetNet.MergeFrom(absorbedNet);
+            foreach (var movedUid in absorbedNet.Routers)
+                reg.RouterToNetwork[movedUid] = targetNet;
+
+            reg.Networks.Remove(absorbedNet.NetworkId);
+            modifiedNetworks.Remove(absorbedNet);
+
+            targetNet.AddLink(routerUid, neighborUid);
+            modifiedNetworks.Add(targetNet);
+            currentNet = targetNet;
+        }
+    }
+
+    private void SplitNetworkIfDisconnected(
+        NetworkRouterRegistrySingletonComponent reg,
+        RouterNetwork network,
+        HashSet<RouterNetwork> modifiedNetworks,
+        HashSet<EntityUid>? routersToValidate)
+    {
+        var components = network.FindConnectedComponents();
+        if (components.Count <= 1)
+            return;
+
+        // Keep the largest connected component in the existing RouterNetwork instance.
+        var largestIdx = 0;
+        for (var i = 1; i < components.Count; i++)
+        {
+            if (components[i].Count > components[largestIdx].Count)
+                largestIdx = i;
+        }
+
+        for (var i = 0; i < components.Count; i++)
+        {
+            if (i == largestIdx)
+                continue;
+
+            var subset = components[i];
+            var splitNet = network.SplitOff(subset, reg.NextNetworkId++);
+            reg.Networks[splitNet.NetworkId] = splitNet;
+
+            foreach (var rUid in splitNet.Routers)
+            {
+                reg.RouterToNetwork[rUid] = splitNet;
+                routersToValidate?.Add(rUid);
+            }
+
+            modifiedNetworks.Add(splitNet);
+        }
+
+        modifiedNetworks.Add(network);
+    }
+
+    private HashSet<EntityUid> ComputeValidNeighbors(
+        NetworkRouterRegistrySingletonComponent reg,
+        EntityUid routerUid,
+        NetworkRouterComponent routerComp)
+    {
+        var neighbors = new HashSet<EntityUid>();
+
+        bool IsOperationalTopologyPeer(EntityUid candidateUid, out NetworkRouterComponent? candidateComp)
+        {
+            candidateComp = null;
+            if (candidateUid == routerUid ||
+                !Exists(candidateUid) ||
+                TerminatingOrDeleted(candidateUid) ||
+                _mobileRouterQuery.HasComp(candidateUid) ||
+                !_routerQuery.TryComp(candidateUid, out candidateComp) ||
+                !IsRouterOperational(candidateUid))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        // 1) Opt-in wireless peering using spatial grid/map indices (no global scan).
+        var peerRange = MathF.Max(0f, routerComp.WirelessPeerRange);
+        if (peerRange > 0f && _xformQuery.TryComp(routerUid, out var xform))
+        {
+            var coords = _transform.GetMapCoordinates(routerUid, xform);
+            if (coords.MapId != MapId.Nullspace)
+            {
+                var isCrossGrid = _crossGridRouterQuery.HasComp(routerUid);
+                var gridUid = xform.GridUid is { Valid: true } g ? g : (EntityUid?) null;
+
+                void TryWirelessPeer(EntityUid candidateUid)
+                {
+                    if (neighbors.Contains(candidateUid) || !IsOperationalTopologyPeer(candidateUid, out var candComp))
+                        return;
+
+                    var candPeerRange = MathF.Max(0f, candComp!.WirelessPeerRange);
+                    if (candPeerRange <= 0f)
+                        return;
+
+                    var candCoords = _transform.GetMapCoordinates(candidateUid);
+                    if (candCoords.MapId != coords.MapId)
+                        return;
+
+                    if (!isCrossGrid && !_crossGridRouterQuery.HasComp(candidateUid))
                     {
-                        if (sinkEnt != rUid && activeSet.Contains(sinkEnt))
-                            Connect(rUid, sinkEnt);
+                        var candGrid = _xformQuery.TryComp(candidateUid, out var cXform) && cXform.GridUid is { Valid: true } cg
+                            ? cg
+                            : (EntityUid?) null;
+                        if (gridUid == null || gridUid != candGrid)
+                            return;
+                    }
+
+                    if (!CanRoutersAutoLink(routerComp, candComp))
+                        return;
+
+                    var minRange = MathF.Min(peerRange, candPeerRange);
+                    if ((coords.Position - candCoords.Position).LengthSquared() <= minRange * minRange)
+                        neighbors.Add(candidateUid);
+                }
+
+                if (gridUid != null && reg.StaticRoutersByGrid.TryGetValue(gridUid.Value, out var sameGridRouters))
+                {
+                    foreach (var candUid in sameGridRouters)
+                        TryWirelessPeer(candUid);
+                }
+
+                if (reg.CrossGridRoutersByMap.TryGetValue(coords.MapId, out var mapCrossRouters))
+                {
+                    foreach (var candUid in mapCrossRouters)
+                        TryWirelessPeer(candUid);
+                }
+
+                if (isCrossGrid)
+                {
+                    var rangeVec = new Vector2(peerRange, peerRange);
+                    var worldAabb = new Box2(coords.Position - rangeVec, coords.Position + rangeVec);
+                    var nearbyGrids = new List<Entity<MapGridComponent>>();
+                    _mapSystem.FindGridsIntersecting(coords.MapId, worldAabb, ref nearbyGrids);
+                    foreach (var nearbyGrid in nearbyGrids)
+                    {
+                        if (nearbyGrid.Owner == gridUid)
+                            continue;
+
+                        if (reg.StaticRoutersByGrid.TryGetValue(nearbyGrid.Owner, out var otherGridRouters))
+                        {
+                            foreach (var candUid in otherGridRouters)
+                                TryWirelessPeer(candUid);
+                        }
                     }
                 }
             }
         }
 
-        // Partition operational routers into connected components (one RouterNetwork each).
-        var visited = new HashSet<EntityUid>(activeRouters.Count);
-        var bfs = new Queue<EntityUid>();
-
-        foreach (var (seedUid, _, _, _, _) in activeRouters)
+        // 2) Explicit peer links.
+        foreach (var peerUid in routerComp.ExplicitPeerRouters)
         {
-            if (!visited.Add(seedUid))
-                continue;
+            if (IsOperationalTopologyPeer(peerUid, out _))
+                neighbors.Add(peerUid);
+        }
 
-            var network = new RouterNetwork(reg.NextNetworkId++);
-            var members = new List<EntityUid>();
-            bfs.Enqueue(seedUid);
-
-            while (bfs.Count > 0)
+        // 3) DeviceLink peer links (both outgoing sinks and incoming sources for undirected symmetry).
+        if (_sourceQuery.TryComp(routerUid, out var srcComp))
+        {
+            foreach (var portId in _deviceLink.GetSourcePortIds((routerUid, srcComp)))
             {
-                var cur = bfs.Dequeue();
-                members.Add(cur);
-
-                var cache = EnsureComp<RouterDeviceCacheComponent>(cur);
-                network.AddRouter(cur, cache);
-                reg.RouterToNetwork[cur] = network;
-
-                foreach (var neighbor in adj[cur])
+                foreach (var sinkEnt in _deviceLink.GetLinkedSinks((routerUid, srcComp), portId))
                 {
-                    if (visited.Add(neighbor))
-                        bfs.Enqueue(neighbor);
+                    if (IsOperationalTopologyPeer(sinkEnt, out _))
+                        neighbors.Add(sinkEnt);
                 }
             }
-
-            foreach (var member in members)
-            {
-                foreach (var neighbor in adj[member])
-                    network.AddLink(member, neighbor);
-            }
-
-            SyncMergedDnsRecordsOnNetwork(network);
-            reg.Networks[network.NetworkId] = network;
         }
+
+        if (_sinkQuery.TryComp(routerUid, out var sinkComp))
+        {
+            foreach (var srcEnt in sinkComp.LinkedSources)
+            {
+                if (IsOperationalTopologyPeer(srcEnt, out _))
+                    neighbors.Add(srcEnt);
+            }
+        }
+
+        return neighbors;
     }
 
     public RouterNetwork? GetRouterNetwork(EntityUid routerUid)
@@ -476,10 +790,10 @@ public sealed partial class NetworkRouterSystem
         if (!Exists(routerUid) || TerminatingOrDeleted(routerUid))
             return null;
 
-        if (_routerQuery.TryComp(routerUid, out var rComp) && rComp.IsMobileRouter)
+        if (_mobileRouterQuery.TryComp(routerUid, out var mobileComp) &&
+            _routerQuery.TryComp(routerUid, out var rComp))
         {
-            var uplink = ResolveMobileRouterUplink((routerUid, rComp));
-            return uplink != null ? GetRouterNetwork(uplink.Value.Owner) : null;
+            return GetRouterNetwork((routerUid, mobileComp, rComp));
         }
 
         EnsureRouterNetworksBuilt();
@@ -489,59 +803,93 @@ public sealed partial class NetworkRouterSystem
         return reg!.RouterToNetwork.TryGetValue(routerUid, out var net) ? net : null;
     }
 
-    private Entity<NetworkRouterComponent>? ResolveMobileRouterUplink(Entity<NetworkRouterComponent> mobileRouter)
+    public RouterNetwork? GetRouterNetwork(Entity<MobileRouterComponent, NetworkRouterComponent> mobileRouter)
     {
-        if (!mobileRouter.Comp.IsMobileRouter || !IsRouterOperational(mobileRouter.Owner))
+        var uplink = ResolveMobileRouterUplink(mobileRouter);
+        return uplink != null ? GetRouterNetwork(uplink.Value.Owner) : null;
+    }
+
+    private Entity<NetworkRouterComponent>? ResolveMobileRouterUplink(Entity<MobileRouterComponent, NetworkRouterComponent> mobileRouter)
+    {
+        if (!IsRouterOperational(mobileRouter))
         {
-            mobileRouter.Comp.UplinkStaticRouter = null;
+            mobileRouter.Comp1.UplinkStaticRouter = null;
             return null;
         }
 
-        if (mobileRouter.Comp.UplinkStaticRouter is { Valid: true } existingUid &&
-            _routerQuery.TryComp(existingUid, out var existingComp) &&
-            !existingComp.IsMobileRouter &&
-            IsRouterOperational(existingUid) &&
-            IsMobileRouterInRangeOfStatic(mobileRouter, (existingUid, existingComp)))
+        if (mobileRouter.Comp1.UplinkStaticRouter is { Valid: true } existingUid &&
+            _routerQuery.TryComp(existingUid, out var existingComp))
         {
-            return (existingUid, existingComp);
+            if (_staticRouterQuery.TryComp(existingUid, out var existingStatic) &&
+                IsRouterOperational((existingUid, existingStatic, existingComp)) &&
+                IsMobileRouterInRangeOf(mobileRouter, (existingUid, existingStatic, existingComp), out _))
+            {
+                return (existingUid, existingComp);
+            }
+
+            if (_crossGridRouterQuery.TryComp(existingUid, out var existingCross) &&
+                IsRouterOperational((existingUid, existingCross, existingComp)) &&
+                IsMobileRouterInRangeOf(mobileRouter, (existingUid, existingCross, existingComp), out _))
+            {
+                return (existingUid, existingComp);
+            }
         }
 
         return RefreshMobileRouterUplink(mobileRouter);
     }
 
-    private Entity<NetworkRouterComponent>? RefreshMobileRouterUplink(Entity<NetworkRouterComponent> mobileRouter)
+    private Entity<NetworkRouterComponent>? RefreshMobileRouterUplink(Entity<MobileRouterComponent, NetworkRouterComponent> mobileRouter)
     {
-        if (!mobileRouter.Comp.IsMobileRouter || !IsRouterOperational(mobileRouter.Owner))
+        if (!IsRouterOperational(mobileRouter))
         {
-            mobileRouter.Comp.UplinkStaticRouter = null;
+            mobileRouter.Comp1.UplinkStaticRouter = null;
             return null;
         }
 
         var carrier = GetCarrierEntity(mobileRouter.Owner);
-        if (!Exists(carrier) || TerminatingOrDeleted(carrier))
+        if (!Exists(carrier) || TerminatingOrDeleted(carrier) || !_xformQuery.TryComp(carrier, out var mXform))
         {
-            mobileRouter.Comp.UplinkStaticRouter = null;
+            mobileRouter.Comp1.UplinkStaticRouter = null;
             return null;
         }
 
-        var mCoords = _transform.GetMapCoordinates(carrier);
+        var mCoords = _transform.GetMapCoordinates(carrier, mXform);
         if (mCoords.MapId == MapId.Nullspace)
         {
-            mobileRouter.Comp.UplinkStaticRouter = null;
+            mobileRouter.Comp1.UplinkStaticRouter = null;
             return null;
         }
 
         Entity<NetworkRouterComponent>? best = null;
         var bestDist = float.MaxValue;
+        var seen = new HashSet<EntityUid>();
 
-        var routerQuery = EntityQueryEnumerator<NetworkRouterComponent>();
-        while (routerQuery.MoveNext(out var rUid, out var rComp))
+        void ConsiderCandidate(EntityUid rUid)
         {
-            if (rUid == mobileRouter.Owner || rComp.IsMobileRouter || !IsRouterOperational(rUid))
-                continue;
+            if (rUid == mobileRouter.Owner || !seen.Add(rUid) || !_routerQuery.TryComp(rUid, out var rComp))
+                return;
 
-            if (!IsMobileRouterInRangeOfStatic(mobileRouter, (rUid, rComp), out var distSq))
-                continue;
+            float distSq;
+            if (_staticRouterQuery.TryComp(rUid, out var staticComp))
+            {
+                if (!IsRouterOperational((rUid, staticComp, rComp)) ||
+                    !IsMobileRouterInRangeOf(mobileRouter, (rUid, staticComp, rComp), out distSq))
+                {
+                    return;
+                }
+            }
+            else if (_crossGridRouterQuery.TryComp(rUid, out var crossComp))
+            {
+                if (!IsRouterOperational((rUid, crossComp, rComp)) ||
+                    !IsMobileRouterInRangeOf(mobileRouter, (rUid, crossComp, rComp), out distSq))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                return;
+            }
 
             if (distSq < bestDist)
             {
@@ -550,20 +898,39 @@ public sealed partial class NetworkRouterSystem
             }
         }
 
-        mobileRouter.Comp.UplinkStaticRouter = best?.Owner;
+        // 1) Static routers covering the mobile router's current chunk (uses static router range).
+        if (mXform.GridUid is { Valid: true } gridUid)
+        {
+            var localPos = Vector2.Transform(_transform.GetWorldPosition(mXform), _transform.GetInvWorldMatrix(gridUid));
+            var chunkIdx = ChunkEntitySystem.GetChunkIndices(localPos);
+            if (_chunkEntities.TryGetChunk(gridUid, chunkIdx, out var chunkEnt) &&
+                _netChunkQuery.TryComp(chunkEnt.Value.Owner, out var netChunk))
+            {
+                foreach (var rUid in netChunk.StaticRouters)
+                    ConsiderCandidate(rUid);
+            }
+        }
+
+        // 2) Cross-grid routers on the same map.
+        if (TryGetRegistry(out var reg))
+        {
+            foreach (var rUid in reg!.UnindexedCrossGridRouters)
+                ConsiderCandidate(rUid);
+
+            if (reg.CrossGridRoutersByMap.TryGetValue(mCoords.MapId, out var mapCrossRouters))
+            {
+                foreach (var rUid in mapCrossRouters)
+                    ConsiderCandidate(rUid);
+            }
+        }
+
+        mobileRouter.Comp1.UplinkStaticRouter = best?.Owner;
         return best;
     }
 
-    private bool IsMobileRouterInRangeOfStatic(
-        Entity<NetworkRouterComponent> mobileRouter,
-        Entity<NetworkRouterComponent> staticRouter)
-    {
-        return IsMobileRouterInRangeOfStatic(mobileRouter, staticRouter, out _);
-    }
-
-    private bool IsMobileRouterInRangeOfStatic(
-        Entity<NetworkRouterComponent> mobileRouter,
-        Entity<NetworkRouterComponent> staticRouter,
+    private bool IsMobileRouterInRangeOf(
+        Entity<MobileRouterComponent, NetworkRouterComponent> mobileRouter,
+        Entity<StaticRouterComponent, NetworkRouterComponent> staticRouter,
         out float distSq)
     {
         distSq = float.MaxValue;
@@ -571,22 +938,42 @@ public sealed partial class NetworkRouterSystem
         if (!_xformQuery.TryComp(mCarrier, out var mXform) || !_xformQuery.TryComp(staticRouter.Owner, out var sXform))
             return false;
 
-        if (!mobileRouter.Comp.AllowCrossGridAndSpace && !staticRouter.Comp.AllowCrossGridAndSpace)
-        {
-            if (mXform.GridUid is not { Valid: true } mg || sXform.GridUid != mg)
-                return false;
-        }
+        if (mXform.GridUid is not { Valid: true } mg || sXform.GridUid != mg)
+            return false;
 
         var mCoords = _transform.GetMapCoordinates(mCarrier, mXform);
         var sCoords = _transform.GetMapCoordinates(staticRouter.Owner, sXform);
         if (mCoords.MapId == MapId.Nullspace || mCoords.MapId != sCoords.MapId)
             return false;
 
-        if (!CanRoutersAutoLink(mobileRouter.Comp, staticRouter.Comp))
+        if (!CanRoutersAutoLink(mobileRouter.Comp2, staticRouter.Comp2))
             return false;
 
-        var range = MathF.Max(GetRouterRange(mobileRouter.Owner, mobileRouter.Comp), GetRouterRange(staticRouter.Owner, staticRouter.Comp));
+        var range = GetRouterRange(staticRouter.Owner, staticRouter.Comp2);
         distSq = (mCoords.Position - sCoords.Position).LengthSquared();
+        return distSq <= range * range;
+    }
+
+    private bool IsMobileRouterInRangeOf(
+        Entity<MobileRouterComponent, NetworkRouterComponent> mobileRouter,
+        Entity<CrossGridRouterComponent, NetworkRouterComponent> crossGridRouter,
+        out float distSq)
+    {
+        distSq = float.MaxValue;
+        var mCarrier = GetCarrierEntity(mobileRouter.Owner);
+        if (!_xformQuery.TryComp(mCarrier, out var mXform) || !_xformQuery.TryComp(crossGridRouter.Owner, out var cXform))
+            return false;
+
+        var mCoords = _transform.GetMapCoordinates(mCarrier, mXform);
+        var cCoords = _transform.GetMapCoordinates(crossGridRouter.Owner, cXform);
+        if (mCoords.MapId == MapId.Nullspace || mCoords.MapId != cCoords.MapId)
+            return false;
+
+        if (!CanRoutersAutoLink(mobileRouter.Comp2, crossGridRouter.Comp2))
+            return false;
+
+        var range = GetRouterRange(crossGridRouter.Owner, crossGridRouter.Comp2);
+        distSq = (mCoords.Position - cCoords.Position).LengthSquared();
         return distSq <= range * range;
     }
 
@@ -740,11 +1127,11 @@ public sealed partial class NetworkRouterSystem
             return true;
         }
 
-        var sHop = sRouter.Value.Comp.IsMobileRouter
-            ? ResolveMobileRouterUplink(sRouter.Value)
+        var sHop = _mobileRouterQuery.TryComp(sRouter.Value.Owner, out var sMobile)
+            ? ResolveMobileRouterUplink((sRouter.Value.Owner, sMobile, sRouter.Value.Comp))
             : sRouter;
-        var tHop = tRouter.Value.Comp.IsMobileRouter
-            ? ResolveMobileRouterUplink(tRouter.Value)
+        var tHop = _mobileRouterQuery.TryComp(tRouter.Value.Owner, out var tMobile)
+            ? ResolveMobileRouterUplink((tRouter.Value.Owner, tMobile, tRouter.Value.Comp))
             : tRouter;
 
         if (sHop == null || tHop == null)
@@ -818,14 +1205,16 @@ public sealed partial class NetworkRouterSystem
                    !IsGuidBlacklistedOnRouter(hop, targetGuid));
     }
 
-    private void ValidateActiveCrossRouterConnections()
+    private void ValidateActiveCrossRouterConnections(IEnumerable<EntityUid> affectedRouters)
     {
         var toBreak = new List<(EntityUid RouterUid, string ConnectionId, string Reason)>();
         var checkedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var transitQuery = EntityQueryEnumerator<ActiveRouterTransitConnectionsComponent>();
-        while (transitQuery.MoveNext(out var routerUid, out var transit))
+        foreach (var routerUid in affectedRouters)
         {
+            if (!_transitConnQuery.TryComp(routerUid, out var transit))
+                continue;
+
             foreach (var (connId, routeRef) in transit.Connections)
             {
                 if (!checkedIds.Add(connId))

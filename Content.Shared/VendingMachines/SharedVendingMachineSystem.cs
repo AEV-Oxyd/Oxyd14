@@ -61,6 +61,7 @@ public abstract partial class SharedVendingMachineSystem : EntitySystem
         {
             Contraband = component.Contraband,
             Broken = component.Broken,
+            StorageMode = component.StorageMode,
         };
 
         CopyInventory(component.Inventory, state.Inventory);

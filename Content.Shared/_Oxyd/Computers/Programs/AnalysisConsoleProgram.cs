@@ -16,6 +16,9 @@ public sealed partial class AnalysisConsoleProgramComponent : Component
     public string SelectedServerGuid = string.Empty;
 
     [DataField]
+    public bool ManuallyDisconnected;
+
+    [DataField]
     public string StatusMessage = "Ready.";
 
     [ViewVariables]

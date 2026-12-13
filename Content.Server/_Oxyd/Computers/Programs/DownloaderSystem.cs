@@ -99,6 +99,7 @@ public sealed partial class DownloaderSystem : EntitySystem
             return;
 
         ent.Comp.LastActor = args.Actor;
+        ent.Comp.ManuallyDisconnected = false;
         UpdateUi(ent.Owner, compUid, ent.Comp, args.Actor);
     }
 
@@ -138,11 +139,27 @@ public sealed partial class DownloaderSystem : EntitySystem
                 break;
 
             case DownloaderAction.SelectServer:
+                ent.Comp.ManuallyDisconnected = false;
                 ent.Comp.SelectedServerGuid = string.IsNullOrWhiteSpace(args.Parameter)
                     ? null
                     : ComputerRateLimitSystem.Clamp(args.Parameter.Trim().ToUpperInvariant(), 48);
                 ent.Comp.StatusMessage = "Switched repository server.";
                 sendToast = false;
+                break;
+
+            case DownloaderAction.DisconnectServer:
+                var onlineRepos = _dataServer.GetOnlineRepositoryServers(compUid, out _);
+                if (onlineRepos.Count == 1)
+                {
+                    ent.Comp.ManuallyDisconnected = false;
+                    ent.Comp.SelectedServerGuid = onlineRepos[0].Guid;
+                    ent.Comp.StatusMessage = $"Reconnected to {onlineRepos[0].Name} — only 1 repository server available on the network.";
+                }
+                else
+                {
+                    ent.Comp.ManuallyDisconnected = true;
+                    ent.Comp.StatusMessage = "Disconnected from repository server.";
+                }
                 break;
 
             case DownloaderAction.DownloadItem:
@@ -386,7 +403,7 @@ public sealed partial class DownloaderSystem : EntitySystem
 
         var hasNic = _router.HasActiveNetworkCard(compUid);
         var servers = _dataServer.GetOnlineRepositoryServers(compUid, out var err);
-        var serverOnline = servers.Count > 0;
+        var serverOnline = !dlComp.ManuallyDisconnected && servers.Count > 0;
         DataServerSystem.RepositoryServerInfo? selectedServer = null;
         if (serverOnline)
         {

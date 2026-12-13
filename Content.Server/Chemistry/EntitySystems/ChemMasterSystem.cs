@@ -229,25 +229,44 @@ namespace Content.Server.Chemistry.EntitySystems
             if (maybeContainer is not { Valid: true } container
                 || !TryComp(container, out StorageComponent? storage))
             {
+                UpdateUiState(chemMaster, statusFeedback: "Insert a pill canister into the output slot.");
                 return; // output can't fit pills
             }
 
             // Ensure the number is valid.
-            if (message.Number == 0 || !_storageSystem.HasSpace((container, storage)))
+            if (message.Number == 0)
+            {
+                UpdateUiState(chemMaster, statusFeedback: "Invalid pill count.");
                 return;
+            }
+
+            if (!_storageSystem.HasSpace((container, storage)))
+            {
+                UpdateUiState(chemMaster, statusFeedback: "Output pill canister is full.");
+                return;
+            }
 
             // Ensure the amount is valid.
             if (message.Dosage == 0 || message.Dosage > chemMaster.Comp.PillDosageLimit)
+            {
+                UpdateUiState(chemMaster, statusFeedback: $"Pill dosage must be between 1u and {chemMaster.Comp.PillDosageLimit}u.");
                 return;
+            }
 
             // Ensure label length is within the character limit.
             if (message.Label.Length > SharedChemMaster.LabelMaxLength)
+            {
+                UpdateUiState(chemMaster, statusFeedback: "Label is too long.");
                 return;
+            }
 
             var needed = message.Dosage * message.Number;
 
-            if (!WithdrawFromSource(chemMaster, needed, user, out var withdrawal))
+            if (!WithdrawFromSource(chemMaster, needed, user, out var withdrawal, out var failReason))
+            {
+                UpdateUiState(chemMaster, statusFeedback: failReason);
                 return;
+            }
             _labelSystem.Label(container, message.Label);
 
             for (var i = 0; i < message.Number; i++)
@@ -280,19 +299,35 @@ namespace Content.Server.Chemistry.EntitySystems
             if (maybeContainer is not { Valid: true } container
                 || !_solutionContainerSystem.TryGetSolution(container, SharedChemMaster.BottleSolutionName, out var soln, out var solution))
             {
+                UpdateUiState(chemMaster, statusFeedback: "Insert a bottle into the output slot.");
                 return; // output can't fit reagents
             }
 
             // Ensure the amount is valid.
-            if (message.Dosage == 0 || message.Dosage > solution.AvailableVolume)
+            if (message.Dosage == 0)
+            {
+                UpdateUiState(chemMaster, statusFeedback: "Invalid bottle dosage.");
                 return;
+            }
+
+            if (message.Dosage > solution.AvailableVolume)
+            {
+                UpdateUiState(chemMaster, statusFeedback: $"Bottle only has {solution.AvailableVolume}u space remaining.");
+                return;
+            }
 
             // Ensure label length is within the character limit.
             if (message.Label.Length > SharedChemMaster.LabelMaxLength)
+            {
+                UpdateUiState(chemMaster, statusFeedback: "Label is too long.");
                 return;
+            }
 
-            if (!WithdrawFromSource(chemMaster, message.Dosage, user, out var withdrawal))
+            if (!WithdrawFromSource(chemMaster, message.Dosage, user, out var withdrawal, out var failReason))
+            {
+                UpdateUiState(chemMaster, statusFeedback: failReason);
                 return;
+            }
 
             _labelSystem.Label(container, message.Label);
             _solutionContainerSystem.TryAddSolution(soln.Value, withdrawal);
@@ -309,9 +344,11 @@ namespace Content.Server.Chemistry.EntitySystems
             Entity<ChemMasterComponent> chemMaster,
             FixedPoint2 neededVolume,
             EntityUid? user,
-            [NotNullWhen(returnValue: true)] out Solution? outputSolution)
+            [NotNullWhen(returnValue: true)] out Solution? outputSolution,
+            out string failReason)
         {
             outputSolution = null;
+            failReason = "Insufficient reagents in selected draw source.";
 
             Solution? solution;
             Entity<SolutionComponent>? soln = null;
@@ -320,10 +357,14 @@ namespace Content.Server.Chemistry.EntitySystems
             {
                 case ChemMasterDrawSource.Internal:
                     if (!_solutionContainerSystem.TryGetSolution(chemMaster.Owner, SharedChemMaster.BufferSolutionName, out _, out solution))
+                    {
+                        failReason = "Buffer is empty.";
                         return false;
+                    }
 
                     if (solution.Volume == 0)
                     {
+                        failReason = "Buffer is empty.";
                         if (user is { } uid)
                             _popupSystem.PopupCursor(Loc.GetString("chem-master-window-buffer-empty-text"), uid);
 
@@ -331,6 +372,7 @@ namespace Content.Server.Chemistry.EntitySystems
                     }
                     if (neededVolume > solution.Volume)
                     {
+                        failReason = $"Not enough reagents in buffer ({solution.Volume}u / {neededVolume}u).";
                         if (user is { } uid)
                             _popupSystem.PopupCursor(Loc.GetString("chem-master-window-buffer-low-text"), uid);
 
@@ -342,16 +384,21 @@ namespace Content.Server.Chemistry.EntitySystems
                 case ChemMasterDrawSource.External:
                     if (_itemSlotsSystem.GetItemOrNull(chemMaster.Owner, SharedChemMaster.InputSlotName) is not {} container)
                     {
+                        failReason = "Insert a beaker into the input slot.";
                         if (user.HasValue)
                             _popupSystem.PopupCursor(Loc.GetString("chem-master-window-no-beaker-text"), user.Value);
                         return false;
                     }
 
                     if (!_solutionContainerSystem.TryGetFitsInDispenser(container, out soln, out solution))
+                    {
+                        failReason = "Input container does not hold reagents.";
                         return false;
+                    }
 
                     if (solution.Volume == 0)
                     {
+                        failReason = "Input beaker is empty.";
                         if (user is { } uid)
                             _popupSystem.PopupCursor(Loc.GetString("chem-master-window-beaker-empty-text"), uid);
 
@@ -359,6 +406,7 @@ namespace Content.Server.Chemistry.EntitySystems
                     }
                     if (neededVolume > solution.Volume)
                     {
+                        failReason = $"Not enough reagents in input beaker ({solution.Volume}u / {neededVolume}u).";
                         if (user is { } uid)
                             _popupSystem.PopupCursor(Loc.GetString("chem-master-window-beaker-low-text"), uid);
 
@@ -376,6 +424,7 @@ namespace Content.Server.Chemistry.EntitySystems
             if (soln.HasValue)
                 _solutionContainerSystem.UpdateChemicals(soln.Value);
 
+            failReason = string.Empty;
             return true;
         }
 
@@ -616,8 +665,8 @@ namespace Content.Server.Chemistry.EntitySystems
             if (dosage == 0 || dosage > solution.AvailableVolume)
                 return $"Syringe only has {solution.AvailableVolume}u space remaining.";
 
-            if (!WithdrawFromSource(chemMaster, dosage, user, out var withdrawal))
-                return "Insufficient reagents in selected draw source.";
+            if (!WithdrawFromSource(chemMaster, dosage, user, out var withdrawal, out var failReason))
+                return failReason;
 
             _labelSystem.Label(container, label);
             _solutionContainerSystem.TryAddSolution(soln.Value, withdrawal);

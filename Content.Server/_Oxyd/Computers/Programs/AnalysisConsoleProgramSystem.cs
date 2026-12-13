@@ -6,6 +6,7 @@ using Content.Server.Research.Systems;
 using Content.Server.Xenoarchaeology.Artifact;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Hardware;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Components;
@@ -55,6 +56,7 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
         Subs.BuiEvents<AnalysisConsoleProgramComponent>(ProgramUiKey.Key, subs =>
         {
             subs.Event<BoundUIOpenedEvent>(OnBuiOpened);
+            subs.Event<BoundUIClosedEvent>(OnBuiClosed);
             subs.Event<AnalysisConsoleActionMessage>(OnUiAction);
         });
     }
@@ -78,17 +80,18 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnResearchServiceChanged(ref NetworkResearchServiceChangedEvent ev)
+    private void OnTerminated(Entity<AnalysisConsoleProgramComponent> ent, ref ProgramTerminatedEvent args)
     {
-        var query = EntityQueryEnumerator<AnalysisConsoleProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (prog.Computer is not { } compUid)
-                continue;
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Analysis console terminated.");
+    }
 
-            if (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                UpdateUi(progUid, compUid, comp);
-        }
+    [SubscribeLocalEvent]
+    private void OnServiceSubscriptionChanged(Entity<AnalysisConsoleProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.ResearchSubscription)
+            return;
+
+        UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -106,13 +109,14 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnServerUpdated(ref ResearchServerUpdatedEvent ev)
     {
-        var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.Server);
-        if (reachableComputers.Count == 0)
-            return;
-
-        _computer.ForEachRunningProgramOnComputers<AnalysisConsoleProgramComponent>(
-            reachableComputers,
-            (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
+        _router.ForEachServiceSubscriber(
+            ev.Server,
+            NetworkConnectionType.ResearchSubscription,
+            (progUid, compUid) =>
+            {
+                if (TryComp<AnalysisConsoleProgramComponent>(progUid, out var comp))
+                    UpdateUi(progUid, compUid, comp);
+            });
     }
 
     [SubscribeLocalEvent]
@@ -132,7 +136,18 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
         if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
             return;
 
+        ent.Comp.ManuallyDisconnected = false;
         UpdateUi(ent.Owner, compUid, ent.Comp);
+    }
+
+    private void OnBuiClosed(Entity<AnalysisConsoleProgramComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (!_ui.IsUiOpen(ent.Owner, ProgramUiKey.Key) &&
+            _programQuery.TryComp(ent.Owner, out var prog) &&
+            prog.Computer is { } compUid)
+        {
+            _router.UnsubscribeFromService(compUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Analysis console closed.");
+        }
     }
 
     private void OnUiAction(Entity<AnalysisConsoleProgramComponent> ent, ref AnalysisConsoleActionMessage args)
@@ -161,6 +176,7 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
                 if (string.IsNullOrEmpty(targetGuid))
                     break;
 
+                ent.Comp.ManuallyDisconnected = false;
                 ent.Comp.SelectedServerGuid = targetGuid;
                 if (TryResolveConnectedServer(compUid, ent.Comp, out _, out var srvComp))
                     ent.Comp.StatusMessage = $"Target R&D Server: {srvComp.ServerName} [{targetGuid}].";
@@ -169,8 +185,20 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
                 break;
 
             case AnalysisConsoleAction.DisconnectServer:
-                ent.Comp.SelectedServerGuid = string.Empty;
-                ent.Comp.StatusMessage = "Disconnected from R&D Server.";
+                var onlineServers = DiscoverResearchServers(compUid).FindAll(s => s.Online);
+                if (onlineServers.Count == 1)
+                {
+                    var onlySrv = onlineServers[0];
+                    ent.Comp.ManuallyDisconnected = false;
+                    ent.Comp.SelectedServerGuid = onlySrv.Guid;
+                    ent.Comp.StatusMessage = $"Reconnected to {onlySrv.Server.ServerName} — only 1 R&D Server available on the network.";
+                }
+                else
+                {
+                    ent.Comp.ManuallyDisconnected = true;
+                    _router.UnsubscribeFromService(compUid, ent.Owner, NetworkConnectionType.ResearchSubscription, "Disconnected from R&D Server.");
+                    ent.Comp.StatusMessage = "Disconnected from R&D Server.";
+                }
                 break;
 
             case AnalysisConsoleAction.ExtractPoints:
@@ -326,6 +354,9 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
         srvUid = EntityUid.Invalid;
         srvComp = null;
 
+        if (comp.ManuallyDisconnected)
+            return false;
+
         var servers = DiscoverResearchServers(compUid);
         if (servers.Count == 0)
             return false;
@@ -379,6 +410,7 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
 
         if (_computer.IsHostLocked(compUid))
         {
+            _router.UnsubscribeFromService(compUid, progUid, NetworkConnectionType.ResearchSubscription, "Terminal locked.");
             _ui.SetUiState(progUid, ProgramUiKey.Key, new AnalysisConsoleUiState(
                 isLocked: true,
                 isNetworkConnected: false,
@@ -404,7 +436,16 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
             serverSummaries.Add(new AnalysisServerSummaryDto(s.Guid, s.Server.ServerName, s.Server.Points, s.Online));
         }
 
-        var connected = TryResolveConnectedServer(compUid, comp, out _, out var srvComp);
+        var connected = TryResolveConnectedServer(compUid, comp, out var srvUid, out var srvComp);
+        if (!comp.ManuallyDisconnected)
+        {
+            _router.SubscribeToService(
+                compUid,
+                progUid,
+                NetworkConnectionType.ResearchSubscription,
+                "Analysis Console Subscription",
+                preferredServerUid: connected ? srvUid : null);
+        }
         var hasAnalyzer = TryResolveAnalyzer(compUid, out var analyzer, out var isAnalyzerPowered);
 
         NetEntity? artifactNet = null;

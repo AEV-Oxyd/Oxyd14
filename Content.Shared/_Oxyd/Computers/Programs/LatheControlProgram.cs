@@ -58,6 +58,9 @@ public sealed partial class LatheControlProgramComponent : Component
     public string SelectedServerGuid = string.Empty;
 
     [DataField]
+    public bool ManuallyDisconnected;
+
+    [DataField]
     public string ConnectedResearchServerName = string.Empty;
 }
 
@@ -140,6 +143,9 @@ public sealed class LatheControlUiState : BoundUserInterfaceState
     public bool SelectedRecipeFromDisk { get; }
     public bool HasResearchSync { get; }
     public string ResearchServerName { get; }
+    public bool IsNetworkConnected { get; }
+    public string ConnectedResearchServerGuid { get; }
+    public List<ResearchServerSummaryDto> AvailableResearchServers { get; }
 
     public LatheControlUiState(
         bool hasTelemetry,
@@ -161,7 +167,10 @@ public sealed class LatheControlUiState : BoundUserInterfaceState
         string selectedRecipeFilePath = "",
         bool selectedRecipeFromDisk = false,
         bool hasResearchSync = false,
-        string researchServerName = "")
+        string researchServerName = "",
+        bool isNetworkConnected = false,
+        string connectedResearchServerGuid = "",
+        List<ResearchServerSummaryDto>? availableResearchServers = null)
     {
         HasTelemetry = hasTelemetry;
         IsDeviceLinkEnabled = isDeviceLinkEnabled;
@@ -183,6 +192,9 @@ public sealed class LatheControlUiState : BoundUserInterfaceState
         SelectedRecipeFromDisk = selectedRecipeFromDisk;
         HasResearchSync = hasResearchSync;
         ResearchServerName = researchServerName;
+        IsNetworkConnected = isNetworkConnected;
+        ConnectedResearchServerGuid = connectedResearchServerGuid;
+        AvailableResearchServers = availableResearchServers ?? new List<ResearchServerSummaryDto>();
     }
 }
 
@@ -197,7 +209,9 @@ public enum LatheControlAction : byte
     DecryptBlueprint,
     EjectDisk,
     SelectRecipe,
-    SyncResearch
+    SyncResearch,
+    SelectServer,
+    DisconnectServer
 }
 
 [Serializable, NetSerializable]

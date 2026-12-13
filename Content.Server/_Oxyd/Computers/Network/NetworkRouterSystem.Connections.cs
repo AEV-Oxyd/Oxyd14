@@ -3,6 +3,8 @@ using Content.Server._Oxyd.Computers.ScreenSharing;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared._Oxyd.Computers.Servers;
+using Content.Shared.Research.Components;
 using Robust.Shared.GameObjects;
 
 namespace Content.Server._Oxyd.Computers.Network;
@@ -77,6 +79,7 @@ public sealed partial class NetworkRouterSystem
 
             if (connectionType != NetworkConnectionType.DeviceControl &&
                 connectionType != NetworkConnectionType.RecordSubscription &&
+                connectionType != NetworkConnectionType.ResearchSubscription &&
                 _computer.IsHostLocked(tComp, targetComp))
             {
                 error = "Target host machine is physically locked.";
@@ -172,7 +175,8 @@ public sealed partial class NetworkRouterSystem
         var srcGuid = EnsureDeviceGuid(sComp);
         var dstGuid = EnsureDeviceGuid(targetUid);
         var protoTag = connectionType.ToProtocolTag();
-        var connId = connectionType == NetworkConnectionType.RecordSubscription &&
+        var connId = (connectionType == NetworkConnectionType.RecordSubscription ||
+                      connectionType == NetworkConnectionType.ResearchSubscription) &&
                      credentials.InitiatorProgramUid is { Valid: true } subProgUid
             ? $"{protoTag}-{srcGuid}-{dstGuid}-{subProgUid.Id}"
             : $"{protoTag}-{srcGuid}-{dstGuid}";
@@ -773,56 +777,492 @@ public sealed partial class NetworkRouterSystem
             NotifyEndpointConnectionClosed(rec, reason);
     }
 
-    public bool EnsureRecordSubscription(
+    public static bool IsServiceSubscriptionType(NetworkConnectionType type) =>
+        type == NetworkConnectionType.ResearchSubscription ||
+        type == NetworkConnectionType.RecordSubscription;
+
+    public static bool TryGetServiceTypeForComponent(Type compType, out NetworkConnectionType serviceType)
+    {
+        if (compType == typeof(ResearchServerComponent))
+        {
+            serviceType = NetworkConnectionType.ResearchSubscription;
+            return true;
+        }
+
+        if (compType == typeof(DataServerComponent))
+        {
+            serviceType = NetworkConnectionType.RecordSubscription;
+            return true;
+        }
+
+        serviceType = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Registers (or updates) a program's network-level subscription to a service type.
+    /// Always succeeds as a subscription even when no server is currently reachable;
+    /// when a server later comes online or joins the network, the router automatically
+    /// binds it and raises <see cref="NetworkServiceSubscriptionChangedEvent"/> on the program.
+    /// Returns the currently bound server entity, or null if none is reachable yet.
+    /// </summary>
+    public EntityUid? SubscribeToService(
         EntityUid clientCompUid,
-        EntityUid serverCompUid,
         EntityUid programUid,
-        string description)
+        NetworkConnectionType serviceType,
+        string description,
+        EntityUid? preferredServerUid = null)
     {
         var sComp = UnwrapComputerEntity(clientCompUid);
-        var tComp = UnwrapComputerEntity(serverCompUid);
-        if (!Exists(sComp) || !Exists(tComp) || !Exists(programUid) || sComp == tComp)
-            return false;
+        if (!Exists(sComp) || TerminatingOrDeleted(sComp) || !Exists(programUid) || TerminatingOrDeleted(programUid))
+            return null;
 
-        if (_activeConnQuery.TryComp(sComp, out var activeConns))
+        var subs = EnsureComp<NetworkServiceSubscriptionsComponent>(sComp);
+        NetworkServiceSubscriptionEntry? entry = null;
+        foreach (var existing in subs.Subscriptions)
         {
-            foreach (var rec in activeConns.Connections)
+            if (existing.ProgramUid == programUid && existing.ServiceType == serviceType)
             {
-                if (rec.ConnectionType == NetworkConnectionType.RecordSubscription &&
-                    rec.ProgramUid == programUid &&
-                    rec.PeerUid == tComp)
-                {
-                    return true;
-                }
+                entry = existing;
+                break;
             }
         }
 
-        CloseRecordSubscriptionsForProgram(sComp, programUid, "Switching record server subscription.");
+        if (entry == null)
+        {
+            entry = new NetworkServiceSubscriptionEntry
+            {
+                ProgramUid = programUid,
+                ServiceType = serviceType,
+                Description = description,
+                PreferredServerUid = preferredServerUid
+            };
+            subs.Subscriptions.Add(entry);
+        }
+        else
+        {
+            entry.Description = description;
+            entry.PreferredServerUid = preferredServerUid;
+        }
+
+        var reg = GetOrCreateRegistry();
+        if (reg != null)
+        {
+            if (!reg.ServiceSubscribersByType.TryGetValue(serviceType, out var set))
+            {
+                set = new HashSet<EntityUid>();
+                reg.ServiceSubscribersByType[serviceType] = set;
+            }
+            set.Add(sComp);
+        }
+
+        TryBindServiceSubscription(sComp, entry, notifyOnChange: false, reason: "Service subscription initialized.");
+        return entry.BoundServerUid;
+    }
+
+    /// <summary>
+    /// Removes a program's network-level subscription to a service type and closes any active
+    /// underlying persistent connection without raising a spurious disconnect event.
+    /// </summary>
+    public void UnsubscribeFromService(
+        EntityUid clientCompUid,
+        EntityUid programUid,
+        NetworkConnectionType serviceType,
+        string reason = "Service subscriber closed.")
+    {
+        var sComp = UnwrapComputerEntity(clientCompUid);
+        if (!Exists(sComp))
+            return;
+
+        if (_serviceSubQuery.TryComp(sComp, out var subs))
+        {
+            for (var i = subs.Subscriptions.Count - 1; i >= 0; i--)
+            {
+                var entry = subs.Subscriptions[i];
+                if (entry.ProgramUid == programUid && entry.ServiceType == serviceType)
+                {
+                    entry.BoundServerUid = null;
+                    subs.Subscriptions.RemoveAt(i);
+                }
+            }
+
+            var stillHasType = false;
+            foreach (var remaining in subs.Subscriptions)
+            {
+                if (remaining.ServiceType == serviceType)
+                {
+                    stillHasType = true;
+                    break;
+                }
+            }
+
+            if (!stillHasType && TryGetRegistry(out var reg) && reg != null &&
+                reg.ServiceSubscribersByType.TryGetValue(serviceType, out var set))
+            {
+                set.Remove(sComp);
+            }
+
+            if (subs.Subscriptions.Count == 0)
+                RemCompDeferred<NetworkServiceSubscriptionsComponent>(sComp);
+        }
+
+        CloseServiceSubscriptionsForProgram(sComp, programUid, serviceType, reason);
+    }
+
+    /// <summary>
+    /// Returns true if the program's subscription to <paramref name="serviceType"/> is currently bound
+    /// to an operational server (lazily attempting a bind if currently unbound).
+    /// </summary>
+    public bool TryGetSubscribedServiceServer(
+        EntityUid clientCompUid,
+        EntityUid programUid,
+        NetworkConnectionType serviceType,
+        out EntityUid serverUid)
+    {
+        serverUid = EntityUid.Invalid;
+        var sComp = UnwrapComputerEntity(clientCompUid);
+        if (!Exists(sComp) || !_serviceSubQuery.TryComp(sComp, out var subs))
+            return false;
+
+        foreach (var entry in subs.Subscriptions)
+        {
+            if (entry.ProgramUid != programUid || entry.ServiceType != serviceType)
+                continue;
+
+            if (entry.BoundServerUid is { Valid: true } bound &&
+                Exists(bound) &&
+                !TerminatingOrDeleted(bound) &&
+                HasActiveServiceConnection(sComp, programUid, serviceType, bound))
+            {
+                serverUid = bound;
+                return true;
+            }
+
+            if (TryBindServiceSubscription(sComp, entry, notifyOnChange: false, reason: "Service server connected.") &&
+                entry.BoundServerUid is { Valid: true } newlyBound)
+            {
+                serverUid = newlyBound;
+                return true;
+            }
+
+            return false;
+        }
+
+        return false;
+    }
+
+    public bool HasBoundServiceSubscription(
+        EntityUid clientCompUid,
+        EntityUid programUid,
+        NetworkConnectionType serviceType)
+    {
+        return TryGetSubscribedServiceServer(clientCompUid, programUid, serviceType, out _);
+    }
+
+    private bool HasActiveServiceConnection(
+        EntityUid sComp,
+        EntityUid programUid,
+        NetworkConnectionType serviceType,
+        EntityUid serverUid)
+    {
+        var tComp = UnwrapComputerEntity(serverUid);
+        if (!_activeConnQuery.TryComp(sComp, out var activeConns))
+            return false;
+
+        foreach (var rec in activeConns.Connections)
+        {
+            if (rec.ConnectionType == serviceType &&
+                rec.ProgramUid == programUid &&
+                rec.PeerUid == tComp)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private EntityUid? FindAvailableServiceServer(
+        EntityUid sComp,
+        NetworkConnectionType serviceType,
+        EntityUid? preferredServerUid)
+    {
+        if (!IsNetworkConnected(sComp))
+            return null;
+
+        bool IsServerOperational(EntityUid srvUid)
+        {
+            if (!Exists(srvUid) || TerminatingOrDeleted(srvUid))
+                return false;
+
+            if (_powerQuery.TryComp(srvUid, out var apc) && !apc.Powered)
+                return false;
+
+            if (_hostQuery.HasComp(srvUid) && (!IsRouterOperational(srvUid) || !IsNetworkConnected(srvUid)))
+                return false;
+
+            var srvComp = UnwrapComputerEntity(srvUid);
+            return srvComp != sComp && CanConnect(sComp, srvComp, out _, out _, out _);
+        }
+
+        if (serviceType == NetworkConnectionType.ResearchSubscription)
+        {
+            EntityUid? fallback = null;
+            foreach (var (srvUid, _) in GetReachableDevicesWithComp<ResearchServerComponent>(sComp))
+            {
+                if (!IsServerOperational(srvUid))
+                    continue;
+
+                if (preferredServerUid is { Valid: true } pref &&
+                    (srvUid == pref || UnwrapComputerEntity(srvUid) == UnwrapComputerEntity(pref)))
+                {
+                    return srvUid;
+                }
+
+                fallback ??= srvUid;
+            }
+
+            return fallback;
+        }
+
+        if (serviceType == NetworkConnectionType.RecordSubscription)
+        {
+            EntityUid? fallback = null;
+            foreach (var (srvUid, _) in GetReachableDevicesWithComp<DataServerComponent>(sComp))
+            {
+                if (!IsServerOperational(srvUid))
+                    continue;
+
+                if (preferredServerUid is { Valid: true } pref &&
+                    (srvUid == pref || UnwrapComputerEntity(srvUid) == UnwrapComputerEntity(pref)))
+                {
+                    return srvUid;
+                }
+
+                fallback ??= srvUid;
+            }
+
+            return fallback;
+        }
+
+        return null;
+    }
+
+    private bool TryBindServiceSubscription(
+        EntityUid sComp,
+        NetworkServiceSubscriptionEntry entry,
+        bool notifyOnChange,
+        string reason = "Service server connected.")
+    {
+        if (!Exists(sComp) || TerminatingOrDeleted(sComp) ||
+            !Exists(entry.ProgramUid) || TerminatingOrDeleted(entry.ProgramUid))
+        {
+            entry.BoundServerUid = null;
+            return false;
+        }
+
+        var prevBound = entry.BoundServerUid;
+        var targetSrv = FindAvailableServiceServer(sComp, entry.ServiceType, entry.PreferredServerUid);
+
+        if (targetSrv is not { Valid: true } srvUid)
+        {
+            if (prevBound != null)
+            {
+                entry.BoundServerUid = null;
+                CloseServiceSubscriptionsForProgram(sComp, entry.ProgramUid, entry.ServiceType, reason);
+                if (notifyOnChange)
+                    RaiseServiceSubscriptionChanged(entry.ProgramUid, entry.ServiceType, sComp, null, reason);
+            }
+
+            return false;
+        }
+
+        var tComp = UnwrapComputerEntity(srvUid);
+        if (prevBound is { Valid: true } existingSrv &&
+            UnwrapComputerEntity(existingSrv) == tComp &&
+            HasActiveServiceConnection(sComp, entry.ProgramUid, entry.ServiceType, existingSrv))
+        {
+            entry.BoundServerUid = srvUid;
+            return true;
+        }
+
+        // Clear BoundServerUid before closing the previous connection so NotifyEndpointConnectionClosed
+        // does not fire an intermediate disconnect event during an intentional switch.
+        entry.BoundServerUid = null;
+        CloseServiceSubscriptionsForProgram(sComp, entry.ProgramUid, entry.ServiceType, "Switching service subscription.");
 
         var creds = new NetworkConnectionCredentials
         {
             AllowPublicRead = true,
             RequirePassword = false,
-            InitiatorProgramUid = programUid,
-            Description = description
+            InitiatorProgramUid = entry.ProgramUid,
+            Description = entry.Description
         };
 
-        return AttemptConnection(
+        var ok = AttemptConnection(
             sComp,
             tComp,
-            NetworkConnectionType.RecordSubscription,
+            entry.ServiceType,
             creds,
             out _,
             out _,
             out _,
             out _,
             registerPersistentConnection: true);
+
+        if (!ok)
+        {
+            if (prevBound != null && notifyOnChange)
+                RaiseServiceSubscriptionChanged(entry.ProgramUid, entry.ServiceType, sComp, null, reason);
+            return false;
+        }
+
+        entry.BoundServerUid = srvUid;
+        if (notifyOnChange && prevBound != srvUid)
+            RaiseServiceSubscriptionChanged(entry.ProgramUid, entry.ServiceType, sComp, srvUid, reason);
+
+        return true;
     }
 
-    public void CloseRecordSubscriptionsForProgram(
+    private void RaiseServiceSubscriptionChanged(
+        EntityUid programUid,
+        NetworkConnectionType serviceType,
+        EntityUid computerUid,
+        EntityUid? serverUid,
+        string reason)
+    {
+        if (!Exists(programUid) || TerminatingOrDeleted(programUid))
+            return;
+
+        var ev = new NetworkServiceSubscriptionChangedEvent(serviceType, computerUid, serverUid, reason);
+        RaiseLocalEvent(programUid, ref ev);
+    }
+
+    private void ReconcileServiceSubscribersForNewServer(
+        EntityUid routerUid,
+        EntityUid serverUid,
+        NetworkConnectionType serviceType)
+    {
+        if (!TryGetRegistry(out var reg) || reg == null ||
+            !reg.ServiceSubscribersByType.TryGetValue(serviceType, out var subscribers) ||
+            subscribers.Count == 0)
+        {
+            return;
+        }
+
+        var serverNet = GetRouterNetwork(routerUid);
+        var snapshot = subscribers.ToList();
+        foreach (var compUid in snapshot)
+        {
+            if (!Exists(compUid) || TerminatingOrDeleted(compUid) ||
+                !_serviceSubQuery.TryComp(compUid, out var subs))
+            {
+                subscribers.Remove(compUid);
+                continue;
+            }
+
+            var subRouter = FindNearestRouter(compUid);
+            if (subRouter == null)
+                continue;
+
+            var sameReach = subRouter.Value.Owner == routerUid ||
+                            (serverNet != null && serverNet.Routers.Contains(subRouter.Value.Owner));
+            if (!sameReach)
+                continue;
+
+            var entriesSnapshot = subs.Subscriptions.ToList();
+            foreach (var entry in entriesSnapshot)
+            {
+                if (entry.ServiceType != serviceType)
+                    continue;
+
+                if (entry.BoundServerUid == null ||
+                    (entry.PreferredServerUid is { Valid: true } pref &&
+                     (pref == serverUid || UnwrapComputerEntity(pref) == UnwrapComputerEntity(serverUid)) &&
+                     entry.BoundServerUid != serverUid))
+                {
+                    TryBindServiceSubscription(compUid, entry, notifyOnChange: true, reason: "Service server connected.");
+                }
+            }
+        }
+    }
+
+    private void ReconcileServiceSubscriptionsForComputer(EntityUid compUid, string reason = "Network connected.")
+    {
+        var sComp = UnwrapComputerEntity(compUid);
+        if (!Exists(sComp) || TerminatingOrDeleted(sComp) ||
+            !_serviceSubQuery.TryComp(sComp, out var subs) ||
+            subs.Subscriptions.Count == 0)
+        {
+            return;
+        }
+
+        var snapshot = subs.Subscriptions.ToList();
+        foreach (var entry in snapshot)
+        {
+            if (entry.BoundServerUid == null)
+                TryBindServiceSubscription(sComp, entry, notifyOnChange: true, reason: reason);
+        }
+    }
+
+    private void ReconcileUnboundServiceSubscribersInNetwork(RouterNetwork network)
+    {
+        if (!TryGetRegistry(out var reg) || reg == null || reg.ServiceSubscribersByType.Count == 0)
+            return;
+
+        foreach (var (serviceType, subscribers) in reg.ServiceSubscribersByType)
+        {
+            if (subscribers.Count == 0)
+                continue;
+
+            var snapshot = subscribers.ToList();
+            foreach (var compUid in snapshot)
+            {
+                if (!Exists(compUid) || TerminatingOrDeleted(compUid) ||
+                    !_serviceSubQuery.TryComp(compUid, out var subs))
+                {
+                    subscribers.Remove(compUid);
+                    continue;
+                }
+
+                var subRouter = FindNearestRouter(compUid);
+                if (subRouter == null || !network.Routers.Contains(subRouter.Value.Owner))
+                    continue;
+
+                var entriesSnapshot = subs.Subscriptions.ToList();
+                foreach (var entry in entriesSnapshot)
+                {
+                    if (entry.ServiceType == serviceType && entry.BoundServerUid == null)
+                        TryBindServiceSubscription(compUid, entry, notifyOnChange: true, reason: "Network topology merged.");
+                }
+            }
+        }
+    }
+
+    public bool EnsureServiceSubscription(
+        EntityUid clientCompUid,
+        EntityUid serverCompUid,
+        EntityUid programUid,
+        NetworkConnectionType subscriptionType,
+        string description)
+    {
+        var bound = SubscribeToService(clientCompUid, programUid, subscriptionType, description, preferredServerUid: serverCompUid);
+        return bound is { Valid: true };
+    }
+
+    public bool HasServiceSubscription(
+        EntityUid clientCompUid,
+        EntityUid programUid,
+        NetworkConnectionType subscriptionType)
+    {
+        return HasBoundServiceSubscription(clientCompUid, programUid, subscriptionType);
+    }
+
+    public void CloseServiceSubscriptionsForProgram(
         EntityUid compUid,
         EntityUid programUid,
-        string reason = "Record viewer closed.")
+        NetworkConnectionType subscriptionType,
+        string reason = "Service subscriber closed.")
     {
         var sComp = UnwrapComputerEntity(compUid);
         if (!Exists(sComp) || !_activeConnQuery.TryComp(sComp, out var conns) || conns.Connections.Count == 0)
@@ -831,7 +1271,7 @@ public sealed partial class NetworkRouterSystem
         List<(EntityUid RouterUid, string ConnectionId)>? toClose = null;
         foreach (var rec in conns.Connections)
         {
-            if (rec.ConnectionType == NetworkConnectionType.RecordSubscription &&
+            if (rec.ConnectionType == subscriptionType &&
                 rec.ProgramUid == programUid)
             {
                 toClose ??= new List<(EntityUid, string)>();
@@ -846,9 +1286,11 @@ public sealed partial class NetworkRouterSystem
             CloseConnection(routerUid, connId, reason);
     }
 
-    public void ForEachRecordSubscriber(
+    public void ForEachServiceSubscriber(
         EntityUid serverCompUid,
-        Action<EntityUid, EntityUid> onSubscriber)
+        NetworkConnectionType subscriptionType,
+        Action<EntityUid, EntityUid> onSubscriber,
+        bool requireOpenUi = true)
     {
         var tComp = UnwrapComputerEntity(serverCompUid);
         if (!Exists(tComp) || !_activeConnQuery.TryComp(tComp, out var conns) || conns.Connections.Count == 0)
@@ -858,7 +1300,7 @@ public sealed partial class NetworkRouterSystem
         var visited = new HashSet<EntityUid>();
         foreach (var rec in snapshot)
         {
-            if (rec.ConnectionType != NetworkConnectionType.RecordSubscription)
+            if (rec.ConnectionType != subscriptionType)
                 continue;
 
             var progUid = rec.ProgramUid;
@@ -868,17 +1310,53 @@ public sealed partial class NetworkRouterSystem
                 TerminatingOrDeleted(validProg) ||
                 !Exists(clientCompUid) ||
                 TerminatingOrDeleted(clientCompUid) ||
-                !_ui.HasUi(validProg, ProgramUiKey.Key) ||
-                !_ui.IsUiOpen(validProg, ProgramUiKey.Key) ||
+                (requireOpenUi && (!_ui.HasUi(validProg, ProgramUiKey.Key) || !_ui.IsUiOpen(validProg, ProgramUiKey.Key))) ||
                 !CanConnect(clientCompUid, tComp, out _, out _, out _))
             {
-                CloseConnection(rec.RouterUid, rec.ConnectionId, "Record subscriber unreachable or closed.");
+                CloseConnection(rec.RouterUid, rec.ConnectionId, "Service subscriber unreachable or closed.");
                 continue;
             }
 
             if (visited.Add(validProg))
                 onSubscriber(validProg, clientCompUid);
         }
+    }
+
+    public bool EnsureRecordSubscription(
+        EntityUid clientCompUid,
+        EntityUid serverCompUid,
+        EntityUid programUid,
+        string description)
+    {
+        return EnsureServiceSubscription(
+            clientCompUid,
+            serverCompUid,
+            programUid,
+            NetworkConnectionType.RecordSubscription,
+            description);
+    }
+
+    public void CloseRecordSubscriptionsForProgram(
+        EntityUid compUid,
+        EntityUid programUid,
+        string reason = "Record viewer closed.")
+    {
+        UnsubscribeFromService(
+            compUid,
+            programUid,
+            NetworkConnectionType.RecordSubscription,
+            reason);
+    }
+
+    public void ForEachRecordSubscriber(
+        EntityUid serverCompUid,
+        Action<EntityUid, EntityUid> onSubscriber)
+    {
+        ForEachServiceSubscriber(
+            serverCompUid,
+            NetworkConnectionType.RecordSubscription,
+            onSubscriber,
+            requireOpenUi: true);
     }
 
     public int CountRecordSubscribers(EntityUid serverCompUid)
@@ -974,6 +1452,29 @@ public sealed partial class NetworkRouterSystem
         if (!Exists(rec.LocalUid) || TerminatingOrDeleted(rec.LocalUid))
             return;
 
+        var compUid = UnwrapComputerEntity(rec.LocalUid);
+
+        if (rec.IsInitiator &&
+            rec.ProgramUid is { Valid: true } progUid &&
+            IsServiceSubscriptionType(rec.ConnectionType) &&
+            _serviceSubQuery.TryComp(compUid, out var subs))
+        {
+            var peerComp = UnwrapComputerEntity(rec.PeerUid);
+            foreach (var entry in subs.Subscriptions)
+            {
+                if (entry.ProgramUid == progUid &&
+                    entry.ServiceType == rec.ConnectionType &&
+                    entry.BoundServerUid is { Valid: true } boundSrv &&
+                    (boundSrv == rec.PeerUid || UnwrapComputerEntity(boundSrv) == peerComp))
+                {
+                    entry.BoundServerUid = null;
+                    TryBindServiceSubscription(compUid, entry, notifyOnChange: false, reason: reason);
+                    RaiseServiceSubscriptionChanged(progUid, rec.ConnectionType, compUid, entry.BoundServerUid, reason);
+                    break;
+                }
+            }
+        }
+
         var ev = new NetworkConnectionClosedEvent(
             rec.ConnectionId,
             rec.LocalUid,
@@ -983,7 +1484,6 @@ public sealed partial class NetworkRouterSystem
             rec.ProgramUid,
             reason);
 
-        var compUid = UnwrapComputerEntity(rec.LocalUid);
         if (_computerQuery.HasComp(compUid))
         {
             _computer.RelayEvent(compUid, ref ev);
