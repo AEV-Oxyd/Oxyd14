@@ -7,6 +7,7 @@ using Content.Client.Viewport;
 using Content.Shared._Oxyd.Computers.Cameras;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Graphics;
 using Robust.Shared.IoC;
@@ -39,15 +40,15 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
     [Dependency] private IUserInterfaceManager _uiManager = default!;
 
     private readonly FixedEye _defaultEye = new();
-    private readonly ContentWrapContainer _zoneBar;
+    private readonly ContentDropdown _zoneDropdown;
+    private string _zoneSignature = string.Empty;
     private readonly ContentLineEdit _searchEdit;
     private readonly ContentButton _listModeBtn;
     private readonly ContentButton _mapModeBtn;
     private readonly Control _splitContainer;
     private readonly ContentBoxContainer _leftColumn;
     private readonly ContentBoxContainer _listPane;
-    private readonly ContentScrollContainer _camScroll;
-    private readonly ContentBoxContainer _cameraListContainer;
+    private readonly ContentRecyclerView _camRecycler;
     private readonly OxydDeviceNavMapControl _mapSelector;
     private bool _mapMode;
 
@@ -91,6 +92,19 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
         VerticalExpand = true;
         RectClipContent = true;
 
+        var layout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true
+        };
+        var overlayLayer = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore
+        };
+        LayoutContainer.SetAnchorPreset(overlayLayer, LayoutContainer.LayoutPreset.Wide);
+
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -100,6 +114,7 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
             Margin = new Thickness(7),
             SeparationOverride = 6
         };
+        LayoutContainer.SetAnchorPreset(root, LayoutContainer.LayoutPreset.Wide);
 
         // Main Split: Left Column (List Pane OR Side-by-Side Selection Map) | Right Camera Feeds (Multi in List, Single in Map)
         var split = new ContentBoxContainer
@@ -133,25 +148,16 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
             Visible = true
         };
 
-        var zoneScroll = new ContentScrollContainer
+        _zoneDropdown = new ContentDropdown(overlayLayer, minWidth: 180f, minHeight: 26f)
         {
-            Name = "CameraZoneScroll",
-            HorizontalExpand = true,
-            MinHeight = 32f,
-            MaxHeight = 68f,
-            HScrollEnabled = false,
-            VScrollEnabled = true
+            Name = "CameraZoneDropdown",
+            HorizontalExpand = true
         };
-        _zoneBar = new ContentWrapContainer
+        _zoneDropdown.OnSelected += selectedZone =>
         {
-            Name = "CameraZoneBar",
-            HorizontalExpand = true,
-            HorizontalSeparation = 4,
-            VerticalSeparation = 4,
-            RectClipContent = true
+            SendProgramMessage(new SurveillanceCameraActionMessage(SurveillanceCameraAction.SelectZone, zone: selectedZone));
         };
-        zoneScroll.AddChild(_zoneBar);
-        _listPane.AddChild(zoneScroll);
+        _listPane.AddChild(_zoneDropdown);
 
         _searchEdit = new ContentLineEdit
         {
@@ -163,23 +169,15 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
         _searchEdit.OnTextChanged += _ => RebuildCameraList();
         _listPane.AddChild(_searchEdit);
 
-        _camScroll = new ContentScrollContainer
+        _camRecycler = new ContentRecyclerView
         {
             Name = "CameraListScroll",
             HorizontalExpand = true,
             VerticalExpand = true,
-            HScrollEnabled = false,
-            VScrollEnabled = true
+            ItemHeight = 28f,
+            Separation = 4f
         };
-        _cameraListContainer = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            RectClipContent = true,
-            SeparationOverride = 4
-        };
-        _camScroll.AddChild(_cameraListContainer);
-        _listPane.AddChild(_camScroll);
+        _listPane.AddChild(_camRecycler);
         _leftColumn.AddChild(_listPane);
 
         _mapSelector = new OxydDeviceNavMapControl("Camera")
@@ -445,7 +443,9 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
 
         split.AddChild(rightPane);
         root.AddChild(split);
-        AddChild(root);
+        layout.AddChild(root);
+        layout.AddChild(overlayLayer);
+        AddChild(layout);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -461,21 +461,16 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
         if (!state.HasGpsService && _mapMode)
             SetMapMode(false);
 
-        // Rebuild zone buttons
-        _zoneBar.RemoveAllChildren();
-        foreach (var zone in state.Zones)
+        // Rebuild zone dropdown
+        var zoneSig = string.Join("|", state.Zones);
+        if (!string.Equals(_zoneSignature, zoneSig, StringComparison.Ordinal))
         {
-            var captured = zone;
-            var zBtn = new ContentButton
-            {
-                Text = zone,
-                MinWidth = 48,
-                MinHeight = 26f,
-                Pressed = string.Equals(zone, state.SelectedZone, StringComparison.OrdinalIgnoreCase)
-            };
-            zBtn.Label.Margin = new Thickness(7, 3);
-            zBtn.OnPressed += _ => SendProgramMessage(new SurveillanceCameraActionMessage(SurveillanceCameraAction.SelectZone, zone: captured));
-            _zoneBar.AddChild(zBtn);
+            _zoneSignature = zoneSig;
+            _zoneDropdown.SetOptions(state.Zones, state.SelectedZone);
+        }
+        else if (!string.Equals(_zoneDropdown.SelectedKey, state.SelectedZone, StringComparison.OrdinalIgnoreCase))
+        {
+            _zoneDropdown.SetSelected(state.SelectedZone, notify: false);
         }
 
         RebuildCameraList();
@@ -613,9 +608,12 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
 
     private void RebuildCameraList()
     {
-        _cameraListContainer.RemoveAllChildren();
         if (_lastState == null)
+        {
+            _camRecycler.EmptyText = string.Empty;
+            _camRecycler.SetItems(0, static (_, _) => new ContentLabel());
             return;
+        }
 
         var activeSet = new HashSet<NetEntity>();
         foreach (var f in GetEffectiveFeeds(_lastState))
@@ -668,61 +666,69 @@ public sealed partial class SurveillanceCameraUiControl : ProgramUiControl
                 Active: cam.Active && cam.IsAuthorized));
         }
 
-        void AddCategorySection(string title, Color headerColor, List<CameraDirectoryEntryDto> list, bool isAuthorizedCategory)
+        var rows = new List<(bool IsHeader, string Title, Color HeaderColor, CameraDirectoryEntryDto? Cam, bool IsAuthorized)>();
+        if (authedCams.Count > 0)
         {
-            if (list.Count == 0)
-                return;
+            rows.Add((true, $"AUTHORIZED ({authedCams.Count})", Color.FromHex("#66EEAA"), null, true));
+            foreach (var cam in authedCams)
+                rows.Add((false, string.Empty, default, cam, true));
+        }
+        if (unauthedCams.Count > 0)
+        {
+            rows.Add((true, $"UNAUTHORIZED ({unauthedCams.Count})", Color.FromHex("#FF8A8A"), null, false));
+            foreach (var cam in unauthedCams)
+                rows.Add((false, string.Empty, default, cam, false));
+        }
 
-            _cameraListContainer.AddChild(new ContentLabel
+        _camRecycler.EmptyText = _lastState.Online ? "No Wi-Fi cameras found in this zone." : "Router offline.";
+        var focusedNet = _lastState.ActiveCamera;
+        _camRecycler.SetItems(rows.Count, (idx, _) =>
+        {
+            var entry = rows[idx];
+            if (entry.IsHeader)
             {
-                Text = $"{title} ({list.Count})",
-                FontColorOverride = headerColor,
-                HorizontalExpand = true,
-                Margin = new Thickness(4, 6, 4, 2)
-            });
-
-            foreach (var cam in list)
-            {
-                var net = cam.CameraEntity;
-                var isLive = activeSet.Contains(net);
-                var isFocused = _lastState.ActiveCamera == net;
-                var livePrefix = isLive ? "[LIVE] " : string.Empty;
-                var micSuffix = cam.HasMicrophone ? " [MIC]" : string.Empty;
-                var stateTag = !isAuthorizedCategory
-                    ? " [LOCKED]"
-                    : cam.Active ? string.Empty : " [OFF]";
-                var display = $"{livePrefix}{cam.Name}{micSuffix}{stateTag}";
-                var btn = new ContentButton
+                return new ContentLabel
                 {
-                    Text = display,
-                    ToolTip = $"{cam.Name} ({cam.Zone}){(cam.HasMicrophone ? " • Mic" : string.Empty)}{(!isAuthorizedCategory ? " • UNAUTHORIZED" : isLive ? " • STREAMING" : string.Empty)}",
+                    Text = entry.Title,
+                    FontColorOverride = entry.HeaderColor,
                     HorizontalExpand = true,
-                    MinHeight = 28f,
-                    Disabled = !cam.Active || !isAuthorizedCategory,
-                    Pressed = isFocused || isLive
+                    VerticalAlignment = VAlignment.Center,
+                    Margin = new Thickness(4, 4, 4, 0)
                 };
-                btn.Label.HorizontalAlignment = HAlignment.Stretch;
-                btn.Label.TextAlignment = HAlignment.Left;
-                btn.Label.ClipText = true;
-                btn.Label.Margin = new Thickness(7, 4);
-                btn.OnPressed += _ => SendProgramMessage(new SurveillanceCameraActionMessage(SurveillanceCameraAction.SelectCamera, cameraEntity: net));
-                _cameraListContainer.AddChild(btn);
             }
-        }
 
-        AddCategorySection("AUTHORIZED", Color.FromHex("#66EEAA"), authedCams, isAuthorizedCategory: true);
-        AddCategorySection("UNAUTHORIZED", Color.FromHex("#FF8A8A"), unauthedCams, isAuthorizedCategory: false);
-
-        var shown = authedCams.Count + unauthedCams.Count;
-        if (shown == 0)
-        {
-            _cameraListContainer.AddChild(new ContentLabel
+            var cam = entry.Cam!;
+            var isAuthorizedCategory = entry.IsAuthorized;
+            var net = cam.CameraEntity;
+            var isLive = activeSet.Contains(net);
+            var isFocused = focusedNet == net;
+            var micSuffix = cam.HasMicrophone ? " [MIC]" : string.Empty;
+            var stateTag = !isAuthorizedCategory
+                ? " [LOCKED]"
+                : cam.Active ? string.Empty : " [OFF]";
+            var display = $"{cam.Name}{micSuffix}{stateTag}";
+            var btn = new ContentButton
             {
-                Text = _lastState.Online ? "No Wi-Fi cameras found in this zone." : "Router offline.",
-                FontColorOverride = Color.FromHex("#8899AA"),
-                HorizontalExpand = true
-            });
-        }
+                Text = display,
+                ToolTip = $"{cam.Name} ({cam.Zone}){(cam.HasMicrophone ? " • Mic" : string.Empty)}{(!isAuthorizedCategory ? " • UNAUTHORIZED" : isLive ? " • STREAMING (click to close)" : string.Empty)}",
+                HorizontalExpand = true,
+                MinHeight = 28f,
+                Disabled = !cam.Active || !isAuthorizedCategory,
+                Pressed = isFocused || isLive
+            };
+            btn.Label.HorizontalAlignment = HAlignment.Stretch;
+            btn.Label.TextAlignment = HAlignment.Left;
+            btn.Label.ClipText = true;
+            btn.Label.Margin = new Thickness(7, 4);
+            btn.OnPressed += _ =>
+            {
+                var action = (isLive || isFocused)
+                    ? SurveillanceCameraAction.DisconnectCamera
+                    : SurveillanceCameraAction.SelectCamera;
+                SendProgramMessage(new SurveillanceCameraActionMessage(action, cameraEntity: net));
+            };
+            return btn;
+        });
 
         _mapSelector.SetMarkers(
             mapMarkers,

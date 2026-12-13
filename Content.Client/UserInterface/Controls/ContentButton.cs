@@ -335,7 +335,16 @@ public class ContentButton : ContentControl
             _label.FontColorOverride = fgColor;
 
             handle.DrawRect(box, bgColor, filled: true);
-            handle.DrawRect(box, borderColor, filled: false);
+            var b = MathF.Max(1f, MathF.Round(UIScale));
+            var w = box.Width;
+            var h = box.Height;
+            if (w > 0f && h > 0f)
+            {
+                handle.DrawRect(new UIBox2(0f, 0f, w, b), borderColor, filled: true);
+                handle.DrawRect(new UIBox2(0f, MathF.Max(0f, h - b), w, h), borderColor, filled: true);
+                handle.DrawRect(new UIBox2(0f, 0f, b, h), borderColor, filled: true);
+                handle.DrawRect(new UIBox2(MathF.Max(0f, w - b), 0f, w, h), borderColor, filled: true);
+            }
         }
 
         if (_icon != null)

@@ -1,4 +1,5 @@
 using Content.Client.UserInterface.Controls;
+using Content.Shared._Oxyd.Computers;
 using Robust.Client.UserInterface;
 using Robust.Shared.GameObjects;
 
@@ -29,6 +30,23 @@ public abstract class ProgramUiControl : ContentControl
     protected void SendProgramMessage(BoundUserInterfaceMessage msg)
     {
         _sendMessage?.Invoke(msg);
+    }
+
+    protected void ShowOsToast(string message, ComputerToastSeverity severity = ComputerToastSeverity.Info, string sourceTitle = "SYSTEM")
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+
+        Control? cur = Parent;
+        while (cur != null)
+        {
+            if (cur is ComputerDisplayWindow win)
+            {
+                win.ShowToast(new ComputerToastMessage(message, severity, sourceTitle));
+                return;
+            }
+            cur = cur.Parent;
+        }
     }
 
     public virtual void UpdateProgramState(BoundUserInterfaceState state)

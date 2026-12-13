@@ -51,16 +51,13 @@ public sealed class LatheControlUiControl : ProgramUiControl
     private readonly ContentBoxContainer _queueContainer;
 
     private readonly ContentWrapContainer _materialsContainer;
-    private readonly ContentLabel _memoryLabel;
     private readonly ContentPanelContainer _diskBar;
     private readonly ContentLabel _diskLabel;
     private readonly ContentButton _importDiskBtn;
     private readonly ContentButton _ejectDiskBtn;
-    private readonly ContentButton _researchServerBtn;
     private readonly ContentLineEdit _searchInput;
     private readonly ContentLabel _blueprintCountLabel;
-    private readonly ContentScrollContainer _recipeScroll;
-    private readonly ContentBoxContainer _recipesContainer;
+    private readonly ContentRecyclerView _recipeRecycler;
 
     private readonly Dictionary<string, int> _ejectSelectionByMaterial = new(StringComparer.OrdinalIgnoreCase);
 
@@ -270,35 +267,6 @@ public sealed class LatheControlUiControl : ProgramUiControl
         matPanel.AddChild(_materialsContainer);
         root.AddChild(matPanel);
 
-        var memoryRow = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 6
-        };
-
-        _memoryLabel = new ContentLabel
-        {
-            Name = "LatheMemoryLabel",
-            Text = "Lathe Memory: ---",
-            HorizontalExpand = true,
-            VerticalAlignment = VAlignment.Center,
-            FontColorOverride = Color.FromHex("#88CCCC")
-        };
-
-        _researchServerBtn = new ContentButton
-        {
-            Name = "LatheResearchServerButton",
-            Text = "Sync R&D",
-            MinWidth = 108,
-            Visible = false
-        };
-        _researchServerBtn.OnPressed += _ => SendProgramMessage(new LatheControlActionMessage(LatheControlAction.SyncResearch));
-
-        memoryRow.AddChild(_memoryLabel);
-        memoryRow.AddChild(_researchServerBtn);
-        root.AddChild(memoryRow);
-
         _diskBar = new ContentPanelContainer
         {
             Name = "LatheDiskBar",
@@ -387,23 +355,18 @@ public sealed class LatheControlUiControl : ProgramUiControl
         filterRow.AddChild(_blueprintCountLabel);
         root.AddChild(filterRow);
 
-        _recipeScroll = new ContentScrollContainer
+        _recipeRecycler = new ContentRecyclerView
         {
             Name = "LatheRecipeScroll",
             HorizontalExpand = true,
             VerticalExpand = true,
             MinHeight = 140f,
+            ItemHeight = 98f,
+            Separation = 4f,
+            OverscanRows = 3,
             AlwaysShowBackground = true
         };
-        _recipesContainer = new ContentBoxContainer
-        {
-            Name = "LatheRecipesContainer",
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 3
-        };
-        _recipeScroll.AddChild(_recipesContainer);
-        root.AddChild(_recipeScroll);
+        root.AddChild(_recipeRecycler);
 
         AddChild(root);
     }
@@ -436,31 +399,11 @@ public sealed class LatheControlUiControl : ProgramUiControl
             return;
 
         _lastState = state;
-        _researchServerBtn.Visible = state.HasResearchSync;
-        _researchServerBtn.Text = string.IsNullOrEmpty(state.ResearchServerName)
-            ? "Sync R&D"
-            : $"Sync R&D ({state.ResearchServerName})";
         _productionStartTime = state.ProductionStartTime;
         _productionLength = state.ProductionLength;
 
         UpdatePrintingAndQueue(state);
         UpdateMaterialsStrip(state);
-
-        if (state.StorageTotalBytes > 0)
-        {
-            var freeBytes = Math.Max(0, state.StorageTotalBytes - state.StorageUsedBytes);
-            _memoryLabel.Text = $"Lathe Memory: {FormatByteSize(state.StorageUsedBytes)} / {FormatByteSize(state.StorageTotalBytes)} ({FormatByteSize(freeBytes)} free)";
-            _memoryLabel.FontColorOverride = freeBytes < 4096
-                ? Color.FromHex("#FF8866")
-                : freeBytes < 12288
-                    ? Color.FromHex("#FFD166")
-                    : Color.FromHex("#88CCCC");
-            _memoryLabel.Visible = true;
-        }
-        else
-        {
-            _memoryLabel.Visible = false;
-        }
 
         var hasDisk = !string.IsNullOrEmpty(state.InsertedDiskName);
         _diskBar.Visible = hasDisk;
@@ -699,10 +642,12 @@ public sealed class LatheControlUiControl : ProgramUiControl
 
     private void RebuildRecipeList()
     {
-        _recipesContainer.RemoveAllChildren();
-
         if (_lastState == null)
+        {
+            _recipeRecycler.EmptyText = string.Empty;
+            _recipeRecycler.SetItems(0, static (_, _) => new ContentLabel());
             return;
+        }
 
         var query = (_searchInput.Text ?? string.Empty).Trim();
         var filtered = new List<(LatheBlueprintEntryDto Bp, LatheRecipePrototype? Proto, string Name, string Desc, string Usage, bool Affordable)>();
@@ -733,31 +678,25 @@ public sealed class LatheControlUiControl : ProgramUiControl
             ? $"Designs: {filtered.Count}/{_lastState.AvailableRecipes.Count} (Disk {diskTotal}, Mem {memTotal})"
             : $"Designs: {filtered.Count}/{_lastState.AvailableRecipes.Count}";
 
-        if (filtered.Count == 0)
-        {
-            _recipesContainer.AddChild(new ContentLabel
-            {
-                Text = _lastState.AvailableRecipes.Count == 0
-                    ? "No .lathe blueprints loaded from disk or computer memory."
-                    : "No blueprints match your filter.",
-                FontColorOverride = Color.FromHex("#8899AA"),
-                HorizontalExpand = true
-            });
-            return;
-        }
+        _recipeRecycler.EmptyText = _lastState.AvailableRecipes.Count == 0
+            ? "No .lathe blueprints loaded from disk or computer memory."
+            : "No blueprints match your filter.";
 
-        foreach (var (bp, rProto, displayName, desc, usage, affordable) in filtered)
+        var state = _lastState;
+        _recipeRecycler.SetItems(filtered.Count, (idx, _) =>
         {
-            var isSelected = !string.IsNullOrEmpty(_lastState.SelectedRecipeId) &&
-                string.Equals(bp.RecipeId, _lastState.SelectedRecipeId, StringComparison.Ordinal) &&
-                bp.FromDisk == _lastState.SelectedRecipeFromDisk &&
-                (string.IsNullOrEmpty(_lastState.SelectedRecipeFilePath) ||
-                 string.Equals(bp.FilePath, _lastState.SelectedRecipeFilePath, StringComparison.Ordinal));
+            var (bp, rProto, displayName, desc, _, affordable) = filtered[idx];
+            var isSelected = !string.IsNullOrEmpty(state.SelectedRecipeId) &&
+                string.Equals(bp.RecipeId, state.SelectedRecipeId, StringComparison.Ordinal) &&
+                bp.FromDisk == state.SelectedRecipeFromDisk &&
+                (string.IsNullOrEmpty(state.SelectedRecipeFilePath) ||
+                 string.Equals(bp.FilePath, state.SelectedRecipeFilePath, StringComparison.Ordinal));
 
             var card = new ContentPanelContainer
             {
                 Name = "LatheRecipeCard",
                 HorizontalExpand = true,
+                RectClipContent = true,
                 PanelOverride = new StyleBoxFlat
                 {
                     BackgroundColor = isSelected
@@ -819,6 +758,8 @@ public sealed class LatheControlUiControl : ProgramUiControl
             {
                 Text = titleText,
                 HorizontalExpand = true,
+                WordWrap = false,
+                ClipText = true,
                 FontColorOverride = bp.IsEncrypted
                     ? Color.FromHex("#FFD166")
                     : bp.FromDisk
@@ -838,7 +779,7 @@ public sealed class LatheControlUiControl : ProgramUiControl
                     VerticalSeparation = 2,
                     Margin = new Thickness(0, 2, 0, 2)
                 };
-                PopulateMaterialCostIcons(costIcons, rProto, _lastState.MaterialUseMultiplier, _lastState.Materials);
+                PopulateMaterialCostIcons(costIcons, rProto, state.MaterialUseMultiplier, state.Materials);
                 details.AddChild(costIcons);
             }
             else
@@ -858,8 +799,7 @@ public sealed class LatheControlUiControl : ProgramUiControl
                     Name = "LatheRecipeDescriptionLabel",
                     Text = desc,
                     ToolTip = desc,
-                    WordWrap = false,
-                    ClipText = true,
+                    WordWrap = true,
                     HorizontalExpand = true,
                     MouseFilter = MouseFilterMode.Pass,
                     FontColorOverride = Color.FromHex("#8FAAB8")
@@ -934,10 +874,9 @@ public sealed class LatheControlUiControl : ProgramUiControl
             actionCol.AddChild(printBtn);
 
             row.AddChild(actionCol);
-
             card.AddChild(row);
-            _recipesContainer.AddChild(card);
-        }
+            return card;
+        });
     }
 
     private static bool IsCopyProtectedBlueprint(LatheBlueprintEntryDto bp)

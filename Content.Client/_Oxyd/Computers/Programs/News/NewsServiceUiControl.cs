@@ -145,7 +145,10 @@ public sealed class NewsServiceUiControl : ProgramUiControl
             : "Unsupported host — install on a Data Server to advertise NewsService.";
 
         _toggleBtn.Disabled = !state.Supported;
-        _toggleBtn.Text = state.ServiceEnabled ? "Disable Service" : "Enable Service";
+        _toggleBtn.Text = state.ServiceEnabled ? "Service: ON" : "Service: OFF";
+        _toggleBtn.ModulateSelfOverride = state.ServiceEnabled
+            ? Color.FromHex("#55EE88")
+            : Color.FromHex("#FF5555");
         _clearAllBtn.Disabled = !state.Supported || state.Articles.Count == 0;
         _statusLabel.Text = state.StatusMessage;
 

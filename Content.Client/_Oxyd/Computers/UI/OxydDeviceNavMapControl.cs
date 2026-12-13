@@ -45,6 +45,9 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
     public void RelayKeyboardFocusExited() => KeyboardFocusExited();
     public void RelayControlFocusExited() => ControlFocusExited();
     private readonly List<DeviceNavMapMarker> _markers = new();
+    private DeviceNavMapMarker? _hoveredMarker;
+    private Vector2 _hoverLocalPos;
+    private Font? _tooltipFont;
     private Control? _navTopPanel;
     private bool _needsAutoFit = true;
     private bool _userAdjustedView;
@@ -121,6 +124,7 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
     {
         _markers.Clear();
         _markers.AddRange(markers);
+        _hoveredMarker = null;
         if (!_userAdjustedView)
             _needsAutoFit = true;
     }
@@ -144,18 +148,21 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
     protected override void MouseExited()
     {
         base.MouseExited();
+        _hoveredMarker = null;
         ToolTip = null;
     }
 
     private void UpdateHoveredMarkerTooltip(Vector2 globalPixelPos)
     {
+        ToolTip = null;
         if (MapUid == null || _markers.Count == 0 || WorldRange <= 0f)
         {
-            ToolTip = null;
+            _hoveredMarker = null;
             return;
         }
 
         var localPos = globalPixelPos - GlobalPixelPosition;
+        _hoverLocalPos = localPos / UIScale;
         var physCenter = EntManager.TryGetComponent<PhysicsComponent>(MapUid, out var phys)
             ? phys.LocalCenter
             : Vector2.Zero;
@@ -164,7 +171,7 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
             : (UIDisplayRadius * UIScale) / WorldRange;
         if (scale <= 0.01f)
         {
-            ToolTip = null;
+            _hoveredMarker = null;
             return;
         }
 
@@ -188,7 +195,46 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
             }
         }
 
-        ToolTip = best?.Label;
+        _hoveredMarker = best;
+    }
+
+    private void DrawHoverTooltip(DrawingHandleScreen handle)
+    {
+        if (_hoveredMarker == null || string.IsNullOrWhiteSpace(_hoveredMarker.Label))
+            return;
+
+        _tooltipFont ??= new VectorFont(
+            IoCManager.Resolve<IResourceCache>().GetResource<FontResource>("/Fonts/NotoSans/NotoSans-Regular.ttf"),
+            Math.Clamp((int) MathF.Round(11f * UIScale), 9, 15));
+
+        var lines = _hoveredMarker.Label.Split('\n');
+        var maxW = 0f;
+        var lineH = _tooltipFont.GetLineHeight(1f);
+        foreach (var line in lines)
+        {
+            var dims = handle.GetDimensions(_tooltipFont, line, 1f);
+            if (dims.X > maxW)
+                maxW = dims.X;
+        }
+
+        var pad = new Vector2(8f, 5f) * UIScale;
+        var boxSize = new Vector2(maxW + pad.X * 2f, lines.Length * lineH + pad.Y * 2f);
+        var origin = _hoverLocalPos * UIScale + new Vector2(12f, 12f) * UIScale;
+
+        if (origin.X + boxSize.X > PixelSize.X - 4f)
+            origin.X = MathF.Max(4f, _hoverLocalPos.X * UIScale - boxSize.X - 8f * UIScale);
+        if (origin.Y + boxSize.Y > PixelSize.Y - 4f)
+            origin.Y = MathF.Max(4f, _hoverLocalPos.Y * UIScale - boxSize.Y - 8f * UIScale);
+
+        var rect = UIBox2.FromDimensions(origin, boxSize);
+        handle.DrawRect(rect, Color.FromHex("#0A131E").WithAlpha(0.94f));
+        handle.DrawRect(rect, OxydComputerTheme.AccentCyan.WithAlpha(0.85f), filled: false);
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var textPos = origin + pad + new Vector2(0f, i * lineH);
+            handle.DrawString(_tooltipFont, textPos, lines[i], OxydComputerTheme.TextPrimary);
+        }
     }
 
     protected override void MouseWheel(GUIMouseWheelEventArgs args)
@@ -358,6 +404,7 @@ public sealed class OxydFittedNavMap : NavMapControl, IInputRelayTarget
     {
         base.Draw(handle);
         PostDrawAction?.Invoke(handle);
+        DrawHoverTooltip(handle);
     }
 
     public bool TryCoordsToScreen(NetEntity? gridEntity, Vector2 localPos, out Vector2 screenPos)
@@ -420,7 +467,7 @@ public sealed class OxydDeviceNavMapControl : ContentControl
 
     public void RequestFit() => _navMap.RequestAutoFit();
 
-    public OxydDeviceNavMapControl(string namePrefix)
+    public OxydDeviceNavMapControl(string namePrefix, bool showHeaderRow = true)
     {
         IoCManager.InjectDependencies(this);
 
@@ -488,6 +535,7 @@ public sealed class OxydDeviceNavMapControl : ContentControl
         headerRow.AddChild(_hintLabel);
         headerRow.AddChild(beaconsBtn);
         headerRow.AddChild(fitBtn);
+        headerRow.Visible = showHeaderRow;
         root.AddChild(headerRow);
 
         var mapFrame = new ContentPanelContainer

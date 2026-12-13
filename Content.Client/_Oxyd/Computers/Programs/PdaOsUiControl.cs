@@ -31,6 +31,9 @@ public sealed class PdaOsUiControl : BaseOsUiControl
 
     private readonly ContentScrollContainer _homeScroll;
     private readonly ContentLabel _roundTimeLabel;
+    private readonly ContentPanelContainer _networkStatusPill;
+    private readonly StyleBoxFlat _networkStatusStyle;
+    private readonly ContentLabel _networkStatusLabel;
     private readonly ContentLabel _batteryLabel;
     private readonly ContentLabel _stationAlertLabel;
     private readonly ContentLabel _ownerLabel;
@@ -40,7 +43,6 @@ public sealed class PdaOsUiControl : BaseOsUiControl
     private readonly ContentBoxContainer _deviceView;
     private readonly ContentLabel _slotsSummaryLabel;
     private readonly ContentWrapContainer _slotActionsWrap;
-    private readonly ContentLabel _hwDetailsLabel;
     private readonly ContentLabel _componentsHeaderLabel;
     private readonly ContentBoxContainer _componentsContainer;
     private readonly ContentBoxContainer _portsContainer;
@@ -96,7 +98,9 @@ public sealed class PdaOsUiControl : BaseOsUiControl
             ToolTip = "Home",
             Icon = Icons.TryLoadTexture(IconHome),
             IconSize = new Vector2(14, 14),
-            VerticalAlignment = VAlignment.Stretch,
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Margin = new Thickness(0),
             Pressed = true
         };
@@ -109,7 +113,9 @@ public sealed class PdaOsUiControl : BaseOsUiControl
             ToolTip = "Device",
             Icon = Icons.TryLoadTexture(IconSystem),
             IconSize = new Vector2(14, 14),
-            VerticalAlignment = VAlignment.Stretch,
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Margin = new Thickness(0)
         };
         _deviceTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.System));
@@ -133,7 +139,8 @@ public sealed class PdaOsUiControl : BaseOsUiControl
             Name = "PdaShutDownButton",
             Text = "Shut Down",
             SetWidth = 92,
-            VerticalAlignment = VAlignment.Stretch,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Margin = new Thickness(0)
         };
         shutDownBtn.OnPressed += _ => SendProgramMessage(new OsShutDownMessage());
@@ -201,6 +208,8 @@ public sealed class PdaOsUiControl : BaseOsUiControl
             FontColorOverride = Color.FromHex("#00D4FF")
         };
 
+        _networkStatusPill = CreateNetworkStatusPill("Pda", out _networkStatusStyle, out _networkStatusLabel);
+
         _batteryLabel = new ContentLabel
         {
             Name = "PdaBatteryLabel",
@@ -211,6 +220,7 @@ public sealed class PdaOsUiControl : BaseOsUiControl
 
         timeRow.AddChild(clockIcon);
         timeRow.AddChild(_roundTimeLabel);
+        timeRow.AddChild(_networkStatusPill);
         timeRow.AddChild(_batteryLabel);
         homeHeaderCol.AddChild(timeRow);
 
@@ -242,14 +252,6 @@ public sealed class PdaOsUiControl : BaseOsUiControl
 
         homeHeaderPanel.AddChild(homeHeaderCol);
         homeContent.AddChild(homeHeaderPanel);
-
-        homeContent.AddChild(new ContentLabel
-        {
-            Text = "APPLICATIONS:",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#00D4FF"),
-            Margin = new Thickness(0, 0, 0, 6)
-        });
 
         _appsListContainer = new ContentBoxContainer
         {
@@ -302,23 +304,6 @@ public sealed class PdaOsUiControl : BaseOsUiControl
             Margin = new Thickness(0, 0, 0, 8)
         };
         deviceCol.AddChild(_slotActionsWrap);
-
-        deviceCol.AddChild(new ContentLabel
-        {
-            Text = "HARDWARE DIAGNOSTICS:",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#00D4FF"),
-            Margin = new Thickness(0, 2, 0, 2)
-        });
-
-        _hwDetailsLabel = new ContentLabel
-        {
-            Name = "DeviceHardwareDetailsLabel",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#E0F7FA"),
-            Margin = new Thickness(0, 0, 0, 8)
-        };
-        deviceCol.AddChild(_hwDetailsLabel);
 
         _componentsHeaderLabel = new ContentLabel
         {
@@ -525,6 +510,7 @@ public sealed class PdaOsUiControl : BaseOsUiControl
         UpdateStationClock(force: true);
 
         var hw = state.Hardware;
+        UpdateNetworkStatusPill(_networkStatusPill, _networkStatusStyle, _networkStatusLabel, hw);
         if (hw.HasBattery)
         {
             var pct = hw.BatteryMaxCharge > 0f
@@ -663,20 +649,6 @@ public sealed class PdaOsUiControl : BaseOsUiControl
             AddSlotActionBtn(_slotActionsWrap, "Eject pAI", ComputerActions.EjectPai, disabled: false);
 
         var hw = state.Hardware;
-        var netStr = hw.HasNetworkCard
-            ? $"{ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
-            : "NONE";
-
-        var batStr = hw.HasBattery
-            ? $"{(hw.BatteryMaxCharge > 0f ? Math.Clamp(hw.BatteryCharge / hw.BatteryMaxCharge * 100f, 0f, 100f) : 0f):0}%"
-            : "MISSING";
-
-        _hwDetailsLabel.Text =
-            $"Device: {hw.HostName} | GUID: {hw.DeviceGuid}\n" +
-            $"CPU: {hw.CpuMhz} MHz ({hw.CpuLoadPercent:0}% load) | RAM: {hw.RamUsedMb}/{hw.RamTotalMb} QB | BAT: {batStr}\n" +
-            $"HDD: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)} | NET: {netStr}\n" +
-            $"DataPort: {(hw.HasDataPort ? "PRESENT" : "NONE")} | RemoteCtrl: {hw.AllowRemoteControl} | DeviceLink: {hw.AllowDeviceLink} | Flashlight: {(state.FlashlightOn ? "ON" : "OFF")}";
-
         PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);
         PopulateMirroredPorts(_portsContainer, state.DevicePorts, showEmptyPlaceholder: false);
     }

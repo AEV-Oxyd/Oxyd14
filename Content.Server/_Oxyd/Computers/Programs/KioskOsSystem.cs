@@ -112,6 +112,11 @@ public sealed partial class KioskOsSystem : EntitySystem
         if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
             return;
 
+        TrySwipeAuthFromActor(ent, args.Actor);
+    }
+
+    public void TrySwipeAuthFromActor(Entity<KioskOsProgramComponent> ent, EntityUid actor)
+    {
         if (!_programQuery.TryComp(ent.Owner, out var prog) ||
             prog.Computer is not { Valid: true } compUid ||
             !_computerQuery.TryComp(compUid, out var comp))
@@ -127,7 +132,7 @@ public sealed partial class KioskOsSystem : EntitySystem
             return;
         }
 
-        if (!_interaction.InRangeUnobstructed(args.Actor, hostUid))
+        if (!_interaction.InRangeUnobstructed(actor, hostUid))
         {
             ent.Comp.StatusMessage = "Move closer to swipe an ID card.";
             UpdateKioskUi(ent.Owner);
@@ -135,7 +140,7 @@ public sealed partial class KioskOsSystem : EntitySystem
         }
 
         EntityUid? cardUid = null;
-        if (_hands.TryGetActiveItem(args.Actor, out var held))
+        if (_hands.TryGetActiveItem(actor, out var held))
         {
             if (HasComp<IdCardComponent>(held.Value))
                 cardUid = held.Value;
@@ -148,7 +153,7 @@ public sealed partial class KioskOsSystem : EntitySystem
         if (cardUid == null && _computer.TryGetInsertedIdCard(compUid, out var inserted))
             cardUid = inserted;
 
-        if (cardUid == null && _idCard.TryFindIdCard(args.Actor, out var wornCard))
+        if (cardUid == null && _idCard.TryFindIdCard(actor, out var wornCard))
             cardUid = wornCard.Owner;
 
         if (cardUid == null || !Exists(cardUid.Value))
@@ -159,7 +164,7 @@ public sealed partial class KioskOsSystem : EntitySystem
         }
 
         _audio.PlayPvs(SwipeSound, hostUid);
-        TryUnlockKioskWithCard(ent, compUid, cardUid.Value, args.Actor);
+        TryUnlockKioskWithCard(ent, compUid, cardUid.Value, actor);
     }
 
     private void TryUnlockKioskWithCard(
@@ -207,12 +212,12 @@ public sealed partial class KioskOsSystem : EntitySystem
             return;
         }
 
-        _computer.AuthenticateOsSession(compUid, cardUid, actor, comp);
         comp.BootExecutableOverride = string.IsNullOrWhiteSpace(ent.Comp.UnlockedOsPath)
             ? "/bin/embedded_os.ntos"
             : ent.Comp.UnlockedOsPath;
         _popup.PopupEntity("Authorized: rebooting into OS...", hostUid, actor);
         _computer.RebootComputer(compUid, comp);
+        _computer.AuthenticateOsSession(compUid, cardUid, actor, comp);
     }
 
     private void UpdateKioskUi(EntityUid progUid)

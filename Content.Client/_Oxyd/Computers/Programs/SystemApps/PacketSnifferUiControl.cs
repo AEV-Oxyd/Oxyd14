@@ -4,6 +4,7 @@ using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Maths;
 
@@ -14,8 +15,9 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class PacketSnifferUiControl : ProgramUiControl
 {
-    private readonly ContentLabel _headerLabel;
     private readonly ContentButton _filterRelevantBtn;
+    private readonly ContentDropdown _typeFilterDropdown;
+    private readonly LayoutContainer _dropdownOverlay;
     private readonly ContentBoxContainer _packetsContainer;
     private readonly ContentLineEdit _lookupGuidInput;
     private readonly ContentLineEdit _targetInput;
@@ -38,6 +40,7 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
 
     private PacketSnifferUiState? _lastState;
     private bool _relevantOnly = true;
+    private string _typeFilter = "all";
     private bool _selectedSinkIsHost = true;
     private string? _editingPacketId;
     private bool _editingIsCommandPacket;
@@ -62,8 +65,12 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
             SeparationOverride = 4
         };
 
-        _headerLabel = new ContentLabel { Text = "Packet Sniffer", HorizontalExpand = true, FontColorOverride = Color.FromHex("#00D4FF") };
-        root.AddChild(_headerLabel);
+        _dropdownOverlay = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore
+        };
 
         var btnBar = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
         var refBtn = new ContentButton { Text = "Refresh" };
@@ -77,12 +84,30 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
             RebuildPacketList();
         };
 
+        _typeFilterDropdown = new ContentDropdown(_dropdownOverlay, minWidth: 126f, minHeight: 24f)
+        {
+            Name = "SnifferTypeFilterDropdown"
+        };
+        _typeFilterDropdown.SetOptions(new[]
+        {
+            ("all", "Type: All"),
+            ("command", "Type: Command"),
+            ("file", "Type: File"),
+            ("other", "Type: Other")
+        }, "all");
+        _typeFilterDropdown.OnSelected += key =>
+        {
+            _typeFilter = key;
+            RebuildPacketList();
+        };
+
         var saveBtn = new ContentButton { Text = "Save to HDD" };
         saveBtn.OnPressed += _ => SendProgramMessage(new PacketSnifferActionMessage(PacketSnifferAction.SaveLogsToFile));
         var clrBtn = new ContentButton { Text = "Clear" };
         clrBtn.OnPressed += _ => SendProgramMessage(new PacketSnifferActionMessage(PacketSnifferAction.ClearLogs));
         btnBar.AddChild(refBtn);
         btnBar.AddChild(_filterRelevantBtn);
+        btnBar.AddChild(_typeFilterDropdown);
         btnBar.AddChild(saveBtn);
         btnBar.AddChild(clrBtn);
         root.AddChild(btnBar);
@@ -336,6 +361,7 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
         root.AddChild(scroll);
 
         AddChild(root);
+        AddChild(_dropdownOverlay);
     }
 
     private void UpdateCommandSummaryText()
@@ -600,8 +626,6 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
             return;
 
         _lastState = state;
-        var relCount = state.Packets.Count(p => p.IsPlayerRelevant);
-        _headerLabel.Text = $"Sniffer [{state.RouterGuid}] | {(state.HasNetworkCard ? "NIC UP" : "NO NIC")} | Relevant: {relCount}/{state.Packets.Count} | {state.StatusMessage}";
 
         if (!string.IsNullOrEmpty(state.SelectedTargetGuid))
         {
@@ -688,18 +712,68 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
             ? _lastState.Packets.Where(p => p.IsPlayerRelevant)
             : _lastState.Packets;
 
+        if (!string.Equals(_typeFilter, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            filtered = filtered.Where(p =>
+            {
+                var isCmd = p.Protocol.Contains("Command", StringComparison.OrdinalIgnoreCase) ||
+                            p.Parameters.ContainsKey("Command");
+                var isFile = !string.IsNullOrWhiteSpace(p.FilePath) ||
+                             p.Protocol.Contains("File", StringComparison.OrdinalIgnoreCase);
+
+                return _typeFilter switch
+                {
+                    "command" => isCmd,
+                    "file" => isFile,
+                    _ => !isCmd && !isFile
+                };
+            });
+        }
+
         var displayList = filtered.TakeLast(40).Reverse().ToList();
         if (displayList.Count == 0)
         {
             _packetsContainer.AddChild(new ContentLabel
             {
                 Text = _relevantOnly
-                    ? "No relevant packets captured."
+                    ? "No matching packets captured."
                     : "(No network packets captured yet)",
                 HorizontalExpand = true,
                 FontColorOverride = Color.FromHex("#8899AA")
             });
             return;
+        }
+
+        ContentPanelContainer MakeColBox(string text, float width, HAlignment align, Color color, string? tip = null)
+        {
+            var box = new ContentPanelContainer
+            {
+                MinWidth = width,
+                SetWidth = width,
+                VerticalAlignment = VAlignment.Center,
+                ToolTip = tip,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = Color.FromHex("#0D1824"),
+                    BorderColor = Color.FromHex("#1F4B66"),
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 6,
+                    ContentMarginRightOverride = 6,
+                    ContentMarginTopOverride = 2,
+                    ContentMarginBottomOverride = 2
+                }
+            };
+            box.AddChild(new ContentLabel
+            {
+                Text = text,
+                HorizontalExpand = true,
+                TextAlignment = align,
+                VerticalAlignment = VAlignment.Center,
+                WordWrap = false,
+                ClipText = true,
+                FontColorOverride = color
+            });
+            return box;
         }
 
         foreach (var p in displayList)
@@ -712,19 +786,58 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
                 SeparationOverride = 4
             };
 
-            var tag = pkt.IsEditable ? " [EDITABLE]" : pkt.IsPlayerRelevant ? " [RELEVANT]" : string.Empty;
             var color = pkt.Dropped
                 ? Color.FromHex("#FF5555")
                 : pkt.IsEditable
                     ? Color.FromHex("#00FFCC")
                     : Color.FromHex("#E0F7FA");
 
+            row.AddChild(MakeColBox(
+                $"{pkt.Timestamp:mm\\:ss}",
+                52f,
+                HAlignment.Center,
+                OxydComputerTheme.TextSecondary));
+
+            row.AddChild(MakeColBox(
+                pkt.SourceAddress,
+                96f,
+                HAlignment.Left,
+                OxydComputerTheme.TextPrimary,
+                $"Sender: {pkt.SourceAddress}"));
+
+            row.AddChild(MakeColBox(
+                pkt.Protocol,
+                84f,
+                HAlignment.Left,
+                OxydComputerTheme.AccentCyan,
+                pkt.Protocol));
+
+            row.AddChild(MakeColBox(
+                $"{pkt.ByteSize}B",
+                48f,
+                HAlignment.Right,
+                OxydComputerTheme.TextSecondary,
+                $"{pkt.ByteSize} bytes"));
+
+            var shortSummary = FormatPacketNameOrArgs(pkt);
             row.AddChild(new ContentLabel
             {
-                Text = $"[{pkt.Timestamp:mm\\:ss}] {pkt.SourceAddress}->{pkt.TargetAddress} [{pkt.Protocol}] {pkt.ByteSize}B{tag}: {pkt.PayloadSummary}",
+                Text = shortSummary,
                 HorizontalExpand = true,
+                MinWidth = 80f,
+                ClipText = true,
+                WordWrap = false,
+                ToolTip = pkt.PayloadSummary,
+                VerticalAlignment = VAlignment.Center,
                 FontColorOverride = color
             });
+
+            row.AddChild(MakeColBox(
+                pkt.TargetAddress,
+                96f,
+                HAlignment.Right,
+                OxydComputerTheme.TextPrimary,
+                $"Receiver: {pkt.TargetAddress}"));
 
             if (pkt.IsPlayerRelevant && pkt.IsEditable)
             {
@@ -741,5 +854,42 @@ public sealed class PacketSnifferUiControl : ProgramUiControl
 
             _packetsContainer.AddChild(row);
         }
+    }
+
+    private static string FormatPacketNameOrArgs(NetworkDataPacket pkt)
+    {
+        if (pkt.Parameters.TryGetValue("Command", out var cmd) && !string.IsNullOrWhiteSpace(cmd))
+        {
+            if (pkt.Parameters.TryGetValue("Argument", out var arg) && !string.IsNullOrWhiteSpace(arg))
+                return $"{cmd} {arg}";
+            return cmd;
+        }
+
+        if (!string.IsNullOrWhiteSpace(pkt.FilePath))
+            return pkt.FilePath;
+
+        var summary = pkt.PayloadSummary ?? string.Empty;
+        const string receivedPrefix = "Packet received on ";
+        if (summary.StartsWith(receivedPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = summary[receivedPrefix.Length..];
+            var parenStart = rest.IndexOf('(');
+            if (parenStart >= 0)
+            {
+                var parenEnd = rest.IndexOf(')', parenStart + 1);
+                if (parenEnd > parenStart)
+                {
+                    var innerCmd = rest[(parenStart + 1)..parenEnd].Trim();
+                    var tail = rest[(parenEnd + 1)..].Trim();
+                    return string.IsNullOrEmpty(tail) ? innerCmd : $"{innerCmd} {tail}";
+                }
+            }
+
+            var spaceIdx = rest.IndexOf(' ');
+            if (spaceIdx > 0 && spaceIdx + 1 < rest.Length)
+                return rest[(spaceIdx + 1)..].Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(summary) ? pkt.Protocol : summary;
     }
 }

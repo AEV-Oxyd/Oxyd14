@@ -53,7 +53,12 @@ public class ContentScrollContainer : ContentControl
             _scrollOffsetY = Math.Max(0f, value);
             InvalidateArrange();
             InvalidateAncestorPipSurface();
+            OnScrollOffsetChanged();
         }
+    }
+
+    protected virtual void OnScrollOffsetChanged()
+    {
     }
 
     private float _lastContentHeight;
@@ -131,6 +136,7 @@ public class ContentScrollContainer : ContentControl
                 _scrollOffsetY = Math.Clamp(_scrollOffsetY - args.Delta.Y * 34f, 0f, maxScroll);
                 InvalidateArrange();
                 InvalidateAncestorPipSurface();
+                OnScrollOffsetChanged();
                 args.Handle();
             }
         }
@@ -175,6 +181,7 @@ public class ContentScrollContainer : ContentControl
             _dragStartPixelY = args.RelativePixelPosition.Y;
             _dragStartScrollY = _scrollOffsetY;
             InvalidateArrange();
+            OnScrollOffsetChanged();
         }
 
         InvalidateAncestorPipSurface();
@@ -222,6 +229,7 @@ public class ContentScrollContainer : ContentControl
             _scrollOffsetY = Math.Clamp(_dragStartScrollY + scrollDelta, 0f, _lastMaxScrollY);
             InvalidateArrange();
             InvalidateAncestorPipSurface();
+            OnScrollOffsetChanged();
         }
     }
 

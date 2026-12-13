@@ -1937,7 +1937,7 @@
         directory: /bin/
         size: 4096
         programId: IdModifierProgram
-        title: "ID Modification Console"
+        title: "ID Modification"
       "/bin/access_encoder.nte": !type:ProgramVirtualFile
         name: access_encoder
         extension: nte
@@ -2529,7 +2529,7 @@
         directory: /bin/
         size: 4096
         programId: IdModifierProgram
-        title: "ID Modification Console"
+        title: "ID Modification"
       "/bin/cargo_orders.nte": !type:ProgramVirtualFile
         name: cargo_orders
         extension: nte

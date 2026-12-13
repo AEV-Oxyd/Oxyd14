@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Cargo.Prototypes;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -18,32 +22,57 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class CargoOrdersUiControl : ProgramUiControl
 {
-    private readonly ContentLabel _headerLabel;
-    private readonly ContentLabel _statusLabel;
     private readonly ContentLabel _bankAuthStatusLabel;
     private readonly ContentLineEdit _accountIdEdit;
     private readonly ContentLineEdit _pinEdit;
     private readonly ContentButton _authBtn;
     private readonly ContentButton _logoutBtn;
-    private readonly ContentLineEdit _withdrawAmountEdit;
-    private readonly ContentButton _withdrawBtn;
 
-    private readonly ContentLineEdit _searchEdit;
-    private readonly ContentLineEdit _requesterEdit;
-    private readonly ContentLineEdit _reasonEdit;
-    private readonly ContentLineEdit _quantityEdit;
-    private readonly ContentWrapContainer _categoriesWrap;
+    private readonly ContentButton _catalogTabBtn;
+    private readonly ContentButton _ordersTabBtn;
+    private readonly ContentBoxContainer _catalogView;
+    private readonly ContentPanelContainer _ordersPanel;
+
+    private readonly ContentBoxContainer _categoriesColumn;
     private readonly ContentBoxContainer _productsContainer;
     private readonly ContentBoxContainer _ordersContainer;
+    private readonly Dictionary<string, ContentButton> _orderFilterButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly IPrototypeManager _proto;
+    private readonly IEntityManager _entMan;
+    private readonly ProgramIconResolver _icons;
+
+    private readonly ContentPanelContainer _popoverOverlay;
+    private readonly ContentLabel _popoverTitleLabel;
+    private readonly ContentLabel _popoverTotalLabel;
+    private readonly ContentLineEdit _popoverQtyEdit;
+    private readonly ContentBoxContainer _popoverReasonRow;
+    private readonly ContentLineEdit _popoverReasonEdit;
+    private readonly ContentButton _popoverConfirmBtn;
 
     private CargoOrdersUiState? _lastState;
+    private bool _showingOrdersTab;
+    private string _orderFilter = "All";
+    private string _pendingProductId = string.Empty;
+    private int _pendingUnitCost;
+    private bool _pendingIsRequest;
 
     public CargoOrdersUiControl()
     {
         _proto = IoCManager.Resolve<IPrototypeManager>();
+        _entMan = IoCManager.Resolve<IEntityManager>();
+        _icons = new ProgramIconResolver(
+            _entMan,
+            _proto,
+            IoCManager.Resolve<IResourceCache>(),
+            IoCManager.Resolve<IComponentFactory>());
         HorizontalExpand = true;
         VerticalExpand = true;
+
+        var layout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true
+        };
 
         var root = new ContentBoxContainer
         {
@@ -53,36 +82,9 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
             Margin = new Thickness(6),
             SeparationOverride = 5
         };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
 
-        var topRow = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 6
-        };
-        _headerLabel = new ContentLabel
-        {
-            Name = "CargoOrdersHeaderLabel",
-            Text = "BANK & SUPPLY CONSOLE",
-            FontColorOverride = Color.FromHex("#FFD166"),
-            HorizontalExpand = true,
-            VerticalAlignment = VAlignment.Center
-        };
-        var refreshBtn = new ContentButton { Name = "CargoOrdersRefreshBtn", Text = "Sync", MinWidth = 72 };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new CargoOrdersActionMessage(CargoOrdersAction.Refresh));
-        topRow.AddChild(_headerLabel);
-        topRow.AddChild(refreshBtn);
-        root.AddChild(topRow);
-
-        _statusLabel = new ContentLabel
-        {
-            Name = "CargoOrdersStatusLabel",
-            Text = string.Empty,
-            FontColorOverride = Color.FromHex("#88CCCC"),
-            HorizontalExpand = true,
-            Visible = false
-        };
-        root.AddChild(_statusLabel);
+        // Bank auth panel
 
         var bankPanel = new ContentPanelContainer
         {
@@ -160,128 +162,109 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
         };
         _logoutBtn.OnPressed += _ => SendProgramMessage(new CargoOrdersActionMessage(CargoOrdersAction.LogoutBank));
 
-        _withdrawAmountEdit = new ContentLineEdit
-        {
-            Name = "CargoWithdrawAmountEdit",
-            PlaceHolder = "Withdraw $...",
-            MinWidth = 96f,
-            MinHeight = 25f
-        };
-        _withdrawBtn = new ContentButton
-        {
-            Name = "CargoWithdrawCashButton",
-            Text = "Withdraw Cash",
-            MinWidth = 108,
-            Disabled = true
-        };
-        _withdrawBtn.OnPressed += _ =>
-        {
-            var amt = int.TryParse(_withdrawAmountEdit.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0
-                ? parsed
-                : 100;
-            SendProgramMessage(new CargoOrdersActionMessage(
-                CargoOrdersAction.WithdrawCash,
-                accountId: _accountIdEdit.Text,
-                pin: _pinEdit.Text,
-                quantity: amt));
-        };
-
         bankInputsRow.AddChild(_accountIdEdit);
         bankInputsRow.AddChild(_pinEdit);
         bankInputsRow.AddChild(_authBtn);
         bankInputsRow.AddChild(_logoutBtn);
-        bankInputsRow.AddChild(_withdrawAmountEdit);
-        bankInputsRow.AddChild(_withdrawBtn);
         bankCol.AddChild(bankInputsRow);
         bankPanel.AddChild(bankCol);
         root.AddChild(bankPanel);
 
-        var orderMetaRow = new ContentWrapContainer
+        var tabRow = new ContentBoxContainer
         {
-            HorizontalSeparation = 6,
-            VerticalSeparation = 4
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
         };
-        _searchEdit = new ContentLineEdit
+        _catalogTabBtn = new ContentButton
         {
-            Name = "CargoProductSearchEdit",
-            PlaceHolder = "Filter catalog...",
-            MinWidth = 150f,
-            MinHeight = 25f
+            Name = "CargoOrdersCatalogTabBtn",
+            Text = "Catalog",
+            MinWidth = 100,
+            Pressed = true
         };
-        _searchEdit.OnTextChanged += _ => RebuildCatalogList();
+        _ordersTabBtn = new ContentButton
+        {
+            Name = "CargoOrdersQueueTabBtn",
+            Text = "Orders & Requests (0)",
+            MinWidth = 160
+        };
+        _catalogTabBtn.OnPressed += _ => SetActiveTab(showOrders: false);
+        _ordersTabBtn.OnPressed += _ => SetActiveTab(showOrders: true);
+        tabRow.AddChild(_catalogTabBtn);
+        tabRow.AddChild(_ordersTabBtn);
+        root.AddChild(tabRow);
 
-        _quantityEdit = new ContentLineEdit
-        {
-            Name = "CargoOrderQuantityEdit",
-            Text = "1",
-            PlaceHolder = "Qty",
-            MinWidth = 54f,
-            MinHeight = 25f
-        };
-        _requesterEdit = new ContentLineEdit
-        {
-            Name = "CargoOrderRequesterEdit",
-            PlaceHolder = "Requester name...",
-            MinWidth = 130f,
-            MinHeight = 25f
-        };
-        _reasonEdit = new ContentLineEdit
-        {
-            Name = "CargoOrderReasonEdit",
-            PlaceHolder = "Order reason...",
-            MinWidth = 150f,
-            MinHeight = 25f
-        };
-        orderMetaRow.AddChild(_searchEdit);
-        orderMetaRow.AddChild(_quantityEdit);
-        orderMetaRow.AddChild(_requesterEdit);
-        orderMetaRow.AddChild(_reasonEdit);
-        root.AddChild(orderMetaRow);
-
-        _categoriesWrap = new ContentWrapContainer
-        {
-            Name = "CargoCategoriesWrap",
-            HorizontalSeparation = 4,
-            VerticalSeparation = 3
-        };
-        root.AddChild(_categoriesWrap);
-
-        var split = new ContentBoxContainer
+        _catalogView = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             VerticalExpand = true,
-            SeparationOverride = 8
+            SeparationOverride = 6
         };
+
+        var catPanel = new ContentPanelContainer
+        {
+            MinWidth = 135f,
+            VerticalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 4,
+                ContentMarginRightOverride = 4,
+                ContentMarginTopOverride = 4,
+                ContentMarginBottomOverride = 4
+            }
+        };
+        var catScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true
+        };
+        _categoriesColumn = new ContentBoxContainer
+        {
+            Name = "CargoCategoriesColumn",
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 3
+        };
+        catScroll.AddChild(_categoriesColumn);
+        catPanel.AddChild(catScroll);
+        _catalogView.AddChild(catPanel);
 
         var catalogScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
-            VerticalExpand = true
+            VerticalExpand = true,
+            SizeFlagsStretchRatio = 1.0f
         };
         _productsContainer = new ContentBoxContainer
         {
             Name = "CargoProductsContainer",
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 3
+            SeparationOverride = 4
         };
         catalogScroll.AddChild(_productsContainer);
-        split.AddChild(catalogScroll);
+        _catalogView.AddChild(catalogScroll);
+        root.AddChild(_catalogView);
 
-        var ordersPanel = new ContentPanelContainer
+        _ordersPanel = new ContentPanelContainer
         {
-            MinWidth = 280f,
+            HorizontalExpand = true,
             VerticalExpand = true,
+            Visible = false,
             PanelOverride = new StyleBoxFlat
             {
                 BackgroundColor = Color.FromHex("#0F1620"),
                 BorderColor = Color.FromHex("#244864"),
                 BorderThickness = new Thickness(1),
-                ContentMarginLeftOverride = 6,
-                ContentMarginRightOverride = 6,
-                ContentMarginTopOverride = 5,
-                ContentMarginBottomOverride = 5
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
             }
         };
         var ordersCol = new ContentBoxContainer
@@ -289,14 +272,44 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
             VerticalExpand = true,
-            SeparationOverride = 4
+            SeparationOverride = 6
         };
-        ordersCol.AddChild(new ContentLabel
+        var ordersHeaderRow = new ContentBoxContainer
         {
-            Text = "ORDERS & APPROVAL QUEUE",
-            FontColorOverride = Color.FromHex("#00D4FF"),
-            HorizontalExpand = true
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        ordersHeaderRow.AddChild(new ContentLabel
+        {
+            Text = "Orders & Requests",
+            FontColorOverride = OxydComputerTheme.AccentCyan,
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
         });
+        foreach (var filter in new[] { "All", "Pending", "Paid" })
+        {
+            var captured = filter;
+            var fBtn = new ContentButton
+            {
+                Name = $"CargoOrdersFilter_{filter}",
+                Text = filter,
+                MinWidth = 62,
+                Pressed = filter == "All"
+            };
+            fBtn.OnPressed += _ =>
+            {
+                _orderFilter = captured;
+                foreach (var (k, b) in _orderFilterButtons)
+                    b.Pressed = string.Equals(k, _orderFilter, StringComparison.OrdinalIgnoreCase);
+                if (_lastState != null)
+                    RebuildOrdersList(_lastState);
+            };
+            _orderFilterButtons[filter] = fBtn;
+            ordersHeaderRow.AddChild(fBtn);
+        }
+        ordersCol.AddChild(ordersHeaderRow);
+
         var ordersScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
@@ -307,15 +320,161 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
             Name = "CargoOrdersQueueContainer",
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 3
+            SeparationOverride = 4
         };
         ordersScroll.AddChild(_ordersContainer);
         ordersCol.AddChild(ordersScroll);
-        ordersPanel.AddChild(ordersCol);
-        split.AddChild(ordersPanel);
+        _ordersPanel.AddChild(ordersCol);
+        root.AddChild(_ordersPanel);
 
-        root.AddChild(split);
-        AddChild(root);
+        layout.AddChild(root);
+
+        _popoverOverlay = new ContentPanelContainer
+        {
+            Name = "CargoOrderPopoverOverlay",
+            Visible = false,
+            MouseFilter = MouseFilterMode.Stop,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#050A10").WithAlpha(0.78f)
+            }
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_popoverOverlay, LayoutContainer.LayoutPreset.Wide);
+
+        var popoverCard = new ContentPanelContainer
+        {
+            Name = "CargoOrderPopoverCard",
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 310f,
+            MaxWidth = 380f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0E1A26"),
+                BorderColor = OxydComputerTheme.AccentCyan,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 12,
+                ContentMarginRightOverride = 12,
+                ContentMarginTopOverride = 10,
+                ContentMarginBottomOverride = 10
+            }
+        };
+        var popCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+        _popoverTitleLabel = new ContentLabel
+        {
+            Text = "Order Item",
+            FontColorOverride = OxydComputerTheme.AccentCyan,
+            HorizontalExpand = true
+        };
+        popCol.AddChild(_popoverTitleLabel);
+
+        var qtyRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        qtyRow.AddChild(new ContentLabel
+        {
+            Text = "Amount:",
+            MinWidth = 64,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = OxydComputerTheme.TextSecondary
+        });
+        var decBtn = new ContentButton { Text = "-", MinWidth = 28 };
+        _popoverQtyEdit = new ContentLineEdit
+        {
+            Name = "CargoPopoverQuantityEdit",
+            Text = "1",
+            MinWidth = 64f,
+            MinHeight = 25f,
+            HorizontalExpand = true
+        };
+        var incBtn = new ContentButton { Text = "+", MinWidth = 28 };
+        decBtn.OnPressed += _ => AdjustPopoverQuantity(-1);
+        incBtn.OnPressed += _ => AdjustPopoverQuantity(1);
+        _popoverQtyEdit.OnTextChanged += _ => UpdatePopoverTotalLabel();
+        qtyRow.AddChild(decBtn);
+        qtyRow.AddChild(_popoverQtyEdit);
+        qtyRow.AddChild(incBtn);
+        popCol.AddChild(qtyRow);
+
+        _popoverReasonRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6,
+            Visible = false
+        };
+        _popoverReasonRow.AddChild(new ContentLabel
+        {
+            Text = "Reason:",
+            MinWidth = 64,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = OxydComputerTheme.TextSecondary
+        });
+        _popoverReasonEdit = new ContentLineEdit
+        {
+            Name = "CargoPopoverReasonEdit",
+            PlaceHolder = "Order reason...",
+            HorizontalExpand = true,
+            MinHeight = 25f
+        };
+        _popoverReasonRow.AddChild(_popoverReasonEdit);
+        popCol.AddChild(_popoverReasonRow);
+
+        _popoverTotalLabel = new ContentLabel
+        {
+            Text = "Total: $0",
+            FontColorOverride = OxydComputerTheme.Warning,
+            HorizontalExpand = true
+        };
+        popCol.AddChild(_popoverTotalLabel);
+
+        var popBtnRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        popBtnRow.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
+        var popCancelBtn = new ContentButton
+        {
+            Name = "CargoPopoverCancelBtn",
+            Text = "Cancel",
+            MinWidth = 76
+        };
+        popCancelBtn.OnPressed += _ => _popoverOverlay.Visible = false;
+        _popoverConfirmBtn = new ContentButton
+        {
+            Name = "CargoPopoverConfirmBtn",
+            Text = "Confirm",
+            MinWidth = 96
+        };
+        _popoverConfirmBtn.OnPressed += _ => SubmitPopover();
+        popBtnRow.AddChild(popCancelBtn);
+        popBtnRow.AddChild(_popoverConfirmBtn);
+        popCol.AddChild(popBtnRow);
+
+        popoverCard.AddChild(popCol);
+        _popoverOverlay.AddChild(popoverCard);
+        layout.AddChild(_popoverOverlay);
+
+        AddChild(layout);
+    }
+
+    private void SetActiveTab(bool showOrders)
+    {
+        _showingOrdersTab = showOrders;
+        _catalogTabBtn.Pressed = !showOrders;
+        _ordersTabBtn.Pressed = showOrders;
+        _catalogView.Visible = !showOrders;
+        _ordersPanel.Visible = showOrders;
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -324,9 +483,7 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
             return;
 
         _lastState = state;
-        _statusLabel.Text = state.StatusMessage;
-        _statusLabel.Visible = false;
-        _statusLabel.FontColorOverride = state.IsAuthenticated ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166");
+        _ordersTabBtn.Text = $"Orders & Requests ({state.Orders.Count})";
 
         _bankAuthStatusLabel.Text = state.IsAuthenticated
             ? $"Account: {state.AuthenticatedAccountId} ({state.AuthenticatedAccountName}) | Balance: ${state.AuthenticatedBalance}"
@@ -334,7 +491,6 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
         _bankAuthStatusLabel.FontColorOverride = state.IsAuthenticated ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166");
 
         _logoutBtn.Disabled = !state.IsAuthenticated;
-        _withdrawBtn.Disabled = !state.IsAuthenticated;
 
         var allowedGroups = state.AllowedGroups.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var categorySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "All" };
@@ -347,28 +503,140 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
             categorySet.Add(cat);
         }
 
-        _categoriesWrap.RemoveAllChildren();
+        _categoriesColumn.RemoveAllChildren();
         foreach (var catCopy in categorySet.OrderBy(c => c == "All" ? string.Empty : c, StringComparer.OrdinalIgnoreCase))
         {
             var btn = new ContentButton
             {
                 Text = catCopy,
-                MinWidth = 56,
+                HorizontalExpand = true,
                 Pressed = string.Equals(catCopy, state.SelectedCategory, StringComparison.OrdinalIgnoreCase)
             };
             btn.OnPressed += _ => SendProgramMessage(new CargoOrdersActionMessage(CargoOrdersAction.SelectCategory, category: catCopy));
-            _categoriesWrap.AddChild(btn);
+            _categoriesColumn.AddChild(btn);
         }
 
         RebuildCatalogList();
         RebuildOrdersList(state);
     }
 
-    private int GetRequestedQuantity()
+    private int GetPopoverQuantity()
     {
-        return int.TryParse(_quantityEdit.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var q) && q > 0
+        return int.TryParse(_popoverQtyEdit.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var q) && q > 0
             ? Math.Clamp(q, 1, 20)
             : 1;
+    }
+
+    private void AdjustPopoverQuantity(int delta)
+    {
+        var next = Math.Clamp(GetPopoverQuantity() + delta, 1, 20);
+        _popoverQtyEdit.Text = next.ToString(CultureInfo.InvariantCulture);
+        UpdatePopoverTotalLabel();
+    }
+
+    private void UpdatePopoverTotalLabel()
+    {
+        var qty = GetPopoverQuantity();
+        _popoverTotalLabel.Text = $"Total: ${_pendingUnitCost * qty}";
+    }
+
+    private void OpenOrderPopover(CargoProductPrototype prod, bool isRequest)
+    {
+        _pendingProductId = prod.ID;
+        _pendingUnitCost = prod.Cost;
+        _pendingIsRequest = isRequest;
+
+        _popoverTitleLabel.Text = isRequest
+            ? $"Request: {prod.Name} (${prod.Cost})"
+            : $"Order: {prod.Name} (${prod.Cost})";
+        _popoverQtyEdit.Text = "1";
+        _popoverReasonEdit.Text = string.Empty;
+        _popoverReasonRow.Visible = isRequest;
+        _popoverConfirmBtn.Text = isRequest ? "Request" : "Order";
+        UpdatePopoverTotalLabel();
+        _popoverOverlay.Visible = true;
+    }
+
+    private void SubmitPopover()
+    {
+        if (string.IsNullOrEmpty(_pendingProductId))
+        {
+            _popoverOverlay.Visible = false;
+            return;
+        }
+
+        var qty = GetPopoverQuantity();
+        if (_pendingIsRequest)
+        {
+            SendProgramMessage(new CargoOrdersActionMessage(
+                CargoOrdersAction.QueueOrder,
+                productId: _pendingProductId,
+                quantity: qty,
+                reason: _popoverReasonEdit.Text));
+        }
+        else
+        {
+            SendProgramMessage(new CargoOrdersActionMessage(
+                CargoOrdersAction.PlaceAndPayOrder,
+                accountId: _accountIdEdit.Text,
+                pin: _pinEdit.Text,
+                productId: _pendingProductId,
+                quantity: qty));
+        }
+
+        _popoverOverlay.Visible = false;
+    }
+
+    private Texture? ResolveProductIcon(CargoProductPrototype prod)
+    {
+        var tex = _icons.TryLoadSprite(prod.Icon);
+        if (tex != null)
+            return tex;
+
+        if (!string.IsNullOrEmpty(prod.Product.Id) &&
+            _proto.TryIndex<EntityPrototype>(prod.Product.Id, out var entProto) &&
+            _entMan.TrySystem<SpriteSystem>(out var spriteSys))
+        {
+            try
+            {
+                return spriteSys.Frame0(entProto);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static ContentPanelContainer CreatePriceBox(int cost)
+    {
+        var box = new ContentPanelContainer
+        {
+            MinWidth = 66,
+            VerticalAlignment = VAlignment.Center,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#1A170D"),
+                BorderColor = Color.FromHex("#8A6E28"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 6,
+                ContentMarginRightOverride = 6,
+                ContentMarginTopOverride = 2,
+                ContentMarginBottomOverride = 2
+            }
+        };
+        box.AddChild(new ContentLabel
+        {
+            Text = $"${cost}",
+            HorizontalExpand = true,
+            TextAlignment = HAlignment.Right,
+            VerticalAlignment = VAlignment.Center,
+            WordWrap = false,
+            FontColorOverride = OxydComputerTheme.Warning
+        });
+        return box;
     }
 
     private void RebuildCatalogList()
@@ -378,7 +646,6 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
             return;
 
         var allowedGroups = _lastState.AllowedGroups.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var q = (_searchEdit.Text ?? string.Empty).Trim();
         var catFilter = _lastState.SelectedCategory;
         var shown = 0;
 
@@ -396,59 +663,56 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
                 continue;
             }
 
-            if (!string.IsNullOrEmpty(q) &&
-                !prod.Name.Contains(q, StringComparison.OrdinalIgnoreCase) &&
-                !prod.ID.Contains(q, StringComparison.OrdinalIgnoreCase) &&
-                !prod.Description.Contains(q, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
             shown++;
+            var capturedProd = prod;
             var prodId = prod.ID;
             var row = new ContentBoxContainer
             {
                 Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
                 HorizontalExpand = true,
-                SeparationOverride = 4
+                SeparationOverride = 6
             };
+
+            var iconTex = ResolveProductIcon(prod);
+            if (iconTex != null)
+            {
+                row.AddChild(new ContentTextureRect
+                {
+                    Texture = iconTex,
+                    DisplaySize = new Vector2(24, 24),
+                    HorizontalAlignment = HAlignment.Center,
+                    VerticalAlignment = VAlignment.Center
+                });
+            }
 
             row.AddChild(new ContentLabel
             {
-                Text = $"{prod.Name} (${prod.Cost})",
+                Text = prod.Name,
                 ToolTip = prod.Description,
                 HorizontalExpand = true,
+                WordWrap = false,
+                ClipText = true,
                 VerticalAlignment = VAlignment.Center,
                 FontColorOverride = Color.FromHex("#E6F4FA")
             });
 
+            row.AddChild(CreatePriceBox(prod.Cost));
+
             var buyBtn = new ContentButton
             {
                 Name = $"CargoOrderBuyBtn_{prodId}",
-                Text = "Order & Pay",
-                MinWidth = 96
+                Text = "Order",
+                MinWidth = 68
             };
-            buyBtn.OnPressed += _ => SendProgramMessage(new CargoOrdersActionMessage(
-                CargoOrdersAction.PlaceAndPayOrder,
-                accountId: _accountIdEdit.Text,
-                pin: _pinEdit.Text,
-                productId: prodId,
-                quantity: GetRequestedQuantity(),
-                requester: _requesterEdit.Text,
-                reason: _reasonEdit.Text));
+            buyBtn.OnPressed += _ => OpenOrderPopover(capturedProd, isRequest: false);
 
             var queueBtn = new ContentButton
             {
                 Name = $"CargoOrderQueueBtn_{prodId}",
                 Text = "Request",
-                MinWidth = 68
+                MinWidth = 72
             };
-            queueBtn.OnPressed += _ => SendProgramMessage(new CargoOrdersActionMessage(
-                CargoOrdersAction.QueueOrder,
-                productId: prodId,
-                quantity: GetRequestedQuantity(),
-                requester: _requesterEdit.Text,
-                reason: _reasonEdit.Text));
+            queueBtn.OnPressed += _ => OpenOrderPopover(capturedProd, isRequest: true);
 
             row.AddChild(buyBtn);
             row.AddChild(queueBtn);
@@ -468,24 +732,31 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
     private void RebuildOrdersList(CargoOrdersUiState state)
     {
         _ordersContainer.RemoveAllChildren();
-        if (state.Orders.Count == 0)
+        var filtered = state.Orders.Where(o => _orderFilter switch
+        {
+            "Pending" => !o.Approved,
+            "Paid" => o.Approved,
+            _ => true
+        }).ToList();
+
+        if (filtered.Count == 0)
         {
             _ordersContainer.AddChild(new ContentLabel
             {
-                Text = "No active orders in queue.",
+                Text = state.Orders.Count == 0 ? "No active orders in queue." : "No orders match this filter.",
                 FontColorOverride = Color.FromHex("#8899AA")
             });
             return;
         }
 
-        foreach (var o in state.Orders)
+        foreach (var o in filtered)
         {
             var orderId = o.OrderId;
             var row = new ContentBoxContainer
             {
                 Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
                 HorizontalExpand = true,
-                SeparationOverride = 4
+                SeparationOverride = 6
             };
 
             var prodName = _proto.TryIndex<CargoProductPrototype>(o.ProductId, out var pp) ? pp.Name : o.ProductId;
@@ -493,10 +764,15 @@ public sealed class CargoOrdersUiControl : ProgramUiControl
             var statusTag = o.Approved ? "[PAID]" : "[PENDING]";
             row.AddChild(new ContentLabel
             {
-                Text = $"#{o.OrderId} {statusTag} {o.Quantity}x {prodName} (${totalCost})",
+                Text = $"#{o.OrderId} {statusTag} {o.Quantity}x {prodName}",
                 HorizontalExpand = true,
+                WordWrap = false,
+                ClipText = true,
+                VerticalAlignment = VAlignment.Center,
                 FontColorOverride = o.Approved ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166")
             });
+
+            row.AddChild(CreatePriceBox(totalCost));
 
             if (!o.Approved)
             {

@@ -31,7 +31,9 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
     private readonly ContentBoxContainer _appsView;
     private readonly ContentBoxContainer _portsView;
     private readonly ContentWrapContainer _appsGrid;
-    private readonly ContentLabel _sysDetailsLabel;
+    private readonly ContentPanelContainer _networkStatusPill;
+    private readonly StyleBoxFlat _networkStatusStyle;
+    private readonly ContentLabel _networkStatusLabel;
     private readonly OsNetworkConfigPanel _networkPanel;
     private readonly ContentLabel _embeddedComponentsHeaderLabel;
     private readonly ContentBoxContainer _embeddedComponentsContainer;
@@ -80,7 +82,10 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
             Text = string.Empty,
             ToolTip = "Apps",
             Icon = Icons.TryLoadTexture(IconHome),
-            IconSize = new Vector2(14, 14)
+            IconSize = new Vector2(14, 14),
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         _listViewBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.Home));
 
@@ -90,7 +95,10 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
             Text = string.Empty,
             ToolTip = "System",
             Icon = Icons.TryLoadTexture(IconSystem),
-            IconSize = new Vector2(14, 14)
+            IconSize = new Vector2(14, 14),
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         _linkViewBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.System));
 
@@ -107,13 +115,15 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
             SeparationOverride = 6
         };
 
-        var embClockBox = CreateClockBadge("EmbeddedClockLabel", out _);
+        _networkStatusPill = CreateNetworkStatusPill("Embedded", out _networkStatusStyle, out _networkStatusLabel);
+        var embClockBox = CreateClockPill("EmbeddedClockLabel");
 
         _osAccBtn = new ContentButton
         {
             Name = "EmbeddedOsAccSelectorButton",
             Text = "Key",
             ToolTip = "Select .acc access keyfile for OS session",
+            SetHeight = TopBarItemHeight,
             Visible = false,
             VerticalAlignment = VAlignment.Center
         };
@@ -124,6 +134,7 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
             Name = "EmbeddedOsAuthButton",
             Text = "Auth",
             ToolTip = "Swipe ID card to authenticate OS session",
+            SetHeight = TopBarItemHeight,
             VerticalAlignment = VAlignment.Center
         };
         _osAuthBtn.OnPressed += _ =>
@@ -140,14 +151,16 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
             Name = "EmbeddedOsShutDownButton",
             Text = "Shut Down",
             SetWidth = 100,
-            VerticalAlignment = VAlignment.Top
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         shutDownBtn.OnPressed += _ => SendProgramMessage(new OsShutDownMessage());
 
         barRow.AddChild(_topTabBar);
+        barRow.AddChild(_networkStatusPill);
+        barRow.AddChild(embClockBox);
         barRow.AddChild(_osAccBtn);
         barRow.AddChild(_osAuthBtn);
-        barRow.AddChild(embClockBox);
         barRow.AddChild(shutDownBtn);
         barPanel.AddChild(barRow);
         root.AddChild(barPanel);
@@ -187,12 +200,6 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
             HorizontalExpand = true,
             SeparationOverride = 6
         };
-        _sysDetailsLabel = new ContentLabel
-        {
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#B8E0EE")
-        };
-        pInner.AddChild(_sysDetailsLabel);
 
         _networkPanel = new OsNetworkConfigPanel(
             "Embedded",
@@ -250,6 +257,7 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
 
         _nextAccPath = UpdateAccSelectorButton(_osAccBtn, hw);
         _hasOsAuth = UpdateOsAuthControl(_osAuthBtn, _osAuthCardBg, state.OsAuthLabel, hw, state.IsHostLocked);
+        UpdateNetworkStatusPill(_networkStatusPill, _networkStatusStyle, _networkStatusLabel, hw);
 
         _listViewBtn.Pressed = activeView == OsShellView.Home;
         _linkViewBtn.Pressed = activeView == OsShellView.System;
@@ -267,13 +275,6 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
             activeView == OsShellView.ActiveApp,
             new Vector2(14, 14),
             disabled: state.IsHostLocked);
-
-        var nicText = hw.HasNetworkCard
-            ? (!string.IsNullOrEmpty(hw.NetworkLabel) ? $"UP ({hw.NetworkLabel})" : "UP")
-            : "NONE";
-        _sysDetailsLabel.Text =
-            $"Host: {state.HostName}   |   GUID: {state.DeviceGuid}\n" +
-            $"CPU: {hw.CpuMhz} MHz   |   RAM: {hw.RamUsedMb}/{hw.RamTotalMb} QB   |   HDD: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)}   |   NIC: {nicText}   |   DataPort: {(hw.HasDataPort ? "OK" : "NO")}";
 
         _networkPanel.Update(hw, hideWhenNoNic: true);
         PopulateInstalledComponents(_embeddedComponentsContainer, _embeddedComponentsHeaderLabel, hw.InstalledComponents);

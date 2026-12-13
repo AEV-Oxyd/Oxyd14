@@ -22,6 +22,9 @@ public sealed class OsUiControl : BaseOsUiControl
     private readonly ContentButton _homeTabBtn;
     private readonly ContentButton _systemTabBtn;
     private readonly OsActiveAppsBar _activeAppsBar;
+    private readonly ContentPanelContainer _networkStatusPill;
+    private readonly StyleBoxFlat _networkStatusStyle;
+    private readonly ContentLabel _networkStatusLabel;
     private readonly ContentButton _topEjectDiskBtn;
     private readonly ContentButton _osAccBtn;
     private readonly ContentButton _osAuthLogoutBtn;
@@ -30,12 +33,10 @@ public sealed class OsUiControl : BaseOsUiControl
     private string _nextAccPath = string.Empty;
 
     private readonly ContentScrollContainer _desktopScroll;
-    private readonly ContentLabel _desktopTitleLabel;
-    private readonly ContentLabel _desktopMetaLabel;
     private readonly ContentWrapContainer _desktopAppsGrid;
 
     private readonly ContentBoxContainer _systemView;
-    private readonly ContentLabel _hwDetailsLabel;
+    private readonly ContentPanelContainer _slotActionsCard;
     private readonly ContentWrapContainer _slotActionsWrap;
     private readonly OsNetworkConfigPanel _networkPanel;
     private readonly ContentLabel _componentsHeaderLabel;
@@ -95,6 +96,9 @@ public sealed class OsUiControl : BaseOsUiControl
             ToolTip = "Home",
             Icon = Icons.TryLoadTexture(IconHome),
             IconSize = new Vector2(15, 15),
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Pressed = true
         };
         _homeTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.Home));
@@ -105,7 +109,10 @@ public sealed class OsUiControl : BaseOsUiControl
             Text = string.Empty,
             ToolTip = "System",
             Icon = Icons.TryLoadTexture(IconSystem),
-            IconSize = new Vector2(15, 15)
+            IconSize = new Vector2(15, 15),
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         _systemTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.System));
 
@@ -122,6 +129,11 @@ public sealed class OsUiControl : BaseOsUiControl
             SeparationOverride = 6
         };
 
+        _networkStatusPill = CreateNetworkStatusPill("Workstation", out _networkStatusStyle, out _networkStatusLabel);
+        rightBar.AddChild(_networkStatusPill);
+
+        rightBar.AddChild(CreateClockPill("WorkstationClockLabel"));
+
         _topEjectDiskBtn = new ContentButton
         {
             Name = "TopEjectDiskButton",
@@ -129,6 +141,9 @@ public sealed class OsUiControl : BaseOsUiControl
             IconSize = new Vector2(15, 15),
             Text = string.Empty,
             ToolTip = "Eject Data Disk",
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Visible = false
         };
         _topEjectDiskBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.EjectDisk));
@@ -139,6 +154,7 @@ public sealed class OsUiControl : BaseOsUiControl
             Name = "OsAccSelectorButton",
             Text = "Key",
             ToolTip = "Select .acc access keyfile for OS session",
+            SetHeight = TopBarItemHeight,
             Visible = false,
             VerticalAlignment = VAlignment.Center
         };
@@ -150,6 +166,7 @@ public sealed class OsUiControl : BaseOsUiControl
             Name = "OsAuthLogoutButton",
             Text = "Auth",
             ToolTip = "Swipe ID card to authenticate OS session",
+            SetHeight = TopBarItemHeight,
             Visible = true,
             VerticalAlignment = VAlignment.Center
         };
@@ -163,13 +180,12 @@ public sealed class OsUiControl : BaseOsUiControl
         _osAuthCardBg = AttachInsertedIdCardBackground(_osAuthLogoutBtn, EntMan);
         rightBar.AddChild(_osAuthLogoutBtn);
 
-        rightBar.AddChild(CreateClockBadge("WorkstationClockLabel", out _));
-
         var shutDownBtn = new ContentButton
         {
             Name = "OsShutDownButton",
             Text = "Shut Down",
             SetWidth = 100,
+            SetHeight = TopBarItemHeight,
             VerticalAlignment = VAlignment.Center
         };
         shutDownBtn.OnPressed += _ => SendProgramMessage(new OsShutDownMessage());
@@ -194,52 +210,6 @@ public sealed class OsUiControl : BaseOsUiControl
             HorizontalExpand = true,
             SeparationOverride = 8
         };
-
-        var bannerPanel = new ContentPanelContainer
-        {
-            HorizontalExpand = true,
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#0F1B28"),
-                BorderColor = Color.FromHex("#1D4E6C"),
-                BorderThickness = new Thickness(1),
-                ContentMarginLeftOverride = 10,
-                ContentMarginRightOverride = 10,
-                ContentMarginTopOverride = 8,
-                ContentMarginBottomOverride = 8
-            }
-        };
-        var bannerCol = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 3
-        };
-        _desktopTitleLabel = new ContentLabel
-        {
-            Name = "WorkstationBannerTitle",
-            Text = "NTOS WORKSTATION",
-            FontColorOverride = Color.FromHex("#00E5FF"),
-            HorizontalExpand = true
-        };
-        _desktopMetaLabel = new ContentLabel
-        {
-            Name = "WorkstationBannerMeta",
-            Text = "Initializing terminal...",
-            FontColorOverride = Color.FromHex("#9CC7D8"),
-            HorizontalExpand = true
-        };
-        bannerCol.AddChild(_desktopTitleLabel);
-        bannerCol.AddChild(_desktopMetaLabel);
-        bannerPanel.AddChild(bannerCol);
-        desktopCol.AddChild(bannerPanel);
-
-        desktopCol.AddChild(new ContentLabel
-        {
-            Text = "APPLICATIONS",
-            FontColorOverride = Color.FromHex("#79C4DE"),
-            HorizontalExpand = true
-        });
 
         _desktopAppsGrid = new ContentWrapContainer
         {
@@ -271,9 +241,10 @@ public sealed class OsUiControl : BaseOsUiControl
             SeparationOverride = 8
         };
 
-        var hwCard = new ContentPanelContainer
+        _slotActionsCard = new ContentPanelContainer
         {
             HorizontalExpand = true,
+            Visible = false,
             PanelOverride = new StyleBoxFlat
             {
                 BackgroundColor = Color.FromHex("#0D1824"),
@@ -285,34 +256,13 @@ public sealed class OsUiControl : BaseOsUiControl
                 ContentMarginBottomOverride = 8
             }
         };
-        var hwCol = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 6
-        };
-        hwCol.AddChild(new ContentLabel
-        {
-            Text = "HARDWARE & STORAGE DIAGNOSTICS",
-            FontColorOverride = Color.FromHex("#00D4FF"),
-            HorizontalExpand = true
-        });
-        _hwDetailsLabel = new ContentLabel
-        {
-            Name = "WorkstationHardwareDetailsLabel",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#E0F7FA")
-        };
-        hwCol.AddChild(_hwDetailsLabel);
-
         _slotActionsWrap = new ContentWrapContainer
         {
             HorizontalSeparation = 6,
             VerticalSeparation = 4
         };
-        hwCol.AddChild(_slotActionsWrap);
-        hwCard.AddChild(hwCol);
-        sysInner.AddChild(hwCard);
+        _slotActionsCard.AddChild(_slotActionsWrap);
+        sysInner.AddChild(_slotActionsCard);
 
         _networkPanel = new OsNetworkConfigPanel(
             "System",
@@ -409,18 +359,7 @@ public sealed class OsUiControl : BaseOsUiControl
         _hasOsAuth = UpdateOsAuthControl(_osAuthLogoutBtn, _osAuthCardBg, state.OsAuthLabel, state.Hardware);
 
         var hw = state.Hardware;
-        var ownerPart = !string.IsNullOrWhiteSpace(state.OwnerName)
-            ? $"  •  User: {state.OwnerName}{(!string.IsNullOrWhiteSpace(state.OwnerJob) ? $" ({state.OwnerJob})" : string.Empty)}"
-            : string.Empty;
-        _desktopTitleLabel.Text = $"{state.HostTitle}{state.HostSubtitle}{ownerPart}";
-
-        var netText = hw.HasNetworkCard
-            ? (!string.IsNullOrEmpty(hw.NetworkLabel) ? $"Online ({hw.NetworkLabel})" : "Online")
-            : "Offline (No NIC)";
-        var diskPart = !string.IsNullOrWhiteSpace(state.InsertedDiskName)
-            ? $"  •  Disk: {state.InsertedDiskName}"
-            : string.Empty;
-        _desktopMetaLabel.Text = $"GUID: {hw.DeviceGuid}  •  Network: {netText}{diskPart}";
+        UpdateNetworkStatusPill(_networkStatusPill, _networkStatusStyle, _networkStatusLabel, hw);
 
         _homeTabBtn.Pressed = activeView == OsShellView.Home;
         _systemTabBtn.Pressed = activeView == OsShellView.System;
@@ -524,16 +463,6 @@ public sealed class OsUiControl : BaseOsUiControl
                 HorizontalExpand = true,
                 FontColorOverride = exec.IsRunning ? Color.FromHex("#99F3FF") : Color.FromHex("#E6F4FA")
             });
-            textCol.AddChild(new ContentLabel
-            {
-                Text = exec.IsRunning
-                    ? $"ACTIVE  •  {ComputerSizeFormat.FormatRamQb(exec.RamUsageMb)}"
-                    : ComputerSizeFormat.FormatRamQb(exec.RamUsageMb),
-                WordWrap = false,
-                ClipText = true,
-                HorizontalExpand = true,
-                FontColorOverride = exec.IsRunning ? Color.FromHex("#66EEAA") : Color.FromHex("#7292A8")
-            });
             topRow.AddChild(textCol);
             tileCol.AddChild(topRow);
 
@@ -594,15 +523,6 @@ public sealed class OsUiControl : BaseOsUiControl
     private void RebuildSystemView(OsUiState state)
     {
         var hw = state.Hardware;
-        var netStr = hw.HasNetworkCard
-            ? $"{ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
-            : "NONE";
-        _hwDetailsLabel.Text =
-            $"Host: {hw.HostName}   |   GUID: {hw.DeviceGuid}\n" +
-            $"CPU: {hw.CpuMhz} MHz (Max {hw.MaxPrograms} apps)   |   RAM: {hw.RamUsedMb} / {hw.RamTotalMb} QB\n" +
-            $"Storage: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)}   |   NIC: {netStr}\n" +
-            $"DataPort: {(hw.HasDataPort ? "PRESENT" : "NONE")}   |   Remote Control: {(hw.AllowRemoteControl ? "ENABLED" : "DISABLED")}   |   DeviceLink: {(hw.AllowDeviceLink ? "ENABLED" : "DISABLED")}\n" +
-            $"Inserted Disk: {state.InsertedDiskName ?? "None"}";
 
         _networkPanel.Update(hw);
 
@@ -644,6 +564,8 @@ public sealed class OsUiControl : BaseOsUiControl
             chip.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, isSelected ? string.Empty : captured));
             _slotActionsWrap.AddChild(chip);
         }
+
+        _slotActionsCard.Visible = _slotActionsWrap.ChildCount > 0;
 
         PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);
         PopulateMirroredPorts(_portsContainer, state.DevicePorts);

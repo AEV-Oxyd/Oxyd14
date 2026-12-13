@@ -4,6 +4,7 @@ using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Programs;
+using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -29,6 +30,7 @@ public sealed class DownloaderUiControl : ProgramUiControl
         public required ContentBoxContainer Row;
         public required ContentTextureRect IconRect;
         public required ContentLabel Label;
+        public required ContentLabel SizeLabel;
         public required ContentButton DownloadBtn;
     }
 
@@ -36,12 +38,11 @@ public sealed class DownloaderUiControl : ProgramUiControl
     {
         public required ContentBoxContainer Row;
         public required ContentLabel Label;
+        public required ContentLabel SizeLabel;
         public required ContentButton UploadBtn;
     }
 
     private readonly ProgramIconResolver _icons;
-    private readonly ContentLabel _headerLabel;
-    private readonly ContentLabel _statusLabel;
     private readonly ContentButton _cancelBtn;
 
     private readonly ContentBoxContainer _serverSelectorSection;
@@ -50,18 +51,18 @@ public sealed class DownloaderUiControl : ProgramUiControl
 
     private readonly ContentWrapContainer _catRow;
 
-    private readonly ContentBoxContainer _repoSection;
+    private readonly ContentPanelContainer _repoSection;
     private readonly ContentLabel _repoOfflineLabel;
     private readonly ContentBoxContainer _repoRowsBox;
     private readonly Dictionary<string, RepoRowWidgets> _repoRows = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _repoOrder = new();
 
-    private readonly ContentBoxContainer _queueSection;
+    private readonly ContentPanelContainer _queueSection;
     private readonly ContentLabel _queueHeaderLabel;
     private readonly ContentBoxContainer _queueRowsBox;
     private readonly Dictionary<string, QueueRowWidgets> _queueRows = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly ContentBoxContainer _uploadSection;
+    private readonly ContentPanelContainer _uploadSection;
     private readonly ContentBoxContainer _uploadRowsBox;
     private readonly Dictionary<string, UploadRowWidgets> _uploadRows = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _uploadOrder = new();
@@ -85,15 +86,8 @@ public sealed class DownloaderUiControl : ProgramUiControl
             Margin = new Thickness(4)
         };
 
-        _headerLabel = new ContentLabel { Text = "NTOS Package & File Transfer", HorizontalExpand = true, FontColorOverride = Color.FromHex("#00D4FF") };
-        var statusRow = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 2, 0, 4), SeparationOverride = 6 };
-        _statusLabel = new ContentLabel { Text = "Ready", HorizontalExpand = true, FontColorOverride = Color.FromHex("#FFE066") };
         _cancelBtn = new ContentButton { Name = "DownloaderCancelTransferBtn", Text = "Cancel Transfer", MinWidth = 110, Visible = false };
         _cancelBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.CancelTransfer));
-        statusRow.AddChild(_statusLabel);
-        statusRow.AddChild(_cancelBtn);
-        root.AddChild(_headerLabel);
-        root.AddChild(statusRow);
 
         _serverSelectorSection = new ContentBoxContainer
         {
@@ -139,25 +133,105 @@ public sealed class DownloaderUiControl : ProgramUiControl
         var scroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true };
         var listContainer = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
 
-        _queueSection = new ContentBoxContainer { Name = "DownloaderQueueSection", Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, Margin = new Thickness(0, 0, 0, 8), Visible = false };
-        _queueHeaderLabel = new ContentLabel { Text = "--- CURRENTLY DOWNLOADING (0) ---", FontColorOverride = Color.FromHex("#FFE066") };
+        _queueSection = new ContentPanelContainer
+        {
+            Name = "DownloaderQueueSection",
+            HorizontalExpand = true,
+            Margin = new Thickness(0, 0, 0, 8),
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#1E190A"),
+                BorderColor = OxydComputerTheme.Warning,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+        var queueBox = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        var queueHeaderRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        _queueHeaderLabel = new ContentLabel
+        {
+            Text = "Downloading (0)",
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = OxydComputerTheme.Warning
+        };
+        queueHeaderRow.AddChild(_queueHeaderLabel);
+        queueHeaderRow.AddChild(_cancelBtn);
         _queueRowsBox = new ContentBoxContainer { Name = "DownloaderQueueRowsBox", Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        _queueSection.AddChild(_queueHeaderLabel);
-        _queueSection.AddChild(_queueRowsBox);
+        queueBox.AddChild(queueHeaderRow);
+        queueBox.AddChild(_queueRowsBox);
+        _queueSection.AddChild(queueBox);
         listContainer.AddChild(_queueSection);
 
-        _repoSection = new ContentBoxContainer { Name = "DownloaderRepoSection", Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        _repoSection.AddChild(new ContentLabel { Text = "--- REMOTE SERVER REPOSITORY ---", FontColorOverride = Color.FromHex("#00D4FF") });
+        _repoSection = new ContentPanelContainer
+        {
+            Name = "DownloaderRepoSection",
+            HorizontalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = OxydComputerTheme.CardBackground,
+                BorderColor = OxydComputerTheme.AccentCyan,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+        var repoBox = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        repoBox.AddChild(new ContentLabel { Text = "Downloadables", FontColorOverride = OxydComputerTheme.AccentCyan });
         _repoOfflineLabel = new ContentLabel { Text = "Data server unreachable.", FontColorOverride = Color.FromHex("#FF6666"), Visible = false };
         _repoRowsBox = new ContentBoxContainer { Name = "DownloaderRepoRowsBox", Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        _repoSection.AddChild(_repoOfflineLabel);
-        _repoSection.AddChild(_repoRowsBox);
+        repoBox.AddChild(_repoOfflineLabel);
+        repoBox.AddChild(_repoRowsBox);
+        _repoSection.AddChild(repoBox);
         listContainer.AddChild(_repoSection);
 
-        _uploadSection = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, Margin = new Thickness(0, 8, 0, 2), Visible = false };
-        _uploadSection.AddChild(new ContentLabel { Text = "--- UPLOAD LOCAL FILES TO SERVER ---", FontColorOverride = Color.FromHex("#00FF88") });
+        _uploadSection = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            Margin = new Thickness(0, 8, 0, 2),
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = OxydComputerTheme.CardBackground,
+                BorderColor = OxydComputerTheme.Success,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+        var uploadBox = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        uploadBox.AddChild(new ContentLabel { Text = "Upload Local Files", FontColorOverride = OxydComputerTheme.Success });
         _uploadRowsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        _uploadSection.AddChild(_uploadRowsBox);
+        uploadBox.AddChild(_uploadRowsBox);
+        _uploadSection.AddChild(uploadBox);
         listContainer.AddChild(_uploadSection);
 
         scroll.AddChild(listContainer);
@@ -171,9 +245,6 @@ public sealed class DownloaderUiControl : ProgramUiControl
         if (raw is not DownloaderUiState state)
             return;
 
-        _headerLabel.Text = $"Server: {state.ServerName} | DL:{ComputerSizeFormat.FormatRateQb(state.DownloadBps)} UL:{ComputerSizeFormat.FormatRateQb(state.UploadBps)} | {(state.IsServerOnline ? "ONLINE" : "OFFLINE")}";
-        _statusLabel.Text = state.StatusMessage;
-        _statusLabel.Visible = false;
         _cancelBtn.Visible = state.ActiveTransfers.Count > 0;
         _cancelBtn.Text = state.ActiveTransfers.Count > 1 ? $"Cancel All ({state.ActiveTransfers.Count})" : "Cancel Transfer";
 
@@ -233,6 +304,7 @@ public sealed class DownloaderUiControl : ProgramUiControl
         {
             var sortedItems = state.Items
                 .OrderBy(i => !activeDownloadByPath.ContainsKey(i.RemotePath))
+                .ThenBy(i => !i.HasDownloadAccess)
                 .ThenBy(i => i.IsDownloaded)
                 .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -270,16 +342,48 @@ public sealed class DownloaderUiControl : ProgramUiControl
                     {
                         HorizontalExpand = true,
                         VerticalAlignment = VAlignment.Center,
+                        WordWrap = false,
+                        ClipText = true,
                         MouseFilter = MouseFilterMode.Pass
                     };
-                    var dlBtn = new ContentButton { MinWidth = 90 };
+                    var sizeBox = new ContentPanelContainer
+                    {
+                        SetWidth = 82f,
+                        MinHeight = 24f,
+                        VerticalAlignment = VAlignment.Center,
+                        MouseFilter = MouseFilterMode.Pass,
+                        PanelOverride = new StyleBoxFlat
+                        {
+                            BackgroundColor = Color.FromHex("#0D1824"),
+                            BorderColor = Color.FromHex("#1F4B66"),
+                            BorderThickness = new Thickness(1),
+                            ContentMarginLeftOverride = 6,
+                            ContentMarginRightOverride = 6,
+                            ContentMarginTopOverride = 2,
+                            ContentMarginBottomOverride = 2
+                        }
+                    };
+                    var sizeLbl = new ContentLabel
+                    {
+                        HorizontalExpand = true,
+                        TextAlignment = HAlignment.Right,
+                        VerticalAlignment = VAlignment.Center,
+                        WordWrap = false,
+                        ClipText = true,
+                        FontColorOverride = OxydComputerTheme.TextSecondary,
+                        MouseFilter = MouseFilterMode.Pass
+                    };
+                    sizeBox.AddChild(sizeLbl);
+                    var dlBtn = new ContentButton { SetWidth = 94f, MinHeight = 24f };
+                    dlBtn.Label.Margin = new Thickness(4, 2);
                     var capturedPath = itemPath;
                     dlBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.DownloadItem, capturedPath));
                     row.AddChild(iconRect);
                     row.AddChild(lbl);
+                    row.AddChild(sizeBox);
                     row.AddChild(dlBtn);
 
-                    widgets = new RepoRowWidgets { Row = row, IconRect = iconRect, Label = lbl, DownloadBtn = dlBtn };
+                    widgets = new RepoRowWidgets { Row = row, IconRect = iconRect, Label = lbl, SizeLabel = sizeLbl, DownloadBtn = dlBtn };
                     _repoRows[itemPath] = widgets;
                 }
 
@@ -291,11 +395,10 @@ public sealed class DownloaderUiControl : ProgramUiControl
 
                 widgets.Row.ToolTip = reqTip;
                 widgets.Label.ToolTip = reqTip;
-                widgets.Label.Text = isQueued && activeDownload != null
-                    ? $"{item.Name} [{item.Category}] ({ComputerSizeFormat.FormatStorageQb(item.Size)}) [DOWNLOADING {activeDownload.Percent}%]"
-                    : item.IsDownloaded
-                        ? $"{item.Name} [{item.Category}] ({ComputerSizeFormat.FormatStorageQb(item.Size)}) [INSTALLED]"
-                        : $"{item.Name} [{item.Category}] ({ComputerSizeFormat.FormatStorageQb(item.Size)})";
+                widgets.Label.Text = item.IsDownloaded
+                    ? $"{item.Name} [INSTALLED]"
+                    : item.Name;
+                widgets.SizeLabel.Text = ComputerSizeFormat.FormatStorageQb(item.Size);
                 widgets.Label.FontColorOverride = isQueued
                     ? Color.FromHex("#00E5FF")
                     : item.IsDownloaded
@@ -332,7 +435,7 @@ public sealed class DownloaderUiControl : ProgramUiControl
         }
 
         _queueSection.Visible = state.ActiveTransfers.Count > 0;
-        _queueHeaderLabel.Text = $"--- CURRENTLY DOWNLOADING / TRANSFERS ({state.ActiveTransfers.Count}) ---";
+        _queueHeaderLabel.Text = $"Downloading ({state.ActiveTransfers.Count})";
 
         var activeQueueKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var xfer in state.ActiveTransfers)
@@ -393,18 +496,21 @@ public sealed class DownloaderUiControl : ProgramUiControl
             if (!_uploadRows.TryGetValue(local.Path, out var uWidgets))
             {
                 var capturedPath = local.Path;
-                var row = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 2) };
-                var lbl = new ContentLabel { HorizontalExpand = true };
+                var row = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, HorizontalExpand = true, Margin = new Thickness(0, 2), SeparationOverride = 6 };
+                var lbl = new ContentLabel { HorizontalExpand = true, VerticalAlignment = VAlignment.Center, WordWrap = false, ClipText = true };
+                var sizeLbl = new ContentLabel { MinWidth = 70, TextAlignment = HAlignment.Right, VerticalAlignment = VAlignment.Center, WordWrap = false, FontColorOverride = OxydComputerTheme.TextSecondary };
                 var upBtn = new ContentButton { Text = "Upload", MinWidth = 75 };
                 upBtn.OnPressed += _ => SendProgramMessage(new DownloaderActionMessage(DownloaderAction.UploadFile, capturedPath));
                 row.AddChild(lbl);
+                row.AddChild(sizeLbl);
                 row.AddChild(upBtn);
 
-                uWidgets = new UploadRowWidgets { Row = row, Label = lbl, UploadBtn = upBtn };
+                uWidgets = new UploadRowWidgets { Row = row, Label = lbl, SizeLabel = sizeLbl, UploadBtn = upBtn };
                 _uploadRows[local.Path] = uWidgets;
             }
 
-            uWidgets.Label.Text = $"{local.Path} ({ComputerSizeFormat.FormatStorageQb(local.Size)})";
+            uWidgets.Label.Text = local.Path;
+            uWidgets.SizeLabel.Text = ComputerSizeFormat.FormatStorageQb(local.Size);
         }
 
         var uploadSet = new HashSet<string>(newUploadOrder, StringComparer.OrdinalIgnoreCase);

@@ -10,7 +10,7 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class NetProbeUiControl : ProgramUiControl
 {
-    private readonly ContentBoxContainer _list;
+    private readonly ContentRecyclerView _listRecycler;
 
     public NetProbeUiControl()
     {
@@ -25,10 +25,15 @@ public sealed class NetProbeUiControl : ProgramUiControl
         top.AddChild(clrBtn);
         root.AddChild(top);
 
-        var scroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true };
-        _list = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        scroll.AddChild(_list);
-        root.AddChild(scroll);
+        _listRecycler = new ContentRecyclerView
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            ItemHeight = 22f,
+            Separation = 2f,
+            EmptyText = "No access logs loaded."
+        };
+        root.AddChild(_listRecycler);
 
         AddChild(root);
     }
@@ -38,9 +43,14 @@ public sealed class NetProbeUiControl : ProgramUiControl
         if (raw is not NetProbeUiState state)
             return;
 
-        _list.RemoveAllChildren();
-        foreach (var d in state.ProbedDevices)
-            _list.AddChild(new ContentLabel { Text = $"{d.Name} | {d.Address} | {d.Frequency} | {d.NetId}", HorizontalExpand = true });
+        var devices = state.ProbedDevices;
+        _listRecycler.SetItems(devices.Count, (idx, existing) =>
+        {
+            var d = devices[idx];
+            var lbl = existing as ContentLabel ?? new ContentLabel { HorizontalExpand = true, WordWrap = false, ClipText = true };
+            lbl.Text = $"{d.Name} | {d.Address} | {d.Frequency} | {d.NetId}";
+            return lbl;
+        });
     }
 }
 
@@ -50,7 +60,7 @@ public sealed class NetProbeUiControl : ProgramUiControl
 public sealed class LogProbeUiControl : ProgramUiControl
 {
     private readonly ContentLabel _entityLabel;
-    private readonly ContentBoxContainer _list;
+    private readonly ContentRecyclerView _listRecycler;
 
     public LogProbeUiControl()
     {
@@ -66,10 +76,15 @@ public sealed class LogProbeUiControl : ProgramUiControl
         top.AddChild(printBtn);
         root.AddChild(top);
 
-        var scroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true };
-        _list = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-        scroll.AddChild(_list);
-        root.AddChild(scroll);
+        _listRecycler = new ContentRecyclerView
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            ItemHeight = 22f,
+            Separation = 2f,
+            EmptyText = "No access logs loaded."
+        };
+        root.AddChild(_listRecycler);
 
         AddChild(root);
     }
@@ -80,10 +95,14 @@ public sealed class LogProbeUiControl : ProgramUiControl
             return;
 
         _entityLabel.Text = string.IsNullOrEmpty(state.EntityName) ? "No access log loaded." : $"Logs: {state.EntityName}";
-        _list.RemoveAllChildren();
-        var n = 1;
-        foreach (var l in state.PulledLogs)
-            _list.AddChild(new ContentLabel { Text = $"{n++}. [{TimeSpan.FromSeconds(Math.Truncate(l.Time.TotalSeconds))}] {l.Accessor}", HorizontalExpand = true });
+        var logs = state.PulledLogs;
+        _listRecycler.SetItems(logs.Count, (idx, existing) =>
+        {
+            var l = logs[idx];
+            var lbl = existing as ContentLabel ?? new ContentLabel { HorizontalExpand = true, WordWrap = false, ClipText = true };
+            lbl.Text = $"{idx + 1}. [{TimeSpan.FromSeconds(Math.Truncate(l.Time.TotalSeconds))}] {l.Accessor}";
+            return lbl;
+        });
     }
 }
 

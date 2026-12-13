@@ -248,9 +248,15 @@ public sealed class RecordSubjectPhotoControl : ContentControl
             }
             else
             {
-                var s = MathF.Min(PixelSize.X, PixelSize.Y) / 38f;
+                var box = sprite.CalculateRotatedBoundingBox(default, Angle.Zero, Angle.Zero).CalcBoundingBox();
+                var boxWidthPx = MathF.Max(1f, box.Width * EyeManager.PixelsPerMeter);
+                var boxHeightPx = MathF.Max(1f, box.Height * EyeManager.PixelsPerMeter);
+                var availX = MathF.Max(8f, PixelSize.X - 8f * UIScale);
+                var availY = MathF.Max(8f, PixelSize.Y - 8f * UIScale);
+                var s = MathF.Min(availX / boxWidthPx, availY / boxHeightPx);
+                var offset = -box.Center * new Vector2(1f, -1f) * EyeManager.PixelsPerMeter * s;
                 drawScale = new Vector2(s, s);
-                drawPos = new Vector2(PixelSize.X * 0.5f, PixelSize.Y * 0.52f);
+                drawPos = PixelSize * 0.5f + offset;
             }
 
             renderHandle.DrawEntity(

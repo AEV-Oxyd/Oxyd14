@@ -1,11 +1,19 @@
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
+using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared.Roles;
+using Content.Shared.StatusIcon;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -14,6 +22,8 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class StationRecordsUiControl : ProgramUiControl
 {
+    private readonly IPrototypeManager _proto;
+    private readonly SpriteSystem _sprite;
     private readonly ContentBoxContainer _mainRoot;
     private readonly ContentPanelContainer _lockBanner;
     private readonly ContentLabel _lockBannerLabel;
@@ -31,7 +41,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
     private readonly ContentLineEdit _genderEdit;
     private readonly ContentLineEdit _fingerprintEdit;
     private readonly ContentLineEdit _dnaEdit;
-    private readonly ContentLabel _crimStatusLabel;
+    private readonly ContentLineEdit _crimStatusEdit;
     private readonly ContentButton _saveBtn;
     private readonly ContentButton _newBtn;
     private readonly ContentButton _deleteBtn;
@@ -39,11 +49,16 @@ public sealed class StationRecordsUiControl : ProgramUiControl
     private StationRecordsUiState? _lastState;
     private string _loadedKey = string.Empty;
     private bool _isCreatingNew;
+    private string? _lastToastMessage;
 
     public RecordSubjectPhotoControl HeadshotControl => _headshotPhoto;
 
     public StationRecordsUiControl()
     {
+        var entMan = IoCManager.Resolve<IEntityManager>();
+        _proto = IoCManager.Resolve<IPrototypeManager>();
+        _sprite = entMan.System<SpriteSystem>();
+
         HorizontalExpand = true;
         VerticalExpand = true;
 
@@ -135,6 +150,10 @@ public sealed class StationRecordsUiControl : ProgramUiControl
         };
         _searchEdit.OnTextChanged += _ => RebuildRoster();
         leftPane.AddChild(_searchEdit);
+
+        _newBtn = new ContentButton { Name = "StationRecordsNewBtn", Text = "New Record", HorizontalExpand = true, MinHeight = 26f };
+        _newBtn.OnPressed += _ => BeginBlankRecord();
+        leftPane.AddChild(_newBtn);
 
         var rosterScroll = new ContentScrollContainer
         {
@@ -249,13 +268,8 @@ public sealed class StationRecordsUiControl : ProgramUiControl
         _fingerprintEdit = MakeFieldIn(form, "Fingerprint:", "StationRecordsFingerprintEdit", "Fingerprint hash");
         _dnaEdit = MakeFieldIn(form, "DNA:", "StationRecordsDnaEdit", "DNA hash");
 
-        _crimStatusLabel = new ContentLabel
-        {
-            Text = "Security Status: None",
-            FontColorOverride = Color.FromHex("#66EEAA"),
-            HorizontalExpand = true
-        };
-        form.AddChild(_crimStatusLabel);
+        _crimStatusEdit = MakeFieldIn(form, "Security Status:", "StationRecordsSecurityStatusEdit", "None");
+        _crimStatusEdit.Editable = false;
 
         var btnRow = new ContentWrapContainer { HorizontalSeparation = 6, VerticalSeparation = 4 };
         _saveBtn = new ContentButton { Name = "StationRecordsSaveBtn", Text = "Save Changes", MinWidth = 104 };
@@ -266,9 +280,6 @@ public sealed class StationRecordsUiControl : ProgramUiControl
             SendEdit(action);
         };
 
-        _newBtn = new ContentButton { Name = "StationRecordsNewBtn", Text = "New Record", MinWidth = 104 };
-        _newBtn.OnPressed += _ => BeginBlankRecord();
-
         _deleteBtn = new ContentButton { Name = "StationRecordsDeleteBtn", Text = "Delete", MinWidth = 70 };
         _deleteBtn.OnPressed += _ =>
         {
@@ -277,7 +288,6 @@ public sealed class StationRecordsUiControl : ProgramUiControl
         };
 
         btnRow.AddChild(_saveBtn);
-        btnRow.AddChild(_newBtn);
         btnRow.AddChild(_deleteBtn);
         form.AddChild(btnRow);
 
@@ -301,8 +311,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
         _genderEdit.Text = string.Empty;
         _fingerprintEdit.Text = string.Empty;
         _dnaEdit.Text = string.Empty;
-        _crimStatusLabel.Text = "New Blank Record — fill fields and click Create Record.";
-        _crimStatusLabel.FontColorOverride = Color.FromHex("#66EEFF");
+        _crimStatusEdit.Text = "New Blank Record";
         _saveBtn.Text = "Create Record";
         _deleteBtn.Disabled = true;
         _headshotPhoto.ClearPreview();
@@ -351,12 +360,19 @@ public sealed class StationRecordsUiControl : ProgramUiControl
         _lockBanner.Visible = false;
 
         var tsText = state.CacheTimestamp.HasValue
-            ? $" [Updated {TimeSpan.FromSeconds(Math.Truncate(state.CacheTimestamp.Value.TotalSeconds)):hh\\:mm\\:ss}]"
+            ? $" ({TimeSpan.FromSeconds(Math.Truncate(state.CacheTimestamp.Value.TotalSeconds)):hh\\:mm\\:ss})"
             : string.Empty;
-        _headerLabel.Text = $"{state.StationName} — PERSONNEL RECORDS ({state.Entries.Count}){tsText}";
-        _statusLabel.Text = state.StatusMessage;
+        _headerLabel.Text = $"{state.StationName} — PERSONNEL RECORDS ({state.Entries.Count})";
         _statusLabel.Visible = false;
-        _statusLabel.FontColorOverride = state.Online ? Color.FromHex("#66EEAA") : Color.FromHex("#FFAA66");
+
+        var toastText = $"{state.StatusMessage}{tsText}".Trim();
+        if (!string.IsNullOrEmpty(toastText) && !string.Equals(_lastToastMessage, toastText, StringComparison.Ordinal))
+        {
+            _lastToastMessage = toastText;
+            ShowOsToast(
+                toastText,
+                state.Online ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning);
+        }
 
         _saveBtn.Disabled = !state.CanEdit;
         _newBtn.Disabled = !state.CanEdit;
@@ -379,10 +395,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
             _genderEdit.Text = selected.Gender;
             _fingerprintEdit.Text = selected.Fingerprint;
             _dnaEdit.Text = selected.Dna;
-            _crimStatusLabel.Text = $"Security Status: {selected.CriminalStatus}";
-            _crimStatusLabel.FontColorOverride = selected.CriminalStatus.Equals("None", StringComparison.OrdinalIgnoreCase)
-                ? Color.FromHex("#66EEAA")
-                : Color.FromHex("#FF7A7A");
+            _crimStatusEdit.Text = selected.CriminalStatus;
             _headshotPhoto.SetSubject(
                 selected.Key,
                 selected.PhotoName,
@@ -395,7 +408,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
         else
         {
             _loadedKey = string.Empty;
-            _crimStatusLabel.Text = "Security Status: --";
+            _crimStatusEdit.Text = "--";
             _headshotPhoto.ClearPreview();
         }
     }
@@ -423,10 +436,16 @@ public sealed class StationRecordsUiControl : ProgramUiControl
             var key = e.Key;
             var btn = new ContentButton
             {
-                Text = $"{e.Name} — {e.JobTitle}",
+                Text = e.Name,
+                ToolTip = string.IsNullOrWhiteSpace(e.JobTitle) ? e.Name : e.JobTitle,
+                Icon = ResolveJobIconTexture(e),
+                IconSize = new Vector2(16, 16),
+                IconModulate = Color.White,
                 HorizontalExpand = true,
                 Pressed = e.Key == _lastState.SelectedKey
             };
+            btn.Label.TextAlignment = HAlignment.Left;
+            btn.Label.ClipText = true;
             btn.OnPressed += _ =>
             {
                 _isCreatingNew = false;
@@ -443,5 +462,32 @@ public sealed class StationRecordsUiControl : ProgramUiControl
                 FontColorOverride = Color.FromHex("#8899AA")
             });
         }
+    }
+
+    private Texture ResolveJobIconTexture(StationRecordEntryDto entry)
+    {
+        if (!string.IsNullOrWhiteSpace(entry.JobPrototype) &&
+            _proto.TryIndex<JobPrototype>(entry.JobPrototype, out var jobProto) &&
+            _proto.TryIndex<JobIconPrototype>(jobProto.Icon, out var fromJobProto))
+        {
+            return _sprite.Frame0(fromJobProto.Icon);
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.JobTitle))
+        {
+            foreach (var job in _proto.EnumeratePrototypes<JobPrototype>())
+            {
+                if (string.Equals(job.LocalizedName, entry.JobTitle, StringComparison.OrdinalIgnoreCase) &&
+                    _proto.TryIndex<JobIconPrototype>(job.Icon, out var byTitleIcon))
+                {
+                    return _sprite.Frame0(byTitleIcon.Icon);
+                }
+            }
+        }
+
+        if (_proto.TryIndex<JobIconPrototype>("JobIconNoId", out var fallbackProto))
+            return _sprite.Frame0(fallbackProto.Icon);
+
+        return _sprite.Frame0(new SpriteSpecifier.Rsi(new ResPath("Interface/Misc/job_icons.rsi"), "NoId"));
     }
 }

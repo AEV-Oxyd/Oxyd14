@@ -133,5 +133,8 @@ public sealed class RecordSyncUiControl : ProgramUiControl
         _resyncBtn.Disabled = !state.IsSupportedServer;
         _autoSyncBtn.Pressed = state.AutoSyncRecords;
         _autoSyncBtn.Text = state.AutoSyncRecords ? "Auto Record Sync: ON" : "Auto Record Sync: OFF";
+        _autoSyncBtn.ModulateSelfOverride = state.AutoSyncRecords
+            ? Color.FromHex("#55EE88")
+            : Color.FromHex("#FF5555");
     }
 }

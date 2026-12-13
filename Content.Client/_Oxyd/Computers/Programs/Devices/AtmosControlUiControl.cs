@@ -4,6 +4,7 @@ using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Monitor;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.Controls;
@@ -32,8 +33,11 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
     private readonly StyleBoxFlat _telemetryPanelStyle;
     private readonly StyleBoxFlat _alarmBadgeStyle;
     private readonly ContentLabel _alarmBadgeLabel;
+    private readonly StyleBoxFlat _modeBoxStyle;
     private readonly ContentLabel _modeStatusLabel;
+    private readonly StyleBoxFlat _pressureBoxStyle;
     private readonly ContentLabel _pressureStatusLabel;
+    private readonly StyleBoxFlat _tempBoxStyle;
     private readonly ContentLabel _tempStatusLabel;
     private readonly ContentWrapContainer _gasRow;
     private readonly ContentLabel _statusLabel;
@@ -50,6 +54,7 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
     private readonly ContentButton _categorySensorsBtn;
 
     private readonly ContentScrollContainer _devicesScroll;
+    private readonly ContentRecyclerView _targetsRecycler;
     private readonly ContentBoxContainer _devicesContainer;
     private readonly ContentLabel _emptyCategoryLabel;
 
@@ -64,6 +69,12 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
     private readonly List<int> _mountedAddresses = new();
     private bool _userPickedCategory;
     private bool _mapMode;
+    private int? _selectedSensorAddress;
+    private DeviceCategory? _pendingScrollCategory;
+    private int? _pendingScrollAddress;
+    private DeviceCategory? _blinkCategory;
+    private int? _blinkAddress;
+    private float _blinkRemainingSeconds;
 
     public AtmosControlUiControl()
     {
@@ -97,6 +108,16 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
             HorizontalExpand = true,
             SeparationOverride = 4,
             Visible = false
+        };
+        _targetsRecycler = new ContentRecyclerView
+        {
+            Name = "AtmosRemoteTargetsScroll",
+            HorizontalExpand = true,
+            MaxHeight = 130f,
+            ItemHeight = 26f,
+            Separation = 4f,
+            ColumnSeparation = 4f,
+            MinColumnWidth = 152f
         };
         root.AddChild(_remoteHeaderContainer);
 
@@ -167,6 +188,21 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         alarmBadge.AddChild(_alarmBadgeLabel);
         primaryRow.AddChild(alarmBadge);
 
+        _modeBoxStyle = new StyleBoxFlat
+        {
+            BackgroundColor = Color.FromHex("#102232"),
+            BorderColor = Color.FromHex("#24607A"),
+            BorderThickness = new Thickness(1),
+            ContentMarginLeftOverride = 8,
+            ContentMarginRightOverride = 8,
+            ContentMarginTopOverride = 3,
+            ContentMarginBottomOverride = 3
+        };
+        var modeBox = new ContentPanelContainer
+        {
+            Name = "AtmosModeStatusBox",
+            PanelOverride = _modeBoxStyle
+        };
         _modeStatusLabel = new ContentLabel
         {
             Name = "AtmosModeStatusLabel",
@@ -175,8 +211,24 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
             VerticalAlignment = VAlignment.Center,
             FontColorOverride = Color.FromHex("#BFEFFF")
         };
-        primaryRow.AddChild(_modeStatusLabel);
+        modeBox.AddChild(_modeStatusLabel);
+        primaryRow.AddChild(modeBox);
 
+        _pressureBoxStyle = new StyleBoxFlat
+        {
+            BackgroundColor = Color.FromHex("#102232"),
+            BorderColor = Color.FromHex("#24607A"),
+            BorderThickness = new Thickness(1),
+            ContentMarginLeftOverride = 8,
+            ContentMarginRightOverride = 8,
+            ContentMarginTopOverride = 3,
+            ContentMarginBottomOverride = 3
+        };
+        var pressureBox = new ContentPanelContainer
+        {
+            Name = "AtmosPressureStatusBox",
+            PanelOverride = _pressureBoxStyle
+        };
         _pressureStatusLabel = new ContentLabel
         {
             Name = "AtmosPressureStatusLabel",
@@ -185,8 +237,24 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
             VerticalAlignment = VAlignment.Center,
             FontColorOverride = Color.FromHex("#E0F7FA")
         };
-        primaryRow.AddChild(_pressureStatusLabel);
+        pressureBox.AddChild(_pressureStatusLabel);
+        primaryRow.AddChild(pressureBox);
 
+        _tempBoxStyle = new StyleBoxFlat
+        {
+            BackgroundColor = Color.FromHex("#102232"),
+            BorderColor = Color.FromHex("#24607A"),
+            BorderThickness = new Thickness(1),
+            ContentMarginLeftOverride = 8,
+            ContentMarginRightOverride = 8,
+            ContentMarginTopOverride = 3,
+            ContentMarginBottomOverride = 3
+        };
+        var tempBox = new ContentPanelContainer
+        {
+            Name = "AtmosTempStatusBox",
+            PanelOverride = _tempBoxStyle
+        };
         _tempStatusLabel = new ContentLabel
         {
             Name = "AtmosTempStatusLabel",
@@ -195,7 +263,8 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
             VerticalAlignment = VAlignment.Center,
             FontColorOverride = Color.FromHex("#E0F7FA")
         };
-        primaryRow.AddChild(_tempStatusLabel);
+        tempBox.AddChild(_tempStatusLabel);
+        primaryRow.AddChild(tempBox);
 
         _gasRow = new ContentWrapContainer
         {
@@ -416,6 +485,71 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         AddChild(root);
     }
 
+    protected override void FrameUpdate(Robust.Shared.Timing.FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        if (_pendingScrollCategory == _activeCategory &&
+            _pendingScrollAddress is { } targetAddr &&
+            TryGetCardRoot(_activeCategory, targetAddr, out var targetRoot) &&
+            targetRoot.Parent == _devicesContainer &&
+            targetRoot.Height > 0f &&
+            _devicesContainer.Height > 0f)
+        {
+            var idx = _mountedAddresses.IndexOf(targetAddr);
+            if (idx == 0 || targetRoot.Position.Y > 0f)
+            {
+                _devicesScroll.ScrollOffsetY = targetRoot.Position.Y;
+                _pendingScrollCategory = null;
+                _pendingScrollAddress = null;
+            }
+        }
+
+        if (_blinkRemainingSeconds > 0f)
+        {
+            _blinkRemainingSeconds = MathF.Max(0f, _blinkRemainingSeconds - args.DeltaSeconds);
+            var elapsed = 0.90f - _blinkRemainingSeconds;
+            var yellow = _blinkRemainingSeconds > 0f && (elapsed < 0.22f || (elapsed >= 0.42f && elapsed < 0.68f));
+            ApplyCardBlink(yellow);
+            if (_blinkRemainingSeconds <= 0f)
+            {
+                _blinkCategory = null;
+                _blinkAddress = null;
+            }
+        }
+    }
+
+    private bool TryGetCardRoot(DeviceCategory category, int addressId, out ContentPanelContainer root)
+    {
+        switch (category)
+        {
+            case DeviceCategory.Sensors when _sensorCards.TryGetValue(addressId, out var sensor):
+                root = sensor.Root;
+                return true;
+            case DeviceCategory.Vents when _ventCards.TryGetValue(addressId, out var vent):
+                root = vent.Root;
+                return true;
+            case DeviceCategory.Scrubbers when _scrubberCards.TryGetValue(addressId, out var scrubber):
+                root = scrubber.Root;
+                return true;
+            default:
+                root = null!;
+                return false;
+        }
+    }
+
+    private void ApplyCardBlink(bool yellow)
+    {
+        if (_blinkAddress is not { } addr)
+            return;
+
+        if (_blinkCategory == DeviceCategory.Vents && _ventCards.TryGetValue(addr, out var vent))
+            vent.SetBlinkHighlight(yellow);
+        else if (_blinkCategory == DeviceCategory.Scrubbers && _scrubberCards.TryGetValue(addr, out var scrubber))
+            scrubber.SetBlinkHighlight(yellow);
+        else if (_blinkCategory == DeviceCategory.Sensors && _sensorCards.TryGetValue(addr, out var sensor))
+            sensor.SetBlinkHighlight(yellow);
+    }
+
     protected override void ExitedTree()
     {
         FlushAllPendingEdits();
@@ -542,19 +676,7 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         var guidText = !string.IsNullOrWhiteSpace(state.SelectedTargetGuid)
             ? $"{curLabel} [{state.SelectedTargetGuid}]"
             : curLabel;
-        topBar.AddChild(new ContentLabel
-        {
-            Name = "AtmosRemoteAuthStatusLabel",
-            Text = guidText,
-            ToolTip = state.IsTargetAuthorized
-                ? $"{guidText} — Authorized"
-                : $"{guidText} — Locked",
-            HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            FontColorOverride = state.IsTargetAuthorized ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166"),
-            VerticalAlignment = VAlignment.Center
-        });
+        topBar.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
 
         if (!state.HasGpsService && _mapMode)
             _mapMode = false;
@@ -635,23 +757,9 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         }
         else
         {
-            var targetsScroll = new ContentScrollContainer
+            _targetsRecycler.SetItems(state.AvailableTargets.Count, (idx, _) =>
             {
-                Name = "AtmosRemoteTargetsScroll",
-                HorizontalExpand = true,
-                MaxHeight = 130f,
-                HScrollEnabled = false,
-                VScrollEnabled = true
-            };
-            var targetsWrap = new ContentWrapContainer
-            {
-                Name = "AtmosRemoteTargetsWrap",
-                HorizontalSeparation = 4,
-                VerticalSeparation = 4
-            };
-
-            foreach (var t in state.AvailableTargets)
-            {
+                var t = state.AvailableTargets[idx];
                 var guidCopy = t.TargetGuid;
                 var isSel = string.Equals(t.TargetGuid, state.SelectedTargetGuid, StringComparison.OrdinalIgnoreCase);
                 var btn = new ContentButton
@@ -662,11 +770,11 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
                     Pressed = isSel,
                     MinWidth = 148
                 };
+                btn.Label.ClipText = true;
                 btn.OnPressed += _ => SendProgramMessage(new AtmosControlActionMessage(AtmosControlAction.SelectTarget, guidCopy));
-                targetsWrap.AddChild(btn);
-            }
-            targetsScroll.AddChild(targetsWrap);
-            _remoteHeaderContainer.AddChild(targetsScroll);
+                return btn;
+            });
+            _remoteHeaderContainer.AddChild(_targetsRecycler);
         }
     }
 
@@ -700,16 +808,42 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         }
 
         _modeStatusLabel.Text = $"Mode: {state.CurrentMode}";
+        if (string.Equals(state.CurrentMode, "Panic", StringComparison.OrdinalIgnoreCase))
+        {
+            _modeBoxStyle.BackgroundColor = Color.FromHex("#3D1216");
+            _modeBoxStyle.BorderColor = Color.FromHex("#CC4444");
+            _modeStatusLabel.FontColorOverride = Color.FromHex("#FF7A7A");
+        }
+        else if (string.Equals(state.CurrentMode, "None", StringComparison.OrdinalIgnoreCase))
+        {
+            _modeBoxStyle.BackgroundColor = Color.FromHex("#382B0E");
+            _modeBoxStyle.BorderColor = Color.FromHex("#CCA033");
+            _modeStatusLabel.FontColorOverride = Color.FromHex("#FFD166");
+        }
+        else
+        {
+            _modeBoxStyle.BackgroundColor = Color.FromHex("#102836");
+            _modeBoxStyle.BorderColor = Color.FromHex("#2E88A6");
+            _modeStatusLabel.FontColorOverride = Color.FromHex("#66E6FF");
+        }
 
         var hasSensorReadings = state.SensorCount > 0 || state.Sensors.Count > 0;
         _pressureStatusLabel.Text = hasSensorReadings
             ? $"Pressure: {state.PressureKpa.ToString("0.0", CultureInfo.InvariantCulture)} kPa"
             : "Pressure: -- kPa";
+        var pressureSeverity = hasSensorReadings
+            ? EvaluateThresholdSeverity(state.PressureKpa, state.Sensors.Select(s => s.PressureThreshold))
+            : AtmosAlarmType.Normal;
+        ApplyTelemetryBoxStyle(_pressureBoxStyle, _pressureStatusLabel, pressureSeverity, hasSensorReadings);
 
         var tempValid = hasSensorReadings && state.TemperatureCelsius > -272.5f;
         _tempStatusLabel.Text = tempValid
             ? $"Temp: {state.TemperatureCelsius.ToString("0.0", CultureInfo.InvariantCulture)} C"
             : "Temp: -- C";
+        var tempSeverity = tempValid
+            ? EvaluateThresholdSeverity(state.TemperatureCelsius + 273.15f, state.Sensors.Select(s => s.TemperatureThreshold))
+            : AtmosAlarmType.Normal;
+        ApplyTelemetryBoxStyle(_tempBoxStyle, _tempStatusLabel, tempSeverity, tempValid);
 
         _gasRow.RemoveAllChildren();
         var totalMoles = 0f;
@@ -888,7 +1022,7 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         {
             if (!_ventCards.TryGetValue(vent.AddressId, out var card))
             {
-                card = new VentCardView(vent, SendProgramMessage);
+                card = new VentCardView(vent, SendProgramMessage, NavigateToSensorSettings);
                 _ventCards[vent.AddressId] = card;
                 needsRemount = true;
             }
@@ -930,7 +1064,7 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         {
             if (!_scrubberCards.TryGetValue(scrubber.AddressId, out var card))
             {
-                card = new ScrubberCardView(scrubber, SendProgramMessage);
+                card = new ScrubberCardView(scrubber, SendProgramMessage, NavigateToSensorSettings);
                 _scrubberCards[scrubber.AddressId] = card;
                 needsRemount = true;
             }
@@ -968,15 +1102,17 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
         foreach (var staleKey in _sensorCards.Keys.Where(k => !liveSet.Contains(k)).ToList())
             _sensorCards.Remove(staleKey);
 
+        var hasVent = _lastState != null && _lastState.Vents.Count > 0;
+        var hasScrubber = _lastState != null && _lastState.Scrubbers.Count > 0;
         foreach (var sensor in sensors)
         {
             if (!_sensorCards.TryGetValue(sensor.AddressId, out var card))
             {
-                card = new SensorCardView(sensor, SendProgramMessage);
+                card = new SensorCardView(sensor, SendProgramMessage, NavigateToVent, NavigateToScrubber);
                 _sensorCards[sensor.AddressId] = card;
                 needsRemount = true;
             }
-            card.UpdateFromServer(sensor, locked, activeTpl);
+            card.UpdateFromServer(sensor, locked, activeTpl, hasVent, hasScrubber);
         }
 
         if (!needsRemount)
@@ -996,6 +1132,133 @@ public sealed partial class AtmosControlUiControl : ProgramUiControl
 
         foreach (var addr in desired)
             _devicesContainer.AddChild(_sensorCards[addr].Root);
+    }
+
+    private void NavigateToSensorSettings(int addressId, string displayAddress)
+    {
+        if (_lastState == null || _lastState.Sensors.Count == 0)
+            return;
+
+        var target = _lastState.Sensors.FirstOrDefault(s => s.AddressId == addressId)
+                     ?? _lastState.Sensors.FirstOrDefault(s => string.Equals(s.DisplayAddress, displayAddress, StringComparison.OrdinalIgnoreCase))
+                     ?? _lastState.Sensors[0];
+
+        FlushAllPendingEdits();
+        ApplyCardBlink(false);
+        _userPickedCategory = true;
+        _activeCategory = DeviceCategory.Sensors;
+        _selectedSensorAddress = target.AddressId;
+        _pendingScrollCategory = DeviceCategory.Sensors;
+        _pendingScrollAddress = target.AddressId;
+        _blinkCategory = DeviceCategory.Sensors;
+        _blinkAddress = target.AddressId;
+        _blinkRemainingSeconds = 0.90f;
+        SyncDevicesView();
+        ApplyCardBlink(true);
+    }
+
+    private void NavigateToVent(int addressId, string displayAddress)
+    {
+        if (_lastState == null || _lastState.Vents.Count == 0)
+            return;
+
+        var target = _lastState.Vents.FirstOrDefault(v => v.AddressId == addressId)
+                     ?? _lastState.Vents.FirstOrDefault(v => string.Equals(v.DisplayAddress, displayAddress, StringComparison.OrdinalIgnoreCase))
+                     ?? _lastState.Vents[0];
+
+        FlushAllPendingEdits();
+        ApplyCardBlink(false);
+        _userPickedCategory = true;
+        _activeCategory = DeviceCategory.Vents;
+        _pendingScrollCategory = DeviceCategory.Vents;
+        _pendingScrollAddress = target.AddressId;
+        _blinkCategory = DeviceCategory.Vents;
+        _blinkAddress = target.AddressId;
+        _blinkRemainingSeconds = 0.90f;
+        SyncDevicesView();
+        ApplyCardBlink(true);
+    }
+
+    private void NavigateToScrubber(int addressId, string displayAddress)
+    {
+        if (_lastState == null || _lastState.Scrubbers.Count == 0)
+            return;
+
+        var target = _lastState.Scrubbers.FirstOrDefault(s => s.AddressId == addressId)
+                     ?? _lastState.Scrubbers.FirstOrDefault(s => string.Equals(s.DisplayAddress, displayAddress, StringComparison.OrdinalIgnoreCase))
+                     ?? _lastState.Scrubbers[0];
+
+        FlushAllPendingEdits();
+        ApplyCardBlink(false);
+        _userPickedCategory = true;
+        _activeCategory = DeviceCategory.Scrubbers;
+        _pendingScrollCategory = DeviceCategory.Scrubbers;
+        _pendingScrollAddress = target.AddressId;
+        _blinkCategory = DeviceCategory.Scrubbers;
+        _blinkAddress = target.AddressId;
+        _blinkRemainingSeconds = 0.90f;
+        SyncDevicesView();
+        ApplyCardBlink(true);
+    }
+
+    private static Content.Shared.Atmos.Monitor.AtmosAlarmType EvaluateThresholdSeverity(
+        float value,
+        IEnumerable<AtmosThresholdDto> thresholds)
+    {
+        var worst = Content.Shared.Atmos.Monitor.AtmosAlarmType.Normal;
+        foreach (var t in thresholds)
+        {
+            if (t.Ignore)
+                continue;
+
+            if ((t.LowerDangerEnabled && value <= t.LowerDanger) ||
+                (t.UpperDangerEnabled && value >= t.UpperDanger))
+            {
+                return Content.Shared.Atmos.Monitor.AtmosAlarmType.Danger;
+            }
+
+            if ((t.LowerWarningEnabled && value <= t.LowerWarning) ||
+                (t.UpperWarningEnabled && value >= t.UpperWarning))
+            {
+                worst = Content.Shared.Atmos.Monitor.AtmosAlarmType.Warning;
+            }
+        }
+
+        return worst;
+    }
+
+    private static void ApplyTelemetryBoxStyle(
+        StyleBoxFlat style,
+        ContentLabel label,
+        Content.Shared.Atmos.Monitor.AtmosAlarmType severity,
+        bool hasReading)
+    {
+        if (!hasReading)
+        {
+            style.BackgroundColor = Color.FromHex("#101D2A");
+            style.BorderColor = Color.FromHex("#244864");
+            label.FontColorOverride = OxydComputerTheme.TextSecondary;
+            return;
+        }
+
+        switch (severity)
+        {
+            case Content.Shared.Atmos.Monitor.AtmosAlarmType.Danger:
+                style.BackgroundColor = Color.FromHex("#3D1216");
+                style.BorderColor = Color.FromHex("#CC4444");
+                label.FontColorOverride = Color.FromHex("#FF7A7A");
+                break;
+            case Content.Shared.Atmos.Monitor.AtmosAlarmType.Warning:
+                style.BackgroundColor = Color.FromHex("#382B0E");
+                style.BorderColor = Color.FromHex("#CCA033");
+                label.FontColorOverride = Color.FromHex("#FFD166");
+                break;
+            default:
+                style.BackgroundColor = Color.FromHex("#103326");
+                style.BorderColor = Color.FromHex("#2E996B");
+                label.FontColorOverride = Color.FromHex("#66EEAA");
+                break;
+        }
     }
 
     private static ContentPanelContainer CreateDeviceCard(string name, Color bg, Color border)

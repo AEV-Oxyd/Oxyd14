@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
+using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.CrewManifest;
 using Content.Shared.Roles;
@@ -25,10 +26,10 @@ public sealed partial class CrewManifestUiControl : ProgramUiControl
     private readonly SpriteSystem _sprite;
 
     private readonly ContentLabel _headerLabel;
-    private readonly ContentLabel _statusLabel;
     private readonly ContentLineEdit _searchInput;
     private readonly ContentBoxContainer _listing;
     private CrewManifestUiState? _lastState;
+    private string? _lastToastMessage;
 
     public CrewManifestUiControl()
     {
@@ -72,29 +73,9 @@ public sealed partial class CrewManifestUiControl : ProgramUiControl
             VerticalAlignment = VAlignment.Center
         };
         _searchInput.OnTextChanged += _ => RebuildManifestList();
-        var refBtn = new ContentButton
-        {
-            Name = "CrewManifestSyncButton",
-            Text = "Sync Net",
-            MinWidth = 72,
-            MinHeight = 24f
-        };
-        refBtn.OnPressed += _ => SendProgramMessage(new CrewManifestRefreshMessage());
         topRow.AddChild(_headerLabel);
         topRow.AddChild(_searchInput);
-        topRow.AddChild(refBtn);
         root.AddChild(topRow);
-
-        _statusLabel = new ContentLabel
-        {
-            Name = "CrewManifestStatusLabel",
-            Text = string.Empty,
-            HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            FontColorOverride = Color.FromHex("#88AAB8")
-        };
-        root.AddChild(_statusLabel);
 
         var scroll = new ContentScrollContainer
         {
@@ -167,8 +148,15 @@ public sealed partial class CrewManifestUiControl : ProgramUiControl
         var total = state.Entries?.Entries?.Length ?? 0;
         _headerLabel.Text = $"{state.StationName} — CREW MANIFEST ({total})";
         var tsText = state.FileTimestamp is { } ts ? $" [{ts:hh\\:mm\\:ss}]" : string.Empty;
-        _statusLabel.Text = $"{state.StatusMessage}{tsText}";
-        _statusLabel.FontColorOverride = state.IsOnlineSync ? Color.FromHex("#77D4B0") : Color.FromHex("#FFD166");
+        var toastText = $"{state.StatusMessage}{tsText}".Trim();
+        if (!string.IsNullOrEmpty(toastText) && !string.Equals(_lastToastMessage, toastText, StringComparison.Ordinal))
+        {
+            _lastToastMessage = toastText;
+            ShowOsToast(
+                toastText,
+                state.IsOnlineSync ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning,
+                "Crew Manifest");
+        }
 
         RebuildManifestList();
     }

@@ -36,14 +36,13 @@ public sealed partial class ResearchConsoleUiControl : ProgramUiControl
     private readonly ContentBoxContainer _mainRoot;
     private readonly ContentPanelContainer _lockBanner;
     private readonly ContentLabel _lockBannerLabel;
+    private readonly ContentPanelContainer _serverOverlay;
+    private readonly ContentBoxContainer _serverOverlayList;
+    private readonly ContentLabel _serverOverlayEmptyLabel;
     private readonly ContentPanelContainer _headerPanel;
     private readonly ContentLabel _connectionLabel;
+    private readonly ContentButton _disconnectBtn;
     private readonly ContentLabel _pointsLabel;
-    private readonly ContentLabel _disciplineLabel;
-    private readonly ContentWrapContainer _serverListWrap;
-    private readonly ContentLabel _statusLabel;
-    private readonly ContentButton _tabTreeBtn;
-    private readonly ContentButton _tabUnlockedBtn;
     private readonly ContentWrapContainer _disciplineFilterWrap;
 
     private readonly ContentBoxContainer _treeSplitRow;
@@ -58,11 +57,7 @@ public sealed partial class ResearchConsoleUiControl : ProgramUiControl
     private readonly ContentLabel _detailPrereqs;
     private readonly ContentButton _detailUnlockBtn;
 
-    private readonly ContentScrollContainer _unlockedScroll;
-    private readonly ContentBoxContainer _unlockedList;
-
     private ResearchConsoleUiState? _lastState;
-    private int _activeTab;
     private string? _selectedTechId;
     private string? _selectedDisciplineFilter;
 
@@ -140,65 +135,65 @@ public sealed partial class ResearchConsoleUiControl : ProgramUiControl
 
         _connectionLabel = new ContentLabel
         {
-            Text = "R&D Server: Disconnected",
+            Text = "Disconnected",
             FontColorOverride = Color.FromHex("#D6A8FF"),
-            HorizontalExpand = true
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
         };
-        var refreshBtn = new ContentButton
+        _disconnectBtn = new ContentButton
         {
-            Name = "RndRefreshBtn",
-            Text = "Refresh",
-            MinWidth = 84,
-            MinHeight = 24
+            Name = "RndDisconnectBtn",
+            Text = "Disconnect",
+            MinWidth = 92,
+            MinHeight = 24,
+            Visible = false
         };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new ResearchConsoleActionMessage(ResearchConsoleAction.Refresh));
+        _disconnectBtn.OnPressed += _ => SendProgramMessage(new ResearchConsoleActionMessage(ResearchConsoleAction.DisconnectServer));
 
         topRow.AddChild(_connectionLabel);
-        topRow.AddChild(refreshBtn);
+        topRow.AddChild(_disconnectBtn);
         headerCol.AddChild(topRow);
-
-        var statsRow = new ContentWrapContainer { HorizontalSeparation = 14, VerticalSeparation = 4 };
-        _pointsLabel = new ContentLabel
-        {
-            Text = "Points: 0",
-            FontColorOverride = Color.FromHex("#72E89B")
-        };
-        _disciplineLabel = new ContentLabel
-        {
-            Text = "Main Discipline: None",
-            FontColorOverride = Color.FromHex("#A8D8FF")
-        };
-        statsRow.AddChild(_pointsLabel);
-        statsRow.AddChild(_disciplineLabel);
-        headerCol.AddChild(statsRow);
-
-        _serverListWrap = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
-        headerCol.AddChild(_serverListWrap);
 
         _headerPanel.AddChild(headerCol);
         _mainRoot.AddChild(_headerPanel);
 
-        _statusLabel = new ContentLabel
+        var treeBar = new ContentBoxContainer
         {
-            Text = string.Empty,
-            FontColorOverride = Color.FromHex("#88E0B8"),
-            WordWrap = true
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 8
         };
-        _mainRoot.AddChild(_statusLabel);
-
-        var tabRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
-        _tabTreeBtn = new ContentButton { Text = "Tech Tree", MinHeight = 26, Pressed = true };
-        _tabUnlockedBtn = new ContentButton { Text = "Unlocked (.ntrsf)", MinHeight = 26 };
-
-        _tabTreeBtn.OnPressed += _ => SetTab(0);
-        _tabUnlockedBtn.OnPressed += _ => SetTab(1);
-
-        tabRow.AddChild(_tabTreeBtn);
-        tabRow.AddChild(_tabUnlockedBtn);
-        _mainRoot.AddChild(tabRow);
-
-        _disciplineFilterWrap = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
-        _mainRoot.AddChild(_disciplineFilterWrap);
+        _disciplineFilterWrap = new ContentWrapContainer
+        {
+            HorizontalExpand = true,
+            HorizontalSeparation = 4,
+            VerticalSeparation = 4
+        };
+        var pointsPill = new ContentPanelContainer
+        {
+            VerticalAlignment = VAlignment.Center,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0E2920"),
+                BorderColor = Color.FromHex("#2E996B"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 3,
+                ContentMarginBottomOverride = 3
+            }
+        };
+        _pointsLabel = new ContentLabel
+        {
+            Text = "Points: 0",
+            WordWrap = false,
+            FontColorOverride = Color.FromHex("#72E89B"),
+            VerticalAlignment = VAlignment.Center
+        };
+        pointsPill.AddChild(_pointsLabel);
+        treeBar.AddChild(_disciplineFilterWrap);
+        treeBar.AddChild(pointsPill);
+        _mainRoot.AddChild(treeBar);
 
         // Visual Tech Tree Canvas (left) + Top-Down Description Panel (right)
         _treeSplitRow = new ContentBoxContainer
@@ -336,40 +331,87 @@ public sealed partial class ResearchConsoleUiControl : ProgramUiControl
         _treeSplitRow.AddChild(_detailPanel);
         _mainRoot.AddChild(_treeSplitRow);
 
-        // Unlocked (.ntrsf) tab
-        _unlockedScroll = new ContentScrollContainer
+        _serverOverlay = new ContentPanelContainer
+        {
+            Name = "RndServerSelectionOverlay",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A101AE8")
+            }
+        };
+        var overlayCenter = new ContentPanelContainer
+        {
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 360f,
+            MaxWidth = 440f,
+            MaxHeight = 360f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#111726"),
+                BorderColor = Color.FromHex("#7B3FA0"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 14,
+                ContentMarginRightOverride = 14,
+                ContentMarginTopOverride = 12,
+                ContentMarginBottomOverride = 12
+            }
+        };
+        var overlayCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8
+        };
+        var overlayHeaderRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+        overlayHeaderRow.AddChild(new ContentLabel
+        {
+            Text = "SELECT R&D SERVER",
+            FontColorOverride = Color.FromHex("#D6A8FF"),
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
+        });
+        overlayCol.AddChild(overlayHeaderRow);
+
+        _serverOverlayEmptyLabel = new ContentLabel
+        {
+            Text = "No R&D servers found on network.",
+            FontColorOverride = OxydComputerTheme.TextSecondary,
+            WordWrap = true,
+            Visible = false
+        };
+        overlayCol.AddChild(_serverOverlayEmptyLabel);
+
+        var overlayScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
             VerticalExpand = true,
             HScrollEnabled = false,
-            VScrollEnabled = true,
-            Visible = false
+            VScrollEnabled = true
         };
-        _unlockedList = new ContentBoxContainer
+        _serverOverlayList = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 6
+            SeparationOverride = 4
         };
-        _unlockedScroll.AddChild(_unlockedList);
-        _mainRoot.AddChild(_unlockedScroll);
+        overlayScroll.AddChild(_serverOverlayList);
+        overlayCol.AddChild(overlayScroll);
+        overlayCenter.AddChild(overlayCol);
+        _serverOverlay.AddChild(overlayCenter);
 
-        _mainRoot.AddChild(_lockBanner);
         AddChild(_mainRoot);
-    }
-
-    private void SetTab(int idx)
-    {
-        _activeTab = idx;
-        _tabTreeBtn.Pressed = idx == 0;
-        _tabUnlockedBtn.Pressed = idx == 1;
-
-        _treeSplitRow.Visible = idx == 0;
-        _disciplineFilterWrap.Visible = idx == 0;
-        _unlockedScroll.Visible = idx == 1;
-
-        if (_lastState != null)
-            RebuildView(_lastState);
+        AddChild(_serverOverlay);
+        AddChild(_lockBanner);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -383,73 +425,53 @@ public sealed partial class ResearchConsoleUiControl : ProgramUiControl
         if (state.IsLocked)
         {
             _headerPanel.Visible = false;
-            _statusLabel.Visible = false;
             _treeSplitRow.Visible = false;
             _disciplineFilterWrap.Visible = false;
-            _unlockedScroll.Visible = false;
+            _serverOverlay.Visible = false;
             _lockBanner.Visible = true;
             _lockBannerLabel.Text = state.StatusMessage;
             return;
         }
 
         _headerPanel.Visible = true;
-        _statusLabel.Visible = true;
         _lockBanner.Visible = false;
-        _treeSplitRow.Visible = _activeTab == 0;
-        _disciplineFilterWrap.Visible = _activeTab == 0;
-        _unlockedScroll.Visible = _activeTab == 1;
-
-        _statusLabel.Text = state.StatusMessage;
+        _treeSplitRow.Visible = true;
+        _disciplineFilterWrap.Visible = true;
 
         var hasServer = !string.IsNullOrEmpty(state.ConnectedServerGuid);
         _connectionLabel.Text = !state.IsNetworkConnected
             ? "Network: OFFLINE"
             : hasServer
-                ? $"R&D Server: {state.ConnectedServerName} [{state.ConnectedServerGuid}]"
-                : "R&D Server: Disconnected";
+                ? $"{state.ConnectedServerName} [{state.ConnectedServerGuid}]"
+                : "Disconnected";
+        _disconnectBtn.Visible = hasServer;
 
         _pointsLabel.Text = $"Points: {state.Points}";
 
-        if (!string.IsNullOrEmpty(state.MainDiscipline) &&
-            _proto.TryIndex<TechDisciplinePrototype>(state.MainDiscipline, out var mainDisc))
+        _serverOverlay.Visible = !hasServer;
+        _serverOverlayList.RemoveAllChildren();
+        if (!hasServer)
         {
-            _disciplineLabel.Text = $"Main Discipline: {Loc.GetString(mainDisc.Name)}";
-            _disciplineLabel.FontColorOverride = mainDisc.Color;
-        }
-        else
-        {
-            _disciplineLabel.Text = "Main Discipline: None";
-            _disciplineLabel.FontColorOverride = Color.FromHex("#A8D8FF");
-        }
+            _serverOverlayEmptyLabel.Visible = !state.IsNetworkConnected || state.AvailableServers.Count == 0;
+            _serverOverlayEmptyLabel.Text = !state.IsNetworkConnected
+                ? "Network offline — connect to a router to discover R&D servers."
+                : "No R&D servers advertised on the network.";
 
-        _serverListWrap.RemoveAllChildren();
-        foreach (var srv in state.AvailableServers)
-        {
-            var guidCopy = srv.Guid;
-            var isSelected = string.Equals(guidCopy, state.ConnectedServerGuid, StringComparison.OrdinalIgnoreCase);
-            var statusTag = srv.Online ? $"{srv.Points} pts" : "OFFLINE";
-            var btn = new ContentButton
+            foreach (var srv in state.AvailableServers)
             {
-                Name = $"RndServerBtn_{guidCopy}",
-                Text = $"{srv.Name} [{guidCopy}] ({statusTag})",
-                Pressed = isSelected,
-                Disabled = !srv.Online,
-                MinHeight = 24
-            };
-            btn.OnPressed += _ => SendProgramMessage(new ResearchConsoleActionMessage(ResearchConsoleAction.SelectServer, guidCopy));
-            _serverListWrap.AddChild(btn);
-        }
-
-        if (hasServer)
-        {
-            var discBtn = new ContentButton
-            {
-                Name = "RndDisconnectBtn",
-                Text = "Disconnect",
-                MinHeight = 24
-            };
-            discBtn.OnPressed += _ => SendProgramMessage(new ResearchConsoleActionMessage(ResearchConsoleAction.DisconnectServer));
-            _serverListWrap.AddChild(discBtn);
+                var guidCopy = srv.Guid;
+                var statusTag = srv.Online ? $"{srv.Points} pts" : "OFFLINE";
+                var btn = new ContentButton
+                {
+                    Name = $"RndServerBtn_{guidCopy}",
+                    Text = $"{srv.Name} [{guidCopy}] — {statusTag}",
+                    HorizontalExpand = true,
+                    Disabled = !srv.Online,
+                    MinHeight = 28
+                };
+                btn.OnPressed += _ => SendProgramMessage(new ResearchConsoleActionMessage(ResearchConsoleAction.SelectServer, guidCopy));
+                _serverOverlayList.AddChild(btn);
+            }
         }
 
         if (_selectedDisciplineFilter == null && state.SupportedDisciplines.Count > 0)
@@ -463,16 +485,9 @@ public sealed partial class ResearchConsoleUiControl : ProgramUiControl
 
     private void RebuildView(ResearchConsoleUiState state)
     {
-        if (_activeTab == 0)
-        {
-            RebuildDisciplineFilters(state);
-            RebuildTechTree(state);
-            UpdateDetailPanel(state);
-        }
-        else
-        {
-            RebuildUnlockedTab(state);
-        }
+        RebuildDisciplineFilters(state);
+        RebuildTechTree(state);
+        UpdateDetailPanel(state);
     }
 
     private void RebuildDisciplineFilters(ResearchConsoleUiState state)
@@ -816,82 +831,6 @@ public sealed partial class ResearchConsoleUiControl : ProgramUiControl
         _detailUnlockBtn.Name = $"RndUnlockBtn_{tech.ID}";
         _detailUnlockBtn.Text = $"Unlock ({tech.Cost} pts)";
         _detailUnlockBtn.Disabled = !affordable;
-    }
-
-    private void RebuildUnlockedTab(ResearchConsoleUiState state)
-    {
-        _unlockedList.RemoveAllChildren();
-
-        if (string.IsNullOrEmpty(state.ConnectedServerGuid))
-        {
-            _unlockedList.AddChild(new ContentLabel
-            {
-                Text = "Connect to an available R&D Server above to view unlocked blueprints.",
-                FontColorOverride = Color.FromHex("#B0C4DE")
-            });
-            return;
-        }
-
-        if (state.UnlockedTechnologies.Count == 0)
-        {
-            _unlockedList.AddChild(new ContentLabel { Text = "No technologies unlocked yet." });
-            return;
-        }
-
-        foreach (var techId in state.UnlockedTechnologies)
-        {
-            if (!_proto.TryIndex<TechnologyPrototype>(techId, out var tech))
-                continue;
-
-            var rowPanel = new ContentPanelContainer
-            {
-                HorizontalExpand = true,
-                PanelOverride = new StyleBoxFlat
-                {
-                    BackgroundColor = Color.FromHex("#10221A"),
-                    BorderColor = Color.FromHex("#3A8E62"),
-                    BorderThickness = new Thickness(1),
-                    ContentMarginLeftOverride = 8,
-                    ContentMarginRightOverride = 8,
-                    ContentMarginTopOverride = 6,
-                    ContentMarginBottomOverride = 6
-                }
-            };
-
-            var row = new ContentBoxContainer
-            {
-                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                SeparationOverride = 8
-            };
-            row.AddChild(new ContentTextureRect
-            {
-                Texture = _sprite.Frame0(tech.Icon),
-                DisplaySize = new Vector2(32, 32),
-                VerticalAlignment = VAlignment.Center
-            });
-
-            var col = new ContentBoxContainer
-            {
-                Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-                HorizontalExpand = true,
-                SeparationOverride = 2
-            };
-            col.AddChild(new ContentLabel
-            {
-                Text = Loc.GetString(tech.Name),
-                FontColorOverride = Color.FromHex("#88F0B0")
-            });
-            col.AddChild(new ContentLabel
-            {
-                Text = $"/research/{tech.ID}.ntrsf",
-                FontColorOverride = Color.FromHex("#72E89B")
-            });
-
-            row.AddChild(col);
-            rowPanel.AddChild(row);
-            _unlockedList.AddChild(rowPanel);
-        }
     }
 
     private sealed class TechTreeCanvas : ContentControl

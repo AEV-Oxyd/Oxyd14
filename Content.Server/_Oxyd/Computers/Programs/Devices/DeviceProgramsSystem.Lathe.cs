@@ -33,6 +33,28 @@ public sealed partial class DeviceProgramsSystem
     }
 
     [SubscribeLocalEvent]
+    private void OnLatheHardwareChanged(Entity<LatheControlProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        SyncNetworkResearchBlueprints(args.ComputerUid, ent.Comp);
+        UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLatheResearchServiceChanged(ref Content.Server._Oxyd.Computers.Network.NetworkResearchServiceChangedEvent ev)
+    {
+        var query = EntityQueryEnumerator<LatheControlProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (prog.Computer is not { } compUid)
+                continue;
+
+            var synced = SyncNetworkResearchBlueprints(compUid, comp);
+            if (synced || (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key)))
+                UpdateLatheUi(progUid, compUid, comp);
+        }
+    }
+
+    [SubscribeLocalEvent]
     private void OnLatheResearchServerUpdated(ref ResearchServerUpdatedEvent ev)
     {
         var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.Server);
@@ -575,13 +597,15 @@ public sealed partial class DeviceProgramsSystem
         LatheControlProgramComponent comp,
         bool explicitSync = false)
     {
+        var prevServerName = comp.ConnectedResearchServerName;
+
         if (!_computerQuery.TryComp(compUid, out var cComp) ||
             cComp.HostMachine is not { } hostUid ||
             !TryComp<LatheComponent>(hostUid, out var lathe) ||
             lathe.DynamicPacks.Count == 0)
         {
             comp.ConnectedResearchServerName = string.Empty;
-            return false;
+            return !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
         }
 
         if (!_router.IsNetworkConnected(compUid))
@@ -589,7 +613,7 @@ public sealed partial class DeviceProgramsSystem
             comp.ConnectedResearchServerName = string.Empty;
             if (explicitSync)
                 comp.StatusMessage = "Network offline — connect to a station router to sync R&D blueprints.";
-            return false;
+            return !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
         }
 
         EntityUid? bestSrvUid = null;
@@ -638,7 +662,7 @@ public sealed partial class DeviceProgramsSystem
             comp.ConnectedResearchServerName = string.Empty;
             if (explicitSync)
                 comp.StatusMessage = "No reachable R&D Server found on the network.";
-            return false;
+            return !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
         }
 
         comp.SelectedServerGuid = bestGuid;
@@ -702,6 +726,6 @@ public sealed partial class DeviceProgramsSystem
                 : $"Blueprints up to date with {bestSrvComp.ServerName}.";
         }
 
-        return updatedPacks > 0;
+        return updatedPacks > 0 || !string.Equals(prevServerName, comp.ConnectedResearchServerName, StringComparison.Ordinal);
     }
 }

@@ -73,6 +73,20 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnResearchServiceChanged(ref NetworkResearchServiceChangedEvent ev)
+    {
+        var query = EntityQueryEnumerator<ResearchConsoleProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (prog.Computer is not { } compUid)
+                continue;
+
+            if (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                UpdateUi(progUid, compUid, comp);
+        }
+    }
+
+    [SubscribeLocalEvent]
     private void OnServerUpdated(ref ResearchServerUpdatedEvent ev)
     {
         var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.Server);

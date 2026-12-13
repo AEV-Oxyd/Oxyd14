@@ -31,12 +31,15 @@ public sealed class ServerOsUiControl : BaseOsUiControl
     private readonly ContentWrapContainer _appsGrid;
 
     private readonly ContentBoxContainer _systemView;
-    private readonly ContentLabel _hwDetailsLabel;
+    private readonly ContentPanelContainer _networkStatusPill;
+    private readonly StyleBoxFlat _networkStatusStyle;
+    private readonly ContentLabel _networkStatusLabel;
     private readonly ContentLineEdit _serverNameInput;
     private string? _lastSyncedServerName;
     private readonly ContentButton _remoteControlBtn;
     private readonly ContentWrapContainer _configServicesWrap;
-    private readonly ContentWrapContainer _configBootAppsWrap;
+    private readonly LayoutContainer _dropdownOverlay;
+    private readonly ContentDropdown _bootAppsDropdown;
     private readonly OsNetworkConfigPanel _networkPanel;
     private readonly ContentWrapContainer _slotActionsWrap;
     private readonly ContentLabel _componentsHeaderLabel;
@@ -45,6 +48,13 @@ public sealed class ServerOsUiControl : BaseOsUiControl
 
     public ServerOsUiControl()
     {
+        _dropdownOverlay = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore
+        };
+
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -80,6 +90,8 @@ public sealed class ServerOsUiControl : BaseOsUiControl
             Text = "Services",
             Icon = Icons.TryLoadTexture(IconHome),
             IconSize = new Vector2(14, 14),
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Pressed = true
         };
         _homeTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.Home));
@@ -89,18 +101,23 @@ public sealed class ServerOsUiControl : BaseOsUiControl
             Name = "ServerOsSystemTabBtn",
             Text = "System",
             Icon = Icons.TryLoadTexture(IconSystem),
-            IconSize = new Vector2(14, 14)
+            IconSize = new Vector2(14, 14),
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         _sysTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.System));
 
         _activeAppsBar = new OsActiveAppsBar();
 
-        var clockBox = CreateClockBadge("ServerClockLabel", out _);
+        _networkStatusPill = CreateNetworkStatusPill("Server", out _networkStatusStyle, out _networkStatusLabel);
+        var clockBox = CreateClockPill("ServerClockLabel");
 
         _osAccBtn = new ContentButton
         {
             Name = "ServerOsAccBtn",
             Text = "Acc",
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Visible = false
         };
         _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, _nextAccPath));
@@ -108,7 +125,9 @@ public sealed class ServerOsUiControl : BaseOsUiControl
         _osAuthBtn = new ContentButton
         {
             Name = "ServerOsAuthBtn",
-            Text = "Login"
+            Text = "Login",
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         _osAuthCardBg = AttachInsertedIdCardBackground(_osAuthBtn, EntMan);
         _osAuthBtn.OnPressed += _ =>
@@ -123,13 +142,16 @@ public sealed class ServerOsUiControl : BaseOsUiControl
         {
             Name = "ServerOsShutdownBtn",
             Text = "Off",
-            MinWidth = 42
+            MinWidth = 42,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         shutdownBtn.OnPressed += _ => SendProgramMessage(new OsShutDownMessage());
 
         topRow.AddChild(_homeTabBtn);
         topRow.AddChild(_sysTabBtn);
         topRow.AddChild(_activeAppsBar);
+        topRow.AddChild(_networkStatusPill);
         topRow.AddChild(clockBox);
         topRow.AddChild(_osAccBtn);
         topRow.AddChild(_osAuthBtn);
@@ -168,12 +190,6 @@ public sealed class ServerOsUiControl : BaseOsUiControl
         };
         homeInner.AddChild(_servicesContainer);
 
-        homeInner.AddChild(new ContentLabel
-        {
-            Text = "INSTALLED APPLICATIONS",
-            FontColorOverride = Color.FromHex("#00D4FF"),
-            HorizontalExpand = true
-        });
         _appsGrid = new ContentWrapContainer
         {
             HorizontalSeparation = 8,
@@ -200,12 +216,6 @@ public sealed class ServerOsUiControl : BaseOsUiControl
             HorizontalExpand = true,
             SeparationOverride = 8
         };
-        _hwDetailsLabel = new ContentLabel
-        {
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#B8E0EE")
-        };
-        sysInner.AddChild(_hwDetailsLabel);
 
         var srvCfgCard = new ContentPanelContainer
         {
@@ -279,12 +289,6 @@ public sealed class ServerOsUiControl : BaseOsUiControl
         };
         _remoteControlBtn.OnPressed += _ => SendProgramMessage(new ServerOsToggleRemoteControlMessage());
         remoteRow.AddChild(_remoteControlBtn);
-        remoteRow.AddChild(new ContentLabel
-        {
-            Text = "(Requires SystemAdmin clearance)",
-            VerticalAlignment = VAlignment.Center,
-            FontColorOverride = Color.FromHex("#8899AA")
-        });
         srvCfgCol.AddChild(remoteRow);
 
         srvCfgCol.AddChild(new ContentLabel
@@ -301,19 +305,14 @@ public sealed class ServerOsUiControl : BaseOsUiControl
         };
         srvCfgCol.AddChild(_configServicesWrap);
 
-        srvCfgCol.AddChild(new ContentLabel
+        _bootAppsDropdown = new ContentDropdown(_dropdownOverlay, minWidth: 240f, minHeight: 26f)
         {
-            Text = "Always-Run Boot Apps (/sys/boot.cfg):",
-            FontColorOverride = Color.FromHex("#B8E0EE"),
-            HorizontalExpand = true
-        });
-        _configBootAppsWrap = new ContentWrapContainer
-        {
-            Name = "ServerOsConfigBootAppsWrap",
-            HorizontalSeparation = 6,
-            VerticalSeparation = 4
+            Name = "ServerOsBootAppsDropdown",
+            FixedButtonText = "Toggle Always-Run Boot Apps..."
         };
-        srvCfgCol.AddChild(_configBootAppsWrap);
+        _bootAppsDropdown.OnSelected += execPath =>
+            SendProgramMessage(new ServerOsToggleBootAppMessage(execPath));
+        srvCfgCol.AddChild(_bootAppsDropdown);
 
         srvCfgCard.AddChild(srvCfgCol);
         sysInner.AddChild(srvCfgCard);
@@ -355,7 +354,17 @@ public sealed class ServerOsUiControl : BaseOsUiControl
 
         root.AddChild(ChildViewport);
 
-        AddChild(root);
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_dropdownOverlay, LayoutContainer.LayoutPreset.Wide);
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_dropdownOverlay);
+        AddChild(rootLayout);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -371,6 +380,7 @@ public sealed class ServerOsUiControl : BaseOsUiControl
 
         _nextAccPath = UpdateAccSelectorButton(_osAccBtn, hw);
         _hasOsAuth = UpdateOsAuthControl(_osAuthBtn, _osAuthCardBg, state.OsAuthLabel, hw, false);
+        UpdateNetworkStatusPill(_networkStatusPill, _networkStatusStyle, _networkStatusLabel, hw);
 
         _homeTabBtn.Pressed = activeView == OsShellView.Home;
         _sysTabBtn.Pressed = activeView == OsShellView.System;
@@ -527,15 +537,6 @@ public sealed class ServerOsUiControl : BaseOsUiControl
             _appsGrid.AddChild(card);
         }
 
-        var netStr = hw.HasNetworkCard
-            ? $"{ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
-            : "NONE";
-        _hwDetailsLabel.Text =
-            $"Host: {hw.HostName}   |   GUID: {hw.DeviceGuid}   |   RemoteCtrl: {(hw.AllowRemoteControl ? "ON" : "OFF")}\n" +
-            $"CPU: {hw.CpuMhz} MHz (Max {hw.MaxPrograms} apps)   |   RAM: {hw.RamUsedMb} / {hw.RamTotalMb} QB\n" +
-            $"Storage: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)}   |   NIC: {netStr}\n" +
-            $"Inserted Disk: {state.InsertedDiskName ?? "None"}";
-
         if (_lastSyncedServerName != state.ServerName)
         {
             _lastSyncedServerName = state.ServerName;
@@ -562,25 +563,24 @@ public sealed class ServerOsUiControl : BaseOsUiControl
             _configServicesWrap.AddChild(svcBtn);
         }
 
-        _configBootAppsWrap.RemoveAllChildren();
+        var bootOptions = new List<(string Key, string Label)>();
+        var bootCount = 0;
         foreach (var exec in state.InstalledExecutables)
         {
             if (exec.IsBootProgram)
                 continue;
 
-            var execPath = exec.FilePath;
-            var isBoot = bootAppPaths.Contains(execPath);
-            var bootBtn = new ContentButton
-            {
-                Name = $"ServerOsToggleBootApp_{exec.Name}",
-                Text = $"{exec.Name}{(isBoot ? " [AUTO]" : string.Empty)}",
-                Pressed = isBoot,
-                MinHeight = 24,
-                ToolTip = $"Toggle {execPath} in /sys/boot.cfg always-run list"
-            };
-            bootBtn.OnPressed += _ => SendProgramMessage(new ServerOsToggleBootAppMessage(execPath));
-            _configBootAppsWrap.AddChild(bootBtn);
+            var isBoot = bootAppPaths.Contains(exec.FilePath);
+            if (isBoot)
+                bootCount++;
+            bootOptions.Add((exec.FilePath, isBoot ? $"[AUTO] {exec.Name}" : exec.Name));
         }
+
+        _bootAppsDropdown.Disabled = bootOptions.Count == 0;
+        _bootAppsDropdown.FixedButtonText = bootCount > 0
+            ? $"Always-Run Boot Apps ({bootCount} active)"
+            : "Always-Run Boot Apps (None)";
+        _bootAppsDropdown.SetOptions(bootOptions);
 
         _networkPanel.Update(hw);
 

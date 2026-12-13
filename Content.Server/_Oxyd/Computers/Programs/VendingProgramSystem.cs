@@ -13,6 +13,7 @@ namespace Content.Server._Oxyd.Computers.Programs;
 public sealed partial class VendingProgramSystem : EntitySystem
 {
     [Dependency] private OxydComputerSystem _computer = default!;
+    [Dependency] private KioskOsSystem _kiosk = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
@@ -42,6 +43,12 @@ public sealed partial class VendingProgramSystem : EntitySystem
     private void OnVendingActivated(Entity<VendingProgramComponent> ent, ref ProgramActivatedEvent args)
     {
         RequestStatus(args.ComputerUid);
+        UpdateUi(ent.Owner, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOsAuthChanged(Entity<VendingProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+    {
         UpdateUi(ent.Owner, ent.Comp);
     }
 
@@ -119,6 +126,21 @@ public sealed partial class VendingProgramSystem : EntitySystem
             return;
         }
 
+        if (args.Action == VendingProgramAction.Auth)
+        {
+            if (_computerQuery.TryComp(compUid, out var comp) &&
+                comp.BootProgram is { Valid: true } bootUid &&
+                _kioskQuery.TryComp(bootUid, out var kioskComp))
+            {
+                _kiosk.TrySwipeAuthFromActor((bootUid, kioskComp), args.Actor);
+            }
+            else
+            {
+                _computer.TryAuthenticateOsSessionFromActor(compUid, args.Actor, out _);
+            }
+            return;
+        }
+
         if (args.Action == VendingProgramAction.Vend)
         {
             var itemId = ComputerRateLimitSystem.Clamp(args.ItemId, 128);
@@ -177,10 +199,14 @@ public sealed partial class VendingProgramSystem : EntitySystem
     {
         if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
             return;
-
-        var isKioskLocked = _programQuery.TryComp(progUid, out var prog) &&
-                            prog.Computer is { Valid: true } compUid &&
-                            IsKioskLocked(compUid);
+        if(!_programQuery.TryComp(progUid, out var prog))
+            return;
+        if (TerminatingOrDeleted(prog.Computer))
+            return;
+        if (!_computerQuery.TryComp(prog.Computer, out var compComp))
+            return;
+        var isKioskLocked = IsKioskLocked(prog.Computer.Value);
+        var isOsAuthed = !string.IsNullOrWhiteSpace(compComp.OsAuthUserName);
 
         var state = new VendingProgramUiState(
             comp.HasTelemetry,
@@ -189,6 +215,7 @@ public sealed partial class VendingProgramSystem : EntitySystem
             comp.Contraband,
             comp.Ejecting,
             isKioskLocked,
+            isOsAuthed,
             comp.Items,
             comp.StatusMessage);
         _ui.SetUiState(progUid, ProgramUiKey.Key, state);

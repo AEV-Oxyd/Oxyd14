@@ -186,11 +186,7 @@ public sealed partial class StationAppsSystem
         }
 
         var qty = Math.Clamp(msg.Quantity, 1, 20);
-        var requester = ComputerRateLimitSystem.Clamp(
-            !string.IsNullOrWhiteSpace(msg.Requester)
-                ? msg.Requester.Trim()
-                : (msg.Actor.IsValid() && Exists(msg.Actor) ? MetaData(msg.Actor).EntityName : "Crew"),
-            MaxCargoRequesterLength);
+        var requester = ResolveCargoRequester(compUid, msg.Requester, msg.Actor, "Crew");
         var reason = ComputerRateLimitSystem.Clamp(
             !string.IsNullOrWhiteSpace(msg.Reason) ? msg.Reason.Trim() : "Station supply request",
             MaxCargoReasonLength);
@@ -279,11 +275,7 @@ public sealed partial class StationAppsSystem
             return;
         }
 
-        var requester = ComputerRateLimitSystem.Clamp(
-            !string.IsNullOrWhiteSpace(msg.Requester)
-                ? msg.Requester.Trim()
-                : (msg.Actor.IsValid() && Exists(msg.Actor) ? MetaData(msg.Actor).EntityName : resolvedAccountId),
-            MaxCargoRequesterLength);
+        var requester = ResolveCargoRequester(compUid, msg.Requester, msg.Actor, resolvedAccountId);
         var reason = ComputerRateLimitSystem.Clamp(
             !string.IsNullOrWhiteSpace(msg.Reason) ? msg.Reason.Trim() : $"Paid via {resolvedAccountId}",
             MaxCargoReasonLength);
@@ -299,6 +291,23 @@ public sealed partial class StationAppsSystem
 
         _audio.PlayPvs(new SoundPathSpecifier("/Audio/Effects/Cargo/ping.ogg"), compUid);
         comp.StatusMessage = $"Order #{orderId} paid & approved: {qty}x {product.Name} (-${totalCost} withdrawn from {resolvedAccountId}, remaining: ${remainingBalance}).";
+    }
+
+    private string ResolveCargoRequester(EntityUid compUid, string msgRequester, EntityUid actor, string fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(msgRequester))
+            return ComputerRateLimitSystem.Clamp(msgRequester.Trim(), MaxCargoRequesterLength);
+
+        if (_computerQuery.TryComp(compUid, out var comp))
+        {
+            if (!string.IsNullOrWhiteSpace(comp.OsAuthUserName))
+                return ComputerRateLimitSystem.Clamp(comp.OsAuthUserName.Trim(), MaxCargoRequesterLength);
+            if (!string.IsNullOrWhiteSpace(comp.OsAuthLabel))
+                return ComputerRateLimitSystem.Clamp(comp.OsAuthLabel.Trim(), MaxCargoRequesterLength);
+        }
+
+        var actorName = actor.IsValid() && Exists(actor) ? MetaData(actor).EntityName : fallback;
+        return ComputerRateLimitSystem.Clamp(actorName, MaxCargoRequesterLength);
     }
 
     private void HandleCargoApproveOrder(

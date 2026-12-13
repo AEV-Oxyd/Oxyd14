@@ -40,6 +40,8 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
     [Dependency] private EntityQuery<AirAlarmComponent> _airAlarmQuery = default!;
 
     private static readonly ProtoId<SourcePortPrototype> PortComputerCommandSender = "ComputerCommandSender";
+    private const float ApcPollInterval = 1.0f;
+    private float _apcPollAccum;
 
     public override void Initialize()
     {
@@ -68,5 +70,24 @@ public sealed partial class DeviceProgramsSystem : EntitySystem
             subs.Event<BoundUIOpenedEvent>(OnLatheBuiOpened);
             subs.Event<LatheControlActionMessage>(OnLatheUiAction);
         });
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        _apcPollAccum += frameTime;
+        if (_apcPollAccum < ApcPollInterval)
+            return;
+        _apcPollAccum = 0f;
+
+        var query = EntityQueryEnumerator<ApcControlProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var uid, out var apcComp, out var prog))
+        {
+            if (prog.Computer is not { } compUid || !_ui.IsUiOpen(uid, ProgramUiKey.Key))
+                continue;
+
+            UpdateApcUi(uid, compUid, apcComp);
+        }
     }
 }

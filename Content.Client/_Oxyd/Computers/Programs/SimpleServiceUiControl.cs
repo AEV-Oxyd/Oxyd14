@@ -150,5 +150,8 @@ public sealed class SimpleServiceUiControl : ProgramUiControl
         _toggleBtn.Disabled = !state.IsSupportedServer;
         _toggleBtn.Pressed = state.IsEnabled;
         _toggleBtn.Text = state.IsEnabled ? "Service: ON" : "Service: OFF";
+        _toggleBtn.ModulateSelfOverride = state.IsEnabled
+            ? Color.FromHex("#55EE88")
+            : Color.FromHex("#FF5555");
     }
 }

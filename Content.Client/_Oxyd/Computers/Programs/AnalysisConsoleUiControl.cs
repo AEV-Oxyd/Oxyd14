@@ -39,8 +39,11 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
     private readonly ContentLabel _lockBannerLabel;
     private readonly ContentPanelContainer _headerPanel;
     private readonly ContentLabel _connectionLabel;
+    private readonly ContentButton _disconnectBtn;
     private readonly ContentLabel _pointsLabel;
-    private readonly ContentWrapContainer _serverListWrap;
+    private readonly ContentPanelContainer _serverOverlay;
+    private readonly ContentBoxContainer _serverOverlayList;
+    private readonly ContentLabel _serverOverlayEmptyLabel;
     private readonly ContentLabel _statusLabel;
 
     private readonly ContentBoxContainer _bodyRow;
@@ -143,7 +146,7 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
 
         _connectionLabel = new ContentLabel
         {
-            Text = "Target R&D Server: Disconnected",
+            Text = "Disconnected",
             FontColorOverride = Color.FromHex("#D6A8FF"),
             HorizontalExpand = true,
             VerticalAlignment = VAlignment.Center
@@ -154,22 +157,20 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
             FontColorOverride = Color.FromHex("#72E89B"),
             VerticalAlignment = VAlignment.Center
         };
-        var refreshBtn = new ContentButton
+        _disconnectBtn = new ContentButton
         {
-            Name = "AnalysisRefreshBtn",
-            Text = "Refresh",
-            MinWidth = 80,
-            MinHeight = 24
+            Name = "AnalysisDisconnectBtn",
+            Text = "Disconnect",
+            MinWidth = 92,
+            MinHeight = 24,
+            Visible = false
         };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new AnalysisConsoleActionMessage(AnalysisConsoleAction.Refresh));
+        _disconnectBtn.OnPressed += _ => SendProgramMessage(new AnalysisConsoleActionMessage(AnalysisConsoleAction.DisconnectServer));
 
         topRow.AddChild(_connectionLabel);
         topRow.AddChild(_pointsLabel);
-        topRow.AddChild(refreshBtn);
+        topRow.AddChild(_disconnectBtn);
         headerCol.AddChild(topRow);
-
-        _serverListWrap = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
-        headerCol.AddChild(_serverListWrap);
 
         _headerPanel.AddChild(headerCol);
         _mainRoot.AddChild(_headerPanel);
@@ -421,9 +422,91 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
         graphPanel.AddChild(_graphControl);
         _bodyRow.AddChild(graphPanel);
 
+        _serverOverlay = new ContentPanelContainer
+        {
+            Name = "AnalysisServerSelectionOverlay",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A101AE8")
+            }
+        };
+        var overlayCenter = new ContentPanelContainer
+        {
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 360f,
+            MaxWidth = 440f,
+            MaxHeight = 360f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#111726"),
+                BorderColor = Color.FromHex("#7B3FA0"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 14,
+                ContentMarginRightOverride = 14,
+                ContentMarginTopOverride = 12,
+                ContentMarginBottomOverride = 12
+            }
+        };
+        var overlayCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8
+        };
+        overlayCol.AddChild(new ContentLabel
+        {
+            Text = "SELECT R&D SERVER",
+            FontColorOverride = Color.FromHex("#D6A8FF"),
+            HorizontalAlignment = HAlignment.Left,
+            VerticalAlignment = VAlignment.Center
+        });
+        _serverOverlayEmptyLabel = new ContentLabel
+        {
+            Text = "No R&D servers found on network.",
+            FontColorOverride = OxydComputerTheme.TextSecondary,
+            WordWrap = true,
+            Visible = false
+        };
+        overlayCol.AddChild(_serverOverlayEmptyLabel);
+
+        var overlayScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
+        _serverOverlayList = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
+        };
+        overlayScroll.AddChild(_serverOverlayList);
+        overlayCol.AddChild(overlayScroll);
+        overlayCenter.AddChild(overlayCol);
+        _serverOverlay.AddChild(overlayCenter);
+
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_mainRoot, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_serverOverlay, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_lockBanner, LayoutContainer.LayoutPreset.Wide);
+
         _mainRoot.AddChild(_bodyRow);
-        _mainRoot.AddChild(_lockBanner);
-        AddChild(_mainRoot);
+        rootLayout.AddChild(_mainRoot);
+        rootLayout.AddChild(_serverOverlay);
+        rootLayout.AddChild(_lockBanner);
+        AddChild(rootLayout);
     }
 
     protected override void FrameUpdate(FrameEventArgs args)
@@ -450,6 +533,7 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
             _headerPanel.Visible = false;
             _statusLabel.Visible = false;
             _bodyRow.Visible = false;
+            _serverOverlay.Visible = false;
             _lockBanner.Visible = true;
             _lockBannerLabel.Text = state.StatusMessage;
             return;
@@ -466,30 +550,35 @@ public sealed partial class AnalysisConsoleUiControl : ProgramUiControl
         _connectionLabel.Text = !state.IsNetworkConnected
             ? "Network: OFFLINE"
             : hasServer
-                ? $"Target R&D Server: {state.ConnectedServerName} [{state.ConnectedServerGuid}]"
-                : "Target R&D Server: Disconnected";
+                ? $"{state.ConnectedServerName} [{state.ConnectedServerGuid}]"
+                : "Disconnected";
+        _disconnectBtn.Visible = hasServer;
         _pointsLabel.Text = $"Points: {state.ServerPoints}";
 
-        _serverListWrap.RemoveAllChildren();
-        foreach (var srv in state.AvailableServers)
+        _serverOverlay.Visible = !hasServer;
+        _serverOverlayList.RemoveAllChildren();
+        if (!hasServer)
         {
-            var isSelected = string.Equals(srv.Guid, state.ConnectedServerGuid, StringComparison.OrdinalIgnoreCase);
-            var capturedGuid = srv.Guid;
-            var btn = new ContentButton
+            _serverOverlayEmptyLabel.Visible = !state.IsNetworkConnected || state.AvailableServers.Count == 0;
+            _serverOverlayEmptyLabel.Text = !state.IsNetworkConnected
+                ? "Network offline — connect to a router to discover R&D servers."
+                : "No R&D servers advertised on the network.";
+
+            foreach (var srv in state.AvailableServers)
             {
-                Name = $"AnalysisServerBtn_{srv.Guid}",
-                Text = isSelected ? $"[{srv.Name}] ({srv.Points} pts)" : $"{srv.Name} ({srv.Points} pts)",
-                Disabled = !srv.Online,
-                MinHeight = 24
-            };
-            btn.OnPressed += _ =>
-            {
-                var action = isSelected
-                    ? AnalysisConsoleAction.DisconnectServer
-                    : AnalysisConsoleAction.SelectServer;
-                SendProgramMessage(new AnalysisConsoleActionMessage(action, capturedGuid));
-            };
-            _serverListWrap.AddChild(btn);
+                var capturedGuid = srv.Guid;
+                var statusTag = srv.Online ? $"{srv.Points} pts" : "OFFLINE";
+                var btn = new ContentButton
+                {
+                    Name = $"AnalysisServerBtn_{capturedGuid}",
+                    Text = $"{srv.Name} [{capturedGuid}] — {statusTag}",
+                    HorizontalExpand = true,
+                    Disabled = !srv.Online,
+                    MinHeight = 28
+                };
+                btn.OnPressed += _ => SendProgramMessage(new AnalysisConsoleActionMessage(AnalysisConsoleAction.SelectServer, capturedGuid));
+                _serverOverlayList.AddChild(btn);
+            }
         }
 
         Entity<XenoArtifactComponent>? arti = null;

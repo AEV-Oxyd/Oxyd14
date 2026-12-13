@@ -25,15 +25,21 @@ public sealed class CryoPodUiControl : ProgramUiControl
     private readonly IPrototypeManager _proto;
     private readonly SharedAtmosphereSystem _atmos;
 
-    private readonly ContentLabel _titleLabel;
     private readonly ContentWrapContainer _targetsWrap;
     private readonly ContentPanelContainer _targetsPanel;
+    private readonly StyleBoxFlat _statusBoxStyle;
     private readonly ContentLabel _statusBanner;
     private readonly ContentLabel _pressureCheckLabel;
     private readonly ContentLabel _chemicalsCheckLabel;
     private readonly ContentLabel _temperatureCheckLabel;
+    private readonly StyleBoxFlat _pressureBoxStyle;
     private readonly ContentLabel _pressureValLabel;
+    private readonly ContentPanelContainer _pressureFillBar;
+    private readonly StyleBoxFlat _pressureFillStyle;
+    private readonly StyleBoxFlat _tempBoxStyle;
     private readonly ContentLabel _tempValLabel;
+    private readonly ContentPanelContainer _tempFillBar;
+    private readonly StyleBoxFlat _tempFillStyle;
     private readonly ContentLabel _atmosWarningLabel;
     private readonly ContentBoxContainer _gasMixBox;
     private readonly ContentButton _ejectBeakerBtn;
@@ -74,18 +80,26 @@ public sealed class CryoPodUiControl : ProgramUiControl
             VerticalAlignment = VAlignment.Center
         };
 
-        _titleLabel = new ContentLabel
+        _statusBoxStyle = MakeCardStyle("#102232", "#24607A");
+        var statusBox = new ContentPanelContainer
         {
-            Text = "CRYO POD LIFE SUPPORT",
             HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#4DD0E1")
+            PanelOverride = _statusBoxStyle
         };
+        _statusBanner = new ContentLabel
+        {
+            Text = "Status: Waiting for telemetry...",
+            FontColorOverride = Color.DeepSkyBlue,
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
+        };
+        statusBox.AddChild(_statusBanner);
 
         var refreshBtn = new ContentButton { Text = "Refresh" };
         refreshBtn.OnPressed += _ =>
             SendProgramMessage(new CryoPodProgramActionMessage(CryoPodProgramAction.Refresh));
 
-        topBar.AddChild(_titleLabel);
+        topBar.AddChild(statusBox);
         topBar.AddChild(refreshBtn);
 
         _targetsPanel = new ContentPanelContainer
@@ -116,7 +130,7 @@ public sealed class CryoPodUiControl : ProgramUiControl
             SeparationOverride = 6
         };
 
-        // Status & Checklist card
+        // Requirements / Needs box
         var statusCard = new ContentPanelContainer
         {
             HorizontalExpand = true,
@@ -126,20 +140,26 @@ public sealed class CryoPodUiControl : ProgramUiControl
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 3
+            SeparationOverride = 4
         };
-        _statusBanner = new ContentLabel
+        statusCol.AddChild(new ContentLabel
         {
-            Text = "Status: Waiting for telemetry...",
-            FontColorOverride = Color.DeepSkyBlue
+            Text = "REQUIREMENTS",
+            FontColorOverride = Color.FromHex("#88CCCC")
+        });
+        var checksRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
         };
-        _pressureCheckLabel = new ContentLabel { Text = "Pressure: ---" };
-        _chemicalsCheckLabel = new ContentLabel { Text = "Chemicals: ---" };
-        _temperatureCheckLabel = new ContentLabel { Text = "Temperature: ---" };
-        statusCol.AddChild(_statusBanner);
-        statusCol.AddChild(_pressureCheckLabel);
-        statusCol.AddChild(_chemicalsCheckLabel);
-        statusCol.AddChild(_temperatureCheckLabel);
+        _pressureCheckLabel = new ContentLabel { Text = "Pressure: ---", HorizontalExpand = true };
+        _chemicalsCheckLabel = new ContentLabel { Text = "Chemicals: ---", HorizontalExpand = true };
+        _temperatureCheckLabel = new ContentLabel { Text = "Temperature: ---", HorizontalExpand = true };
+        checksRow.AddChild(_pressureCheckLabel);
+        checksRow.AddChild(_chemicalsCheckLabel);
+        checksRow.AddChild(_temperatureCheckLabel);
+        statusCol.AddChild(checksRow);
         statusCard.AddChild(statusCol);
 
         // Atmosphere card
@@ -152,19 +172,91 @@ public sealed class CryoPodUiControl : ProgramUiControl
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 3
+            SeparationOverride = 4
         };
         atmosCol.AddChild(new ContentLabel
         {
             Text = "Chamber Atmosphere",
             FontColorOverride = Color.FromHex("#88CCCC")
         });
-        _pressureValLabel = new ContentLabel { Text = "Pressure: ---" };
-        _tempValLabel = new ContentLabel { Text = "Temperature: ---" };
+
+        var readingsRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        _pressureBoxStyle = MakeCardStyle("#101D2A", "#244864");
+        _pressureBoxStyle.ContentMarginLeftOverride = 0;
+        _pressureBoxStyle.ContentMarginRightOverride = 0;
+        _pressureBoxStyle.ContentMarginTopOverride = 0;
+        _pressureBoxStyle.ContentMarginBottomOverride = 0;
+        var pressureBox = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            MinHeight = 30f,
+            RectClipContent = true,
+            PanelOverride = _pressureBoxStyle
+        };
+        var pressureLayout = new LayoutContainer { HorizontalExpand = true, VerticalExpand = true, RectClipContent = true };
+        _pressureFillStyle = new StyleBoxFlat { BackgroundColor = Color.FromHex("#2E996B44") };
+        _pressureFillBar = new ContentPanelContainer
+        {
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false,
+            PanelOverride = _pressureFillStyle
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_pressureFillBar, LayoutContainer.LayoutPreset.Wide);
+        _pressureValLabel = new ContentLabel
+        {
+            Text = "Pressure: ---",
+            Margin = new Thickness(8, 5),
+            VerticalAlignment = VAlignment.Center
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_pressureValLabel, LayoutContainer.LayoutPreset.Wide);
+        pressureLayout.AddChild(_pressureFillBar);
+        pressureLayout.AddChild(_pressureValLabel);
+        pressureBox.AddChild(pressureLayout);
+
+        _tempBoxStyle = MakeCardStyle("#101D2A", "#244864");
+        _tempBoxStyle.ContentMarginLeftOverride = 0;
+        _tempBoxStyle.ContentMarginRightOverride = 0;
+        _tempBoxStyle.ContentMarginTopOverride = 0;
+        _tempBoxStyle.ContentMarginBottomOverride = 0;
+        var tempBox = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            MinHeight = 30f,
+            RectClipContent = true,
+            PanelOverride = _tempBoxStyle
+        };
+        var tempLayout = new LayoutContainer { HorizontalExpand = true, VerticalExpand = true, RectClipContent = true };
+        _tempFillStyle = new StyleBoxFlat { BackgroundColor = Color.FromHex("#2E996B44") };
+        _tempFillBar = new ContentPanelContainer
+        {
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false,
+            PanelOverride = _tempFillStyle
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_tempFillBar, LayoutContainer.LayoutPreset.Wide);
+        _tempValLabel = new ContentLabel
+        {
+            Text = "Temperature: ---",
+            Margin = new Thickness(8, 5),
+            VerticalAlignment = VAlignment.Center
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_tempValLabel, LayoutContainer.LayoutPreset.Wide);
+        tempLayout.AddChild(_tempFillBar);
+        tempLayout.AddChild(_tempValLabel);
+        tempBox.AddChild(tempLayout);
+
+        readingsRow.AddChild(pressureBox);
+        readingsRow.AddChild(tempBox);
+
         _atmosWarningLabel = new ContentLabel
         {
             Text = string.Empty,
-            FontColorOverride = Color.Orange,
+            FontColorOverride = Color.FromHex("#FF6B6B"),
             Visible = false
         };
         _gasMixBox = new ContentBoxContainer
@@ -173,8 +265,7 @@ public sealed class CryoPodUiControl : ProgramUiControl
             HorizontalExpand = true,
             SeparationOverride = 2
         };
-        atmosCol.AddChild(_pressureValLabel);
-        atmosCol.AddChild(_tempValLabel);
+        atmosCol.AddChild(readingsRow);
         atmosCol.AddChild(_atmosWarningLabel);
         atmosCol.AddChild(_gasMixBox);
         atmosCard.AddChild(atmosCol);
@@ -346,9 +437,12 @@ public sealed class CryoPodUiControl : ProgramUiControl
 
         if (!state.HasTarget || state.GasMix == null || state.Health == null)
         {
-            _titleLabel.Text = "CRYO POD LIFE SUPPORT";
             _statusBanner.Text = "Status: No CryoPod connected";
-            _statusBanner.FontColorOverride = Color.Orange;
+            ApplyBoxColors(_statusBoxStyle, _statusBanner, isGood: false);
+            ApplyBoxColors(_pressureBoxStyle, _pressureValLabel, isGood: null);
+            ApplyBoxColors(_tempBoxStyle, _tempValLabel, isGood: null);
+            _pressureFillBar.Visible = false;
+            _tempFillBar.Visible = false;
             _ejectBeakerBtn.Disabled = true;
             _ejectPatientBtn.Disabled = true;
             _inject1Btn.Disabled = true;
@@ -357,8 +451,6 @@ public sealed class CryoPodUiControl : ProgramUiControl
             _inject20Btn.Disabled = true;
             return;
         }
-
-        _titleLabel.Text = $"CRYO POD: {state.TargetName}";
 
         // Atmosphere
         var gasMix = state.GasMix.Value;
@@ -479,6 +571,20 @@ public sealed class CryoPodUiControl : ProgramUiControl
         SetCheckLabel(_chemicalsCheckLabel, "Chemicals", hasChemicals);
         SetCheckLabel(_temperatureCheckLabel, "Temperature", hasTemperatureCheck);
 
+        ApplyBoxColors(_pressureBoxStyle, _pressureValLabel, hasCorrectPressure);
+        ApplyBoxColors(_tempBoxStyle, _tempValLabel, hasTemperatureCheck);
+
+        var pressureRatio = Math.Clamp(gasMix.Pressure / Atmospherics.OneAtmosphere, 0f, 1f);
+        UpdateFillBar(_pressureFillBar, _pressureFillStyle, pressureRatio, hasCorrectPressure);
+
+        var optimalTemp = lowestTempRequirement != null
+            ? Math.Min(lowestTempRequirement.Value, 170f)
+            : 170f;
+        var tempRatio = hasGas
+            ? Math.Clamp((fallbackTemperatureRequirement - gasMix.Temperature) / Math.Max(1f, fallbackTemperatureRequirement - optimalTemp), 0f, 1f)
+            : 0f;
+        UpdateFillBar(_tempFillBar, _tempFillStyle, tempRatio, hasTemperatureCheck);
+
         var isReady = state.Powered && hasCorrectPressure && hasChemicals && hasTemperatureCheck;
         var isCooling = lowestTempRequirement != null && hasPatient && health.Temperature > lowestTempRequirement;
         var isInjecting = injectingQuantity > FixedPoint2.Zero;
@@ -489,13 +595,71 @@ public sealed class CryoPodUiControl : ProgramUiControl
             : isInjecting ? "Status: Injecting"
             : hasPatient ? "Status: Ready to Inject"
             : "Status: Ready for Patient";
-        _statusBanner.FontColorOverride = isReady ? Color.DeepSkyBlue : Color.Orange;
+        ApplyStatusBoxColors(_statusBoxStyle, _statusBanner, state.Powered, isReady, isCooling || isInjecting);
+    }
+
+    private static void ApplyBoxColors(StyleBoxFlat style, ContentLabel label, bool? isGood)
+    {
+        if (isGood == null)
+        {
+            style.BackgroundColor = Color.FromHex("#101D2A");
+            style.BorderColor = Color.FromHex("#244864");
+            label.FontColorOverride = Color.FromHex("#9CB4C4");
+            return;
+        }
+
+        if (isGood.Value)
+        {
+            style.BackgroundColor = Color.FromHex("#103326");
+            style.BorderColor = Color.FromHex("#2E996B");
+            label.FontColorOverride = Color.FromHex("#66EEAA");
+        }
+        else
+        {
+            style.BackgroundColor = Color.FromHex("#3D1216");
+            style.BorderColor = Color.FromHex("#CC4444");
+            label.FontColorOverride = Color.FromHex("#FF7A7A");
+        }
+    }
+
+    private static void ApplyStatusBoxColors(StyleBoxFlat style, ContentLabel label, bool powered, bool isReady, bool isActive)
+    {
+        if (!powered || !isReady)
+        {
+            style.BackgroundColor = Color.FromHex("#3D1216");
+            style.BorderColor = Color.FromHex("#CC4444");
+            label.FontColorOverride = Color.FromHex("#FF7A7A");
+        }
+        else if (isActive)
+        {
+            style.BackgroundColor = Color.FromHex("#0E2B3A");
+            style.BorderColor = Color.FromHex("#00D4FF");
+            label.FontColorOverride = Color.FromHex("#66E6FF");
+        }
+        else
+        {
+            style.BackgroundColor = Color.FromHex("#103326");
+            style.BorderColor = Color.FromHex("#2E996B");
+            label.FontColorOverride = Color.FromHex("#66EEAA");
+        }
+    }
+
+    private static void UpdateFillBar(ContentPanelContainer bar, StyleBoxFlat style, float ratio, bool isGood)
+    {
+        bar.Visible = ratio > 0f;
+        if (ratio <= 0f)
+            return;
+
+        LayoutContainer.SetAnchorRight(bar, ratio);
+        style.BackgroundColor = isGood
+            ? Color.FromHex("#2E996B55")
+            : Color.FromHex("#CC444455");
     }
 
     private static void SetCheckLabel(ContentLabel label, string name, bool ok)
     {
-        label.Text = ok ? $"[OK] {name}" : $"[FAIL] {name}";
-        label.FontColorOverride = ok ? Color.LightGreen : Color.Orange;
+        label.Text = ok ? $"[OK] {name}" : name;
+        label.FontColorOverride = ok ? Color.FromHex("#66EEAA") : Color.FromHex("#FF6B6B");
     }
 
     private static float? TryFindMaxTemperatureRequirement(ReagentPrototype reagentProto)

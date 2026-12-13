@@ -10,21 +10,40 @@ namespace Content.Client._Oxyd.Computers.Programs;
 
 public sealed class DownloadServerUiControl : ProgramUiControl
 {
-    private readonly ContentLabel _statusLabel;
+    private enum FileFilterMode : byte
+    {
+        All,
+        Available,
+        Hidden,
+        Public
+    }
+
     private readonly ContentButton _serviceToggleBtn;
+    private readonly ContentPanelContainer _accessOverlay;
     private readonly ContentLabel _selectedFileLabel;
     private readonly ContentLabel _selectedFileRulesLabel;
     private readonly ContentButton _clearAccessBtn;
     private readonly ContentWrapContainer _authedTagsWrap;
     private readonly ContentBoxContainer _filesContainer;
+    private readonly Dictionary<FileFilterMode, ContentButton> _filterButtons = new();
 
+    private DownloadServerUiState? _lastState;
     private string _selectedPath = string.Empty;
+    private FileFilterMode _filterMode = FileFilterMode.All;
+    private bool _showAccessOverlay;
 
     public DownloadServerUiControl()
     {
         HorizontalExpand = true;
         VerticalExpand = true;
         RectClipContent = true;
+
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
 
         var root = new ContentBoxContainer
         {
@@ -34,60 +53,60 @@ public sealed class DownloadServerUiControl : ProgramUiControl
             Margin = new Thickness(10),
             SeparationOverride = 8
         };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
 
         var headerCard = new ContentPanelContainer
         {
             HorizontalExpand = true,
             PanelOverride = CreateCardStyle("#1F4B66")
         };
-        var headerCol = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 4
-        };
-        headerCol.AddChild(new ContentLabel
-        {
-            Name = "DownloadServerHeaderLabel",
-            Text = "FILE DOWNLOAD SERVICE PROVIDER",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#00D4FF")
-        });
-        _statusLabel = new ContentLabel
-        {
-            Name = "DownloadServerStatusLabel",
-            Text = "Ready",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#FFE066")
-        };
-        headerCol.AddChild(_statusLabel);
-
         var topBtnRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            SeparationOverride = 6
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
         };
         _serviceToggleBtn = new ContentButton
         {
             Name = "DownloadServerServiceToggleButton",
-            Text = "DownloadService: ON",
+            Text = "Download Service: ON",
             Pressed = true,
             MinWidth = 170
         };
         _serviceToggleBtn.OnPressed += _ => SendProgramMessage(new DownloadServerActionMessage(DownloadServerAction.ToggleService));
-
-        var refreshBtn = new ContentButton
-        {
-            Name = "DownloadServerRefreshButton",
-            Text = "Refresh"
-        };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new DownloadServerActionMessage(DownloadServerAction.Refresh));
-
         topBtnRow.AddChild(_serviceToggleBtn);
-        topBtnRow.AddChild(refreshBtn);
-        headerCol.AddChild(topBtnRow);
-        headerCard.AddChild(headerCol);
+
+        topBtnRow.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
+
+        foreach (var (mode, label) in new[]
+                 {
+                     (FileFilterMode.All, "All"),
+                     (FileFilterMode.Available, "Available"),
+                     (FileFilterMode.Hidden, "Hidden"),
+                     (FileFilterMode.Public, "Public")
+                 })
+        {
+            var capturedMode = mode;
+            var filterBtn = new ContentButton
+            {
+                Name = $"DownloadServerFilter_{mode}",
+                Text = label,
+                ToggleMode = true,
+                Pressed = mode == _filterMode,
+                MinWidth = 72
+            };
+            filterBtn.OnPressed += _ =>
+            {
+                _filterMode = capturedMode;
+                UpdateFilterButtons();
+                RebuildFilesList();
+            };
+            _filterButtons[mode] = filterBtn;
+            topBtnRow.AddChild(filterBtn);
+        }
+
+        headerCard.AddChild(topBtnRow);
         root.AddChild(headerCard);
 
         var bodyScroll = new ContentScrollContainer
@@ -104,25 +123,76 @@ public sealed class DownloadServerUiControl : ProgramUiControl
             SeparationOverride = 8
         };
 
-        // Selected file access configuration panel
-        var accessCard = new ContentPanelContainer
+        // Repository files list
+        bodyCol.AddChild(new ContentLabel
         {
+            Name = "DownloadServerFilesHeaderLabel",
+            Text = "REPOSITORY FILES:",
             HorizontalExpand = true,
-            PanelOverride = CreateCardStyle("#2C5D3F")
+            FontColorOverride = Color.FromHex("#00D4FF")
+        });
+
+        _filesContainer = new ContentBoxContainer
+        {
+            Name = "DownloadServerFilesContainer",
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4
         };
+        bodyCol.AddChild(_filesContainer);
+        bodyScroll.AddChild(bodyCol);
+        root.AddChild(bodyScroll);
+
+        // Selected file access configuration overlay
+        _accessOverlay = new ContentPanelContainer
+        {
+            Name = "DownloadServerAccessOverlay",
+            Visible = false,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A141F"),
+                BorderColor = Color.FromHex("#00D4FF"),
+                BorderThickness = new Thickness(2),
+                ContentMarginLeftOverride = 12,
+                ContentMarginRightOverride = 12,
+                ContentMarginTopOverride = 10,
+                ContentMarginBottomOverride = 10
+            }
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_accessOverlay, LayoutContainer.LayoutPreset.Wide, margin: 18);
+
         var accessCol = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 4
+            VerticalExpand = true,
+            SeparationOverride = 6
+        };
+        var overlayTopRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
         };
         _selectedFileLabel = new ContentLabel
         {
             Name = "DownloadServerSelectedFileLabel",
             Text = "Selected File: (none)",
             HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
             FontColorOverride = Color.FromHex("#88FFAA")
         };
+        var closeOverlayBtn = new ContentButton { Text = "Close", MinWidth = 70f };
+        closeOverlayBtn.OnPressed += _ =>
+        {
+            _showAccessOverlay = false;
+            _accessOverlay.Visible = false;
+        };
+        overlayTopRow.AddChild(_selectedFileLabel);
+        overlayTopRow.AddChild(closeOverlayBtn);
+
         _selectedFileRulesLabel = new ContentLabel
         {
             Name = "DownloadServerSelectedRulesLabel",
@@ -158,7 +228,7 @@ public sealed class DownloadServerUiControl : ProgramUiControl
         var authedTagsScroll = new ContentScrollContainer
         {
             HorizontalExpand = true,
-            MaxHeight = 140,
+            VerticalExpand = true,
             HScrollEnabled = false,
             VScrollEnabled = true
         };
@@ -171,34 +241,15 @@ public sealed class DownloadServerUiControl : ProgramUiControl
         };
         authedTagsScroll.AddChild(_authedTagsWrap);
 
-        accessCol.AddChild(_selectedFileLabel);
+        accessCol.AddChild(overlayTopRow);
         accessCol.AddChild(_selectedFileRulesLabel);
         accessCol.AddChild(accessHeaderRow);
         accessCol.AddChild(authedTagsScroll);
-        accessCard.AddChild(accessCol);
-        bodyCol.AddChild(accessCard);
+        _accessOverlay.AddChild(accessCol);
 
-        // Repository files list
-        bodyCol.AddChild(new ContentLabel
-        {
-            Name = "DownloadServerFilesHeaderLabel",
-            Text = "REPOSITORY FILES:",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#00D4FF")
-        });
-
-        _filesContainer = new ContentBoxContainer
-        {
-            Name = "DownloadServerFilesContainer",
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 4
-        };
-        bodyCol.AddChild(_filesContainer);
-        bodyScroll.AddChild(bodyCol);
-        root.AddChild(bodyScroll);
-
-        AddChild(root);
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_accessOverlay);
+        AddChild(rootLayout);
     }
 
     private static StyleBoxFlat CreateCardStyle(string borderHex)
@@ -215,19 +266,31 @@ public sealed class DownloadServerUiControl : ProgramUiControl
         };
     }
 
+    private void UpdateFilterButtons()
+    {
+        foreach (var (mode, btn) in _filterButtons)
+            btn.Pressed = mode == _filterMode;
+    }
+
     public override void UpdateProgramState(BoundUserInterfaceState raw)
     {
         if (raw is not DownloadServerUiState state)
             return;
 
-        _statusLabel.Text = state.StatusMessage;
+        _lastState = state;
         _serviceToggleBtn.Disabled = !state.IsSupportedServer;
         _serviceToggleBtn.Pressed = state.ServiceEnabled;
-        _serviceToggleBtn.Text = state.ServiceEnabled ? "DownloadService: ON" : "DownloadService: OFF";
+        _serviceToggleBtn.Text = state.ServiceEnabled ? "Download Service: ON" : "Download Service: OFF";
+        _serviceToggleBtn.ModulateSelfOverride = state.ServiceEnabled
+            ? Color.FromHex("#55EE88")
+            : Color.FromHex("#FF5555");
 
         _selectedPath = state.SelectedFilePath;
         var selectedEntry = state.Files.FirstOrDefault(f =>
             string.Equals(f.FilePath, state.SelectedFilePath, StringComparison.OrdinalIgnoreCase));
+        if (selectedEntry == null)
+            _showAccessOverlay = false;
+        _accessOverlay.Visible = _showAccessOverlay && selectedEntry != null;
 
         if (selectedEntry == null)
         {
@@ -264,10 +327,15 @@ public sealed class DownloadServerUiControl : ProgramUiControl
                 var btn = new ContentButton
                 {
                     Name = $"DownloadServerTagBtn_{capturedTagId}",
-                    Text = active ? $"[REQ] {tag.DisplayName}" : $"+ {tag.DisplayName}",
+                    Text = tag.DisplayName,
+                    ToolTip = tag.DisplayName,
                     Pressed = active,
-                    Disabled = selectedEntry == null
+                    Disabled = selectedEntry == null,
+                    SetWidth = 156f,
+                    SetHeight = 26f,
+                    ModulateSelfOverride = active ? Color.FromHex("#55EE88") : Color.FromHex("#778899")
                 };
+                btn.Label.ClipText = true;
                 btn.OnPressed += _ =>
                 {
                     if (!string.IsNullOrEmpty(_selectedPath))
@@ -280,18 +348,36 @@ public sealed class DownloadServerUiControl : ProgramUiControl
             }
         }
 
+        RebuildFilesList();
+    }
+
+    private void RebuildFilesList()
+    {
         _filesContainer.RemoveAllChildren();
-        if (state.Files.Count == 0)
+        if (_lastState == null)
+            return;
+
+        var filtered = _filterMode switch
+        {
+            FileFilterMode.Available => _lastState.Files.Where(f => f.IsAvailable).ToList(),
+            FileFilterMode.Hidden => _lastState.Files.Where(f => !f.IsAvailable).ToList(),
+            FileFilterMode.Public => _lastState.Files.Where(f => f.RequiredAccessTags.Count == 0).ToList(),
+            _ => _lastState.Files
+        };
+
+        if (filtered.Count == 0)
         {
             _filesContainer.AddChild(new ContentLabel
             {
-                Text = "(No transferable files on server drive)",
+                Text = _lastState.Files.Count == 0
+                    ? "(No transferable files on server drive)"
+                    : "(No files match current filter)",
                 FontColorOverride = Color.FromHex("#8899AA")
             });
             return;
         }
 
-        foreach (var file in state.Files)
+        foreach (var file in filtered)
         {
             var capturedPath = file.FilePath;
             var isSelected = string.Equals(capturedPath, _selectedPath, StringComparison.OrdinalIgnoreCase);
@@ -344,13 +430,16 @@ public sealed class DownloadServerUiControl : ProgramUiControl
             var selectBtn = new ContentButton
             {
                 Name = "DownloadServerFileSelectButton",
-                Text = isSelected ? "Selected" : "Access...",
-                Pressed = isSelected,
+                Text = "Access...",
                 MinWidth = 84
             };
-            selectBtn.OnPressed += _ => SendProgramMessage(new DownloadServerActionMessage(
-                DownloadServerAction.SelectFile,
-                capturedPath));
+            selectBtn.OnPressed += _ =>
+            {
+                _showAccessOverlay = true;
+                SendProgramMessage(new DownloadServerActionMessage(
+                    DownloadServerAction.SelectFile,
+                    capturedPath));
+            };
 
             row.AddChild(infoCol);
             row.AddChild(availBtn);

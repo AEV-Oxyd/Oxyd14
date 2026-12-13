@@ -70,6 +70,7 @@ public sealed class VendingProgramUiState : BoundUserInterfaceState
     public bool Contraband { get; }
     public bool Ejecting { get; }
     public bool IsKioskLocked { get; }
+    public bool IsOsAuthed { get; }
     public List<VendingInventoryItemDto> Items { get; }
     public string StatusMessage { get; }
 
@@ -80,6 +81,7 @@ public sealed class VendingProgramUiState : BoundUserInterfaceState
         bool contraband,
         bool ejecting,
         bool isKioskLocked,
+        bool isOsAuthed,
         List<VendingInventoryItemDto> items,
         string statusMessage = "")
     {
@@ -89,6 +91,7 @@ public sealed class VendingProgramUiState : BoundUserInterfaceState
         Contraband = contraband;
         Ejecting = ejecting;
         IsKioskLocked = isKioskLocked;
+        IsOsAuthed = isOsAuthed;
         Items = items;
         StatusMessage = statusMessage;
     }
@@ -98,6 +101,7 @@ public sealed class VendingProgramUiState : BoundUserInterfaceState
 public enum VendingProgramAction : byte
 {
     Refresh,
+    Auth,
     Vend,
     ConfigureItem
 }

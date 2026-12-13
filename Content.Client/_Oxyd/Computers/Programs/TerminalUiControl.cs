@@ -14,15 +14,13 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class TerminalUiControl : ProgramUiControl
 {
-    private readonly ContentLabel _headerLabel;
     private readonly ContentBoxContainer _shellPanel;
     private readonly ContentScrollContainer _historyScroll;
     private readonly ContentBoxContainer _historyLines;
     private readonly ContentLabel _promptLabel;
     private readonly ContentLineEdit _commandInput;
 
-    private readonly ContentBoxContainer _remoteScreenPanel;
-    private readonly ContentLabel _remoteHeaderLabel;
+    private readonly LayoutContainer _remoteScreenPanel;
     private readonly RemoteScreenView _remoteScreenView;
 
     public TerminalUiControl()
@@ -38,45 +36,21 @@ public sealed class TerminalUiControl : ProgramUiControl
             Margin = new Thickness(4)
         };
 
-        _headerLabel = new ContentLabel
+        // Live SSH Screen View Panel (Detach button overlaid on top of screen)
+        _remoteScreenPanel = new LayoutContainer
         {
-            Text = "NTOS Terminal",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#00D4FF"),
-            Margin = new Thickness(0, 0, 0, 4)
-        };
-        root.AddChild(_headerLabel);
-
-        // Live SSH Screen View Panel
-        _remoteScreenPanel = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
             VerticalExpand = true,
             Visible = false
         };
 
-        var screenBar = new ContentBoxContainer
+        _remoteScreenView = new RemoteScreenView
         {
-            Name = "TerminalRemoteScreenBar",
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            MinHeight = 28f,
-            SeparationOverride = 6,
-            Margin = new Thickness(0, 0, 0, 4)
+            VerticalExpand = true
         };
-
-        _remoteHeaderLabel = new ContentLabel
-        {
-            Name = "TerminalRemoteHeaderLabel",
-            Text = "REMOTE DISPLAY STREAM",
-            HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            VerticalAlignment = VAlignment.Center,
-            FontColorOverride = Color.FromHex("#00FF88")
-        };
-        screenBar.AddChild(_remoteHeaderLabel);
+        LayoutContainer.SetAnchorAndMarginPreset(_remoteScreenView, LayoutContainer.LayoutPreset.Wide);
+        _remoteScreenPanel.AddChild(_remoteScreenView);
 
         var detachBtn = new ContentButton
         {
@@ -90,15 +64,8 @@ public sealed class TerminalUiControl : ProgramUiControl
             _remoteScreenView?.ClearScreen();
             SendProgramMessage(new TerminalRemoteScreenActionMessage("detach"));
         };
-        screenBar.AddChild(detachBtn);
-
-        _remoteScreenPanel.AddChild(screenBar);
-        _remoteScreenView = new RemoteScreenView
-        {
-            HorizontalExpand = true,
-            VerticalExpand = true
-        };
-        _remoteScreenPanel.AddChild(_remoteScreenView);
+        LayoutContainer.SetAnchorAndMarginPreset(detachBtn, LayoutContainer.LayoutPreset.CenterTop, margin: 6);
+        _remoteScreenPanel.AddChild(detachBtn);
         root.AddChild(_remoteScreenPanel);
 
         // Interactive CLI Panel
@@ -163,19 +130,10 @@ public sealed class TerminalUiControl : ProgramUiControl
         if (raw is not TerminalUiState state)
             return;
 
-        var nicStatus = state.HasNetworkCard
-            ? (state.IsRouterOnline
-                ? (string.IsNullOrEmpty(state.NetworkLabel) ? "ONLINE" : $"ONLINE ({state.NetworkLabel})")
-                : "NO ROUTER")
-            : "NO NIC";
-        var sshStr = state.SshHost != null ? $" | SSH: {state.SshHost}" : "";
-        _headerLabel.Text = $"GUID: {state.DeviceGuid} | NET: {nicStatus}{sshStr}";
-
         if (state.IsScreenAttached && state.RemoteScreen != null)
         {
             _shellPanel.Visible = false;
             _remoteScreenPanel.Visible = true;
-            _remoteHeaderLabel.Text = $"LIVE DISPLAY: {state.RemoteScreen.DeviceName} [{state.RemoteScreen.DeviceGuid}]";
             _remoteScreenView.UpdateState(state.RemoteScreen);
         }
         else

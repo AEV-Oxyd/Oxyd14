@@ -1,11 +1,19 @@
 using System.Linq;
+using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
+using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared.Roles;
 using Content.Shared.Security;
+using Content.Shared.StatusIcon;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -14,21 +22,27 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class CriminalRecordsUiControl : ProgramUiControl
 {
+    private readonly IPrototypeManager _proto;
+    private readonly SpriteSystem _sprite;
     private readonly ContentBoxContainer _mainRoot;
     private readonly ContentPanelContainer _lockBanner;
     private readonly ContentLabel _lockBannerLabel;
-    private readonly ContentLabel _headerLabel;
     private readonly ContentLabel _statusLabel;
+    private readonly ContentDropdown _statusFilterDropdown;
     private readonly ContentLineEdit _searchEdit;
     private readonly ContentBoxContainer _listContainer;
 
     private readonly RecordSubjectPhotoControl _subjectPhoto;
     private readonly ContentLabel _subjectPhotoCaption;
     private readonly ContentLabel _selectedNameLabel;
+    private readonly ContentTextureRect _selectedJobIcon;
+    private readonly ContentLabel _selectedJobLabel;
     private readonly ContentLabel _selectedStatusBadge;
-    private readonly Dictionary<SecurityStatus, ContentButton> _statusButtons = new();
+    private readonly ContentDropdown _statusDropdown;
     private readonly ContentLineEdit _reasonEdit;
     private readonly ContentButton _applyStatusBtn;
+    private readonly ContentButton _openAddCrimeBtn;
+    private readonly ContentPanelContainer _addCrimeOverlay;
     private readonly ContentLineEdit _historyNoteEdit;
     private readonly ContentButton _addHistoryBtn;
     private readonly ContentBoxContainer _historyContainer;
@@ -37,11 +51,14 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
     private SecurityStatus? _statusFilter;
     private SecurityStatus _pendingStatus = SecurityStatus.None;
     private string _selectedKey = string.Empty;
+    private string? _lastToastMessage;
 
     public RecordSubjectPhotoControl SubjectPhotoControl => _subjectPhoto;
 
     public CriminalRecordsUiControl()
     {
+        _proto = IoCManager.Resolve<IPrototypeManager>();
+        _sprite = IoCManager.Resolve<IEntitySystemManager>().GetEntitySystem<SpriteSystem>();
         HorizontalExpand = true;
         VerticalExpand = true;
 
@@ -54,6 +71,14 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             SeparationOverride = 5
         };
         var root = _mainRoot;
+
+        var overlayLayer = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore
+        };
+        LayoutContainer.SetAnchorPreset(overlayLayer, LayoutContainer.LayoutPreset.Wide);
 
         _lockBanner = new ContentPanelContainer
         {
@@ -87,17 +112,9 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             HorizontalExpand = true,
             SeparationOverride = 6
         };
-        _headerLabel = new ContentLabel
-        {
-            Name = "CriminalRecordsHeaderLabel",
-            Text = "SECURITY CRIMINAL RECORDS",
-            FontColorOverride = Color.FromHex("#FF6666"),
-            HorizontalExpand = true,
-            VerticalAlignment = VAlignment.Center
-        };
         var refreshBtn = new ContentButton { Name = "CriminalRecordsRefreshBtn", Text = "Sync Network", MinWidth = 104 };
         refreshBtn.OnPressed += _ => SendProgramMessage(new CriminalRecordsActionMessage(CriminalRecordsAction.Refresh));
-        topRow.AddChild(_headerLabel);
+        topRow.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
         topRow.AddChild(refreshBtn);
         root.AddChild(topRow);
 
@@ -108,25 +125,6 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             HorizontalExpand = true
         };
         root.AddChild(_statusLabel);
-
-        var filterRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 3 };
-        void AddFilterChip(string label, SecurityStatus? filterVal)
-        {
-            var btn = new ContentButton { Text = label, MinWidth = 58 };
-            btn.OnPressed += _ =>
-            {
-                _statusFilter = filterVal;
-                RebuildList();
-            };
-            filterRow.AddChild(btn);
-        }
-        AddFilterChip("All", null);
-        AddFilterChip("Wanted", SecurityStatus.Wanted);
-        AddFilterChip("Suspected", SecurityStatus.Suspected);
-        AddFilterChip("Detained", SecurityStatus.Detained);
-        AddFilterChip("Paroled", SecurityStatus.Paroled);
-        AddFilterChip("None", SecurityStatus.None);
-        root.AddChild(filterRow);
 
         var split = new ContentBoxContainer
         {
@@ -143,6 +141,32 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             VerticalExpand = true,
             SeparationOverride = 4
         };
+        _statusFilterDropdown = new ContentDropdown(overlayLayer, minWidth: 120f, minHeight: 26f)
+        {
+            Name = "CriminalStatusFilterDropdown",
+            HorizontalExpand = true
+        };
+        _statusFilterDropdown.SetOptions(
+            new (string Key, string Label)[]
+            {
+                ("all", "All Statuses"),
+                (SecurityStatus.Wanted.ToString(), "Wanted"),
+                (SecurityStatus.Suspected.ToString(), "Suspected"),
+                (SecurityStatus.Detained.ToString(), "Detained"),
+                (SecurityStatus.Paroled.ToString(), "Paroled"),
+                (SecurityStatus.Hostile.ToString(), "Hostile"),
+                (SecurityStatus.None.ToString(), "None")
+            },
+            selectedKey: "all");
+        _statusFilterDropdown.OnSelected += key =>
+        {
+            _statusFilter = Enum.TryParse<SecurityStatus>(key, out var parsed)
+                ? parsed
+                : null;
+            RebuildList();
+        };
+        leftPane.AddChild(_statusFilterDropdown);
+
         _searchEdit = new ContentLineEdit
         {
             PlaceHolder = "Filter name, job, reason...",
@@ -228,6 +252,29 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             FontColorOverride = Color.FromHex("#F0F4F8"),
             HorizontalExpand = true
         };
+        var jobFieldRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        _selectedJobIcon = new ContentTextureRect
+        {
+            Name = "CriminalSelectedJobIcon",
+            DisplaySize = new Vector2(16, 16),
+            VerticalAlignment = VAlignment.Center
+        };
+        _selectedJobLabel = new ContentLabel
+        {
+            Name = "CriminalSelectedJobLabel",
+            Text = "Rank: --",
+            FontColorOverride = Color.FromHex("#9AB0C4"),
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
+        };
+        jobFieldRow.AddChild(_selectedJobIcon);
+        jobFieldRow.AddChild(_selectedJobLabel);
+
         _selectedStatusBadge = new ContentLabel
         {
             Name = "CriminalSelectedStatusLabel",
@@ -236,34 +283,29 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             HorizontalExpand = true
         };
         subjectInfoCol.AddChild(_selectedNameLabel);
+        subjectInfoCol.AddChild(jobFieldRow);
         subjectInfoCol.AddChild(_selectedStatusBadge);
 
-        var statusBtnRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
-        foreach (var status in Enum.GetValues<SecurityStatus>())
-        {
-            var captured = status;
-            var btn = new ContentButton
-            {
-                Name = $"CriminalStatusBtn_{status}",
-                Text = status.ToString(),
-                MinWidth = 72
-            };
-            btn.OnPressed += _ =>
-            {
-                _pendingStatus = captured;
-                UpdateStatusButtonHighlights();
-            };
-            _statusButtons[status] = btn;
-            statusBtnRow.AddChild(btn);
-        }
-        subjectInfoCol.AddChild(statusBtnRow);
-
-        var reasonRow = new ContentBoxContainer
+        var statusRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             SeparationOverride = 6
         };
+        _statusDropdown = new ContentDropdown(overlayLayer, minWidth: 135f, minHeight: 26f)
+        {
+            Name = "CriminalStatusDropdown"
+        };
+        _statusDropdown.SetOptions(
+            Enum.GetValues<SecurityStatus>().Select(s => (s.ToString(), s.ToString())),
+            selectedKey: SecurityStatus.None.ToString());
+        _statusDropdown.OnSelected += key =>
+        {
+            if (Enum.TryParse<SecurityStatus>(key, out var parsed))
+                _pendingStatus = parsed;
+        };
+        statusRow.AddChild(_statusDropdown);
+
         _reasonEdit = new ContentLineEdit
         {
             Name = "CriminalReasonEdit",
@@ -288,60 +330,50 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
                     text: _reasonEdit.Text));
             }
         };
-        reasonRow.AddChild(_reasonEdit);
-        reasonRow.AddChild(_applyStatusBtn);
-        subjectInfoCol.AddChild(reasonRow);
+        statusRow.AddChild(_reasonEdit);
+        statusRow.AddChild(_applyStatusBtn);
+        subjectInfoCol.AddChild(statusRow);
 
         subjectTopRow.AddChild(subjectInfoCol);
         rightBox.AddChild(subjectTopRow);
 
-        rightBox.AddChild(new ContentLabel
-        {
-            Text = "CRIME HISTORY LOG:",
-            FontColorOverride = Color.FromHex("#CC9999")
-        });
-
-        var addHistRow = new ContentBoxContainer
+        var histHeaderRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             SeparationOverride = 6
         };
-        _historyNoteEdit = new ContentLineEdit
+        histHeaderRow.AddChild(new ContentLabel
         {
-            Name = "CriminalHistoryNoteEdit",
-            PlaceHolder = "Add incident note...",
+            Text = "CRIME HISTORY LOG:",
+            FontColorOverride = Color.FromHex("#CC9999"),
             HorizontalExpand = true,
-            MinHeight = 25f
-        };
-        _addHistoryBtn = new ContentButton
+            VerticalAlignment = VAlignment.Center
+        });
+        _openAddCrimeBtn = new ContentButton
         {
-            Name = "CriminalAddHistoryBtn",
-            Text = "Add Note",
-            MinWidth = 78
+            Name = "CriminalOpenAddCrimeBtn",
+            Text = "+ Add Crime",
+            MinWidth = 96f,
+            VerticalAlignment = VAlignment.Center
         };
-        _addHistoryBtn.OnPressed += _ =>
+        _openAddCrimeBtn.OnPressed += _ =>
         {
-            if (!string.IsNullOrEmpty(_selectedKey) && !string.IsNullOrWhiteSpace(_historyNoteEdit.Text))
+            if (!string.IsNullOrEmpty(_selectedKey) && _addCrimeOverlay != null && _historyNoteEdit != null)
             {
-                var note = _historyNoteEdit.Text;
                 _historyNoteEdit.Text = string.Empty;
-                SendProgramMessage(new CriminalRecordsActionMessage(
-                    CriminalRecordsAction.AddHistory,
-                    key: _selectedKey,
-                    text: note));
+                _addCrimeOverlay.Visible = true;
             }
         };
-        addHistRow.AddChild(_historyNoteEdit);
-        addHistRow.AddChild(_addHistoryBtn);
-        rightBox.AddChild(addHistRow);
+        histHeaderRow.AddChild(_openAddCrimeBtn);
+        rightBox.AddChild(histHeaderRow);
 
         var histScroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true };
         _historyContainer = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 3
+            SeparationOverride = 4
         };
         histScroll.AddChild(_historyContainer);
         rightBox.AddChild(histScroll);
@@ -350,7 +382,84 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
         split.AddChild(rightPanel);
         root.AddChild(split);
 
+        _addCrimeOverlay = new ContentPanelContainer
+        {
+            Name = "CriminalAddCrimeOverlay",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#070A10CC")
+            }
+        };
+        var overlayCard = new ContentPanelContainer
+        {
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 360f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#141822"),
+                BorderColor = Color.FromHex("#CC4455"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 12,
+                ContentMarginRightOverride = 12,
+                ContentMarginTopOverride = 10,
+                ContentMarginBottomOverride = 10
+            }
+        };
+        var overlayCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+        overlayCol.AddChild(new ContentLabel
+        {
+            Text = "LOG NEW CRIME / INCIDENT",
+            FontColorOverride = Color.FromHex("#FF8899"),
+            HorizontalExpand = true
+        });
+        _historyNoteEdit = new ContentLineEdit
+        {
+            Name = "CriminalHistoryNoteEdit",
+            PlaceHolder = "Describe crime or incident...",
+            HorizontalExpand = true,
+            MinHeight = 28f
+        };
+        overlayCol.AddChild(_historyNoteEdit);
+        var overlayBtnRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalAlignment = HAlignment.Right,
+            SeparationOverride = 6
+        };
+        var cancelCrimeBtn = new ContentButton { Name = "CriminalCancelCrimeBtn", Text = "Cancel", MinWidth = 76f };
+        cancelCrimeBtn.OnPressed += _ => _addCrimeOverlay.Visible = false;
+        _addHistoryBtn = new ContentButton { Name = "CriminalAddHistoryBtn", Text = "Add Crime", MinWidth = 90f };
+        _addHistoryBtn.OnPressed += _ =>
+        {
+            if (!string.IsNullOrEmpty(_selectedKey) && !string.IsNullOrWhiteSpace(_historyNoteEdit.Text))
+            {
+                var note = _historyNoteEdit.Text!;
+                _historyNoteEdit.Text = string.Empty;
+                _addCrimeOverlay.Visible = false;
+                SendProgramMessage(new CriminalRecordsActionMessage(
+                    CriminalRecordsAction.AddHistory,
+                    key: _selectedKey,
+                    text: note));
+            }
+        };
+        overlayBtnRow.AddChild(cancelCrimeBtn);
+        overlayBtnRow.AddChild(_addHistoryBtn);
+        overlayCol.AddChild(overlayBtnRow);
+        overlayCard.AddChild(overlayCol);
+        _addCrimeOverlay.AddChild(overlayCard);
+
         AddChild(root);
+        AddChild(_addCrimeOverlay);
+        AddChild(overlayLayer);
         AddChild(_lockBanner);
     }
 
@@ -368,9 +477,10 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
                 ? "SECURITY RECORDS LOCKED — Swipe Security ID card to unlock."
                 : state.StatusMessage;
             _applyStatusBtn.Disabled = true;
+            _openAddCrimeBtn.Disabled = true;
             _addHistoryBtn.Disabled = true;
-            foreach (var btn in _statusButtons.Values)
-                btn.Disabled = true;
+            _statusDropdown.Disabled = true;
+            _addCrimeOverlay.Visible = false;
             _listContainer.RemoveAllChildren();
             _historyContainer.RemoveAllChildren();
             _subjectPhoto.ClearPreview();
@@ -381,17 +491,23 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
         _lockBanner.Visible = false;
 
         var tsText = state.CacheTimestamp.HasValue
-            ? $" [Updated {TimeSpan.FromSeconds(Math.Truncate(state.CacheTimestamp.Value.TotalSeconds)):hh\\:mm\\:ss}]"
+            ? $" ({TimeSpan.FromSeconds(Math.Truncate(state.CacheTimestamp.Value.TotalSeconds)):hh\\:mm\\:ss})"
             : string.Empty;
-        _headerLabel.Text = $"SECURITY CRIMINAL RECORDS ({state.Entries.Count}){tsText}";
-        _statusLabel.Text = state.StatusMessage;
         _statusLabel.Visible = false;
-        _statusLabel.FontColorOverride = state.Online ? Color.FromHex("#88EECC") : Color.FromHex("#FFAA66");
+
+        var toastText = $"{state.StatusMessage}{tsText}".Trim();
+        if (!string.IsNullOrEmpty(toastText) && !string.Equals(_lastToastMessage, toastText, StringComparison.Ordinal))
+        {
+            _lastToastMessage = toastText;
+            ShowOsToast(
+                toastText,
+                state.Online ? ComputerToastSeverity.Success : ComputerToastSeverity.Warning);
+        }
 
         _applyStatusBtn.Disabled = !state.CanEdit;
+        _openAddCrimeBtn.Disabled = !state.CanEdit;
         _addHistoryBtn.Disabled = !state.CanEdit;
-        foreach (var btn in _statusButtons.Values)
-            btn.Disabled = !state.CanEdit;
+        _statusDropdown.Disabled = !state.CanEdit;
 
         RebuildList();
 
@@ -402,16 +518,21 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
         {
             _selectedKey = string.Empty;
             _selectedNameLabel.Text = "No criminal records found.";
+            _selectedJobIcon.Texture = ResolveJobIconTexture(string.Empty);
+            _selectedJobLabel.Text = "Rank: --";
             _selectedStatusBadge.Text = "Status: --";
+            _openAddCrimeBtn.Disabled = true;
             _subjectPhoto.ClearPreview();
             return;
         }
 
         _selectedKey = sel.Key;
         _pendingStatus = sel.Status;
-        UpdateStatusButtonHighlights();
+        _statusDropdown.SetSelected(sel.Status.ToString(), notify: false);
 
-        _selectedNameLabel.Text = $"{sel.Name} ({sel.JobTitle})";
+        _selectedNameLabel.Text = sel.Name;
+        _selectedJobIcon.Texture = ResolveJobIconTexture(sel.JobTitle);
+        _selectedJobLabel.Text = string.IsNullOrWhiteSpace(sel.JobTitle) ? "Rank: Unknown" : sel.JobTitle;
         var reasonSuffix = string.IsNullOrWhiteSpace(sel.Reason) ? string.Empty : $" — {sel.Reason}";
         _selectedStatusBadge.Text = $"Status: {sel.Status}{reasonSuffix}";
         _selectedStatusBadge.FontColorOverride = GetStatusColor(sel.Status);
@@ -439,33 +560,101 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
         {
             var h = sel.History[i];
             var idx = i;
+            var rowPanel = new ContentPanelContainer
+            {
+                HorizontalExpand = true,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = Color.FromHex("#18131B"),
+                    BorderColor = Color.FromHex("#3A2029"),
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 6,
+                    ContentMarginRightOverride = 6,
+                    ContentMarginTopOverride = 4,
+                    ContentMarginBottomOverride = 4
+                }
+            };
             var row = new ContentBoxContainer
             {
                 Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
                 HorizontalExpand = true,
                 SeparationOverride = 6
             };
-            var initSuffix = string.IsNullOrWhiteSpace(h.Initiator) ? string.Empty : $" ({h.Initiator})";
             row.AddChild(new ContentLabel
             {
-                Text = $"[{h.TimestampText}] {h.Line}{initSuffix}",
+                Text = h.Line,
                 HorizontalExpand = true,
+                MinWidth = 80f,
+                VerticalAlignment = VAlignment.Center,
                 FontColorOverride = Color.FromHex("#E8D8D8")
             });
-            var delBtn = new ContentButton { Text = "X", MinWidth = 24, Disabled = !state.CanEdit };
+
+            var tsBox = new ContentPanelContainer
+            {
+                MinWidth = 78f,
+                SetWidth = 78f,
+                VerticalAlignment = VAlignment.Center,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = Color.FromHex("#1A1218"),
+                    BorderColor = Color.FromHex("#5A2832"),
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 6,
+                    ContentMarginRightOverride = 6,
+                    ContentMarginTopOverride = 2,
+                    ContentMarginBottomOverride = 2
+                }
+            };
+            tsBox.AddChild(new ContentLabel
+            {
+                Text = h.TimestampText,
+                HorizontalExpand = true,
+                TextAlignment = HAlignment.Center,
+                VerticalAlignment = VAlignment.Center,
+                WordWrap = false,
+                FontColorOverride = OxydComputerTheme.TextSecondary
+            });
+            row.AddChild(tsBox);
+
+            var issuerText = string.IsNullOrWhiteSpace(h.Initiator) ? "--" : h.Initiator;
+            var issuerBox = new ContentPanelContainer
+            {
+                MinWidth = 136f,
+                SetWidth = 136f,
+                VerticalAlignment = VAlignment.Center,
+                ToolTip = issuerText,
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = Color.FromHex("#1A1218"),
+                    BorderColor = Color.FromHex("#5A2832"),
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 6,
+                    ContentMarginRightOverride = 6,
+                    ContentMarginTopOverride = 2,
+                    ContentMarginBottomOverride = 2
+                }
+            };
+            issuerBox.AddChild(new ContentLabel
+            {
+                Text = issuerText,
+                HorizontalExpand = true,
+                TextAlignment = HAlignment.Left,
+                VerticalAlignment = VAlignment.Center,
+                WordWrap = false,
+                ClipText = true,
+                FontColorOverride = Color.FromHex("#E0B8C0")
+            });
+            row.AddChild(issuerBox);
+
+            var delBtn = new ContentButton { Text = "X", MinWidth = 26, VerticalAlignment = VAlignment.Center, Disabled = !state.CanEdit };
             delBtn.OnPressed += _ => SendProgramMessage(new CriminalRecordsActionMessage(
                 CriminalRecordsAction.DeleteHistory,
                 key: _selectedKey,
                 historyIndex: idx));
             row.AddChild(delBtn);
-            _historyContainer.AddChild(row);
+            rowPanel.AddChild(row);
+            _historyContainer.AddChild(rowPanel);
         }
-    }
-
-    private void UpdateStatusButtonHighlights()
-    {
-        foreach (var (st, btn) in _statusButtons)
-            btn.Pressed = st == _pendingStatus;
     }
 
     private void RebuildList()
@@ -495,9 +684,15 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
             var btn = new ContentButton
             {
                 Text = $"{e.Name}{tag}",
+                ToolTip = string.IsNullOrWhiteSpace(e.JobTitle) ? e.Name : $"{e.Name} — {e.JobTitle}",
+                Icon = ResolveJobIconTexture(e.JobTitle),
+                IconSize = new Vector2(16, 16),
+                IconModulate = Color.White,
                 HorizontalExpand = true,
                 Pressed = e.Key == _lastState.SelectedKey
             };
+            btn.Label.TextAlignment = HAlignment.Left;
+            btn.Label.ClipText = true;
             btn.OnPressed += _ => SendProgramMessage(new CriminalRecordsActionMessage(CriminalRecordsAction.Select, key: key));
             _listContainer.AddChild(btn);
         }
@@ -510,6 +705,26 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
                 FontColorOverride = Color.FromHex("#8899AA")
             });
         }
+    }
+
+    private Texture ResolveJobIconTexture(string jobTitle)
+    {
+        if (!string.IsNullOrWhiteSpace(jobTitle))
+        {
+            foreach (var job in _proto.EnumeratePrototypes<JobPrototype>())
+            {
+                if (string.Equals(job.LocalizedName, jobTitle, StringComparison.OrdinalIgnoreCase) &&
+                    _proto.TryIndex<JobIconPrototype>(job.Icon, out var byTitleIcon))
+                {
+                    return _sprite.Frame0(byTitleIcon.Icon);
+                }
+            }
+        }
+
+        if (_proto.TryIndex<JobIconPrototype>("JobIconNoId", out var fallbackProto))
+            return _sprite.Frame0(fallbackProto.Icon);
+
+        return _sprite.Frame0(new SpriteSpecifier.Rsi(new ResPath("Interface/Misc/job_icons.rsi"), "NoId"));
     }
 
     private static Color GetStatusColor(SecurityStatus status) => status switch

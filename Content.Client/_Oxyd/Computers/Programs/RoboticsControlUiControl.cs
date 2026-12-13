@@ -26,7 +26,7 @@ public sealed partial class RoboticsControlUiControl : ProgramUiControl
     private readonly ContentLabel _statusLabel;
     private readonly ContentLabel _noCyborgsLabel;
     private readonly ContentBoxContainer _bodyRow;
-    private readonly ContentBoxContainer _borgListBox;
+    private readonly ContentRecyclerView _borgRecycler;
     private readonly TextureRect _borgSprite;
     private readonly RichTextLabel _borgInfo;
     private readonly ContentLabel _selectCyborgLabel;
@@ -141,20 +141,14 @@ public sealed partial class RoboticsControlUiControl : ProgramUiControl
             }
         };
 
-        var listScroll = new ContentScrollContainer
+        _borgRecycler = new ContentRecyclerView
         {
             HorizontalExpand = true,
-            VerticalExpand = true
+            VerticalExpand = true,
+            ItemHeight = 28f,
+            Separation = 3f
         };
-
-        _borgListBox = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 3
-        };
-        listScroll.AddChild(_borgListBox);
-        listPanel.AddChild(listScroll);
+        listPanel.AddChild(_borgRecycler);
         _bodyRow.AddChild(listPanel);
 
         var detailPanel = new ContentPanelContainer
@@ -300,9 +294,9 @@ public sealed partial class RoboticsControlUiControl : ProgramUiControl
 
     private void RebuildList()
     {
-        _borgListBox.RemoveAllChildren();
-        foreach (var entry in _cyborgs)
+        _borgRecycler.SetItems(_cyborgs.Count, (idx, _) =>
         {
+            var entry = _cyborgs[idx];
             var isSelected = entry.Address == _selectedAddress;
             var capturedAddr = entry.Address;
             var btn = new ContentButton
@@ -312,14 +306,15 @@ public sealed partial class RoboticsControlUiControl : ProgramUiControl
                 HorizontalExpand = true,
                 MinHeight = 28
             };
+            btn.Label.ClipText = true;
             btn.OnPressed += _ =>
             {
                 _selectedAddress = capturedAddr;
                 RebuildList();
                 UpdateDetail();
             };
-            _borgListBox.AddChild(btn);
-        }
+            return btn;
+        });
     }
 
     private void UpdateDetail()

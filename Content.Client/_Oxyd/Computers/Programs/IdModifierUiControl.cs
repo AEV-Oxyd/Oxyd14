@@ -6,6 +6,7 @@ using Content.Shared.Access;
 using Content.Shared.Roles;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -37,10 +38,11 @@ public sealed class IdModifierUiControl : ProgramUiControl
     private readonly ContentLineEdit _targetJobInput;
     private readonly ContentButton _applyIdentityBtn;
     private readonly ContentButton _applyAccToTargetBtn;
-    private readonly ContentButton _grantAllBtn;
+    private readonly ContentButton _applyTemplateBtn;
     private readonly ContentButton _revokeAllBtn;
+    private readonly ContentPanelContainer _templateOverlay;
     private readonly ContentWrapContainer _jobPresetsWrap;
-    private readonly ContentWrapContainer _accessGridWrap;
+    private readonly ContentWrapContainer _targetAccessWrap;
 
     private readonly List<JobPrototype> _cachedJobs = new();
     private string _selectedJobProtoId = string.Empty;
@@ -277,61 +279,141 @@ public sealed class IdModifierUiControl : ProgramUiControl
         };
         _applyAccToTargetBtn.OnPressed += _ => SendProgramMessage(new IdModifierActionMessage(IdModifierAction.ApplyAccFileToTarget));
 
-        _grantAllBtn = new ContentButton
+        _applyTemplateBtn = new ContentButton
         {
-            Name = "IdModGrantAllBtn",
-            Text = "Grant All Allowed",
+            Name = "IdModApplyTemplateBtn",
+            Text = "Apply Template",
             MinWidth = 128,
             MinHeight = 26
         };
-        _grantAllBtn.OnPressed += _ => SendProgramMessage(new IdModifierActionMessage(IdModifierAction.GrantAllAllowedAccess));
 
         _revokeAllBtn = new ContentButton
         {
             Name = "IdModRevokeAllBtn",
-            Text = "Revoke All Allowed",
-            MinWidth = 136,
+            Text = "Terminate",
+            MinWidth = 110,
             MinHeight = 26
         };
         _revokeAllBtn.OnPressed += _ => SendProgramMessage(new IdModifierActionMessage(IdModifierAction.RevokeAllAllowedAccess));
 
         bulkRow.AddChild(_applyAccToTargetBtn);
-        bulkRow.AddChild(_grantAllBtn);
+        bulkRow.AddChild(_applyTemplateBtn);
         bulkRow.AddChild(_revokeAllBtn);
         editorCol.AddChild(bulkRow);
 
-        editorCol.AddChild(new ContentLabel
+        var targetColPanel = new ContentPanelContainer
         {
-            Text = "Job Title Presets:",
-            FontColorOverride = Color.FromHex("#88C4E8")
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1722"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 6,
+                ContentMarginRightOverride = 6,
+                ContentMarginTopOverride = 6,
+                ContentMarginBottomOverride = 6
+            }
+        };
+        var targetCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 4
+        };
+        targetCol.AddChild(new ContentLabel
+        {
+            Text = "TARGET ACCESS",
+            FontColorOverride = Color.FromHex("#66EEAA")
         });
+        _targetAccessWrap = new ContentWrapContainer
+        {
+            Name = "IdModTargetAccessWrap",
+            HorizontalSeparation = 4,
+            VerticalSeparation = 4
+        };
+        targetCol.AddChild(_targetAccessWrap);
+        targetColPanel.AddChild(targetCol);
+        editorCol.AddChild(targetColPanel);
 
+        editorScroll.AddChild(editorCol);
+        root.AddChild(editorScroll);
+        root.AddChild(_lockBanner);
+
+        _templateOverlay = new ContentPanelContainer
+        {
+            Name = "IdModTemplateOverlay",
+            Visible = false,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A141F"),
+                BorderColor = Color.FromHex("#00D4FF"),
+                BorderThickness = new Thickness(2),
+                ContentMarginLeftOverride = 12,
+                ContentMarginRightOverride = 12,
+                ContentMarginTopOverride = 10,
+                ContentMarginBottomOverride = 10
+            }
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_templateOverlay, LayoutContainer.LayoutPreset.Wide, margin: 18);
+
+        var tplCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8
+        };
+        var tplHeader = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6
+        };
+        tplHeader.AddChild(new ContentLabel
+        {
+            Text = "APPLY JOB TEMPLATE",
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#00D4FF")
+        });
+        var closeTplBtn = new ContentButton { Text = "Close", MinWidth = 70f };
+        closeTplBtn.OnPressed += _ => _templateOverlay.Visible = false;
+        _applyTemplateBtn.OnPressed += _ => _templateOverlay.Visible = true;
+        tplHeader.AddChild(closeTplBtn);
+
+        var tplScroll = new ContentScrollContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HScrollEnabled = false,
+            VScrollEnabled = true
+        };
         _jobPresetsWrap = new ContentWrapContainer
         {
             Name = "IdModJobPresetsWrap",
             HorizontalSeparation = 4,
             VerticalSeparation = 4
         };
-        editorCol.AddChild(_jobPresetsWrap);
+        tplScroll.AddChild(_jobPresetsWrap);
+        tplCol.AddChild(tplHeader);
+        tplCol.AddChild(tplScroll);
+        _templateOverlay.AddChild(tplCol);
 
-        editorCol.AddChild(new ContentLabel
+        var rootLayout = new LayoutContainer
         {
-            Text = "Target Access Levels:",
-            FontColorOverride = Color.FromHex("#88C4E8")
-        });
-
-        _accessGridWrap = new ContentWrapContainer
-        {
-            Name = "IdModAccessGridWrap",
-            HorizontalSeparation = 4,
-            VerticalSeparation = 4
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
         };
-        editorCol.AddChild(_accessGridWrap);
-
-        editorScroll.AddChild(editorCol);
-        root.AddChild(editorScroll);
-        root.AddChild(_lockBanner);
-        AddChild(root);
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_templateOverlay);
+        AddChild(rootLayout);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -345,6 +427,7 @@ public sealed class IdModifierUiControl : ProgramUiControl
             _hwPanel.Visible = false;
             _authPanel.Visible = false;
             _editorScroll.Visible = false;
+            _templateOverlay.Visible = false;
             _lockBanner.Visible = true;
             _lockBannerLabel.Text = string.IsNullOrWhiteSpace(state.StatusMessage)
                 ? "TERMINAL LOCKED — Swipe authorized ID card to unlock."
@@ -404,17 +487,8 @@ public sealed class IdModifierUiControl : ProgramUiControl
         }
 
         var canModify = state.HasRequiredModificationHardware && state.HasTargetCard && hasAuth;
-        if (!hasAuth)
-        {
-            _editorScroll.Visible = false;
-            _lockBanner.Visible = true;
-            _lockBannerLabel.Text = "AUTHORIZATION REQUIRED — Insert Modifying ID card in Slot #1 or select a .acc file.";
-        }
-        else
-        {
-            _editorScroll.Visible = true;
-            _lockBanner.Visible = false;
-        }
+        _editorScroll.Visible = true;
+        _lockBanner.Visible = false;
         _targetCardLabel.Text = state.HasTargetCard
             ? $"Target Card (Slot #2): {state.TargetCardName} | {state.TargetFullName} ({state.TargetJobTitle})"
             : "Target Card (Slot #2): None inserted";
@@ -432,7 +506,7 @@ public sealed class IdModifierUiControl : ProgramUiControl
         _targetJobInput.Editable = state.HasRequiredModificationHardware && state.HasTargetCard;
         _applyIdentityBtn.Disabled = !canModify;
         _applyAccToTargetBtn.Disabled = !state.HasRequiredModificationHardware || !state.HasTargetCard || string.IsNullOrWhiteSpace(state.SelectedAccFilePath);
-        _grantAllBtn.Disabled = !canModify;
+        _applyTemplateBtn.Disabled = !canModify;
         _revokeAllBtn.Disabled = !canModify;
 
         _jobPresetsWrap.RemoveAllChildren();
@@ -452,6 +526,7 @@ public sealed class IdModifierUiControl : ProgramUiControl
             {
                 _selectedJobProtoId = jobId;
                 _targetJobInput.Text = jobTitle;
+                _templateOverlay.Visible = false;
                 SendProgramMessage(new IdModifierActionMessage(
                     IdModifierAction.WriteTargetIdentity,
                     _targetNameInput.Text,
@@ -464,43 +539,53 @@ public sealed class IdModifierUiControl : ProgramUiControl
         var privSet = new HashSet<string>(state.PrivilegedTags, StringComparer.OrdinalIgnoreCase);
         var targetSet = new HashSet<string>(state.TargetAccessTags, StringComparer.OrdinalIgnoreCase);
 
-        // Only show access levels available from the authorizing ID card / .acc file.
-        // Any extra access levels on the target card that the authorizing ID lacks are shown as UNKNOWN.
-        var displayTags = privSet
-            .Select(tagId => (
-                TagId: tagId,
-                DisplayName: _proto.TryIndex<AccessLevelPrototype>(tagId, out var accProto)
-                    ? accProto.GetAccessLevelName()
-                    : tagId))
+        string ResolveAccessName(string tagId) =>
+            _proto.TryIndex<AccessLevelPrototype>(tagId, out var accProto)
+                ? accProto.GetAccessLevelName()
+                : tagId;
+
+        _targetAccessWrap.RemoveAllChildren();
+        var allTags = new HashSet<string>(targetSet, StringComparer.OrdinalIgnoreCase);
+        allTags.UnionWith(privSet);
+
+        var accessEntries = allTags
+            .Select(tagId => (TagId: tagId, DisplayName: ResolveAccessName(tagId)))
             .OrderBy(entry => entry.DisplayName, StringComparer.OrdinalIgnoreCase);
 
-        _accessGridWrap.RemoveAllChildren();
-        foreach (var (tagId, displayName) in displayTags)
+        foreach (var (tagId, displayName) in accessEntries)
         {
-            var isGranted = targetSet.Contains(tagId);
+            var hasAccess = targetSet.Contains(tagId);
+            var issuerAllowed = privSet.Contains(tagId);
             var btn = new ContentButton
             {
-                Name = $"IdModAccessBtn_{tagId}",
+                Name = $"IdModTargetAccessBtn_{tagId}",
                 Text = displayName,
-                Pressed = isGranted,
-                Disabled = !state.HasRequiredModificationHardware || !state.HasTargetCard,
-                MinHeight = 24
+                ToolTip = displayName,
+                Pressed = hasAccess,
+                Disabled = !canModify || !issuerAllowed,
+                SetWidth = 152f,
+                SetHeight = 26f,
+                ModulateSelfOverride = hasAccess ? Color.FromHex("#55EE88") : Color.FromHex("#778899")
             };
+            btn.Label.ClipText = true;
             btn.OnPressed += _ => SendProgramMessage(new IdModifierActionMessage(IdModifierAction.ToggleTargetAccessTag, tagId));
-            _accessGridWrap.AddChild(btn);
+            _targetAccessWrap.AddChild(btn);
         }
 
         for (var i = 0; i < state.UnknownTargetAccessCount; i++)
         {
-            var unknownBtn = new ContentButton
+            var unkBtn = new ContentButton
             {
                 Name = $"IdModAccessUnknownBtn_{i}",
                 Text = "UNKNOWN",
                 Pressed = true,
                 Disabled = true,
-                MinHeight = 24
+                SetWidth = 152f,
+                SetHeight = 26f,
+                ModulateSelfOverride = Color.FromHex("#55EE88")
             };
-            _accessGridWrap.AddChild(unknownBtn);
+            unkBtn.Label.ClipText = true;
+            _targetAccessWrap.AddChild(unkBtn);
         }
     }
 

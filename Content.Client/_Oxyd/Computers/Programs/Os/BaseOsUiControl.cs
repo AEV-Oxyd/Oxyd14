@@ -28,6 +28,7 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public abstract class BaseOsUiControl : ProgramUiControl, IOsProgramUiHost
 {
+    protected const float TopBarItemHeight = 26f;
     protected const string IconHome = "/Textures/Interface/home.png";
     protected const string IconSystem = "/Textures/Interface/VerbIcons/settings.svg.192dpi.png";
     protected const string IconClock = "/Textures/Interface/VerbIcons/clock.svg.192dpi.png";
@@ -146,6 +147,82 @@ public abstract class BaseOsUiControl : ProgramUiControl, IOsProgramUiHost
         return clockBox;
     }
 
+    protected ContentPanelContainer CreateClockPill(string labelName)
+    {
+        var clockPill = new ContentPanelContainer
+        {
+            VerticalAlignment = VAlignment.Center,
+            SetHeight = TopBarItemHeight,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = OxydComputerTheme.HeaderBackground,
+                BorderColor = OxydComputerTheme.AccentBlueDim,
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 8,
+                ContentMarginRightOverride = 8,
+                ContentMarginTopOverride = 3,
+                ContentMarginBottomOverride = 3
+            }
+        };
+        clockPill.AddChild(CreateClockBadge(labelName, out _));
+        return clockPill;
+    }
+
+    protected static ContentPanelContainer CreateNetworkStatusPill(
+        string namePrefix,
+        out StyleBoxFlat style,
+        out ContentLabel label)
+    {
+        style = new StyleBoxFlat
+        {
+            BackgroundColor = Color.FromHex("#2A1215"),
+            BorderColor = Color.FromHex("#AA3344"),
+            BorderThickness = new Thickness(1),
+            ContentMarginLeftOverride = 8,
+            ContentMarginRightOverride = 8,
+            ContentMarginTopOverride = 3,
+            ContentMarginBottomOverride = 3
+        };
+        var pill = new ContentPanelContainer
+        {
+            Name = $"{namePrefix}NetworkStatusPill",
+            VerticalAlignment = VAlignment.Center,
+            SetHeight = TopBarItemHeight,
+            ToolTip = "Network: Offline",
+            PanelOverride = style
+        };
+        label = new ContentLabel
+        {
+            Name = $"{namePrefix}NetworkStatusLabel",
+            Text = "NET: OFF",
+            WordWrap = false,
+            FontColorOverride = OxydComputerTheme.Error,
+            VerticalAlignment = VAlignment.Center
+        };
+        pill.AddChild(label);
+        return pill;
+    }
+
+    protected static void UpdateNetworkStatusPill(
+        ContentPanelContainer pill,
+        StyleBoxFlat style,
+        ContentLabel label,
+        OsHardwareSummaryDto hw)
+    {
+        var isNetOnline = hw.HasNetworkCard && !hw.IsNetworkDisconnected;
+        label.Text = isNetOnline ? "NET: ON" : "NET: OFF";
+        label.FontColorOverride = isNetOnline ? OxydComputerTheme.Success : OxydComputerTheme.Error;
+        style.BackgroundColor = isNetOnline ? Color.FromHex("#0E2920") : Color.FromHex("#2A1215");
+        style.BorderColor = isNetOnline ? Color.FromHex("#2E996B") : Color.FromHex("#AA3344");
+        pill.ToolTip = !hw.HasNetworkCard
+            ? "Network: Offline (No NIC)"
+            : hw.IsNetworkDisconnected
+                ? "Network: Disconnected"
+                : !string.IsNullOrEmpty(hw.NetworkLabel)
+                    ? $"Network: {hw.NetworkLabel}"
+                    : "Network: Online";
+    }
+
     protected void PopulateRunningAppTabs(
         OsActiveAppsBar activeAppsBar,
         List<OsProgramEntryDto> runningPrograms,
@@ -205,41 +282,169 @@ public abstract class BaseOsUiControl : ProgramUiControl, IOsProgramUiHost
             return;
         }
 
-        foreach (var port in ports)
+        var categories = new (string Title, Color Accent, Func<MirroredDevicePortInfo, bool> Match)[]
         {
-            var row = new ContentBoxContainer
-            {
-                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                SeparationOverride = 6
-            };
-            var scope = port.IsHostPort ? "HOST" : "COMP";
-            var dir = port.IsSource ? "OUT" : "IN ";
-            var links = port.LinkedTargets.Count > 0 ? string.Join(", ", port.LinkedTargets) : "(none)";
-            var labelText = includePortName
-                ? $"[{scope} {dir}] {port.PortId} ({port.PortName}) -> {links}"
-                : $"[{scope} {dir}] {port.PortId} -> {links}";
+            ("COMP OUT", Color.FromHex("#00D4FF"), p => !p.IsHostPort && p.IsSource),
+            ("COMP IN", Color.FromHex("#66EEAA"), p => !p.IsHostPort && !p.IsSource),
+            ("HOST OUT", Color.FromHex("#FFB74D"), p => p.IsHostPort && p.IsSource),
+            ("HOST IN", Color.FromHex("#C084FC"), p => p.IsHostPort && !p.IsSource)
+        };
 
-            row.AddChild(new ContentLabel
+        foreach (var (title, accent, match) in categories)
+        {
+            var groupPorts = new List<MirroredDevicePortInfo>();
+            foreach (var p in ports)
             {
-                Text = labelText,
+                if (match(p))
+                    groupPorts.Add(p);
+            }
+
+            if (groupPorts.Count == 0)
+                continue;
+
+            var catBox = new ContentPanelContainer
+            {
                 HorizontalExpand = true,
-                FontColorOverride = Color.FromHex("#CCCCCC")
+                Margin = new Thickness(0, 0, 0, 4),
+                PanelOverride = new StyleBoxFlat
+                {
+                    BackgroundColor = Color.FromHex("#0A131E"),
+                    BorderColor = accent.WithAlpha(0.55f),
+                    BorderThickness = new Thickness(1),
+                    ContentMarginLeftOverride = 8,
+                    ContentMarginRightOverride = 8,
+                    ContentMarginTopOverride = 6,
+                    ContentMarginBottomOverride = 6
+                }
+            };
+
+            var catCol = new ContentBoxContainer
+            {
+                Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+                HorizontalExpand = true,
+                SeparationOverride = 5
+            };
+            catCol.AddChild(new ContentLabel
+            {
+                Text = $"{title} ({groupPorts.Count})",
+                FontColorOverride = accent,
+                HorizontalExpand = true
             });
 
-            var trigBtn = new ContentButton { Text = buttonText, MinWidth = 58, Disabled = disabled };
-            var portId = port.PortId;
-            var isHost = port.IsHostPort;
-            trigBtn.OnPressed += _ =>
+            foreach (var port in groupPorts)
             {
-                if (onInvokeOverride != null)
-                    onInvokeOverride(portId, isHost);
-                else
-                    SendProgramMessage(new OsInvokeDevicePortMessage(portId, isHost, "status"));
-            };
-            row.AddChild(trigBtn);
+                var portPanel = new ContentPanelContainer
+                {
+                    HorizontalExpand = true,
+                    PanelOverride = new StyleBoxFlat
+                    {
+                        BackgroundColor = Color.FromHex("#0E1A28"),
+                        BorderColor = Color.FromHex("#1A354B"),
+                        BorderThickness = new Thickness(1),
+                        ContentMarginLeftOverride = 8,
+                        ContentMarginRightOverride = 6,
+                        ContentMarginTopOverride = 4,
+                        ContentMarginBottomOverride = 4
+                    }
+                };
 
-            portsContainer.AddChild(row);
+                var row = new ContentBoxContainer
+                {
+                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                    HorizontalExpand = true,
+                    SeparationOverride = 8
+                };
+
+                var portNameCol = new ContentBoxContainer
+                {
+                    Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+                    HorizontalExpand = true,
+                    VerticalAlignment = VAlignment.Center,
+                    SeparationOverride = 3
+                };
+
+                var portTitle = includePortName && !string.IsNullOrWhiteSpace(port.PortName) &&
+                                !string.Equals(port.PortName, port.PortId, StringComparison.OrdinalIgnoreCase)
+                    ? $"{port.PortName} ({port.PortId})"
+                    : port.PortId;
+                portNameCol.AddChild(new ContentLabel
+                {
+                    Text = portTitle,
+                    FontColorOverride = OxydComputerTheme.TextPrimary,
+                    HorizontalExpand = true,
+                    WordWrap = false,
+                    ClipText = true
+                });
+
+                var linksWrap = new ContentWrapContainer
+                {
+                    HorizontalExpand = true,
+                    HorizontalSeparation = 4,
+                    VerticalSeparation = 3
+                };
+                if (port.LinkedTargets.Count == 0)
+                {
+                    linksWrap.AddChild(new ContentLabel
+                    {
+                        Text = "No active links",
+                        FontColorOverride = Color.FromHex("#6B8296"),
+                        WordWrap = false
+                    });
+                }
+                else
+                {
+                    foreach (var target in port.LinkedTargets)
+                    {
+                        var linkPill = new ContentPanelContainer
+                        {
+                            PanelOverride = new StyleBoxFlat
+                            {
+                                BackgroundColor = new Color(accent.R, accent.G, accent.B, 0.14f),
+                                BorderColor = accent.WithAlpha(0.65f),
+                                BorderThickness = new Thickness(1),
+                                ContentMarginLeftOverride = 6,
+                                ContentMarginRightOverride = 6,
+                                ContentMarginTopOverride = 2,
+                                ContentMarginBottomOverride = 2
+                            }
+                        };
+                        linkPill.AddChild(new ContentLabel
+                        {
+                            Text = target,
+                            FontColorOverride = OxydComputerTheme.TextPrimary,
+                            WordWrap = false
+                        });
+                        linksWrap.AddChild(linkPill);
+                    }
+                }
+
+                portNameCol.AddChild(linksWrap);
+                row.AddChild(portNameCol);
+
+                var trigBtn = new ContentButton
+                {
+                    Text = buttonText,
+                    MinWidth = 58,
+                    VerticalAlignment = VAlignment.Center,
+                    Disabled = disabled
+                };
+                var portId = port.PortId;
+                var isHost = port.IsHostPort;
+                trigBtn.OnPressed += _ =>
+                {
+                    if (onInvokeOverride != null)
+                        onInvokeOverride(portId, isHost);
+                    else
+                        SendProgramMessage(new OsInvokeDevicePortMessage(portId, isHost, "status"));
+                };
+                row.AddChild(trigBtn);
+
+                portPanel.AddChild(row);
+                catCol.AddChild(portPanel);
+            }
+
+            catBox.AddChild(catCol);
+            portsContainer.AddChild(catBox);
         }
     }
 
@@ -356,7 +561,7 @@ public abstract class BaseOsUiControl : ProgramUiControl, IOsProgramUiHost
         return sepIdx >= 0 ? vfsPath[(sepIdx + 1)..] : vfsPath;
     }
 
-    public static ContentPanelContainer CreateRunningAppTabPill(
+    public static ContentButton CreateRunningAppTabPill(
         string name,
         Texture? icon,
         Vector2 iconSize,
@@ -364,43 +569,25 @@ public abstract class BaseOsUiControl : ProgramUiControl, IOsProgramUiHost
         bool disabled,
         Action onSelect)
     {
-        var pill = new ContentPanelContainer
-        {
-            Name = "OsRunningAppTabPill",
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = disabled
-                    ? Color.FromHex("#1A1D24")
-                    : isFocused
-                        ? Color.FromHex("#00D4FF44")
-                        : Color.FromHex("#151D28"),
-                BorderColor = disabled
-                    ? Color.FromHex("#2C3240")
-                    : isFocused
-                        ? Color.FromHex("#00D4FF")
-                        : Color.FromHex("#2C3A4D"),
-                BorderThickness = new Thickness(1)
-            }
-        };
-
         var tabBtn = new ContentButton
         {
+            Name = "OsRunningAppTabPill",
             Text = icon != null ? string.Empty : name,
             ToolTip = disabled ? $"{name} (locked)" : name,
             Icon = icon,
             IconSize = iconSize,
             IconModulate = Color.White,
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Pressed = isFocused,
-            Disabled = disabled,
-            Borderless = true
+            Disabled = disabled
         };
         tabBtn.Label.Margin = icon != null
-            ? new Thickness(2, 4, 2, 4)
-            : new Thickness(8, 4, 8, 4);
+            ? new Thickness(2, 2, 2, 2)
+            : new Thickness(8, 2, 8, 2);
         tabBtn.OnPressed += _ => onSelect();
-
-        pill.AddChild(tabBtn);
-        return pill;
+        return tabBtn;
     }
 
     public static void PopulateInstalledComponents(

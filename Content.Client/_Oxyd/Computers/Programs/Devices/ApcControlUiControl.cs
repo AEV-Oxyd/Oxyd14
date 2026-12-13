@@ -2,7 +2,9 @@ using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
 using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Input;
 using Robust.Shared.Maths;
 
 namespace Content.Client._Oxyd.Computers.Programs;
@@ -13,11 +15,26 @@ namespace Content.Client._Oxyd.Computers.Programs;
 public sealed class ApcControlUiControl : ProgramUiControl
 {
     private readonly ContentBoxContainer _remoteHeaderContainer;
+    private readonly ContentRecyclerView _targetsRecycler;
     private readonly ContentScrollContainer _bodyScroll;
     private readonly OxydDeviceNavMapControl _mapSelector;
-    private readonly ContentLabel _telemetryLabel;
-    private readonly ContentLabel _statusLabel;
-    private readonly List<ContentButton> _controlButtons = new();
+
+    private readonly StyleBoxFlat _powerBoxStyle;
+    private readonly ContentPanelContainer _powerCard;
+    private readonly ContentLabel _powerValueLabel;
+    private readonly ContentButton _toggleBreakerBtn;
+
+    private readonly StyleBoxFlat _chargeBoxStyle;
+    private readonly ContentLabel _chargeValueLabel;
+    private readonly ContentPanelContainer _chargeBarFill;
+    private readonly StyleBoxFlat _chargeBarFillStyle;
+
+    private readonly StyleBoxFlat _loadBoxStyle;
+    private readonly ContentLabel _loadValueLabel;
+
+    private readonly StyleBoxFlat _supplyBoxStyle;
+    private readonly ContentLabel _supplyValueLabel;
+
     private ApcControlUiState? _lastState;
     private bool _mapMode;
 
@@ -54,6 +71,16 @@ public sealed class ApcControlUiControl : ProgramUiControl
             SeparationOverride = 4,
             Visible = false
         };
+        _targetsRecycler = new ContentRecyclerView
+        {
+            Name = "ApcRemoteTargetsScroll",
+            HorizontalExpand = true,
+            MaxHeight = 130f,
+            ItemHeight = 26f,
+            Separation = 4f,
+            ColumnSeparation = 4f,
+            MinColumnWidth = 140f
+        };
         root.AddChild(_remoteHeaderContainer);
 
         _bodyScroll = new ContentScrollContainer
@@ -67,54 +94,77 @@ public sealed class ApcControlUiControl : ProgramUiControl
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
-            SeparationOverride = 6
+            SeparationOverride = 8
         };
 
-        var telemetryPanel = new ContentPanelContainer
+        (_powerBoxStyle, _powerCard, _powerValueLabel) = CreateMetricCard("ApcPowerStatusCard", "POWER STATUS");
+        _toggleBreakerBtn = new ContentButton
         {
-            HorizontalExpand = true,
-            PanelOverride = new StyleBoxFlat
+            Name = "ApcToggleBreakerButton",
+            Text = "Toggle Breaker",
+            MinWidth = 116f,
+            VerticalAlignment = VAlignment.Center
+        };
+        _toggleBreakerBtn.OnPressed += _ =>
+        {
+            if (_lastState is { Locked: false })
+                SendProgramMessage(new ApcControlActionMessage(ApcControlAction.ToggleBreaker));
+        };
+        if (_powerCard.GetChild(0) is ContentBoxContainer powerCol)
+        {
+            _powerCard.RemoveChild(powerCol);
+            var powerRow = new ContentBoxContainer
             {
-                BackgroundColor = Color.FromHex("#0F1A26"),
-                BorderColor = Color.FromHex("#1F4B66"),
-                BorderThickness = new Thickness(1),
-                ContentMarginLeftOverride = 8,
-                ContentMarginRightOverride = 8,
-                ContentMarginTopOverride = 6,
-                ContentMarginBottomOverride = 6
-            }
-        };
-
-        _telemetryLabel = new ContentLabel
-        {
-            Text = "Waiting for telemetry...",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#E0F7FA")
-        };
-        telemetryPanel.AddChild(_telemetryLabel);
-
-        _statusLabel = new ContentLabel
-        {
-            Text = "",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#88CCCC"),
-            Visible = false
-        };
-
-        var btnRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
-        void AddBtn(string text, ApcControlAction action)
-        {
-            var b = new ContentButton { Name = "ApcToggleBreakerButton", Text = text, Disabled = true };
-            b.OnPressed += _ => SendProgramMessage(new ApcControlActionMessage(action));
-            _controlButtons.Add(b);
-            btnRow.AddChild(b);
+                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                HorizontalExpand = true,
+                SeparationOverride = 8
+            };
+            powerCol.HorizontalExpand = true;
+            powerRow.AddChild(powerCol);
+            powerRow.AddChild(_toggleBreakerBtn);
+            _powerCard.AddChild(powerRow);
         }
 
-        AddBtn("Toggle Breaker", ApcControlAction.ToggleBreaker);
+        (_chargeBoxStyle, var chargeCard, _chargeValueLabel) = CreateMetricCard("ApcBatteryChargeCard", "BATTERY CHARGE");
+        var chargeTrack = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            MinHeight = 16f,
+            Margin = new Thickness(0, 2, 0, 0),
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#091018"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1)
+            }
+        };
+        var chargeBarLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true
+        };
+        _chargeBarFillStyle = new StyleBoxFlat
+        {
+            BackgroundColor = OxydComputerTheme.Success
+        };
+        _chargeBarFill = new ContentPanelContainer
+        {
+            PanelOverride = _chargeBarFillStyle
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_chargeBarFill, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorRight(_chargeBarFill, 0f);
+        chargeBarLayout.AddChild(_chargeBarFill);
+        chargeTrack.AddChild(chargeBarLayout);
+        if (chargeCard.GetChild(0) is ContentBoxContainer chargeCol)
+            chargeCol.AddChild(chargeTrack);
 
-        bodyBox.AddChild(telemetryPanel);
-        bodyBox.AddChild(btnRow);
-        bodyBox.AddChild(_statusLabel);
+        (_loadBoxStyle, var loadCard, _loadValueLabel) = CreateMetricCard("ApcCurrentLoadCard", "CURRENT LOAD");
+        (_supplyBoxStyle, var supplyCard, _supplyValueLabel) = CreateMetricCard("ApcExternalSupplyCard", "EXTERNAL SUPPLY");
+
+        bodyBox.AddChild(_powerCard);
+        bodyBox.AddChild(chargeCard);
+        bodyBox.AddChild(loadCard);
+        bodyBox.AddChild(supplyCard);
         _bodyScroll.AddChild(bodyBox);
 
         var apcWorkspace = new ContentBoxContainer
@@ -152,25 +202,115 @@ public sealed class ApcControlUiControl : ProgramUiControl
         _bodyScroll.Visible = true;
         _mapSelector.Visible = state.IsRemoteConsole && _mapMode;
 
-        var areaPrefix = state.IsRemoteConsole && !string.IsNullOrWhiteSpace(state.AreaName)
-            ? (!string.IsNullOrWhiteSpace(state.SelectedTargetGuid)
-                ? $"APC: {state.AreaName} [{state.SelectedTargetGuid}]\n"
-                : $"APC: {state.AreaName}\n")
-            : string.Empty;
         var trippedTag = state.BreakerTripped ? " [TRIPPED]" : string.Empty;
-        _telemetryLabel.Text =
-            $"{areaPrefix}" +
-            $"Power: {(state.MainBreakerEnabled ? "ON" : "OFF")}{trippedTag}\n" +
-            $"Battery Charge: {state.ChargePercent:0.0}%\n" +
-            $"Current Load: {state.LoadWatts} W\n" +
-            $"External Supply: {state.ExternalPowerState}";
+        var lockedTag = state.Locked ? " [LOCKED]" : string.Empty;
+        _powerValueLabel.Text = $"{(state.MainBreakerEnabled ? "ON" : "OFF")}{trippedTag}{lockedTag}";
+        _toggleBreakerBtn.Disabled = state.Locked;
+        _toggleBreakerBtn.Text = state.MainBreakerEnabled ? "Turn Off" : "Turn On";
+        _powerCard.ToolTip = state.Locked
+            ? "APC locked — authenticate via OS or swipe an Engineering ID card"
+            : "Toggle main breaker";
+        if (state.BreakerTripped)
+            ApplyCardColors(_powerBoxStyle, _powerValueLabel, Color.FromHex("#331216"), Color.FromHex("#CC4444"), OxydComputerTheme.Error);
+        else if (state.MainBreakerEnabled)
+            ApplyCardColors(_powerBoxStyle, _powerValueLabel, Color.FromHex("#0E2920"), Color.FromHex("#2E996B"), OxydComputerTheme.Success);
+        else
+            ApplyCardColors(_powerBoxStyle, _powerValueLabel, Color.FromHex("#2A200D"), Color.FromHex("#B88828"), OxydComputerTheme.Warning);
 
-        var showStatus = (state.IsRemoteConsole || !state.Locked) && !string.IsNullOrWhiteSpace(state.StatusMessage);
-        _statusLabel.Text = showStatus ? state.StatusMessage : string.Empty;
-        _statusLabel.Visible = false;
+        _chargeValueLabel.Text = $"{state.ChargePercent:0.0}%";
+        var chargeRatio = Math.Clamp(state.ChargePercent / 100f, 0f, 1f);
+        LayoutContainer.SetAnchorRight(_chargeBarFill, chargeRatio);
+        if (state.ChargePercent >= 60f)
+        {
+            ApplyCardColors(_chargeBoxStyle, _chargeValueLabel, Color.FromHex("#0E2920"), Color.FromHex("#2E996B"), OxydComputerTheme.Success);
+            _chargeBarFillStyle.BackgroundColor = OxydComputerTheme.Success;
+        }
+        else if (state.ChargePercent >= 25f)
+        {
+            ApplyCardColors(_chargeBoxStyle, _chargeValueLabel, Color.FromHex("#2A200D"), Color.FromHex("#B88828"), OxydComputerTheme.Warning);
+            _chargeBarFillStyle.BackgroundColor = OxydComputerTheme.Warning;
+        }
+        else
+        {
+            ApplyCardColors(_chargeBoxStyle, _chargeValueLabel, Color.FromHex("#331216"), Color.FromHex("#CC4444"), OxydComputerTheme.Error);
+            _chargeBarFillStyle.BackgroundColor = OxydComputerTheme.Error;
+        }
 
-        foreach (var btn in _controlButtons)
-            btn.Disabled = state.Locked;
+        _loadValueLabel.Text = $"{state.LoadWatts} W";
+        if (state.BreakerTripped)
+            ApplyCardColors(_loadBoxStyle, _loadValueLabel, Color.FromHex("#331216"), Color.FromHex("#CC4444"), OxydComputerTheme.Error);
+        else if (state.LoadWatts >= 5000)
+            ApplyCardColors(_loadBoxStyle, _loadValueLabel, Color.FromHex("#2A200D"), Color.FromHex("#B88828"), OxydComputerTheme.Warning);
+        else if (state.LoadWatts > 0)
+            ApplyCardColors(_loadBoxStyle, _loadValueLabel, Color.FromHex("#0D1E2E"), Color.FromHex("#28789C"), Color.FromHex("#66E6FF"));
+        else
+            ApplyCardColors(_loadBoxStyle, _loadValueLabel, Color.FromHex("#0F1A26"), Color.FromHex("#1F4B66"), OxydComputerTheme.TextSecondary);
+
+        _supplyValueLabel.Text = state.ExternalPowerState;
+        if (state.ExternalPowerState.Contains("Good", StringComparison.OrdinalIgnoreCase) ||
+            state.ExternalPowerState.Contains("Online", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyCardColors(_supplyBoxStyle, _supplyValueLabel, Color.FromHex("#0E2920"), Color.FromHex("#2E996B"), OxydComputerTheme.Success);
+        }
+        else if (state.ExternalPowerState.Contains("Low", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyCardColors(_supplyBoxStyle, _supplyValueLabel, Color.FromHex("#2A200D"), Color.FromHex("#B88828"), OxydComputerTheme.Warning);
+        }
+        else
+        {
+            ApplyCardColors(_supplyBoxStyle, _supplyValueLabel, Color.FromHex("#331216"), Color.FromHex("#CC4444"), OxydComputerTheme.Error);
+        }
+    }
+
+    private static (StyleBoxFlat Style, ContentPanelContainer Card, ContentLabel ValueLabel) CreateMetricCard(string name, string title)
+    {
+        var style = new StyleBoxFlat
+        {
+            BackgroundColor = Color.FromHex("#0F1A26"),
+            BorderColor = Color.FromHex("#1F4B66"),
+            BorderThickness = new Thickness(1),
+            ContentMarginLeftOverride = 10,
+            ContentMarginRightOverride = 10,
+            ContentMarginTopOverride = 8,
+            ContentMarginBottomOverride = 8
+        };
+        var card = new ContentPanelContainer
+        {
+            Name = name,
+            HorizontalExpand = true,
+            PanelOverride = style
+        };
+        var col = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 4,
+            MouseFilter = MouseFilterMode.Pass
+        };
+        col.AddChild(new ContentLabel
+        {
+            Text = title,
+            FontColorOverride = OxydComputerTheme.TextSecondary,
+            WordWrap = false,
+            MouseFilter = MouseFilterMode.Pass
+        });
+        var valLbl = new ContentLabel
+        {
+            Text = "--",
+            FontColorOverride = OxydComputerTheme.TextPrimary,
+            WordWrap = false,
+            MouseFilter = MouseFilterMode.Pass
+        };
+        col.AddChild(valLbl);
+        card.AddChild(col);
+        return (style, card, valLbl);
+    }
+
+    private static void ApplyCardColors(StyleBoxFlat style, ContentLabel label, Color bg, Color border, Color text)
+    {
+        style.BackgroundColor = bg;
+        style.BorderColor = border;
+        label.FontColorOverride = text;
     }
 
     private void BuildRemoteApcHeader(ApcControlUiState state)
@@ -187,19 +327,7 @@ public sealed class ApcControlUiControl : ProgramUiControl
         var guidText = !string.IsNullOrWhiteSpace(state.SelectedTargetGuid)
             ? $"{apcLabel} [{state.SelectedTargetGuid}]"
             : apcLabel;
-        topBar.AddChild(new ContentLabel
-        {
-            Name = "ApcRemoteAuthStatusLabel",
-            Text = guidText,
-            ToolTip = state.IsTargetAuthorized
-                ? $"{guidText} — Authorized"
-                : $"{guidText} — Locked",
-            HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            FontColorOverride = state.IsTargetAuthorized ? Color.FromHex("#66EEAA") : Color.FromHex("#FFD166"),
-            VerticalAlignment = VAlignment.Center
-        });
+        topBar.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
 
         if (!state.HasGpsService && _mapMode)
             _mapMode = false;
@@ -278,23 +406,9 @@ public sealed class ApcControlUiControl : ProgramUiControl
         }
         else
         {
-            var targetsScroll = new ContentScrollContainer
+            _targetsRecycler.SetItems(state.AvailableTargets.Count, (idx, _) =>
             {
-                Name = "ApcRemoteTargetsScroll",
-                HorizontalExpand = true,
-                MaxHeight = 130f,
-                HScrollEnabled = false,
-                VScrollEnabled = true
-            };
-            var targetsWrap = new ContentWrapContainer
-            {
-                Name = "ApcRemoteTargetsWrap",
-                HorizontalSeparation = 4,
-                VerticalSeparation = 4
-            };
-
-            foreach (var t in state.AvailableTargets)
-            {
+                var t = state.AvailableTargets[idx];
                 var guidCopy = t.TargetGuid;
                 var isSel = string.Equals(t.TargetGuid, state.SelectedTargetGuid, StringComparison.OrdinalIgnoreCase);
                 var btn = new ContentButton
@@ -305,11 +419,11 @@ public sealed class ApcControlUiControl : ProgramUiControl
                     Pressed = isSel,
                     MinWidth = 136
                 };
+                btn.Label.ClipText = true;
                 btn.OnPressed += _ => SendProgramMessage(new ApcControlActionMessage(ApcControlAction.SelectTarget, guidCopy));
-                targetsWrap.AddChild(btn);
-            }
-            targetsScroll.AddChild(targetsWrap);
-            _remoteHeaderContainer.AddChild(targetsScroll);
+                return btn;
+            });
+            _remoteHeaderContainer.AddChild(_targetsRecycler);
         }
     }
 }

@@ -18,6 +18,7 @@ public sealed class VendingUiControl : ProgramUiControl
 {
     private readonly IPrototypeManager _proto;
     private readonly ContentLineEdit _searchEdit;
+    private readonly ContentButton _authBtn;
     private readonly ContentButton _configureBtn;
     private readonly ContentLabel _statusLabel;
     private readonly ContentBoxContainer _itemsBox;
@@ -54,8 +55,8 @@ public sealed class VendingUiControl : ProgramUiControl
         };
         _searchEdit.OnTextChanged += _ => RebuildList();
 
-        var refreshBtn = new ContentButton { Text = "Refresh" };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new VendingProgramActionMessage(VendingProgramAction.Refresh));
+        _authBtn = new ContentButton { Text = "Auth" };
+        _authBtn.OnPressed += _ => SendProgramMessage(new VendingProgramActionMessage(VendingProgramAction.Auth));
 
         _configureBtn = new ContentButton
         {
@@ -71,7 +72,7 @@ public sealed class VendingUiControl : ProgramUiControl
 
         topBar.AddChild(_searchEdit);
         topBar.AddChild(_configureBtn);
-        topBar.AddChild(refreshBtn);
+        topBar.AddChild(_authBtn);
 
         _statusLabel = new ContentLabel
         {
@@ -107,6 +108,7 @@ public sealed class VendingUiControl : ProgramUiControl
             return;
 
         _lastState = state;
+        _authBtn.Visible = !state.IsOsAuthed;
         _configureBtn.Visible = !state.IsKioskLocked;
         if (state.IsKioskLocked && _configureMode)
         {

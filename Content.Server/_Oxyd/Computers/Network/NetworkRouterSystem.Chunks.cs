@@ -571,6 +571,12 @@ public sealed partial class NetworkRouterSystem
             foreach (var rUid in registry!.UnindexedRouters)
                 ApplyToRouter(rUid);
         }
+
+        if (compType == typeof(Content.Shared.Research.Components.ResearchServerComponent))
+        {
+            var ev = new NetworkResearchServiceChangedEvent(uid, added);
+            RaiseLocalEvent(ref ev);
+        }
     }
 
     private void SyncDeviceGroupingTagsFromCamera(EntityUid camUid, SurveillanceCameraComponent cam)

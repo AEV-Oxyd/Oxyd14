@@ -375,6 +375,19 @@ public class ContentLabel : ContentControl
             : (lineCount - 1) * font.GetLineHeight(UIScale) + font.GetHeight(UIScale);
     }
 
+    private float ComputeSingleLineCenterY(Font font, float totalHeight)
+    {
+        var glyphMetrics = font.GetCharMetrics(new Rune('H'), UIScale)
+                           ?? font.GetCharMetrics(new Rune('0'), UIScale);
+        if (glyphMetrics is { Height: > 0 } metrics)
+        {
+            var glyphCenterFromTop = font.GetAscent(UIScale) - metrics.BearingY + metrics.Height * 0.5f;
+            return PixelHeight * 0.5f - glyphCenterFromTop;
+        }
+
+        return Math.Max(0f, (PixelHeight - totalHeight) / 2f);
+    }
+
     private int GetCharIndexAtPixelPosition(Vector2 localPixelPos)
     {
         if (string.IsNullOrEmpty(_text))
@@ -394,7 +407,9 @@ public class ContentLabel : ContentControl
         {
             VAlignment.Top => 0f,
             VAlignment.Bottom => Math.Max(0f, PixelHeight - totalHeight),
-            _ => Math.Max(0f, (PixelHeight - totalHeight) / 2f)
+            _ => lines.Count == 1
+                ? ComputeSingleLineCenterY(font, totalHeight)
+                : Math.Max(0f, (PixelHeight - totalHeight) / 2f)
         };
 
         var lineIdx = Math.Clamp((int) MathF.Floor((localPixelPos.Y - startY) / lineHeight), 0, lines.Count - 1);
@@ -569,7 +584,9 @@ public class ContentLabel : ContentControl
         {
             VAlignment.Top => 0f,
             VAlignment.Bottom => Math.Max(0f, PixelHeight - totalHeight),
-            _ => Math.Max(0f, (PixelHeight - totalHeight) / 2f)
+            _ => lines.Count == 1
+                ? ComputeSingleLineCenterY(font, totalHeight)
+                : Math.Max(0f, (PixelHeight - totalHeight) / 2f)
         };
 
         var hasSel = HasSelection && HasKeyboardFocus();

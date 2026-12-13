@@ -78,6 +78,20 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnResearchServiceChanged(ref NetworkResearchServiceChangedEvent ev)
+    {
+        var query = EntityQueryEnumerator<AnalysisConsoleProgramComponent, ProgramComponent>();
+        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        {
+            if (prog.Computer is not { } compUid)
+                continue;
+
+            if (_ui.HasUi(progUid, ProgramUiKey.Key) && _ui.IsUiOpen(progUid, ProgramUiKey.Key))
+                UpdateUi(progUid, compUid, comp);
+        }
+    }
+
+    [SubscribeLocalEvent]
     private void OnCardReaderChanged(Entity<AnalysisConsoleProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
     {
         UpdateUi(ent.Owner, args.ComputerUid, ent.Comp);

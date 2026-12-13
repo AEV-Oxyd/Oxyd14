@@ -57,7 +57,9 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
     private readonly ContentWrapContainer _appsGrid;
 
     private readonly ContentBoxContainer _systemView;
-    private readonly ContentLabel _sysDetailsLabel;
+    private readonly ContentPanelContainer _networkStatusPill;
+    private readonly StyleBoxFlat _networkStatusStyle;
+    private readonly ContentLabel _networkStatusLabel;
     private readonly ContentWrapContainer _slotActionsWrap;
     private readonly ContentLabel _sysNetworkSummaryLabel;
     private readonly ContentLineEdit _sysDnsNameInput;
@@ -114,10 +116,10 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
             SeparationOverride = 4
         };
 
-        _coreTabBtn = new ContentButton { Name = "NetCoreTabCoreBtn", Text = "Router & Core", MinWidth = 104, Pressed = true };
+        _coreTabBtn = new ContentButton { Name = "NetCoreTabCoreBtn", Text = "Router & Core", MinWidth = 104, SetHeight = TopBarItemHeight, VerticalAlignment = VAlignment.Center, Pressed = true };
         _coreTabBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SetTab, tabIndex: (int) NetworkCoreOsView.Core));
 
-        _installedTabBtn = new ContentButton { Name = "NetCoreTabAppsBtn", Text = "Apps", MinWidth = 60 };
+        _installedTabBtn = new ContentButton { Name = "NetCoreTabAppsBtn", Text = "Apps", MinWidth = 60, SetHeight = TopBarItemHeight, VerticalAlignment = VAlignment.Center };
         _installedTabBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SetTab, tabIndex: (int) NetworkCoreOsView.Apps));
 
         _systemTabBtn = new ContentButton
@@ -126,11 +128,14 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
             Text = string.Empty,
             ToolTip = "System",
             Icon = Icons.TryLoadTexture(IconSystem),
-            IconSize = new Vector2(14, 14)
+            IconSize = new Vector2(14, 14),
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center
         };
         _systemTabBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SetTab, tabIndex: (int) NetworkCoreOsView.System));
 
-        _refreshBtn = new ContentButton { Text = "Refresh", MinWidth = 66, ToolTip = "Refresh router directory and connected devices" };
+        _refreshBtn = new ContentButton { Text = "Refresh", MinWidth = 66, SetHeight = TopBarItemHeight, VerticalAlignment = VAlignment.Center, ToolTip = "Refresh router directory and connected devices" };
         _refreshBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.Refresh));
 
         _activeAppsBar = new OsActiveAppsBar();
@@ -148,6 +153,11 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
             SeparationOverride = 6
         };
 
+        _networkStatusPill = CreateNetworkStatusPill("NetworkCore", out _networkStatusStyle, out _networkStatusLabel);
+        rightBar.AddChild(_networkStatusPill);
+
+        rightBar.AddChild(CreateClockPill("NetworkCoreClockLabel"));
+
         _topEjectDiskBtn = new ContentButton
         {
             Name = "TopEjectDiskButton",
@@ -155,6 +165,9 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
             IconSize = new Vector2(14, 14),
             Text = string.Empty,
             ToolTip = "Eject Data Disk",
+            MinWidth = 28f,
+            SetHeight = TopBarItemHeight,
+            VerticalAlignment = VAlignment.Center,
             Visible = false
         };
         _topEjectDiskBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.EjectDisk));
@@ -165,6 +178,7 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
             Name = "NetCoreOsAccSelectorButton",
             Text = "Key",
             ToolTip = "Select .acc access keyfile for OS session",
+            SetHeight = TopBarItemHeight,
             Visible = false,
             VerticalAlignment = VAlignment.Center
         };
@@ -176,6 +190,7 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
             Name = "NetCoreOsAuthButton",
             Text = "Auth",
             ToolTip = "Swipe ID card to authenticate OS session",
+            SetHeight = TopBarItemHeight,
             VerticalAlignment = VAlignment.Center
         };
         _osAuthBtn.OnPressed += _ =>
@@ -188,13 +203,12 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
         _osAuthCardBg = AttachInsertedIdCardBackground(_osAuthBtn, EntMan);
         rightBar.AddChild(_osAuthBtn);
 
-        rightBar.AddChild(CreateClockBadge("NetworkCoreClockLabel", out _));
-
         var shutDownBtn = new ContentButton
         {
             Name = "NetworkCoreShutDownButton",
             Text = "Shut Down",
             SetWidth = 96,
+            SetHeight = TopBarItemHeight,
             VerticalAlignment = VAlignment.Center
         };
         shutDownBtn.OnPressed += _ => SendProgramMessage(new OsShutDownMessage());
@@ -581,12 +595,6 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
             HorizontalExpand = true,
             SeparationOverride = 6
         };
-        _sysDetailsLabel = new ContentLabel
-        {
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#B8E0EE")
-        };
-        sysInner.AddChild(_sysDetailsLabel);
 
         _slotActionsWrap = new ContentWrapContainer { HorizontalSeparation = 6, VerticalSeparation = 4 };
         sysInner.AddChild(_slotActionsWrap);
@@ -743,6 +751,7 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
         _topEjectDiskBtn.Visible = !string.IsNullOrWhiteSpace(state.InsertedDiskName);
         _nextAccPath = UpdateAccSelectorButton(_osAccBtn, hw);
         _hasOsAuth = UpdateOsAuthControl(_osAuthBtn, _osAuthCardBg, state.OsAuthLabel, hw);
+        UpdateNetworkStatusPill(_networkStatusPill, _networkStatusStyle, _networkStatusLabel, hw);
 
         _dataServerLabel.Text = $"Data Servers: {state.DataServerSummary}";
         _dataServerLabel.FontColorOverride = state.DataServerOnline
@@ -909,14 +918,6 @@ public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
     private void RebuildSystemView(NetworkCoreOsUiState state)
     {
         var hw = state.Hardware;
-        var netStr = hw.HasNetworkCard
-            ? $"{ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
-            : "NONE";
-        _sysDetailsLabel.Text =
-            $"Host: {hw.HostName}   |   GUID: {hw.DeviceGuid}\n" +
-            $"CPU: {hw.CpuMhz} MHz (Max {hw.MaxPrograms} apps)   |   RAM: {hw.RamUsedMb} / {hw.RamTotalMb} QB\n" +
-            $"Storage: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)}   |   NIC: {netStr}\n" +
-            $"DataPort: {(hw.HasDataPort ? "PRESENT" : "NONE")}   |   Inserted Disk: {state.InsertedDiskName ?? "None"}";
 
         _slotActionsWrap.RemoveAllChildren();
         foreach (var accPath in hw.AvailableAccFiles)

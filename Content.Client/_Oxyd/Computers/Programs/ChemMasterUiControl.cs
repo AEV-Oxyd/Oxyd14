@@ -4,9 +4,13 @@ using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Chemistry;
+using Content.Shared.Chemistry.Reagent;
 using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -15,6 +19,21 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class ChemMasterUiControl : ProgramUiControl
 {
+    private enum ColumnSortMode : byte
+    {
+        None,
+        Name,
+        Amount
+    }
+
+    private enum PackageTargetType : byte
+    {
+        None,
+        Pills,
+        Bottle,
+        Syringe
+    }
+
     private static readonly (string Label, ChemMasterReagentAmount Amount)[] TransferAmounts =
     {
         ("1", ChemMasterReagentAmount.U1),
@@ -26,29 +45,58 @@ public sealed class ChemMasterUiControl : ProgramUiControl
         ("All", ChemMasterReagentAmount.All)
     };
 
-    private readonly ContentButton _modeBtn;
-    private readonly ContentButton _sortBtn;
+    private readonly IPrototypeManager _proto;
     private readonly ContentButton _drawSourceBtn;
+    private readonly ContentButton _packageOverlayBtn;
+    private readonly Dictionary<ChemMasterReagentAmount, ContentButton> _amountButtons = new();
     private readonly ContentLabel _inputLabel;
+    private readonly ContentButton _inputSortBtn;
     private readonly ContentButton _ejectInputBtn;
     private readonly ContentBoxContainer _inputReagentsBox;
+    private readonly ContentButton _transferToBufferBtn;
+    private readonly ContentButton _transferToInputBtn;
     private readonly ContentLabel _bufferLabel;
+    private readonly ContentButton _bufferSortBtn;
     private readonly ContentBoxContainer _bufferReagentsBox;
-    private readonly ContentLabel _outputLabel;
-    private readonly ContentButton _ejectOutputBtn;
+    private readonly ContentPanelContainer _packageOverlay;
+    private readonly ContentBoxContainer _packageStep1Box;
+    private readonly ContentBoxContainer _packageStep2Box;
+    private readonly ContentLabel _packageStep2Title;
+    private readonly ContentButton _choosePillsBtn;
+    private readonly ContentButton _chooseBottleBtn;
+    private readonly ContentButton _chooseSyringeBtn;
     private readonly ContentLineEdit _labelEdit;
+    private readonly ContentBoxContainer _pillRow;
     private readonly ContentLineEdit _pillDosageEdit;
     private readonly ContentLineEdit _pillCountEdit;
     private readonly ContentButton _createPillsBtn;
+    private readonly ContentBoxContainer _liquidRow;
     private readonly ContentLineEdit _bottleDosageEdit;
     private readonly ContentButton _fillBottleBtn;
     private readonly ContentButton _fillSyringeBtn;
     private readonly ContentLabel _statusLabel;
 
+    private ChemMasterUiState? _lastState;
+    private ChemMasterReagentAmount _selectedAmount = ChemMasterReagentAmount.U10;
+    private ColumnSortMode _inputSort = ColumnSortMode.None;
+    private ColumnSortMode _bufferSort = ColumnSortMode.None;
+    private string? _selectedInputReagentId;
+    private string? _selectedBufferReagentId;
+    private bool _showPackageOverlay;
+    private PackageTargetType _packageStepTarget = PackageTargetType.None;
+
     public ChemMasterUiControl()
     {
+        _proto = IoCManager.Resolve<IPrototypeManager>();
         HorizontalExpand = true;
         VerticalExpand = true;
+
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
 
         var root = new ContentBoxContainer
         {
@@ -58,141 +106,409 @@ public sealed class ChemMasterUiControl : ProgramUiControl
             Margin = new Thickness(6),
             SeparationOverride = 6
         };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
 
         var topBar = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            SeparationOverride = 6
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
         };
 
-        _modeBtn = new ContentButton { Text = "Mode: Transfer" };
-        _sortBtn = new ContentButton { Text = "Sort: None" };
-        _drawSourceBtn = new ContentButton { Text = "Draw: Buffer" };
+        var amountBar = new ContentPanelContainer
+        {
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0F1A26"),
+                BorderColor = Color.FromHex("#1F4B66"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 6,
+                ContentMarginRightOverride = 6,
+                ContentMarginTopOverride = 3,
+                ContentMarginBottomOverride = 3
+            }
+        };
+        var amountRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            SeparationOverride = 4,
+            VerticalAlignment = VAlignment.Center
+        };
+        amountRow.AddChild(new ContentLabel
+        {
+            Text = "TRANSFER",
+            FontColorOverride = Color.FromHex("#7EBAD8"),
+            VerticalAlignment = VAlignment.Center
+        });
+        foreach (var (lbl, amt) in TransferAmounts)
+        {
+            var capturedAmt = amt;
+            var btn = new ContentButton
+            {
+                Text = lbl,
+                MinWidth = 34f,
+                SetHeight = 22f,
+                ToggleMode = true,
+                Pressed = amt == _selectedAmount
+            };
+            btn.OnPressed += _ =>
+            {
+                _selectedAmount = capturedAmt;
+                UpdateAmountButtons();
+            };
+            _amountButtons[amt] = btn;
+            amountRow.AddChild(btn);
+        }
+        amountBar.AddChild(amountRow);
 
-        var mixerBtn = new ContentButton { Text = "Mix & Combine" };
-        mixerBtn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.OpenMixer));
+        _drawSourceBtn = new ContentButton { Text = "Draw: Buffer", MinWidth = 104f, SetHeight = 26f };
+        _drawSourceBtn.OnPressed += _ =>
+        {
+            if (_lastState == null)
+                return;
+            var next = _lastState.DrawSource == ChemMasterDrawSource.Internal
+                ? ChemMasterDrawSource.External
+                : ChemMasterDrawSource.Internal;
+            SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.SetDrawSource, amount: (int) next));
+        };
 
-        var refreshBtn = new ContentButton { Text = "Refresh" };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.Refresh));
+        _packageOverlayBtn = new ContentButton
+        {
+            Text = "Package / Fill",
+            ToggleMode = true,
+            MinWidth = 112f,
+            SetHeight = 26f
+        };
+        _packageOverlayBtn.OnPressed += _ =>
+        {
+            _showPackageOverlay = !_showPackageOverlay;
+            if (_showPackageOverlay)
+                _packageStepTarget = PackageTargetType.None;
+            UpdateOverlayVisibility();
+        };
 
-        topBar.AddChild(_modeBtn);
-        topBar.AddChild(_sortBtn);
+        topBar.AddChild(amountBar);
+        topBar.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
         topBar.AddChild(_drawSourceBtn);
-        topBar.AddChild(mixerBtn);
-        topBar.AddChild(refreshBtn);
+        topBar.AddChild(_packageOverlayBtn);
 
-        var split = new ContentBoxContainer
+        // Two side-by-side columns: Input (left) | Transfer Arrows (center) | Buffer (right)
+        var columnsRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             VerticalExpand = true,
             SizeFlagsStretchRatio = 1.0f,
-            SeparationOverride = 8
+            SeparationOverride = 6
         };
 
-        // Left: Input & Buffer
-        var leftCol = new ContentBoxContainer
+        // Input column
+        var inputPanel = MakeColumnPanel();
+        var inputCol = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
             VerticalExpand = true,
-            SizeFlagsStretchRatio = 1.1f,
             SeparationOverride = 6
         };
-
         var inputHeader = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            SeparationOverride = 4
+            SeparationOverride = 4,
+            VerticalAlignment = VAlignment.Center
         };
-        _inputLabel = new ContentLabel { Text = "Input: None", HorizontalExpand = true };
-        _ejectInputBtn = new ContentButton { Text = "Eject", Disabled = true };
+        _inputLabel = new ContentLabel
+        {
+            Text = "No beaker",
+            HorizontalExpand = true,
+            ClipText = true,
+            FontColorOverride = Color.FromHex("#E0F7FA")
+        };
+        _inputSortBtn = new ContentButton { Text = "Sort: None", MinWidth = 82f, SetHeight = 24f };
+        _inputSortBtn.OnPressed += _ =>
+        {
+            _inputSort = NextSort(_inputSort);
+            _inputSortBtn.Text = $"Sort: {_inputSort}";
+            if (_lastState != null)
+                BuildReagentRows(_inputReagentsBox!, _lastState.InputReagents, fromBuffer: false, _inputSort, _selectedInputReagentId);
+        };
+        _ejectInputBtn = new ContentButton { Text = "Eject", Disabled = true, MinWidth = 56f, SetHeight = 24f };
         _ejectInputBtn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.EjectInput));
         inputHeader.AddChild(_inputLabel);
+        inputHeader.AddChild(_inputSortBtn);
         inputHeader.AddChild(_ejectInputBtn);
 
         var inputScroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true, SizeFlagsStretchRatio = 1.0f };
         _inputReagentsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, SeparationOverride = 3 };
         inputScroll.AddChild(_inputReagentsBox);
 
-        _bufferLabel = new ContentLabel { Text = "Buffer: 0u" };
-        var bufferScroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true, SizeFlagsStretchRatio = 1.0f };
-        _bufferReagentsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, SeparationOverride = 3 };
-        bufferScroll.AddChild(_bufferReagentsBox);
+        inputCol.AddChild(inputHeader);
+        inputCol.AddChild(inputScroll);
+        inputPanel.AddChild(inputCol);
 
-        leftCol.AddChild(inputHeader);
-        leftCol.AddChild(inputScroll);
-        leftCol.AddChild(_bufferLabel);
-        leftCol.AddChild(bufferScroll);
+        // Center transfer arrows column
+        var transferCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            VerticalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            SeparationOverride = 8
+        };
+        _transferToBufferBtn = new ContentButton
+        {
+            Text = ">>",
+            MinWidth = 38f,
+            SetHeight = 32f,
+            ToolTip = "Transfer from Input to Buffer"
+        };
+        _transferToBufferBtn.OnPressed += _ => TransferColumn(fromBuffer: false);
 
-        // Right: Output controls
-        var rightCol = new ContentBoxContainer
+        _transferToInputBtn = new ContentButton
+        {
+            Text = "<<",
+            MinWidth = 38f,
+            SetHeight = 32f,
+            ToolTip = "Transfer from Buffer to Input"
+        };
+        _transferToInputBtn.OnPressed += _ => TransferColumn(fromBuffer: true);
+
+        transferCol.AddChild(_transferToBufferBtn);
+        transferCol.AddChild(_transferToInputBtn);
+
+        // Buffer column
+        var bufferPanel = MakeColumnPanel();
+        var bufferCol = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
             HorizontalExpand = true,
             VerticalExpand = true,
-            SizeFlagsStretchRatio = 0.9f,
             SeparationOverride = 6
         };
-
-        var outHeader = new ContentBoxContainer
+        var bufferHeader = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
-            SeparationOverride = 4
+            SeparationOverride = 4,
+            VerticalAlignment = VAlignment.Center
         };
-        _outputLabel = new ContentLabel { Text = "Output: None", HorizontalExpand = true };
-        _ejectOutputBtn = new ContentButton { Text = "Eject", Disabled = true };
-        _ejectOutputBtn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.EjectOutput));
-        outHeader.AddChild(_outputLabel);
-        outHeader.AddChild(_ejectOutputBtn);
+        _bufferLabel = new ContentLabel
+        {
+            Text = "Buffer: 0u",
+            HorizontalExpand = true,
+            ClipText = true,
+            FontColorOverride = Color.FromHex("#E0F7FA")
+        };
+        _bufferSortBtn = new ContentButton { Text = "Sort: None", MinWidth = 82f, SetHeight = 24f };
+        _bufferSortBtn.OnPressed += _ =>
+        {
+            _bufferSort = NextSort(_bufferSort);
+            _bufferSortBtn.Text = $"Sort: {_bufferSort}";
+            if (_lastState != null)
+                BuildReagentRows(_bufferReagentsBox!, _lastState.BufferReagents, fromBuffer: true, _bufferSort, _selectedBufferReagentId);
+        };
+        bufferHeader.AddChild(_bufferLabel);
+        bufferHeader.AddChild(_bufferSortBtn);
 
-        _labelEdit = new ContentLineEdit { PlaceHolder = "Output Label (max 20 chars)" };
+        var bufferScroll = new ContentScrollContainer { HorizontalExpand = true, VerticalExpand = true, SizeFlagsStretchRatio = 1.0f };
+        _bufferReagentsBox = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true, SeparationOverride = 3 };
+        bufferScroll.AddChild(_bufferReagentsBox);
 
-        var pillRow = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
-        _pillDosageEdit = new ContentLineEdit { Text = "10", MinWidth = 45, PlaceHolder = "Dose" };
-        _pillCountEdit = new ContentLineEdit { Text = "1", MinWidth = 45, PlaceHolder = "Cnt" };
-        _createPillsBtn = new ContentButton { Text = "Create Pills", HorizontalExpand = true, Disabled = true };
+        bufferCol.AddChild(bufferHeader);
+        bufferCol.AddChild(bufferScroll);
+        bufferPanel.AddChild(bufferCol);
+
+        columnsRow.AddChild(inputPanel);
+        columnsRow.AddChild(transferCol);
+        columnsRow.AddChild(bufferPanel);
+
+        // Package / Fill Overlay (Opaque, step-based: Pills / Bottles / Syringes & Injectors)
+        _packageOverlay = new ContentPanelContainer
+        {
+            Visible = false,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0A141F"),
+                BorderColor = Color.FromHex("#00D4FF"),
+                BorderThickness = new Thickness(2),
+                ContentMarginLeftOverride = 12,
+                ContentMarginRightOverride = 12,
+                ContentMarginTopOverride = 10,
+                ContentMarginBottomOverride = 10
+            }
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(_packageOverlay, LayoutContainer.LayoutPreset.Wide, margin: 18);
+
+        var overlayBox = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 10
+        };
+
+        var overlayHeader = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
+        };
+        overlayHeader.AddChild(new ContentLabel
+        {
+            Text = "Package & Fill",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#00D4FF")
+        });
+        var closeOverlayBtn = new ContentButton { Text = "Close", MinWidth = 70f };
+        closeOverlayBtn.OnPressed += _ =>
+        {
+            _showPackageOverlay = false;
+            _packageStepTarget = PackageTargetType.None;
+            UpdateOverlayVisibility();
+        };
+        overlayHeader.AddChild(closeOverlayBtn);
+
+        // Step 1: Select loaded package type
+        _packageStep1Box = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8
+        };
+        _packageStep1Box.AddChild(new ContentLabel
+        {
+            Text = "Step 1: Choose target container (greyed out if not loaded)",
+            FontColorOverride = Color.FromHex("#88CCCC")
+        });
+
+        var choiceRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+        _choosePillsBtn = new ContentButton { Text = "Pills", HorizontalExpand = true, MinHeight = 40f, Disabled = true };
+        _choosePillsBtn.OnPressed += _ =>
+        {
+            _packageStepTarget = PackageTargetType.Pills;
+            UpdateOverlayVisibility();
+        };
+        _chooseBottleBtn = new ContentButton { Text = "Bottles", HorizontalExpand = true, MinHeight = 40f, Disabled = true };
+        _chooseBottleBtn.OnPressed += _ =>
+        {
+            _packageStepTarget = PackageTargetType.Bottle;
+            UpdateOverlayVisibility();
+        };
+        _chooseSyringeBtn = new ContentButton { Text = "Syringes / Injectors", HorizontalExpand = true, MinHeight = 40f, Disabled = true };
+        _chooseSyringeBtn.OnPressed += _ =>
+        {
+            _packageStepTarget = PackageTargetType.Syringe;
+            UpdateOverlayVisibility();
+        };
+        choiceRow.AddChild(_choosePillsBtn);
+        choiceRow.AddChild(_chooseBottleBtn);
+        choiceRow.AddChild(_chooseSyringeBtn);
+
+        var mixerBtn = new ContentButton { Text = "Mix & Combine Formula", HorizontalExpand = true, MinHeight = 30f };
+        mixerBtn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.OpenMixer));
+
+        _packageStep1Box.AddChild(choiceRow);
+        _packageStep1Box.AddChild(mixerBtn);
+
+        // Step 2: Configure dosage, label & execute
+        _packageStep2Box = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SeparationOverride = 8,
+            Visible = false
+        };
+        var step2Header = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
+        };
+        var backStepBtn = new ContentButton { Text = "<- Back", MinWidth = 72f };
+        backStepBtn.OnPressed += _ =>
+        {
+            _packageStepTarget = PackageTargetType.None;
+            UpdateOverlayVisibility();
+        };
+        _packageStep2Title = new ContentLabel
+        {
+            Text = "Step 2: Configure",
+            HorizontalExpand = true,
+            FontColorOverride = Color.FromHex("#88CCCC")
+        };
+        step2Header.AddChild(backStepBtn);
+        step2Header.AddChild(_packageStep2Title);
+
+        _labelEdit = new ContentLineEdit { PlaceHolder = "Output Label (max 20 chars)", MinHeight = 26f };
+
+        _pillRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
+        };
+        _pillDosageEdit = new ContentLineEdit { Text = "10", MinWidth = 54f, PlaceHolder = "Dose" };
+        _pillCountEdit = new ContentLineEdit { Text = "1", MinWidth = 54f, PlaceHolder = "Cnt" };
+        _createPillsBtn = new ContentButton { Text = "Create Pills", HorizontalExpand = true, Disabled = true, MinHeight = 28f };
         _createPillsBtn.OnPressed += _ =>
         {
             var dose = uint.TryParse(_pillDosageEdit.Text, out var d) ? Math.Max(1u, d) : 10u;
             var cnt = uint.TryParse(_pillCountEdit.Text, out var c) ? Math.Max(1u, c) : 1u;
             SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.CreatePills, dosage: dose, count: cnt, label: _labelEdit.Text));
         };
-        pillRow.AddChild(new ContentLabel { Text = "Dose:" });
-        pillRow.AddChild(_pillDosageEdit);
-        pillRow.AddChild(new ContentLabel { Text = "Qty:" });
-        pillRow.AddChild(_pillCountEdit);
-        pillRow.AddChild(_createPillsBtn);
+        _pillRow.AddChild(new ContentLabel { Text = "Pill Dose:" });
+        _pillRow.AddChild(_pillDosageEdit);
+        _pillRow.AddChild(new ContentLabel { Text = "Qty:" });
+        _pillRow.AddChild(_pillCountEdit);
+        _pillRow.AddChild(_createPillsBtn);
 
-        var liquidRow = new ContentBoxContainer { Orientation = ContentBoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 4 };
-        _bottleDosageEdit = new ContentLineEdit { Text = "30", MinWidth = 50, PlaceHolder = "Dose" };
-        _fillBottleBtn = new ContentButton { Text = "Fill Bottle", HorizontalExpand = true, Disabled = true };
+        _liquidRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 6,
+            VerticalAlignment = VAlignment.Center
+        };
+        _bottleDosageEdit = new ContentLineEdit { Text = "30", MinWidth = 54f, PlaceHolder = "Dose" };
+        _fillBottleBtn = new ContentButton { Text = "Fill Bottle", HorizontalExpand = true, Disabled = true, MinHeight = 28f };
         _fillBottleBtn.OnPressed += _ =>
         {
             var dose = uint.TryParse(_bottleDosageEdit.Text, out var d) ? Math.Max(1u, d) : 30u;
             SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.OutputBottle, dosage: dose, label: _labelEdit.Text));
         };
-        _fillSyringeBtn = new ContentButton { Text = "Fill Syringe", HorizontalExpand = true, Disabled = true };
+        _fillSyringeBtn = new ContentButton { Text = "Fill Syringe", HorizontalExpand = true, Disabled = true, MinHeight = 28f };
         _fillSyringeBtn.OnPressed += _ =>
         {
             var dose = uint.TryParse(_bottleDosageEdit.Text, out var d) ? Math.Max(1u, d) : 15u;
             SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.OutputSyringe, dosage: dose, label: _labelEdit.Text));
         };
-        liquidRow.AddChild(new ContentLabel { Text = "Dose:" });
-        liquidRow.AddChild(_bottleDosageEdit);
-        liquidRow.AddChild(_fillBottleBtn);
-        liquidRow.AddChild(_fillSyringeBtn);
+        _liquidRow.AddChild(new ContentLabel { Text = "Liquid Dose:" });
+        _liquidRow.AddChild(_bottleDosageEdit);
+        _liquidRow.AddChild(_fillBottleBtn);
+        _liquidRow.AddChild(_fillSyringeBtn);
 
-        rightCol.AddChild(outHeader);
-        rightCol.AddChild(_labelEdit);
-        rightCol.AddChild(pillRow);
-        rightCol.AddChild(liquidRow);
+        _packageStep2Box.AddChild(step2Header);
+        _packageStep2Box.AddChild(_labelEdit);
+        _packageStep2Box.AddChild(_pillRow);
+        _packageStep2Box.AddChild(_liquidRow);
 
-        split.AddChild(leftCol);
-        split.AddChild(rightCol);
+        overlayBox.AddChild(overlayHeader);
+        overlayBox.AddChild(_packageStep1Box);
+        overlayBox.AddChild(_packageStep2Box);
+        _packageOverlay.AddChild(overlayBox);
 
         _statusLabel = new ContentLabel
         {
@@ -202,9 +518,101 @@ public sealed class ChemMasterUiControl : ProgramUiControl
         };
 
         root.AddChild(topBar);
-        root.AddChild(split);
+        root.AddChild(columnsRow);
         root.AddChild(_statusLabel);
-        AddChild(root);
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_packageOverlay);
+        AddChild(rootLayout);
+    }
+
+    private static ContentPanelContainer MakeColumnPanel() => new()
+    {
+        HorizontalExpand = true,
+        VerticalExpand = true,
+        SizeFlagsStretchRatio = 1.0f,
+        PanelOverride = new StyleBoxFlat
+        {
+            BackgroundColor = Color.FromHex("#0F1A26"),
+            BorderColor = Color.FromHex("#1F4B66"),
+            BorderThickness = new Thickness(1),
+            ContentMarginLeftOverride = 8,
+            ContentMarginRightOverride = 8,
+            ContentMarginTopOverride = 6,
+            ContentMarginBottomOverride = 6
+        }
+    };
+
+    private static ColumnSortMode NextSort(ColumnSortMode mode) => mode switch
+    {
+        ColumnSortMode.None => ColumnSortMode.Name,
+        ColumnSortMode.Name => ColumnSortMode.Amount,
+        _ => ColumnSortMode.None
+    };
+
+    private void UpdateAmountButtons()
+    {
+        foreach (var (amt, btn) in _amountButtons)
+            btn.Pressed = amt == _selectedAmount;
+    }
+
+    private void UpdateOverlayVisibility()
+    {
+        _packageOverlay.Visible = _showPackageOverlay;
+        _packageOverlayBtn.Pressed = _showPackageOverlay;
+
+        var isStep2 = _packageStepTarget != PackageTargetType.None;
+        _packageStep1Box.Visible = !isStep2;
+        _packageStep2Box.Visible = isStep2;
+
+        if (isStep2)
+        {
+            _packageStep2Title.Text = _packageStepTarget switch
+            {
+                PackageTargetType.Pills => "Step 2: Create Pills",
+                PackageTargetType.Bottle => "Step 2: Fill Bottle",
+                PackageTargetType.Syringe => "Step 2: Fill Syringe / Injector",
+                _ => "Step 2: Configure"
+            };
+            _pillRow.Visible = _packageStepTarget == PackageTargetType.Pills;
+            _liquidRow.Visible = _packageStepTarget is PackageTargetType.Bottle or PackageTargetType.Syringe;
+            _fillBottleBtn.Visible = _packageStepTarget == PackageTargetType.Bottle;
+            _fillSyringeBtn.Visible = _packageStepTarget == PackageTargetType.Syringe;
+        }
+    }
+
+    private void TransferColumn(bool fromBuffer)
+    {
+        if (_lastState == null)
+            return;
+
+        var list = fromBuffer ? _lastState.BufferReagents : _lastState.InputReagents;
+        if (list.Count == 0)
+            return;
+
+        var selectedId = fromBuffer ? _selectedBufferReagentId : _selectedInputReagentId;
+        var target = !string.IsNullOrEmpty(selectedId)
+            ? list.FirstOrDefault(r => r.ReagentId == selectedId)
+            : null;
+
+        if (target != null)
+        {
+            SendProgramMessage(new ChemMasterActionMessage(
+                ChemMasterAction.ReagentAction,
+                reagentId: target.ReagentId,
+                amount: (int) _selectedAmount,
+                fromBuffer: fromBuffer));
+            return;
+        }
+
+        // No single reagent selected: transfer every reagent in the column.
+        foreach (var r in list)
+        {
+            SendProgramMessage(new ChemMasterActionMessage(
+                ChemMasterAction.ReagentAction,
+                reagentId: r.ReagentId,
+                amount: (int) _selectedAmount,
+                fromBuffer: fromBuffer));
+        }
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -212,73 +620,144 @@ public sealed class ChemMasterUiControl : ProgramUiControl
         if (raw is not ChemMasterUiState state)
             return;
 
-        _modeBtn.Text = $"Mode: {state.Mode}";
-        _modeBtn.OnPressed += _ =>
-        {
-            var next = state.Mode == ChemMasterMode.Transfer ? ChemMasterMode.Discard : ChemMasterMode.Transfer;
-            SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.SetMode, amount: (int) next));
-        };
-
-        _sortBtn.Text = $"Sort: {state.SortingType}";
-        _sortBtn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.CycleSort));
-
+        _lastState = state;
         _drawSourceBtn.Text = state.DrawSource == ChemMasterDrawSource.Internal ? "Draw: Buffer" : "Draw: Beaker";
-        _drawSourceBtn.OnPressed += _ =>
-        {
-            var next = state.DrawSource == ChemMasterDrawSource.Internal ? ChemMasterDrawSource.External : ChemMasterDrawSource.Internal;
-            SendProgramMessage(new ChemMasterActionMessage(ChemMasterAction.SetDrawSource, amount: (int) next));
-        };
 
         _inputLabel.Text = string.IsNullOrEmpty(state.InputContainerName)
-            ? "Input: No beaker"
-            : $"Input: {state.InputContainerName} ({state.InputVolume:0.##}/{state.InputMaxVolume:0.##}u)";
+            ? "No beaker"
+            : state.InputContainerName;
         _ejectInputBtn.Disabled = string.IsNullOrEmpty(state.InputContainerName);
 
         _bufferLabel.Text = $"Buffer: {state.BufferVolume:0.##}u";
 
-        _outputLabel.Text = string.IsNullOrEmpty(state.OutputContainerName)
-            ? "Output: No container"
-            : $"Output: {state.OutputContainerName} ({state.OutputVolume:0.##}/{state.OutputMaxVolume:0.##})";
-        _ejectOutputBtn.Disabled = string.IsNullOrEmpty(state.OutputContainerName);
-        _createPillsBtn.Disabled = !state.OutputHoldsEntities;
-        _fillBottleBtn.Disabled = !state.OutputHoldsReagents || state.OutputIsSyringe;
-        _fillSyringeBtn.Disabled = !state.OutputIsSyringe;
+        if (_selectedInputReagentId != null && state.InputReagents.All(r => r.ReagentId != _selectedInputReagentId))
+            _selectedInputReagentId = null;
+        if (_selectedBufferReagentId != null && state.BufferReagents.All(r => r.ReagentId != _selectedBufferReagentId))
+            _selectedBufferReagentId = null;
+
+        _transferToBufferBtn.Disabled = state.InputReagents.Count == 0;
+        _transferToInputBtn.Disabled = state.BufferReagents.Count == 0 || string.IsNullOrEmpty(state.InputContainerName);
+
+        var canPills = state.OutputHoldsEntities;
+        var canBottle = state.OutputHoldsReagents && !state.OutputIsSyringe;
+        var canSyringe = state.OutputIsSyringe;
+
+        _choosePillsBtn.Disabled = !canPills;
+        _chooseBottleBtn.Disabled = !canBottle;
+        _chooseSyringeBtn.Disabled = !canSyringe;
+
+        if ((_packageStepTarget == PackageTargetType.Pills && !canPills) ||
+            (_packageStepTarget == PackageTargetType.Bottle && !canBottle) ||
+            (_packageStepTarget == PackageTargetType.Syringe && !canSyringe))
+        {
+            _packageStepTarget = PackageTargetType.None;
+        }
+
+        _createPillsBtn.Disabled = !canPills;
+        _fillBottleBtn.Disabled = !canBottle;
+        _fillSyringeBtn.Disabled = !canSyringe;
 
         _statusLabel.Text = state.StatusMessage;
         _statusLabel.Visible = !string.IsNullOrWhiteSpace(state.StatusMessage);
 
-        BuildReagentRows(_inputReagentsBox, state.InputReagents, fromBuffer: false);
-        BuildReagentRows(_bufferReagentsBox, state.BufferReagents, fromBuffer: true);
+        BuildReagentRows(_inputReagentsBox, state.InputReagents, fromBuffer: false, _inputSort, _selectedInputReagentId);
+        BuildReagentRows(_bufferReagentsBox, state.BufferReagents, fromBuffer: true, _bufferSort, _selectedBufferReagentId);
+        UpdateOverlayVisibility();
     }
 
-    private void BuildReagentRows(ContentBoxContainer container, List<ChemReagentEntryDto> reagents, bool fromBuffer)
+    private void BuildReagentRows(
+        ContentBoxContainer container,
+        List<ChemReagentEntryDto> reagents,
+        bool fromBuffer,
+        ColumnSortMode sortMode,
+        string? selectedId)
     {
         container.RemoveAllChildren();
-        foreach (var r in reagents)
+
+        IEnumerable<ChemReagentEntryDto> ordered = sortMode switch
         {
+            ColumnSortMode.Name => reagents.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase),
+            ColumnSortMode.Amount => reagents.OrderByDescending(r => r.Quantity).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase),
+            _ => reagents
+        };
+
+        var items = ordered.ToList();
+        if (items.Count == 0)
+        {
+            container.AddChild(new ContentLabel
+            {
+                Text = fromBuffer ? "Buffer is empty." : "No reagents in input.",
+                FontColorOverride = Color.FromHex("#78909C")
+            });
+            return;
+        }
+
+        foreach (var r in items)
+        {
+            var rid = r.ReagentId;
+            var isSelected = rid == selectedId;
+            var reagentColor = _proto.TryIndex<ReagentPrototype>(rid, out var reagentProto)
+                ? reagentProto.SubstanceColor
+                : Color.FromHex("#4FC3F7");
+
             var row = new ContentBoxContainer
             {
                 Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
                 HorizontalExpand = true,
-                SeparationOverride = 3
+                SeparationOverride = 4,
+                VerticalAlignment = VAlignment.Center
             };
-            row.AddChild(new ContentLabel
+
+            var selectBtn = new ContentButton
             {
                 Text = $"{r.Name}: {r.Quantity:0.##}u",
-                HorizontalExpand = true
-            });
-
-            var rid = r.ReagentId;
-            foreach (var (lbl, amt) in TransferAmounts)
+                HorizontalExpand = true,
+                MinHeight = 24f,
+                ToggleMode = true,
+                Pressed = isSelected
+            };
+            selectBtn.Label.ClipText = true;
+            selectBtn.Label.FontColorOverride = isSelected ? Color.White : reagentColor;
+            selectBtn.OnPressed += _ =>
             {
-                var btn = new ContentButton { Text = lbl, MinWidth = 28 };
-                var capturedAmt = (int) amt;
-                btn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(
-                    ChemMasterAction.ReagentAction,
-                    reagentId: rid,
-                    amount: capturedAmt,
-                    fromBuffer: fromBuffer));
-                row.AddChild(btn);
+                if (fromBuffer)
+                    _selectedBufferReagentId = _selectedBufferReagentId == rid ? null : rid;
+                else
+                    _selectedInputReagentId = _selectedInputReagentId == rid ? null : rid;
+
+                if (_lastState != null)
+                {
+                    BuildReagentRows(
+                        container,
+                        fromBuffer ? _lastState.BufferReagents : _lastState.InputReagents,
+                        fromBuffer,
+                        fromBuffer ? _bufferSort : _inputSort,
+                        fromBuffer ? _selectedBufferReagentId : _selectedInputReagentId);
+                }
+            };
+
+            var arrowBtn = new ContentButton
+            {
+                Text = fromBuffer ? "<<" : ">>",
+                MinWidth = 32f,
+                MinHeight = 24f,
+                ToolTip = fromBuffer ? "Transfer to Input" : "Transfer to Buffer"
+            };
+            arrowBtn.OnPressed += _ => SendProgramMessage(new ChemMasterActionMessage(
+                ChemMasterAction.ReagentAction,
+                reagentId: rid,
+                amount: (int) _selectedAmount,
+                fromBuffer: fromBuffer));
+
+            if (fromBuffer)
+            {
+                row.AddChild(arrowBtn);
+                row.AddChild(selectBtn);
+            }
+            else
+            {
+                row.AddChild(selectBtn);
+                row.AddChild(arrowBtn);
             }
 
             container.AddChild(row);

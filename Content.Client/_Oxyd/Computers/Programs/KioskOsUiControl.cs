@@ -14,7 +14,7 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// </summary>
 public sealed class KioskOsUiControl : BaseOsUiControl
 {
-    private readonly ContentLabel _headerLabel;
+    private readonly ContentPanelContainer _topPanel;
     private readonly ContentButton _swipeUnlockBtn;
     private readonly ContentLabel _statusLabel;
 
@@ -31,9 +31,10 @@ public sealed class KioskOsUiControl : BaseOsUiControl
             RectClipContent = true
         };
 
-        var topPanel = new ContentPanelContainer
+        _topPanel = new ContentPanelContainer
         {
             HorizontalExpand = true,
+            Visible = false,
             PanelOverride = new StyleBoxFlat
             {
                 BackgroundColor = Color.FromHex("#111923"),
@@ -54,23 +55,17 @@ public sealed class KioskOsUiControl : BaseOsUiControl
             VerticalAlignment = VAlignment.Center
         };
 
-        _headerLabel = new ContentLabel
-        {
-            Text = "[KIOSK LOCKED]",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#9EC8E6")
-        };
+        topRow.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
 
         _swipeUnlockBtn = new ContentButton
         {
-            Text = "Swipe ID (Unlock OS)",
+            Text = "Swipe ID",
             Visible = false
         };
         _swipeUnlockBtn.OnPressed += _ => SendProgramMessage(new KioskOsSwipeAuthMessage());
 
-        topRow.AddChild(_headerLabel);
         topRow.AddChild(_swipeUnlockBtn);
-        topPanel.AddChild(topRow);
+        _topPanel.AddChild(topRow);
 
         _statusLabel = new ContentLabel
         {
@@ -82,7 +77,7 @@ public sealed class KioskOsUiControl : BaseOsUiControl
         ChildViewport.SizeFlagsStretchRatio = 1.0f;
         ChildViewport.Visible = true;
 
-        root.AddChild(topPanel);
+        root.AddChild(_topPanel);
         root.AddChild(_statusLabel);
         root.AddChild(ChildViewport);
         AddChild(root);
@@ -94,8 +89,9 @@ public sealed class KioskOsUiControl : BaseOsUiControl
             return;
 
         ActiveChildNet = state.ActiveChildProgram;
-        _headerLabel.Text = $"[KIOSK LOCKED] {state.HostName}";
-        _swipeUnlockBtn.Visible = state.HasIdReader;
+        var showTopBar = state.HasIdReader && state.ActiveChildProgram == null;
+        _topPanel.Visible = showTopBar;
+        _swipeUnlockBtn.Visible = showTopBar;
 
         _statusLabel.Text = state.StatusMessage;
         _statusLabel.Visible = !string.IsNullOrWhiteSpace(state.StatusMessage);

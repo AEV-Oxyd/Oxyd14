@@ -319,6 +319,9 @@ public sealed partial class NetworkRouterSystem
             EnsureRouterNetworksBuilt();
             ValidateActiveCrossRouterConnections();
         }
+
+        var ev = new NetworkResearchServiceChangedEvent(null, true);
+        RaiseLocalEvent(ref ev);
     }
 
     private bool HasAnyActiveTransitConnections()

@@ -16,14 +16,14 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
     private const float GuidColWidth = 86f;
     private const float TypeColWidth = 96f;
     private const float AuthColWidth = 132f;
+    private const float NameColWidth = 180f;
 
-    private readonly ContentLabel _headerLabel;
     private readonly ContentLabel _statusLabel;
     private readonly ContentButton _probeBtn;
     private readonly ContentButton _discoverableBtn;
     private readonly ContentLineEdit _searchInput;
-    private readonly ContentBoxContainer _deviceListContainer;
-    private readonly Dictionary<string, ContentButton> _filterButtons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ContentDropdown _filterDropdown;
+    private readonly ContentRecyclerView _deviceRecycler;
 
     private NetNavigatorUiState? _lastState;
     private string _categoryFilter = "All";
@@ -33,6 +33,19 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
         HorizontalExpand = true;
         VerticalExpand = true;
 
+        var layout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true
+        };
+        var overlayLayer = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            MouseFilter = MouseFilterMode.Ignore
+        };
+        LayoutContainer.SetAnchorPreset(overlayLayer, LayoutContainer.LayoutPreset.Wide);
+
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -41,6 +54,7 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
             Margin = new Thickness(6),
             SeparationOverride = 5
         };
+        LayoutContainer.SetAnchorPreset(root, LayoutContainer.LayoutPreset.Wide);
 
         var topRow = new ContentBoxContainer
         {
@@ -49,15 +63,24 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
             SeparationOverride = 5
         };
 
-        _headerLabel = new ContentLabel
+        _searchInput = new ContentLineEdit
         {
-            Name = "NetNavigatorHeaderLabel",
-            Text = "NETNAVIGATOR — Network Discovery",
+            Name = "NetNavigatorSearchInput",
+            PlaceHolder = "Filter GUID, name, type, auth, or ports...",
             HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            VerticalAlignment = VAlignment.Center,
-            FontColorOverride = Color.FromHex("#66EEFF")
+            MinHeight = 24f
+        };
+        _searchInput.OnTextChanged += _ => RebuildDeviceTable();
+
+        _filterDropdown = new ContentDropdown(overlayLayer, minWidth: 120f, minHeight: 24f)
+        {
+            Name = "NetNavigatorFilterDropdown"
+        };
+        _filterDropdown.SetOptions(new[] { "All", "Servers", "Power", "Atmos", "Cameras", "Computers", "Auth Req" }, "All");
+        _filterDropdown.OnSelected += selected =>
+        {
+            _categoryFilter = selected;
+            RebuildDeviceTable();
         };
 
         _discoverableBtn = new ContentButton
@@ -78,7 +101,8 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
         };
         _probeBtn.OnPressed += _ => SendProgramMessage(new NetNavigatorActionMessage(NetNavigatorAction.Probe));
 
-        topRow.AddChild(_headerLabel);
+        topRow.AddChild(_searchInput);
+        topRow.AddChild(_filterDropdown);
         topRow.AddChild(_discoverableBtn);
         topRow.AddChild(_probeBtn);
         root.AddChild(topRow);
@@ -90,56 +114,10 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
             HorizontalExpand = true,
             WordWrap = false,
             ClipText = true,
+            Visible = false,
             FontColorOverride = Color.FromHex("#88AAB8")
         };
         root.AddChild(_statusLabel);
-
-        var filterRow = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 5
-        };
-
-        _searchInput = new ContentLineEdit
-        {
-            Name = "NetNavigatorSearchInput",
-            PlaceHolder = "Filter GUID, name, type, auth, or services...",
-            HorizontalExpand = true,
-            MinHeight = 24f
-        };
-        _searchInput.OnTextChanged += _ => RebuildDeviceTable();
-        filterRow.AddChild(_searchInput);
-
-        var catWrap = new ContentWrapContainer
-        {
-            HorizontalSeparation = 3,
-            VerticalSeparation = 2,
-            VerticalAlignment = VAlignment.Center
-        };
-        foreach (var cat in new[] { "All", "Servers", "Power/Atmos", "Cameras", "Computers", "Auth Req" })
-        {
-            var captured = cat;
-            var btn = new ContentButton
-            {
-                Name = $"NetNavigatorFilter_{cat.Replace("/", "_")}",
-                Text = cat,
-                MinHeight = 24f,
-                Pressed = cat == "All"
-            };
-            btn.Label.Margin = new Thickness(5, 2);
-            btn.OnPressed += _ =>
-            {
-                _categoryFilter = captured;
-                foreach (var (k, b) in _filterButtons)
-                    b.Pressed = string.Equals(k, _categoryFilter, StringComparison.OrdinalIgnoreCase);
-                RebuildDeviceTable();
-            };
-            _filterButtons[cat] = btn;
-            catWrap.AddChild(btn);
-        }
-        filterRow.AddChild(catWrap);
-        root.AddChild(filterRow);
 
         var colHeaderPanel = new ContentPanelContainer
         {
@@ -165,9 +143,10 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
         colHeaderRow.AddChild(MakeHeaderCell("GUID", GuidColWidth));
         colHeaderRow.AddChild(MakeHeaderCell("TYPE", TypeColWidth));
         colHeaderRow.AddChild(MakeHeaderCell("AUTH", AuthColWidth));
+        colHeaderRow.AddChild(MakeHeaderCell("NAME", NameColWidth));
         colHeaderRow.AddChild(new ContentLabel
         {
-            Text = "DEVICE / DETAILS",
+            Text = "PORTS",
             HorizontalExpand = true,
             WordWrap = false,
             ClipText = true,
@@ -176,25 +155,20 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
         colHeaderPanel.AddChild(colHeaderRow);
         root.AddChild(colHeaderPanel);
 
-        var scroll = new ContentScrollContainer
+        _deviceRecycler = new ContentRecyclerView
         {
             Name = "NetNavigatorScroll",
             HorizontalExpand = true,
             VerticalExpand = true,
+            ItemHeight = 30f,
+            Separation = 4f,
             AlwaysShowBackground = true
         };
-        _deviceListContainer = new ContentBoxContainer
-        {
-            Name = "NetNavigatorDeviceList",
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 4,
-            Margin = new Thickness(2)
-        };
-        scroll.AddChild(_deviceListContainer);
-        root.AddChild(scroll);
+        root.AddChild(_deviceRecycler);
 
-        AddChild(root);
+        layout.AddChild(root);
+        layout.AddChild(overlayLayer);
+        AddChild(layout);
     }
 
     private static ContentLabel MakeHeaderCell(string text, float width) => new()
@@ -213,8 +187,6 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
             return;
 
         _lastState = state;
-        var netStatus = state.IsOnline ? $"Router [{state.RouterGuid}]" : "OFFLINE";
-        _headerLabel.Text = $"NETNAVIGATOR — {netStatus} ({state.Devices.Count} devices)";
         _discoverableBtn.Text = state.LocalDiscoverable ? "Visible: ON" : "Visible: OFF";
         _discoverableBtn.Pressed = state.LocalDiscoverable;
 
@@ -232,8 +204,8 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
         {
             "Servers" => dev.DeviceType.Equals("Data Server", StringComparison.OrdinalIgnoreCase) ||
                          dev.DeviceType.Equals("Router", StringComparison.OrdinalIgnoreCase),
-            "Power/Atmos" => dev.DeviceType.Equals("APC", StringComparison.OrdinalIgnoreCase) ||
-                             dev.DeviceType.Equals("Air Alarm", StringComparison.OrdinalIgnoreCase),
+            "Power" => dev.DeviceType.Equals("APC", StringComparison.OrdinalIgnoreCase),
+            "Atmos" => dev.DeviceType.Equals("Air Alarm", StringComparison.OrdinalIgnoreCase),
             "Cameras" => dev.DeviceType.Equals("Camera", StringComparison.OrdinalIgnoreCase),
             "Computers" => dev.DeviceType.Equals("Workstation", StringComparison.OrdinalIgnoreCase) ||
                            dev.DeviceType.Equals("PDA", StringComparison.OrdinalIgnoreCase) ||
@@ -246,24 +218,23 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
 
     private void RebuildDeviceTable()
     {
-        _deviceListContainer.RemoveAllChildren();
         if (_lastState == null)
+        {
+            _deviceRecycler.EmptyText = string.Empty;
+            _deviceRecycler.SetItems(0, static (_, _) => new ContentLabel());
             return;
+        }
 
         if (!_lastState.IsOnline)
         {
-            _deviceListContainer.AddChild(new ContentLabel
-            {
-                Text = "Network offline — no router connection.",
-                HorizontalExpand = true,
-                FontColorOverride = Color.FromHex("#FFD166"),
-                Margin = new Thickness(6)
-            });
+            _deviceRecycler.EmptyColor = Color.FromHex("#FFD166");
+            _deviceRecycler.EmptyText = "Network offline — no router connection.";
+            _deviceRecycler.SetItems(0, static (_, _) => new ContentLabel());
             return;
         }
 
         var query = (_searchInput.Text ?? string.Empty).Trim();
-        var shown = 0;
+        var filtered = new List<DiscoverableNetworkDeviceDto>();
 
         foreach (var dev in _lastState.Devices)
         {
@@ -280,7 +251,17 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
                 continue;
             }
 
-            shown++;
+            filtered.Add(dev);
+        }
+
+        _deviceRecycler.EmptyColor = Color.FromHex("#8899AA");
+        _deviceRecycler.EmptyText = _lastState.Devices.Count == 0
+            ? "No discoverable devices responded to probe."
+            : "No discovered devices match your filter.";
+
+        _deviceRecycler.SetItems(filtered.Count, (idx, _) =>
+        {
+            var dev = filtered[idx];
             var card = new ContentPanelContainer
             {
                 Name = "NetNavigatorDeviceRow",
@@ -340,36 +321,34 @@ public sealed class NetNavigatorUiControl : ProgramUiControl
                 FontColorOverride = dev.AuthRequired ? Color.FromHex("#FFD166") : Color.FromHex("#66EEAA")
             });
 
-            var detailText = string.IsNullOrEmpty(dev.ExtraInfo)
-                ? dev.Name
-                : $"{dev.Name}  —  {dev.ExtraInfo}";
+            var tip = $"{dev.Name} [{dev.Guid}] | Type: {dev.DeviceType} | Auth: {dev.AuthSummary}{(string.IsNullOrEmpty(dev.ExtraInfo) ? string.Empty : $" | {dev.ExtraInfo}")}";
             row.AddChild(new ContentLabel
             {
-                Name = "NetNavigatorDetailLabel",
-                Text = detailText,
-                ToolTip = $"{dev.Name} [{dev.Guid}] | Type: {dev.DeviceType} | Auth: {dev.AuthSummary}{(string.IsNullOrEmpty(dev.ExtraInfo) ? string.Empty : $" | {dev.ExtraInfo}")}",
-                HorizontalExpand = true,
+                Name = "NetNavigatorNameLabel",
+                Text = dev.Name,
+                ToolTip = tip,
+                MinWidth = NameColWidth,
+                MaxWidth = NameColWidth,
                 WordWrap = false,
                 ClipText = true,
                 VerticalAlignment = VAlignment.Center,
                 FontColorOverride = Color.FromHex("#EAF8FF")
             });
 
-            card.AddChild(row);
-            _deviceListContainer.AddChild(card);
-        }
-
-        if (shown == 0)
-        {
-            _deviceListContainer.AddChild(new ContentLabel
+            row.AddChild(new ContentLabel
             {
-                Text = _lastState.Devices.Count == 0
-                    ? "No discoverable devices responded to probe."
-                    : "No discovered devices match your filter.",
+                Name = "NetNavigatorPortsLabel",
+                Text = string.IsNullOrEmpty(dev.ExtraInfo) ? "-" : dev.ExtraInfo,
+                ToolTip = tip,
                 HorizontalExpand = true,
-                FontColorOverride = Color.FromHex("#8899AA"),
-                Margin = new Thickness(6)
+                WordWrap = false,
+                ClipText = true,
+                VerticalAlignment = VAlignment.Center,
+                FontColorOverride = string.IsNullOrEmpty(dev.ExtraInfo) ? OxydComputerTheme.TextMuted : Color.FromHex("#B8E2F4")
             });
-        }
+
+            card.AddChild(row);
+            return card;
+        });
     }
 }

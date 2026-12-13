@@ -37,6 +37,9 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Computers.Network;
 
+[ByRefEvent]
+public readonly record struct NetworkResearchServiceChangedEvent(EntityUid? ServerUid, bool Added);
+
 public sealed partial class NetworkRouterSystem : EntitySystem
 {
     [Dependency] private SharedDeviceGuidSystem _guid = default!;

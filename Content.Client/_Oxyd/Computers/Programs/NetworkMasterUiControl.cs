@@ -22,12 +22,12 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
     [Dependency] private IResourceCache _cache = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    private readonly ContentLabel _headerLabel;
-    private readonly ContentLabel _statusLabel;
     private readonly ContentLabel _selectedLabel;
     private readonly ContentButton _scanBtn;
     private readonly ContentButton _guidsBtn;
     private readonly ContentButton _linksBtn;
+    private readonly ContentButton _beaconsBtn;
+    private readonly ContentButton _fitMapBtn;
     private readonly ContentLineEdit _searchInput;
     private readonly OxydDeviceNavMapControl _mapControl;
     private readonly ContentPanelContainer _offlineBanner;
@@ -38,6 +38,7 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
     private bool _showGuids = true;
     private bool _showLinks = true;
     private readonly Dictionary<string, NetworkMasterDeviceNodeDto> _nodesByGuid = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _visibleGuids = new(StringComparer.OrdinalIgnoreCase);
 
     public NetworkMasterUiState? LastState => _lastState;
 
@@ -64,23 +65,57 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
             SeparationOverride = 5
         };
 
-        _headerLabel = new ContentLabel
+        _searchInput = new ContentLineEdit
         {
-            Name = "NetworkMasterHeaderLabel",
-            Text = "NETWORK MASTER — GPS Topology Map",
+            Name = "NetworkMasterSearchInput",
+            PlaceHolder = "Filter GUID, name, or type...",
             HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            VerticalAlignment = VAlignment.Center,
-            FontColorOverride = Color.FromHex("#66EEFF")
+            MinWidth = 140,
+            MinHeight = 24f
         };
+        _searchInput.OnTextChanged += _ => RebuildMap();
+
+        _mapControl = new OxydDeviceNavMapControl("NetworkMaster", showHeaderRow: false);
+        _mapControl.NavMap.PostWallDrawingAction += DrawConnectionLines;
+        _mapControl.NavMap.PostDrawAction += DrawGuidLabels;
+        _mapControl.MarkerSelected += key =>
+        {
+            _selectedGuid = key;
+            RebuildMap();
+        };
+
+        _beaconsBtn = new ContentButton
+        {
+            Name = "NetworkMasterBeaconsButton",
+            Text = "Beacons",
+            ToolTip = "Toggle station navmap area beacon labels",
+            MinWidth = 68,
+            MinHeight = 24f,
+            Pressed = _mapControl.NavMap.BeaconsVisible
+        };
+        _beaconsBtn.OnPressed += _ =>
+        {
+            var next = !_mapControl.NavMap.BeaconsVisible;
+            _mapControl.NavMap.BeaconsVisible = next;
+            _beaconsBtn.Pressed = next;
+        };
+
+        _fitMapBtn = new ContentButton
+        {
+            Name = "NetworkMasterFitMapButton",
+            Text = "Fit Map",
+            ToolTip = "Reset zoom and pan to fit the entire station map",
+            MinWidth = 64,
+            MinHeight = 24f
+        };
+        _fitMapBtn.OnPressed += _ => _mapControl.NavMap.RequestAutoFit();
 
         _guidsBtn = new ContentButton
         {
             Name = "NetworkMasterGuidsButton",
             Text = "GUIDs",
             ToolTip = "Toggle GUID labels on the map",
-            MinWidth = 64,
+            MinWidth = 56,
             MinHeight = 24f,
             Pressed = true
         };
@@ -95,7 +130,7 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
             Name = "NetworkMasterLinksButton",
             Text = "Links",
             ToolTip = "Toggle router and device connection lines",
-            MinWidth = 60,
+            MinWidth = 52,
             MinHeight = 24f,
             Pressed = true
         };
@@ -109,47 +144,18 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
         {
             Name = "NetworkMasterScanButton",
             Text = "Scan Topology",
-            MinWidth = 108,
+            MinWidth = 104,
             MinHeight = 24f
         };
         _scanBtn.OnPressed += _ => SendProgramMessage(new NetworkMasterActionMessage(NetworkMasterAction.Refresh));
 
-        topRow.AddChild(_headerLabel);
+        topRow.AddChild(_searchInput);
+        topRow.AddChild(_beaconsBtn);
+        topRow.AddChild(_fitMapBtn);
         topRow.AddChild(_guidsBtn);
         topRow.AddChild(_linksBtn);
         topRow.AddChild(_scanBtn);
         root.AddChild(topRow);
-
-        var filterRow = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 6
-        };
-
-        _statusLabel = new ContentLabel
-        {
-            Name = "NetworkMasterStatusLabel",
-            Text = "Ready.",
-            HorizontalExpand = true,
-            WordWrap = false,
-            ClipText = true,
-            VerticalAlignment = VAlignment.Center,
-            FontColorOverride = Color.FromHex("#88AAB8")
-        };
-
-        _searchInput = new ContentLineEdit
-        {
-            Name = "NetworkMasterSearchInput",
-            PlaceHolder = "Filter GUID, name, or type...",
-            MinWidth = 200,
-            MinHeight = 24f
-        };
-        _searchInput.OnTextChanged += _ => RebuildMap();
-
-        filterRow.AddChild(_statusLabel);
-        filterRow.AddChild(_searchInput);
-        root.AddChild(filterRow);
 
         _offlineBanner = new ContentPanelContainer
         {
@@ -176,15 +182,6 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
         };
         _offlineBanner.AddChild(_offlineBannerLabel);
         root.AddChild(_offlineBanner);
-
-        _mapControl = new OxydDeviceNavMapControl("NetworkMaster");
-        _mapControl.NavMap.PostWallDrawingAction += DrawConnectionLines;
-        _mapControl.NavMap.PostDrawAction += DrawGuidLabels;
-        _mapControl.MarkerSelected += key =>
-        {
-            _selectedGuid = key;
-            RebuildMap();
-        };
         root.AddChild(_mapControl);
 
         var inspectorPanel = new ContentPanelContainer
@@ -259,13 +256,9 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
 
         var state = _lastState;
         _nodesByGuid.Clear();
+        _visibleGuids.Clear();
         foreach (var dev in state.Devices)
             _nodesByGuid[dev.Guid] = dev;
-
-        var netBadge = state.IsOnline ? $"ONLINE ({state.ConnectedRouterGuid})" : "OFFLINE";
-        var gpsBadge = state.HasGpsService ? "GPS: OK" : "GPS: UNAVAILABLE";
-        _headerLabel.Text = $"NETWORK MASTER — {netBadge} | {gpsBadge}";
-        _statusLabel.Text = state.StatusMessage;
 
         if (!state.IsOnline || !state.HasGpsService)
         {
@@ -304,6 +297,8 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
             {
                 continue;
             }
+
+            _visibleGuids.Add(dev.Guid);
 
             var isSelected = !string.IsNullOrEmpty(_selectedGuid) &&
                              string.Equals(dev.Guid, _selectedGuid, StringComparison.OrdinalIgnoreCase);
@@ -381,10 +376,10 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
 
         foreach (var dev in _lastState.Devices)
         {
-            if (dev.IsRouter || !dev.HasCoords || string.IsNullOrEmpty(dev.ConnectedRouterGuid))
+            if (dev.IsRouter || !dev.HasCoords || string.IsNullOrEmpty(dev.ConnectedRouterGuid) || !_visibleGuids.Contains(dev.Guid))
                 continue;
 
-            if (!_nodesByGuid.TryGetValue(dev.ConnectedRouterGuid, out var routerNode) || !routerNode.HasCoords)
+            if (!_nodesByGuid.TryGetValue(dev.ConnectedRouterGuid, out var routerNode) || !routerNode.HasCoords || !_visibleGuids.Contains(routerNode.Guid))
                 continue;
 
             if (!navMap.TryCoordsToScreen(dev.GridEntity, dev.LocalPosition, out var pDev) ||
@@ -404,7 +399,8 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
         var routerLinkColor = Color.FromHex("#FFB84D").WithAlpha(0.95f);
         foreach (var link in _lastState.RouterLinks)
         {
-            if (!_nodesByGuid.TryGetValue(link.RouterAGuid, out var routerA) || !routerA.HasCoords ||
+            if (!_visibleGuids.Contains(link.RouterAGuid) || !_visibleGuids.Contains(link.RouterBGuid) ||
+                !_nodesByGuid.TryGetValue(link.RouterAGuid, out var routerA) || !routerA.HasCoords ||
                 !_nodesByGuid.TryGetValue(link.RouterBGuid, out var routerB) || !routerB.HasCoords)
             {
                 continue;
@@ -435,7 +431,7 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
 
         foreach (var dev in _lastState.Devices)
         {
-            if (!dev.HasCoords)
+            if (!dev.HasCoords || !_visibleGuids.Contains(dev.Guid))
                 continue;
 
             if (!navMap.TryCoordsToScreen(dev.GridEntity, dev.LocalPosition, out var screenPos))
@@ -445,6 +441,8 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
             var dims = handle.GetDimensions(font, text, 1f);
             var topLeft = new Vector2(screenPos.X - dims.X * 0.5f, screenPos.Y + 7f);
             var box = new UIBox2(topLeft - pad, topLeft + dims + pad);
+            _visibleGuids.Add(dev.Guid);
+
             var isSelected = !string.IsNullOrEmpty(_selectedGuid) &&
                              string.Equals(dev.Guid, _selectedGuid, StringComparison.OrdinalIgnoreCase);
 

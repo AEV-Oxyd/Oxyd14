@@ -25,7 +25,7 @@ public sealed partial class AtmosControlUiControl
         private readonly ContentButton _dirBtn;
         private readonly ContentButton _saveTplBtn;
         private readonly ContentButton _applyTplBtn;
-        private readonly ContentButton _copyAllBtn;
+        private readonly ContentButton _sensorSettingsBtn;
         private readonly ContentButton _extChkBtn;
         private readonly ScrollNumberChip _extChip;
         private readonly ContentButton _intChkBtn;
@@ -39,7 +39,7 @@ public sealed partial class AtmosControlUiControl
         private float _curInt;
         private AtmosTemplateEntryDto? _activeTemplate;
 
-        public VentCardView(AtmosVentEntryDto initial, Action<BoundUserInterfaceMessage> send)
+        public VentCardView(AtmosVentEntryDto initial, Action<BoundUserInterfaceMessage> send, Action<int, string> onModifySensor)
         {
             _addressId = initial.AddressId;
             _displayAddress = initial.DisplayAddress;
@@ -63,34 +63,37 @@ public sealed partial class AtmosControlUiControl
             {
                 Text = $"VENT {initial.DisplayAddress}",
                 MinWidth = 104,
-                MaxWidth = 104,
-                ClipText = true,
+                ClipText = false,
                 WordWrap = false,
                 VerticalAlignment = VAlignment.Center,
                 FontColorOverride = Color.FromHex("#66E6FF")
             };
             header.AddChild(_titleLabel);
 
-            _powerBtn = new ContentButton { Name = "AtmosVentPowerButton", MinWidth = 44, MaxWidth = 44 };
+            _powerBtn = new ContentButton { Name = "AtmosVentPowerButton", MinWidth = 52 };
+            _powerBtn.Label.Margin = new Thickness(6, 2);
             _powerBtn.OnPressed += _ => SendVent(enabled: !_curEnabled);
             header.AddChild(_powerBtn);
+            box.AddChild(header);
 
-            _dirBtn = new ContentButton { Name = "AtmosVentDirectionButton", MinWidth = 84, MaxWidth = 84 };
+            var controlsRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
+            _dirBtn = new ContentButton { Name = "AtmosVentDirectionButton", MinWidth = 96 };
+            _dirBtn.Label.Margin = new Thickness(6, 2);
             _dirBtn.OnPressed += _ => SendVent(dir: _curDir == VentPumpDirection.Releasing
                 ? VentPumpDirection.Siphoning
                 : VentPumpDirection.Releasing);
-            header.AddChild(_dirBtn);
+            controlsRow.AddChild(_dirBtn);
 
-            _saveTplBtn = new ContentButton { Name = "AtmosSaveVentTemplateButton", Text = "Save Tpl", MinWidth = 68, MaxWidth = 68 };
+            _saveTplBtn = new ContentButton { Name = "AtmosSaveVentTemplateButton", Text = "Save Template", MinWidth = 104 };
             _saveTplBtn.OnPressed += _ =>
             {
                 FlushPending();
                 var snap = new AtmosVentEntryDto(_addressId, _displayAddress, _curEnabled, _curDir, _curChecks, _curExt, _curInt);
                 _send(new AtmosSaveTemplateMessage("Vent", AtmosTemplateKind.Vent, vent: snap));
             };
-            header.AddChild(_saveTplBtn);
+            controlsRow.AddChild(_saveTplBtn);
 
-            _applyTplBtn = new ContentButton { Name = "AtmosApplyVentTemplateButton", Text = "Apply Tpl", MinWidth = 68, MaxWidth = 68, Visible = false };
+            _applyTplBtn = new ContentButton { Name = "AtmosApplyVentTemplateButton", Text = "Apply Template", MinWidth = 108, Visible = false };
             _applyTplBtn.OnPressed += _ =>
             {
                 if (_activeTemplate is { Kind: AtmosTemplateKind.Vent } tpl)
@@ -99,16 +102,12 @@ public sealed partial class AtmosControlUiControl
                     _send(new AtmosApplyTemplateMessage(tpl.Name, AtmosTemplateKind.Vent, _addressId, applyToAll: false));
                 }
             };
-            header.AddChild(_applyTplBtn);
+            controlsRow.AddChild(_applyTplBtn);
 
-            _copyAllBtn = new ContentButton { Name = "AtmosCopyVentAllButton", Text = "Copy All", MinWidth = 68, MaxWidth = 68 };
-            _copyAllBtn.OnPressed += _ =>
-            {
-                FlushPending();
-                SendVent(applyAll: true);
-            };
-            header.AddChild(_copyAllBtn);
-            box.AddChild(header);
+            _sensorSettingsBtn = new ContentButton { Name = "AtmosVentModifySensorButton", Text = "Sensor", MinWidth = 76 };
+            _sensorSettingsBtn.OnPressed += _ => onModifySensor(_addressId, _displayAddress);
+            controlsRow.AddChild(_sensorSettingsBtn);
+            box.AddChild(controlsRow);
 
             var settingsRow = new ContentBoxContainer
             {
@@ -116,29 +115,29 @@ public sealed partial class AtmosControlUiControl
                 HorizontalExpand = true,
                 SeparationOverride = 4
             };
-            _extChkBtn = new ContentButton { Name = "AtmosVentExtCheckButton", MinWidth = 104, MaxWidth = 104 };
+            _extChkBtn = new ContentButton { Name = "AtmosVentExtCheckButton", MinWidth = 116 };
+            _extChkBtn.Label.Margin = new Thickness(6, 2);
             _extChkBtn.OnPressed += _ => SendVent(checks: _curChecks ^ VentPressureBound.ExternalBound);
             settingsRow.AddChild(_extChkBtn);
 
             _extChip = new ScrollNumberChip("Ext", initial.ExternalPressureBound, 0f, Atmospherics.OneAtmosphere * 50f, 5f, " kPa", "0.#")
             {
                 Name = "AtmosVentExtBoundChip",
-                MinWidth = 114,
-                MaxWidth = 114
+                MinWidth = 132
             };
             _extChip.OnValueChanged += (_, v) => _curExt = v;
             _extChip.OnValueCommitted += (_, v) => SendVent(extBound: v);
             settingsRow.AddChild(_extChip);
 
-            _intChkBtn = new ContentButton { Name = "AtmosVentIntCheckButton", MinWidth = 104, MaxWidth = 104 };
+            _intChkBtn = new ContentButton { Name = "AtmosVentIntCheckButton", MinWidth = 116 };
+            _intChkBtn.Label.Margin = new Thickness(6, 2);
             _intChkBtn.OnPressed += _ => SendVent(checks: _curChecks ^ VentPressureBound.InternalBound);
             settingsRow.AddChild(_intChkBtn);
 
             _intChip = new ScrollNumberChip("Int", initial.InternalPressureBound, 0f, Atmospherics.OneAtmosphere * 50f, 5f, " kPa", "0.#")
             {
                 Name = "AtmosVentIntBoundChip",
-                MinWidth = 114,
-                MaxWidth = 114
+                MinWidth = 132
             };
             _intChip.OnValueChanged += (_, v) => _curInt = v;
             _intChip.OnValueCommitted += (_, v) => SendVent(intBound: v);
@@ -205,7 +204,6 @@ public sealed partial class AtmosControlUiControl
             _saveTplBtn.Disabled = locked;
             _applyTplBtn.Visible = activeTpl is { Kind: AtmosTemplateKind.Vent };
             _applyTplBtn.Disabled = locked;
-            _copyAllBtn.Disabled = locked;
 
             var hasExt = (vent.PressureChecks & VentPressureBound.ExternalBound) != 0;
             var hasInt = (vent.PressureChecks & VentPressureBound.InternalBound) != 0;
@@ -226,6 +224,16 @@ public sealed partial class AtmosControlUiControl
             _intChip.ApplyServerValue(true, vent.InternalPressureBound);
             _curInt = _intChip.Value;
         }
+
+        public void SetBlinkHighlight(bool yellow)
+        {
+            if (Root.PanelOverride is not StyleBoxFlat style)
+                return;
+
+            style.BackgroundColor = yellow ? Color.FromHex("#3A3010") : Color.FromHex("#0D1C28");
+            style.BorderColor = yellow ? Color.FromHex("#FFD166") : Color.FromHex("#24607A");
+            style.BorderThickness = new Thickness(yellow ? 2 : 1);
+        }
     }
 
     private sealed class ScrubberCardView
@@ -241,7 +249,7 @@ public sealed partial class AtmosControlUiControl
         private readonly ScrollNumberChip _rateChip;
         private readonly ContentButton _saveTplBtn;
         private readonly ContentButton _applyTplBtn;
-        private readonly ContentButton _copyAllBtn;
+        private readonly ContentButton _sensorSettingsBtn;
         private readonly Dictionary<Gas, ContentButton> _gasButtons = new();
         private readonly ContentButton _allGasesBtn;
         private readonly ContentButton _noneGasesBtn;
@@ -256,7 +264,7 @@ public sealed partial class AtmosControlUiControl
         private List<Gas> _curGases;
         private AtmosTemplateEntryDto? _activeTemplate;
 
-        public ScrubberCardView(AtmosScrubberEntryDto initial, Action<BoundUserInterfaceMessage> send)
+        public ScrubberCardView(AtmosScrubberEntryDto initial, Action<BoundUserInterfaceMessage> send, Action<int, string> onModifySensor)
         {
             _addressId = initial.AddressId;
             _displayAddress = initial.DisplayAddress;
@@ -280,40 +288,34 @@ public sealed partial class AtmosControlUiControl
             _titleLabel = new ContentLabel
             {
                 Text = $"SCRUBBER {initial.DisplayAddress}",
-                MinWidth = 116,
-                MaxWidth = 116,
-                ClipText = true,
+                MinWidth = 130,
+                ClipText = false,
                 WordWrap = false,
                 VerticalAlignment = VAlignment.Center,
                 FontColorOverride = Color.FromHex("#99CCFF")
             };
             header.AddChild(_titleLabel);
 
-            _powerBtn = new ContentButton { Name = "AtmosScrubberPowerButton", MinWidth = 44, MaxWidth = 44 };
+            _powerBtn = new ContentButton { Name = "AtmosScrubberPowerButton", MinWidth = 52 };
+            _powerBtn.Label.Margin = new Thickness(6, 2);
             _powerBtn.OnPressed += _ => SendScrubber(enabled: !_curEnabled);
             header.AddChild(_powerBtn);
+            box.AddChild(header);
 
-            _dirBtn = new ContentButton { Name = "AtmosScrubberDirectionButton", MinWidth = 84, MaxWidth = 84 };
+            var controlsRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
+            _dirBtn = new ContentButton { Name = "AtmosScrubberDirectionButton", MinWidth = 98 };
+            _dirBtn.Label.Margin = new Thickness(6, 2);
             _dirBtn.OnPressed += _ => SendScrubber(dir: _curDir == ScrubberPumpDirection.Scrubbing
                 ? ScrubberPumpDirection.Siphoning
                 : ScrubberPumpDirection.Scrubbing);
-            header.AddChild(_dirBtn);
+            controlsRow.AddChild(_dirBtn);
 
-            _wideBtn = new ContentButton { Name = "AtmosScrubberWideNetButton", MinWidth = 96, MaxWidth = 96 };
+            _wideBtn = new ContentButton { Name = "AtmosScrubberWideNetButton", MinWidth = 114 };
+            _wideBtn.Label.Margin = new Thickness(6, 2);
             _wideBtn.OnPressed += _ => SendScrubber(wideNet: !_curWideNet);
-            header.AddChild(_wideBtn);
+            controlsRow.AddChild(_wideBtn);
 
-            _rateChip = new ScrollNumberChip("Rate", initial.VolumeRate, 0f, Atmospherics.MaxTransferRate, 10f, " L/s", "0")
-            {
-                Name = "AtmosScrubberRateChip",
-                MinWidth = 104,
-                MaxWidth = 104
-            };
-            _rateChip.OnValueChanged += (_, v) => _curRate = v;
-            _rateChip.OnValueCommitted += (_, v) => SendScrubber(rate: v);
-            header.AddChild(_rateChip);
-
-            _saveTplBtn = new ContentButton { Name = "AtmosSaveScrubberTemplateButton", Text = "Save Tpl", MinWidth = 68, MaxWidth = 68 };
+            _saveTplBtn = new ContentButton { Name = "AtmosSaveScrubberTemplateButton", Text = "Save Template", MinWidth = 104 };
             _saveTplBtn.OnPressed += _ =>
             {
                 FlushPending();
@@ -328,9 +330,9 @@ public sealed partial class AtmosControlUiControl
                     new List<Gas>(_curGases));
                 _send(new AtmosSaveTemplateMessage("Scrubber", AtmosTemplateKind.Scrubber, scrubber: snap));
             };
-            header.AddChild(_saveTplBtn);
+            controlsRow.AddChild(_saveTplBtn);
 
-            _applyTplBtn = new ContentButton { Name = "AtmosApplyScrubberTemplateButton", Text = "Apply Tpl", MinWidth = 68, MaxWidth = 68, Visible = false };
+            _applyTplBtn = new ContentButton { Name = "AtmosApplyScrubberTemplateButton", Text = "Apply Template", MinWidth = 108, Visible = false };
             _applyTplBtn.OnPressed += _ =>
             {
                 if (_activeTemplate is { Kind: AtmosTemplateKind.Scrubber } tpl)
@@ -339,18 +341,22 @@ public sealed partial class AtmosControlUiControl
                     _send(new AtmosApplyTemplateMessage(tpl.Name, AtmosTemplateKind.Scrubber, _addressId, applyToAll: false));
                 }
             };
-            header.AddChild(_applyTplBtn);
+            controlsRow.AddChild(_applyTplBtn);
 
-            _copyAllBtn = new ContentButton { Name = "AtmosCopyScrubberAllButton", Text = "Copy All", MinWidth = 68, MaxWidth = 68 };
-            _copyAllBtn.OnPressed += _ =>
-            {
-                FlushPending();
-                SendScrubber(applyAll: true);
-            };
-            header.AddChild(_copyAllBtn);
-            box.AddChild(header);
+            _sensorSettingsBtn = new ContentButton { Name = "AtmosScrubberModifySensorButton", Text = "Sensor", MinWidth = 76 };
+            _sensorSettingsBtn.OnPressed += _ => onModifySensor(_addressId, _displayAddress);
+            controlsRow.AddChild(_sensorSettingsBtn);
+            box.AddChild(controlsRow);
 
             var filterRow = new ContentWrapContainer { HorizontalSeparation = 4, VerticalSeparation = 4 };
+            _rateChip = new ScrollNumberChip("Rate", initial.VolumeRate, 0f, Atmospherics.MaxTransferRate, 10f, " L/s", "0")
+            {
+                Name = "AtmosScrubberRateChip",
+                MinWidth = 136
+            };
+            _rateChip.OnValueChanged += (_, v) => _curRate = v;
+            _rateChip.OnValueCommitted += (_, v) => SendScrubber(rate: v);
+            filterRow.AddChild(_rateChip);
             var allGases = Enum.GetValues<Gas>();
             foreach (var gas in allGases)
             {
@@ -359,10 +365,10 @@ public sealed partial class AtmosControlUiControl
                 {
                     Name = $"AtmosScrubberGas_{gas}",
                     Text = FormatGasShort(gas),
-                    MinWidth = 44,
-                    MaxWidth = 44,
+                    MinWidth = 48,
                     ToolTip = $"Toggle filtering {gas}"
                 };
+                gBtn.Label.Margin = new Thickness(6, 2);
                 gBtn.OnPressed += _ =>
                 {
                     var updated = new List<Gas>(_curGases);
@@ -457,7 +463,6 @@ public sealed partial class AtmosControlUiControl
             _saveTplBtn.Disabled = locked;
             _applyTplBtn.Visible = activeTpl is { Kind: AtmosTemplateKind.Scrubber };
             _applyTplBtn.Disabled = locked;
-            _copyAllBtn.Disabled = locked;
 
             foreach (var (gas, btn) in _gasButtons)
             {
@@ -469,17 +474,29 @@ public sealed partial class AtmosControlUiControl
             _noneGasesBtn.Disabled = locked;
             _defaultGasesBtn.Disabled = locked;
         }
+
+        public void SetBlinkHighlight(bool yellow)
+        {
+            if (Root.PanelOverride is not StyleBoxFlat style)
+                return;
+
+            style.BackgroundColor = yellow ? Color.FromHex("#3A3010") : Color.FromHex("#121A26");
+            style.BorderColor = yellow ? Color.FromHex("#FFD166") : Color.FromHex("#48628A");
+            style.BorderThickness = new Thickness(yellow ? 2 : 1);
+        }
     }
 
     private sealed class ThresholdRowView
     {
-        public const float MetricColumnWidth = 86f;
+        public const float MetricColumnWidth = 74f;
+        public const float ReadingColumnWidth = 96f;
         public const float ToggleColumnWidth = 42f;
-        public const float BoundColumnWidth = 84f;
+        public const float BoundColumnWidth = 80f;
 
         public ContentBoxContainer Root { get; }
 
         private readonly ContentLabel _nameLabel;
+        private readonly ContentLabel _readingLabel;
         private readonly ContentButton _enableBtn;
         private readonly ScrollNumberChip _loDngChip;
         private readonly ScrollNumberChip _loWrnChip;
@@ -516,6 +533,7 @@ public sealed partial class AtmosControlUiControl
             };
 
             row.AddChild(MakeColHeader("Metric", MetricColumnWidth, Color.FromHex("#88AAB8"), HAlignment.Left));
+            row.AddChild(MakeColHeader("Value", ReadingColumnWidth, Color.FromHex("#88AAB8"), HAlignment.Right));
             row.AddChild(MakeColHeader("State", ToggleColumnWidth, Color.FromHex("#88AAB8")));
             row.AddChild(MakeColHeader("Lo Danger", BoundColumnWidth, Color.FromHex("#FF8888")));
             row.AddChild(MakeColHeader("Lo Warn", BoundColumnWidth, Color.FromHex("#FFD166")));
@@ -559,6 +577,19 @@ public sealed partial class AtmosControlUiControl
                 VerticalAlignment = VAlignment.Center
             };
             Root.AddChild(_nameLabel);
+
+            _readingLabel = new ContentLabel
+            {
+                Text = string.Empty,
+                MinWidth = ReadingColumnWidth,
+                MaxWidth = ReadingColumnWidth,
+                ClipText = true,
+                WordWrap = false,
+                TextAlignment = HAlignment.Right,
+                FontColorOverride = Color.FromHex("#88B8CE"),
+                VerticalAlignment = VAlignment.Center
+            };
+            Root.AddChild(_readingLabel);
 
             _enableBtn = new ContentButton
             {
@@ -641,10 +672,11 @@ public sealed partial class AtmosControlUiControl
             _hiDngChip.FlushPending();
         }
 
-        public void UpdateFromServer(string label, AtmosThresholdDto thr, bool locked)
+        public void UpdateFromServer(string label, AtmosThresholdDto thr, bool locked, string? reading = null)
         {
             _nameLabel.Text = label;
             _nameLabel.FontColorOverride = thr.Ignore ? Color.FromHex("#6B7C8C") : Color.FromHex("#CFEAF5");
+            _readingLabel.Text = reading ?? string.Empty;
 
             _enableBtn.Text = thr.Ignore ? "OFF" : "ON";
             _enableBtn.Pressed = !thr.Ignore;
@@ -676,11 +708,14 @@ public sealed partial class AtmosControlUiControl
         public ContentPanelContainer Root { get; }
 
         private readonly int _addressId;
+        private readonly string _displayAddress;
         private readonly Action<BoundUserInterfaceMessage> _send;
         private readonly StyleBoxFlat _cardStyle;
         private readonly ContentLabel _titleLabel;
         private readonly ContentButton _saveTplBtn;
         private readonly ContentButton _applyTplBtn;
+        private readonly ContentButton _goToVentBtn;
+        private readonly ContentButton _goToScrubberBtn;
         private readonly ContentBoxContainer _rowsBox;
         private readonly ThresholdRowView _pressureRow;
         private readonly ThresholdRowView _tempRow;
@@ -688,9 +723,14 @@ public sealed partial class AtmosControlUiControl
 
         private AtmosTemplateEntryDto? _activeTemplate;
 
-        public SensorCardView(AtmosSensorEntryDto initial, Action<BoundUserInterfaceMessage> send)
+        public SensorCardView(
+            AtmosSensorEntryDto initial,
+            Action<BoundUserInterfaceMessage> send,
+            Action<int, string>? onGoToVent = null,
+            Action<int, string>? onGoToScrubber = null)
         {
             _addressId = initial.AddressId;
+            _displayAddress = initial.DisplayAddress;
             _send = send;
 
             _cardStyle = new StyleBoxFlat
@@ -725,10 +765,10 @@ public sealed partial class AtmosControlUiControl
             };
             header.AddChild(_titleLabel);
 
-            _saveTplBtn = new ContentButton { Name = "AtmosSaveSensorTemplateButton", Text = "Save Tpl", MinWidth = 64 };
+            _saveTplBtn = new ContentButton { Name = "AtmosSaveSensorTemplateButton", Text = "Save Template", MinWidth = 104 };
             header.AddChild(_saveTplBtn);
 
-            _applyTplBtn = new ContentButton { Name = "AtmosApplySensorTemplateButton", Text = "Apply Tpl", Visible = false };
+            _applyTplBtn = new ContentButton { Name = "AtmosApplySensorTemplateButton", Text = "Apply Template", MinWidth = 108, Visible = false };
             _applyTplBtn.OnPressed += _ =>
             {
                 if (_activeTemplate is { Kind: AtmosTemplateKind.Sensor } tpl)
@@ -738,6 +778,15 @@ public sealed partial class AtmosControlUiControl
                 }
             };
             header.AddChild(_applyTplBtn);
+
+            _goToVentBtn = new ContentButton { Name = "AtmosSensorGoToVentButton", Text = "Go to Vent", MinWidth = 86, Visible = false };
+            _goToVentBtn.OnPressed += _ => onGoToVent?.Invoke(_addressId, _displayAddress);
+            header.AddChild(_goToVentBtn);
+
+            _goToScrubberBtn = new ContentButton { Name = "AtmosSensorGoToScrubberButton", Text = "Go to Scrubber", MinWidth = 104, Visible = false };
+            _goToScrubberBtn.OnPressed += _ => onGoToScrubber?.Invoke(_addressId, _displayAddress);
+            header.AddChild(_goToScrubberBtn);
+
             _rowsBox.AddChild(header);
             _rowsBox.AddChild(ThresholdRowView.CreateHeaderRow());
 
@@ -802,9 +851,37 @@ public sealed partial class AtmosControlUiControl
                 r.FlushPending();
         }
 
-        public void UpdateFromServer(AtmosSensorEntryDto sensor, bool locked, AtmosTemplateEntryDto? activeTpl)
+        public void SetBlinkHighlight(bool yellow)
+        {
+            if (yellow)
+            {
+                _cardStyle.BackgroundColor = Color.FromHex("#3A3010");
+                _cardStyle.BorderColor = Color.FromHex("#FFD166");
+                _cardStyle.BorderThickness = new Thickness(2);
+                return;
+            }
+
+            _cardStyle.BackgroundColor = Color.FromHex("#0D1C1F");
+            _cardStyle.BorderColor = _lastAlarmState switch
+            {
+                AtmosAlarmType.Danger => Color.FromHex("#B83B3B"),
+                AtmosAlarmType.Warning => Color.FromHex("#B88B28"),
+                _ => Color.FromHex("#246E5A")
+            };
+            _cardStyle.BorderThickness = new Thickness(1);
+        }
+
+        private AtmosAlarmType _lastAlarmState = AtmosAlarmType.Normal;
+
+        public void UpdateFromServer(
+            AtmosSensorEntryDto sensor,
+            bool locked,
+            AtmosTemplateEntryDto? activeTpl,
+            bool hasVent = false,
+            bool hasScrubber = false)
         {
             _activeTemplate = activeTpl;
+            _lastAlarmState = sensor.AlarmState;
 
             _cardStyle.BorderColor = sensor.AlarmState switch
             {
@@ -812,11 +889,14 @@ public sealed partial class AtmosControlUiControl
                 AtmosAlarmType.Warning => Color.FromHex("#B88B28"),
                 _ => Color.FromHex("#246E5A")
             };
+            _cardStyle.BackgroundColor = Color.FromHex("#0D1C1F");
+            _cardStyle.BorderThickness = new Thickness(1);
 
+            var pressureText = $"{sensor.Pressure.ToString("0.0", CultureInfo.InvariantCulture)} kPa";
             var tempText = sensor.Temperature > 0.5f
                 ? $"{(sensor.Temperature - 273.15f).ToString("0.0", CultureInfo.InvariantCulture)} C"
                 : "-- C";
-            _titleLabel.Text = $"SENSOR {sensor.DisplayAddress} [{sensor.AlarmState}] — {sensor.Pressure.ToString("0.0", CultureInfo.InvariantCulture)} kPa | {tempText}";
+            _titleLabel.Text = $"SENSOR {sensor.DisplayAddress} [{sensor.AlarmState}]";
             _titleLabel.FontColorOverride = sensor.AlarmState switch
             {
                 AtmosAlarmType.Danger => Color.FromHex("#FF7777"),
@@ -827,9 +907,11 @@ public sealed partial class AtmosControlUiControl
             _saveTplBtn.Disabled = locked;
             _applyTplBtn.Visible = activeTpl is { Kind: AtmosTemplateKind.Sensor };
             _applyTplBtn.Disabled = locked;
+            _goToVentBtn.Visible = hasVent;
+            _goToScrubberBtn.Visible = hasScrubber;
 
-            _pressureRow.UpdateFromServer("Pressure", sensor.PressureThreshold, locked);
-            _tempRow.UpdateFromServer("Temp", sensor.TemperatureThreshold, locked);
+            _pressureRow.UpdateFromServer("Pressure", sensor.PressureThreshold, locked, pressureText);
+            _tempRow.UpdateFromServer("Temp", sensor.TemperatureThreshold, locked, tempText);
 
             var totalMoles = sensor.TotalMoles > 0f ? sensor.TotalMoles : 1f;
             foreach (var gas in Enum.GetValues<Gas>())
@@ -839,13 +921,14 @@ public sealed partial class AtmosControlUiControl
 
                 var moles = sensor.Gases.TryGetValue(gas, out var m) ? m : 0f;
                 var pct = sensor.TotalMoles > 0f ? (moles / totalMoles) * 100f : 0f;
-                var rowLabel = $"{FormatGasShort(gas)} ({pct:0.#}%)";
+                var gasName = FormatGasShort(gas);
+                var pctText = $"{pct:0.#}%";
 
                 if (!_gasRows.TryGetValue(gas, out var gRow))
                 {
                     var capturedGas = gas;
                     gRow = new ThresholdRowView(
-                        rowLabel,
+                        gasName,
                         gThr,
                         unit: "%",
                         format: "0",
@@ -860,7 +943,7 @@ public sealed partial class AtmosControlUiControl
                     _rowsBox.AddChild(gRow.Root);
                 }
 
-                gRow.UpdateFromServer(rowLabel, gThr, locked);
+                gRow.UpdateFromServer(gasName, gThr, locked, pctText);
             }
         }
     }

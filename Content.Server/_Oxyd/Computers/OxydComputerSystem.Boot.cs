@@ -419,6 +419,11 @@ public sealed partial class OxydComputerSystem
             QueueDel(progUid);
         }
 
+        _remoteScreen.DetachViewer(EntityUid.Invalid, actor: null, targetComputerUid: compUid);
+        _router.CloseAllConnectionsForEntity(compUid, "Computer shut down.");
+        if (comp.HostMachine is { Valid: true } hostUid && hostUid != compUid)
+            _router.CloseAllConnectionsForEntity(hostUid, "Computer shut down.");
+
         comp.RunningPrograms.Clear();
         comp.BootProgram = null;
         comp.ActiveProgram = null;

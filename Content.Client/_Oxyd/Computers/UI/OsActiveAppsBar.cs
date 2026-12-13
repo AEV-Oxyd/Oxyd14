@@ -33,7 +33,8 @@ public sealed class OsActiveAppsBar : ContentBoxContainer
         Name = "OsActiveAppsBar";
         Orientation = LayoutOrientation.Horizontal;
         HorizontalExpand = true;
-        VerticalAlignment = VAlignment.Stretch;
+        VerticalAlignment = VAlignment.Center;
+        SetHeight = 26f;
         SeparationOverride = 4;
         RectClipContent = true;
 
@@ -42,9 +43,10 @@ public sealed class OsActiveAppsBar : ContentBoxContainer
             Name = "OsActiveAppsScrollLeftButton",
             Text = "<",
             MinWidth = 22,
+            SetHeight = 26f,
             ToolTip = "Scroll active apps left",
             Visible = false,
-            VerticalAlignment = VAlignment.Stretch,
+            VerticalAlignment = VAlignment.Center,
             Margin = new Thickness(0)
         };
 
@@ -79,9 +81,10 @@ public sealed class OsActiveAppsBar : ContentBoxContainer
             Name = "OsActiveAppsScrollRightButton",
             Text = ">",
             MinWidth = 22,
+            SetHeight = 26f,
             ToolTip = "Scroll active apps right",
             Visible = false,
-            VerticalAlignment = VAlignment.Stretch,
+            VerticalAlignment = VAlignment.Center,
             Margin = new Thickness(0)
         };
         _rightScrollBtn.OnPressed += _ =>
