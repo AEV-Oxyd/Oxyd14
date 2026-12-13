@@ -98,6 +98,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _powerQuery = default!;
     [Dependency] private EntityQuery<DeviceLinkSourceComponent> _sourceQuery = default!;
     [Dependency] private EntityQuery<DeviceLinkSinkComponent> _sinkQuery = default!;
+    [Dependency] private EntityQuery<NetworkBandwidthComponent> _bwQuery = default!;
+    [Dependency] private EntityQuery<ActiveOpenPacketSnifferUiComponent> _activeSnifferUiQuery = default!;
     [Dependency] private EntityQuery<ActiveMobileNetworkEndpointComponent> _mobileEndpointQuery = default!;
     [Dependency] private EntityQuery<ActiveRouterTransitConnectionsComponent> _transitConnQuery = default!;
 
@@ -796,7 +798,7 @@ public sealed partial class NetworkRouterSystem : EntitySystem
         };
 
         if (ApplyModifiedPacketToComputerVfs(destCompUid, synthPkt, pkt.InternalMarkTampered || pkt.GetBool("tampered"), out _))
-            RefreshAllPacketSniffers(FindNearestRouter(destCompUid)?.Owner);
+            RefreshPacketSniffersForComputer(destCompUid);
     }
 
 #if DEBUG
@@ -814,7 +816,13 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRouterPacketRecorded(Entity<NetworkRouterComponent> ent, ref RouterPacketRecordedEvent args)
     {
-        RefreshAllPacketSniffers(ent.Owner);
+        RefreshPacketSniffersForComputer(UnwrapComputerEntity(ent.Owner));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnComputerPacketStored(Entity<OxydComputerComponent> ent, ref DevicePacketStoredEvent args)
+    {
+        RefreshPacketSniffersForComputer(ent.Owner);
     }
 
     [SubscribeLocalEvent]

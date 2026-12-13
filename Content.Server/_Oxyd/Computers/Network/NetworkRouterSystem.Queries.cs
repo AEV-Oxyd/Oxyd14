@@ -206,6 +206,7 @@ public sealed partial class NetworkRouterSystem
             ByteSize = 96,
             Timestamp = _timing.CurTime
         };
+        _bandwidth.StorePacket(compUid, probePkt);
         _bandwidth.LogPacketToSpecificRouter(router.Value, probePkt);
 
         results.Sort((a, b) =>

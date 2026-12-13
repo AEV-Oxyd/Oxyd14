@@ -403,17 +403,20 @@ public sealed partial class NetworkRouterSystem
                 break;
 
             case PacketSnifferAction.ClearLogs:
-                if (TryComp<NetworkBandwidthComponent>(compUid, out var localBw))
+                if (_bwQuery.TryComp(compUid, out var localBw))
                 {
                     localBw.StoredPackets.Clear();
                     Dirty(compUid, localBw);
                 }
-                if (_computerQuery.TryComp(compUid, out var cComp) &&
-                    cComp.HostMachine is { } hm &&
-                    _routerQuery.TryComp(hm, out var hostRouter))
+                if (TryGetLocalRouter(compUid, out var localRouter))
                 {
-                    hostRouter.RecordedPackets.Clear();
-                    Dirty(hm, hostRouter);
+                    localRouter.Comp.RecordedPackets.Clear();
+                    Dirty(localRouter);
+                    if (localRouter.Owner != compUid && _bwQuery.TryComp(localRouter.Owner, out var routerBw))
+                    {
+                        routerBw.StoredPackets.Clear();
+                        Dirty(localRouter.Owner, routerBw);
+                    }
                 }
                 ent.Comp.StatusMessage = "Local packet capture buffer cleared.";
                 break;
@@ -421,8 +424,7 @@ public sealed partial class NetworkRouterSystem
             case PacketSnifferAction.SaveLogsToFile:
                 if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs))
                 {
-                    var router = FindNearestRouter(compUid);
-                    var packets = router?.Comp.RecordedPackets ?? new List<NetworkDataPacket>();
+                    var packets = GetSnifferCapturedPackets(compUid, HasActiveNetworkCard(compUid));
                     var lines = new List<string> { "=== PACKET CAPTURE DUMP ===" };
                     foreach (var p in packets)
                         lines.Add(GetPacketReadableSummary(p));
@@ -500,8 +502,90 @@ public sealed partial class NetworkRouterSystem
         _networkCoreOs.RefreshAllCoreUis(routerUid);
     }
 
+    private bool TryGetLocalRouter(EntityUid compUid, out Entity<NetworkRouterComponent> localRouter)
+    {
+        if (_routerQuery.TryComp(compUid, out var directRouter))
+        {
+            localRouter = (compUid, directRouter);
+            return true;
+        }
+
+        if (_computerQuery.TryComp(compUid, out var comp) &&
+            comp.HostMachine is { Valid: true } hostUid &&
+            _routerQuery.TryComp(hostUid, out var hostRouter))
+        {
+            localRouter = (hostUid, hostRouter);
+            return true;
+        }
+
+        localRouter = default;
+        return false;
+    }
+
+    private List<NetworkDataPacket> GetSnifferCapturedPackets(EntityUid compUid, bool hasNic)
+    {
+        var packets = new List<NetworkDataPacket>();
+
+        if (TryGetLocalRouter(compUid, out var localRouter))
+        {
+            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pkt in localRouter.Comp.RecordedPackets)
+            {
+                packets.Add(pkt);
+                if (!string.IsNullOrEmpty(pkt.PacketId))
+                    seenIds.Add(pkt.PacketId);
+            }
+
+            if (_bwQuery.TryComp(compUid, out var routerCompBw))
+            {
+                foreach (var pkt in routerCompBw.StoredPackets)
+                {
+                    if (string.IsNullOrEmpty(pkt.PacketId) || seenIds.Add(pkt.PacketId))
+                        packets.Add(pkt);
+                }
+            }
+
+            return packets;
+        }
+
+        if (!hasNic)
+            return packets;
+
+        if (_bwQuery.TryComp(compUid, out var localBw))
+            packets.AddRange(localBw.StoredPackets);
+
+        return packets;
+    }
+
+    public void RefreshPacketSniffersForComputer(EntityUid compUid)
+    {
+        var resolvedComp = UnwrapComputerEntity(compUid);
+        if (!_computerQuery.TryComp(resolvedComp, out var comp))
+            return;
+
+        foreach (var progUid in comp.RunningPrograms)
+        {
+            if (!_activeSnifferUiQuery.HasComp(progUid))
+                continue;
+
+            if (!_ui.IsUiOpen(progUid, ProgramUiKey.Key))
+            {
+                RemCompDeferred<ActiveOpenPacketSnifferUiComponent>(progUid);
+                continue;
+            }
+
+            UpdatePacketSnifferUi(progUid);
+        }
+    }
+
     public void RefreshAllPacketSniffers(EntityUid? routerUid = null)
     {
+        if (routerUid is { Valid: true } rUid)
+        {
+            RefreshPacketSniffersForComputer(rUid);
+            return;
+        }
+
         var q = EntityQueryEnumerator<ActiveOpenPacketSnifferUiComponent, PacketSnifferProgramComponent>();
         while (q.MoveNext(out var uid, out _, out _))
         {
@@ -510,9 +594,6 @@ public sealed partial class NetworkRouterSystem
                 RemCompDeferred<ActiveOpenPacketSnifferUiComponent>(uid);
                 continue;
             }
-
-            if (routerUid is { Valid: true } rUid && !IsProgramAffectedByRouter(uid, rUid))
-                continue;
 
             UpdatePacketSnifferUi(uid);
         }
@@ -723,15 +804,7 @@ public sealed partial class NetworkRouterSystem
         var compUid = ResolveComputerFromProgram(progUid);
         var hasNic = HasActiveNetworkCard(compUid);
         var router = hasNic ? FindNearestRouter(compUid) : null;
-        var packets = new List<NetworkDataPacket>();
-
-        if (hasNic)
-        {
-            if (router != null)
-                packets.AddRange(router.Value.Comp.RecordedPackets);
-            else if (TryComp<NetworkBandwidthComponent>(compUid, out var bw))
-                packets.AddRange(bw.StoredPackets);
-        }
+        var packets = GetSnifferCapturedPackets(compUid, hasNic);
 
         var localGuid = EnsureDeviceGuid(compUid);
         var sinkTargets = CollectTargetDeviceSinkPorts(

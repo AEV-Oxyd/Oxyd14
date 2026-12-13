@@ -349,7 +349,8 @@ public sealed partial class NetworkRouterSystem
         _bandwidth.RecordDataTransmitted(sComp, packet.ByteSize, isUpload: true);
         _bandwidth.RecordDataTransmitted(tComp, packet.ByteSize, isUpload: false);
         _bandwidth.StorePacket(sComp, packet);
-        _bandwidth.StorePacket(tComp, packet);
+        if (tComp != sComp)
+            _bandwidth.StorePacket(tComp, packet);
         if (route is { HopCount: > 1 })
         {
             foreach (var hopUid in route.Hops)
@@ -363,7 +364,6 @@ public sealed partial class NetworkRouterSystem
             _bandwidth.LogPacketToSpecificRouter(router.Value, packet);
         }
 
-        RefreshAllPacketSniffers(router.Value.Owner);
         return true;
     }
 

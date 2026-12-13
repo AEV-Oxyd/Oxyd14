@@ -3675,27 +3675,70 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(4);
 
-        // 3) Open PacketSniffer on Workstation -> verify player-relevant editable TCP/MANIFEST packet was captured!
+        // 3) Verify PacketSniffer scoping:
+        //    - Bystander Workstation must NOT see PDA #1 <-> DataServer's TCP/MANIFEST packet.
+        //    - Receiver (PDA #1), Sender (DataServer), and transit Router MUST capture it.
         EntityUid snifferProg = default;
         string capturedPacketId = string.Empty;
-        await Server.WaitPost(() =>
-        {
-            Assert.That(compSys.TryLaunchExecutable(wsCompUid, "/bin/packet_sniffer.nte", out var sProg, out var sErr), Is.True, sErr);
-            snifferProg = sProg!.Value;
-            compSys.OpenComputerForActor(wsCompUid, SPlayer);
-        });
-        await RunTicks(8);
-
         await Server.WaitAssertion(() =>
         {
             var routerComp = SEntMan.GetComponent<NetworkRouterComponent>(routerHost);
             var manifestPkt = routerComp.RecordedPackets.LastOrDefault(p =>
                 p.Protocol == "TCP/MANIFEST" && p.IsPlayerRelevant && p.IsEditable);
-            Assert.That(manifestPkt, Is.Not.Null, "Router & PacketSniffer must capture player-relevant editable TCP/MANIFEST packet.");
+            Assert.That(manifestPkt, Is.Not.Null, "Transit router must capture player-relevant editable TCP/MANIFEST packet.");
             Assert.That(manifestPkt!.EditableEntries["Alice"], Is.EqualTo("Captain"));
             Assert.That(manifestPkt.EditableEntries["Bob"], Is.EqualTo("Station Engineer"));
             capturedPacketId = manifestPkt.PacketId;
+
+            var pda1Bw = SEntMan.GetComponent<NetworkBandwidthComponent>(pda1CompUid);
+            Assert.That(pda1Bw.StoredPackets.Any(p => p.PacketId == capturedPacketId), Is.True,
+                "Receiving device (PDA #1) must capture its own received TCP/MANIFEST packet.");
+
+            var srvBw = SEntMan.GetComponent<NetworkBandwidthComponent>(serverCompUid);
+            Assert.That(srvBw.StoredPackets.Any(p => p.PacketId == capturedPacketId), Is.True,
+                "Sending device (DataServer) must capture its own sent TCP/MANIFEST packet.");
+
+            var wsBw = SEntMan.GetComponent<NetworkBandwidthComponent>(wsCompUid);
+            Assert.That(wsBw.StoredPackets.Any(p => p.PacketId == capturedPacketId), Is.False,
+                "Bystander workstation must NOT capture TCP/MANIFEST traffic between PDA #1 and DataServer.");
         });
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(compSys.TryLaunchExecutable(wsCompUid, "/bin/packet_sniffer.nte", out var wsSniff, out var wsErr), Is.True, wsErr);
+            compSys.OpenComputerForActor(wsCompUid, SPlayer);
+        });
+        await RunTicks(8);
+
+        await Client.WaitAssertion(() =>
+        {
+            var bystanderWin = GetWindow<ComputerDisplayWindow>();
+            var bystanderUi = GetControlFromChildren<PacketSnifferUiControl>(_ => true, bystanderWin);
+            Assert.That(bystanderUi, Is.Not.Null);
+            var editBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
+                b => b.Name == "SnifferEditPacketButton", bystanderUi!);
+            Assert.That(editBtn, Is.Null, "Bystander workstation PacketSniffer UI must NOT show packets it did not send, receive, or route.");
+            bystanderWin.Close();
+        });
+        await RunTicks(4);
+
+        // Open PacketSniffer on the transit Router -> MUST see the transit TCP/MANIFEST packet!
+        await Server.WaitPost(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(routerCompUid, out var rDrive, out var rFs), Is.True);
+            fsSys.TryWriteFile(rDrive!.Value, new ProgramVirtualFile
+            {
+                Name = "packet_sniffer",
+                Extension = "nte",
+                Directory = "/bin/",
+                ProgramId = "OxydPacketSnifferProgram",
+                Title = "Packet Sniffer"
+            }, rFs!);
+            Assert.That(compSys.TryLaunchExecutable(routerCompUid, "/bin/packet_sniffer.nte", out var sProg, out var sErr), Is.True, sErr);
+            snifferProg = sProg!.Value;
+            compSys.OpenComputerForActor(routerCompUid, SPlayer);
+        });
+        await RunTicks(8);
 
         ComputerDisplayWindow? wsWin = null;
         await Client.WaitAssertion(() =>
@@ -3705,7 +3748,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(snifferUi, Is.Not.Null);
             var editBtn = GetControlFromChildren<Content.Client.UserInterface.Controls.ContentButton>(
                 b => b.Name == "SnifferEditPacketButton", snifferUi!);
-            Assert.That(editBtn, Is.Not.Null, "PacketSniffer UI must provide an Edit button for captured player-relevant editable packets.");
+            Assert.That(editBtn, Is.Not.Null, "Router PacketSniffer UI must provide an Edit button for captured transit player-relevant editable packets.");
         });
 
         // 4) Modify captured Crew Manifest packet (Alice -> Clown) and transmit via Sink Port directly to PDA #1!
@@ -12940,5 +12983,139 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(SEntMan.HasComponent<NetworkServiceSubscriptionsComponent>(compUid), Is.False,
                 "Unsubscribing the last service subscription must clean up NetworkServiceSubscriptionsComponent.");
         });
+    }
+
+    [Test]
+    public async Task TestPacketSnifferScopedToDeviceAndTransitRouter()
+    {
+        var compSys = Server.System<OxydComputerSystem>();
+        var fsSys = Server.System<SharedFileSystemSystem>();
+        var routerSys = Server.System<NetworkRouterSystem>();
+        var powerSys = Server.System<PowerReceiverSystem>();
+
+        EntityUid routerHost = default;
+        EntityUid routerComp = default;
+        EntityUid wsA = default;
+        EntityUid wsB = default;
+        EntityUid wsC = default;
+        string pktId = "PKTSCOPE1";
+
+        await Server.WaitPost(() =>
+        {
+            var coords = SEntMan.GetCoordinates(TargetCoords);
+
+            routerHost = SEntMan.SpawnAtPosition("OxydStationNetworkRouter", coords);
+            powerSys.SetNeedsPower(routerHost, false);
+            routerComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost).ComputerEntity!.Value;
+
+            var hostA = SEntMan.SpawnAtPosition("OxydWorkstationComputer", coords);
+            powerSys.SetNeedsPower(hostA, false);
+            wsA = SEntMan.GetComponent<EmbeddedComputerHostComponent>(hostA).ComputerEntity!.Value;
+
+            var hostB = SEntMan.SpawnAtPosition("OxydWorkstationComputer", coords);
+            powerSys.SetNeedsPower(hostB, false);
+            wsB = SEntMan.GetComponent<EmbeddedComputerHostComponent>(hostB).ComputerEntity!.Value;
+
+            var hostC = SEntMan.SpawnAtPosition("OxydWorkstationComputer", coords);
+            powerSys.SetNeedsPower(hostC, false);
+            wsC = SEntMan.GetComponent<EmbeddedComputerHostComponent>(hostC).ComputerEntity!.Value;
+        });
+        await RunTicks(8);
+
+        EntityUid snifferRouter = default;
+        EntityUid snifferA = default;
+        EntityUid snifferB = default;
+        EntityUid snifferC = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var c in new[] { routerComp, wsA, wsB, wsC })
+            {
+                Assert.That(fsSys.TryFindFileSystem(c, out var drv, out var fs), Is.True);
+                fsSys.TryWriteFile(drv!.Value, new ProgramVirtualFile
+                {
+                    Name = "packet_sniffer",
+                    Extension = "nte",
+                    Directory = "/bin/",
+                    ProgramId = "OxydPacketSnifferProgram",
+                    Title = "Packet Sniffer"
+                }, fs!);
+            }
+
+            var pkt = new NetworkDataPacket
+            {
+                PacketId = pktId,
+                SourceAddress = routerSys.EnsureDeviceGuid(wsA),
+                TargetAddress = routerSys.EnsureDeviceGuid(wsB),
+                Protocol = "DEVLINK:MachineCommandReceiver",
+                PayloadSummary = "Scoped sniff test command",
+                IsPlayerRelevant = true,
+                IsEditable = true,
+                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Command"] = "scoped_ping" },
+                EditableEntries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Command"] = "scoped_ping" },
+                ByteSize = 128
+            };
+            Assert.That(routerSys.RecordAndValidatePacket(wsA, wsB, pkt), Is.True);
+
+            Assert.That(compSys.TryLaunchExecutable(routerComp, "/bin/packet_sniffer.nte", out var sr, out var er), Is.True, er);
+            Assert.That(compSys.TryLaunchExecutable(wsA, "/bin/packet_sniffer.nte", out var sa, out var ea), Is.True, ea);
+            Assert.That(compSys.TryLaunchExecutable(wsB, "/bin/packet_sniffer.nte", out var sb, out var eb), Is.True, eb);
+            Assert.That(compSys.TryLaunchExecutable(wsC, "/bin/packet_sniffer.nte", out var sc, out var ec), Is.True, ec);
+            snifferRouter = sr!.Value;
+            snifferA = sa!.Value;
+            snifferB = sb!.Value;
+            snifferC = sc!.Value;
+        });
+
+        async Task<bool> CheckSnifferSeesScopedPing(EntityUid targetComp)
+        {
+            await Server.WaitPost(() => compSys.OpenComputerForActor(targetComp, SPlayer));
+            await RunTicks(6);
+            var seen = false;
+            await Client.WaitAssertion(() =>
+            {
+                var win = GetWindow<ComputerDisplayWindow>();
+                var ui = GetControlFromChildren<PacketSnifferUiControl>(_ => true, win);
+                Assert.That(ui, Is.Not.Null);
+                var labels = new List<Content.Client.UserInterface.Controls.ContentLabel>();
+                CollectDescendants(ui!, labels);
+                seen = labels.Any(l => (l.Text ?? string.Empty).Contains("scoped_ping", StringComparison.OrdinalIgnoreCase));
+                win.Close();
+            });
+            await RunTicks(4);
+            return seen;
+        }
+
+        Assert.That(await CheckSnifferSeesScopedPing(routerComp), Is.True, "Router sniffer must see transit packets.");
+        Assert.That(await CheckSnifferSeesScopedPing(wsA), Is.True, "Sender computer sniffer must see packets it sent.");
+        Assert.That(await CheckSnifferSeesScopedPing(wsB), Is.True, "Receiver computer sniffer must see packets it received.");
+        Assert.That(await CheckSnifferSeesScopedPing(wsC), Is.False, "Bystander computer sniffer must NOT see other computers' packets.");
+
+        // Also verify bystander cannot save or modify/retransmit the packet it never touched.
+        await Server.WaitPost(() => compSys.OpenComputerForActor(wsC, SPlayer));
+        await RunTicks(4);
+        await SendBui(ProgramUiKey.Key, new PacketSnifferActionMessage(PacketSnifferAction.SaveLogsToFile), FromServer(snifferC));
+        await SendBui(ProgramUiKey.Key, new PacketSnifferActionMessage(
+            PacketSnifferAction.ModifyAndTransmitPacket,
+            targetGuid: routerSys.EnsureDeviceGuid(wsB),
+            packetId: pktId,
+            modifiedEntries: new Dictionary<string, string> { ["Command"] = "forged_ping" },
+            sinkPortId: "MachineCommandReceiver",
+            isHostPort: true), FromServer(snifferC));
+        await RunTicks(4);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(fsSys.TryFindFileSystem(wsC, out var drvC, out var fsC), Is.True);
+            Assert.That(fsSys.TryGetFile<TextVirtualFile>(drvC!.Value, "/logs/capture.txt", out var dump, fsC), Is.True);
+            Assert.That(dump!.TextContent, Does.Not.Contain("Scoped sniff test command"),
+                "Bystander SaveLogsToFile must not dump router transit packets.");
+            Assert.That(SEntMan.GetComponent<PacketSnifferProgramComponent>(snifferC).StatusMessage,
+                Does.Contain("no longer in capture buffer"),
+                "Bystander must not be able to modify/retransmit packets not in its own capture buffer.");
+        });
+
+        await Client.WaitPost(() => { while (TryFindWindow<ComputerDisplayWindow>(out var w)) w.Close(); });
+        await RunTicks(4);
     }
 }

@@ -16,6 +16,9 @@ namespace Content.Server._Oxyd.Computers.Network;
 [ByRefEvent]
 public readonly record struct RouterPacketRecordedEvent(NetworkDataPacket Packet);
 
+[ByRefEvent]
+public readonly record struct DevicePacketStoredEvent(NetworkDataPacket Packet);
+
 /// <summary>
 /// Active-component network bandwidth manager and per-router time-based transfer queue.
 /// Only iterates entities with <see cref="ActiveNetworkBandwidthComponent"/> or
@@ -227,6 +230,13 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 
                     if (xfer.PacketMetadata != null)
                     {
+                        var srcComp = UnwrapComputerEntity(xfer.SourceCompUid);
+                        var dstComp = UnwrapComputerEntity(xfer.TargetCompUid);
+                        if (Exists(srcComp))
+                            StorePacket(srcComp, xfer.PacketMetadata);
+                        if (Exists(dstComp) && dstComp != srcComp)
+                            StorePacket(dstComp, xfer.PacketMetadata);
+
                         if (xfer.RouteHops is { Count: > 1 })
                         {
                             foreach (var hopUid in xfer.RouteHops)
@@ -557,11 +567,18 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         if (!_bwQuery.Resolve(uid, ref comp, false))
             return clone;
 
-        comp.StoredPackets.Add(clone);
-        while (comp.StoredPackets.Count > comp.MaxStoredPackets)
+        if (comp.StoredPackets.Count == 0 ||
+            !string.Equals(comp.StoredPackets[^1].PacketId, clone.PacketId, StringComparison.OrdinalIgnoreCase))
         {
-            comp.StoredPackets.RemoveAt(0);
+            comp.StoredPackets.Add(clone);
+            while (comp.StoredPackets.Count > comp.MaxStoredPackets)
+            {
+                comp.StoredPackets.RemoveAt(0);
+            }
         }
+
+        var ev = new DevicePacketStoredEvent(clone);
+        RaiseLocalEvent(uid, ref ev);
 
         return clone;
     }
@@ -614,17 +631,18 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         else if (_bwQuery.TryComp(routerCompUid, out var compBw))
             StorePacket(routerCompUid, sanitizedPkt, compBw);
 
-        router.Comp.RecordedPackets.Add(sanitizedPkt);
-        while (router.Comp.RecordedPackets.Count > router.Comp.MaxRecordedPackets)
+        if (router.Comp.RecordedPackets.Count == 0 ||
+            !string.Equals(router.Comp.RecordedPackets[^1].PacketId, sanitizedPkt.PacketId, StringComparison.OrdinalIgnoreCase))
         {
-            router.Comp.RecordedPackets.RemoveAt(0);
+            router.Comp.RecordedPackets.Add(sanitizedPkt);
+            while (router.Comp.RecordedPackets.Count > router.Comp.MaxRecordedPackets)
+            {
+                router.Comp.RecordedPackets.RemoveAt(0);
+            }
         }
 
-        if (sanitizedPkt.IsPlayerRelevant)
-        {
-            var ev = new RouterPacketRecordedEvent(sanitizedPkt);
-            RaiseLocalEvent(router.Owner, ref ev);
-        }
+        var ev = new RouterPacketRecordedEvent(sanitizedPkt);
+        RaiseLocalEvent(router.Owner, ref ev);
     }
 
     public void RecordDataTransmitted(EntityUid uid, int byteCount, bool isUpload = false, NetworkBandwidthComponent? comp = null)

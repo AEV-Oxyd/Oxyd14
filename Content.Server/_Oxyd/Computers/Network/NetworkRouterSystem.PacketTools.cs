@@ -229,31 +229,19 @@ public sealed partial class NetworkRouterSystem
         {
             _bandwidth.RecordDataTransmitted(compUid, pkt.ByteSize, isUpload: true);
             _bandwidth.StorePacket(compUid, pkt);
-            _bandwidth.LogPacketToRouters(pkt, compUid);
         }
 
         _deviceLink.EnsureSourcePort(compUid, PortComputerCommandSender);
         _deviceLink.InvokeDirect(compUid, sinkOwnerUid, sinkPortProto, compPkt);
         snifferComp.StatusMessage = $"Sent '{command}' -> [{destGuid}]:{sinkPortProto.Id} ({(isLocal ? "LOCAL" : "REMOTE")}).";
-        RefreshAllPacketSniffers(FindNearestRouter(compUid)?.Owner);
+        RefreshPacketSniffersForComputer(compUid);
     }
 
     private void HandleModifyAndTransmitPacket(EntityUid progUid, EntityUid compUid, PacketSnifferProgramComponent snifferComp, PacketSnifferActionMessage msg)
     {
-        var router = FindNearestRouter(compUid);
-        NetworkDataPacket? captured = null;
-
-        if (router != null)
-        {
-            captured = router.Value.Comp.RecordedPackets.LastOrDefault(p =>
-                p.PacketId.Equals(msg.PacketId, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (captured == null && TryComp<NetworkBandwidthComponent>(compUid, out var localBw))
-        {
-            captured = localBw.StoredPackets.LastOrDefault(p =>
-                p.PacketId.Equals(msg.PacketId, StringComparison.OrdinalIgnoreCase));
-        }
+        var visiblePackets = GetSnifferCapturedPackets(compUid, HasActiveNetworkCard(compUid));
+        var captured = visiblePackets.LastOrDefault(p =>
+            p.PacketId.Equals(msg.PacketId, StringComparison.OrdinalIgnoreCase));
 
         if (captured == null)
         {
@@ -432,8 +420,6 @@ public sealed partial class NetworkRouterSystem
                     if (!Exists(compUid) || !Exists(sinkOwnerUid))
                         return;
 
-                    _bandwidth.StorePacket(compUid, modPkt);
-                    _bandwidth.StorePacket(destCompUid, modPkt);
                     _deviceLink.EnsureSourcePort(compUid, PortComputerCommandSender);
                     _deviceLink.InvokeDirect(compUid, sinkOwnerUid, sinkPortProto, compPkt);
                     if (Exists(progUid) && TryComp<PacketSnifferProgramComponent>(progUid, out var sc))
@@ -443,7 +429,7 @@ public sealed partial class NetworkRouterSystem
                             : $"Delivered {modPkt.Protocol} packet -> [{destGuid}]:{sinkPortProto.Id} (REMOTE, {modifiedEntries.Count} entries).";
                         UpdatePacketSnifferUi(progUid);
                     }
-                    RefreshAllPacketSniffers(FindNearestRouter(compUid)?.Owner);
+                    RefreshPacketSniffersForComputer(compUid);
                 },
                 OnAborted = (_, reason) =>
                 {
@@ -461,14 +447,13 @@ public sealed partial class NetworkRouterSystem
 
         _bandwidth.RecordDataTransmitted(compUid, modPkt.ByteSize, isUpload: true);
         _bandwidth.StorePacket(compUid, modPkt);
-        _bandwidth.LogPacketToRouters(modPkt, compUid);
         _deviceLink.EnsureSourcePort(compUid, PortComputerCommandSender);
         _deviceLink.InvokeDirect(compUid, sinkOwnerUid, sinkPortProto, compPkt);
 
         snifferComp.StatusMessage = isDeviceLinkCommandPacket
             ? $"Sent command '{compPkt.PacketType}' -> [{destGuid}]:{sinkPortProto.Id} (LOCAL)."
             : $"Sent {modPkt.Protocol} packet -> [{destGuid}]:{sinkPortProto.Id} (LOCAL, {modifiedEntries.Count} entries).";
-        RefreshAllPacketSniffers(FindNearestRouter(compUid)?.Owner);
+        RefreshPacketSniffersForComputer(compUid);
     }
 
     private bool TryResolveSinkDeliveryTarget(
