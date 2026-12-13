@@ -32,6 +32,8 @@
     icon:
       sprite: Interface/Actions/actions_ai.rsi
       state: ai_core
+  - type: OsShell
+    sourceTitle: "NTOS"
   - type: OsProgram
   - type: UserInterface
     interfaces:
@@ -74,6 +76,8 @@
     icon:
       sprite: Objects/Devices/pda.rsi
       state: pda
+  - type: OsShell
+    sourceTitle: "PDA OS"
   - type: PdaOsProgram
   - type: UserInterface
     interfaces:
@@ -116,6 +120,10 @@
     icon:
       sprite: Interface/Actions/actions_ai.rsi
       state: ai_core
+  - type: OsShell
+    currentView: ActiveApp
+    sourceTitle: "NTOS"
+    respectHostLock: true
   - type: EmbeddedOsProgram
   - type: UserInterface
     interfaces:
@@ -468,10 +476,15 @@
     ramUsageMb: 32
     fileSizeBytes: 131072
     cpuUsagePercent: 10.0
-    isOs: true
+    isOperatingSystem: true
+    requiredDownloadAccess:
+    - SystemAdmin
     icon:
       sprite: Interface/Misc/program_icons.rsi
       state: terminal
+  - type: OsShell
+    sourceTitle: "SERVER OS"
+    switchToBootOnNonAppView: true
   - type: DataServerOsProgram
   - type: UserInterface
     interfaces:
@@ -498,6 +511,31 @@
     interfaces:
       enum.ProgramUiKey.Key:
         type: NewsReaderProgramBui
+
+- type: entity
+  parent: BaseOxydProgram
+  id: NewsWriterProgram
+  name: news writer
+  description: Publishes and manages station news articles via the networked News Feed Service.
+  components:
+  - type: Program
+    title: "News Writer"
+    screenState: "service"
+    ramUsageMb: 10
+    fileSizeBytes: 49152
+    cpuUsagePercent: 12.0
+    requiredDownloadAccess:
+    - Service
+    - Command
+    - SystemAdmin
+    icon:
+      sprite: Interface/Misc/program_icons.rsi
+      state: news_read
+  - type: NewsWriterProgram
+  - type: UserInterface
+    interfaces:
+      enum.ProgramUiKey.Key:
+        type: NewsWriterProgramBui
 
 - type: entity
   parent: BaseOxydProgram
@@ -676,6 +714,9 @@
     icon:
       sprite: Objects/Tools/network_configurator.rsi
       state: icon
+  - type: OsShell
+    sourceTitle: "NETWORK CORE OS"
+    useCustomViewTabs: true
   - type: NetworkCoreOsProgram
   - type: UserInterface
     interfaces:
@@ -1139,7 +1180,7 @@
   parent: BaseOxydProgram
   id: NewsServiceProgram
   name: news feed service provider
-  description: Always-run service provider daemon for station news feeds.
+  description: Always-run service provider daemon hosting and distributing station news feeds (/news/articles.db).
   components:
   - type: Program
     title: "News Feed Service"
@@ -1150,12 +1191,11 @@
     icon:
       sprite: Interface/Misc/program_icons.rsi
       state: news_read
-  - type: SimpleServiceProgram
-    serviceId: NewsService
+  - type: NewsServiceProgram
   - type: UserInterface
     interfaces:
       enum.ProgramUiKey.Key:
-        type: SimpleServiceProgramBui
+        type: NewsServiceProgramBui
 
 - type: entity
   parent: BaseOxydProgram

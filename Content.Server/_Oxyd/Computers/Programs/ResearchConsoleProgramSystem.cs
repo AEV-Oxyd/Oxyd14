@@ -79,21 +79,9 @@ public sealed partial class ResearchConsoleProgramSystem : EntitySystem
         if (reachableComputers.Count == 0)
             return;
 
-        var reachableSet = new HashSet<EntityUid>(reachableComputers.Count);
-        foreach (var compEnt in reachableComputers)
-            reachableSet.Add(compEnt.Owner);
-
-        var query = EntityQueryEnumerator<ResearchConsoleProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (prog.Computer is not { } compUid || !reachableSet.Contains(compUid))
-                continue;
-
-            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                continue;
-
-            UpdateUi(progUid, compUid, comp);
-        }
+        _computer.ForEachRunningProgramOnComputers<ResearchConsoleProgramComponent>(
+            reachableComputers,
+            (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
     }
 
     private void OnBuiOpened(Entity<ResearchConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)

@@ -15,11 +15,6 @@ public enum OsShellView : byte
 [RegisterComponent, NetworkedComponent]
 public sealed partial class OsProgramComponent : Component
 {
-    [DataField]
-    public OsShellView CurrentView = OsShellView.Home;
-
-    [DataField]
-    public bool DefaultAppLaunched;
 }
 
 [Serializable, NetSerializable]

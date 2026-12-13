@@ -3,7 +3,6 @@ using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.IoC;
 using Robust.Shared.Maths;
 
 namespace Content.Client._Oxyd.Computers.Programs;
@@ -13,24 +12,15 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// locks the OS shell while keeping the configured public app (e.g. vending machine)
 /// visible and interactive for unauthorized users.
 /// </summary>
-public sealed class KioskOsUiControl : ProgramUiControl, IOsProgramUiHost
+public sealed class KioskOsUiControl : BaseOsUiControl
 {
-    private readonly IEntityManager _entMan;
     private readonly ContentLabel _headerLabel;
     private readonly ContentButton _swipeUnlockBtn;
     private readonly ContentLabel _statusLabel;
-    private readonly ContentBoxContainer _childViewport;
-    private readonly Dictionary<EntityUid, ProgramUiControl> _mountedChildren = new();
-    private NetEntity? _activeChildNet;
 
     public KioskOsUiControl()
+        : base(showAllIfNoActiveChild: true)
     {
-        _entMan = IoCManager.Resolve<IEntityManager>();
-
-        HorizontalExpand = true;
-        VerticalExpand = true;
-        RectClipContent = true;
-
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -89,18 +79,12 @@ public sealed class KioskOsUiControl : ProgramUiControl, IOsProgramUiHost
             Visible = false
         };
 
-        _childViewport = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            VerticalExpand = true,
-            SizeFlagsStretchRatio = 1.0f,
-            RectClipContent = true
-        };
+        ChildViewport.SizeFlagsStretchRatio = 1.0f;
+        ChildViewport.Visible = true;
 
         root.AddChild(topPanel);
         root.AddChild(_statusLabel);
-        root.AddChild(_childViewport);
+        root.AddChild(ChildViewport);
         AddChild(root);
     }
 
@@ -109,61 +93,13 @@ public sealed class KioskOsUiControl : ProgramUiControl, IOsProgramUiHost
         if (raw is not KioskOsUiState state)
             return;
 
-        _activeChildNet = state.ActiveChildProgram;
+        ActiveChildNet = state.ActiveChildProgram;
         _headerLabel.Text = $"[KIOSK LOCKED] {state.HostName}";
         _swipeUnlockBtn.Visible = state.HasIdReader;
 
         _statusLabel.Text = state.StatusMessage;
         _statusLabel.Visible = !string.IsNullOrWhiteSpace(state.StatusMessage);
 
-        RefreshChildVisibility();
-    }
-
-    public void AttachChildProgram(EntityUid programUid, ProgramUiControl control)
-    {
-        if (_mountedChildren.TryGetValue(programUid, out var existing) && existing == control)
-        {
-            RefreshChildVisibility();
-            return;
-        }
-
-        if (control.Parent != null)
-            control.Parent.RemoveChild(control);
-
-        _mountedChildren[programUid] = control;
-        _childViewport.AddChild(control);
-        RefreshChildVisibility();
-    }
-
-    public void DetachChildProgram(EntityUid programUid, ProgramUiControl control)
-    {
-        if (_mountedChildren.TryGetValue(programUid, out var existing) && existing == control)
-            _mountedChildren.Remove(programUid);
-
-        if (control.Parent == _childViewport)
-            _childViewport.RemoveChild(control);
-    }
-
-    public void DetachAllChildPrograms()
-    {
-        foreach (var ctrl in _mountedChildren.Values)
-        {
-            if (ctrl.Parent == _childViewport)
-                _childViewport.RemoveChild(ctrl);
-        }
-
-        _mountedChildren.Clear();
-    }
-
-    private void RefreshChildVisibility()
-    {
-        EntityUid? activeUid = null;
-        if (_activeChildNet is { } net && _entMan.TryGetEntity(net, out var resolved))
-            activeUid = resolved;
-
-        foreach (var (uid, ctrl) in _mountedChildren)
-        {
-            ctrl.Visible = activeUid == null || uid == activeUid.Value;
-        }
+        SyncVisibleChildProgram();
     }
 }

@@ -12,8 +12,6 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 [RegisterComponent, NetworkedComponent]
 public sealed partial class PdaOsProgramComponent : Component
 {
-    [DataField]
-    public OsShellView CurrentView = OsShellView.Home;
 }
 
 [Serializable, NetSerializable]
@@ -92,88 +90,4 @@ public sealed class PdaOsUiState : BoundUserInterfaceState
         Hardware = hardware;
         OsAuthLabel = osAuthLabel;
     }
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsSetViewMessage : BoundUserInterfaceMessage
-{
-    public OsShellView View { get; }
-
-    public PdaOsSetViewMessage(OsShellView view)
-    {
-        View = view;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsLaunchProgramMessage : BoundUserInterfaceMessage
-{
-    public string ExecutablePath { get; }
-
-    public PdaOsLaunchProgramMessage(string executablePath)
-    {
-        ExecutablePath = executablePath;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsSwitchProgramMessage : BoundUserInterfaceMessage
-{
-    public NetEntity ProgramEntity { get; }
-
-    public PdaOsSwitchProgramMessage(NetEntity programEntity)
-    {
-        ProgramEntity = programEntity;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsCloseProgramMessage : BoundUserInterfaceMessage
-{
-    public NetEntity ProgramEntity { get; }
-
-    public PdaOsCloseProgramMessage(NetEntity programEntity)
-    {
-        ProgramEntity = programEntity;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsHardwareActionMessage : BoundUserInterfaceMessage
-{
-    public string Action { get; }
-    public string Argument { get; }
-
-    public PdaOsHardwareActionMessage(string action, string argument = "")
-    {
-        Action = action;
-        Argument = argument;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsInvokeDevicePortMessage : BoundUserInterfaceMessage
-{
-    public string PortId { get; }
-    public bool IsHostPort { get; }
-    public string Command { get; }
-    public string Argument { get; }
-
-    public PdaOsInvokeDevicePortMessage(string portId, bool isHostPort, string command = "", string argument = "")
-    {
-        PortId = portId;
-        IsHostPort = isHostPort;
-        Command = command;
-        Argument = argument;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsShutDownMessage : BoundUserInterfaceMessage
-{
-}
-
-[Serializable, NetSerializable]
-public sealed class PdaOsLogoutAuthMessage : BoundUserInterfaceMessage
-{
 }

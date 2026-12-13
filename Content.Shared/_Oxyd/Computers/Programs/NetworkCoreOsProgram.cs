@@ -53,15 +53,6 @@ public enum NetworkCoreOsAction : byte
     SetTab,
     ToggleAutoSync,
     ForceSyncAllRecords,
-    LaunchProgram,
-    SwitchProgram,
-    CloseProgram,
-    ShutDown,
-    SwipeAuth,
-    LogoutAuth,
-    SelectAcc,
-    EjectDisk,
-    InvokeDevicePort,
     RouterKillConnection,
     RouterBlacklistGuid,
     RouterUnblacklistGuid,
@@ -78,26 +69,17 @@ public sealed class NetworkCoreOsActionMessage : BoundUserInterfaceMessage
 {
     public NetworkCoreOsAction Action { get; }
     public int TabIndex { get; }
-    public string ExecutablePath { get; }
-    public NetEntity? ProgramEntity { get; }
-    public bool IsHostPort { get; }
     public string Command { get; }
     public string Argument { get; }
 
     public NetworkCoreOsActionMessage(
         NetworkCoreOsAction action,
         int tabIndex = 0,
-        string executablePath = "",
-        NetEntity? programEntity = null,
-        bool isHostPort = false,
         string command = "",
         string argument = "")
     {
         Action = action;
         TabIndex = tabIndex;
-        ExecutablePath = executablePath;
-        ProgramEntity = programEntity;
-        IsHostPort = isHostPort;
         Command = command;
         Argument = argument;
     }

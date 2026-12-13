@@ -49,69 +49,6 @@ public sealed class CrewManifestUiState : BoundUserInterfaceState
 public sealed class CrewManifestRefreshMessage : BoundUserInterfaceMessage;
 
 // ============================================================================
-// News Reader Program (/news/articles.db)
-// ============================================================================
-
-[RegisterComponent]
-public sealed partial class NewsReaderProgramComponent : Component
-{
-    public const string CacheFilePath = "/news/articles.db";
-
-    [DataField]
-    public bool NotificationOn = true;
-
-    [DataField]
-    public int ArticleNumber;
-}
-
-[Serializable, NetSerializable]
-public enum NewsReaderUiAction : byte
-{
-    Next,
-    Prev,
-    NotificationSwitch,
-    SyncNetwork
-}
-
-[Serializable, NetSerializable]
-public sealed class NewsReaderActionMessage : BoundUserInterfaceMessage
-{
-    public NewsReaderUiAction Action { get; }
-
-    public NewsReaderActionMessage(NewsReaderUiAction action)
-    {
-        Action = action;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class NewsReaderBoundUserInterfaceState : BoundUserInterfaceState
-{
-    public NewsArticle? Article { get; }
-    public int TargetNum { get; }
-    public int TotalNum { get; }
-    public bool NotificationOn { get; }
-    public string StatusMessage { get; }
-    public TimeSpan? FileTimestamp { get; }
-
-    public NewsReaderBoundUserInterfaceState(
-        NewsArticle? article,
-        int targetNum,
-        int totalNum,
-        bool notificationOn,
-        string statusMessage = "",
-        TimeSpan? fileTimestamp = null)
-    {
-        Article = article;
-        TargetNum = targetNum;
-        TotalNum = totalNum;
-        NotificationOn = notificationOn;
-        StatusMessage = statusMessage;
-        FileTimestamp = fileTimestamp;
-    }
-}
-
-// ============================================================================
 // Wanted List Program (/records/wanted_list.db)
 // ============================================================================
 

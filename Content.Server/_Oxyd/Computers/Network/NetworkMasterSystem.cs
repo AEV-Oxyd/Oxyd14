@@ -337,14 +337,6 @@ public sealed partial class NetworkMasterSystem : EntitySystem
                 isOnline: true));
         }
 
-        devices.Sort((a, b) =>
-        {
-            var rCmp = b.IsRouter.CompareTo(a.IsRouter);
-            if (rCmp != 0)
-                return rCmp;
-            return string.Compare(a.Guid, b.Guid, StringComparison.OrdinalIgnoreCase);
-        });
-
         comp.LastScanTime = _timing.CurTime;
         var routerCount = seenRouterUids.Count;
         var deviceCount = devices.Count - routerCount;

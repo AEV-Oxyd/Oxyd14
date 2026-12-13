@@ -1176,8 +1176,3 @@ voicesensor: VoiceSensor
 # 2026-10-17
 AirlockChapelStandardGlassLocked: AirlockChapelGlassLocked
 AirlockStandardGlass: AirlockGlass
-
-# 2026-12-10
-CrewMonitoringServer: GpsServer
-CrewMonitoringServerMachineCircuitboard: GpsServerMachineCircuitboard
-CrewMonitoringServerFlatpack: GpsServerFlatpack

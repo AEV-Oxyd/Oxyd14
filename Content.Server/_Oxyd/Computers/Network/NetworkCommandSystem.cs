@@ -46,7 +46,6 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     private void OnFileDownloadRequest(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<FileDownloadRequestPayload> args)
     {
         var uid = ent.Owner;
-        var comp = ent.Comp;
         if (!_fileSystem.TryFindFileSystem(uid, out var driveUid, out var fsComp))
             return;
 
@@ -88,10 +87,6 @@ public sealed partial class NetworkCommandSystem : EntitySystem
         }
 
         if (_fileSystem.IsCopyProtected(file))
-            return;
-
-        // Never leak raw access tags from encrypted .acc files over device network.
-        if (file is AccessCodesVirtualFile accFile && accFile.IsEncrypted)
             return;
 
         var content = file.ToNetworkPayloadString();
@@ -151,7 +146,6 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     private void OnFileTransferReceived(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<FileTransferPayload> args)
     {
         var uid = ent.Owner;
-        var comp = ent.Comp;
         var creds = new NetworkConnectionCredentials
         {
             AuthToken = args.Data.AuthToken,
@@ -239,7 +233,6 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     private void OnFileDeleteRequest(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<FileDeleteRequestPayload> args)
     {
         var uid = ent.Owner;
-        var comp = ent.Comp;
         var creds = new NetworkConnectionCredentials
         {
             AuthToken = args.Data.AuthToken,
@@ -296,7 +289,6 @@ public sealed partial class NetworkCommandSystem : EntitySystem
     private void OnRemoteControlRequest(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<RemoteControlRequestPayload> args)
     {
         var uid = ent.Owner;
-        var comp = ent.Comp;
         var creds = new NetworkConnectionCredentials
         {
             AuthToken = args.Data.AuthToken,

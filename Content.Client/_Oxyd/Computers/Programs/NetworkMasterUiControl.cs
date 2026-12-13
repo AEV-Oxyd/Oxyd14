@@ -282,7 +282,16 @@ public sealed class NetworkMasterUiControl : ProgramUiControl
         var markers = new List<DeviceNavMapMarker>();
         NetworkMasterDeviceNodeDto? selectedNode = null;
 
-        foreach (var dev in state.Devices)
+        var sortedDevices = new List<NetworkMasterDeviceNodeDto>(state.Devices);
+        sortedDevices.Sort((a, b) =>
+        {
+            var rCmp = b.IsRouter.CompareTo(a.IsRouter);
+            if (rCmp != 0)
+                return rCmp;
+            return string.Compare(a.Guid, b.Guid, StringComparison.OrdinalIgnoreCase);
+        });
+
+        foreach (var dev in sortedDevices)
         {
             if (!dev.HasCoords)
                 continue;

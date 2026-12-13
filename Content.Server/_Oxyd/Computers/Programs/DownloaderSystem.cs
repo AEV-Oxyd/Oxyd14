@@ -259,7 +259,6 @@ public sealed partial class DownloaderSystem : EntitySystem
             }
         }
 
-        var isDebugServer = _dataServer.IsDebugFallbackServer(srvCompUid);
         var router = _router.FindNearestRouter(compUid) ?? _router.FindNearestRouter(srvCompUid);
         if (router == null)
         {
@@ -321,7 +320,6 @@ public sealed partial class DownloaderSystem : EntitySystem
             TargetCompUid = dstComp,
             InitiatorProgramUid = progUid,
             TotalBytes = totalBytes,
-            AllowDebugFallback = isDebugServer,
             PayloadFile = fileClone,
             PacketMetadata = pktMeta,
             OnProgress = t =>
@@ -411,7 +409,7 @@ public sealed partial class DownloaderSystem : EntitySystem
         var srvUid = selectedServer?.ServerUid ?? EntityUid.Invalid;
         var srvCompUid = selectedServer?.ServerCompUid ?? EntityUid.Invalid;
         var srvFs = selectedServer?.ServerFs;
-        var routerOnline = hasNic && (_router.IsNetworkConnected(compUid) || (serverOnline && _dataServer.IsDebugFallbackServer(srvCompUid)));
+        var routerOnline = hasNic && _router.IsNetworkConnected(compUid);
 
         var stats = CompOrNull<ComputerStatsComponent>(compUid);
         var downBps = stats?.NetworkBandwidthBps ?? 0;

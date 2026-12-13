@@ -66,18 +66,9 @@ public sealed partial class ThermomachineProgramSystem : EntitySystem
 
     private void RefreshOpenUisForHost(EntityUid machineUid)
     {
-        var query = EntityQueryEnumerator<ThermomachineProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                continue;
-
-            if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
-                continue;
-
-            if (cComp.HostMachine == machineUid)
-                UpdateUi(progUid, compUid, comp);
-        }
+        _computer.ForEachRunningProgramOnHost<ThermomachineProgramComponent>(
+            machineUid,
+            (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
     }
 
     private void OnBuiOpened(Entity<ThermomachineProgramComponent> ent, ref BoundUIOpenedEvent args)

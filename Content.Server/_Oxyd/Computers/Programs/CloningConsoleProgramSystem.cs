@@ -64,18 +64,9 @@ public sealed partial class CloningConsoleProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCloningConsoleUpdated(CloningConsoleUpdatedEvent ev)
     {
-        var query = EntityQueryEnumerator<CloningConsoleProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                continue;
-
-            if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
-                continue;
-
-            if (cComp.HostMachine == ev.ConsoleUid)
-                UpdateUi(progUid, compUid, comp);
-        }
+        _computer.ForEachRunningProgramOnHost<CloningConsoleProgramComponent>(
+            ev.ConsoleUid,
+            (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
     }
 
     private void OnBuiOpened(Entity<CloningConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)

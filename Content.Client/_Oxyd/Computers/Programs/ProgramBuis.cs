@@ -23,6 +23,8 @@ public sealed class NotekeeperProgramBui(EntityUid owner, Enum uiKey) : ProgramB
 public sealed class NanoTaskProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<NanoTaskUiControl>(owner, uiKey);
 public sealed class CrewManifestProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<CrewManifestUiControl>(owner, uiKey);
 public sealed class NewsReaderProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<NewsReaderUiControl>(owner, uiKey);
+public sealed class NewsWriterProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<NewsWriterUiControl>(owner, uiKey);
+public sealed class NewsServiceProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<NewsServiceUiControl>(owner, uiKey);
 public sealed class WantedListProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<WantedListUiControl>(owner, uiKey);
 public sealed class NetProbeProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<NetProbeUiControl>(owner, uiKey);
 public sealed class LogProbeProgramBui(EntityUid owner, Enum uiKey) : ProgramBoundUserInterface<LogProbeUiControl>(owner, uiKey);

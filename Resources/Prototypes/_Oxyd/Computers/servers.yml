@@ -57,7 +57,7 @@
   - type: Appearance
 
 - type: entity
-  id: BaseDataServer
+  id: OxydBaseDataServer
   parent: BaseOxydDataServer
   name: data server
   description: A high-capacity network server hosting station databases and network files via its internal computer module.
@@ -65,10 +65,9 @@
   - type: DataServer
     serverProtocols:
       - DownloadService
-      - NewsService
 
 - type: entity
-  id: StationManifestServer
+  id: OxydStationManifestServer
   parent: BaseOxydDataServer
   name: crew manifest server
   description: Physical mainframe maintaining the station crew roster and department allocations.
@@ -83,7 +82,7 @@
     subtitle: " | Crew Roster Host"
 
 - type: entity
-  id: StationRecordsServer
+  id: OxydStationRecordsServer
   parent: BaseOxydDataServer
   name: station records server
   description: Secure database server hosting personnel employment and security records.
@@ -96,6 +95,21 @@
     borderColor: "#00D4FF"
     title: "RECORDS SERVER"
     subtitle: " | Personnel Database"
+
+- type: entity
+  id: OxydStationNewsServer
+  parent: BaseOxydDataServer
+  name: news server
+  description: Dedicated network mainframe hosting the station news database and distributing articles to subscribed news readers and terminals.
+  components:
+  - type: DataServer
+    serverProtocols:
+      - NewsService
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydNewsServerEmbeddedController
+    borderColor: "#FFE066"
+    title: "NEWS SERVER"
+    subtitle: " | Mass Media Host"
 
 - type: entity
   id: HardwareDebuggingTerminal
@@ -113,7 +127,114 @@
         type: HardwareDebuggerBoundUserInterface
 
 - type: entity
-  id: StationNetworkRouter
+  id: OxydGpsServer
+  parent: BaseOxydDataServer
+  name: GPS server
+  description: Provides station-wide GPS telemetry and entity positioning services over the network.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/server.rsi
+    snapCardinals: true
+    layers:
+    - state: server-off
+    - state: server-on
+      visible: false
+      map: [ "enum.PowerDeviceVisualLayers.Powered" ]
+    - state: variant-crew
+    - state: server_o
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Machine
+    board: OxydGpsServerMachineCircuitboard
+  - type: DataServer
+    serverProtocols:
+      - GpsService
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydGpsServerEmbeddedController
+    borderColor: "#00D4FF"
+    title: "GPS SERVER"
+    subtitle: " | Telemetry Host"
+  - type: WiresPanel
+  - type: WiresVisuals
+  - type: Damageable
+    damageModifierSet: Structure
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:ChangeConstructionNodeBehavior
+        node: machineFrame
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: {visible: true}
+          False: {visible: false}
+
+- type: entity
+  id: OxydGpsServerMachineCircuitboard
+  parent: BaseMachineCircuitboard
+  name: GPS server machine board
+  description: A machine printed circuit board for a GPS server.
+  components:
+    - type: MachineBoard
+      prototype: OxydGpsServer
+      stackRequirements:
+        Steel: 1
+        Cable: 2
+
+- type: entity
+  parent: BaseFlatpack
+  id: OxydGpsServerFlatpack
+  name: GPS server flatpack
+  description: A flatpack used for constructing a GPS server.
+  components:
+  - type: Flatpack
+    entity: OxydGpsServer
+
+- type: entity
+  id: OxydResearchAndDevelopmentServer
+  parent: ResearchAndDevelopmentServer
+  name: R&D server
+  description: Contains the collective knowledge of the station's scientists. Destroying it would send them back to the stone age. You don't want that do you?
+  components:
+  - type: DeviceNetwork
+    deviceNetId: Wired
+    autoConnect: true
+  - type: DataServer
+    serverProtocols:
+      - ResearchService
+    autoSyncRecords: false
+    allowRemoteAuth: true
+  - type: AccessReader
+    access: [["Research"], ["SystemAdmin"]]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydResearchServerEmbeddedController
+    borderColor: "#B211B2"
+    title: "R&D SERVER"
+    subtitle: " | Research Mainframe"
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+
+- type: entity
+  id: OxydStationNetworkRouter
   parent: [ BaseMachinePowered, ConstructibleMachine, StructureHealthMachineStrong ]
   name: station network router
   description: High-throughput core network routing appliance directing, caching, and filtering station packet traffic.

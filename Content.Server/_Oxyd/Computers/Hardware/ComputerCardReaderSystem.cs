@@ -45,7 +45,6 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
 
     [Dependency] private EntityQuery<ComputerIdCardSlotModuleComponent> _readerQuery = default!;
     [Dependency] private EntityQuery<IdCardComponent> _idCardQuery = default!;
-    [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<WiresPanelComponent> _panelQuery = default!;
 
     private static readonly SoundPathSpecifier SwipeSound = new("/Audio/Machines/id_swipe.ogg");
@@ -339,20 +338,20 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
             return;
         }
 
-        if (ent.Comp.IsBooted && ent.Comp.SoftwareLocked && ent.Comp.RequiredAccessTags.Count > 0)
+        if (!ent.Comp.IsBooted)
         {
-            _computer.TryUnlockWithCard(ent.Owner, cardUid, out var unlockMsg);
-            _audio.PlayPvs(SwipeSound, args.HostUid);
-            if (!string.IsNullOrWhiteSpace(unlockMsg))
-                _popup.PopupEntity(unlockMsg, args.HostUid, args.User);
+            _popup.PopupEntity("The computer is not running.", args.HostUid, args.User);
             args.Handled = true;
             args.StopInteraction = isLooseCard;
             return;
         }
 
-        if (!ent.Comp.IsBooted)
+        if (ent.Comp.SoftwareLocked && ent.Comp.RequiredAccessTags.Count > 0)
         {
-            _popup.PopupEntity("The computer is not running.", args.HostUid, args.User);
+            _computer.TryUnlockWithCard(ent.Owner, cardUid, out var unlockMsg);
+            _audio.PlayPvs(SwipeSound, args.HostUid);
+            if (!string.IsNullOrWhiteSpace(unlockMsg))
+                _popup.PopupEntity(unlockMsg, args.HostUid, args.User);
             args.Handled = true;
             args.StopInteraction = isLooseCard;
             return;
@@ -433,7 +432,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCardInserted(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntInsertedIntoContainerMessage args)
     {
-        if (_computer.GetComputerOfHardware(ent.Owner, out var resolved) && resolved != null)
+        if (_computer.GetComputerOfHardware(ent.Owner, out var resolved))
         {
             var ev = new ComputerCardReaderChangedEvent(resolved.Value.Owner, CardRemoved: false);
             _computer.RelayEvent(ent.Owner, ref ev);
@@ -443,7 +442,7 @@ public sealed partial class ComputerCardReaderSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCardRemoved(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntRemovedFromContainerMessage args)
     {
-        if (_computer.GetComputerOfHardware(ent.Owner, out var resolved) && resolved != null)
+        if (_computer.GetComputerOfHardware(ent.Owner, out var resolved))
         {
             var ev = new ComputerCardReaderChangedEvent(resolved.Value.Owner, CardRemoved: _idCardQuery.HasComp(args.Entity));
             _computer.RelayEvent(ent.Owner, ref ev);

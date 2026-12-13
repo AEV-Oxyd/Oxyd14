@@ -583,6 +583,27 @@
     - ComputerPartGpsModule
 
 - type: entity
+  parent: BaseOxydServerEmbeddedController
+  id: BaseOxydNewsServerEmbeddedController
+  name: news server controller board
+  components:
+  - type: OxydComputer
+    template: Desktop
+    defaultScreenSize: 980, 680
+    allowRemoteControl: true
+    remoteLocked: true
+    remoteAccessTags:
+    - SystemAdmin
+    requirePowerToBoot: true
+    embeddedDefaultAppPath: "/bin/news_service.nte"
+    defaultHardware:
+    - ComputerPartCpuWorkstation
+    - ComputerPartRam1024
+    - ComputerPartHardDriveNewsServer
+    - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
+
+- type: entity
   parent: BaseOxydEmbeddedController
   id: BaseOxydResearchServerEmbeddedController
   name: R&D server controller board
@@ -892,12 +913,13 @@
     defaultScreenSize: 900, 640
     allowRemoteControl: true
     requirePowerToBoot: true
-    embeddedDefaultAppPath: "/bin/news_reader.nte"
+    embeddedDefaultAppPath: "/bin/news_writer.nte"
     defaultHardware:
     - ComputerPartCpuWorkstation
     - ComputerPartRam1024
     - ComputerPartHardDriveNewsConsole
     - ComputerPartNetworkCardHighSpeed
+    - ComputerPartIdScannerModule
 
 - type: entity
   parent: BaseOxydEmbeddedController
@@ -2117,6 +2139,13 @@
         programId: OxydEmbeddedOsProgram
         title: "News Console OS"
         ramUsageMb: 16
+      "/bin/news_writer.nte": !type:ProgramVirtualFile
+        name: news_writer
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: NewsWriterProgram
+        title: "News Writer"
       "/bin/news_reader.nte": !type:ProgramVirtualFile
         name: news_reader
         extension: nte
@@ -2335,7 +2364,7 @@
         extension: cfg
         directory: /sys/
         size: 64
-        textContent: "/bin/server_os.ntos\n/bin/download_server.nte\n/bin/news_service.nte"
+        textContent: "/bin/server_os.ntos\n/bin/download_server.nte"
       "/bin/server_os.ntos": !type:ProgramVirtualFile
         name: server_os
         extension: ntos
@@ -2417,6 +2446,13 @@
         size: 4096
         programId: NewsReaderProgram
         title: "News Reader"
+      "/bin/news_writer.nte": !type:ProgramVirtualFile
+        name: news_writer
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: NewsWriterProgram
+        title: "News Writer"
       "/bin/notekeeper.nte": !type:ProgramVirtualFile
         name: notekeeper
         extension: nte
@@ -2733,6 +2769,70 @@
         size: 4096
         programId: GpsServiceProgram
         title: "GPS Telemetry Service"
+      "/bin/terminal.nte": !type:ProgramVirtualFile
+        name: terminal
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydTerminalProgram
+        title: "Terminal"
+      "/bin/file_browser.nte": !type:ProgramVirtualFile
+        name: file_browser
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydFileBrowserProgram
+        title: "File Browser"
+      "/bin/downloader.nte": !type:ProgramVirtualFile
+        name: downloader
+        extension: nte
+        directory: /bin/
+        size: 2048
+        programId: OxydDownloaderProgram
+        title: "Downloader"
+
+- type: entity
+  parent: ComputerPartHardDriveServer
+  id: ComputerPartHardDriveNewsServer
+  name: news server drive (128 QB)
+  components:
+  - type: FileSystem
+    files:
+      "/sys/boot.cfg": !type:TextVirtualFile
+        name: boot
+        extension: cfg
+        directory: /sys/
+        size: 64
+        textContent: "/bin/server_os.ntos\n/bin/news_service.nte"
+      "/bin/server_os.ntos": !type:ProgramVirtualFile
+        name: server_os
+        extension: ntos
+        directory: /bin/
+        size: 4096
+        programId: ServerOsProgram
+        title: "NTOS Server OS"
+        ramUsageMb: 32
+      "/bin/news_service.nte": !type:ProgramVirtualFile
+        name: news_service
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: NewsServiceProgram
+        title: "News Feed Service"
+      "/bin/news_writer.nte": !type:ProgramVirtualFile
+        name: news_writer
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: NewsWriterProgram
+        title: "News Writer"
+      "/bin/news_reader.nte": !type:ProgramVirtualFile
+        name: news_reader
+        extension: nte
+        directory: /bin/
+        size: 4096
+        programId: NewsReaderProgram
+        title: "News Reader"
       "/bin/terminal.nte": !type:ProgramVirtualFile
         name: terminal
         extension: nte

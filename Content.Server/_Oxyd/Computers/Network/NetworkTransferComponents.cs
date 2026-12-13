@@ -46,7 +46,6 @@ public sealed class QueuedRouterTransfer
     public int TransferredBytes;
     public float FractionalBytes;
     public TimeSpan NextProgressUpdate = TimeSpan.Zero;
-    public bool AllowDebugFallback;
 
     public VirtualFile? PayloadFile;
     public NetworkDataPacket? PacketMetadata;

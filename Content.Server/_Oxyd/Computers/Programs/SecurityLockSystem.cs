@@ -459,13 +459,7 @@ public sealed partial class SecurityLockSystem : EntitySystem
 
     public static string SanitizeKeyFileName(string rawLabel)
     {
-        var chars = rawLabel.ToLowerInvariant()
-            .Select(c => char.IsLetterOrDigit(c) ? c : '_')
-            .ToArray();
-        var cleaned = new string(chars).Trim('_');
-        while (cleaned.Contains("__"))
-            cleaned = cleaned.Replace("__", "_");
-        return string.IsNullOrWhiteSpace(cleaned) ? "system_key" : cleaned;
+        return OxydComputerSystem.SanitizeFileName(rawLabel, "system_key", maxLength: 0, allowDash: false, collapseUnderscores: true);
     }
 
     private bool TryGetInsertedDisk(

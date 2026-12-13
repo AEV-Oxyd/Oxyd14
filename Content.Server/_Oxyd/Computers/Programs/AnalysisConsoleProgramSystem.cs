@@ -43,6 +43,7 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
     [Dependency] private EntityQuery<AnalysisConsoleComponent> _consoleQuery = default!;
     [Dependency] private EntityQuery<ArtifactAnalyzerComponent> _analyzerQuery = default!;
     [Dependency] private EntityQuery<DeviceLinkSourceComponent> _sourceQuery = default!;
+    [Dependency] private EntityQuery<DeviceLinkSinkComponent> _sinkQuery = default!;
     [Dependency] private EntityQuery<XenoArtifactComponent> _artifactQuery = default!;
 
     private static readonly ProtoId<SourcePortPrototype> AnalyzerSenderPort = "ArtifactAnalyzerSender";
@@ -95,33 +96,21 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
         if (reachableComputers.Count == 0)
             return;
 
-        var reachableSet = new HashSet<EntityUid>(reachableComputers.Count);
-        foreach (var compEnt in reachableComputers)
-            reachableSet.Add(compEnt.Owner);
-
-        var query = EntityQueryEnumerator<AnalysisConsoleProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (prog.Computer is not { } compUid || !reachableSet.Contains(compUid))
-                continue;
-
-            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                continue;
-
-            UpdateUi(progUid, compUid, comp);
-        }
+        _computer.ForEachRunningProgramOnComputers<AnalysisConsoleProgramComponent>(
+            reachableComputers,
+            (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
     }
 
     [SubscribeLocalEvent]
     private void OnAnalyzerStateChanged(ref ArtifactAnalyzerStateChangedEvent ev)
     {
-        RefreshAllOpenUis();
+        RefreshLinkedConsolesForAnalyzer(ev.Entity);
     }
 
     [SubscribeLocalEvent]
     private void OnAnalyzerPowerChanged(Entity<ArtifactAnalyzerComponent> ent, ref PowerChangedEvent args)
     {
-        RefreshAllOpenUis();
+        RefreshLinkedConsolesForAnalyzer(ent.Owner);
     }
 
     private void OnBuiOpened(Entity<AnalysisConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -356,18 +345,16 @@ public sealed partial class AnalysisConsoleProgramSystem : EntitySystem
         return false;
     }
 
-    private void RefreshAllOpenUis()
+    private void RefreshLinkedConsolesForAnalyzer(EntityUid analyzerUid)
     {
-        var query = EntityQueryEnumerator<AnalysisConsoleProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
+        if (!_sinkQuery.TryComp(analyzerUid, out var sink) || sink.LinkedSources.Count == 0)
+            return;
+
+        foreach (var linkedSource in sink.LinkedSources)
         {
-            if (prog.Computer is not { } compUid)
-                continue;
-
-            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                continue;
-
-            UpdateUi(progUid, compUid, comp);
+            _computer.ForEachRunningProgramOnHost<AnalysisConsoleProgramComponent>(
+                linkedSource,
+                (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
         }
     }
 

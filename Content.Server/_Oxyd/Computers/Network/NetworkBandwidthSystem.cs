@@ -35,7 +35,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
     [Dependency] private EntityQuery<ApcPowerReceiverComponent> _powerQuery = default!;
-    [Dependency] private EntityQuery<DebugFallbackNetworkEntityComponent> _debugFallbackQuery = default!;
 
     private const int DefaultRouterFallbackBps = 65536;
     private const int MaxTransfersPerRouter = 32;
@@ -175,7 +174,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             var activeCount = queue.Transfers.Count;
             var routerShareBps = Math.Max(1, routerMaxBps / activeCount);
 
-            var routerDirty = false;
             for (var i = queue.Transfers.Count - 1; i >= 0; i--)
             {
                 var xfer = queue.Transfers[i];
@@ -183,7 +181,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 {
                     queue.Transfers.RemoveAt(i);
                     UnregisterTransferFromEndpoints(xfer);
-                    routerDirty |= RemoveRouterConnectionRecord(router, xfer.ConnectionId);
+                    RemoveRouterConnectionRecord(router, xfer.ConnectionId);
                     xfer.OnAborted?.Invoke(xfer, failReason);
                     continue;
                 }
@@ -202,7 +200,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 {
                     queue.Transfers.RemoveAt(i);
                     UnregisterTransferFromEndpoints(xfer);
-                    routerDirty |= RemoveRouterConnectionRecord(router, xfer.ConnectionId);
+                    RemoveRouterConnectionRecord(router, xfer.ConnectionId);
                     xfer.OnAborted?.Invoke(xfer, "Transfer stalled: zero available bandwidth.");
                     continue;
                 }
@@ -225,7 +223,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                 {
                     queue.Transfers.RemoveAt(i);
                     UnregisterTransferFromEndpoints(xfer);
-                    routerDirty |= RemoveRouterConnectionRecord(router, xfer.ConnectionId);
+                    RemoveRouterConnectionRecord(router, xfer.ConnectionId);
 
                     if (xfer.PacketMetadata != null)
                     {
@@ -253,7 +251,6 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
                     else
                         UpdateRouterConnectionProgress(router, xfer, pct);
                     xfer.NextProgressUpdate = curTime + ProgressNotifyInterval;
-                    routerDirty = true;
                     xfer.OnProgress?.Invoke(xfer);
                 }
             }
@@ -824,56 +821,39 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
             return false;
         }
 
-        var isDebugTransfer = xfer.AllowDebugFallback ||
-                              _debugFallbackQuery.HasComp(routerUid) ||
-                              _debugFallbackQuery.HasComp(xfer.SourceCompUid) ||
-                              _debugFallbackQuery.HasComp(xfer.TargetCompUid);
-
-        if (isDebugTransfer)
+        var srcRouter = _router.FindNearestRouter(xfer.SourceCompUid);
+        var dstRouter = _router.FindNearestRouter(xfer.TargetCompUid);
+        if (srcRouter == null || dstRouter == null ||
+            !IsRouterHostOperational(srcRouter.Value.Owner) ||
+            !IsRouterHostOperational(dstRouter.Value.Owner))
         {
-            if (!IsEndpointActive(xfer.SourceCompUid, routerUid, router, xfer.AllowDebugFallback) ||
-                !IsEndpointActive(xfer.TargetCompUid, routerUid, router, xfer.AllowDebugFallback))
+            reason = "Transfer aborted: route through station network router was lost.";
+            return false;
+        }
+
+        if (!IsEndpointActive(xfer.SourceCompUid, srcRouter.Value.Owner, srcRouter.Value.Comp) ||
+            !IsEndpointActive(xfer.TargetCompUid, dstRouter.Value.Owner, dstRouter.Value.Comp))
+        {
+            reason = "Transfer aborted: endpoint lost power, network card, or router route.";
+            return false;
+        }
+
+        if (xfer.RouteHops is { Count: > 1 })
+        {
+            var endpointsMatchRoute =
+                (srcRouter.Value.Owner == xfer.RouteHops[0] && dstRouter.Value.Owner == xfer.RouteHops[^1]) ||
+                (srcRouter.Value.Owner == xfer.RouteHops[^1] && dstRouter.Value.Owner == xfer.RouteHops[0]);
+
+            if (!endpointsMatchRoute || !_router.IsRouteValid(xfer.RouteHops, srcGuid, dstGuid))
             {
-                reason = "Transfer aborted: endpoint lost power, network card, or router route.";
+                reason = "Transfer aborted: cross-router route was broken or blocked.";
                 return false;
             }
         }
-        else
+        else if (srcRouter.Value.Owner != routerUid || dstRouter.Value.Owner != routerUid)
         {
-            var srcRouter = _router.FindNearestRouter(xfer.SourceCompUid);
-            var dstRouter = _router.FindNearestRouter(xfer.TargetCompUid);
-            if (srcRouter == null || dstRouter == null ||
-                !IsRouterHostOperational(srcRouter.Value.Owner) ||
-                !IsRouterHostOperational(dstRouter.Value.Owner))
-            {
-                reason = "Transfer aborted: route through station network router was lost.";
-                return false;
-            }
-
-            if (!IsEndpointActive(xfer.SourceCompUid, srcRouter.Value.Owner, srcRouter.Value.Comp, allowDebugFallback: false) ||
-                !IsEndpointActive(xfer.TargetCompUid, dstRouter.Value.Owner, dstRouter.Value.Comp, allowDebugFallback: false))
-            {
-                reason = "Transfer aborted: endpoint lost power, network card, or router route.";
-                return false;
-            }
-
-            if (xfer.RouteHops is { Count: > 1 })
-            {
-                var endpointsMatchRoute =
-                    (srcRouter.Value.Owner == xfer.RouteHops[0] && dstRouter.Value.Owner == xfer.RouteHops[^1]) ||
-                    (srcRouter.Value.Owner == xfer.RouteHops[^1] && dstRouter.Value.Owner == xfer.RouteHops[0]);
-
-                if (!endpointsMatchRoute || !_router.IsRouteValid(xfer.RouteHops, srcGuid, dstGuid))
-                {
-                    reason = "Transfer aborted: cross-router route was broken or blocked.";
-                    return false;
-                }
-            }
-            else if (srcRouter.Value.Owner != routerUid || dstRouter.Value.Owner != routerUid)
-            {
-                reason = "Transfer aborted: route through station network router was lost.";
-                return false;
-            }
+            reason = "Transfer aborted: route through station network router was lost.";
+            return false;
         }
 
         if (xfer.InitiatorProgramUid is { } progUid && (!Exists(progUid) || TerminatingOrDeleted(progUid)))
@@ -886,11 +866,8 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
         return true;
     }
 
-    private bool IsEndpointActive(EntityUid compUid, EntityUid routerUid, NetworkRouterComponent router, bool allowDebugFallback)
+    private bool IsEndpointActive(EntityUid compUid, EntityUid routerUid, NetworkRouterComponent router)
     {
-        if (allowDebugFallback && _debugFallbackQuery.HasComp(compUid))
-            return true;
-
         if (_computerQuery.TryComp(compUid, out var comp))
         {
             if (comp.NetworkWireCut || comp.PowerWireCut)

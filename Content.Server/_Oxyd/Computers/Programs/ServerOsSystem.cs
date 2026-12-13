@@ -14,8 +14,9 @@ namespace Content.Server._Oxyd.Computers.Programs;
 
 /// <summary>
 /// Server runtime for the Universal Server OS (<see cref="DataServerOsProgramComponent"/> / <c>/bin/server_os.ntos</c>).
-/// Resolves declared <see cref="ServerServicePrototype"/> services from the OS and host <see cref="DataServerComponent"/>,
-/// launches always-running applications configured in <c>/sys/boot.cfg</c>, and manages server configuration.
+/// Generic OS shell behavior is handled by <see cref="OsProgramSystem"/> via <see cref="OsShellComponent"/>;
+/// this system manages declared <see cref="ServerServicePrototype"/> services, <c>/sys/boot.cfg</c>
+/// always-run protection, and server-specific configuration.
 /// </summary>
 public sealed partial class ServerOsSystem : EntitySystem
 {
@@ -27,9 +28,11 @@ public sealed partial class ServerOsSystem : EntitySystem
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
+
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ProgramComponent> _programQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
+    [Dependency] private EntityQuery<OsShellComponent> _shellQuery = default!;
 
     private static readonly ProtoId<AccessLevelPrototype> SystemAdminAccess = "SystemAdmin";
 
@@ -39,18 +42,6 @@ public sealed partial class ServerOsSystem : EntitySystem
 
         Subs.BuiEvents<DataServerOsProgramComponent>(ProgramUiKey.Key, subs =>
         {
-            subs.Event<BoundUIOpenedEvent>(OnBuiOpened);
-            subs.Event<OsSetViewMessage>(OnSetView);
-            subs.Event<OsLaunchProgramMessage>(OnLaunchProgram);
-            subs.Event<OsSwitchProgramMessage>(OnSwitchProgram);
-            subs.Event<OsCloseProgramMessage>(OnCloseProgram);
-            subs.Event<OsHardwareActionMessage>(OnHardwareAction);
-            subs.Event<OsInvokeDevicePortMessage>(OnInvokePort);
-            subs.Event<OsShutDownMessage>(OnShutDown);
-            subs.Event<OsLogoutAuthMessage>(OnLogoutAuth);
-            subs.Event<OsSwipeAuthMessage>(OnSwipeAuth);
-            subs.Event<OsSetNetworkMessage>(OnSetNetwork);
-            subs.Event<OsDisconnectNetworkMessage>(OnDisconnectNetwork);
             subs.Event<ServerOsSetNameMessage>(OnSetServerName);
             subs.Event<ServerOsToggleServiceMessage>(OnToggleService);
             subs.Event<ServerOsToggleBootAppMessage>(OnToggleBootApp);
@@ -61,280 +52,36 @@ public sealed partial class ServerOsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStartup(Entity<DataServerOsProgramComponent> ent, ref ProgramStartupEvent args)
     {
-        if (!ent.Comp.DefaultAppsLaunched && _computerQuery.TryComp(args.ComputerUid, out var comp))
+        if (_shellQuery.TryComp(ent.Owner, out var shell) &&
+            !shell.DefaultAppLaunched &&
+            _computerQuery.TryComp(args.ComputerUid, out var comp))
         {
-            ent.Comp.DefaultAppsLaunched = true;
-            LaunchServiceAndStartupApps(ent.Comp, args.ComputerUid, comp);
+            shell.DefaultAppLaunched = true;
+            LaunchServiceAndStartupApps(args.ComputerUid, comp);
         }
 
         UpdateUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
-    private void OnActivated(Entity<DataServerOsProgramComponent> ent, ref ProgramActivatedEvent args)
+    private void OnRefreshUi(Entity<DataServerOsProgramComponent> ent, ref OsShellRefreshUiEvent args)
     {
         UpdateUi(ent.Owner);
     }
 
     [SubscribeLocalEvent]
-    private void OnHardwareChanged(Entity<DataServerOsProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+    private void OnBeforeCloseProgram(Entity<DataServerOsProgramComponent> ent, ref OsShellBeforeCloseProgramEvent args)
     {
-        UpdateUi(ent.Owner);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnFileSystemChanged(Entity<DataServerOsProgramComponent> ent, ref FileSystemChangedEvent args)
-    {
-        UpdateUi(ent.Owner);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnOsAuthChanged(Entity<DataServerOsProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
-    {
-        UpdateUi(ent.Owner);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnActiveChildChanged(Entity<DataServerOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
-    {
-        if (args.FromClose)
-        {
-            if (ent.Comp.CurrentView == OsShellView.ActiveApp && args.ActiveChildProgram == null)
-            {
-                ent.Comp.CurrentView = OsShellView.Home;
-                Dirty(ent);
-            }
-        }
-        else
-        {
-            if (args.ActiveChildProgram != null)
-                ent.Comp.CurrentView = OsShellView.ActiveApp;
-            else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
-                ent.Comp.CurrentView = OsShellView.Home;
-            Dirty(ent);
-        }
-
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnBuiOpened(Entity<DataServerOsProgramComponent> ent, ref BoundUIOpenedEvent args)
-    {
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnSetView(Entity<DataServerOsProgramComponent> ent, ref OsSetViewMessage args)
-    {
-        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyGeneral))
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        ent.Comp.CurrentView = args.View;
-        Dirty(ent);
-
-        if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
-        {
-            if (args.View != OsShellView.ActiveApp)
-                _computer.SwitchActiveProgram(compUid, ent.Owner);
-            else if (_computerQuery.TryComp(compUid, out var comp))
-            {
-                var child = comp.RunningPrograms.FirstOrDefault(p => p != ent.Owner && Exists(p));
-                if (child != EntityUid.Invalid)
-                    _computer.SwitchActiveProgram(compUid, child);
-            }
-        }
-
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnLaunchProgram(Entity<DataServerOsProgramComponent> ent, ref OsLaunchProgramMessage args)
-    {
-        if (!_rateLimit.TryConsume(args.Actor, ComputerRateLimitSystem.KeyEntityAction))
-            return;
-
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        var path = ComputerRateLimitSystem.Clamp(args.ExecutablePath, 192);
-        if (_computer.TryLaunchExecutable(compUid, path, out var childUid, out var err, args.Actor) && childUid != null)
-        {
-            _computer.SwitchActiveProgram(compUid, childUid.Value);
-            ent.Comp.CurrentView = OsShellView.ActiveApp;
-            Dirty(ent);
-        }
-        else if (!string.IsNullOrEmpty(err))
-        {
-            _computer.SendProgramActionToast(ent.Owner, err, args.Actor, ComputerToastSeverity.Error);
-        }
-
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnSwitchProgram(Entity<DataServerOsProgramComponent> ent, ref OsSwitchProgramMessage args)
-    {
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        if (!TryGetEntity(args.ProgramEntity, out var targetUid) ||
-            !_computerQuery.TryComp(compUid, out var comp) ||
-            !comp.RunningPrograms.Contains(targetUid.Value))
-        {
-            return;
-        }
-
-        _computer.SwitchActiveProgram(compUid, targetUid.Value);
-        ent.Comp.CurrentView = OsShellView.ActiveApp;
-        Dirty(ent);
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnCloseProgram(Entity<DataServerOsProgramComponent> ent, ref OsCloseProgramMessage args)
-    {
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        if (!TryGetEntity(args.ProgramEntity, out var targetUid) || targetUid == ent.Owner)
-            return;
-
-        if (!_computerQuery.TryComp(compUid, out var comp) || !comp.RunningPrograms.Contains(targetUid.Value))
-            return;
-
-        if (_programQuery.TryComp(targetUid.Value, out var targetProg) &&
-            IsBootAlwaysRunApp(compUid, targetProg.ExecutablePath))
+        if (_programQuery.TryComp(args.TargetProgramUid, out var targetProg) &&
+            IsBootAlwaysRunApp(args.ComputerUid, targetProg.ExecutablePath))
         {
             _computer.SendProgramActionToast(
                 ent.Owner,
                 $"Cannot close '{targetProg.Title}' — configured as an always-run app in /sys/boot.cfg.",
                 args.Actor,
                 ComputerToastSeverity.Warning);
-            return;
+            args.Cancelled = true;
         }
-
-        _computer.CloseProgram(compUid, targetUid.Value);
-        if (comp.ActiveProgram == null || comp.ActiveProgram == ent.Owner)
-        {
-            ent.Comp.CurrentView = OsShellView.Home;
-            Dirty(ent);
-        }
-
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnHardwareAction(Entity<DataServerOsProgramComponent> ent, ref OsHardwareActionMessage args)
-    {
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        _osPrograms.HandleSharedHardwareAction(compUid, args.Actor, args.Action, args.Argument, "SERVER OS");
-
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnInvokePort(Entity<DataServerOsProgramComponent> ent, ref OsInvokeDevicePortMessage args)
-    {
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        _computer.TryInvokeDeviceLinkPort(
-            compUid,
-            ComputerRateLimitSystem.Clamp(args.PortId, 64),
-            args.IsHostPort,
-            ComputerRateLimitSystem.Clamp(args.Command, 64),
-            ComputerRateLimitSystem.Clamp(args.Argument, 256),
-            out _,
-            args.Actor);
-
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnShutDown(Entity<DataServerOsProgramComponent> ent, ref OsShutDownMessage args)
-    {
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        _computer.ShutDownComputer(compUid, manualShutdown: true);
-    }
-
-    private void OnLogoutAuth(Entity<DataServerOsProgramComponent> ent, ref OsLogoutAuthMessage args)
-    {
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        _computer.TryLogoutOsSession(compUid, args.Actor, out _);
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnSwipeAuth(Entity<DataServerOsProgramComponent> ent, ref OsSwipeAuthMessage args)
-    {
-        if (!_programQuery.TryComp(ent.Owner, out var prog) || prog.Computer is not { } compUid)
-            return;
-
-        if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out _))
-        {
-            UpdateUi(ent.Owner);
-            return;
-        }
-
-        _computer.TryAuthenticateOsSessionFromActor(compUid, args.Actor, out _);
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnSetNetwork(Entity<DataServerOsProgramComponent> ent, ref OsSetNetworkMessage args)
-    {
-        _osPrograms.ApplyNetworkConfig(ent.Owner, args.Actor, args.Ssid, args.Password);
-        UpdateUi(ent.Owner);
-    }
-
-    private void OnDisconnectNetwork(Entity<DataServerOsProgramComponent> ent, ref OsDisconnectNetworkMessage args)
-    {
-        _osPrograms.DisconnectNetwork(ent.Owner, args.Actor);
-        UpdateUi(ent.Owner);
     }
 
     private void OnSetServerName(Entity<DataServerOsProgramComponent> ent, ref ServerOsSetNameMessage args)
@@ -579,7 +326,7 @@ public sealed partial class ServerOsSystem : EntitySystem
         return false;
     }
 
-    private void LaunchServiceAndStartupApps(DataServerOsProgramComponent osComp, EntityUid compUid, OxydComputerComponent comp)
+    private void LaunchServiceAndStartupApps(EntityUid compUid, OxydComputerComponent comp)
     {
         var launched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -617,6 +364,7 @@ public sealed partial class ServerOsSystem : EntitySystem
             return;
         }
 
+        var currentView = _shellQuery.TryComp(progUid, out var shell) ? shell.CurrentView : OsShellView.Home;
         var stats = _statsQuery.CompOrNull(compUid) ?? EnsureComp<ComputerStatsComponent>(compUid);
         var (installed, running) = _osPrograms.BuildProgramLists(compUid, comp);
         var ports = _computer.GetMirroredPorts(compUid, comp);
@@ -650,23 +398,20 @@ public sealed partial class ServerOsSystem : EntitySystem
             ? GetNetEntity(ap)
             : null;
 
-        if (_ui.HasUi(progUid, ProgramUiKey.Key))
-        {
-            _ui.SetUiState(progUid, ProgramUiKey.Key, new ServerOsUiState(
-                comp.HostTitle,
-                comp.HostSubtitle,
-                comp.BorderColor,
-                serverName,
-                diskName,
-                osComp.CurrentView,
-                activeChild,
-                services,
-                bootAlwaysRunApps,
-                installed,
-                running,
-                ports,
-                hwSummary,
-                string.IsNullOrWhiteSpace(authLabel) ? null : authLabel));
-        }
+        _ui.SetUiState(progUid, ProgramUiKey.Key, new ServerOsUiState(
+            comp.HostTitle,
+            comp.HostSubtitle,
+            comp.BorderColor,
+            serverName,
+            diskName,
+            currentView,
+            activeChild,
+            services,
+            bootAlwaysRunApps,
+            installed,
+            running,
+            ports,
+            hwSummary,
+            string.IsNullOrWhiteSpace(authLabel) ? null : authLabel));
     }
 }

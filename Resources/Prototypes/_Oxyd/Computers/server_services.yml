@@ -33,7 +33,8 @@
 - type: serverService
   id: NewsService
   name: "News Feed Service"
-  description: "Hosts station news articles and announcements."
+  description: "Hosts and distributes station news articles and announcements over the station network."
+  uniqueInNetwork: true
   requiredApps:
   - "/bin/news_service.nte"
 

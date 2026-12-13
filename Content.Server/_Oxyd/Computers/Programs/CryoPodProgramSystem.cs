@@ -27,6 +27,8 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<CryoPodComponent> _cryoQuery = default!;
 
+    private static readonly FixedPoint2 MaxInjectQuantity = FixedPoint2.New(100);
+
     public override void Initialize()
     {
         base.Initialize();
@@ -67,21 +69,34 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCryoPodUpdated(CryoPodUpdatedEvent ev)
     {
-        var query = EntityQueryEnumerator<CryoPodProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                continue;
-
-            if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
-                continue;
-
-            if (cComp.HostMachine == ev.CryoPodUid ||
-                (TryResolveTarget(compUid, cComp, comp, out var targetUid, out _) && targetUid == ev.CryoPodUid))
+        _computer.ForEachRunningProgramOnHost<CryoPodProgramComponent>(
+            ev.CryoPodUid,
+            (progUid, compUid, comp) =>
             {
-                UpdateUi(progUid, compUid, comp);
-            }
-        }
+                if (_computerQuery.TryComp(compUid, out var cComp) &&
+                    (cComp.HostMachine == ev.CryoPodUid ||
+                     (TryResolveTarget(compUid, cComp, comp, out var targetUid, out _) && targetUid == ev.CryoPodUid)))
+                {
+                    UpdateUi(progUid, compUid, comp);
+                }
+            });
+
+        var reachableComputers = _router.GetReachableDevicesWithComp<OxydComputerComponent>(ev.CryoPodUid);
+        if (reachableComputers.Count == 0)
+            return;
+
+        _computer.ForEachRunningProgramOnComputers<CryoPodProgramComponent>(
+            reachableComputers,
+            (progUid, compUid, comp) =>
+            {
+                if (_computerQuery.TryComp(compUid, out var cComp) &&
+                    cComp.HostMachine != ev.CryoPodUid &&
+                    TryResolveTarget(compUid, cComp, comp, out var targetUid, out _) &&
+                    targetUid == ev.CryoPodUid)
+                {
+                    UpdateUi(progUid, compUid, comp);
+                }
+            });
     }
 
     private void OnBuiOpened(Entity<CryoPodProgramComponent> ent, ref BoundUIOpenedEvent args)
@@ -169,7 +184,7 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
                 }
                 case CryoPodProgramAction.Inject:
                 {
-                    var qty = FixedPoint2.Clamp(args.Quantity, FixedPoint2.Zero, FixedPoint2.New(100));
+                    var qty = FixedPoint2.Clamp(args.Quantity, FixedPoint2.Zero, MaxInjectQuantity);
                     if (qty > FixedPoint2.Zero)
                     {
                         var pkt = new ComputerPacket("inject");
@@ -198,7 +213,7 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
                 break;
 
             case CryoPodProgramAction.Inject:
-                var qty = FixedPoint2.Clamp(args.Quantity, FixedPoint2.Zero, FixedPoint2.New(100));
+                var qty = FixedPoint2.Clamp(args.Quantity, FixedPoint2.Zero, MaxInjectQuantity);
                 if (qty > FixedPoint2.Zero)
                     _cryoPod.TryInject((targetUid, cryoPod), qty);
                 ent.Comp.StatusMessage = string.Empty;
@@ -232,9 +247,9 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
         EntityUid? actor,
         ComputerPacket pkt)
     {
-        var sent = _computer.TryInvokeDeviceLinkPort(compUid, "CryoPodCommandSink", isHostPort: true, cmd, arg, out var err, actor, pkt);
+        var sent = _computer.TryInvokeDeviceLinkPort(compUid, ComputerDevicePorts.CryoPodCommandSink, isHostPort: true, cmd, arg, out var err, actor, pkt);
         if (!sent)
-            sent = _computer.TryInvokeDeviceLinkPort(compUid, "MachineCommandReceiver", isHostPort: true, cmd, arg, out err, actor, pkt);
+            sent = _computer.TryInvokeDeviceLinkPort(compUid, ComputerDevicePorts.MachineCommandReceiver, isHostPort: true, cmd, arg, out err, actor, pkt);
 
         comp.StatusMessage = sent ? string.Empty : $"DeviceLink error: {err}";
     }

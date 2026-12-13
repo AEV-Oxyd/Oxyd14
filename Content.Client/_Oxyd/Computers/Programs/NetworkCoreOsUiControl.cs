@@ -1,19 +1,12 @@
-using System.Collections.Generic;
 using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Programs;
-using Content.Shared.Clock;
 using Robust.Client.Graphics;
-using Robust.Client.ResourceManagement;
-using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.GameObjects;
-using Robust.Shared.IoC;
 using Robust.Shared.Maths;
-using Robust.Shared.Prototypes;
-using Robust.Shared.Timing;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
@@ -22,19 +15,10 @@ namespace Content.Client._Oxyd.Computers.Programs;
 /// Unified shell hosting Core telemetry &amp; record provisioning, tiled App Launcher, System hardware/ports,
 /// OS-level authentication, and mounted child system programs (Router Admin, Terminal, File Browser, Packet Sniffer).
 /// </summary>
-public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgramUiHost
+public sealed partial class NetworkCoreOsUiControl : BaseOsUiControl
 {
-    private const string IconSystem = "/Textures/Interface/VerbIcons/settings.svg.192dpi.png";
-    private const string IconClock = "/Textures/Interface/VerbIcons/clock.svg.192dpi.png";
-    private const string IconEject = "/Textures/Interface/VerbIcons/eject.svg.192dpi.png";
-
-    [Dependency] private IEntityManager _entMan = default!;
-
-    private readonly ProgramIconResolver _icons;
     private readonly ContentLabel _headerLabel;
     private readonly ContentLabel _hwLabel;
-    private readonly ContentLabel _clockBadgeLabel;
-    private int _lastStationSeconds = -1;
 
     private readonly ContentBoxContainer _unifiedNavBar;
     private readonly ContentButton _coreTabBtn;
@@ -84,23 +68,8 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     private readonly ContentBoxContainer _componentsContainer;
     private readonly ContentBoxContainer _portsContainer;
 
-    private readonly ContentBoxContainer _childViewport;
-    private readonly Dictionary<EntityUid, ProgramUiControl> _mountedChildren = new();
-    private NetEntity? _activeChildNet;
-
     public NetworkCoreOsUiControl()
     {
-        IoCManager.InjectDependencies(this);
-        _icons = new ProgramIconResolver(
-            _entMan,
-            IoCManager.Resolve<IPrototypeManager>(),
-            IoCManager.Resolve<IResourceCache>(),
-            IoCManager.Resolve<IComponentFactory>());
-
-        HorizontalExpand = true;
-        VerticalExpand = true;
-        RectClipContent = true;
-
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -156,7 +125,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             Name = "TabSystemButton",
             Text = string.Empty,
             ToolTip = "System",
-            Icon = _icons.TryLoadTexture(IconSystem),
+            Icon = Icons.TryLoadTexture(IconSystem),
             IconSize = new Vector2(14, 14)
         };
         _systemTabBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SetTab, tabIndex: (int) NetworkCoreOsView.System));
@@ -182,13 +151,13 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         _topEjectDiskBtn = new ContentButton
         {
             Name = "TopEjectDiskButton",
-            Icon = _icons.TryLoadTexture(IconEject),
+            Icon = Icons.TryLoadTexture(IconEject),
             IconSize = new Vector2(14, 14),
             Text = string.Empty,
             ToolTip = "Eject Data Disk",
             Visible = false
         };
-        _topEjectDiskBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.EjectDisk));
+        _topEjectDiskBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.EjectDisk));
         rightBar.AddChild(_topEjectDiskBtn);
 
         _osAccBtn = new ContentButton
@@ -199,7 +168,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             Visible = false,
             VerticalAlignment = VAlignment.Center
         };
-        _osAccBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SelectAcc, argument: _nextAccPath));
+        _osAccBtn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, _nextAccPath));
         rightBar.AddChild(_osAccBtn);
 
         _osAuthBtn = new ContentButton
@@ -211,39 +180,15 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         };
         _osAuthBtn.OnPressed += _ =>
         {
-            SendProgramMessage(new NetworkCoreOsActionMessage(
-                _hasOsAuth ? NetworkCoreOsAction.LogoutAuth : NetworkCoreOsAction.SwipeAuth));
+            if (_hasOsAuth)
+                SendProgramMessage(new OsLogoutAuthMessage());
+            else
+                SendProgramMessage(new OsSwipeAuthMessage());
         };
-        _osAuthCardBg = OsUiControl.AttachInsertedIdCardBackground(_osAuthBtn, _entMan);
+        _osAuthCardBg = AttachInsertedIdCardBackground(_osAuthBtn, EntMan);
         rightBar.AddChild(_osAuthBtn);
 
-        var clockBox = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            VerticalAlignment = VAlignment.Center,
-            SeparationOverride = 4
-        };
-        var clockTex = _icons.TryLoadTexture(IconClock);
-        if (clockTex != null)
-        {
-            clockBox.AddChild(new ContentTextureRect
-            {
-                Texture = clockTex,
-                DisplaySize = new Vector2(13, 13),
-                Modulate = Color.FromHex("#00D4FF"),
-                VerticalAlignment = VAlignment.Center
-            });
-        }
-        _clockBadgeLabel = new ContentLabel
-        {
-            Name = "NetworkCoreClockLabel",
-            Text = "00:00:00",
-            WordWrap = false,
-            FontColorOverride = Color.FromHex("#88DCE8"),
-            VerticalAlignment = VAlignment.Center
-        };
-        clockBox.AddChild(_clockBadgeLabel);
-        rightBar.AddChild(clockBox);
+        rightBar.AddChild(CreateClockBadge("NetworkCoreClockLabel", out _));
 
         var shutDownBtn = new ContentButton
         {
@@ -252,7 +197,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             SetWidth = 96,
             VerticalAlignment = VAlignment.Center
         };
-        shutDownBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.ShutDown));
+        shutDownBtn.OnPressed += _ => SendProgramMessage(new OsShutDownMessage());
         rightBar.AddChild(shutDownBtn);
 
         topBarRow.AddChild(_unifiedNavBar);
@@ -765,40 +710,9 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         // ---------------------------------------------------------------------
         // TAB 3: MOUNTED CHILD PROGRAM VIEWPORT
         // ---------------------------------------------------------------------
-        _childViewport = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            VerticalExpand = true,
-            Visible = false,
-            RectClipContent = true
-        };
-        root.AddChild(_childViewport);
+        root.AddChild(ChildViewport);
 
         AddChild(root);
-        UpdateClockBadge(force: true);
-    }
-
-    protected override void FrameUpdate(FrameEventArgs args)
-    {
-        base.FrameUpdate(args);
-        UpdateClockBadge(force: false);
-    }
-
-    private void UpdateClockBadge(bool force)
-    {
-        var stationTime = _entMan.TrySystem<SharedClockSystem>(out var clock)
-            ? clock.GetStationTime()
-            : TimeSpan.Zero;
-        if (stationTime < TimeSpan.Zero)
-            stationTime = TimeSpan.Zero;
-
-        var totalSeconds = (int) stationTime.TotalSeconds;
-        if (!force && totalSeconds == _lastStationSeconds)
-            return;
-
-        _lastStationSeconds = totalSeconds;
-        _clockBadgeLabel.Text = $"{stationTime.Hours:D2}:{stationTime.Minutes:D2}:{stationTime.Seconds:D2}";
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -806,7 +720,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         if (raw is not NetworkCoreOsUiState state)
             return;
 
-        _activeChildNet = state.ActiveChildProgram;
+        ActiveChildNet = state.ActiveChildProgram;
         var hw = state.Hardware;
 
         var activeView = state.CurrentTab;
@@ -814,7 +728,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             activeView = NetworkCoreOsView.Core;
 
         _headerLabel.Text = $"{state.HostName} — NETWORK CORE OS [{state.DeviceGuid}]";
-        _hwLabel.Text = $"CPU: {hw.CpuMhz}MHz | RAM: {hw.RamUsedMb}/{hw.RamTotalMb} QB | HDD: {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} | NIC: {(hw.HasNetworkCard ? "ONLINE" : "OFFLINE")}";
+        _hwLabel.Text = $"CPU: {hw.CpuMhz}MHz | RAM: {hw.RamUsedMb}/{hw.RamTotalMb} QB | HDD: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} | NIC: {(hw.HasNetworkCard ? "ONLINE" : "OFFLINE")}";
 
         _coreTabBtn.Pressed = activeView == NetworkCoreOsView.Core;
         _installedTabBtn.Pressed = activeView == NetworkCoreOsView.Apps;
@@ -824,11 +738,11 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
         _coreView.Visible = activeView == NetworkCoreOsView.Core;
         _installedView.Visible = activeView == NetworkCoreOsView.Apps;
         _systemView.Visible = activeView == NetworkCoreOsView.System;
-        _childViewport.Visible = activeView == NetworkCoreOsView.ActiveApp;
+        ChildViewport.Visible = activeView == NetworkCoreOsView.ActiveApp;
 
         _topEjectDiskBtn.Visible = !string.IsNullOrWhiteSpace(state.InsertedDiskName);
-        _nextAccPath = OsUiControl.UpdateAccSelectorButton(_osAccBtn, hw);
-        _hasOsAuth = OsUiControl.UpdateOsAuthControl(_osAuthBtn, _osAuthCardBg, state.OsAuthLabel, hw);
+        _nextAccPath = UpdateAccSelectorButton(_osAccBtn, hw);
+        _hasOsAuth = UpdateOsAuthControl(_osAuthBtn, _osAuthCardBg, state.OsAuthLabel, hw);
 
         _dataServerLabel.Text = $"Data Servers: {state.DataServerSummary}";
         _dataServerLabel.FontColorOverride = state.DataServerOnline
@@ -852,277 +766,16 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
 
         RebuildRouterAdminView(state.RouterAdmin);
 
-        _activeAppsBar.ClearTabs();
-
-        foreach (var rp in state.RunningPrograms)
-        {
-            if (rp.IsBootProgram || rp.RunningEntity is not { } rEnt)
-                continue;
-
-            var isFocused = activeView == NetworkCoreOsView.ActiveApp && state.ActiveChildProgram == rEnt;
-            var tabPill = OsUiControl.CreateRunningAppTabPill(
-                rp.Name,
-                _icons.ResolveProgramIcon(rp),
-                new Vector2(14, 14),
-                isFocused,
-                disabled: false,
-                onSelect: () => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SwitchProgram, programEntity: rEnt)));
-
-            _activeAppsBar.AddTab(tabPill);
-        }
+        PopulateRunningAppTabs(
+            _activeAppsBar,
+            state.RunningPrograms,
+            state.ActiveChildProgram,
+            activeView == NetworkCoreOsView.ActiveApp,
+            new Vector2(14, 14));
 
         RebuildAppsGrid(state);
         RebuildSystemView(state);
         SyncVisibleChildProgram();
-    }
-
-    private void RebuildRouterAdminView(RouterUiState? router)
-    {
-        _routerAdminList.RemoveAllChildren();
-        if (router == null)
-        {
-            _routerHeaderLabel.Text = "ROUTER ADMIN — NO ROUTER DATA";
-            _routerLockLabel.Visible = false;
-            _routerControlsBox.Visible = false;
-            return;
-        }
-
-        if (router.IsLocked)
-        {
-            _routerHeaderLabel.Text = "ROUTER ADMIN — LOCKED";
-            _routerLockLabel.Text = string.IsNullOrWhiteSpace(router.StatusMessage)
-                ? "ROUTER LOCKED — Swipe authorized ID card to unlock."
-                : router.StatusMessage;
-            _routerLockLabel.Visible = true;
-            _routerControlsBox.Visible = false;
-            return;
-        }
-
-        _routerLockLabel.Visible = false;
-        _routerControlsBox.Visible = true;
-        var netBadge = string.IsNullOrEmpty(router.NetworkId)
-            ? "OPEN"
-            : $"{router.NetworkId}{(string.IsNullOrEmpty(router.NetworkPassword) ? "" : " [LOCKED]")}";
-        _routerHeaderLabel.Text = $"ROUTER [{router.RouterGuid}] ({netBadge}) | {(router.IsPowered ? "ONLINE" : "OFFLINE")} | DL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.BandwidthBps)} UL:{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(router.UploadBps)}";
-        if (_lastSyncedNetId != router.NetworkId || _lastSyncedNetPw != router.NetworkPassword)
-        {
-            _lastSyncedNetId = router.NetworkId;
-            _lastSyncedNetPw = router.NetworkPassword;
-            _routerNetIdInput.Text = router.NetworkId;
-            _routerNetPwInput.Text = router.NetworkPassword;
-        }
-
-        // 1. ACTIVE SESSIONS AT THE TOP
-        _routerAdminList.AddChild(new ContentLabel
-        {
-            Name = "NetCoreActiveSessionsHeader",
-            Text = $"ACTIVE SESSIONS ({router.Connections.Count}):",
-            FontColorOverride = Color.FromHex("#00FF88")
-        });
-        if (router.Connections.Count == 0)
-        {
-            _routerAdminList.AddChild(new ContentLabel
-            {
-                Text = "  (No active sessions)",
-                FontColorOverride = Color.FromHex("#778899"),
-                HorizontalExpand = true
-            });
-        }
-        else
-        {
-            foreach (var conn in router.Connections)
-            {
-                var capturedId = conn.ConnectionId;
-                var row = new ContentBoxContainer
-                {
-                    Name = "NetCoreSessionRow",
-                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                    HorizontalExpand = true,
-                    SeparationOverride = 4
-                };
-                var desc = string.IsNullOrWhiteSpace(conn.Description) ? string.Empty : $" ({conn.Description})";
-                row.AddChild(new ContentLabel
-                {
-                    Text = $"[{conn.ConnectionType}] {conn.SourceGuid} -> {conn.TargetGuid}{desc}",
-                    HorizontalExpand = true
-                });
-                var killBtn = new ContentButton { Name = "NetCoreDropSessionButton", Text = "Drop", MinWidth = 52 };
-                killBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
-                    NetworkCoreOsAction.RouterKillConnection,
-                    command: capturedId));
-                row.AddChild(killBtn);
-                _routerAdminList.AddChild(row);
-            }
-        }
-
-        // 2. DNS RECORDS (with Remove buttons)
-        _routerAdminList.AddChild(new ContentLabel
-        {
-            Name = "NetCoreDnsRecordsHeader",
-            Text = $"DNS RECORDS ({router.DnsRecords.Count}):",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#FFE066"),
-            Margin = new Thickness(0, 6, 0, 0)
-        });
-        if (router.DnsRecords.Count == 0)
-        {
-            _routerAdminList.AddChild(new ContentLabel
-            {
-                Text = "  (No DNS records)",
-                FontColorOverride = Color.FromHex("#778899"),
-                HorizontalExpand = true
-            });
-        }
-        else
-        {
-            foreach (var (k, v) in router.DnsRecords)
-            {
-                var capturedKey = k;
-                var row = new ContentBoxContainer
-                {
-                    Name = "NetCoreDnsRow",
-                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                    HorizontalExpand = true,
-                    SeparationOverride = 4
-                };
-                row.AddChild(new ContentLabel
-                {
-                    Text = $"  {k} -> {v}",
-                    HorizontalExpand = true
-                });
-                var rmBtn = new ContentButton { Name = "NetCoreRemoveDnsButton", Text = "Remove", MinWidth = 64 };
-                rmBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
-                    NetworkCoreOsAction.RouterRemoveDns,
-                    command: capturedKey));
-                row.AddChild(rmBtn);
-                _routerAdminList.AddChild(row);
-            }
-        }
-
-        // 3. CONNECTED DEVICES
-        _routerAdminList.AddChild(new ContentLabel
-        {
-            Name = "NetCoreConnectedDevicesHeader",
-            Text = $"CONNECTED DEVICES ({router.ConnectedDevices.Count}):",
-            FontColorOverride = Color.FromHex("#00D4FF"),
-            Margin = new Thickness(0, 6, 0, 0)
-        });
-        var shownGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (router.ConnectedDevices.Count == 0)
-        {
-            _routerAdminList.AddChild(new ContentLabel
-            {
-                Text = "  (No connected devices)",
-                FontColorOverride = Color.FromHex("#778899"),
-                HorizontalExpand = true
-            });
-        }
-        else
-        {
-            foreach (var dev in router.ConnectedDevices)
-            {
-                shownGuids.Add(dev.Guid);
-                var capturedGuid = dev.Guid;
-                var isBlacklisted = dev.IsBlacklisted;
-                var row = new ContentBoxContainer
-                {
-                    Name = "NetCoreDeviceRow",
-                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                    HorizontalExpand = true,
-                    SeparationOverride = 4
-                };
-                row.AddChild(new ContentLabel
-                {
-                    Text = $"{dev.Guid} - {dev.Name} ({(isBlacklisted ? "BLOCKED" : dev.IsOnline ? "UP" : "DOWN")})",
-                    HorizontalExpand = true
-                });
-                var btn = new ContentButton { Text = isBlacklisted ? "Unblock" : "Block", MinWidth = 65 };
-                btn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
-                    isBlacklisted ? NetworkCoreOsAction.RouterUnblacklistGuid : NetworkCoreOsAction.RouterBlacklistGuid,
-                    command: capturedGuid));
-                row.AddChild(btn);
-                _routerAdminList.AddChild(row);
-            }
-        }
-
-        // 4. Extra blacklisted GUIDs not currently in ConnectedDevices
-        var extraBlacklisted = new List<string>();
-        foreach (var blGuid in router.BlacklistedGuids)
-        {
-            if (!shownGuids.Contains(blGuid))
-                extraBlacklisted.Add(blGuid);
-        }
-
-        if (extraBlacklisted.Count > 0)
-        {
-            _routerAdminList.AddChild(new ContentLabel
-            {
-                Text = $"BLACKLISTED GUIDS ({extraBlacklisted.Count}):",
-                FontColorOverride = Color.FromHex("#FF8888"),
-                Margin = new Thickness(0, 6, 0, 0)
-            });
-            foreach (var blGuid in extraBlacklisted)
-            {
-                var capturedGuid = blGuid;
-                var row = new ContentBoxContainer
-                {
-                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                    HorizontalExpand = true,
-                    SeparationOverride = 4
-                };
-                row.AddChild(new ContentLabel
-                {
-                    Text = $"  {blGuid} (BLOCKED)",
-                    HorizontalExpand = true,
-                    FontColorOverride = Color.FromHex("#FF9999")
-                });
-                var unblkBtn = new ContentButton { Text = "Unblock", MinWidth = 65 };
-                unblkBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
-                    NetworkCoreOsAction.RouterUnblacklistGuid,
-                    command: capturedGuid));
-                row.AddChild(unblkBtn);
-                _routerAdminList.AddChild(row);
-            }
-        }
-
-        // 5. PEER NETWORK KEYS
-        _routerAdminList.AddChild(new ContentLabel
-        {
-            Name = "NetCorePeerPasswordsHeader",
-            Text = $"PEER NETWORK KEYS ({router.KnownNetworkPasswords.Count}):",
-            HorizontalExpand = true,
-            FontColorOverride = Color.FromHex("#BB88FF"),
-            Margin = new Thickness(0, 6, 0, 0)
-        });
-        if (router.KnownNetworkPasswords.Count == 0)
-        {
-            _routerAdminList.AddChild(new ContentLabel
-            {
-                Text = "  (No peer passwords configured)",
-                FontColorOverride = Color.FromHex("#778899"),
-                HorizontalExpand = true
-            });
-        }
-        else
-        {
-            foreach (var (peerId, _) in router.KnownNetworkPasswords)
-            {
-                var capturedPeer = peerId;
-                var row = new ContentBoxContainer
-                {
-                    Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                    HorizontalExpand = true,
-                    SeparationOverride = 4
-                };
-                row.AddChild(new ContentLabel { Text = $"  {peerId} -> ********", HorizontalExpand = true });
-                var rmPeerBtn = new ContentButton { Name = "NetCoreRemovePeerKeyButton", Text = "Remove", MinWidth = 64 };
-                rmPeerBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
-                    NetworkCoreOsAction.RouterRemovePeerPassword,
-                    command: capturedPeer));
-                row.AddChild(rmPeerBtn);
-                _routerAdminList.AddChild(row);
-            }
-        }
     }
 
     private void RebuildAppsGrid(NetworkCoreOsUiState state)
@@ -1136,7 +789,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
                 continue;
 
             anyApp = true;
-            var iconTex = _icons.ResolveProgramIcon(exec);
+            var iconTex = Icons.ResolveProgramIcon(exec);
             var card = new ContentPanelContainer
             {
                 Name = $"AppTile_{exec.PrototypeId}",
@@ -1217,7 +870,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
                 };
 
                 var openBtn = new ContentButton { Text = "Open", HorizontalExpand = true, Pressed = true };
-                openBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SwitchProgram, programEntity: runEnt));
+                openBtn.OnPressed += _ => SendProgramMessage(new OsSwitchProgramMessage(runEnt));
                 actionRow.AddChild(openBtn);
 
                 var closeBtn = new ContentButton
@@ -1226,7 +879,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
                     MinWidth = 26,
                     ToolTip = $"Close {exec.Name}"
                 };
-                closeBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.CloseProgram, programEntity: runEnt));
+                closeBtn.OnPressed += _ => SendProgramMessage(new OsCloseProgramMessage(runEnt));
                 actionRow.AddChild(closeBtn);
 
                 col.AddChild(actionRow);
@@ -1235,7 +888,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             {
                 var runBtn = new ContentButton { Text = "Run", HorizontalExpand = true };
                 var path = exec.FilePath;
-                runBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.LaunchProgram, executablePath: path));
+                runBtn.OnPressed += _ => SendProgramMessage(new OsLaunchProgramMessage(path));
                 col.AddChild(runBtn);
             }
 
@@ -1257,12 +910,12 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
     {
         var hw = state.Hardware;
         var netStr = hw.HasNetworkCard
-            ? $"{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
+            ? $"{ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
             : "NONE";
         _sysDetailsLabel.Text =
             $"Host: {hw.HostName}   |   GUID: {hw.DeviceGuid}\n" +
             $"CPU: {hw.CpuMhz} MHz (Max {hw.MaxPrograms} apps)   |   RAM: {hw.RamUsedMb} / {hw.RamTotalMb} QB\n" +
-            $"Storage: {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)}   |   NIC: {netStr}\n" +
+            $"Storage: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)}   |   NIC: {netStr}\n" +
             $"DataPort: {(hw.HasDataPort ? "PRESENT" : "NONE")}   |   Inserted Disk: {state.InsertedDiskName ?? "None"}";
 
         _slotActionsWrap.RemoveAllChildren();
@@ -1276,7 +929,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
                 ToolTip = isSelected ? $"Clear active key {accPath}" : $"Authenticate OS session with {accPath}"
             };
             var captured = accPath;
-            chip.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(NetworkCoreOsAction.SelectAcc, argument: isSelected ? string.Empty : captured));
+            chip.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.SelectAcc, isSelected ? string.Empty : captured));
             _slotActionsWrap.AddChild(chip);
         }
 
@@ -1344,110 +997,7 @@ public sealed partial class NetworkCoreOsUiControl : ProgramUiControl, IOsProgra
             _sysDnsAddRow.Visible = false;
         }
 
-        OsUiControl.PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);
-
-        _portsContainer.RemoveAllChildren();
-        if (state.MirroredPorts.Count == 0)
-        {
-            _portsContainer.AddChild(new ContentLabel
-            {
-                Text = "No device link ports available.",
-                FontColorOverride = Color.FromHex("#8899AA")
-            });
-            return;
-        }
-
-        foreach (var port in state.MirroredPorts)
-        {
-            var row = new ContentBoxContainer
-            {
-                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                SeparationOverride = 6
-            };
-            var scope = port.IsHostPort ? "HOST" : "COMP";
-            var dir = port.IsSource ? "OUT" : "IN ";
-            var links = port.LinkedTargets.Count > 0 ? string.Join(", ", port.LinkedTargets) : "(none)";
-
-            row.AddChild(new ContentLabel
-            {
-                Text = $"[{scope} {dir}] {port.PortId} ({port.PortName}) -> {links}",
-                HorizontalExpand = true,
-                FontColorOverride = Color.FromHex("#CCCCCC")
-            });
-
-            var trigBtn = new ContentButton { Text = "Pulse", MinWidth = 58 };
-            var portId = port.PortId;
-            var isHost = port.IsHostPort;
-            trigBtn.OnPressed += _ => SendProgramMessage(new NetworkCoreOsActionMessage(
-                NetworkCoreOsAction.InvokeDevicePort,
-                executablePath: portId,
-                isHostPort: isHost,
-                command: "status"));
-            row.AddChild(trigBtn);
-            _portsContainer.AddChild(row);
-        }
-    }
-
-    public void AttachChildProgram(EntityUid programUid, ProgramUiControl control)
-    {
-        if (Disposed || _childViewport.Disposed || control.Disposed)
-            return;
-
-        if (_mountedChildren.TryGetValue(programUid, out var existing) && existing != control)
-        {
-            if (!existing.Disposed && existing.Parent == _childViewport)
-                _childViewport.RemoveChild(existing);
-        }
-
-        _mountedChildren[programUid] = control;
-        if (control.Parent != _childViewport)
-        {
-            control.Parent?.RemoveChild(control);
-            control.HorizontalExpand = true;
-            control.VerticalExpand = true;
-            _childViewport.AddChild(control);
-        }
-
-        SyncVisibleChildProgram();
-    }
-
-    public void DetachChildProgram(EntityUid programUid, ProgramUiControl control)
-    {
-        _mountedChildren.Remove(programUid);
-        if (!control.Disposed && !_childViewport.Disposed && control.Parent == _childViewport)
-            _childViewport.RemoveChild(control);
-    }
-
-    public void DetachAllChildPrograms()
-    {
-        if (!_childViewport.Disposed)
-        {
-            foreach (var ctrl in _mountedChildren.Values)
-            {
-                if (!ctrl.Disposed && ctrl.Parent == _childViewport)
-                    _childViewport.RemoveChild(ctrl);
-            }
-        }
-        _mountedChildren.Clear();
-    }
-
-    [Obsolete("Controls should only be removed from UI tree instead of being disposed")]
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            DetachAllChildPrograms();
-
-        base.Dispose(disposing);
-    }
-
-    private void SyncVisibleChildProgram()
-    {
-        var targetUid = _activeChildNet != null && _entMan.TryGetEntity(_activeChildNet.Value, out var u)
-            ? u
-            : (EntityUid?) null;
-
-        foreach (var (pUid, ctrl) in _mountedChildren)
-            ctrl.Visible = targetUid == pUid;
+        PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);
+        PopulateMirroredPorts(_portsContainer, state.MirroredPorts);
     }
 }

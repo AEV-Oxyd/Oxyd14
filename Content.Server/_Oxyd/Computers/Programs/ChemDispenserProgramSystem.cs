@@ -321,7 +321,7 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
                     return;
                 }
 
-                var safeFileName = SanitizeFileName(recipeName);
+                var safeFileName = OxydComputerSystem.SanitizeFileName(recipeName, "recipe");
                 var file = new ChemRecipeVirtualFile
                 {
                     Name = safeFileName,
@@ -349,15 +349,6 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
                 return;
             }
         }
-    }
-
-    private static string SanitizeFileName(string name)
-    {
-        var chars = name.ToLowerInvariant()
-            .Select(c => char.IsLetterOrDigit(c) || c == '_' || c == '-' ? c : '_')
-            .ToArray();
-        var s = new string(chars).Trim('_');
-        return string.IsNullOrEmpty(s) ? "recipe" : s;
     }
 
     private bool TryFindRecipeFile(EntityUid compUid, string path, out ChemRecipeVirtualFile recipeFile)

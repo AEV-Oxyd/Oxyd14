@@ -70,18 +70,9 @@ public sealed partial class RoboticsControlProgramSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRoboticsConsoleUpdated(ref RoboticsConsoleUpdatedEvent ev)
     {
-        var query = EntityQueryEnumerator<RoboticsControlProgramComponent, ProgramComponent>();
-        while (query.MoveNext(out var progUid, out var comp, out var prog))
-        {
-            if (!_ui.HasUi(progUid, ProgramUiKey.Key) || !_ui.IsUiOpen(progUid, ProgramUiKey.Key))
-                continue;
-
-            if (prog.Computer is not { } compUid || !_computerQuery.TryComp(compUid, out var cComp))
-                continue;
-
-            if (cComp.HostMachine == ev.ConsoleUid)
-                UpdateUi(progUid, compUid, comp);
-        }
+        _computer.ForEachRunningProgramOnHost<RoboticsControlProgramComponent>(
+            ev.ConsoleUid,
+            (progUid, compUid, comp) => UpdateUi(progUid, compUid, comp));
     }
 
     private void OnBuiOpened(Entity<RoboticsControlProgramComponent> ent, ref BoundUIOpenedEvent args)

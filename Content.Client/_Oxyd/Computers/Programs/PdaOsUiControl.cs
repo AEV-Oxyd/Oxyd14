@@ -1,46 +1,27 @@
-using System.Collections.Generic;
 using System.Numerics;
 using Content.Client._Oxyd.Computers.UI;
-using Content.Client.GameTicking;
 using Content.Client.UserInterface.Controls;
+using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Programs;
-using Content.Shared.Clock;
-using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
-using Robust.Client.ResourceManagement;
-using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.IoC;
 using Robust.Shared.Maths;
-using Robust.Shared.Prototypes;
-using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 
 namespace Content.Client._Oxyd.Computers.Programs;
 
 /// <summary>
 /// Dedicated handheld Operating System shell for PDAs (/bin/pda_os.ntos -> PdaOsProgramBui).
 /// Features a single unified tab strip for both system menus (Home, Device) and running apps,
-/// top-bar clickable pocket utility icons, a merged Home view (round time, owner/ID & VFS apps),
+/// top-bar clickable pocket utility icons, a merged Home view (round time, owner/ID &amp; VFS apps),
 /// and keeps hardware diagnostics tucked inside the Device tab.
 /// </summary>
-public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
+public sealed class PdaOsUiControl : BaseOsUiControl
 {
-    private const string IconHome = "/Textures/Interface/home.png";
-    private const string IconDevice = "/Textures/Interface/VerbIcons/settings.svg.192dpi.png";
-    private const string IconClock = "/Textures/Interface/VerbIcons/clock.svg.192dpi.png";
     private const string IconFlashlight = "/Textures/Interface/VerbIcons/light.svg.192dpi.png";
     private const string IconRingtone = "/Textures/Interface/VerbIcons/signal.svg.192dpi.png";
     private const string IconMusic = "/Textures/Interface/Actions/pai-midi.png";
     private const string IconUplink = "/Textures/Interface/Actions/shop.png";
     private const string IconLock = "/Textures/Interface/VerbIcons/lock.svg.192dpi.png";
-    private const string IconEject = "/Textures/Interface/VerbIcons/eject.svg.192dpi.png";
-
-    private readonly IEntityManager _entMan;
-    private readonly IGameTiming _timing;
-    private readonly IResourceCache _resourceCache;
-    private readonly ProgramIconResolver _icons;
-    private readonly Dictionary<string, Texture?> _iconCache = new();
 
     private readonly ContentBoxContainer _unifiedTabBar;
     private readonly ContentButton _homeTabBtn;
@@ -64,26 +45,8 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
     private readonly ContentBoxContainer _componentsContainer;
     private readonly ContentBoxContainer _portsContainer;
 
-    private readonly ContentBoxContainer _childViewport;
-
-    private readonly Dictionary<EntityUid, ProgramUiControl> _mountedChildren = new();
-    private NetEntity? _activeChildNet;
-    private int _lastRoundSeconds = -1;
-
     public PdaOsUiControl()
     {
-        _entMan = IoCManager.Resolve<IEntityManager>();
-        _timing = IoCManager.Resolve<IGameTiming>();
-        _resourceCache = IoCManager.Resolve<IResourceCache>();
-        _icons = new ProgramIconResolver(
-            _entMan,
-            IoCManager.Resolve<IPrototypeManager>(),
-            _resourceCache,
-            IoCManager.Resolve<IComponentFactory>());
-
-        HorizontalExpand = true;
-        VerticalExpand = true;
-
         var root = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
@@ -92,8 +55,6 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             Margin = new Thickness(6)
         };
 
-        // Top Unified Chrome: Single Tab Bar (Home, Device, Running Apps) + Pocket Utility Icons on right.
-        // Hardware stats are intentionally omitted here and shown only inside the Device view / hardware apps.
         var topBarPanel = new ContentPanelContainer
         {
             HorizontalExpand = true,
@@ -133,25 +94,25 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             Name = "TabHomeButton",
             Text = string.Empty,
             ToolTip = "Home",
-            Icon = TryLoadIcon(IconHome),
+            Icon = Icons.TryLoadTexture(IconHome),
             IconSize = new Vector2(14, 14),
             VerticalAlignment = VAlignment.Stretch,
             Margin = new Thickness(0),
             Pressed = true
         };
-        _homeTabBtn.OnPressed += _ => SendProgramMessage(new PdaOsSetViewMessage(OsShellView.Home));
+        _homeTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.Home));
 
         _deviceTabBtn = new ContentButton
         {
             Name = "TabDeviceButton",
             Text = string.Empty,
             ToolTip = "Device",
-            Icon = TryLoadIcon(IconDevice),
+            Icon = Icons.TryLoadTexture(IconSystem),
             IconSize = new Vector2(14, 14),
             VerticalAlignment = VAlignment.Stretch,
             Margin = new Thickness(0)
         };
-        _deviceTabBtn.OnPressed += _ => SendProgramMessage(new PdaOsSetViewMessage(OsShellView.System));
+        _deviceTabBtn.OnPressed += _ => SendProgramMessage(new OsSetViewMessage(OsShellView.System));
 
         _activeAppsBar = new OsActiveAppsBar();
 
@@ -175,7 +136,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             VerticalAlignment = VAlignment.Stretch,
             Margin = new Thickness(0)
         };
-        shutDownBtn.OnPressed += _ => SendProgramMessage(new PdaOsShutDownMessage());
+        shutDownBtn.OnPressed += _ => SendProgramMessage(new OsShutDownMessage());
 
         topBarRow.AddChild(_unifiedTabBar);
         topBarRow.AddChild(_utilitiesBar);
@@ -227,7 +188,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
 
         var clockIcon = new ContentTextureRect
         {
-            Texture = TryLoadIcon(IconClock),
+            Texture = Icons.TryLoadTexture(IconClock),
             DisplaySize = new Vector2(14, 14),
             Modulate = Color.FromHex("#00D4FF")
         };
@@ -399,74 +360,10 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         root.AddChild(_deviceView);
 
         // View 2: Parented Child Program Viewport
-        _childViewport = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            VerticalExpand = true,
-            Visible = false
-        };
-        root.AddChild(_childViewport);
+        root.AddChild(ChildViewport);
 
         AddChild(root);
-        UpdateRoundTimeLabel(force: true);
-    }
-
-    protected override void FrameUpdate(FrameEventArgs args)
-    {
-        base.FrameUpdate(args);
-        UpdateRoundTimeLabel(force: false);
-    }
-
-    private void UpdateRoundTimeLabel(bool force)
-    {
-        var stationTime = TimeSpan.Zero;
-        if (_entMan.TrySystem<SharedClockSystem>(out var clock))
-        {
-            stationTime = clock.GetStationTime();
-        }
-        else if (_entMan.TrySystem<ClientGameTicker>(out var ticker))
-        {
-            stationTime = _timing.CurTime - ticker.RoundStartTimeSpan;
-        }
-
-        if (stationTime < TimeSpan.Zero)
-            stationTime = TimeSpan.Zero;
-
-        var totalSeconds = (int) stationTime.TotalSeconds;
-        if (!force && totalSeconds == _lastRoundSeconds)
-            return;
-
-        _lastRoundSeconds = totalSeconds;
-        _roundTimeLabel.Text = $"Station Time: {stationTime.Hours:D2}:{stationTime.Minutes:D2}:{stationTime.Seconds:D2}";
-    }
-
-    private Texture? TryLoadIcon(string texturePath)
-    {
-        if (_iconCache.TryGetValue(texturePath, out var cached))
-            return cached;
-
-        Texture? tex = null;
-        if (_resourceCache.TryGetResource<TextureResource>(new ResPath(texturePath), out var texRes))
-            tex = texRes.Texture;
-
-        _iconCache[texturePath] = tex;
-        return tex;
-    }
-
-    private Texture? TryLoadSprite(SpriteSpecifier? spec)
-    {
-        if (spec == null || !_entMan.TrySystem<SpriteSystem>(out var spriteSys))
-            return null;
-
-        try
-        {
-            return spriteSys.Frame0(spec);
-        }
-        catch
-        {
-            return null;
-        }
+        RegisterClockLabel(_roundTimeLabel, "Station Time: ");
     }
 
     private ContentButton MakeIconButton(
@@ -479,7 +376,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         Color? iconModulate = null,
         bool disabled = false)
     {
-        var icon = TryLoadIcon(iconPath);
+        var icon = Icons.TryLoadTexture(iconPath);
         var btn = new ContentButton
         {
             Name = name,
@@ -502,14 +399,14 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         var btn = new ContentButton
         {
             Name = name,
-            Icon = TryLoadIcon(IconEject),
+            Icon = Icons.TryLoadTexture(IconEject),
             IconSize = new Vector2(13, 13),
             Text = label,
             ToolTip = tooltip,
             VerticalAlignment = VAlignment.Stretch,
             Margin = new Thickness(0)
         };
-        btn.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage(action));
+        btn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(action));
         return btn;
     }
 
@@ -518,7 +415,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         if (raw is not PdaOsUiState state)
             return;
 
-        _activeChildNet = state.ActiveChildProgram;
+        ActiveChildNet = state.ActiveChildProgram;
 
         var activeView = state.CurrentView;
         if (activeView == OsShellView.ActiveApp && state.ActiveChildProgram == null)
@@ -526,39 +423,21 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
 
         _homeScroll.Visible = activeView == OsShellView.Home;
         _deviceView.Visible = activeView == OsShellView.System;
-        _childViewport.Visible = activeView == OsShellView.ActiveApp;
+        ChildViewport.Visible = activeView == OsShellView.ActiveApp;
 
-        RebuildUnifiedTabBar(state, activeView);
+        _homeTabBtn.Pressed = activeView == OsShellView.Home;
+        _deviceTabBtn.Pressed = activeView == OsShellView.System;
+        PopulateRunningAppTabs(
+            _activeAppsBar,
+            state.RunningPrograms,
+            state.ActiveChildProgram,
+            activeView == OsShellView.ActiveApp,
+            new Vector2(14, 14));
+
         RebuildUtilitiesBar(state);
         RebuildHomeView(state);
         RebuildDeviceView(state);
         SyncVisibleChildProgram();
-    }
-
-    private void RebuildUnifiedTabBar(PdaOsUiState state, OsShellView activeView)
-    {
-        // System menus and running app tabs share a single unified tab strip.
-        _homeTabBtn.Pressed = activeView == OsShellView.Home;
-        _deviceTabBtn.Pressed = activeView == OsShellView.System;
-
-        _activeAppsBar.ClearTabs();
-
-        foreach (var prog in state.RunningPrograms)
-        {
-            if (prog.IsBootProgram || prog.RunningEntity is not { } rEnt)
-                continue;
-
-            var isFocused = activeView == OsShellView.ActiveApp && prog.RunningEntity == state.ActiveChildProgram;
-            var tabPill = OsUiControl.CreateRunningAppTabPill(
-                prog.Name,
-                _icons.ResolveProgramIcon(prog),
-                new Vector2(14, 14),
-                isFocused,
-                disabled: false,
-                onSelect: () => SendProgramMessage(new PdaOsSwitchProgramMessage(rEnt)));
-
-            _activeAppsBar.AddTab(tabPill);
-        }
     }
 
     private void RebuildUtilitiesBar(PdaOsUiState state)
@@ -597,7 +476,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             iconPath: IconFlashlight,
             fallbackText: "Light",
             tooltip: state.FlashlightOn ? "Flashlight: ON" : "Flashlight: OFF",
-            onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ToggleFlashlight)),
+            onPressed: () => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ToggleFlashlight)),
             pressed: state.FlashlightOn,
             iconModulate: state.FlashlightOn ? Color.FromHex("#FFE066") : null));
 
@@ -608,7 +487,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconRingtone,
                 fallbackText: "Ring",
                 tooltip: "Ringtone",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ShowRingtone))));
+                onPressed: () => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ShowRingtone))));
         }
 
         if (state.HasInstrument)
@@ -618,7 +497,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconMusic,
                 fallbackText: "Music",
                 tooltip: "Music",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ShowMusic))));
+                onPressed: () => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ShowMusic))));
         }
 
         if (state.HasUplinkUnlocked)
@@ -628,7 +507,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconUplink,
                 fallbackText: "Uplink",
                 tooltip: "Open Uplink",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.ShowUplink)),
+                onPressed: () => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.ShowUplink)),
                 iconModulate: Color.FromHex("#FF6666")));
 
             _utilitiesBar.AddChild(MakeIconButton(
@@ -636,14 +515,14 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 iconPath: IconLock,
                 fallbackText: "Lock",
                 tooltip: "Lock Uplink",
-                onPressed: () => SendProgramMessage(new PdaOsHardwareActionMessage(ComputerActions.LockUplink)),
+                onPressed: () => SendProgramMessage(new OsHardwareActionMessage(ComputerActions.LockUplink)),
                 iconModulate: Color.FromHex("#FF8888")));
         }
     }
 
     private void RebuildHomeView(PdaOsUiState state)
     {
-        UpdateRoundTimeLabel(force: true);
+        UpdateStationClock(force: true);
 
         var hw = state.Hardware;
         if (hw.HasBattery)
@@ -696,7 +575,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             var rowPanel = new ContentPanelContainer
             {
                 HorizontalExpand = true,
-                ToolTip = $"{exec.Name} ({exec.FilePath}) — {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRamQb(exec.RamUsageMb)} RAM",
+                ToolTip = $"{exec.Name} ({exec.FilePath}) — {ComputerSizeFormat.FormatRamQb(exec.RamUsageMb)} RAM",
                 PanelOverride = new StyleBoxFlat
                 {
                     BackgroundColor = exec.IsRunning ? Color.FromHex("#102230") : Color.FromHex("#0C141E"),
@@ -716,7 +595,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
                 SeparationOverride = 8
             };
 
-            var appIconTex = _icons.ResolveProgramIcon(exec);
+            var appIconTex = Icons.ResolveProgramIcon(exec);
             if (appIconTex != null)
             {
                 row.AddChild(new ContentTextureRect
@@ -740,18 +619,18 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
             if (exec.IsRunning && exec.RunningEntity is { } runEnt)
             {
                 var focusBtn = new ContentButton { Text = "Focus", ToolTip = $"Focus {exec.Name}", MinWidth = 56, VerticalAlignment = VAlignment.Center };
-                focusBtn.OnPressed += _ => SendProgramMessage(new PdaOsSwitchProgramMessage(runEnt));
+                focusBtn.OnPressed += _ => SendProgramMessage(new OsSwitchProgramMessage(runEnt));
                 row.AddChild(focusBtn);
 
                 var stopBtn = new ContentButton { Text = "Stop", ToolTip = $"Close {exec.Name}", MinWidth = 50, VerticalAlignment = VAlignment.Center };
-                stopBtn.OnPressed += _ => SendProgramMessage(new PdaOsCloseProgramMessage(runEnt));
+                stopBtn.OnPressed += _ => SendProgramMessage(new OsCloseProgramMessage(runEnt));
                 row.AddChild(stopBtn);
             }
             else
             {
                 var path = exec.FilePath;
                 var runBtn = new ContentButton { Text = "Run", ToolTip = $"Launch {exec.Name} ({path})", MinWidth = 56, VerticalAlignment = VAlignment.Center };
-                runBtn.OnPressed += _ => SendProgramMessage(new PdaOsLaunchProgramMessage(path));
+                runBtn.OnPressed += _ => SendProgramMessage(new OsLaunchProgramMessage(path));
                 row.AddChild(runBtn);
             }
 
@@ -785,7 +664,7 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
 
         var hw = state.Hardware;
         var netStr = hw.HasNetworkCard
-            ? $"{Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
+            ? $"{ComputerSizeFormat.FormatRateQb(hw.BandwidthBps)}{(!string.IsNullOrEmpty(hw.NetworkLabel) ? $" ({hw.NetworkLabel})" : string.Empty)}"
             : "NONE";
 
         var batStr = hw.HasBattery
@@ -795,40 +674,11 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         _hwDetailsLabel.Text =
             $"Device: {hw.HostName} | GUID: {hw.DeviceGuid}\n" +
             $"CPU: {hw.CpuMhz} MHz ({hw.CpuLoadPercent:0}% load) | RAM: {hw.RamUsedMb}/{hw.RamTotalMb} QB | BAT: {batStr}\n" +
-            $"HDD: {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {Content.Shared._Oxyd.Computers.FileSystem.ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)} | NET: {netStr}\n" +
+            $"HDD: {ComputerSizeFormat.FormatStorageQb(hw.StorageUsedBytes)} / {ComputerSizeFormat.FormatStorageQb(hw.StorageTotalBytes)} | NET: {netStr}\n" +
             $"DataPort: {(hw.HasDataPort ? "PRESENT" : "NONE")} | RemoteCtrl: {hw.AllowRemoteControl} | DeviceLink: {hw.AllowDeviceLink} | Flashlight: {(state.FlashlightOn ? "ON" : "OFF")}";
 
-        OsUiControl.PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);
-
-        _portsContainer.RemoveAllChildren();
-        foreach (var port in state.DevicePorts)
-        {
-            var row = new ContentBoxContainer
-            {
-                Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                Margin = new Thickness(0, 2)
-            };
-
-            var scope = port.IsHostPort ? "HOST" : "COMP";
-            var dir = port.IsSource ? "OUT" : "IN ";
-            var links = port.LinkedTargets.Count > 0 ? string.Join(", ", port.LinkedTargets) : "(none)";
-
-            row.AddChild(new ContentLabel
-            {
-                Text = $"[{scope} {dir}] {port.PortId} ({port.PortName}) -> {links}",
-                HorizontalExpand = true,
-                FontColorOverride = Color.FromHex("#CCCCCC")
-            });
-
-            var portId = port.PortId;
-            var isHost = port.IsHostPort;
-            var trigBtn = new ContentButton { Text = "Pulse", MinWidth = 55, Margin = new Thickness(4, 0, 0, 0) };
-            trigBtn.OnPressed += _ => SendProgramMessage(new PdaOsInvokeDevicePortMessage(portId, isHost, "status"));
-            row.AddChild(trigBtn);
-
-            _portsContainer.AddChild(row);
-        }
+        PopulateInstalledComponents(_componentsContainer, _componentsHeaderLabel, hw.InstalledComponents);
+        PopulateMirroredPorts(_portsContainer, state.DevicePorts, showEmptyPlaceholder: false);
     }
 
     private void AddSlotActionBtn(ContentWrapContainer parent, string text, string action, bool disabled = false)
@@ -836,74 +686,11 @@ public sealed class PdaOsUiControl : ProgramUiControl, IOsProgramUiHost
         var btn = new ContentButton
         {
             Text = text,
-            Icon = TryLoadIcon(IconEject),
+            Icon = Icons.TryLoadTexture(IconEject),
             IconSize = new Vector2(14, 14),
             Disabled = disabled
         };
-        btn.OnPressed += _ => SendProgramMessage(new PdaOsHardwareActionMessage(action));
+        btn.OnPressed += _ => SendProgramMessage(new OsHardwareActionMessage(action));
         parent.AddChild(btn);
-    }
-
-    public void AttachChildProgram(EntityUid programUid, ProgramUiControl control)
-    {
-        if (Disposed || _childViewport.Disposed || control.Disposed)
-            return;
-
-        if (_mountedChildren.TryGetValue(programUid, out var existing) && existing != control)
-        {
-            if (!existing.Disposed && existing.Parent == _childViewport)
-                _childViewport.RemoveChild(existing);
-        }
-
-        _mountedChildren[programUid] = control;
-        if (control.Parent != _childViewport)
-        {
-            control.Parent?.RemoveChild(control);
-            control.HorizontalExpand = true;
-            control.VerticalExpand = true;
-            _childViewport.AddChild(control);
-        }
-
-        SyncVisibleChildProgram();
-    }
-
-    public void DetachChildProgram(EntityUid programUid, ProgramUiControl control)
-    {
-        _mountedChildren.Remove(programUid);
-        if (!control.Disposed && !_childViewport.Disposed && control.Parent == _childViewport)
-            _childViewport.RemoveChild(control);
-    }
-
-    public void DetachAllChildPrograms()
-    {
-        if (!_childViewport.Disposed)
-        {
-            foreach (var ctrl in _mountedChildren.Values)
-            {
-                if (!ctrl.Disposed && ctrl.Parent == _childViewport)
-                    _childViewport.RemoveChild(ctrl);
-            }
-        }
-
-        _mountedChildren.Clear();
-    }
-
-    [Obsolete("Controls should only be removed from UI tree instead of being disposed")]
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            DetachAllChildPrograms();
-
-        base.Dispose(disposing);
-    }
-
-    private void SyncVisibleChildProgram()
-    {
-        var targetUid = _activeChildNet != null && _entMan.TryGetEntity(_activeChildNet.Value, out var u)
-            ? u
-            : (EntityUid?) null;
-
-        foreach (var (pUid, ctrl) in _mountedChildren)
-            ctrl.Visible = targetUid == pUid;
     }
 }

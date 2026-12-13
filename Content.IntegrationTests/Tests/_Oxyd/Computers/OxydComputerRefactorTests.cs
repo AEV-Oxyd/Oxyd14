@@ -434,10 +434,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             power.SetNeedsPower(wsSourceHost, false);
             wsSourceComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsSourceHost).ComputerEntity!.Value;
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             power.SetNeedsPower(routerHost, false);
 
-            serverHost = SEntMan.SpawnEntity("StationManifestServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydStationManifestServer", coords);
             power.SetNeedsPower(serverHost, false);
             serverComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost).ComputerEntity!.Value;
 
@@ -1158,7 +1158,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            var routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             power.SetNeedsPower(routerHost, false);
 
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
@@ -1364,7 +1364,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            var routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             power.SetNeedsPower(routerHost, false);
 
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
@@ -1638,7 +1638,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            var routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             power.SetNeedsPower(routerHost, false);
 
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
@@ -1905,7 +1905,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            var routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             power.SetNeedsPower(routerHost, false);
 
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
@@ -2060,137 +2060,6 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await RunTicks(8);
     }
 
-#if DEBUG
-    [Test]
-    public async Task TestDebugModeDownloadServerAlwaysAvailable()
-    {
-        var compSys = Server.System<OxydComputerSystem>();
-        var fsSys = Server.System<SharedFileSystemSystem>();
-        var routerSys = Server.System<NetworkRouterSystem>();
-        var dataServerSys = Server.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
-
-        // Spawn held PDA, APC, Workstation, and another Workstation on a separate MapId with NO StationNetworkRouter and NO BaseDataServer.
-        var pdaNet = await PlaceInHands("DetectivePDA");
-        var pdaUid = ToServer(pdaNet);
-        EntityUid compUid = default;
-        EntityUid apcCompUid = default;
-        EntityUid wsCompUid = default;
-        EntityUid remoteMapWsCompUid = default;
-        EntityUid downloaderUid = default;
-        EntityUid terminalUid = default;
-        EntityUid bootUid = default;
-
-        await Server.WaitPost(() =>
-        {
-            var coords = SEntMan.GetCoordinates(TargetCoords);
-            var power = Server.System<PowerReceiverSystem>();
-            compUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(pdaUid).ComputerEntity!.Value;
-            bootUid = SEntMan.GetComponent<OxydComputerComponent>(compUid).BootProgram!.Value;
-
-            var apcUid = SEntMan.SpawnEntity("APCBasic", coords);
-            apcCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(apcUid).ComputerEntity!.Value;
-
-            var wsUid = SEntMan.SpawnEntity("OxydWorkstationComputer", coords);
-            power.SetNeedsPower(wsUid, false);
-            wsCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsUid).ComputerEntity!.Value;
-
-            SEntMan.System<SharedMapSystem>().CreateMap(out var secondMapId);
-            var remoteWsUid = SEntMan.SpawnEntity("OxydWorkstationComputer", new MapCoordinates(Vector2.Zero, secondMapId));
-            power.SetNeedsPower(remoteWsUid, false);
-            remoteMapWsCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(remoteWsUid).ComputerEntity!.Value;
-            SEntMan.GetComponent<OxydComputerComponent>(remoteMapWsCompUid).RemoteLocked = false;
-        });
-        await RunTicks(5);
-
-        string apcGuid = string.Empty;
-        string remoteWsGuid = string.Empty;
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(dataServerSys.TryGetFirstOnlineRepositoryServer(compUid, out var srvUid, out var srvCompUid, out _, out _, out var err),
-                Is.True, $"Expected debug download server to be available without map router/server, got error: {err}");
-            Assert.That(dataServerSys.IsDebugFallbackServer(srvUid), Is.True);
-            Assert.That(dataServerSys.IsDebugFallbackServer(srvCompUid), Is.True);
-            Assert.That(SEntMan.GetComponent<MetaDataComponent>(srvUid).EntityName, Is.EqualTo("DEV DEBUG SERVER"));
-            Assert.That(SEntMan.GetComponent<MetaDataComponent>(srvCompUid).EntityName, Is.EqualTo("DEV DEBUG SERVER"));
-
-            // ALL devices (even across separate maps) connect to the global debug network!
-            Assert.That(routerSys.IsNetworkConnected(compUid), Is.True);
-            Assert.That(routerSys.IsNetworkConnected(apcCompUid), Is.True);
-            Assert.That(routerSys.IsNetworkConnected(wsCompUid), Is.True);
-            Assert.That(routerSys.IsNetworkConnected(remoteMapWsCompUid), Is.True);
-
-            Assert.That(routerSys.GetConnectedNetworkLabel(compUid), Is.EqualTo("DEV DEBUG SERVER"));
-            Assert.That(routerSys.GetConnectedNetworkLabel(apcCompUid), Is.EqualTo("DEV DEBUG SERVER"));
-            Assert.That(routerSys.GetConnectedNetworkLabel(remoteMapWsCompUid), Is.EqualTo("DEV DEBUG SERVER"));
-
-            apcGuid = routerSys.EnsureDeviceGuid(apcCompUid);
-            remoteWsGuid = routerSys.EnsureDeviceGuid(remoteMapWsCompUid);
-
-            Assert.That(compSys.TryLaunchExecutable(compUid, "/bin/downloader.nte", out var dlUid, out _), Is.True);
-            downloaderUid = dlUid!.Value;
-
-            Assert.That(compSys.TryLaunchExecutable(compUid, "/bin/terminal.nte", out var tUid, out _), Is.True);
-            terminalUid = tUid!.Value;
-        });
-
-        await UseInHand();
-        await RunTicks(10);
-
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(TryGetBui(ProgramUiKey.Key, out var bootBui, FromServer(bootUid)), Is.True);
-            var bootCtrl = ((ProgramBoundUserInterface) bootBui!).Control;
-            Assert.That(bootCtrl, Is.Not.Null);
-            Assert.That(GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(
-                l => l.Text != null && l.Text.Contains("DEV DEBUG SERVER"), bootCtrl!), Is.Not.Null,
-                "Boot OS status bar must show DEV DEBUG SERVER on debug global network.");
-
-            Assert.That(TryGetBui(ProgramUiKey.Key, out var dlBui, FromServer(downloaderUid)), Is.True);
-            var dlCtrl = ((ProgramBoundUserInterface) dlBui!).Control;
-            Assert.That(dlCtrl, Is.Not.Null);
-            Assert.That(GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(
-                l => l.Text != null && l.Text.Contains("Server: DEV DEBUG SERVER") && l.Text.Contains("ONLINE"), dlCtrl!), Is.Not.Null,
-                "Downloader UI must show DEV DEBUG SERVER | ONLINE.");
-
-            Assert.That(TryGetBui(ProgramUiKey.Key, out var termBui, FromServer(terminalUid)), Is.True);
-            var termCtrl = ((ProgramBoundUserInterface) termBui!).Control;
-            Assert.That(termCtrl, Is.Not.Null);
-            Assert.That(GetControlFromChildren<Content.Client.UserInterface.Controls.ContentLabel>(
-                l => l.Text != null && l.Text.Contains("NET: ONLINE (DEV DEBUG SERVER)"), termCtrl!), Is.Not.Null,
-                "Terminal UI header must show NET: ONLINE (DEV DEBUG SERVER).");
-        });
-
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("ifconfig"), FromServer(terminalUid));
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("scan"), FromServer(terminalUid));
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("ping DEV DEBUG SERVER"), FromServer(terminalUid));
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ping {apcGuid}"), FromServer(terminalUid));
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ssh {remoteWsGuid}"), FromServer(terminalUid));
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("screen open"), FromServer(terminalUid));
-        await RunTicks(12);
-
-        await Server.WaitAssertion(() =>
-        {
-            var hist = SEntMan.GetComponent<TerminalProgramComponent>(terminalUid).History;
-            Assert.That(hist.Any(l => l.Contains("ROUTER=ONLINE (DEV DEBUG SERVER)")), Is.True);
-            Assert.That(hist.Any(l => l.Contains("DEV DEBUG SERVER") && l.Contains(apcGuid) == false && l.Contains("64 bytes")), Is.True,
-                $"Expected ping DEV DEBUG SERVER to succeed, got:\n{string.Join("\n", hist)}");
-            Assert.That(hist.Any(l => l.Contains($"64 bytes from {apcGuid}")), Is.True);
-            Assert.That(hist.Any(l => l.Contains(remoteWsGuid) && l.Contains("64 bytes") == false), Is.True);
-            Assert.That(SEntMan.TryGetComponent<ActiveRemoteScreenViewerComponent>(SPlayer, out var viewer), Is.True);
-            Assert.That(viewer!.AuthorizedTargets, Contains.Item(SEntMan.GetNetEntity(remoteMapWsCompUid)));
-        });
-
-        await SendBui(ProgramUiKey.Key, new DownloaderActionMessage(DownloaderAction.DownloadItem, "/bin/nanotask.nte"), FromServer(downloaderUid));
-        await RunSeconds(3f);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(fsSys.TryFindFileSystem(compUid, out var driveUid, out var fs), Is.True);
-            Assert.That(fsSys.TryGetFile<ProgramVirtualFile>(driveUid!.Value, "/bin/nanotask.nte", out var dlProg, fs), Is.True);
-            Assert.That(dlProg!.ProgramId, Is.EqualTo("NanoTaskProgram"));
-        });
-    }
-
     [Test]
     public async Task TestRemoteScreenTerminalKeepsTextInputFocus()
     {
@@ -2209,7 +2078,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            var routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             power.SetNeedsPower(routerHost, false);
 
             wsUid = SEntMan.SpawnEntity("OxydWorkstationComputer", coords);
@@ -2409,7 +2278,6 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Client.WaitPost(() => pdaWin!.Close());
         await RunTicks(8);
     }
-#endif
 
     [Test]
     public async Task TestDeviceGuidOnlyOnEmbeddedComputerAndHiddenOnExamine()
@@ -2424,8 +2292,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             "DetectivePDA",
             "APCBasic",
             "AirAlarm",
-            "StationNetworkRouter",
-            "StationManifestServer"
+            "OxydStationNetworkRouter",
+            "OxydStationManifestServer"
         };
 
         var spawned = new List<(string Proto, EntityUid HostUid, EntityUid CompUid, string CompGuid)>();
@@ -2901,7 +2769,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            var routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             power.SetNeedsPower(routerHost, false);
 
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
@@ -3663,7 +3531,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await RunTicks(8);
 
         // Click Eject ID via PDA OS while holding the PDA -> ID card must land in the player's free hand!
-        await SendBui(ProgramUiKey.Key, new PdaOsHardwareActionMessage("eject_id"), FromServer(pdaBootUid));
+        await SendBui(ProgramUiKey.Key, new OsHardwareActionMessage("eject_id"), FromServer(pdaBootUid));
         await RunTicks(6);
 
         await Server.WaitAssertion(() =>
@@ -3677,7 +3545,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(4);
 
-        await SendBui(ProgramUiKey.Key, new PdaOsHardwareActionMessage("eject_pen"), FromServer(pdaBootUid));
+        await SendBui(ProgramUiKey.Key, new OsHardwareActionMessage("eject_pen"), FromServer(pdaBootUid));
         await RunTicks(6);
 
         await Server.WaitAssertion(() =>
@@ -3719,11 +3587,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             routerCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost).ComputerEntity!.Value;
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             serverCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost).ComputerEntity!.Value;
 
@@ -5395,19 +5263,19 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             SEntMan.EnsureComponent<Content.Shared.StationRecords.Components.StationRecordsComponent>(stationUid);
             Server.System<Content.Server.Station.Systems.ServerStationSystem>().AddGridToStation(stationUid, gridUid);
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             routerCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost).ComputerEntity!.Value;
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             serverCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost).ComputerEntity!.Value;
 
-            stationRecHost = SEntMan.SpawnEntity("ComputerStationRecords", coords);
+            stationRecHost = SEntMan.SpawnEntity("OxydComputerStationRecords", coords);
             powerSys.SetNeedsPower(stationRecHost, false);
             stationRecCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(stationRecHost).ComputerEntity!.Value;
 
-            crimRecHost = SEntMan.SpawnEntity("ComputerCriminalRecords", coords);
+            crimRecHost = SEntMan.SpawnEntity("OxydComputerCriminalRecords", coords);
             powerSys.SetNeedsPower(crimRecHost, false);
             crimRecCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(crimRecHost).ComputerEntity!.Value;
         });
@@ -5828,14 +5696,14 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             SEntMan.SpawnEntity("WallSolid", new EntityCoordinates(gridUid, 1.5f, 4.5f));
             SEntMan.SpawnEntity("WallSolid", new EntityCoordinates(gridUid, -0.5f, 4.5f));
 
-            nearRouterHost = SEntMan.SpawnEntity("StationNetworkRouter", baseCoords);
+            nearRouterHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", baseCoords);
             powerSys.SetNeedsPower(nearRouterHost, false);
 
-            farRouterHost = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 24.5f, 0.5f));
+            farRouterHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(gridUid, 24.5f, 0.5f));
             powerSys.SetNeedsPower(farRouterHost, false);
             Server.System<NetworkRouterSystem>().SetRouterWirelessPeerRange(farRouterHost, 0f);
 
-            monitorHost = SEntMan.SpawnEntity("ComputerSurveillanceCameraMonitor", baseCoords);
+            monitorHost = SEntMan.SpawnEntity("OxydComputerSurveillanceCameraMonitor", baseCoords);
             powerSys.SetNeedsPower(monitorHost, false);
             monitorCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(monitorHost).ComputerEntity!.Value;
 
@@ -6302,10 +6170,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             SEntMan.SpawnEntity("WallSolid", new EntityCoordinates(gridUid, 1.5f, 4.5f));
             SEntMan.SpawnEntity("WallSolid", new EntityCoordinates(gridUid, -0.5f, 4.5f));
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", baseCoords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", baseCoords);
             powerSys.SetNeedsPower(routerHost, false);
 
-            monitorHost = SEntMan.SpawnEntity("ComputerSurveillanceCameraMonitor", baseCoords);
+            monitorHost = SEntMan.SpawnEntity("OxydComputerSurveillanceCameraMonitor", baseCoords);
             powerSys.SetNeedsPower(monitorHost, false);
             monitorCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(monitorHost).ComputerEntity!.Value;
 
@@ -6804,28 +6672,28 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                     Server.System<SharedMapSystem>().SetTile(gridUid, SEntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(gridUid), new Robust.Shared.Maths.Vector2i(x, y), new Tile(1));
             }
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", baseCoords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", baseCoords);
             powerSys.SetNeedsPower(routerHost, false);
 
-            dataServerHost = SEntMan.SpawnEntity("StationRecordsServer", new EntityCoordinates(gridUid, 1.5f, 0.5f));
+            dataServerHost = SEntMan.SpawnEntity("OxydStationRecordsServer", new EntityCoordinates(gridUid, 1.5f, 0.5f));
             powerSys.SetNeedsPower(dataServerHost, false);
 
-            stationRecHost = SEntMan.SpawnEntity("ComputerStationRecords", new EntityCoordinates(gridUid, 2.5f, 0.5f));
+            stationRecHost = SEntMan.SpawnEntity("OxydComputerStationRecords", new EntityCoordinates(gridUid, 2.5f, 0.5f));
             powerSys.SetNeedsPower(stationRecHost, false);
 
-            crimRecHost = SEntMan.SpawnEntity("ComputerCriminalRecords", new EntityCoordinates(gridUid, 3.5f, 0.5f));
+            crimRecHost = SEntMan.SpawnEntity("OxydComputerCriminalRecords", new EntityCoordinates(gridUid, 3.5f, 0.5f));
             powerSys.SetNeedsPower(crimRecHost, false);
 
-            cargoHost = SEntMan.SpawnEntity("ComputerCargoOrders", new EntityCoordinates(gridUid, 4.5f, 0.5f));
+            cargoHost = SEntMan.SpawnEntity("OxydComputerCargoOrders", new EntityCoordinates(gridUid, 4.5f, 0.5f));
             powerSys.SetNeedsPower(cargoHost, false);
 
-            idConsoleHost = SEntMan.SpawnEntity("ComputerId", new EntityCoordinates(gridUid, 5.5f, 0.5f));
+            idConsoleHost = SEntMan.SpawnEntity("OxydComputerId", new EntityCoordinates(gridUid, 5.5f, 0.5f));
             powerSys.SetNeedsPower(idConsoleHost, false);
 
-            powerConsoleHost = SEntMan.SpawnEntity("ComputerPowerMonitoring", new EntityCoordinates(gridUid, 6.5f, 0.5f));
+            powerConsoleHost = SEntMan.SpawnEntity("OxydComputerPowerMonitoring", new EntityCoordinates(gridUid, 6.5f, 0.5f));
             powerSys.SetNeedsPower(powerConsoleHost, false);
 
-            atmosConsoleHost = SEntMan.SpawnEntity("ComputerAlert", new EntityCoordinates(gridUid, 7.5f, 0.5f));
+            atmosConsoleHost = SEntMan.SpawnEntity("OxydComputerAlert", new EntityCoordinates(gridUid, 7.5f, 0.5f));
             powerSys.SetNeedsPower(atmosConsoleHost, false);
 
             apcAUid = SEntMan.SpawnEntity("APCBasic", new EntityCoordinates(gridUid, 2.5f, 4.5f));
@@ -7456,11 +7324,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(cardSys.GetSlotReaders(wsIdComp), Has.Count.EqualTo(1),
                 "OxydWorkstationComputerIdSlot must come pre-equipped with 1 ID Card Slot hardware module.");
 
-            var gpsHost = SEntMan.SpawnEntity("GpsServer", new EntityCoordinates(gridUid, 2.5f, 3.5f));
+            var gpsHost = SEntMan.SpawnEntity("OxydGpsServer", new EntityCoordinates(gridUid, 2.5f, 3.5f));
             powerSys.SetNeedsPower(gpsHost, false);
             compSys.EnsureComputerBoundToHost((gpsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(gpsHost)), out _);
 
-            crewHost = SEntMan.SpawnEntity("ComputerCrewMonitoring", new EntityCoordinates(gridUid, 2.5f, 3.5f));
+            crewHost = SEntMan.SpawnEntity("OxydComputerCrewMonitoring", new EntityCoordinates(gridUid, 2.5f, 3.5f));
             powerSys.SetNeedsPower(crewHost, false);
             compSys.EnsureComputerBoundToHost((crewHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(crewHost)), out crewCompUid);
             crewMob = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(gridUid, 1.5f, 1.5f));
@@ -7639,7 +7507,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 SEntMan.SpawnEntity("WallSolid", new EntityCoordinates(gridUid, 14.5f, y + 0.5f));
             }
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 0.5f, 0.5f));
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(gridUid, 0.5f, 0.5f));
             powerSys.SetNeedsPower(routerHost, false);
             compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out routerComp);
 
@@ -7888,7 +7756,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         EntityUid recordsComp = default;
         await Server.WaitPost(() =>
         {
-            recordsHost = SEntMan.SpawnEntity("ComputerStationRecords", new EntityCoordinates(gridUid, 3.5f, 0.5f));
+            recordsHost = SEntMan.SpawnEntity("OxydComputerStationRecords", new EntityCoordinates(gridUid, 3.5f, 0.5f));
             powerSys.SetNeedsPower(recordsHost, false);
             compSys.EnsureComputerBoundToHost((recordsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(recordsHost)), out recordsComp);
             lockSys.Unlock(routerHost, null);
@@ -7920,14 +7788,14 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 1.5f, 1.5f);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out var routerComp);
             var routerBw = SEntMan.EnsureComponent<NetworkBandwidthComponent>(routerComp);
             routerBw.MaxBps = 16384;
             routerBw.MaxUploadBps = 16384;
 
-            serverHost = SEntMan.SpawnEntity("StationManifestServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydStationManifestServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp);
 
@@ -8051,7 +7919,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
 
             wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
@@ -8204,10 +8072,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
 
-            crimHost = SEntMan.SpawnEntity("ComputerCriminalRecords", coords);
+            crimHost = SEntMan.SpawnEntity("OxydComputerCriminalRecords", coords);
             powerSys.SetNeedsPower(crimHost, false);
             lockSys.Lock(crimHost, null);
             compSys.EnsureComputerBoundToHost((crimHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(crimHost)), out crimComp);
@@ -8228,7 +8096,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var farSlot = cardSys.GetSlotReaders(farWsComp)[0];
             Assert.That(cardSys.TryInsertCard(farSlot, farIdCard, null), Is.True);
 
-            powerMonHost = SEntMan.SpawnEntity("ComputerPowerMonitoring", coords);
+            powerMonHost = SEntMan.SpawnEntity("OxydComputerPowerMonitoring", coords);
             powerSys.SetNeedsPower(powerMonHost, false);
             compSys.EnsureComputerBoundToHost((powerMonHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(powerMonHost)), out powerMonComp);
 
@@ -8363,10 +8231,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
 
-            serverHost = SEntMan.SpawnEntity("StationManifestServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydStationManifestServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp);
 
@@ -8587,7 +8455,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
 
             // 1) Station Network Router
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             var routerEmb = SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost);
             Assert.That(compSys.EnsureComputerBoundToHost((routerHost, routerEmb), out _), Is.True);
@@ -8833,7 +8701,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _), Is.True);
 
@@ -8854,7 +8722,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             powerSys.SetNeedsPower(alarmHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((alarmHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(alarmHost)), out _), Is.True);
 
-            serverHost = SEntMan.SpawnEntity("StationManifestServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydStationManifestServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out _), Is.True);
 
@@ -9053,8 +8921,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcProgComp.AuthorizedTargetGuids.Add(apcGuid);
             apcProgComp.Locked = false;
             SEntMan.Dirty(apcProg, apcProgComp);
-            SEntMan.GetComponent<OsProgramComponent>(osProg).CurrentView = OsShellView.ActiveApp;
-            SEntMan.Dirty(osProg, SEntMan.GetComponent<OsProgramComponent>(osProg));
+            SEntMan.GetComponent<OsShellComponent>(osProg).CurrentView = OsShellView.ActiveApp;
+            SEntMan.Dirty(osProg, SEntMan.GetComponent<OsShellComponent>(osProg));
         });
         await RunTicks(8);
 
@@ -9091,8 +8959,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcProgComp.AuthorizedTargetGuids.Add(apcGuid);
             apcProgComp.Locked = false;
             SEntMan.Dirty(apcProg, apcProgComp);
-            SEntMan.GetComponent<OsProgramComponent>(osProg).CurrentView = OsShellView.ActiveApp;
-            SEntMan.Dirty(osProg, SEntMan.GetComponent<OsProgramComponent>(osProg));
+            SEntMan.GetComponent<OsShellComponent>(osProg).CurrentView = OsShellView.ActiveApp;
+            SEntMan.Dirty(osProg, SEntMan.GetComponent<OsShellComponent>(osProg));
         });
         await RunTicks(6);
         await SendBui(ProgramUiKey.Key, new OsSetViewMessage(OsShellView.Home), FromServer(osProg));
@@ -9144,7 +9012,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _), Is.True);
 
@@ -9407,7 +9275,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _), Is.True);
 
@@ -9738,18 +9606,18 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
             var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out routerComp), Is.True);
 
-            baseServerHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            baseServerHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(baseServerHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((baseServerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(baseServerHost)), out baseServerComp), Is.True);
 
-            manifestServerHost = SEntMan.SpawnEntity("StationManifestServer", coords);
+            manifestServerHost = SEntMan.SpawnEntity("OxydStationManifestServer", coords);
             powerSys.SetNeedsPower(manifestServerHost, false);
 
-            recordsServerHost = SEntMan.SpawnEntity("StationRecordsServer", coords);
+            recordsServerHost = SEntMan.SpawnEntity("OxydStationRecordsServer", coords);
             powerSys.SetNeedsPower(recordsServerHost, false);
 
             networkCard = SEntMan.SpawnEntity("PassengerIDCard", coords);
@@ -9831,11 +9699,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            r1Host = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            r1Host = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(r1Host, false);
             Assert.That(compSys.EnsureComputerBoundToHost((r1Host, SEntMan.GetComponent<EmbeddedComputerHostComponent>(r1Host)), out r1Comp), Is.True);
 
-            r2Host = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            r2Host = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(r2Host, false);
             Assert.That(compSys.EnsureComputerBoundToHost((r2Host, SEntMan.GetComponent<EmbeddedComputerHostComponent>(r2Host)), out r2Comp), Is.True);
         });
@@ -9905,7 +9773,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(4);
 
-        await SendBui(ProgramUiKey.Key, new TerminalCommandMessage("net CommandNet hunter2"), FromServer(termProg));
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("net CommandNet hunter2"), FromServer(termProg));
         await RunTicks(3);
 
         await Server.WaitAssertion(() =>
@@ -9949,26 +9817,26 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
 
             wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
             powerSys.SetNeedsPower(wsHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
 
-            manifestHost = SEntMan.SpawnEntity("StationManifestServer", coords);
+            manifestHost = SEntMan.SpawnEntity("OxydStationManifestServer", coords);
             powerSys.SetNeedsPower(manifestHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((manifestHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(manifestHost)), out manifestComp), Is.True);
 
-            recordsHost = SEntMan.SpawnEntity("StationRecordsServer", coords);
+            recordsHost = SEntMan.SpawnEntity("OxydStationRecordsServer", coords);
             powerSys.SetNeedsPower(recordsHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((recordsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(recordsHost)), out recordsComp), Is.True);
 
-            baseHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            baseHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(baseHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((baseHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(baseHost)), out baseComp), Is.True);
 
-            rndHost = SEntMan.SpawnEntity("ResearchAndDevelopmentServer", coords);
+            rndHost = SEntMan.SpawnEntity("OxydResearchAndDevelopmentServer", coords);
             powerSys.SetNeedsPower(rndHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((rndHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(rndHost)), out rndComp), Is.True);
 
@@ -10066,11 +9934,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _), Is.True);
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out _), Is.True);
 
@@ -10309,11 +10177,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _);
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp);
 
@@ -10457,11 +10325,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _);
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp);
 
@@ -10496,7 +10364,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/wanted_list.nte", out var wUid, out var e4), Is.True, e4);
             wantedProg = wUid!.Value;
 
-            stRecHost = SEntMan.SpawnEntity("ComputerStationRecords", coords);
+            stRecHost = SEntMan.SpawnEntity("OxydComputerStationRecords", coords);
             powerSys.SetNeedsPower(stRecHost, false);
             compSys.EnsureComputerBoundToHost((stRecHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(stRecHost)), out stRecComp);
             stRecProg = SEntMan.GetComponent<OxydComputerComponent>(stRecComp).ActiveProgram!.Value;
@@ -10667,7 +10535,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _);
 
@@ -11040,11 +10908,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var coords = new EntityCoordinates(gridUid, 2.5f, 2.5f);
             SEntMan.System<SharedTransformSystem>().SetCoordinates(SPlayer, coords);
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out _);
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp);
             serverGuid = routerSys.EnsureDeviceGuid(serverComp);
@@ -11365,11 +11233,11 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             compSys.CloseProgram(wsComp, atmosProg);
 
             var cCoords = SEntMan.GetCoordinates(TargetCoords);
-            var gpsHost = SEntMan.SpawnEntity("GpsServer", cCoords);
+            var gpsHost = SEntMan.SpawnEntity("OxydGpsServer", cCoords);
             powerSys.SetNeedsPower(gpsHost, false);
             compSys.EnsureComputerBoundToHost((gpsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(gpsHost)), out _);
 
-            crewHost = SEntMan.SpawnEntity("ComputerCrewMonitoring", cCoords);
+            crewHost = SEntMan.SpawnEntity("OxydComputerCrewMonitoring", cCoords);
             powerSys.SetNeedsPower(crewHost, false);
             compSys.EnsureComputerBoundToHost((crewHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(crewHost)), out crewComp);
 
@@ -11835,7 +11703,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             powerSys.SetNeedsPower(wsHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverComp), Is.True);
 
@@ -11844,19 +11712,6 @@ public sealed class OxydComputerRefactorTests : InteractionTest
                 "BaseDataServer must be assigned a non-empty SshPassword at shift start (MapInit).");
             Assert.That(srvOxyd.SoftwareLocked, Is.False,
                 "Shift-start SshPassword on BaseDataServer must not engage SoftwareLocked over hardware LockComponent.");
-
-            dataServerSys.EnsureDebugRepositoryServer();
-            var dbgQuery = SEntMan.EntityQueryEnumerator<Content.Server._Oxyd.Computers.Network.DebugFallbackNetworkEntityComponent, OxydComputerComponent>();
-            var foundDbgServer = false;
-            while (dbgQuery.MoveNext(out _, out var dbgMarker, out var dbgComp))
-            {
-                if (!dbgMarker.IsServer)
-                    continue;
-                foundDbgServer = true;
-                Assert.That(dbgComp.SshPassword, Is.Not.Empty,
-                    "Debug DataServer must also be assigned a non-empty SshPassword at shift start.");
-            }
-            Assert.That(foundDbgServer, Is.True, "Expected debug DataServer computer to exist.");
 
             Assert.That(fsSys.TryFindFileSystem(wsComp, out var driveUid, out var fs), Is.True);
             fsSys.TryWriteFile(driveUid!.Value, new TextVirtualFile
@@ -11985,10 +11840,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
             // Spawn 4 routers along X axis with tight LookupRange (6 tiles) so each router
             // covers only its local devices and does not overlap distant routers' devices.
-            r1 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 0.5f, 0.5f));
-            r2 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 8.5f, 0.5f));
-            r3 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 16.5f, 0.5f));
-            r4 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(gridUid, 30.5f, 0.5f));
+            r1 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(gridUid, 0.5f, 0.5f));
+            r2 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(gridUid, 8.5f, 0.5f));
+            r3 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(gridUid, 16.5f, 0.5f));
+            r4 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(gridUid, 30.5f, 0.5f));
 
             powerSys.SetNeedsPower(r1, false);
             powerSys.SetNeedsPower(r2, false);
@@ -12319,13 +12174,13 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
             // Place 2 default StationNetworkRouters at opposite ends of dev_map (within 256m wireless peer range)
             // without manually DeviceLinking them, plus a Camera Monitor near Router 1.
-            r1 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(mainGrid, 26.5f, 25.5f));
+            r1 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(mainGrid, 26.5f, 25.5f));
             powerSys.SetNeedsPower(r1, false);
 
-            r2 = SEntMan.SpawnEntity("StationNetworkRouter", new EntityCoordinates(mainGrid, 58.5f, 41.5f));
+            r2 = SEntMan.SpawnEntity("OxydStationNetworkRouter", new EntityCoordinates(mainGrid, 58.5f, 41.5f));
             powerSys.SetNeedsPower(r2, false);
 
-            monitorHost = SEntMan.SpawnEntity("ComputerSurveillanceCameraMonitor", new EntityCoordinates(mainGrid, 26.5f, 26.5f));
+            monitorHost = SEntMan.SpawnEntity("OxydComputerSurveillanceCameraMonitor", new EntityCoordinates(mainGrid, 26.5f, 26.5f));
             powerSys.SetNeedsPower(monitorHost, false);
             monitorComp = SEntMan.GetComponent<EmbeddedComputerHostComponent>(monitorHost).ComputerEntity!.Value;
         });
@@ -12417,12 +12272,12 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var coords = SEntMan.GetCoordinates(TargetCoords);
             SEntMan.System<SharedTransformSystem>().SetCoordinates(SPlayer, coords);
 
-            routerHost = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerHost, false);
             lockSys.Unlock(routerHost, SPlayer);
             compSys.EnsureComputerBoundToHost((routerHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerHost)), out routerCompUid);
 
-            serverHost = SEntMan.SpawnEntity("BaseDataServer", coords);
+            serverHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
             powerSys.SetNeedsPower(serverHost, false);
             compSys.EnsureComputerBoundToHost((serverHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(serverHost)), out serverCompUid);
 
@@ -12651,23 +12506,27 @@ public sealed class OxydComputerRefactorTests : InteractionTest
     }
 
     [Test]
-    public async Task TestDebugServerRemoteScreenOpenRendersUi()
+    public async Task TestDataServerRemoteScreenOpenRendersUi()
     {
         var compSys = Server.System<OxydComputerSystem>();
         var powerSys = Server.System<PowerReceiverSystem>();
-        var dataServerSys = Server.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
         var routerSys = Server.System<NetworkRouterSystem>();
 
         EntityUid wsHost = default;
         EntityUid wsComp = default;
         EntityUid termProg = default;
-        EntityUid dbgComp = default;
-        string dbgGuid = string.Empty;
-        string dbgPass = string.Empty;
+        EntityUid srvHost = default;
+        EntityUid srvComp = default;
+        string srvGuid = string.Empty;
+        string srvPass = string.Empty;
 
         await Server.WaitPost(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
+            var routerHost = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
+            powerSys.SetNeedsPower(routerHost, false);
+            SEntMan.System<SharedTransformSystem>().AnchorEntity(routerHost);
+
             wsHost = SEntMan.SpawnEntity("OxydWorkstationComputerIdSlot", coords);
             powerSys.SetNeedsPower(wsHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
@@ -12677,19 +12536,17 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var swipeEv = new InteractUsingEvent(SPlayer, adminId, wsHost, coords);
             SEntMan.EventBus.RaiseLocalEvent(wsHost, swipeEv);
 
-            dataServerSys.EnsureDebugRepositoryServer();
-            var dbgQuery = SEntMan.EntityQueryEnumerator<Content.Server._Oxyd.Computers.Network.DebugFallbackNetworkEntityComponent, OxydComputerComponent>();
-            while (dbgQuery.MoveNext(out var uid, out var marker, out var oxyd))
-            {
-                if (!marker.IsServer)
-                    continue;
-                dbgComp = uid;
-                dbgGuid = routerSys.EnsureDeviceGuid(uid);
-                dbgPass = oxyd.SshPassword;
-                break;
-            }
-            Assert.That(dbgComp.IsValid(), Is.True, "Debug server computer must exist.");
-            Assert.That(dbgPass, Is.Not.Empty, "Debug server must have a password.");
+            srvHost = SEntMan.SpawnEntity("OxydBaseDataServer", coords);
+            powerSys.SetNeedsPower(srvHost, false);
+            SEntMan.System<SharedTransformSystem>().AnchorEntity(srvHost);
+            SEntMan.GetComponent<Content.Shared._Oxyd.Computers.Servers.DataServerComponent>(srvHost).AllowRemoteAuth = true;
+            Assert.That(compSys.EnsureComputerBoundToHost((srvHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(srvHost)), out srvComp), Is.True);
+
+            var srvOxyd = SEntMan.GetComponent<OxydComputerComponent>(srvComp);
+            srvGuid = routerSys.EnsureDeviceGuid(srvComp);
+            srvPass = srvOxyd.SshPassword;
+            Assert.That(srvComp.IsValid(), Is.True, "Data server computer must exist.");
+            Assert.That(srvPass, Is.Not.Empty, "Data server must have a password.");
 
             Assert.That(compSys.TryLaunchExecutable(wsComp, "/bin/terminal.nte", out var tUid, out var tErr, SPlayer), Is.True, tErr);
             termProg = tUid!.Value;
@@ -12698,10 +12555,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         });
         await RunTicks(6);
 
-        // SSH into DEV DEBUG SERVER using GUID + Password (with SystemAdmin ID auth)
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ssh {dbgGuid}"), FromServer(termProg));
+        // SSH into DataServer using GUID + Password (with SystemAdmin ID auth)
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage($"ssh {srvGuid}"), FromServer(termProg));
         await RunTicks(4);
-        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage(dbgPass), FromServer(termProg));
+        await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage(srvPass), FromServer(termProg));
         await RunTicks(4);
         await SendBui(ProgramUiKey.Key, new TerminalExecuteCommandMessage("screen open"), FromServer(termProg));
         await RunTicks(8);
@@ -12709,13 +12566,13 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var tComp = SEntMan.GetComponent<TerminalProgramComponent>(termProg);
-            var dbgOxyd = SEntMan.GetComponent<OxydComputerComponent>(dbgComp);
+            var srvOxyd = SEntMan.GetComponent<OxydComputerComponent>(srvComp);
             var uiSys = Server.System<SharedUserInterfaceSystem>();
-            Assert.That(tComp.ConnectedRemoteGuid, Is.EqualTo(dbgGuid), $"SSH did not connect! History: {string.Join(" | ", tComp.History)}");
+            Assert.That(tComp.ConnectedRemoteGuid, Is.EqualTo(srvGuid), $"SSH did not connect! History: {string.Join(" | ", tComp.History)}");
             Assert.That(tComp.IsScreenAttached, Is.True, $"Screen did not attach! History: {string.Join(" | ", tComp.History)}");
-            Assert.That(dbgOxyd.IsBooted, Is.True, "Debug server must be booted.");
-            Assert.That(dbgOxyd.RunningPrograms.Count, Is.GreaterThan(0), "Debug server must have running programs.");
-            Assert.That(uiSys.IsUiOpen(dbgComp, ComputerUiKey.Key, SPlayer), Is.True, "Debug server ComputerUiKey BUI must be open on server for viewer.");
+            Assert.That(srvOxyd.IsBooted, Is.True, "Data server must be booted.");
+            Assert.That(srvOxyd.RunningPrograms.Count, Is.GreaterThan(0), "Data server must have running programs.");
+            Assert.That(uiSys.IsUiOpen(srvComp, ComputerUiKey.Key, SPlayer), Is.True, "Data server ComputerUiKey BUI must be open on server for viewer.");
         });
 
         await Client.WaitAssertion(() =>
@@ -12726,10 +12583,10 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Assert.That(remoteView, Is.Not.Null, "Terminal must render RemoteScreenView.");
             Assert.That(remoteView!.Visible, Is.True, "RemoteScreenView must be visible.");
 
-            var dbgClientUid = CEntMan.GetEntity(FromServer(dbgComp));
-            Assert.That(CEntMan.EntityExists(dbgClientUid), Is.True, "Client must have received DEV DEBUG SERVER computer entity via PVS.");
-            Assert.That(CEntMan.TryGetComponent<UserInterfaceComponent>(dbgClientUid, out var uiComp), Is.True, "DEV DEBUG SERVER must have UserInterfaceComponent on client.");
-            Assert.That(uiComp!.ClientOpenInterfaces.ContainsKey(ComputerUiKey.Key), Is.True, "DEV DEBUG SERVER ComputerUiKey BUI must be open on client.");
+            var srvClientUid = CEntMan.GetEntity(FromServer(srvComp));
+            Assert.That(CEntMan.EntityExists(srvClientUid), Is.True, "Client must have received DataServer computer entity via PVS.");
+            Assert.That(CEntMan.TryGetComponent<UserInterfaceComponent>(srvClientUid, out var uiComp), Is.True, "DataServer must have UserInterfaceComponent on client.");
+            Assert.That(uiComp!.ClientOpenInterfaces.ContainsKey(ComputerUiKey.Key), Is.True, "DataServer ComputerUiKey BUI must be open on client.");
         });
     }
 
@@ -12757,7 +12614,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var readerPart = SEntMan.SpawnEntity("ComputerPartIdCardSlot", playerCoords);
             cardSys.TryInstallReaderModule(wsComp, readerPart);
 
-            compSys.BootComputer(wsComp);
+            compSys.RefreshComputerBootState(wsComp);
             bootProg = SEntMan.GetComponent<OxydComputerComponent>(wsComp).BootProgram!.Value;
             capCard = SEntMan.SpawnEntity("CaptainIDCard", playerCoords);
 

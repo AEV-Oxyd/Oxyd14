@@ -545,19 +545,13 @@ internal static class IdCardProgramHelpers
 
     public static string SanitizeFileName(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw))
-            return "id_key";
-
-        var clean = new string(raw.Trim()
-            .ToLowerInvariant()
-            .Select(ch => char.IsLetterOrDigit(ch) || ch is '_' or '-' ? ch : '_')
-            .ToArray())
-            .Trim('_');
-
-        if (clean.EndsWith("_acc", StringComparison.OrdinalIgnoreCase))
+        var clean = OxydComputerSystem.SanitizeFileName(raw, "id_key", maxLength: 0);
+        if (clean.EndsWith("_acc", StringComparison.OrdinalIgnoreCase) ||
+            clean.EndsWith(".acc", StringComparison.OrdinalIgnoreCase))
+        {
             clean = clean[..^4];
-        if (clean.EndsWith(".acc", StringComparison.OrdinalIgnoreCase))
-            clean = clean[..^4];
+        }
+
         if (clean.Length > 48)
             clean = clean[..48];
 

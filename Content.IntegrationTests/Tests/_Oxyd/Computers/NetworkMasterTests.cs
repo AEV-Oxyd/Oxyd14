@@ -21,7 +21,7 @@ public sealed class NetworkMasterTests : InteractionTest
         var compSys = Server.System<OxydComputerSystem>();
         var routerSys = Server.System<NetworkRouterSystem>();
         var powerSys = Server.System<PowerReceiverSystem>();
-        var fsSys = Server.System<FileSystemSystem>();
+        var fsSys = Server.System<SharedFileSystemSystem>();
 
         EntityUid routerA = default;
         EntityUid routerB = default;
@@ -42,11 +42,11 @@ public sealed class NetworkMasterTests : InteractionTest
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
 
-            routerA = SEntMan.SpawnEntity("StationNetworkRouter", coords);
+            routerA = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords);
             powerSys.SetNeedsPower(routerA, false);
             Assert.That(compSys.EnsureComputerBoundToHost((routerA, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerA)), out _), Is.True);
 
-            routerB = SEntMan.SpawnEntity("StationNetworkRouter", coords.Offset(new System.Numerics.Vector2(3f, 0f)));
+            routerB = SEntMan.SpawnEntity("OxydStationNetworkRouter", coords.Offset(new System.Numerics.Vector2(3f, 0f)));
             powerSys.SetNeedsPower(routerB, false);
             Assert.That(compSys.EnsureComputerBoundToHost((routerB, SEntMan.GetComponent<EmbeddedComputerHostComponent>(routerB)), out _), Is.True);
 
@@ -110,7 +110,7 @@ public sealed class NetworkMasterTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            var gpsHost = SEntMan.SpawnEntity("GpsServer", coords);
+            var gpsHost = SEntMan.SpawnEntity("OxydGpsServer", coords);
             powerSys.SetNeedsPower(gpsHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((gpsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(gpsHost)), out _), Is.True);
         });

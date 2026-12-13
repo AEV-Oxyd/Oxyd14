@@ -22,6 +22,7 @@ public enum NetworkConnectionType : byte
     Ssh = 7,
     ScreenShare = 8,
     ServiceRequest = 9,
+    RecordSubscription = 10,
 }
 
 public static class NetworkConnectionTypeExtensions
@@ -37,6 +38,7 @@ public static class NetworkConnectionTypeExtensions
         NetworkConnectionType.Ssh => "SSH",
         NetworkConnectionType.ScreenShare => "SCREEN",
         NetworkConnectionType.ServiceRequest => "SVC",
+        NetworkConnectionType.RecordSubscription => "RECSUB",
         _ => "NET",
     };
 }

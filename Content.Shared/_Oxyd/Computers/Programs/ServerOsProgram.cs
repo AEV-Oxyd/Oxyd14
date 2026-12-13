@@ -13,12 +13,6 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 [RegisterComponent, NetworkedComponent]
 public sealed partial class DataServerOsProgramComponent : Component
 {
-    [DataField]
-    public OsShellView CurrentView = OsShellView.Home;
-
-    [DataField]
-    public bool DefaultAppsLaunched;
-
     /// <summary>
     /// Additional services declared directly on the OS component (merged with the host's DataServer protocols).
     /// </summary>

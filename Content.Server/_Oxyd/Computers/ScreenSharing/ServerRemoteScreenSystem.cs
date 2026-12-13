@@ -206,12 +206,6 @@ public sealed partial class ServerRemoteScreenSystem : SharedRemoteScreenSystem
         if (!TryComp<ActorComponent>(actor, out var actorComp))
             return;
 
-#if DEBUG
-        var dataServerSys = EntityManager.System<Content.Server._Oxyd.Computers.Servers.DataServerSystem>();
-        if (dataServerSys.IsDebugFallbackServer(targetComputerUid))
-            dataServerSys.EnsureDebugServerOnMap(Transform(actor).MapID);
-#endif
-
         if (!targetComp.IsBooted && targetComp.AutoBootWhenPowered)
             _computer.RefreshComputerBootState(targetComputerUid, targetComp);
 

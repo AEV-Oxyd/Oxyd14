@@ -867,6 +867,59 @@ public partial class SharedFileSystemSystem : EntitySystem
         };
         TryWriteFile(uid, updatedLog, comp);
     }
+
+    /// <summary>
+    /// Sanitizes an arbitrary display name or label into a safe lowercase virtual filesystem filename slug.
+    /// </summary>
+    public static string SanitizeFileName(
+        string? raw,
+        string fallback = "file",
+        int maxLength = 48,
+        bool allowDash = true,
+        bool collapseUnderscores = false)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return fallback;
+
+        var sb = new StringBuilder(Math.Min(raw.Length, maxLength > 0 ? maxLength : raw.Length));
+        var lastWasUnderscore = false;
+
+        foreach (var ch in raw.Trim())
+        {
+            if (char.IsLetterOrDigit(ch))
+            {
+                sb.Append(char.ToLowerInvariant(ch));
+                lastWasUnderscore = false;
+            }
+            else if (allowDash && ch == '-')
+            {
+                sb.Append('-');
+                lastWasUnderscore = false;
+            }
+            else if (ch is '_' or ' ' || !allowDash)
+            {
+                if (!collapseUnderscores || !lastWasUnderscore)
+                {
+                    sb.Append('_');
+                    lastWasUnderscore = true;
+                }
+            }
+            else
+            {
+                if (!collapseUnderscores || !lastWasUnderscore)
+                {
+                    sb.Append('_');
+                    lastWasUnderscore = true;
+                }
+            }
+        }
+
+        var cleaned = sb.ToString().Trim('_');
+        if (maxLength > 0 && cleaned.Length > maxLength)
+            cleaned = cleaned[..maxLength].TrimEnd('_');
+
+        return string.IsNullOrEmpty(cleaned) ? fallback : cleaned;
+    }
 }
 
 [ByRefEvent]
