@@ -1,6 +1,8 @@
+using Content.Shared.Containers.ItemSlots.Components;
 using Content.Shared.Hands.Components;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
+using Content.Shared.UserInterface;
 
 namespace Content.Shared.Containers.ItemSlots;
 
@@ -120,14 +122,36 @@ public sealed partial class ItemSlotsSystem
     }
 
     [SubscribeLocalEvent]
+    private void OnActivatableUIRequiresItemSlot(Entity<ActivatableUIRequiresFilledItemSlotComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+    {
+        if (HasItemInAnySlot(ent.Owner))
+            return;
+
+        args.Cancel();
+        if (!args.Silent)
+            _popupSystem.PopupEntity(Loc.GetString("no-item-slots-filled"), ent, args.User);
+    }
+
+    [SubscribeLocalEvent]
     private void HandleButtonPressed(Entity<ItemSlotsComponent> ent, ref ItemSlotButtonPressedEvent args)
     {
         if (!ent.Comp.Slots.TryGetValue(args.SlotId, out var slot))
             return;
 
+        var inRange = _interactionSystem.InRangeUnobstructed(args.Actor, ent.Owner);
         if (args.TryEject && slot.HasItem && !slot.DisableEject)
-            TryEjectToHands(ent, slot, args.Actor, true);
+        {
+            if (inRange)
+                TryEjectToHands(ent, slot, args.Actor, true);
+            else
+                TryEject(ent, slot, null, out _, true);
+        }
         else if (args.TryInsert && !slot.HasItem)
-            TryInsertFromHand(ent, slot, args.Actor);
+        {
+            if (inRange)
+                TryInsertFromHand(ent, slot, args.Actor);
+            else
+                _handsSystem.TryDrop(args.Actor);
+        }
     }
 }

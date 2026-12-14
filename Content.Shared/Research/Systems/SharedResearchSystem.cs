@@ -32,16 +32,11 @@ public abstract partial class SharedResearchSystem : EntitySystem
             return;
 
         var availableTechnology = GetAvailableTechnologies(uid, component);
-        _random.Shuffle(availableTechnology);
 
         component.CurrentTechnologyCards.Clear();
-        foreach (var discipline in component.SupportedDisciplines)
+        foreach (var tech in availableTechnology)
         {
-            var selected = availableTechnology.FirstOrDefault(p => p.Discipline == discipline);
-            if (selected == null)
-                continue;
-
-            component.CurrentTechnologyCards.Add(selected.ID);
+            component.CurrentTechnologyCards.Add(tech.ID);
         }
         Dirty(uid, component);
     }
@@ -51,11 +46,18 @@ public abstract partial class SharedResearchSystem : EntitySystem
         if (!Resolve(uid, ref component, false))
             return new List<TechnologyPrototype>();
 
+        return GetAvailableTechnologies(component.SupportedDisciplines, component.UnlockedTechnologies, component.MainDiscipline);
+    }
+
+    public List<TechnologyPrototype> GetAvailableTechnologies(
+        IReadOnlyCollection<ProtoId<TechDisciplinePrototype>> supportedDisciplines,
+        IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies,
+        ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+    {
         var availableTechnologies = new List<TechnologyPrototype>();
-        var disciplineTiers = GetDisciplineTiers(component);
         foreach (var tech in ProtoMan.EnumeratePrototypes<TechnologyPrototype>())
         {
-            if (IsTechnologyAvailable(component, tech, disciplineTiers))
+            if (IsTechnologyAvailable(supportedDisciplines, unlockedTechnologies, tech))
                 availableTechnologies.Add(tech);
         }
 
@@ -64,23 +66,28 @@ public abstract partial class SharedResearchSystem : EntitySystem
 
     public bool IsTechnologyAvailable(TechnologyDatabaseComponent component, TechnologyPrototype tech, Dictionary<string, int>? disciplineTiers = null)
     {
-        disciplineTiers ??= GetDisciplineTiers(component);
+        return IsTechnologyAvailable(component.SupportedDisciplines, component.UnlockedTechnologies, tech, disciplineTiers, component.MainDiscipline);
+    }
 
+    public bool IsTechnologyAvailable(
+        IReadOnlyCollection<ProtoId<TechDisciplinePrototype>> supportedDisciplines,
+        IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies,
+        TechnologyPrototype tech,
+        Dictionary<string, int>? disciplineTiers = null,
+        ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+    {
         if (tech.Hidden)
             return false;
 
-        if (!component.SupportedDisciplines.Contains(tech.Discipline))
+        if (!supportedDisciplines.Contains(tech.Discipline))
             return false;
 
-        if (tech.Tier > disciplineTiers[tech.Discipline])
-            return false;
-
-        if (component.UnlockedTechnologies.Contains(tech.ID))
+        if (unlockedTechnologies.Contains(tech.ID))
             return false;
 
         foreach (var prereq in tech.TechnologyPrerequisites)
         {
-            if (!component.UnlockedTechnologies.Contains(prereq))
+            if (!unlockedTechnologies.Contains(prereq))
                 return false;
         }
 
@@ -89,10 +96,18 @@ public abstract partial class SharedResearchSystem : EntitySystem
 
     public Dictionary<string, int> GetDisciplineTiers(TechnologyDatabaseComponent component)
     {
+        return GetDisciplineTiers(component.SupportedDisciplines, component.UnlockedTechnologies, component.MainDiscipline);
+    }
+
+    public Dictionary<string, int> GetDisciplineTiers(
+        IReadOnlyCollection<ProtoId<TechDisciplinePrototype>> supportedDisciplines,
+        IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies,
+        ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+    {
         var tiers = new Dictionary<string, int>();
-        foreach (var discipline in component.SupportedDisciplines)
+        foreach (var discipline in supportedDisciplines)
         {
-            tiers.Add(discipline, GetHighestDisciplineTier(component, discipline));
+            tiers.Add(discipline, GetHighestDisciplineTier(unlockedTechnologies, discipline, mainDiscipline));
         }
 
         return tiers;
@@ -100,15 +115,31 @@ public abstract partial class SharedResearchSystem : EntitySystem
 
     public int GetHighestDisciplineTier(TechnologyDatabaseComponent component, string disciplineId)
     {
-        return GetHighestDisciplineTier(component, ProtoMan.Index<TechDisciplinePrototype>(disciplineId));
+        return GetHighestDisciplineTier(component.UnlockedTechnologies, ProtoMan.Index<TechDisciplinePrototype>(disciplineId), component.MainDiscipline);
+    }
+
+    public int GetHighestDisciplineTier(
+        IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies,
+        string disciplineId,
+        ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+    {
+        return GetHighestDisciplineTier(unlockedTechnologies, ProtoMan.Index<TechDisciplinePrototype>(disciplineId), mainDiscipline);
     }
 
     public int GetHighestDisciplineTier(TechnologyDatabaseComponent component, TechDisciplinePrototype techDiscipline)
     {
+        return GetHighestDisciplineTier(component.UnlockedTechnologies, techDiscipline, component.MainDiscipline);
+    }
+
+    public int GetHighestDisciplineTier(
+        IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies,
+        TechDisciplinePrototype techDiscipline,
+        ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+    {
         var allTech = ProtoMan.EnumeratePrototypes<TechnologyPrototype>()
             .Where(p => p.Discipline == techDiscipline.ID && !p.Hidden).ToList();
         var allUnlocked = new List<TechnologyPrototype>();
-        foreach (var recipe in component.UnlockedTechnologies)
+        foreach (var recipe in unlockedTechnologies)
         {
             var proto = ProtoMan.Index<TechnologyPrototype>(recipe);
             if (proto.Discipline != techDiscipline.ID)
@@ -136,8 +167,8 @@ public abstract partial class SharedResearchSystem : EntitySystem
                 break;
 
             if (tier >= techDiscipline.LockoutTier &&
-                component.MainDiscipline != null &&
-                techDiscipline.ID != component.MainDiscipline)
+                mainDiscipline != null &&
+                techDiscipline.ID != mainDiscipline)
                 break;
             tier++;
         }

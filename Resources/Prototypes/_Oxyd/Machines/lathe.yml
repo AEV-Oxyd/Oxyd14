@@ -1,16 +1,742 @@
 - type: entity
-  id: OxydLathe
-  parent: Autolathe
+  id: BaseOxydLathe
+  parent: [ BaseMachinePowered, ConstructibleMachine, BaseConstructibleMachineDestructible ]
+  abstract: true
+  name: lathe
+  components:
+  - type: Appearance
+  - type: WiresVisuals
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.4,-0.4,0.4,0.4"
+        density: 190
+        mask:
+        - MachineMask
+        layer:
+          - MachineLayer
+  - type: ItemSlots
+  - type: Lathe
+    diskSlot:
+      name: Data Disk
+      whitelist:
+        components:
+        - FileSystem
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - AutolatheBlueprintSink
+    - AutolatheCommandSink
+    - AutolatheSetRecipeSink
+    - MachineCommandReceiver
+  - type: DeviceLinkSource
+    ports:
+    - AutolatheStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
+  - type: EmptyOnMachineDeconstruct
+    containers:
+    - disk_slot
+  - type: MaterialStorage
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 175
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+  - type: WiresPanel
+  - type: ActivatableUI
+    key: enum.LatheUiKey.Key
+    singleUser: false
+  - type: ActivatableUIRequiresPower
+  - type: UserInterface
+    interfaces:
+      enum.LatheUiKey.Key:
+        type: LatheBoundUserInterface
+  - type: Transform
+    anchored: true
+  - type: Pullable
+  - type: StaticPrice
+    price: 800
+  - type: ApcPowerReceiver
+    powerLoad: 150
+  - type: PowerState
+    idlePowerDraw: 150
+    workingPowerDraw: 1000
+
+- type: entity
+  abstract: true
+  parent: BaseOxydLathe
+  id: BaseOxydLatheLube
+  components:
+  - type: ReagentSpeed
+    solution: lube
+    modifiers:
+      SpaceLube: 0.25
+      SpaceGlue: 5
+  - type: SolutionManager
+    solutions:
+    - SolutionLatheLube
+  - type: Spillable
+    solution: lube
+  - type: RefillableSolution
+    solution: lube
+  - type: ExaminableSolution
+    solution: lube
+
+- type: entity
+  id: OxydAutolathe
+  parent: BaseOxydLatheLube
   name: autolathe
   description: It produces basic items using metal and glass. Has the ability to process blueprints to print new recipes.
   components:
-    - type: Lathe
-      idleState: icon
-      runningState: building
-      unlitIdleState: unlit
-      unlitRunningState: unlit-building
-      diskSlot:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Machine
+    board: AutolatheMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#5c6b73"
+    accentHColor: "#90a4ae"
+    accentVColor: "#37474f"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Autolathe Subsystem"
+  - type: MaterialStorage
+    whitelist: &OxydStandardMaterialWhitelist
+      tags:
+        - Sheet
+        - RawMaterial
+        - Ingot
+  - type: OreSiloClient
+  - type: Lathe
+    idleState: icon
+    runningState: building
+    unlitIdleState: unlit
+    unlitRunningState: unlit-building
+    diskSlot:
+      name: Data Disk
+      whitelist:
+        components:
+        - FileSystem
+    staticPacks:
+    - ToolsStatic
+    - PartsStatic
+    - AtmosStatic
+    - CablesStatic
+    - PaperworkStatic
+    - TowelsStatic
+    - CargoStatic
+    - MaterialsStatic
+    - BasicChemistryStatic
+    - RollerBedsStatic
+    - LightsStatic
+    - ServiceStatic
+    - PowerCellsStatic
+    - ElectronicsStatic
+    - HydroponicsStatic
+  - type: EmagLatheRecipes
+    emagStaticPacks:
+    - SecurityAmmoStatic
+    - SyndicateAmmoStatic
+  - type: BlueprintReceiver
+    whitelist:
+      tags:
+      - BlueprintAutolathe
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      blueprint: !type:Container
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
+  - type: EmptyOnMachineDeconstruct
+    containers:
+    - blueprint
+    - disk_slot
+
+- type: entity
+  id: OxydLathe
+  parent: OxydAutolathe
+  name: autolathe
+  description: It produces basic items using metal and glass. Has the ability to process blueprints to print new recipes.
+  components:
+  - type: Lathe
+    idleState: icon
+    runningState: building
+    unlitIdleState: unlit
+    unlitRunningState: unlit-building
+    diskSlot:
+      whitelist:
+        components:
+        - FileSystem
+    staticPacks: []
+
+- type: entity
+  id: OxydAutolatheHyperConvection
+  parent: [ OxydAutolathe, BaseHyperlathe ]
+  name: hyper convection autolathe
+  description: A highly-experimental autolathe that harnesses the power of extreme heat to slowly create objects more cost-effectively.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe_hypercon.rsi
+  - type: Machine
+    board: AutolatheHyperConvectionMachineCircuitboard
+
+- type: entity
+  id: OxydProtolathe
+  parent: BaseOxydLatheLube
+  name: protolathe
+  description: Converts raw materials into advanced items.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#B211B2"
+    accentHColor: "#D16BD1"
+    accentVColor: "#5C1B5C"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Protolathe Subsystem"
+  - type: Machine
+    board: ProtolatheMachineCircuitboard
+  - type: MaterialStorage
+    whitelist: *OxydStandardMaterialWhitelist
+  - type: OreSiloClient
+  - type: Lathe
+    idleState: icon
+    runningState: building
+    unlitIdleState: unlit
+    unlitRunningState: unlit-building
+    staticPacks:
+    - ChemistryStatic
+    - SurgeryStatic
+    dynamicPacks:
+    - AdvancedTools
+    - ScienceEquipment
+    - ScienceExplosives
+    - ScienceClothing
+    - PowerCells
+    - ScienceWeapons
+    - Mining
+    - AtmosTools
+    - EngineeringWeapons
+    - Chemistry
+    - Janitor
+    - Instruments
+    - Equipment
+  - type: EmagLatheRecipes
+    emagDynamicPacks:
+    - SecurityAmmo
+    - SecurityExplosives
+    - SecurityEquipment
+    - SecurityWeapons
+
+- type: entity
+  id: OxydProtolatheHyperConvection
+  parent: [ OxydProtolathe, BaseHyperlathe ]
+  name: hyper convection protolathe
+  description: A highly-experimental protolathe that harnesses the power of extreme heat to slowly create objects more cost-effectively.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe_hypercon.rsi
+  - type: Machine
+    board: ProtolatheHyperConvectionMachineCircuitboard
+
+- type: entity
+  id: OxydCircuitImprinter
+  parent: BaseOxydLatheLube
+  name: circuit imprinter
+  description: Prints circuit boards for machines.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/circuit_imprinter.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#3A7CA5"
+    accentHColor: "#6BAED6"
+    accentVColor: "#1F4E6E"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Circuit Imprinter Subsystem"
+  - type: Machine
+    board: CircuitImprinterMachineCircuitboard
+  - type: Lathe
+    producingSound: /Audio/Machines/circuitprinter.ogg
+    idleState: icon
+    runningState: building
+    staticPacks:
+    - ScienceBoardsStatic
+    - ServiceBoardsStatic
+    - CargoBoardsStatic
+    - MedicalBoardsStatic
+    - EngineeringBoardsStatic
+    dynamicPacks:
+    - EngineeringBoards
+    - CargoBoards
+    - MedicalBoards
+    - ServiceBoards
+    - ScienceBoards
+    - CameraBoards
+    - MechBoards
+    - ShuttleBoards
+  - type: EmagLatheRecipes
+    emagDynamicPacks:
+    - SecurityBoards
+  - type: MaterialStorage
+    whitelist: *OxydStandardMaterialWhitelist
+  - type: OreSiloClient
+  - type: RequireProjectileTarget
+  - type: Tag
+    tags:
+    - CircuitImprinter
+
+- type: entity
+  id: OxydCircuitImprinterHyperConvection
+  parent: [ OxydCircuitImprinter, BaseHyperlathe ]
+  name: hyper convection circuit imprinter
+  description: A highly-experimental circuit imprinter that harnesses the power of extreme heat to slowly create objects more cost-effectively.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/circuit_imprinter_hypercon.rsi
+  - type: Machine
+    board: CircuitImprinterHyperConvectionMachineCircuitboard
+
+- type: entity
+  id: OxydExosuitFabricator
+  parent: BaseOxydLatheLube
+  name: exosuit fabricator
+  description: Creates parts for robotics and other mechanical needs.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/exosuit_fabricator.rsi
+    layers:
+    - state: fab-idle
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: fab-load
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - state: fab-o
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Machine
+    board: ExosuitFabricatorMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#D4A017"
+    accentHColor: "#F0C850"
+    accentVColor: "#6E520A"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Exosuit Fabricator"
+  - type: Lathe
+    idleState: fab-idle
+    runningState: fab-active
+    staticPacks:
+    - RoboticsStatic
+    - BorgModulesStatic
+    - BorgLimbsStatic
+    - PowerCellsStatic
+    dynamicPacks:
+    - Robotics
+    - BorgModules
+    - MechParts
+    - MechEquipment
+    - PowerCells
+  - type: MaterialStorage
+    whitelist: *OxydStandardMaterialWhitelist
+  - type: OreSiloClient
+  - type: GuideHelp
+    guides:
+    - Robotics
+  - type: Tag
+    tags:
+    - ExosuitFabricator
+
+- type: entity
+  id: OxydBiofabricator
+  parent: BaseOxydLathe
+  name: biocube fabricator
+  description: Produces animal cubes using biomass.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/biofabricator.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+      color: "#ffaa99"
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+      color: "#ffaaaa"
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+      color: "#ffaaaa"
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Machine
+    board: BiofabricatorMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#E06666"
+    accentHColor: "#EA9999"
+    accentVColor: "#783F04"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Biofabricator"
+  - type: MaterialStorage
+    ignoreColor: true
+    whitelist:
+      tags:
+        - Sheet
+        - RawMaterial
+  - type: Lathe
+    idleState: icon
+    runningState: building
+    staticPacks:
+    - FriendlyCubesStatic
+  - type: EmagLatheRecipes
+    emagStaticPacks:
+    - HostileCubesStatic
+
+- type: entity
+  id: OxydSecurityTechFab
+  parent: BaseOxydLatheLube
+  name: security techfab
+  description: Prints equipment for use by security crew.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/techfab.rsi
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: sec
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Machine
+    board: SecurityTechFabCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#CC2936"
+    accentHColor: "#E06D77"
+    accentVColor: "#66141B"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Security TechFab"
+  - type: Lathe
+    idleState: icon
+    runningState: icon
+    unlitIdleState: unlit
+    unlitRunningState: unlit-building
+    staticPacks:
+    - SecurityEquipmentStatic
+    - SecurityPracticeStatic
+    - SecurityAmmoStatic
+    - SecurityWeaponsStatic
+    dynamicPacks:
+    - SalvageSecurityBoards
+    - SalvageSecurityWeapons
+    - SecurityEquipment
+    - SecurityBoards
+    - SecurityExplosives
+    - SecurityAmmo
+    - SecurityWeapons
+    - SecurityDisablers
+  - type: EmagLatheRecipes
+    emagStaticPacks:
+    - SyndicateAmmoStatic
+  - type: MaterialStorage
+    whitelist: *OxydStandardMaterialWhitelist
+  - type: OreSiloClient
+  - type: LatheAnnouncing
+    channels: [Security]
+
+- type: entity
+  id: OxydAmmoTechFab
+  parent: BaseOxydLatheLube
+  name: ammo techfab
+  description: Prints the bare minimum of bullets that any budget military or armory could need. Nothing fancy.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/techfab.rsi
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: ammo
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Machine
+    board: AmmoTechFabCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#CC2936"
+    accentHColor: "#E06D77"
+    accentVColor: "#66141B"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Ammo TechFab"
+  - type: Lathe
+    idleState: icon
+    runningState: icon
+    unlitIdleState: unlit
+    unlitRunningState: unlit-building
+    staticPacks:
+    - SecurityAmmoStatic
+  - type: EmagLatheRecipes
+    emagStaticPacks:
+    - SyndicateAmmoStatic
+  - type: MaterialStorage
+    whitelist: *OxydStandardMaterialWhitelist
+  - type: OreSiloClient
+
+- type: entity
+  id: OxydMedicalTechFab
+  parent: BaseOxydLatheLube
+  name: medical techfab
+  description: Prints equipment for use by the medbay.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/techfab.rsi
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: med
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Lathe
+    idleState: icon
+    runningState: icon
+    unlitIdleState: unlit
+    unlitRunningState: unlit-building
+    staticPacks:
+    - TopicalsStatic
+    - ChemistryStatic
+    - MedicalStatic
+    - RollerBedsStatic
+    - MedicalClothingStatic
+    - EmptyMedkitsStatic
+    - SurgeryStatic
+    dynamicPacks:
+    - Chemistry
+  - type: Machine
+    board: MedicalTechFabCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#2980B9"
+    accentHColor: "#5DADE2"
+    accentVColor: "#154360"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Medical TechFab"
+  - type: StealTarget
+    stealGroup:
+    - MedicalTechFabCircuitboard
+  - type: OreSiloClient
+  - type: LatheAnnouncing
+    channels: [Medical]
+  - type: AmbientMusicMarkerMedical
+
+- type: entity
+  parent: BaseOxydLathe
+  id: OxydUniformPrinter
+  name: uniform printer
+  description: Prints new or replacement uniforms.
+  components:
+  - type: Transform
+    noRot: false
+  - type: Sprite
+    sprite: Structures/Machines/uniform_printer.rsi
+    snapCardinals: false
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+  - type: Machine
+    board: UniformPrinterMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#5D8AA8"
+    accentHColor: "#89CFF0"
+    accentVColor: "#2C4356"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Uniform Printer"
+  - type: Lathe
+    producingSound: /Audio/Machines/uniformprinter.ogg
+    idleState: icon
+    runningState: building
+    staticPacks:
+    - TowelsStatic
+    - ClothingCivilian
+    - ClothingCargo
+    - ClothingCommand
+    - ClothingDresses
+    - ClothingEngineering
+    - ClothingMedical
+    - ClothingScience
+    - ClothingSecurity
+    - ClothingService
+    - WinterCoats
+    - Ties
+    - Scarves
+    - Carpets
+    - Bedsheets
+  - type: EmagLatheRecipes
+    emagStaticPacks:
+    - ClothingCentComm
+    - ClothingSyndie
+  - type: MaterialStorage
+    whitelist: *OxydStandardMaterialWhitelist
+  - type: OreSiloClient
+
+- type: entity
+  id: OxydBiogenerator
+  parent: BaseOxydLathe
+  name: biogenerator
+  description: Converts plants into biomass, which can be used to construct useful items.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/biofabricator.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: Machine
+    board: BiogeneratorMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#4CAF50"
+    accentHColor: "#81C784"
+    accentVColor: "#1B5E20"
+    title: "HYDROPHONICS TERMINAL"
+    subtitle: " | Biogenerator Subsystem"
+  - type: MaterialStorage
+  - type: ProduceMaterialExtractor
+  - type: ItemSlots
+    slots:
+      beaker_slot:
+        name: lathe-component-output-slot-beaker-name
         whitelist:
           components:
-            - DigitalDataHolder
-      staticPacks: []
+          - FitsInDispenser
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      beaker_slot: !type:ContainerSlot
+      disk_slot: !type:ContainerSlot
+      computer_board: !type:ContainerSlot {}
+  - type: Lathe
+    reagentOutputSlotId: beaker_slot
+    idleState: icon
+    runningState: building
+    staticPacks:
+    - BioGenIngredientsStatic
+    - BioGenMaterialsStatic
+  - type: EmagLatheRecipes
+    emagStaticPacks:
+    - BioGenEmagStatic
+    - HostileCubesStatic
+
+- type: entity
+  parent: BaseOxydLathe
+  id: OxydCutterMachine
+  name: cutter machine
+  description: This is a cutter. It cuts. Add variety to your station floor with eye-pleasing patterns! Don't stick your fingers in.
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/cuttermachine.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydLatheEmbeddedController
+    borderColor: "#5c6b73"
+    accentHColor: "#90a4ae"
+    accentVColor: "#37474f"
+    title: "FABRICATION TERMINAL"
+    subtitle: " | Cutter Machine"
+  - type: Machine
+    board: CutterMachineCircuitboard
+  - type: Lathe
+    producingSound: /Audio/Machines/cutter.ogg
+    idleState: icon
+    runningState: building
+    staticPacks:
+    - FloorDarkTilesStatic
+    - FloorSteelTilesStatic
+    - FloorWhiteTilesStatic
+    - FloorMaintsTilesStatic
+    - FloorIndustrialTilesStatic
+    - FloorWoodTilesStatic
+    - FloorConcreteTilesStatic
+    - CircuitFloorsStatic
+    - FloorMarbleTilesStatic
+    - FloorShuttleTilesStatic
+    - PlasticTilesStatic
+    - CarpetTilesStatic
+    - PreciousTilesStatic
+    dynamicPacks:
+    - FauxTiles
+  - type: MaterialStorage
+    whitelist: *OxydStandardMaterialWhitelist
+  - type: OreSiloClient

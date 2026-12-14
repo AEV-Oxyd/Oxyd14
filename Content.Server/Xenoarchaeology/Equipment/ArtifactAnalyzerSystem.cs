@@ -1,8 +1,14 @@
+using Content.Server._Oxyd.Computers.Network;
+using Content.Server.Power.EntitySystems;
 using Content.Server.Research.Systems;
 using Content.Server.Xenoarchaeology.Artifact;
+using Content.Shared._Oxyd.Computers;
 using Content.Shared.Popups;
+using Content.Shared.Research.Components;
+using Content.Shared.Verbs;
 using Content.Shared.Xenoarchaeology.Equipment;
 using Content.Shared.Xenoarchaeology.Equipment.Components;
+using Robust.Server.GameObjects;
 using Robust.Shared.Audio.Systems;
 
 namespace Content.Server.Xenoarchaeology.Equipment;
@@ -14,6 +20,8 @@ public sealed partial class ArtifactAnalyzerSystem : SharedArtifactAnalyzerSyste
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private ResearchSystem _research = default!;
     [Dependency] private XenoArtifactSystem _xenoArtifact = default!;
+    [Dependency] private NetworkRouterSystem _router = default!;
+    [Dependency] private UserInterfaceSystem _ui = default!;
 
     /// <inheritdoc/>
     public override void Initialize()
@@ -29,6 +37,12 @@ public sealed partial class ArtifactAnalyzerSystem : SharedArtifactAnalyzerSyste
             return;
 
         if (!_research.TryGetClientServer(ent, out var server, out var serverComponent))
+            return;
+
+        if (!this.IsPowered(server.Value, EntityManager))
+            return;
+
+        if (HasComp<EmbeddedComputerHostComponent>(server.Value) && !_router.IsNetworkConnected(server.Value))
             return;
 
         var sumResearch = 0;

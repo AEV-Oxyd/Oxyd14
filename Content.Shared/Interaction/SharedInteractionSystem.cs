@@ -30,6 +30,7 @@ using Content.Shared.Timing.Systems;
 using Content.Shared.UserInterface;
 using Content.Shared.Verbs;
 using Content.Shared.Wall;
+using Content.Shared._Oxyd.Computers.ScreenSharing;
 using JetBrains.Annotations;
 using Robust.Shared.Containers;
 using Robust.Shared.Input;
@@ -72,6 +73,7 @@ namespace Content.Shared.Interaction
         [Dependency] private SharedPlayerRateLimitManager _rateLimit = default!;
         [Dependency] private TagSystem _tagSystem = default!;
         [Dependency] private UseDelaySystem _useDelay = default!;
+        [Dependency] private SharedRemoteScreenSystem _remoteScreen = default!;
 
         [Dependency] private EntityQuery<IgnoreUIRangeComponent> _ignoreUiRangeQuery = default!;
         [Dependency] private EntityQuery<FixturesComponent> _fixtureQuery = default!;
@@ -163,6 +165,9 @@ namespace Content.Shared.Interaction
                 }
             }
 
+            if (_remoteScreen.IsRemoteScreenAuthorized(ev.Actor, ev.Target))
+                return;
+
             var range = _ui.GetUiRange(ev.Target, ev.UiKey);
 
             if (range > 0 && !UiRangeCheck(ev.Actor, ev.Target, range))
@@ -181,7 +186,7 @@ namespace Content.Shared.Interaction
                 return;
 
             // Key shouldn't ever be null.
-            if (!aUiComp.Key.Equals(ev.UiKey))
+            if (!ev.UiKey.Equals(aUiComp.Key))
                 return;
 
             if (aUiComp.SingleUser && aUiComp.CurrentSingleUser != null && aUiComp.CurrentSingleUser != ev.Actor)
@@ -206,7 +211,20 @@ namespace Content.Shared.Interaction
             if (target.Comp.ParentUid == user.Owner)
                 return true;
 
-            return InRangeAndAccessible(user, target, range) || _ignoreUiRangeQuery.HasComp(user);
+            if (target.Comp.ParentUid.IsValid())
+            {
+                var curParent = target.Comp.ParentUid;
+                while (curParent.IsValid())
+                {
+                    if (HasComp<Content.Shared._Oxyd.Computers.EmbeddedComputerHostComponent>(curParent))
+                        return UiRangeCheck(user, curParent, range);
+                    if (!Exists(curParent))
+                        break;
+                    curParent = Transform(curParent).ParentUid;
+                }
+            }
+
+            return InRangeAndAccessible(user, target, range) || _ignoreUiRangeQuery.HasComp(user) || _remoteScreen.IsRemoteScreenAuthorized(user.Owner, target.Owner);
         }
 
         /// <summary>
@@ -358,10 +376,18 @@ namespace Content.Shared.Interaction
 
             // Only eat input if:
             // - Target isn't an item
-            // - Target doesn't cancel should-interact event
+            // - User or target doesn't cancel should-interact event
             // This is intended to allow items to be picked up in combat mode,
-            // but to also allow items to force attacks anyway (like mobs which are items, e.g. mice)
+            // but to also allow items to be force attacked anyway, like:
+            // - user is not capable of hand interaction, e.g. zombie
+            // - targets like mobs which are items, e.g. mice
             if (!_itemQuery.HasComp(target))
+                return false;
+
+            var combatEvUser = new CombatModeShouldHandInteractUserEvent();
+            RaiseLocalEvent(user, ref combatEvUser);
+
+            if (combatEvUser.Cancelled)
                 return false;
 
             var combatEv = new CombatModeShouldHandInteractEvent();
@@ -1322,6 +1348,19 @@ namespace Content.Shared.Interaction
             if (ev.Handled)
                 return ev.Accessible;
 
+            if (target.Comp != null && target.Comp.ParentUid.IsValid())
+            {
+                var curParent = target.Comp.ParentUid;
+                while (curParent.IsValid())
+                {
+                    if (HasComp<Content.Shared._Oxyd.Computers.EmbeddedComputerHostComponent>(curParent))
+                        return IsAccessible(user, curParent);
+                    if (!Exists(curParent))
+                        break;
+                    curParent = Transform(curParent).ParentUid;
+                }
+            }
+
             return CanAccess(user, target);
         }
 
@@ -1449,6 +1488,12 @@ namespace Content.Shared.Interaction
             if (ev.Result == BoundUserInterfaceRangeResult.Fail)
                 return;
 
+            if (_remoteScreen.IsRemoteScreenAuthorized(ev.Actor, ev.Target))
+            {
+                ev.Result = BoundUserInterfaceRangeResult.Pass;
+                return;
+            }
+
             ev.Result = UiRangeCheck(ev.Actor!, ev.Target, ev.Data.InteractionRange)
                     ? BoundUserInterfaceRangeResult.Pass
                     : BoundUserInterfaceRangeResult.Fail;
@@ -1533,7 +1578,15 @@ namespace Content.Shared.Interaction
     };
 
     /// <summary>
-    ///     Raised directed by-ref on an item to determine if hand interactions should go through.
+    ///     Raised directed by-ref on a attacker to determine if hand interactions should go through.
+    ///     Defaults to allowing hand interactions to go through. Cancel to force the user to be attack instead.
+    /// </summary>
+    /// <param name="Cancelled">Whether the hand interaction should be cancelled.</param>
+    [ByRefEvent]
+    public record struct CombatModeShouldHandInteractUserEvent(bool Cancelled = false);
+
+    /// <summary>
+    ///     Raised directed by-ref on a target item to determine if hand interactions should go through.
     ///     Defaults to allowing hand interactions to go through. Cancel to force the item to be attacked instead.
     /// </summary>
     /// <param name="Cancelled">Whether the hand interaction should be cancelled.</param>

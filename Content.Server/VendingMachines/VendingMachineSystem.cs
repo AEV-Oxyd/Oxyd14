@@ -3,13 +3,33 @@ using System.Numerics;
 using Content.Server.Cargo.Systems;
 using Content.Server.VendingMachines.Components;
 using Content.Server.Vocalization.Systems;
+using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Network;
+using Content.Shared._Oxyd.Computers.Packets;
+using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared.Access;
+using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.Cargo;
 using Content.Shared.Damage.Systems;
+using Content.Shared.DeviceLinking;
+using Content.Shared.DeviceLinking.Components;
+using Content.Shared.DeviceLinking.Events;
+using Content.Shared.DeviceLinking.Systems;
+using Content.Shared.Emag.Systems;
 using Content.Shared.Emp;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
+using Content.Shared.Item;
+using Content.Shared.PDA;
+using Content.Shared.Power;
+using Content.Shared.Power.EntitySystems;
 using Content.Shared.Throwing;
 using Content.Shared.VendingMachines;
 using Content.Shared.VendingMachines.Components;
 using Content.Shared.Wall;
+using Content.Shared.Wires;
+using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
@@ -20,6 +40,17 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private PricingSystem _pricing = default!;
     [Dependency] private ThrowingSystem _throwingSystem = default!;
+    [Dependency] private DeviceLinkSystem _deviceLink = default!;
+    [Dependency] private SharedPowerReceiverSystem _powerReceiver = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private AccessReaderSystem _access = default!;
+
+    private static readonly ProtoId<SourcePortPrototype> PortVendingStatusSource = "VendingMachineStatusSource";
+    private static readonly ProtoId<SourcePortPrototype> PortMachineStatusSender = "MachineStatusSender";
+    private static readonly ProtoId<SinkPortPrototype> PortVendingCommandSink = "VendingMachineCommandSink";
+    private static readonly ProtoId<SinkPortPrototype> PortMachineCommandReceiver = "MachineCommandReceiver";
 
     private const float WallVendEjectDistanceFromWall = 1f;
 
@@ -53,7 +84,17 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
             spawnCoordinates = spawnCoordinates.Offset(offset);
         }
 
-        var ent = Spawn(item, spawnCoordinates);
+        EntityUid ent;
+        if (_container.TryGetContainer(uid, VendingMachineComponent.StorageContainerId, out var storageContainer) &&
+            TryTakeStoredEntity(storageContainer, item, out var storedEnt))
+        {
+            _transform.SetCoordinates(storedEnt, spawnCoordinates);
+            ent = storedEnt;
+        }
+        else
+        {
+            ent = Spawn(item, spawnCoordinates);
+        }
 
         if (ejectComponent.ThrowNextItem)
         {
@@ -109,6 +150,9 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
         args.Price += price;
     }
 
+    /// <remarks>
+    /// NOTE: Repairing only raises DamageChangedEvent, not DamageDealt.
+    /// </remarks>
     [SubscribeLocalEvent]
     private void OnDamageChanged(Entity<VendingMachineComponent> entity, ref DamageChangedEvent args)
     {
@@ -158,7 +202,7 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
 
             if (ProtoMan.TryIndex(vendingInventory, out VendingMachineInventoryPrototype? inventoryPrototype))
             {
-                foreach (var (item, amount) in inventoryPrototype.StartingInventory)
+                foreach (var (item, amount) in inventoryPrototype.EnumerateInventory(InventoryType.Regular))
                 {
                     if (ProtoMan.TryIndex(item, out EntityPrototype? prototype))
                         total += _pricing.GetEstimatedPrice(prototype) * amount;
@@ -195,6 +239,230 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
     {
         entity.Comp.Contraband = contraband;
         Dirty(entity);
+        UpdateUI((entity.Owner, entity.Comp));
+    }
+
+    protected override void UpdateUI(Entity<VendingMachineComponent?> entity)
+    {
+        base.UpdateUI(entity);
+        if (Resolve(entity.Owner, ref entity.Comp, false))
+            EmitVendingStatus((entity.Owner, entity.Comp));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPowerChanged(Entity<VendingMachineComponent> ent, ref PowerChangedEvent args)
+    {
+        EmitVendingStatus(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnVendingComputerPacket(Entity<VendingMachineComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+    {
+        if (args.Port != PortVendingCommandSink && args.Port != PortMachineCommandReceiver)
+            return;
+
+        var packet = args.Data;
+        var cmd = packet.PacketType.ToLowerInvariant();
+        if (cmd is "status" or "status_request")
+        {
+            EmitVendingStatus(ent);
+            return;
+        }
+
+        if (cmd is "vend" or "eject")
+        {
+            if (!_powerReceiver.IsPowered(ent.Owner) || Deleted(ent))
+                return;
+
+            var itemId = packet.GetString("ItemId", string.Empty);
+            if (string.IsNullOrEmpty(itemId))
+                return;
+
+            var typeVal = packet.GetInt("ItemType", (int) InventoryType.Regular);
+            var itemType = Enum.IsDefined((InventoryType) typeVal)
+                ? (InventoryType) typeVal
+                : InventoryType.Regular;
+
+            if (packet.GetReference("ActorUid") is { Valid: true } actorUid && Exists(actorUid))
+                AuthorizedVend(ent.Owner, actorUid, itemType, itemId, ent.Comp, predicted: false);
+            else
+                TryEjectVendorItem(ent.Owner, itemType, itemId, false, vendComponent: ent.Comp, predicted: false);
+
+            EmitVendingStatus(ent);
+            return;
+        }
+
+        if (cmd is "configure" or "set_item_config")
+        {
+            var itemId = packet.GetString("ItemId", string.Empty);
+            if (string.IsNullOrEmpty(itemId))
+                return;
+
+            var label = packet.GetString("Label", string.Empty)?.Trim();
+            var price = Math.Max(0, packet.GetInt("Price", 0));
+
+            if (string.IsNullOrEmpty(label))
+                ent.Comp.CustomLabels.Remove(itemId);
+            else
+                ent.Comp.CustomLabels[itemId] = label;
+
+            if (price <= 0)
+                ent.Comp.ItemPrices.Remove(itemId);
+            else
+                ent.Comp.ItemPrices[itemId] = price;
+
+            Dirty(ent);
+            EmitVendingStatus(ent);
+            return;
+        }
+
+        if (cmd is "toggle_access_tag")
+        {
+            var rawTag = packet.GetString("TagId", string.Empty)?.Trim();
+            if (string.IsNullOrWhiteSpace(rawTag) || !ProtoMan.HasIndex<AccessLevelPrototype>(rawTag))
+                return;
+
+            var tag = new ProtoId<AccessLevelPrototype>(rawTag);
+            var reader = EnsureComp<AccessReaderComponent>(ent.Owner);
+            var updated = new HashSet<ProtoId<AccessLevelPrototype>>();
+            if (reader.AccessLists.Count > 0)
+            {
+                foreach (var existing in reader.AccessLists[0])
+                    updated.Add(existing);
+            }
+
+            if (!updated.Remove(tag))
+                updated.Add(tag);
+
+            var nextLists = updated.Count > 0
+                ? new List<HashSet<ProtoId<AccessLevelPrototype>>> { updated }
+                : new List<HashSet<ProtoId<AccessLevelPrototype>>>();
+            _access.TrySetAccesses((ent.Owner, reader), nextLists);
+            EmitVendingStatus(ent);
+            return;
+        }
+
+        if (cmd is "clear_access")
+        {
+            if (TryComp<AccessReaderComponent>(ent.Owner, out var reader))
+                _access.TrySetAccesses((ent.Owner, reader), new List<HashSet<ProtoId<AccessLevelPrototype>>>());
+
+            EmitVendingStatus(ent);
+            return;
+        }
+
+        if (cmd is "toggle_storage_mode")
+        {
+            ent.Comp.StorageMode = !ent.Comp.StorageMode;
+            Dirty(ent);
+            EmitVendingStatus(ent);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnInteractUsing(Entity<VendingMachineComponent> ent, ref InteractUsingEvent args)
+    {
+        if (args.Handled || !ent.Comp.StorageMode || ent.Comp.Broken || !_powerReceiver.IsPowered(ent.Owner))
+            return;
+
+        // Don't swallow maintenance panel interactions, restock packs, or ID/PDA swipes.
+        if (TryComp<WiresPanelComponent>(ent.Owner, out var panel) && panel.Open)
+            return;
+
+        if (!HasComp<ItemComponent>(args.Used) ||
+            HasComp<VendingMachineRestockComponent>(args.Used) ||
+            HasComp<IdCardComponent>(args.Used) ||
+            HasComp<PdaComponent>(args.Used))
+        {
+            return;
+        }
+
+        if (MetaData(args.Used).EntityPrototype is not { } proto)
+            return;
+
+        var storageContainer = _container.EnsureContainer<Container>(ent.Owner, VendingMachineComponent.StorageContainerId);
+        if (!_hands.TryDropIntoContainer(args.User, args.Used, storageContainer))
+            return;
+
+        if (ent.Comp.Inventory.TryGetValue(proto.ID, out var entry))
+            entry.Amount++;
+        else
+            ent.Comp.Inventory[proto.ID] = new VendingMachineInventoryEntry(InventoryType.Regular, proto.ID, 1);
+
+        Popup.PopupEntity($"Deposited {Name(args.Used)}.", ent.Owner, args.User);
+        Dirty(ent);
+        UpdateUI((ent.Owner, ent.Comp));
+        args.Handled = true;
+    }
+
+    private bool TryTakeStoredEntity(BaseContainer container, string protoId, out EntityUid taken)
+    {
+        foreach (var contained in container.ContainedEntities)
+        {
+            if (MetaData(contained).EntityPrototype?.ID == protoId)
+            {
+                if (_container.Remove(contained, container))
+                {
+                    taken = contained;
+                    return true;
+                }
+            }
+        }
+
+        taken = default;
+        return false;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnVendingDeviceLinkSignal(Entity<VendingMachineComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+    {
+        if (args.Port != PortVendingCommandSink && args.Port != PortMachineCommandReceiver)
+            return;
+
+        var cmd = args.Data.Command?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (cmd is "status" or "status_request")
+            EmitVendingStatus(ent);
+    }
+
+    private void EmitVendingStatus(Entity<VendingMachineComponent> ent)
+    {
+        if (!TryComp<DeviceLinkSourceComponent>(ent.Owner, out var srcComp))
+            return;
+
+        var pkt = VendingMachineStatusPacket.Create();
+        pkt.Set("Powered", _powerReceiver.IsPowered(ent.Owner));
+        pkt.Set("Broken", ent.Comp.Broken);
+        pkt.Set("Contraband", ent.Comp.Contraband);
+        pkt.Set("Ejecting", TryComp<VendingMachineEjectComponent>(ent.Owner, out var eject) && eject.Ejecting);
+        pkt.Set("StorageMode", ent.Comp.StorageMode);
+
+        var reqTags = new List<string>();
+        if (TryComp<AccessReaderComponent>(ent.Owner, out var accessReader))
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var list in accessReader.AccessLists)
+            {
+                foreach (var tag in list)
+                {
+                    if (seen.Add(tag.Id))
+                        reqTags.Add(tag.Id);
+                }
+            }
+        }
+        pkt.Set("RequiredAccessRaw", string.Join(";", reqTags));
+
+        var items = GetAvailableInventory(ent.Owner, ent.Comp);
+        pkt.Set("ItemsRaw", string.Join(";", items.Select(i =>
+        {
+            var price = ent.Comp.ItemPrices.GetValueOrDefault(i.ID, 0);
+            var label = ent.Comp.CustomLabels.GetValueOrDefault(i.ID, string.Empty);
+            return $"{(int) i.Type}|{i.ID}|{i.Amount}|{price}|{Uri.EscapeDataString(label)}";
+        })));
+
+        if (_deviceLink.GetLinkedSinks((ent.Owner, srcComp), PortVendingStatusSource).Any())
+            _deviceLink.InvokePort((ent.Owner, srcComp), PortVendingStatusSource, ref pkt);
+        else
+            _deviceLink.InvokePort((ent.Owner, srcComp), PortMachineStatusSender, ref pkt);
     }
 
     /// <summary>

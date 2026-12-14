@@ -23,6 +23,8 @@
   materials:
      Steel: 50
      Glass: 250
+  requiredTags:
+  - CircuitImprinter
 
 - type: latheRecipe
   parent: BaseElectronicsRecipe
@@ -32,6 +34,8 @@
   materials:
     Steel: 100
     Glass: 500
+  requiredTags:
+  - CircuitImprinter
 
 - type: latheRecipe
   parent: BaseCircuitboardRecipe

@@ -6,6 +6,8 @@
   categories:
   - Mech
   completetime: 10
+  requiredTags:
+  - ExosuitFabricator
 
 - type: latheRecipe
   abstract: true

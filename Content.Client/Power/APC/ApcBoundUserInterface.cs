@@ -1,4 +1,5 @@
 using Content.Client.Power.APC.UI;
+using Content.Client.UserInterface.StateRouting;
 using Content.Shared.Access.Systems;
 using Content.Shared.APC;
 using JetBrains.Annotations;
@@ -8,7 +9,7 @@ using Robust.Shared.Player;
 namespace Content.Client.Power.APC
 {
     [UsedImplicitly]
-    public sealed class ApcBoundUserInterface : BoundUserInterface
+    public sealed class ApcBoundUserInterface : RoutedBoundUserInterface
     {
         [ViewVariables]
         private ApcMenu? _menu;
@@ -21,6 +22,7 @@ namespace Content.Client.Power.APC
         {
             base.Open();
             _menu = this.CreateWindow<ApcMenu>();
+            SetStateScopeRoot(_menu);
             _menu.SetEntity(Owner);
             _menu.OnBreaker += BreakerPressed;
 
@@ -31,6 +33,9 @@ namespace Content.Client.Power.APC
                 hasAccess = accessReader.IsAllowed((EntityUid)PlayerManager.LocalEntity, Owner);
             }
             _menu?.SetAccessEnabled(hasAccess);
+
+            if (EntMan.TryGetComponent(Owner, out ApcComponent? apc))
+                UpdateBreaker(apc.MainBreakerEnabled);
         }
 
         protected override void UpdateState(BoundUserInterfaceState state)
@@ -43,7 +48,12 @@ namespace Content.Client.Power.APC
 
         public void BreakerPressed()
         {
-            SendMessage(new ApcToggleMainBreakerMessage());
+            SendPredictedMessage(new ApcToggleMainBreakerMessage());
+        }
+
+        public void UpdateBreaker(bool enabled)
+        {
+            _menu?.UpdateBreaker(enabled);
         }
     }
 }

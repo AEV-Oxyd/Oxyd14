@@ -38,4 +38,6 @@ public sealed class VendingMachineComponentState : ComponentState
     public bool Contraband;
 
     public bool Broken;
+
+    public bool StorageMode;
 }

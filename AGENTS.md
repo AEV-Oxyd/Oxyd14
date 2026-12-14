@@ -1,3 +1,4 @@
+
 - **`RobustToolbox/` must not have anything inside modified.
 - **Sandboxing Scrutiny**: The project uses an ECS-inspired architecture where `Content.Client` and `Content.Shared` assemblies are under strict sandboxing enforcement (`Robust.Shared.Sandboxing`) and
  any usage of reflection (`System.Reflection`, `Type.GetMethod`, `BindingFlags`) is strictly disallowed.

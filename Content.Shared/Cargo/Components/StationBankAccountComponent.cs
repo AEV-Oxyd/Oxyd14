@@ -44,12 +44,23 @@ public sealed partial class StationBankAccountComponent : Component
     };
 
     /// <summary>
+    /// Optional per-station overrides for bank account ID codes (falls back to <see cref="CargoAccountPrototype.DefaultAccountId"/>).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public Dictionary<ProtoId<CargoAccountPrototype>, string> AccountIds = new();
+
+    /// <summary>
+    /// Optional per-station overrides for bank account PINs (falls back to <see cref="CargoAccountPrototype.DefaultPin"/>).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public Dictionary<ProtoId<CargoAccountPrototype>, string> AccountPins = new();
+
+    /// <summary>
     /// A baseline distribution used for income and dispersing leftovers after sale.
     /// </summary>
     [DataField, AutoNetworkedField]
     public Dictionary<ProtoId<CargoAccountPrototype>, double> RevenueDistribution = new()
     {
-        { "Cargo",       0.00 },
         { "Engineering", 0.20 },
         { "Medical",     0.20 },
         { "Science",     0.20 },
