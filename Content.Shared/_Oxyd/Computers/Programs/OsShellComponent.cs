@@ -8,7 +8,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Centralizes common OS view state, child-app lifecycle, hardware/network actions,
 /// and auth BUI handling in a single system instead of duplicating handlers across each OS.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class OsShellComponent : Component
 {
     [DataField]

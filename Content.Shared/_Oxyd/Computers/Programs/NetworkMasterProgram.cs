@@ -65,7 +65,7 @@ public sealed class NetworkMasterRouterLinkDto
     }
 }
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class NetworkMasterProgramComponent : Component
 {
     public static readonly TimeSpan ScanCooldown = TimeSpan.FromSeconds(20);

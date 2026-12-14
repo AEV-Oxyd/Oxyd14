@@ -1,5 +1,4 @@
 using Content.Shared.DeviceLinking;
-using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Oxyd.Computers.Hardware;
@@ -8,81 +7,81 @@ namespace Content.Shared._Oxyd.Computers.Hardware;
 /// Cached effective hardware capabilities derived exclusively from the physical
 /// hardware item entities installed in the computer's slots/container.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerStatsComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool HasCpu;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int CpuFrequencyMhz;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int MaxConcurrentPrograms;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float CpuCapacity;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float UsedCpuUnits;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool HasRam;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int RamMb;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int UsedRamMb;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool HasHardDrive;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public EntityUid? PrimaryDriveUid;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int StorageBytes;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int UsedStorageBytes;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool HasNetworkCard;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int NetworkBandwidthBps;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int NetworkUploadBandwidthBps;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool HasBattery;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float BatteryCharge;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float BatteryMaxCharge;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool HasDataPort;
 
     /// <summary>
     /// Generic set of DeviceLink sink ports exposed by all installed peripheral hardware modules.
     /// Programs query this set via <see cref="HasModuleSink"/> instead of relying on hardcoded per-module flags.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HashSet<ProtoId<SinkPortPrototype>> ModuleSinkPorts = new();
 
     public bool HasModuleSink(ProtoId<SinkPortPrototype> port) => ModuleSinkPorts.Contains(port);
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float CurrentCpuLoadPercent;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool IsBooted;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string BootError = string.Empty;
 }

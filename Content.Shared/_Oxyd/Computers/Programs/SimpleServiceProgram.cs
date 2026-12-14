@@ -7,7 +7,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Generic always-run service provider program for simple on/off server services
 /// (such as <c>GpsService</c> and <c>NewsService</c>).
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class SimpleServiceProgramComponent : Component
 {
     [DataField(required: true)]

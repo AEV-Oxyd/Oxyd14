@@ -41,7 +41,6 @@ public sealed partial class OxydComputerSystem
         }
 
         ent.Comp.LockStatusMessage = "Authentication failed: invalid password or key.";
-        Dirty(ent);
         UpdateComputerDisplayUi(ent.Owner, ent.Comp);
         SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Error, "SECURITY", args.Actor, ent.Comp);
     }
@@ -72,7 +71,6 @@ public sealed partial class OxydComputerSystem
         }
 
         ent.Comp.LockStatusMessage = "No matching .key or authorized .acc file found on inserted disk / drive.";
-        Dirty(ent);
         UpdateComputerDisplayUi(ent.Owner, ent.Comp);
         SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Warning, "SECURITY", args.Actor, ent.Comp);
     }
@@ -89,7 +87,6 @@ public sealed partial class OxydComputerSystem
         if (ent.Comp.RequiredAccessTags.Count == 0)
         {
             ent.Comp.LockStatusMessage = "This computer is not configured for ID access unlock.";
-            Dirty(ent);
             UpdateComputerDisplayUi(ent.Owner, ent.Comp);
             SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Warning, "SECURITY", args.Actor, ent.Comp);
             return;
@@ -99,7 +96,6 @@ public sealed partial class OxydComputerSystem
         if (cards.Count == 0)
         {
             ent.Comp.LockStatusMessage = "No ID card inserted in computer ID slot (or swipe an ID card on a card scanner).";
-            Dirty(ent);
             UpdateComputerDisplayUi(ent.Owner, ent.Comp);
             SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Warning, "SECURITY", args.Actor, ent.Comp);
             return;
@@ -112,7 +108,6 @@ public sealed partial class OxydComputerSystem
         }
 
         ent.Comp.LockStatusMessage = "Access denied: inserted ID card lacks required clearance.";
-        Dirty(ent);
         UpdateComputerDisplayUi(ent.Owner, ent.Comp);
         SendComputerToast(ent.Owner, ent.Comp.LockStatusMessage, ComputerToastSeverity.Error, "SECURITY", args.Actor, ent.Comp);
     }
@@ -139,7 +134,6 @@ public sealed partial class OxydComputerSystem
         }
 
         comp.LockStatusMessage = "Access denied: ID card lacks required access clearance.";
-        Dirty(compUid, comp);
         UpdateComputerDisplayUi(compUid, comp);
         message = "Access denied: ID card lacks required access clearance.";
         return false;
@@ -472,7 +466,6 @@ public sealed partial class OxydComputerSystem
         comp.OsAuthUserName = fullName;
         comp.OsAuthJobTitle = jobTitle;
         comp.OsAuthLabel = !string.IsNullOrWhiteSpace(jobTitle) ? $"{fullName} ({jobTitle})" : fullName;
-        Dirty(compUid, comp);
 
         RaiseOsAuthChanged(compUid, comp);
         return true;
@@ -573,7 +566,6 @@ public sealed partial class OxydComputerSystem
             if (comp.OsSuppressInsertedIdCards)
             {
                 comp.OsSuppressInsertedIdCards = false;
-                Dirty(compUid, comp);
                 RaiseOsAuthChanged(compUid, comp);
             }
 
@@ -595,7 +587,6 @@ public sealed partial class OxydComputerSystem
         comp.OsActiveAccFilePath = null;
         comp.OsSuppressInsertedIdCards = false;
         comp.AuthenticatedRemoteServerGuids.Clear();
-        Dirty(compUid, comp);
 
         RaiseOsAuthChanged(compUid, comp);
         return true;
@@ -749,7 +740,6 @@ public sealed partial class OxydComputerSystem
                 return true;
 
             comp.OsActiveAccFilePath = null;
-            Dirty(compUid, comp);
             RaiseOsAuthChanged(compUid, comp);
             message = "Cleared .acc session credential.";
             return true;
@@ -763,7 +753,6 @@ public sealed partial class OxydComputerSystem
 
         comp.OsActiveAccFilePath = resolvedKey;
         comp.OsSuppressInsertedIdCards = false;
-        Dirty(compUid, comp);
         RaiseOsAuthChanged(compUid, comp);
 
         var holder = string.IsNullOrWhiteSpace(accFile.OwnerName) ? resolvedKey : accFile.OwnerName;
@@ -793,7 +782,6 @@ public sealed partial class OxydComputerSystem
         comp.OsAuthJobTitle = jobTitle ?? string.Empty;
         comp.OsAuthLabel = label ?? string.Empty;
         comp.OsSuppressInsertedIdCards = false;
-        Dirty(compUid, comp);
 
         RaiseOsAuthChanged(compUid, comp);
         return true;
@@ -975,7 +963,6 @@ public sealed partial class OxydComputerSystem
             comp.OsAuthLabel = string.Empty;
             comp.OsAuthUserName = string.Empty;
             comp.OsAuthJobTitle = string.Empty;
-            Dirty(compUid, comp);
             return;
         }
 
@@ -995,7 +982,6 @@ public sealed partial class OxydComputerSystem
         }
 
         comp.OsAuthLabel = string.Join(", ", names.Distinct());
-        Dirty(compUid, comp);
     }
 
     [SubscribeLocalEvent]
@@ -1004,7 +990,6 @@ public sealed partial class OxydComputerSystem
         if (ent.Comp.OsSuppressInsertedIdCards)
         {
             ent.Comp.OsSuppressInsertedIdCards = false;
-            Dirty(ent);
         }
 
         if (args.CardRemoved)
@@ -1067,7 +1052,6 @@ public sealed partial class OxydComputerSystem
         if (HasComp<IdCardComponent>(item))
         {
             comp.OsSuppressInsertedIdCards = false;
-            Dirty(compUid, comp);
 
             if (removed)
                 ClearCardBackedOsSessionAuth(compUid, comp);
@@ -1098,7 +1082,6 @@ public sealed partial class OxydComputerSystem
         comp.SoftwareLocked = true;
         comp.LockStatusMessage = string.Empty;
         comp.LockEpoch++;
-        Dirty(compUid, comp);
 
         ClearOsSession(compUid, comp);
 
@@ -1130,7 +1113,6 @@ public sealed partial class OxydComputerSystem
     {
         comp.SoftwareLocked = false;
         comp.LockStatusMessage = string.Empty;
-        Dirty(compUid, comp);
 
         if (_fileSystem.TryFindFileSystem(compUid, out var driveUid, out var fs) && driveUid != null)
             _fileSystem.LogSystemActivity(driveUid.Value, "SEC-LOCK", logReason, comp: fs);

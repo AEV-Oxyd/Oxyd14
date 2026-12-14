@@ -157,7 +157,6 @@ public sealed partial class OsProgramSystem
         }
 
         comp.NetworkDisconnected = true;
-        Dirty(compUid, comp);
 
         _computer.SendProgramActionToast(progUid, "Disconnected from network.", actor);
         _router.RefreshAllRouterProgramUis();
@@ -185,7 +184,6 @@ public sealed partial class OsProgramSystem
         comp.NetworkSsid = ComputerRateLimitSystem.Clamp((ssid ?? string.Empty).Trim(), 48);
         comp.NetworkPassword = ComputerRateLimitSystem.Clamp((password ?? string.Empty).Trim(), 64);
         comp.NetworkDisconnected = false;
-        Dirty(compUid, comp);
 
         var connected = _router.IsNetworkConnected(compUid);
         var label = _router.GetConnectedNetworkLabel(compUid);

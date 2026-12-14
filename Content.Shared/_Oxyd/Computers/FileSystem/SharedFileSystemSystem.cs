@@ -121,7 +121,6 @@ public partial class SharedFileSystemSystem : EntitySystem
         }
 
         RecalculateStorageUsage(comp);
-        Dirty(uid, comp);
     }
 
     /// <summary>
@@ -157,7 +156,6 @@ public partial class SharedFileSystemSystem : EntitySystem
         }
 
         RecalculateStorageUsage(comp);
-        Dirty(uid, comp);
         RaiseFileSystemChanged(uid, normPath);
     }
 
@@ -531,7 +529,6 @@ public partial class SharedFileSystemSystem : EntitySystem
         file.LastModified = _timing.CurTime;
         comp.Files[fullPath] = file;
         RecalculateStorageUsage(comp);
-        Dirty(uid, comp);
         RaiseFileSystemChanged(uid, fullPath);
         return true;
     }
@@ -550,7 +547,6 @@ public partial class SharedFileSystemSystem : EntitySystem
             // Rebuild dictionary so subsequent insertions always append at the end instead of reusing freed slots.
             comp.Files = new Dictionary<string, VirtualFile>(comp.Files);
             RecalculateStorageUsage(comp);
-            Dirty(uid, comp);
             RaiseFileSystemChanged(uid, normPath);
             return true;
         }

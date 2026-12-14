@@ -1,4 +1,3 @@
-using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Network;
@@ -26,7 +25,7 @@ public sealed class ActiveNetworkConnectionRecord
 /// Records routed packets, tracks active connections (Downloads, Uploads, SSH, Screen Shares),
 /// maintains DNS service mappings, and enforces GUID blacklists.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class NetworkRouterComponent : Component
 {
     [DataField]
@@ -84,7 +83,7 @@ public sealed partial class NetworkRouterComponent : Component
     /// <summary>
     /// Logical Network ID (SSID) broadcast by this router. Empty = default/unnamed network.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string NetworkId = string.Empty;
 
     /// <summary>

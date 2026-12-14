@@ -111,7 +111,6 @@ public sealed partial class SimpleServiceProgramSystem : EntitySystem
                     dsEnt.Comp.ServerProtocols.Remove(svcId);
                 }
 
-                Dirty(dsEnt);
                 _router.UpdateDeviceGroupingTags(dsEnt.Owner);
                 _router.RefreshAllRouterProgramUis();
 

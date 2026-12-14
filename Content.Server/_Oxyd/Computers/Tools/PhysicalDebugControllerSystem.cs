@@ -88,7 +88,6 @@ public sealed partial class PhysicalDebugControllerSystem : EntitySystem
         }
 
         ent.Comp.LinkedTargetComputer = targetCompUid;
-        Dirty(ent);
 
         _audio.PlayPvs(LinkSound, target);
         _popup.PopupEntity(message, target, args.User);

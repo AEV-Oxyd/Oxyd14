@@ -119,7 +119,6 @@ public sealed partial class VendingProgramSystem : EntitySystem
         }
 
         ent.Comp.Items = items;
-        Dirty(ent);
         UpdateUi(ent.Owner, ent.Comp);
     }
 

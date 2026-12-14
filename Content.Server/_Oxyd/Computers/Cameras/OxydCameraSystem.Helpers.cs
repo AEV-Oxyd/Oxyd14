@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server._Oxyd.Computers.Network;
 using Content.Server.SurveillanceCamera;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Cameras;
@@ -65,8 +66,6 @@ public sealed partial class OxydCameraSystem
             _cameraMic.SetEnabled(ent.Owner, true, mic);
             EnsureComp<ActiveListenerComponent>(ent.Owner).Range = mic.Range;
         }
-
-        Dirty(ent);
     }
 
     private void RefreshCameraWitnessActive(EntityUid camUid)

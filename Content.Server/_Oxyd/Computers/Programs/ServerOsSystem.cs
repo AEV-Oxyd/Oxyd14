@@ -107,7 +107,6 @@ public sealed partial class ServerOsSystem : EntitySystem
 
         var cleaned = ComputerRateLimitSystem.Clamp((args.ServerName ?? string.Empty).Trim(), 48);
         dsEnt.Comp.ServerName = cleaned;
-        Dirty(dsEnt);
 
         _router.RefreshAllRouterProgramUis();
         var display = _dataServer.GetServerDisplayName(dsEnt.Owner);
@@ -165,10 +164,8 @@ public sealed partial class ServerOsSystem : EntitySystem
         {
             dsEnt.Comp.ServerProtocols.Remove(svcProto.ID);
             ent.Comp.DeclaredServices.RemoveAll(id => string.Equals(id.Id, svcProto.ID, StringComparison.OrdinalIgnoreCase));
-            Dirty(ent);
         }
 
-        Dirty(dsEnt);
         _router.UpdateDeviceGroupingTags(dsEnt.Owner);
         _router.RefreshAllRouterProgramUis();
 
@@ -264,7 +261,6 @@ public sealed partial class ServerOsSystem : EntitySystem
         }
 
         comp.AllowRemoteControl = !comp.AllowRemoteControl;
-        Dirty(compUid, comp);
 
         _computer.SendProgramActionToast(
             ent.Owner,

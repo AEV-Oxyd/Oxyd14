@@ -225,7 +225,6 @@ public sealed partial class TerminalSystem
                     }
                     pwComp.SshPassword = newPw;
                     pwComp.LockPassword = newPw;
-                    Dirty(compUid, pwComp);
                     comp.History.Add(string.IsNullOrEmpty(pwComp.SshPassword)
                         ? "Password cleared."
                         : "Password updated.");
@@ -272,7 +271,6 @@ public sealed partial class TerminalSystem
                         keyComp.LockKeyLabel = keyLabel;
                         keyComp.LockKeyId = keyId;
                         keyComp.LockKeySecret = keySecret;
-                        Dirty(compUid, keyComp);
                         comp.History.Add($"Generated key: {keyFile.FullPath} [{keyId}]");
                     }
                     else

@@ -1,5 +1,4 @@
 using Content.Shared._Oxyd.Computers.Network;
-using Robust.Shared.GameStates;
 
 namespace Content.Shared._Oxyd.Computers.Hardware;
 
@@ -10,71 +9,71 @@ public enum HardwarePartSize : byte
     Large = 2
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerCpuComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int FrequencyMhz = 800;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int MaxConcurrentPrograms = 4;
 
     /// <summary>
     /// Total dynamic CPU processing units this CPU can sustain at 100% load.
     /// When &lt;= 0, derived automatically from FrequencyMhz / 4f (minimum 50).
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float CpuCapacity;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerRamComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int SizeMb = 512;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerHardDriveComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int CapacityBytes = 8388608;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Medium;
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerNetworkCardComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int BandwidthBps = 500000;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int MaxUploadBps = 250000;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int BufferQueueLimit = 50;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool SupportsWired = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool SupportsWireless = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 
     /// <summary>
     /// Optional grouping tags indexed by routers for cached tag lookups on computer endpoints.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<string> GroupingTags = new();
 
     /// <summary>
@@ -92,53 +91,53 @@ public sealed partial class ComputerNetworkCardComponent : Component
     public HashSet<NetworkConnectionType> AllowedOutboundConnections = new();
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerBatteryModuleComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float MaxCharge = 1000f;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float CurrentCharge = 1000f;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerSensorModuleComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
 /// <summary>
 /// Biometric health scanner sensor hardware module required for MedTek diagnostics.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerHealthScannerModuleComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
 /// <summary>
 /// GPS telemetry transceiver hardware module required for a GPS server to resolve entity positions.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerGpsModuleComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
 /// <summary>
 /// Thermal paper printer hardware module required for printing notes and tasks.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerPrinterModuleComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
@@ -158,16 +157,16 @@ public enum ComputerCardReaderMode : byte
 /// ID card scanner / card slot hardware part. Any system that reads ID cards on a computer
 /// (swiping, ID modification, camera / APC / atmos authorization) must go through this hardware.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerIdCardSlotModuleComponent : Component
 {
     public const string DefaultCardSlotId = "card_slot";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 
     /// <summary>Scanner reads cards transiently; Slot holds one card in <see cref="CardSlotId"/> on this part.</summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public ComputerCardReaderMode Mode = ComputerCardReaderMode.Slot;
 
     /// <summary>Id of the item slot (on this part entity) that holds the card when <see cref="Mode"/> is Slot.</summary>
@@ -175,10 +174,10 @@ public sealed partial class ComputerIdCardSlotModuleComponent : Component
     public string CardSlotId = DefaultCardSlotId;
 }
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerDiskSlotModuleComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HardwarePartSize Size = HardwarePartSize.Small;
 }
 
@@ -186,15 +185,15 @@ public sealed partial class ComputerDiskSlotModuleComponent : Component
 /// Attached to computer entities equipped with a physical data port jack,
 /// allowing local terminal connection via diagnostic tools (such as the Hardware Debugging Terminal).
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class ComputerDataPortComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool Enabled = true;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string PortLabel = "JTAG-0";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool RequireMaintenancePanelOpen;
 }

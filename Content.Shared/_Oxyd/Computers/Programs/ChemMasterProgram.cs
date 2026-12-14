@@ -4,7 +4,7 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class ChemMasterProgramComponent : Component
 {
     [DataField]
@@ -71,7 +71,7 @@ public sealed partial class ChemMasterProgramComponent : Component
     public string StatusMessage = "Awaiting telemetry from ChemMaster...";
 }
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class ChemMixerProgramComponent : Component
 {
     [DataField]

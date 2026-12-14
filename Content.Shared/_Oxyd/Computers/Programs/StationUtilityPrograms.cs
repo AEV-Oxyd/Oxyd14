@@ -12,7 +12,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 // Crew Manifest Program (/records/crew_manifest.db)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class CrewManifestProgramComponent : Component
 {
     public const string CacheFilePath = "/records/crew_manifest.db";
@@ -52,7 +52,7 @@ public sealed class CrewManifestRefreshMessage : BoundUserInterfaceMessage;
 // Wanted List Program (/records/wanted_list.db)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class WantedListProgramComponent : Component
 {
     public const string CacheFilePath = "/records/wanted_list.db";
@@ -193,10 +193,10 @@ public sealed class LogProbePrintMessage : BoundUserInterfaceMessage;
 // Peripheral / Utility Capability Programs (MedTek & AstroNav)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class MedTekProgramComponent : Component;
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class AstroNavProgramComponent : Component;
 
 [Serializable, NetSerializable]
@@ -218,7 +218,7 @@ public sealed class UtilityProgramUiState : BoundUserInterfaceState
 // Cargo Orders Program (/bin/cargo_orders.nte) — Bank Account ID + PIN Auth & Withdrawal
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class CargoOrdersProgramComponent : Component
 {
     [DataField]
@@ -363,7 +363,7 @@ public sealed class CargoOrdersUiState : BoundUserInterfaceState
 // Crew Monitoring Program (/bin/crew_monitor.nte)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class CrewMonitorProgramComponent : Component;
 
 [Serializable, NetSerializable]
@@ -440,7 +440,7 @@ public sealed class CrewMonitorRefreshMessage : BoundUserInterfaceMessage;
 // Communications Console Program (/bin/comms_console.nte)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class CommsConsoleProgramComponent : Component
 {
     [DataField]
@@ -506,7 +506,7 @@ public sealed class CommsConsoleUiState : BoundUserInterfaceState
 // Solar Control Console Program (/bin/solar_control.nte)
 // ============================================================================
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class SolarControlProgramComponent : Component
 {
     [DataField]

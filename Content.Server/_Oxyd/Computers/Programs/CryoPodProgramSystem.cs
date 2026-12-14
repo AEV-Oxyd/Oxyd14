@@ -132,7 +132,6 @@ public sealed partial class CryoPodProgramSystem : EntitySystem
         {
             ent.Comp.TargetGuid = string.IsNullOrWhiteSpace(args.TargetGuid) ? null : args.TargetGuid.Trim();
             ent.Comp.StatusMessage = string.Empty;
-            Dirty(ent);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }

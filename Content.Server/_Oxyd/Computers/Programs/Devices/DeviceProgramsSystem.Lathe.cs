@@ -233,7 +233,6 @@ public sealed partial class DeviceProgramsSystem
             ? pktDiskUid
             : null;
         ent.Comp.StatusMessage = pkt.GetString("StatusMessage", string.Empty) ?? string.Empty;
-        Dirty(ent);
 
         UpdateLatheUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
@@ -246,7 +245,6 @@ public sealed partial class DeviceProgramsSystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
             _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateLatheUi(ent.Owner, compUid, ent.Comp);
             return;

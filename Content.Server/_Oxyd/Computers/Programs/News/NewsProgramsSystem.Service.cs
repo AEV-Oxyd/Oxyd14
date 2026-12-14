@@ -84,7 +84,6 @@ public sealed partial class NewsProgramsSystem
                     dsEnt.Comp.ServerProtocols.Remove(svcId);
                 }
 
-                Dirty(dsEnt);
                 _router.UpdateDeviceGroupingTags(dsEnt.Owner);
                 _router.RefreshAllRouterProgramUis(_router.FindNearestRouter(compUid)?.Owner);
 

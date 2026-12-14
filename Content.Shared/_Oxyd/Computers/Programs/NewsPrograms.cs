@@ -293,7 +293,7 @@ public sealed class NewsWriterUiState : BoundUserInterfaceState
 /// <c>/news/articles.db</c>, tracks subscribed network clients, and allows server-side
 /// article moderation.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class NewsServiceProgramComponent : Component
 {
     [DataField]

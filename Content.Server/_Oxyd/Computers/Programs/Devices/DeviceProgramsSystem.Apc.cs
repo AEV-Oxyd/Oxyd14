@@ -39,12 +39,12 @@ public sealed partial class DeviceProgramsSystem
 
     private void RevokeAllApcSessionAuth(Entity<ApcControlProgramComponent> ent)
     {
-        if (ent.Comp.AuthorizedTargetGuids.Count > 0 || !ent.Comp.Locked)
+        if (ent.Comp.AuthorizedTargetGuids.Count > 0 || !ent.Comp.Locked || ent.Comp.HasTelemetry)
         {
             ent.Comp.AuthorizedTargetGuids.Clear();
             ent.Comp.Locked = true;
+            ent.Comp.HasTelemetry = false;
             ent.Comp.StatusMessage = string.Empty;
-            Dirty(ent);
         }
     }
 
@@ -89,7 +89,6 @@ public sealed partial class DeviceProgramsSystem
         ent.Comp.LoadWatts = ApcStatusPacket.GetLoadWatts(pkt, 0);
         ent.Comp.ExternalPowerState = ApcStatusPacket.GetExternalPower(pkt, "None");
         ent.Comp.StatusMessage = string.Empty;
-        Dirty(ent);
 
         UpdateApcUi(ent.Owner, args.ComputerUid, ent.Comp, skipRemoteStatusSync: true);
     }
@@ -110,7 +109,6 @@ public sealed partial class DeviceProgramsSystem
         ent.Comp.HasTelemetry = false;
         ent.Comp.Locked = true;
         ent.Comp.StatusMessage = $"Remote APC connection closed: {ev.Reason}";
-        Dirty(ent);
         UpdateApcUi(ent.Owner, compUid, ent.Comp, skipRemoteStatusSync: true);
     }
 
@@ -127,7 +125,6 @@ public sealed partial class DeviceProgramsSystem
             ent.Comp.Locked = !isAuth;
             if (!isAuth && _computer.GetInsertedIdCards(compUid).Count == 0)
                 ent.Comp.StatusMessage = "ID card removed from slot — APC control locked.";
-            Dirty(ent);
         }
 
         RequestApcStatus(compUid, ent.Comp);
@@ -167,7 +164,6 @@ public sealed partial class DeviceProgramsSystem
         }
 
         relayed.Handled = true;
-        Dirty(ent);
         RequestApcStatus(compUid, ent.Comp, relayed.User);
         UpdateApcUi(ent.Owner, compUid, ent.Comp);
     }
@@ -204,7 +200,6 @@ public sealed partial class DeviceProgramsSystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason, checkHostLock: false))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
             _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateApcUi(ent.Owner, compUid, ent.Comp);
             return;
@@ -223,10 +218,10 @@ public sealed partial class DeviceProgramsSystem
                     {
                         ent.Comp.AuthorizedTargetGuids.Clear();
                         ent.Comp.Locked = true;
+                        ent.Comp.HasTelemetry = false;
                     }
                     ent.Comp.SelectedTargetGuid = nextGuid;
                     ent.Comp.StatusMessage = string.Empty;
-                    Dirty(ent);
                 }
                 RequestApcStatus(compUid, ent.Comp, args.Actor);
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
@@ -237,7 +232,6 @@ public sealed partial class DeviceProgramsSystem
                 ent.Comp.SelectedAccFilePath = string.IsNullOrWhiteSpace(args.Argument)
                     ? null
                     : ComputerRateLimitSystem.Clamp(args.Argument.Trim(), 192);
-                Dirty(ent);
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
                 return;
 
@@ -274,7 +268,6 @@ public sealed partial class DeviceProgramsSystem
                     ent.Comp.StatusMessage = $"Access denied: {accFile.FullPath} lacks required Engineering/APC access for {MetaData(authApcUid.Value).EntityName}.";
                 }
 
-                Dirty(ent);
                 _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 RequestApcStatus(compUid, ent.Comp, args.Actor);
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
@@ -287,7 +280,6 @@ public sealed partial class DeviceProgramsSystem
                 {
                     ent.Comp.AuthorizedTargetGuids.Remove(revGuid);
                     ent.Comp.StatusMessage = $"Revoked remote session authorization for [{revGuid}].";
-                    Dirty(ent);
                     _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 }
                 UpdateApcUi(ent.Owner, compUid, ent.Comp);
@@ -373,7 +365,13 @@ public sealed partial class DeviceProgramsSystem
             }
 
             var isAuth = IsApcTargetAuthorized(compUid, comp, remoteApcUid, targetGuid);
-            if (isAuth && cmd is not ("status" or "status_request"))
+            if (!isAuth)
+            {
+                comp.StatusMessage = "Authorization required for target APC.";
+                return;
+            }
+
+            if (cmd is not ("status" or "status_request"))
                 pkt.SetReference("RemoteAuthorizedComputer", compUid);
 
             DispatchPacketToRemoteHost(compUid, remoteApcUid, "ApcCommandSink", pkt, actor);
@@ -404,6 +402,48 @@ public sealed partial class DeviceProgramsSystem
         var accFiles = GetAvailableAccFilePaths(compUid, ref comp.SelectedAccFilePath);
         var isAuthorized = selectedApcUid != null && IsApcTargetAuthorized(compUid, comp, selectedApcUid.Value, selectedGuid);
 
+        if (isRemoteConsole && (!isAuthorized || selectedApcUid == null))
+        {
+            comp.HasTelemetry = false;
+            comp.Locked = true;
+            comp.AreaName = "LOCKED";
+            comp.MainBreakerEnabled = false;
+            comp.BreakerTripped = false;
+            comp.ChargePercent = 0f;
+            comp.LoadWatts = 0;
+            comp.ExternalPowerState = "LOCKED";
+
+            if (selectedApcUid == null && string.IsNullOrEmpty(comp.StatusMessage))
+            {
+                comp.StatusMessage = _router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid)
+                    ? "No network-connected APCs reachable."
+                    : "Network offline — active Station Network Router connection required.";
+            }
+
+            var lockedState = new ApcControlUiState(
+                false,
+                dlEnabled,
+                "LOCKED",
+                false,
+                false,
+                true,
+                0f,
+                0,
+                "LOCKED",
+                comp.StatusMessage,
+                selectedGuid,
+                false,
+                comp.SelectedAccFilePath,
+                accFiles,
+                targets,
+                true,
+                hasGps);
+
+            if (_ui.HasUi(progUid, ProgramUiKey.Key))
+                _ui.SetUiState(progUid, ProgramUiKey.Key, lockedState);
+            return;
+        }
+
         if (selectedApcUid != null && !skipRemoteStatusSync && (isRemoteConsole || !comp.HasTelemetry))
         {
             SyncApcTelemetryFromTarget(compUid, comp, selectedApcUid.Value, selectedGuid);
@@ -412,15 +452,6 @@ public sealed partial class DeviceProgramsSystem
         else if (selectedApcUid != null)
         {
             comp.Locked = !isAuthorized;
-        }
-        else if (isRemoteConsole)
-        {
-            comp.HasTelemetry = false;
-            comp.Locked = true;
-            if (string.IsNullOrEmpty(comp.StatusMessage))
-                comp.StatusMessage = _router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid)
-                    ? "No network-connected APCs reachable."
-                    : "Network offline — active Station Network Router connection required.";
         }
 
         var state = new ApcControlUiState(

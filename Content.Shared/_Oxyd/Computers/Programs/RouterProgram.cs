@@ -4,7 +4,7 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class RouterProgramComponent : Component
 {
     [DataField]
@@ -119,7 +119,7 @@ public sealed class RouterActionMessage : BoundUserInterfaceMessage
     }
 }
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class PacketSnifferProgramComponent : Component
 {
     [DataField]
@@ -282,7 +282,7 @@ public sealed class DiscoverableNetworkDeviceDto
     }
 }
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class NetNavigatorProgramComponent : Component
 {
     [DataField]

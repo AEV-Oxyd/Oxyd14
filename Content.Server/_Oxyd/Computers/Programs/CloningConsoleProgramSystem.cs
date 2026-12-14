@@ -106,7 +106,6 @@ public sealed partial class CloningConsoleProgramSystem : EntitySystem
         {
             ent.Comp.TargetPodGuid = string.IsNullOrWhiteSpace(args.TargetPodGuid) ? null : args.TargetPodGuid.Trim();
             ent.Comp.StatusMessage = string.Empty;
-            Dirty(ent);
             UpdateUi(ent.Owner, compUid, ent.Comp);
             return;
         }

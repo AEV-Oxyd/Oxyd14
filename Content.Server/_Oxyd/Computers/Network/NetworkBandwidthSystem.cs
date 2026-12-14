@@ -28,7 +28,7 @@ public sealed partial class NetworkBandwidthSystem : EntitySystem
 {
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
 
     [Dependency] private EntityQuery<NetworkBandwidthComponent> _bwQuery = default!;
     [Dependency] private EntityQuery<NetworkRouterComponent> _routerQuery = default!;

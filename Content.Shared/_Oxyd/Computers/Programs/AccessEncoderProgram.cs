@@ -10,7 +10,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Reads credentials from an ID card inserted into an ID Card Slot module (or host PDA ID slot)
 /// and writes / deletes .acc credential files in /keys/. Does not modify ID cards.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class AccessEncoderProgramComponent : Component
 {
     public const string DefaultDirectory = "/keys/";

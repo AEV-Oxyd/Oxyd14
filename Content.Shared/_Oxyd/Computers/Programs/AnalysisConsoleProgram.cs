@@ -9,7 +9,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Interfaces with a DeviceLink-connected Artifact Analyzer pad to inspect artifact node graphs
 /// and extracts research points to the console's selected R&D Server on the network.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class AnalysisConsoleProgramComponent : Component
 {
     [DataField]

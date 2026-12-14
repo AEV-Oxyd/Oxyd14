@@ -7,7 +7,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// <summary>
 /// NTOS Embedded Thermomachine program (/bin/thermomachine.nte) for Freezer and Heater units.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class ThermomachineProgramComponent : Component
 {
     [DataField]

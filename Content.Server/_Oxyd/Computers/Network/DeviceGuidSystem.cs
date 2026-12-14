@@ -1,25 +1,24 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared.GameTicking;
 using Robust.Shared.Map;
-using Robust.Shared.Network;
 
-namespace Content.Shared._Oxyd.Computers.Network;
+namespace Content.Server._Oxyd.Computers.Network;
 
 /// <summary>
-/// Singleton registry mapping 8-character Device GUIDs to live entities.
+/// Server-only singleton registry mapping 8-character Device GUIDs to live entities.
 /// Keeps lookup state in an ECS singleton entity rather than an EntitySystem field.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, UnsavedComponent]
 public sealed partial class DeviceGuidRegistryComponent : Component
 {
     [ViewVariables]
     public Dictionary<string, EntityUid> GuidToEntity = new(StringComparer.OrdinalIgnoreCase);
 }
 
-public sealed partial class SharedDeviceGuidSystem : EntitySystem
+public sealed partial class DeviceGuidSystem : EntitySystem
 {
-    [Dependency] private INetManager _netManager = default!;
-
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
 
     private bool TryGetRegistry(out DeviceGuidRegistryComponent? registry)
@@ -64,13 +63,6 @@ public sealed partial class SharedDeviceGuidSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnAfterAutoHandleState(Entity<DeviceGuidComponent> ent, ref AfterAutoHandleStateEvent args)
-    {
-        if (!string.IsNullOrEmpty(ent.Comp.Guid))
-            GetRegistryMap()[ent.Comp.Guid] = ent.Owner;
-    }
-
-    [SubscribeLocalEvent]
     private void OnShutdown(Entity<DeviceGuidComponent> ent, ref ComponentShutdown args)
     {
         if (string.IsNullOrEmpty(ent.Comp.Guid))
@@ -90,9 +82,6 @@ public sealed partial class SharedDeviceGuidSystem : EntitySystem
         var map = GetRegistryMap();
         if (string.IsNullOrEmpty(comp.Guid))
         {
-            if (!_netManager.IsServer)
-                return;
-
             string candidate;
             do
             {
@@ -100,7 +89,6 @@ public sealed partial class SharedDeviceGuidSystem : EntitySystem
             } while (map.ContainsKey(candidate));
 
             comp.Guid = candidate;
-            Dirty(uid, comp);
         }
 
         map[comp.Guid] = uid;

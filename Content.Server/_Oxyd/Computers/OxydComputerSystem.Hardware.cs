@@ -33,7 +33,6 @@ public sealed partial class OxydComputerSystem
                     QueueDel(item);
             }
             mod.InstalledParts.Clear();
-            Dirty(compUid, mod);
         }
     }
 
@@ -251,7 +250,6 @@ public sealed partial class OxydComputerSystem
             bw.MaxBps = Math.Max(1024, stats.NetworkBandwidthBps);
             bw.MaxUploadBps = Math.Max(1024, stats.NetworkUploadBandwidthBps);
             bw.BufferQueueLimit = nicBufferLimit;
-            Dirty(compUid, bw);
 
             EnsureComp<DeviceNetworkComponent>(compUid);
         }
@@ -261,7 +259,6 @@ public sealed partial class OxydComputerSystem
             {
                 bw.MaxBps = 0;
                 bw.MaxUploadBps = 0;
-                Dirty(compUid, bw);
             }
         }
 
@@ -273,10 +270,6 @@ public sealed partial class OxydComputerSystem
             hostComp.HasIdReaderHardware = hasIdReader;
             Dirty(hostUid, hostComp);
         }
-
-        if (modComp != null)
-            Dirty(compUid, modComp);
-        Dirty(compUid, stats);
 
         var hwEv = new ComputerHardwareChangedEvent(compUid);
         RaiseLocalEvent(compUid, ref hwEv);

@@ -95,7 +95,6 @@ public sealed partial class NetworkRouterSystem
                 if (_computerQuery.TryComp(compUid, out var cComp))
                 {
                     cComp.NetworkDiscoverable = !cComp.NetworkDiscoverable;
-                    Dirty(compUid, cComp);
                     var toggleMsg = cComp.NetworkDiscoverable
                         ? "Local device discoverability enabled (visible to network probes)."
                         : "Local device discoverability disabled (hidden from network probes).";
@@ -272,11 +271,9 @@ public sealed partial class NetworkRouterSystem
                         if (!netDev.GroupingTags.Any(t => t.Equals(dnsKey, StringComparison.OrdinalIgnoreCase)))
                         {
                             netDev.GroupingTags.Add(dnsKey);
-                            Dirty(dnsTargetUid, netDev);
                             UpdateDeviceGroupingTags(dnsTargetUid);
                         }
                     }
-                    Dirty(router.Value);
                     SyncSharedDnsAcrossNetwork(router.Value, GetRouterNetwork(router.Value.Owner));
                     RefreshAllRouterProgramUis(router.Value.Owner);
                     statusMessage = $"DNS set: {dnsKey} -> {dnsVal}";
@@ -313,11 +310,9 @@ public sealed partial class NetworkRouterSystem
                     {
                         if (rmNetDev.GroupingTags.RemoveAll(t => t.Equals(matchedKey, StringComparison.OrdinalIgnoreCase)) > 0)
                         {
-                            Dirty(rmTargetUid, rmNetDev);
                             UpdateDeviceGroupingTags(rmTargetUid);
                         }
                     }
-                    Dirty(router.Value);
                     SyncSharedDnsAcrossNetwork(router.Value, GetRouterNetwork(router.Value.Owner));
                     RefreshAllRouterProgramUis(router.Value.Owner);
                     statusMessage = $"DNS entry '{matchedKey}' removed.";
@@ -330,7 +325,6 @@ public sealed partial class NetworkRouterSystem
 
             case RouterUiAction.ClearPackets:
                 router.Value.Comp.RecordedPackets.Clear();
-                Dirty(router.Value);
                 statusMessage = "Cleared router packet buffer.";
                 break;
 
@@ -349,7 +343,6 @@ public sealed partial class NetworkRouterSystem
                 if (!string.IsNullOrWhiteSpace(peerId))
                 {
                     router.Value.Comp.KnownNetworkPasswords[peerId] = peerPw;
-                    Dirty(router.Value);
                     MarkRouterTopologyDirty(router.Value.Owner, validateActiveRoutes: true);
                     statusMessage = $"Saved peer password for network '{peerId}'.";
                 }
@@ -359,7 +352,6 @@ public sealed partial class NetworkRouterSystem
                 var rmPeerId = ComputerRateLimitSystem.Clamp((targetId ?? string.Empty).Trim(), 48);
                 if (RemoveCaseInsensitiveKey(router.Value.Comp.KnownNetworkPasswords, rmPeerId, out var removedPeer))
                 {
-                    Dirty(router.Value);
                     MarkRouterTopologyDirty(router.Value.Owner, validateActiveRoutes: true);
                     statusMessage = $"Removed peer password for '{removedPeer}'.";
                 }
@@ -406,16 +398,13 @@ public sealed partial class NetworkRouterSystem
                 if (_bwQuery.TryComp(compUid, out var localBw))
                 {
                     localBw.StoredPackets.Clear();
-                    Dirty(compUid, localBw);
                 }
                 if (TryGetLocalRouter(compUid, out var localRouter))
                 {
                     localRouter.Comp.RecordedPackets.Clear();
-                    Dirty(localRouter);
                     if (localRouter.Owner != compUid && _bwQuery.TryComp(localRouter.Owner, out var routerBw))
                     {
                         routerBw.StoredPackets.Clear();
-                        Dirty(localRouter.Owner, routerBw);
                     }
                 }
                 ent.Comp.StatusMessage = "Local packet capture buffer cleared.";
@@ -704,7 +693,6 @@ public sealed partial class NetworkRouterSystem
         router.Comp.NetworkId = newNetId;
         router.Comp.NetworkPassword = newNetPw;
         RegisterRouterSsid(router.Owner, newNetId);
-        Dirty(router);
         MarkRouterTopologyDirty(router.Owner, validateActiveRoutes: true);
         RefreshRouterDevices(router);
         statusMessage = string.IsNullOrEmpty(newNetId)

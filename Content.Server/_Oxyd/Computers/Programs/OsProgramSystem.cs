@@ -112,7 +112,6 @@ public sealed partial class OsProgramSystem : EntitySystem
             if (ent.Comp.CurrentView == OsShellView.ActiveApp && args.ActiveChildProgram == null)
             {
                 ent.Comp.CurrentView = OsShellView.Home;
-                Dirty(ent);
             }
         }
         else
@@ -121,7 +120,6 @@ public sealed partial class OsProgramSystem : EntitySystem
                 ent.Comp.CurrentView = OsShellView.ActiveApp;
             else if (ent.Comp.CurrentView == OsShellView.ActiveApp)
                 ent.Comp.CurrentView = OsShellView.Home;
-            Dirty(ent);
         }
 
         RequestShellUiRefresh(ent.Owner);
@@ -153,7 +151,6 @@ public sealed partial class OsProgramSystem : EntitySystem
             if (ent.Comp.CurrentView != OsShellView.ActiveApp)
             {
                 ent.Comp.CurrentView = OsShellView.ActiveApp;
-                Dirty(ent);
             }
 
             RequestShellUiRefresh(ent.Owner);
@@ -163,7 +160,6 @@ public sealed partial class OsProgramSystem : EntitySystem
         var prevView = ent.Comp.CurrentView;
         var nextView = args.View;
         ent.Comp.CurrentView = nextView;
-        Dirty(ent);
 
         if (_programQuery.TryComp(ent.Owner, out var prog) &&
             prog.Computer is { } compUid &&
@@ -225,7 +221,6 @@ public sealed partial class OsProgramSystem : EntitySystem
             if (!ent.Comp.UseCustomViewTabs)
             {
                 ent.Comp.CurrentView = OsShellView.ActiveApp;
-                Dirty(ent);
             }
         }
         else if (!string.IsNullOrWhiteSpace(launchErr))
@@ -256,7 +251,6 @@ public sealed partial class OsProgramSystem : EntitySystem
             if (!ent.Comp.UseCustomViewTabs)
             {
                 ent.Comp.CurrentView = OsShellView.ActiveApp;
-                Dirty(ent);
             }
         }
 
@@ -296,7 +290,6 @@ public sealed partial class OsProgramSystem : EntitySystem
             ent.Comp.CurrentView == OsShellView.ActiveApp)
         {
             ent.Comp.CurrentView = OsShellView.Home;
-            Dirty(ent);
         }
 
         RequestShellUiRefresh(ent.Owner);
@@ -440,7 +433,6 @@ public sealed partial class OsProgramSystem : EntitySystem
             else if (shell.CurrentView == OsShellView.ActiveApp)
             {
                 shell.CurrentView = OsShellView.Home;
-                Dirty(ent.Owner, shell);
             }
         }
 

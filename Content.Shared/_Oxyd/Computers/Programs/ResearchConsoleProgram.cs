@@ -8,7 +8,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Connects over the network to an available R&D Server to view the tech tree,
 /// spend research points, and unlock technologies (which generates .ntrsf files on the server).
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class ResearchConsoleProgramComponent : Component
 {
     [DataField]

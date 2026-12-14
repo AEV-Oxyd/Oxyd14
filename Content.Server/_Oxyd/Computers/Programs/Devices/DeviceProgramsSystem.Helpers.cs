@@ -171,12 +171,18 @@ public sealed partial class DeviceProgramsSystem
 
             var guid = GetDeviceOrHostGuid(apcUid);
             var isAuth = IsApcTargetAuthorized(compUid, comp, apcUid, guid, heldTags);
+            var isLocalHost = cComp?.HostMachine == apcUid;
             var pct = 0f;
             var load = 0;
-            if (TryComp<PowerNetworkBatteryComponent>(apcUid, out var netBat) && netBat.NetworkBattery.Capacity > 0)
+            var breakerEnabled = false;
+            if (isAuth || isLocalHost)
             {
-                pct = Math.Clamp(netBat.NetworkBattery.CurrentStorage / netBat.NetworkBattery.Capacity * 100f, 0f, 100f);
-                load = (int) MathF.Ceiling(netBat.NetworkBattery.CurrentSupply);
+                breakerEnabled = apcComp.MainBreakerEnabled;
+                if (TryComp<PowerNetworkBatteryComponent>(apcUid, out var netBat) && netBat.NetworkBattery.Capacity > 0)
+                {
+                    pct = Math.Clamp(netBat.NetworkBattery.CurrentStorage / netBat.NetworkBattery.Capacity * 100f, 0f, 100f);
+                    load = (int) MathF.Ceiling(netBat.NetworkBattery.CurrentSupply);
+                }
             }
 
             NetEntity? gridNet = null;
@@ -194,7 +200,7 @@ public sealed partial class DeviceProgramsSystem
                 guid,
                 MetaData(apcUid).EntityName,
                 isAuth,
-                apcComp.MainBreakerEnabled,
+                breakerEnabled,
                 pct,
                 load,
                 GetNetEntity(apcUid),
@@ -502,7 +508,6 @@ public sealed partial class DeviceProgramsSystem
                     apcProg.AuthorizedTargetGuids.Add(apcGuid);
                 if (!string.IsNullOrEmpty(secondaryGuid))
                     apcProg.AuthorizedTargetGuids.Add(secondaryGuid);
-                Dirty(progUid, apcProg);
             }
 
             if (TryComp<AtmosControlProgramComponent>(progUid, out var atmosProg))
@@ -511,7 +516,6 @@ public sealed partial class DeviceProgramsSystem
                     atmosProg.AuthorizedTargetGuids.Add(apcGuid);
                 if (!string.IsNullOrEmpty(secondaryGuid))
                     atmosProg.AuthorizedTargetGuids.Add(secondaryGuid);
-                Dirty(progUid, atmosProg);
             }
         }
     }

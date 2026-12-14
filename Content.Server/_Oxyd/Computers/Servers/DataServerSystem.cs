@@ -85,7 +85,6 @@ public sealed partial class DataServerSystem : EntitySystem
         foreach (var protoId in toRemove)
             ent.Comp.ServerProtocols.Remove(protoId);
 
-        Dirty(ent);
         _router.UpdateDeviceGroupingTags(ent.Owner);
     }
 
@@ -118,7 +117,6 @@ public sealed partial class DataServerSystem : EntitySystem
 
         var password = new string(chars);
         comp.SshPassword = password;
-        Dirty(compUid, comp);
 
 #if DEBUG
         var guid = _router.EnsureDeviceGuid(compUid);

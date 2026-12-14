@@ -404,7 +404,6 @@ public sealed partial class NetworkRouterSystem
                 ConnectionType = protoTag,
                 Description = description
             });
-            Dirty(rUid, rComp);
         }
 
         // Startpoint and endpoint routers keep the standard ActiveConnections framework.
@@ -463,7 +462,6 @@ public sealed partial class NetworkRouterSystem
                 if (string.Equals(rComp.ActiveConnections[i].ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase))
                 {
                     rComp.ActiveConnections[i].Description = newDescription;
-                    Dirty(rUid, rComp);
                     break;
                 }
             }
@@ -534,7 +532,6 @@ public sealed partial class NetworkRouterSystem
 
             if (rComp.ActiveConnections.RemoveAll(c => string.Equals(c.ConnectionId, connectionId, StringComparison.OrdinalIgnoreCase)) > 0)
             {
-                Dirty(rUid, rComp);
                 anyRemoved = true;
             }
         }
@@ -645,7 +642,6 @@ public sealed partial class NetworkRouterSystem
             ConnectionType = connectionType,
             Description = description
         });
-        Dirty(router.Value);
         RefreshAllRouterProgramUis(router.Value.Owner);
         return connId;
     }
@@ -1511,7 +1507,6 @@ public sealed partial class NetworkRouterSystem
     {
         var clean = guid.Trim().ToUpperInvariant();
         if (router.Comp.BlacklistedGuids.Add(clean))
-            Dirty(router);
 
         _bandwidth.CancelTransfersForGuid(router, clean, "Device blacklisted on station router.");
         if (TryFindDeviceByGuid(clean, out var blacklistedUid))
@@ -1539,8 +1534,7 @@ public sealed partial class NetworkRouterSystem
     public void UnblacklistGuid(Entity<NetworkRouterComponent> router, string guid)
     {
         var clean = guid.Trim().ToUpperInvariant();
-        if (router.Comp.BlacklistedGuids.Remove(clean))
-            Dirty(router);
+        router.Comp.BlacklistedGuids.Remove(clean);
     }
 
     public void TerminateAllSessionsForGuid(string guid)

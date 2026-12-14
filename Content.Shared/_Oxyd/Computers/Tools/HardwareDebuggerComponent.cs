@@ -1,4 +1,3 @@
-using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Tools;
@@ -8,10 +7,10 @@ namespace Content.Shared._Oxyd.Computers.Tools;
 /// <see cref="Hardware.ComputerDataPortComponent"/> for circuit, DeviceLink, hardware,
 /// and filesystem debugging without requiring a network card.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class HardwareDebuggerComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public EntityUid? ConnectedComputer;
 
     [DataField]

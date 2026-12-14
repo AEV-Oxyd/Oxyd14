@@ -1,20 +1,18 @@
-using Robust.Shared.GameStates;
-
 namespace Content.Shared._Oxyd.Computers.Network;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class NetworkBandwidthComponent : Component
 {
     /// <summary>
     /// Maximum download/receive bytes per second this entity (or router) can forward/process.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int MaxBps = 32768; // 32 KB/s default
 
     /// <summary>
     /// Maximum upload/send bytes per second this entity can transmit.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int MaxUploadBps = 16384; // 16 KB/s default
 
     /// <summary>
@@ -57,13 +55,4 @@ public sealed partial class NetworkBandwidthComponent : Component
     /// Timestamp for resetting the 1-second rolling rate window.
     /// </summary>
     public TimeSpan NextRateReset = TimeSpan.Zero;
-}
-
-/// <summary>
-/// Active Component marker added to entities with <see cref="NetworkBandwidthComponent"/>
-/// only while they have active traffic counters or queued packets to drain.
-/// </summary>
-[RegisterComponent]
-public sealed partial class ActiveNetworkBandwidthComponent : Component
-{
 }

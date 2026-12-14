@@ -66,7 +66,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
         {
             ent.Comp.DefaultAppsLaunched = true;
             ent.Comp.CurrentTab = NetworkCoreOsView.Core;
-            Dirty(ent);
         }
 
         AppendSyncLog(ent.Comp, "Network Core OS initialized.");
@@ -110,7 +109,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             if (ent.Comp.CurrentTab == NetworkCoreOsView.ActiveApp && args.ActiveChildProgram == null)
             {
                 ent.Comp.CurrentTab = NetworkCoreOsView.Apps;
-                Dirty(ent);
             }
         }
         else
@@ -118,12 +116,10 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
             if (args.ActiveChildProgram != null)
             {
                 ent.Comp.CurrentTab = NetworkCoreOsView.ActiveApp;
-                Dirty(ent);
             }
             else if (ent.Comp.CurrentTab == NetworkCoreOsView.ActiveApp)
             {
                 ent.Comp.CurrentTab = NetworkCoreOsView.Core;
-                Dirty(ent);
             }
         }
 
@@ -152,7 +148,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 var prevTab = ent.Comp.CurrentTab;
                 var nextTab = (NetworkCoreOsView) Math.Clamp(msg.TabIndex, 0, (int) NetworkCoreOsView.ActiveApp);
                 ent.Comp.CurrentTab = nextTab;
-                Dirty(ent);
 
                 if (_computerQuery.TryComp(compUid, out var coreComp) &&
                     coreComp.ActiveProgram is { Valid: true } activeProg &&
@@ -177,7 +172,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 AppendSyncLog(ent.Comp, ent.Comp.AutoSyncRecords
                     ? "Auto-provisioning of new crew ENABLED."
                     : "Auto-provisioning of new crew DISABLED.");
-                Dirty(ent);
                 break;
 
             case NetworkCoreOsAction.ForceSyncAllRecords:
@@ -187,7 +181,6 @@ public sealed partial class NetworkCoreOsSystem : EntitySystem
                 var added = SyncAllStationRecordsToDataServers(ent, compUid, station);
                 ent.Comp.LastSyncSummary = $"Manual resync completed ({added} new entries provisioned).";
                 AppendSyncLog(ent.Comp, ent.Comp.LastSyncSummary);
-                Dirty(ent);
                 if (added > 0)
                 {
                     var routerHostUid = _computerQuery.TryComp(compUid, out var cComp) && cComp.HostMachine is { } hm ? hm : compUid;

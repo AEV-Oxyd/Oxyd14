@@ -91,7 +91,6 @@ public sealed partial class NetworkCoreOsSystem
             coreProgEnt.Comp.AutoSyncCount++;
             coreProgEnt.Comp.LastSyncSummary = $"Auto-provisioned {name} ({jobTitle})";
             AppendSyncLog(coreProgEnt.Comp, $"[JOIN] Appended {name} ({jobTitle}) to DataServer records.");
-            Dirty(coreProgEnt);
             UpdateCoreUi(coreProgEnt.Owner);
             NotifyOpenRecordProgramsUpdated(routerHostUid, includeManifest: true, includeStationRecords: true, includeCriminalRecords: true, includeWantedList: false);
         }
@@ -132,7 +131,6 @@ public sealed partial class NetworkCoreOsSystem
             coreProgEnt.Comp.AutoSyncCount++;
             coreProgEnt.Comp.LastSyncSummary = $"Auto-provisioned {gen.Name} ({gen.JobTitle})";
             AppendSyncLog(coreProgEnt.Comp, $"[RECORD] Appended {gen.Name} ({gen.JobTitle}) to DataServer records.");
-            Dirty(coreProgEnt);
             UpdateCoreUi(coreProgEnt.Owner);
             NotifyOpenRecordProgramsUpdated(routerHostUid, includeManifest: true, includeStationRecords: true, includeCriminalRecords: true, includeWantedList: false);
         }
@@ -158,7 +156,6 @@ public sealed partial class NetworkCoreOsSystem
             overwriteIfUntampered: true);
 
         AppendSyncLog(coreProgEnt.Comp, $"[SYNC] Updated record for {gen.Name} ({gen.JobTitle}).");
-        Dirty(coreProgEnt);
         UpdateCoreUi(coreProgEnt.Owner);
         NotifyOpenRecordProgramsUpdated(routerHostUid, includeManifest: true, includeStationRecords: true, includeCriminalRecords: false, includeWantedList: false);
     }
@@ -319,7 +316,6 @@ public sealed partial class NetworkCoreOsSystem
         if (!string.IsNullOrEmpty(removedName))
         {
             AppendSyncLog(coreProgEnt.Comp, $"[DEPART] Freed record slot for {removedName}.");
-            Dirty(coreProgEnt);
             UpdateCoreUi(coreProgEnt.Owner);
             NotifyOpenRecordProgramsUpdated(
                 routerHostUid,
@@ -395,7 +391,6 @@ public sealed partial class NetworkCoreOsSystem
             {
                 coreProgEnt.Comp.LastSyncSummary = $"Data Server manual resync ({synced} new entries provisioned).";
                 AppendSyncLog(coreProgEnt.Comp, coreProgEnt.Comp.LastSyncSummary);
-                Dirty(coreProgEnt);
                 UpdateCoreUi(coreProgEnt.Owner);
                 NotifyOpenRecordProgramsUpdated(
                     coreCompUid,

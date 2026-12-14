@@ -92,7 +92,6 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
         ent.Comp.ConnectedComputer = compUid;
         ent.Comp.CurrentDirectory = "/";
         ent.Comp.History.Add($"--- Connected to {MetaData(compUid).EntityName} [{_router.EnsureDeviceGuid(compUid)}] via {dataPort.PortLabel} ---");
-        Dirty(ent);
 
         if (TryComp<ActorComponent>(args.User, out var actor))
         {
@@ -174,7 +173,6 @@ public sealed partial class HardwareDebuggerSystem : EntitySystem
         RevokeDebuggerPvs(ent.Owner);
         ent.Comp.ConnectedComputer = null;
         ent.Comp.History.Add("Disconnected from data port.");
-        Dirty(ent);
         UpdateDebuggerUi(ent.Owner, ent.Comp);
     }
 

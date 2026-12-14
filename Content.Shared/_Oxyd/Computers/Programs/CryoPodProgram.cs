@@ -12,7 +12,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// <summary>
 /// NTOS Embedded CryoPod program (/bin/cryopod.nte) with local host and network access.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class CryoPodProgramComponent : Component
 {
     [DataField]

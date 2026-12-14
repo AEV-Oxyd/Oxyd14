@@ -8,7 +8,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// NTOS Cloning Console program (/bin/cloning_console.nte).
 /// Interfaces with the host machine's <c>CloningConsoleComponent</c> to scan and clone crew.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class CloningConsoleProgramComponent : Component
 {
     [DataField]

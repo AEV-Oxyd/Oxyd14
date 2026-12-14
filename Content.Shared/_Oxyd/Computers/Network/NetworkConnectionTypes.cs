@@ -1,6 +1,5 @@
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared.Access;
-using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
@@ -50,21 +49,21 @@ public static class NetworkConnectionTypeExtensions
 /// to store grouping tags, per-device access requirements, and configurable connection category policies.
 /// Computers store their grouping tags and connection policies on their installed <see cref="Hardware.ComputerNetworkCardComponent"/>.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class OxydNetworkDeviceComponent : Component
 {
     /// <summary>
     /// Grouping tags (e.g. camera zone / frequency IDs such as "SurveillanceCameraSecurity")
     /// indexed by routers for cached tag lookups.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<string> GroupingTags = new();
 
     /// <summary>
     /// Per-device access codes required to connect to or control this device.
     /// Empty means no additional device-specific access tags are required.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<ProtoId<AccessLevelPrototype>> RequiredAccess = new();
 
     /// <summary>
@@ -80,33 +79,6 @@ public sealed partial class OxydNetworkDeviceComponent : Component
     /// </summary>
     [DataField]
     public HashSet<NetworkConnectionType> AllowedOutboundConnections = new();
-}
-
-/// <summary>
-/// Per-endpoint record of an active network connection held on both sides of the connection.
-/// </summary>
-public sealed class ActiveNetworkConnectionEndpointRecord
-{
-    public string ConnectionId = string.Empty;
-    public EntityUid LocalUid;
-    public EntityUid PeerUid;
-    public EntityUid RouterUid;
-    public EntityUid? PeerRouterUid;
-    public IReadOnlyList<EntityUid>? RouteHops;
-    public NetworkConnectionType ConnectionType;
-    public string Description = string.Empty;
-    public EntityUid? ProgramUid;
-    public bool IsInitiator;
-}
-
-/// <summary>
-/// Active Component attached to BOTH endpoints (source and target) of any active routed network connection.
-/// Removed automatically when <see cref="Connections"/> becomes empty.
-/// </summary>
-[RegisterComponent]
-public sealed partial class ActiveNetworkConnectionsComponent : Component
-{
-    public List<ActiveNetworkConnectionEndpointRecord> Connections = new();
 }
 
 /// <summary>

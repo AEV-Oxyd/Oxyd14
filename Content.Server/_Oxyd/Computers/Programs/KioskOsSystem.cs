@@ -206,7 +206,6 @@ public sealed partial class KioskOsSystem : EntitySystem
         if (!authorized)
         {
             ent.Comp.StatusMessage = "Access denied: unauthorized ID card.";
-            Dirty(ent);
             _popup.PopupEntity("Access denied.", hostUid, actor);
             UpdateKioskUi(ent.Owner);
             return;

@@ -8,7 +8,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// NTOS Robotics Control Console program (/bin/robotics_console.nte).
 /// Interfaces with the host machine's <c>RoboticsConsoleComponent</c> to monitor and manage station cyborgs.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class RoboticsControlProgramComponent : Component
 {
     [DataField]

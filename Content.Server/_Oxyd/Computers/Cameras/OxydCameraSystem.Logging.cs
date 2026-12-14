@@ -45,7 +45,6 @@ public sealed partial class OxydCameraSystem
 
         cam.Comp.Entries.Add(entry);
         cam.Comp.UsedMemoryBytes += byteSize;
-        Dirty(cam);
         RefreshProgramsViewingCamera(cam.Owner);
     }
 

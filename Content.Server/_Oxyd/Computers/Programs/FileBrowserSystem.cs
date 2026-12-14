@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
@@ -15,7 +16,7 @@ public sealed partial class FileBrowserSystem : EntitySystem
 {
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedContainerSystem _container = default!;

@@ -320,8 +320,6 @@ public sealed partial class OxydComputerSystem
             comp.BootError = string.Empty;
             stats.IsBooted = true;
             stats.BootError = string.Empty;
-            Dirty(compUid, comp);
-            Dirty(compUid, stats);
             UpdateComputerDisplayUi(compUid, comp);
             return;
         }
@@ -368,7 +366,6 @@ public sealed partial class OxydComputerSystem
             ? MathF.Min(999f, (stats.UsedCpuUnits / stats.CpuCapacity) * 100f)
             : 0f;
         Dirty(compUid, comp);
-        Dirty(compUid, stats);
 
         _fileSystem.LogSystemActivity(driveUid.Value, "BOOT", $"Booted first executable {firstPath} ({pComp.Title})");
 
@@ -388,13 +385,11 @@ public sealed partial class OxydComputerSystem
         comp.BootState = failState;
         comp.IsBooted = false;
         comp.BootError = message;
-        Dirty(compUid, comp);
 
         if (_statsQuery.TryComp(compUid, out var stats))
         {
             stats.IsBooted = false;
             stats.BootError = message;
-            Dirty(compUid, stats);
         }
 
         UpdateComputerDisplayUi(compUid, comp);
@@ -449,7 +444,6 @@ public sealed partial class OxydComputerSystem
             stats.IsBooted = false;
             if (manualShutdown)
                 stats.BootError = comp.BootError;
-            Dirty(compUid, stats);
         }
 
         if (updateUi)

@@ -119,7 +119,6 @@ public sealed partial class DownloadServerProgramSystem : EntitySystem
                 else
                     dsEnt.Comp.ServerProtocols.Remove(DownloadServiceId);
 
-                Dirty(dsEnt);
                 _router.UpdateDeviceGroupingTags(dsEnt.Owner);
                 _router.RefreshAllRouterProgramUis();
 

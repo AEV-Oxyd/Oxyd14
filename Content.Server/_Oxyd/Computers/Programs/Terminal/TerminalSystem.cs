@@ -31,7 +31,7 @@ public sealed partial class TerminalSystem : EntitySystem
 {
     [Dependency] private OxydComputerSystem _computer = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private DataServerSystem _dataServer = default!;
@@ -111,7 +111,6 @@ public sealed partial class TerminalSystem : EntitySystem
                     dbgCtrl.LinkedTargetComputer != null)
                 {
                     dbgCtrl.LinkedTargetComputer = null;
-                    Dirty(ctrlHost, dbgCtrl);
                 }
 
                 RemCompDeferred<ActivePhysicalTerminalLinkComponent>(progUid);

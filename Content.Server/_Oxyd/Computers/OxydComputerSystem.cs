@@ -69,7 +69,7 @@ public sealed partial class OxydComputerSystem : EntitySystem
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
     [Dependency] private PvsOverrideSystem _pvsOverride = default!;
@@ -164,7 +164,6 @@ public sealed partial class OxydComputerSystem : EntitySystem
             TryComp<FileSystemComponent>(args.DriveUid, out var fs))
         {
             stats.UsedStorageBytes = fs.UsedStorageBytes;
-            Dirty(ent.Owner, stats);
         }
 
         RelayFileSystemChangedToPrograms(ent.Comp, ref args);
@@ -225,7 +224,6 @@ public sealed partial class OxydComputerSystem : EntitySystem
             if (comp.IsPowered != powered)
             {
                 comp.IsPowered = powered;
-                Dirty(compUid, comp);
                 return true;
             }
         }
@@ -246,7 +244,6 @@ public sealed partial class OxydComputerSystem : EntitySystem
     private void ApplyComputerPowerChange(EntityUid compUid, OxydComputerComponent comp, bool powered)
     {
         comp.IsPowered = powered;
-        Dirty(compUid, comp);
         RecalculateHardwareStats(compUid, comp);
 
         if (!powered && IsComputerUnpowered(compUid, comp))
@@ -270,13 +267,11 @@ public sealed partial class OxydComputerSystem : EntitySystem
         comp.BootState = ComputerBootState.NoPower;
         comp.IsBooted = false;
         comp.BootError = "POST ERROR 0x02: Insufficient power to boot computer.";
-        Dirty(compUid, comp);
 
         if (_statsQuery.TryComp(compUid, out var stats))
         {
             stats.IsBooted = false;
             stats.BootError = comp.BootError;
-            Dirty(compUid, stats);
         }
 
         _ui.CloseUis(compUid);

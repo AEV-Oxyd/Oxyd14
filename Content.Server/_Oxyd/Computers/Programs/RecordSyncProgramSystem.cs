@@ -78,7 +78,6 @@ public sealed partial class RecordSyncProgramSystem : EntitySystem
                     return;
 
                 dsEnt.Comp.AutoSyncRecords = !dsEnt.Comp.AutoSyncRecords;
-                Dirty(dsEnt);
                 ent.Comp.StatusMessage = dsEnt.Comp.AutoSyncRecords
                     ? "Automatic record insertion/update ENABLED."
                     : "Automatic record insertion/update PAUSED.";

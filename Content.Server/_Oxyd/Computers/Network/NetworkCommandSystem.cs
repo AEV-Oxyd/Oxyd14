@@ -15,7 +15,7 @@ public sealed partial class NetworkCommandSystem : EntitySystem
 {
     [Dependency] private DeviceNetworkSystem _deviceNet = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private DataServerSystem _dataServer = default!;

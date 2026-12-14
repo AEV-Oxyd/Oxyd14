@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Client._Oxyd.Computers.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Shared._Oxyd.Computers.Programs;
@@ -17,6 +18,8 @@ public sealed class ApcControlUiControl : ProgramUiControl
     private readonly ContentBoxContainer _remoteHeaderContainer;
     private readonly ContentRecyclerView _targetsRecycler;
     private readonly ContentScrollContainer _bodyScroll;
+    private readonly ContentPanelContainer _remoteLockBanner;
+    private readonly ContentLabel _remoteLockLabel;
     private readonly OxydDeviceNavMapControl _mapSelector;
 
     private readonly StyleBoxFlat _powerBoxStyle;
@@ -167,6 +170,37 @@ public sealed class ApcControlUiControl : ProgramUiControl
         bodyBox.AddChild(supplyCard);
         _bodyScroll.AddChild(bodyBox);
 
+        _remoteLockBanner = new ContentPanelContainer
+        {
+            Name = "ApcLockBanner",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            SizeFlagsStretchRatio = 1.0f,
+            Visible = false,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1520"),
+                BorderColor = Color.FromHex("#7A5A1E"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 16,
+                ContentMarginRightOverride = 16,
+                ContentMarginTopOverride = 16,
+                ContentMarginBottomOverride = 16
+            }
+        };
+        _remoteLockLabel = new ContentLabel
+        {
+            Name = "ApcLockBannerLabel",
+            Text = "ACCESS LOCKED — Authorization required.",
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            TextAlignment = HAlignment.Center,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            FontColorOverride = Color.FromHex("#FFD166")
+        };
+        _remoteLockBanner.AddChild(_remoteLockLabel);
+
         var apcWorkspace = new ContentBoxContainer
         {
             Name = "ApcSplitWorkspace",
@@ -177,6 +211,7 @@ public sealed class ApcControlUiControl : ProgramUiControl
         };
         apcWorkspace.AddChild(_mapSelector);
         apcWorkspace.AddChild(_bodyScroll);
+        apcWorkspace.AddChild(_remoteLockBanner);
         root.AddChild(apcWorkspace);
         AddChild(root);
     }
@@ -199,8 +234,28 @@ public sealed class ApcControlUiControl : ProgramUiControl
             _remoteHeaderContainer.Visible = false;
         }
 
-        _bodyScroll.Visible = true;
+        var showRemoteLock = state.IsRemoteConsole && !state.IsTargetAuthorized;
+        _bodyScroll.Visible = !showRemoteLock;
+        _remoteLockBanner.Visible = showRemoteLock;
         _mapSelector.Visible = state.IsRemoteConsole && _mapMode;
+
+        if (showRemoteLock)
+        {
+            var selTarget = state.AvailableTargets.FirstOrDefault(t =>
+                string.Equals(t.TargetGuid, state.SelectedTargetGuid, StringComparison.OrdinalIgnoreCase));
+            var targetName = selTarget != null && !string.IsNullOrWhiteSpace(selTarget.AreaName)
+                ? selTarget.AreaName
+                : null;
+            var targetGuidSuffix = !string.IsNullOrWhiteSpace(state.SelectedTargetGuid)
+                ? $" [{state.SelectedTargetGuid}]"
+                : string.Empty;
+            _remoteLockLabel.Text = targetName != null
+                ? $"ACCESS LOCKED — {targetName}{targetGuidSuffix}\n\nAuthorization required."
+                : string.IsNullOrWhiteSpace(state.StatusMessage)
+                    ? "ACCESS LOCKED — Authorization required."
+                    : state.StatusMessage;
+            return;
+        }
 
         var trippedTag = state.BreakerTripped ? " [TRIPPED]" : string.Empty;
         var lockedTag = state.Locked ? " [LOCKED]" : string.Empty;

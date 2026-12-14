@@ -18,7 +18,7 @@ public enum NetworkCoreOsView : byte
 /// Data Servers when players join or depart, while hosting Router Admin, Camera directory status,
 /// and system tools.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class NetworkCoreOsProgramComponent : Component
 {
     [DataField]

@@ -889,7 +889,6 @@ public sealed partial class TerminalSystem
             }
 
             oxydComp.NetworkDisconnected = true;
-            Dirty(compUid, oxydComp);
             _router.RefreshAllRouterProgramUis();
             if (oxydComp.BootProgram is { } dBootUid && Exists(dBootUid))
                 RefreshOsUiAfterNetChange(compUid, dBootUid);
@@ -923,7 +922,6 @@ public sealed partial class TerminalSystem
         oxydComp.NetworkSsid = ComputerRateLimitSystem.Clamp(newSsid.Trim(), 48);
         oxydComp.NetworkPassword = ComputerRateLimitSystem.Clamp(newPw.Trim(), 64);
         oxydComp.NetworkDisconnected = false;
-        Dirty(compUid, oxydComp);
 
         _router.RefreshAllRouterProgramUis();
         if (oxydComp.BootProgram is { } bootUid && Exists(bootUid))
@@ -950,7 +948,6 @@ public sealed partial class TerminalSystem
         if (arg.Equals("on", StringComparison.OrdinalIgnoreCase) || arg.Equals("true", StringComparison.OrdinalIgnoreCase))
         {
             oxydComp.NetworkDiscoverable = true;
-            Dirty(compUid, oxydComp);
             comp.History.Add("discoverable: ON — this device now advertises itself to network probes.");
             return;
         }
@@ -958,7 +955,6 @@ public sealed partial class TerminalSystem
         if (arg.Equals("off", StringComparison.OrdinalIgnoreCase) || arg.Equals("false", StringComparison.OrdinalIgnoreCase))
         {
             oxydComp.NetworkDiscoverable = false;
-            Dirty(compUid, oxydComp);
             comp.History.Add("discoverable: OFF — this device is now hidden from network probes.");
             return;
         }

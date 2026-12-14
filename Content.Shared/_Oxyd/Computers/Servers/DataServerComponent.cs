@@ -1,15 +1,13 @@
-using Robust.Shared.GameStates;
-
 namespace Content.Shared._Oxyd.Computers.Servers;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class DataServerComponent : Component
 {
     /// <summary>
     /// Configured protocols/services this server responds to.
     /// Declared in YML prototypes (e.g. "ManifestService", "StationRecordsService", "ResearchService").
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public HashSet<string> ServerProtocols = new();
 
     /// <summary>
@@ -26,21 +24,21 @@ public sealed partial class DataServerComponent : Component
     [DataField]
     public string NetworkMasterKey = "NanotrasenDefaultRoot";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool AcceptsPublicReads = true;
 
     /// <summary>
     /// Whether remote clients are permitted to authenticate/SSH to this DataServer.
     /// Defaults to false so DataServers cannot be remotely authed to or uploaded to unless explicitly enabled.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool AllowRemoteAuth = false;
 
     /// <summary>
     /// Whether newly spawned/updated/departed crew records are automatically inserted/updated
     /// into this DataServer's /records/*.db databases.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool AutoSyncRecords = true;
 
     /// <summary>

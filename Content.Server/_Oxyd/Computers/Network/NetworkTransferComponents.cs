@@ -243,3 +243,39 @@ public sealed partial class ActiveMobileRouterComponent : Component
 {
     public TimeSpan NextUpdate = TimeSpan.Zero;
 }
+
+/// <summary>
+/// Active Component marker added to entities with <see cref="NetworkBandwidthComponent"/>
+/// only while they have active traffic counters or queued packets to drain.
+/// </summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class ActiveNetworkBandwidthComponent : Component
+{
+}
+
+/// <summary>
+/// Per-endpoint record of an active network connection held on both sides of the connection.
+/// </summary>
+public sealed class ActiveNetworkConnectionEndpointRecord
+{
+    public string ConnectionId = string.Empty;
+    public EntityUid LocalUid;
+    public EntityUid PeerUid;
+    public EntityUid RouterUid;
+    public EntityUid? PeerRouterUid;
+    public IReadOnlyList<EntityUid>? RouteHops;
+    public NetworkConnectionType ConnectionType;
+    public string Description = string.Empty;
+    public EntityUid? ProgramUid;
+    public bool IsInitiator;
+}
+
+/// <summary>
+/// Active Component attached to BOTH endpoints (source and target) of any active routed network connection.
+/// Removed automatically when <see cref="Connections"/> becomes empty.
+/// </summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class ActiveNetworkConnectionsComponent : Component
+{
+    public List<ActiveNetworkConnectionEndpointRecord> Connections = new();
+}

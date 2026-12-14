@@ -106,7 +106,6 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
 
         var feedback = pkt.GetString("StatusFeedback", string.Empty) ?? string.Empty;
         ent.Comp.StatusMessage = feedback;
-        Dirty(ent);
 
         if (!string.IsNullOrWhiteSpace(feedback))
         {
@@ -225,7 +224,6 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
             return;
 
         ent.Comp.DispenserInventory = ParseDispenserInventory(pkt);
-        Dirty(ent);
         UpdateCreatorUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
@@ -283,7 +281,6 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
                     _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor, ComputerToastSeverity.Warning);
                 }
 
-                Dirty(ent);
                 UpdateCreatorUi(ent.Owner, compUid, ent.Comp);
                 return;
             }
@@ -350,7 +347,6 @@ public sealed partial class ChemDispenserProgramSystem : EntitySystem
                     _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor, ComputerToastSeverity.Error);
                 }
 
-                Dirty(ent);
                 UpdateCreatorUi(ent.Owner, compUid, ent.Comp);
                 return;
             }

@@ -12,7 +12,7 @@ public enum OsShellView : byte
     ActiveApp = 2
 }
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class OsProgramComponent : Component
 {
 }

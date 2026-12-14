@@ -10,7 +10,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Declares the <see cref="ServerServicePrototype"/> services fulfilled by the server
 /// and keeps each service's always-running applications active.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class DataServerOsProgramComponent : Component
 {
     /// <summary>

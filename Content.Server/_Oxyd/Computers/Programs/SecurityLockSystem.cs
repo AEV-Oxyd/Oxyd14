@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server._Oxyd.Computers.Hardware;
+using Content.Server._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Hardware;
@@ -25,7 +26,7 @@ public sealed partial class SecurityLockSystem : EntitySystem
     [Dependency] private ComputerCardReaderSystem _cardReaders = default!;
     [Dependency] private ItemSlotsSystem _itemSlots = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private ComputerRateLimitSystem _rateLimit = default!;
 
@@ -212,7 +213,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
                 comp.LockPassword = pw;
                 comp.SshPassword = pw;
                 comp.LockEpoch++;
-                Dirty(compUid, comp);
                 LogSecurityEvent(compUid, "Updated computer password lock.");
                 ent.Comp.StatusMessage = "Password lock updated.";
                 _computer.UpdateComputerDisplayUi(compUid, comp);
@@ -221,7 +221,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
             case SecurityLockAction.ClearPassword:
                 comp.LockPassword = string.Empty;
                 comp.SshPassword = string.Empty;
-                Dirty(compUid, comp);
                 LogSecurityEvent(compUid, "Cleared password lock.");
                 ent.Comp.StatusMessage = "Password lock cleared.";
                 _computer.UpdateComputerDisplayUi(compUid, comp);
@@ -243,7 +242,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
                 comp.LockKeyLabel = string.Empty;
                 comp.LockKeyId = string.Empty;
                 comp.LockKeySecret = string.Empty;
-                Dirty(compUid, comp);
                 LogSecurityEvent(compUid, "Cleared key-based password lock.");
                 ent.Comp.StatusMessage = "Key-based password removed.";
                 _computer.UpdateComputerDisplayUi(compUid, comp);
@@ -271,14 +269,12 @@ public sealed partial class SecurityLockSystem : EntitySystem
                     ent.Comp.StatusMessage = $"Added '{tagStr}' to required ID accesses.";
                 }
 
-                Dirty(compUid, comp);
                 LogSecurityEvent(compUid, $"Updated ID access lock ({comp.RequiredAccessTags.Count} tag(s)).");
                 _computer.UpdateComputerDisplayUi(compUid, comp);
                 break;
 
             case SecurityLockAction.ClearAccessTags:
                 comp.RequiredAccessTags.Clear();
-                Dirty(compUid, comp);
                 LogSecurityEvent(compUid, "Cleared ID access lock requirements.");
                 ent.Comp.StatusMessage = "ID access lock requirements cleared.";
                 _computer.UpdateComputerDisplayUi(compUid, comp);
@@ -286,7 +282,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
 
             case SecurityLockAction.ToggleRequireAllAccess:
                 comp.LockRequiresAllAccess = !comp.LockRequiresAllAccess;
-                Dirty(compUid, comp);
                 ent.Comp.StatusMessage = comp.LockRequiresAllAccess
                     ? "ID access match mode: ALL selected accesses required."
                     : "ID access match mode: ANY selected access unlocks.";
@@ -301,7 +296,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
                 }
 
                 comp.RemoteLocked = !comp.RemoteLocked;
-                Dirty(compUid, comp);
                 LogSecurityEvent(compUid, comp.RemoteLocked ? "Enabled remote access lock." : "Disabled remote access lock.");
                 ent.Comp.StatusMessage = comp.RemoteLocked ? "Remote access lock enabled." : "Remote access lock disabled.";
                 _computer.UpdateComputerDisplayUi(compUid, comp);
@@ -316,7 +310,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
                 comp.LockKeySecret = string.Empty;
                 comp.RequiredAccessTags.Clear();
                 comp.LockStatusMessage = string.Empty;
-                Dirty(compUid, comp);
                 LogSecurityEvent(compUid, "Cleared all software lock credentials.");
                 ent.Comp.StatusMessage = "All lock methods cleared.";
                 _computer.UpdateComputerDisplayUi(compUid, comp);
@@ -365,7 +358,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
         comp.LockKeyLabel = label;
         comp.LockKeyId = keyId;
         comp.LockKeySecret = keySecret;
-        Dirty(compUid, comp);
 
         LogSecurityEvent(compUid, $"Generated & bound key-based password '{label}' [{keyId}] -> {keyFile.FullPath}.");
         progComp.StatusMessage = $"Generated key {keyFile.FullPath} [{keyId}].";
@@ -405,7 +397,6 @@ public sealed partial class SecurityLockSystem : EntitySystem
         comp.LockKeyLabel = string.IsNullOrWhiteSpace(keyFile.KeyLabel) ? keyFile.Name : keyFile.KeyLabel;
         comp.LockKeyId = string.IsNullOrWhiteSpace(keyFile.KeyId) ? "KEY" : keyFile.KeyId;
         comp.LockKeySecret = keyFile.KeySecret;
-        Dirty(compUid, comp);
 
         LogSecurityEvent(compUid, $"Bound existing key '{comp.LockKeyLabel}' [{comp.LockKeyId}] from {filePath}.");
         progComp.StatusMessage = $"Bound key '{comp.LockKeyLabel}' [{comp.LockKeyId}] as key-based password.";

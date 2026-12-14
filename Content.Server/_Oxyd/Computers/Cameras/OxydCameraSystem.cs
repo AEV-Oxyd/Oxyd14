@@ -32,6 +32,17 @@ using Robust.Shared.Timing;
 namespace Content.Server._Oxyd.Computers.Cameras;
 
 /// <summary>
+/// Active-component marker placed on entities currently intersecting the non-hard vision
+/// sensor fixture of one or more operational surveillance cameras.
+/// </summary>
+[RegisterComponent, UnsavedComponent]
+public sealed partial class ActiveSeenByComponent : Component
+{
+    [ViewVariables]
+    public HashSet<EntityUid> Cameras = new();
+}
+
+/// <summary>
 /// Unified Oxyd Wi-Fi Surveillance Camera System:
 /// 1) Connects every camera wirelessly to its closest operational <c>StationNetworkRouter</c> via <c>ChunkEntitySystem</c>.
 /// 2) Manages the physical <c>CameraMicrophoneUpgrade</c> slot (behind open <c>WiresPanel</c>) to enable hearing &amp; audio logging.
@@ -45,7 +56,7 @@ public sealed partial class OxydCameraSystem : EntitySystem
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private DataServerSystem _dataServer = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SurveillanceCameraSystem _cameras = default!;

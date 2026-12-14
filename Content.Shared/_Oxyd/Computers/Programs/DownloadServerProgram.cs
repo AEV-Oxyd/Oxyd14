@@ -8,7 +8,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Allows administrators to toggle the download service, toggle which files are published,
 /// and configure required download access tags based on their currently authenticated access.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class DownloadServerProgramComponent : Component
 {
     [DataField]

@@ -16,29 +16,29 @@ public sealed partial class ProgramComponent : Component
     [DataField, AutoNetworkedField]
     public EntityUid? Computer;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string Title = "Program";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public EntProtoId? Prototype;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public SpriteSpecifier? Icon;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int RamUsageMb = 8;
 
     [DataField]
     public int FileSizeBytes = 65536;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float CpuUsagePercent = 4.0f;
 
     /// <summary>
     /// Additional dynamic CPU usage units added at runtime by active workloads
     /// (e.g. live camera feeds, active file transfers, lathe printing).
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float DynamicCpuUsageBonus;
 
     [DataField, AutoNetworkedField]
@@ -49,14 +49,14 @@ public sealed partial class ProgramComponent : Component
     /// Operating systems boot as the computer's primary BootProgram and cannot be launched
     /// as nested child apps inside another running operating system.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool IsOperatingSystem;
 
     /// <summary>
     /// Marks a jailbroken / modified operating system that completely disables remote control
     /// (including corporate SystemAdmin remote management) and allows unrestricted local security tools.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool IsJailbrokenOs;
 
     /// <summary>
@@ -73,9 +73,9 @@ public sealed partial class ProgramComponent : Component
     [DataField]
     public List<ProtoId<AccessLevelPrototype>> RequiredDownloadAccess = new();
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string ExecutablePath = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string? ScreenState;
 }

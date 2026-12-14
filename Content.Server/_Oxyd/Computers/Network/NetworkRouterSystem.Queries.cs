@@ -355,7 +355,6 @@ public sealed partial class NetworkRouterSystem
             }
         }
 
-        Dirty(router);
         SyncSharedDnsAcrossNetwork(router, GetRouterNetwork(router.Owner));
     }
 
@@ -1124,7 +1123,6 @@ public sealed partial class NetworkRouterSystem
             foreach (var (k, v) in mergedRecords)
                 rComp.DnsRecords[k] = v;
 
-            Dirty(rUid, rComp);
         }
     }
 
@@ -1146,7 +1144,6 @@ public sealed partial class NetworkRouterSystem
             foreach (var (k, v) in sourceRouter.Comp.DnsRecords)
                 rComp.DnsRecords[k] = v;
 
-            Dirty(rUid, rComp);
         }
     }
 
@@ -1193,7 +1190,6 @@ public sealed partial class NetworkRouterSystem
         if (!string.IsNullOrEmpty(clean) && !router.Comp.ConnectedDevices.Contains(clean))
         {
             router.Comp.ConnectedDevices.Add(clean);
-            Dirty(router);
         }
     }
 
@@ -1249,6 +1245,5 @@ public sealed partial class NetworkRouterSystem
                 router.Comp.ConnectedDevices.Add(guid);
         }
 
-        Dirty(router);
     }
 }

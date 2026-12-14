@@ -1,5 +1,3 @@
-using Robust.Shared.GameStates;
-
 namespace Content.Shared._Oxyd.Computers.Tools;
 
 /// <summary>
@@ -7,12 +5,12 @@ namespace Content.Shared._Oxyd.Computers.Tools;
 /// Clicking any computer or <see cref="EmbeddedComputerHostComponent"/> physically links this
 /// device's Terminal directly to the target without requiring a Network Card or Station Network Router.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class PhysicalDebugControllerComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField]
     public float MaxPhysicalRange = 3.5f;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public EntityUid? LinkedTargetComputer;
 }

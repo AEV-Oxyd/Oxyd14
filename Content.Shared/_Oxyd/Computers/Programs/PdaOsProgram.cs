@@ -9,7 +9,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Provides a pocket-first dashboard for PDA hardware slots, station status, utilities,
 /// quick-launch apps, and full child program hosting.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class PdaOsProgramComponent : Component
 {
 }

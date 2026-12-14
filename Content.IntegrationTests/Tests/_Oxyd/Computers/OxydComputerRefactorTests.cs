@@ -271,7 +271,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             Server.System<PowerReceiverSystem>().SetNeedsPower(alarmUid, false);
             alarmCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(alarmUid).ComputerEntity!.Value;
 
-            latheUid = SEntMan.SpawnEntity("Autolathe", coords);
+            latheUid = SEntMan.SpawnEntity("OxydAutolathe", coords);
             Server.System<PowerReceiverSystem>().SetNeedsPower(latheUid, false);
             latheCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(latheUid).ComputerEntity!.Value;
         });
@@ -2282,7 +2282,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
     [Test]
     public async Task TestDeviceGuidOnlyOnEmbeddedComputerAndHiddenOnExamine()
     {
-        var guidSys = Server.System<SharedDeviceGuidSystem>();
+        var guidSys = Server.System<DeviceGuidSystem>();
         var examineSys = Server.System<ExamineSystemShared>();
         var power = Server.System<PowerReceiverSystem>();
 
@@ -3278,7 +3278,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         var fsSys = Server.System<SharedFileSystemSystem>();
         var matSys = Server.System<SharedMaterialStorageSystem>();
 
-        await SpawnTarget("Autolathe");
+        await SpawnTarget("OxydAutolathe");
         var latheUid = ToServer(Target)!.Value;
         EntityUid latheCompUid = default;
         EntityUid latheBootUid = default;
@@ -3568,7 +3568,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         var compSys = Server.System<OxydComputerSystem>();
         var fsSys = Server.System<SharedFileSystemSystem>();
         var routerSys = Server.System<NetworkRouterSystem>();
-        var guidSys = Server.System<SharedDeviceGuidSystem>();
+        var guidSys = Server.System<DeviceGuidSystem>();
         var powerSys = Server.System<PowerReceiverSystem>();
         var itemSlots = Server.System<ItemSlotsSystem>();
 
@@ -3911,7 +3911,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
     [Test]
     public async Task TestEncryptedRecipeDiskUsesCopyProtectionInstantLoadAndLimitedLatheMemory()
     {
-        await SpawnTarget("Autolathe");
+        await SpawnTarget("OxydAutolathe");
         var latheUid = ToServer(Target)!.Value;
         EntityUid latheCompUid = default;
         EntityUid latheProgUid = default;
@@ -4293,7 +4293,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
     [Test]
     public async Task TestAutolatheMaterialEjectRemoteDiskEjectAndMixedDiskSaveUnencrypted()
     {
-        await SpawnTarget("Autolathe");
+        await SpawnTarget("OxydAutolathe");
         var latheUid = ToServer(Target)!.Value;
         EntityUid latheCompUid = default;
         EntityUid latheProgUid = default;
@@ -4669,7 +4669,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             alarmUid = SEntMan.SpawnEntity("AirAlarm", coords);
             ventUid = SEntMan.SpawnEntity("GasVentPump", coords);
             apcButtonUid = SEntMan.SpawnEntity("SignalButton", coords);
-            latheUid = SEntMan.SpawnEntity("Autolathe", coords);
+            latheUid = SEntMan.SpawnEntity("OxydAutolathe", coords);
             lathePrintBtnUid = SEntMan.SpawnEntity("SignalButton", coords);
             latheSetRecipeBtnUid = SEntMan.SpawnEntity("SignalButton", coords);
             recipeDiskUid = SEntMan.SpawnEntity("OxydRecipeDisk", coords);
@@ -8143,7 +8143,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             powerSys.SetNeedsPower(powerMonHost, false);
             compSys.EnsureComputerBoundToHost((powerMonHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(powerMonHost)), out powerMonComp);
 
-            latheHost = SEntMan.SpawnEntity("Autolathe", coords);
+            latheHost = SEntMan.SpawnEntity("OxydAutolathe", coords);
             powerSys.SetNeedsPower(latheHost, false);
             compSys.EnsureComputerBoundToHost((latheHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(latheHost)), out latheComp);
 
@@ -8634,7 +8634,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var coords = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
-            latheUid = SEntMan.SpawnEntity("Autolathe", coords);
+            latheUid = SEntMan.SpawnEntity("OxydAutolathe", coords);
             powerSys.SetNeedsPower(latheUid, false);
             var latheEmb = SEntMan.GetComponent<EmbeddedComputerHostComponent>(latheUid);
             Assert.That(compSys.EnsureComputerBoundToHost((latheUid, latheEmb), out latheComp), Is.True);
@@ -8963,9 +8963,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcProgComp.SelectedTargetGuid = apcGuid;
             apcProgComp.AuthorizedTargetGuids.Add(apcGuid);
             apcProgComp.Locked = false;
-            SEntMan.Dirty(apcProg, apcProgComp);
             SEntMan.GetComponent<OsShellComponent>(osProg).CurrentView = OsShellView.ActiveApp;
-            SEntMan.Dirty(osProg, SEntMan.GetComponent<OsShellComponent>(osProg));
         });
         await RunTicks(8);
 
@@ -9001,9 +8999,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var apcProgComp = SEntMan.GetComponent<ApcControlProgramComponent>(apcProg);
             apcProgComp.AuthorizedTargetGuids.Add(apcGuid);
             apcProgComp.Locked = false;
-            SEntMan.Dirty(apcProg, apcProgComp);
             SEntMan.GetComponent<OsShellComponent>(osProg).CurrentView = OsShellView.ActiveApp;
-            SEntMan.Dirty(osProg, SEntMan.GetComponent<OsShellComponent>(osProg));
         });
         await RunTicks(6);
         await SendBui(ProgramUiKey.Key, new OsSetViewMessage(OsShellView.Home), FromServer(osProg));
@@ -9022,7 +9018,6 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             var apcProgComp = SEntMan.GetComponent<ApcControlProgramComponent>(apcProg);
             apcProgComp.AuthorizedTargetGuids.Add(apcGuid);
             apcProgComp.Locked = false;
-            SEntMan.Dirty(apcProg, apcProgComp);
             compSys.CloseProgram(wsComp, apcProg);
         });
         await RunTicks(4);
@@ -9063,7 +9058,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             powerSys.SetNeedsPower(wsHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((wsHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(wsHost)), out wsComp), Is.True);
 
-            latheHost = SEntMan.SpawnEntity("Autolathe", coords);
+            latheHost = SEntMan.SpawnEntity("OxydAutolathe", coords);
             powerSys.SetNeedsPower(latheHost, false);
             Assert.That(compSys.EnsureComputerBoundToHost((latheHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(latheHost)), out latheComp), Is.True);
             matSys.TryChangeMaterialAmount(latheHost, "Steel", 5000);
@@ -10803,7 +10798,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitPost(() =>
         {
             var coords = new EntityCoordinates(gridUid, 3.5f, 2.5f);
-            latheUid = SEntMan.SpawnEntity("Autolathe", coords);
+            latheUid = SEntMan.SpawnEntity("OxydAutolathe", coords);
             powerSys.SetNeedsPower(latheUid, false);
             compSys.EnsureComputerBoundToHost((latheUid, SEntMan.GetComponent<EmbeddedComputerHostComponent>(latheUid)), out latheComp);
             matSys.TryChangeMaterialAmount(latheUid, "Steel", 6000);
@@ -11667,7 +11662,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             var coords = SEntMan.GetCoordinates(TargetCoords);
-            latheUid = SEntMan.SpawnAtPosition("Autolathe", coords);
+            latheUid = SEntMan.SpawnAtPosition("OxydAutolathe", coords);
             powerSys.SetNeedsPower(latheUid, false);
             Assert.That(compSys.EnsureComputerBoundToHost((latheUid, SEntMan.GetComponent<EmbeddedComputerHostComponent>(latheUid)), out latheComp), Is.True);
 
@@ -12402,7 +12397,6 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
             var routerComp = SEntMan.GetComponent<NetworkRouterComponent>(routerHost);
             routerComp.DnsRecords["custom-dns"] = srvGuid;
-            SEntMan.Dirty(routerHost, routerComp);
 
             compSys.OpenComputerForActor(routerCompUid, SPlayer);
         });

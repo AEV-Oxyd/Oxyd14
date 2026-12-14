@@ -8,7 +8,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Requires 2 ID Card Slot hardware modules (Slot #1 = Modifying / Auth ID, Slot #2 = Target ID).
 /// Supports authorizing via Modifying ID card in Slot #1 or /keys/*.acc files.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class IdModifierProgramComponent : Component
 {
     [DataField]

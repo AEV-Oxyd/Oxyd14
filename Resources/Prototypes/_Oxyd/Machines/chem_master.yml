@@ -1,0 +1,112 @@
+- type: entity
+  id: OxydChemMaster
+  parent: [ BaseMachinePowered, ConstructibleMachine, BaseConstructibleMachineDestructible ]
+  name: ChemMaster 4000
+  description: An industrial grade chemical manipulator with pill and bottle production included.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/mixer.rsi
+    snapCardinals: true
+    layers:
+    - state: mixer_empty
+    - state: mixer_screens
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+  - type: Icon
+    sprite: Structures/Machines/mixer.rsi
+    state: mixer_empty
+  - type: ItemMapper
+    containerWhitelist: [beakerSlot]
+    mapLayers:
+      mixer_loaded:
+        whitelist:
+          components:
+          - FitsInDispenser
+  - type: ChemMaster
+    pillDosageLimit: 20
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.25,-0.4,0.25,0.4"
+        density: 190
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 175
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalGlassBreak
+  - type: ApcPowerReceiver
+    powerLoad: 250
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: { visible: true }
+          False: { visible: false }
+  # Machine / Construction stuff
+  - type: WiresPanel
+  - type: Machine
+    board: ChemMasterMachineCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydChemMasterEmbeddedController
+    borderColor: "#00BCD4"
+    accentHColor: "#4DD0E1"
+    accentVColor: "#006064"
+    title: "CHEMMASTER 4000"
+    subtitle: " | Chemical Processing"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - ChemMasterCommandSink
+    - MachineCommandReceiver
+  - type: DedicatedStatusSource
+  - type: DeviceLinkSource
+    ports:
+    - ChemMasterStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      beakerSlot: !type:ContainerSlot
+      outputSlot: !type:ContainerSlot
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      computer_board: !type:ContainerSlot {}
+  - type: ItemSlots
+    slots:
+      beakerSlot:
+        whitelist:
+          components:
+          - FitsInDispenser
+        blacklist:
+          tags:
+          - Bottle
+      outputSlot:
+        whitelistFailPopup: chem-master-component-cannot-put-entity-message
+        whitelist:
+          tags:
+          - Bottle
+          - PillCanister
+          - Syringe
+  - type: Solution # Chemmaster is special in how it interacts with reagents. For now.
+    id: buffer
+  - type: DumpableSolution
+    solution: buffer
+    unlimited: true
+  - type: GuideHelp
+    guides:
+    - Chemicals
+    - Chemist
+  - type: AmbientMusicMarkerMedical

@@ -15,7 +15,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// Telemetry and linked-device state populated strictly from DeviceLink AirAlarmStatus packets,
 /// plus in-app reusable device templates.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class AtmosControlProgramComponent : Component
 {
     [DataField]

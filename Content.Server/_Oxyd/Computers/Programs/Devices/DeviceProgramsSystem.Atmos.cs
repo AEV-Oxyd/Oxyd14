@@ -66,7 +66,6 @@ public sealed partial class DeviceProgramsSystem
             ent.Comp.Locked = true;
             ent.Comp.HasTelemetry = false;
             ent.Comp.StatusMessage = string.Empty;
-            Dirty(ent);
         }
     }
 
@@ -101,7 +100,6 @@ public sealed partial class DeviceProgramsSystem
         ent.Comp.Scrubbers = AtmosControlCodec.DecodeScrubbers(AirAlarmStatusPacket.GetScrubbersRaw(pkt));
         ent.Comp.Sensors = AtmosControlCodec.DecodeSensors(AirAlarmStatusPacket.GetSensorsRaw(pkt));
         ent.Comp.StatusMessage = string.Empty;
-        Dirty(ent);
 
         UpdateAtmosUi(ent.Owner, args.ComputerUid, ent.Comp, skipRemoteStatusSync: true);
     }
@@ -122,7 +120,6 @@ public sealed partial class DeviceProgramsSystem
         ent.Comp.HasTelemetry = false;
         ent.Comp.Locked = true;
         ent.Comp.StatusMessage = $"Remote Air Alarm connection closed: {ev.Reason}";
-        Dirty(ent);
         UpdateAtmosUi(ent.Owner, compUid, ent.Comp, skipRemoteStatusSync: true);
     }
 
@@ -139,7 +136,6 @@ public sealed partial class DeviceProgramsSystem
             ent.Comp.Locked = !isAuth;
             if (!isAuth && _computer.GetInsertedIdCards(compUid).Count == 0)
                 ent.Comp.StatusMessage = "ID card removed from slot — Air Alarm control locked.";
-            Dirty(ent);
         }
 
         SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, null);
@@ -181,7 +177,6 @@ public sealed partial class DeviceProgramsSystem
         }
 
         relayed.Handled = true;
-        Dirty(ent);
         SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, relayed.User);
         UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
     }
@@ -221,7 +216,6 @@ public sealed partial class DeviceProgramsSystem
         if (!_computer.CanExecuteProgramAction(ent.Owner, args.Actor, out var blockReason, checkHostLock: false))
         {
             ent.Comp.StatusMessage = blockReason;
-            Dirty(ent);
             _computer.SendProgramActionToast(ent.Owner, blockReason, args.Actor);
             UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
             return;
@@ -244,7 +238,6 @@ public sealed partial class DeviceProgramsSystem
                     }
                     ent.Comp.SelectedTargetGuid = nextGuid;
                     ent.Comp.StatusMessage = string.Empty;
-                    Dirty(ent);
                 }
                 SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
@@ -255,7 +248,6 @@ public sealed partial class DeviceProgramsSystem
                 ent.Comp.SelectedAccFilePath = string.IsNullOrWhiteSpace(args.Argument)
                     ? null
                     : ComputerRateLimitSystem.Clamp(args.Argument.Trim(), 192);
-                Dirty(ent);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
                 return;
 
@@ -294,7 +286,6 @@ public sealed partial class DeviceProgramsSystem
                     ent.Comp.StatusMessage = $"Access denied: {accFile.FullPath} lacks required Atmos/Engineering access for {MetaData(authAlarmUid.Value).EntityName}.";
                 }
 
-                Dirty(ent);
                 _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 SendAtmosDeviceLink(compUid, ent.Comp, "status", string.Empty, args.Actor);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
@@ -306,7 +297,6 @@ public sealed partial class DeviceProgramsSystem
                 ent.Comp.AuthorizedTargetGuids.Remove(revAlarmGuid);
                 ent.Comp.AuthorizedTargetGuids.Remove(revApcGuid);
                 ent.Comp.StatusMessage = $"Revoked remote session authorization for [{revApcGuid}].";
-                Dirty(ent);
                 _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, args.Actor);
                 UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
                 return;
@@ -531,7 +521,6 @@ public sealed partial class DeviceProgramsSystem
         // Single active template slot: saving replaces any previous template.
         ent.Comp.Templates.Clear();
         ent.Comp.Templates.Add(new AtmosTemplateEntryDto(cleanName, kind, safeVent, safeScrubber, safeSensor));
-        Dirty(ent);
         UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -597,7 +586,6 @@ public sealed partial class DeviceProgramsSystem
             return;
 
         ent.Comp.Templates.Clear();
-        Dirty(ent);
         UpdateAtmosUi(ent.Owner, compUid, ent.Comp);
     }
 

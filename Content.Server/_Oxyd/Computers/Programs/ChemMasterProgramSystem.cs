@@ -71,7 +71,6 @@ public sealed partial class ChemMasterProgramSystem : EntitySystem
             return;
 
         ApplyStatusPacket(ent.Comp, pkt);
-        Dirty(ent);
 
         if (!string.IsNullOrWhiteSpace(ent.Comp.StatusMessage))
         {
@@ -248,7 +247,6 @@ public sealed partial class ChemMasterProgramSystem : EntitySystem
 
         var feedback = pkt.GetString("StatusFeedback", string.Empty) ?? string.Empty;
         ent.Comp.StatusMessage = feedback;
-        Dirty(ent);
 
         if (!string.IsNullOrWhiteSpace(feedback))
         {

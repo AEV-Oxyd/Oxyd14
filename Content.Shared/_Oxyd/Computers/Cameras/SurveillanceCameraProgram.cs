@@ -24,22 +24,11 @@ public sealed partial class ActiveCameraViewerComponent : Component
 /// <summary>
 /// Marker component on the physical Camera Microphone Upgrade module item.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class CameraMicrophoneUpgradeComponent : Component
 {
     [DataField]
     public float HearingRange = 10f;
-}
-
-/// <summary>
-/// Active-component marker placed on entities currently intersecting the non-hard vision
-/// sensor fixture of one or more operational surveillance cameras.
-/// </summary>
-[RegisterComponent]
-public sealed partial class ActiveSeenByComponent : Component
-{
-    [ViewVariables]
-    public HashSet<EntityUid> Cameras = new();
 }
 
 [Serializable, NetSerializable, DataDefinition]
@@ -63,24 +52,24 @@ public sealed partial class CameraLogEntry
 /// Logs are evicted FIFO once <see cref="MaxMemoryBytes"/> is exceeded and can be extracted
 /// remotely via the Surveillance Camera App or locally onto a Data Disk.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class SurveillanceCameraLogComponent : Component
 {
     public const string MicrophoneSlotId = "camera_mic_slot";
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int MaxMemoryBytes = 4096;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int UsedMemoryBytes;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public int DroppedEntries;
 
     [DataField]
     public float WitnessRange = 8.5f;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool HasMicrophoneUpgrade;
 
     [DataField]
@@ -102,36 +91,36 @@ public sealed partial class SurveillanceCameraLogComponent : Component
 /// Wi-Fi surveillance cameras simultaneously, displays live camera feeds (with full examine support),
 /// live audio when mic-upgraded, and downloads camera witness logs into local /logs/.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent]
 public sealed partial class SurveillanceCameraProgramComponent : Component
 {
     public const int MaxActiveCameras = 6;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string SelectedZone = "All";
 
     /// <summary>
     /// Currently focused camera feed (drives logs/audio inspector and backward-compatible state).
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public NetEntity? ActiveCamera;
 
     /// <summary>
     /// Ordered list of up to <see cref="MaxActiveCameras"/> simultaneously watched cameras.
     /// </summary>
-    [DataField, AutoNetworkedField]
+    [DataField]
     public List<NetEntity> ActiveCameras = new();
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string StatusMessage = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public bool IsAuthorized;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string AuthorizedByLabel = string.Empty;
 
-    [DataField, AutoNetworkedField]
+    [DataField]
     public string? SelectedAccFilePath;
 
     [DataField]

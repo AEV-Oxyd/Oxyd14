@@ -94,7 +94,6 @@ public sealed partial class OxydComputerSystem
             return;
 
         prog.DynamicCpuUsageBonus = clamped;
-        Dirty(progUid, prog);
         RecalculateHardwareStats(compUid);
     }
 
@@ -205,7 +204,6 @@ public sealed partial class OxydComputerSystem
         Dirty(progUid, pComp);
 
         comp.RunningPrograms.Add(progUid);
-        Dirty(compUid, comp);
         RecalculateHardwareStats(compUid, comp);
 
         _fileSystem.LogSystemActivity(driveUid.Value, "EXEC", $"Launched {resolvedPath} (PID {progUid.Id})");

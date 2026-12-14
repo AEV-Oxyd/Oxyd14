@@ -3,7 +3,7 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.Computers.Programs;
 
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class EmbeddedOsProgramComponent : Component
 {
 }

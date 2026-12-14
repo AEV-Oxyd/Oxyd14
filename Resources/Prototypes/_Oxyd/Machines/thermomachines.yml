@@ -1,0 +1,118 @@
+- type: entity
+  abstract: true
+  id: BaseOxydGasThermoMachineHost
+  components:
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydThermomachineEmbeddedController
+    borderColor: "#00a8e8"
+    accentHColor: "#33b5e5"
+    accentVColor: "#005577"
+    title: "THERMOMACHINE"
+    subtitle: " | Thermal Control"
+  - type: ContainerContainer
+    containers:
+      machine_board: !type:Container
+      machine_parts: !type:Container
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: ActivatableUI
+    inHandsOnly: false
+    key: enum.ComputerUiKey.Key
+
+- type: entity
+  abstract: true
+  parent: [ BaseGasThermoMachine, BaseOxydGasThermoMachineHost ]
+  id: BaseOxydGasThermoMachine
+
+- type: entity
+  parent: [ GasThermoMachineFreezer, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineFreezer
+
+- type: entity
+  parent: [ GasThermoMachineFreezerAlt1, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineFreezerAlt1
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineFreezerAlt2, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineFreezerAlt2
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineFreezerEnabled, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineFreezerEnabled
+
+- type: entity
+  parent: [ GasThermoMachineFreezerEnabledAlt1, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineFreezerEnabledAlt1
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineFreezerEnabledAlt2, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineFreezerEnabledAlt2
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHeater, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHeater
+
+- type: entity
+  parent: [ GasThermoMachineHeaterAlt1, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHeaterAlt1
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHeaterAlt2, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHeaterAlt2
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHeaterEnabled, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHeaterEnabled
+
+- type: entity
+  parent: [ GasThermoMachineHeaterEnabledAlt1, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHeaterEnabledAlt1
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHeaterEnabledAlt2, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHeaterEnabledAlt2
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHellfireFreezer, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHellfireFreezer
+
+- type: entity
+  parent: [ GasThermoMachineHellfireFreezerAlt1, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHellfireFreezerAlt1
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHellfireFreezerAlt2, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHellfireFreezerAlt2
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHellfireHeater, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHellfireHeater
+
+- type: entity
+  parent: [ GasThermoMachineHellfireHeaterAlt1, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHellfireHeaterAlt1
+  categories: [ HideSpawnMenu ]
+
+- type: entity
+  parent: [ GasThermoMachineHellfireHeaterAlt2, BaseOxydGasThermoMachineHost ]
+  id: OxydGasThermoMachineHellfireHeaterAlt2
+  categories: [ HideSpawnMenu ]

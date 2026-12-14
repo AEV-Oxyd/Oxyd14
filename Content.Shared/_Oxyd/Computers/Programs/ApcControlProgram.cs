@@ -7,7 +7,7 @@ namespace Content.Shared._Oxyd.Computers.Programs;
 /// <summary>
 /// Telemetry snapshot populated strictly from DeviceLink ApcStatus packets.
 /// </summary>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent]
 public sealed partial class ApcControlProgramComponent : Component
 {
     [DataField]

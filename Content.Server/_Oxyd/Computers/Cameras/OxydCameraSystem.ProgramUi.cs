@@ -35,7 +35,6 @@ public sealed partial class OxydCameraSystem
         ent.Comp.IsAuthorized = false;
         ent.Comp.AuthorizedByLabel = string.Empty;
         ent.Comp.StatusMessage = string.Empty;
-        Dirty(ent);
         UpdateProgramUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
@@ -47,7 +46,6 @@ public sealed partial class OxydCameraSystem
         ent.Comp.IsAuthorized = false;
         ent.Comp.AuthorizedByLabel = string.Empty;
         ent.Comp.StatusMessage = string.Empty;
-        Dirty(ent);
     }
 
     [SubscribeLocalEvent]
@@ -65,7 +63,6 @@ public sealed partial class OxydCameraSystem
             return;
 
         RevalidateActiveCamerasAuth(ent, compUid);
-        Dirty(ent);
         UpdateProgramUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -76,7 +73,6 @@ public sealed partial class OxydCameraSystem
             return;
 
         RevalidateActiveCamerasAuth(ent, compUid, cardRemoved: args.CardRemoved);
-        Dirty(ent);
         UpdateProgramUi(ent.Owner, compUid, ent.Comp);
     }
 
@@ -93,7 +89,6 @@ public sealed partial class OxydCameraSystem
         var camName = Exists(camUid) ? GetCameraDisplayName(camUid) : "camera";
         DisconnectSingleCamera(ent, camUid, notifyRouter: false);
         ent.Comp.StatusMessage = $"Camera feed closed ({camName}): {ev.Reason}";
-        Dirty(ent);
 
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
             UpdateProgramUi(ent.Owner, compUid, ent.Comp);
@@ -153,7 +148,6 @@ public sealed partial class OxydCameraSystem
         var camName = Exists(ev.Camera) ? GetCameraDisplayName(ev.Camera) : "camera";
         DisconnectSingleCamera(ent, ev.Camera);
         ent.Comp.StatusMessage = $"Camera signal lost: {camName}.";
-        Dirty(ent);
 
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
             UpdateProgramUi(ent.Owner, compUid, ent.Comp);
@@ -228,7 +222,6 @@ public sealed partial class OxydCameraSystem
         {
             var compUid = _programQuery.TryComp(ent.Owner, out var prog) ? prog.Computer : null;
             DisconnectAllCameras(ent, compUid);
-            Dirty(ent);
             if (compUid != null)
                 UpdateProgramUi(ent.Owner, compUid.Value, ent.Comp);
         }
@@ -349,7 +342,6 @@ public sealed partial class OxydCameraSystem
                 break;
         }
 
-        Dirty(ent);
         if (msg.Action != SurveillanceCameraAction.Refresh && msg.Action != SurveillanceCameraAction.SelectZone)
             _computer.SendProgramActionToast(ent.Owner, ent.Comp.StatusMessage, msg.Actor);
         UpdateProgramUi(ent.Owner, compUid, ent.Comp);
@@ -461,7 +453,6 @@ public sealed partial class OxydCameraSystem
         }
 
         _computer.SetProgramDynamicCpuBonus(ent.Owner, ent.Comp.ActiveCameraUids.Count * 25f);
-        Dirty(ent);
     }
 
     private void DisconnectAllCameras(Entity<SurveillanceCameraProgramComponent> ent, EntityUid? compUid = null)
@@ -487,7 +478,6 @@ public sealed partial class OxydCameraSystem
         ent.Comp.LiveAudioByCamera.Clear();
         SetFocusedCamera(ent, null);
         _computer.SetProgramDynamicCpuBonus(ent.Owner, 0f);
-        Dirty(ent);
     }
 
     private void SyncActiveCameraNetList(Entity<SurveillanceCameraProgramComponent> ent)
@@ -589,7 +579,6 @@ public sealed partial class OxydCameraSystem
                 else
                     curProg.StatusMessage = "Download failed: local hard drive full.";
 
-                Dirty(progUid, curProg);
                 UpdateProgramUi(progUid, compUid, curProg);
             },
             OnAborted = (_, reason) =>
@@ -598,7 +587,6 @@ public sealed partial class OxydCameraSystem
                     return;
 
                 curProg.StatusMessage = $"Log download aborted: {reason}";
-                Dirty(progUid, curProg);
                 UpdateProgramUi(progUid, compUid, curProg);
             }
         });

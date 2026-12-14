@@ -50,7 +50,7 @@ public readonly record struct NetworkServiceSubscriptionChangedEvent(
 
 public sealed partial class NetworkRouterSystem : EntitySystem
 {
-    [Dependency] private SharedDeviceGuidSystem _guid = default!;
+    [Dependency] private DeviceGuidSystem _guid = default!;
     [Dependency] private NetworkBandwidthSystem _bandwidth = default!;
     [Dependency] private SharedFileSystemSystem _fileSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;

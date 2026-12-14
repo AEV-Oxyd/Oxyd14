@@ -52,6 +52,9 @@ public sealed partial class AirAlarmSystem : EntitySystem
     private static readonly ProtoId<SourcePortPrototype> PortAirAlarmStatusSource = "AirAlarmStatusSource";
     private static readonly ProtoId<SourcePortPrototype> PortMachineStatusSender = "MachineStatusSender";
 
+    private const float UiSyncDelay = 1f;
+    private float _embTimer;
+
     #region Device Network API
 
     // -- API --
@@ -179,13 +182,12 @@ public sealed partial class AirAlarmSystem : EntitySystem
         SubscribeLocalEvent<AirAlarmComponent, DeviceListUpdateEvent>(OnDeviceListUpdate);
         SubscribeLocalEvent<AirAlarmComponent, ComponentInit>(OnInit);
         SubscribeLocalEvent<AirAlarmComponent, MapInitEvent>(OnMapInit);
-        SubscribeLocalEvent<AirAlarmComponent, ComponentShutdown>(OnShutdown);
-        SubscribeLocalEvent<AirAlarmComponent, AfterActivatableUIOpenEvent>(OnActivate);
         SubscribeLocalEvent<AirAlarmComponent, SignalReceivedEvent<ComputerDeviceLinkPayload>>(OnComputerDeviceLinkSignal);
         SubscribeLocalEvent<AirAlarmComponent, SignalReceivedEvent<ComputerPacket>>(OnComputerPacketSignal);
 
         Subs.BuiEvents<AirAlarmComponent>(SharedAirAlarmInterfaceKey.Key, subs =>
         {
+            subs.Event<BoundUIOpenedEvent>(OnBoundUiOpened);
             subs.Event<BoundUIClosedEvent>(OnClose);
             subs.Event<AirAlarmResyncAllDevicesMessage>(OnResyncAll);
             subs.Event<AirAlarmUpdateAlarmModeMessage>(OnUpdateAlarmMode);
@@ -608,10 +610,12 @@ public sealed partial class AirAlarmSystem : EntitySystem
     {
         if (args.Powered)
         {
+            SyncRegisterAllDevices(uid);
             return;
         }
 
         ForceCloseAllInterfaces(uid);
+        RemComp<ActiveAirAlarmUiComponent>(uid);
         component.CurrentModeUpdater = null;
         component.KnownDevices.Clear();
         component.ScrubberData.Clear();
@@ -619,10 +623,17 @@ public sealed partial class AirAlarmSystem : EntitySystem
         component.VentData.Clear();
     }
 
+    private void OnBoundUiOpened(EntityUid uid, AirAlarmComponent component, BoundUIOpenedEvent args)
+    {
+        EnsureComp<ActiveAirAlarmUiComponent>(uid);
+        SyncAllDevices(uid);
+        UpdateUI(uid, component);
+    }
+
     private void OnClose(EntityUid uid, AirAlarmComponent component, BoundUIClosedEvent args)
     {
         if (!_ui.IsUiOpen(uid, SharedAirAlarmInterfaceKey.Key))
-            RemoveActiveInterface(uid);
+            RemComp<ActiveAirAlarmUiComponent>(uid);
     }
 
     private void OnInit(EntityUid uid, AirAlarmComponent comp, ComponentInit args)
@@ -635,18 +646,6 @@ public sealed partial class AirAlarmSystem : EntitySystem
         // for mapped linked air alarms, start with high so when it changes for the first time it goes from high to low
         // without this the output would suddenly get sent a low signal after nothing which is bad
         _deviceLink.SendSignal(uid, GetPort(comp), true);
-    }
-
-    private void OnShutdown(EntityUid uid, AirAlarmComponent component, ComponentShutdown args)
-    {
-        _activeUserInterfaces.Remove(uid);
-    }
-
-    private void OnActivate(EntityUid uid, AirAlarmComponent component, AfterActivatableUIOpenEvent args)
-    {
-        AddActiveInterface(uid);
-        SyncAllDevices(uid);
-        UpdateUI(uid, component);
     }
 
     private void OnResyncAll(EntityUid uid, AirAlarmComponent component, AirAlarmResyncAllDevicesMessage args)
@@ -979,25 +978,6 @@ public sealed partial class AirAlarmSystem : EntitySystem
 
     #region UI
 
-    // List of active user interfaces.
-    private readonly HashSet<EntityUid> _activeUserInterfaces = new();
-
-    /// <summary>
-    ///     Adds an active interface to be updated.
-    /// </summary>
-    private void AddActiveInterface(EntityUid uid)
-    {
-        _activeUserInterfaces.Add(uid);
-    }
-
-    /// <summary>
-    ///     Removes an active interface from the system update loop.
-    /// </summary>
-    private void RemoveActiveInterface(EntityUid uid)
-    {
-        _activeUserInterfaces.Remove(uid);
-    }
-
     /// <summary>
     ///     Force closes all interfaces currently open related to this air alarm.
     /// </summary>
@@ -1083,22 +1063,33 @@ public sealed partial class AirAlarmSystem : EntitySystem
         EmitAirAlarmStatusPacket(uid, alarm);
     }
 
-    private const float Delay = 8f;
-    private float _timer;
-
     public override void Update(float frameTime)
     {
-        _timer += frameTime;
-        if (_timer >= Delay)
+        base.Update(frameTime);
+
+        var synced = new HashSet<EntityUid>();
+        var activeQuery = EntityQueryEnumerator<ActiveAirAlarmUiComponent, AirAlarmComponent>();
+        while (activeQuery.MoveNext(out var uid, out var active, out _))
         {
-            _timer = 0f;
-            var synced = new HashSet<EntityUid>();
-            foreach (var uid in _activeUserInterfaces)
+            if (!_ui.IsUiOpen(uid, SharedAirAlarmInterfaceKey.Key))
             {
-                if (synced.Add(uid))
-                    SyncAllSensors(uid);
+                RemCompDeferred<ActiveAirAlarmUiComponent>(uid);
+                continue;
             }
 
+            active.Accumulator += frameTime;
+            if (active.Accumulator < UiSyncDelay)
+                continue;
+
+            active.Accumulator -= UiSyncDelay;
+            if (synced.Add(uid))
+                SyncAllDevices(uid);
+        }
+
+        _embTimer += frameTime;
+        if (_embTimer >= UiSyncDelay)
+        {
+            _embTimer -= UiSyncDelay;
             var embQuery = EntityQueryEnumerator<AirAlarmComponent, EmbeddedComputerHostComponent>();
             while (embQuery.MoveNext(out var uid, out var alarm, out var host))
             {
@@ -1106,7 +1097,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
                     continue;
 
                 if (synced.Add(uid))
-                    SyncAllSensors(uid);
+                    SyncAllDevices(uid);
                 EmitAirAlarmStatusPacket(uid, alarm);
             }
         }
