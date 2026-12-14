@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 12/11/2026 11:31:05
-  entityCount: 3696
+  entityCount: 3703
 maps:
 - 23
 grids:
@@ -25075,49 +25075,49 @@ entities:
       pos: 81.338554,6.671567
 - proto: OxydStationNetworkRouter
   entities:
-  - uid: 3691
+  - uid: 3697
     components:
     - type: Transform
       parent: 1
       pos: 45.5,66.5
 - proto: OxydBaseDataServer
   entities:
-  - uid: 3692
+  - uid: 3698
     components:
     - type: Transform
       parent: 1
       pos: 46.5,66.5
 - proto: OxydStationManifestServer
   entities:
-  - uid: 3693
+  - uid: 3699
     components:
     - type: Transform
       parent: 1
       pos: 47.5,66.5
 - proto: OxydStationRecordsServer
   entities:
-  - uid: 3694
+  - uid: 3700
     components:
     - type: Transform
       parent: 1
       pos: 48.5,66.5
 - proto: OxydStationNewsServer
   entities:
-  - uid: 3695
+  - uid: 3701
     components:
     - type: Transform
       parent: 1
       pos: 49.5,66.5
 - proto: OxydGpsServer
   entities:
-  - uid: 3696
+  - uid: 3702
     components:
     - type: Transform
       parent: 1
       pos: 50.5,66.5
 - proto: OxydResearchAndDevelopmentServer
   entities:
-  - uid: 3697
+  - uid: 3703
     components:
     - type: Transform
       parent: 1
