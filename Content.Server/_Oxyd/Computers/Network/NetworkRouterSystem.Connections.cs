@@ -78,8 +78,7 @@ public sealed partial class NetworkRouterSystem
             }
 
             if (connectionType != NetworkConnectionType.DeviceControl &&
-                connectionType != NetworkConnectionType.RecordSubscription &&
-                connectionType != NetworkConnectionType.ResearchSubscription &&
+                !IsServiceSubscriptionType(connectionType) &&
                 _computer.IsHostLocked(tComp, targetComp))
             {
                 error = "Target host machine is physically locked.";
@@ -175,8 +174,7 @@ public sealed partial class NetworkRouterSystem
         var srcGuid = EnsureDeviceGuid(sComp);
         var dstGuid = EnsureDeviceGuid(targetUid);
         var protoTag = connectionType.ToProtocolTag();
-        var connId = (connectionType == NetworkConnectionType.RecordSubscription ||
-                      connectionType == NetworkConnectionType.ResearchSubscription) &&
+        var connId = IsServiceSubscriptionType(connectionType) &&
                      credentials.InitiatorProgramUid is { Valid: true } subProgUid
             ? $"{protoTag}-{srcGuid}-{dstGuid}-{subProgUid.Id}"
             : $"{protoTag}-{srcGuid}-{dstGuid}";
@@ -739,7 +737,8 @@ public sealed partial class NetworkRouterSystem
 
     public static bool IsServiceSubscriptionType(NetworkConnectionType type) =>
         type == NetworkConnectionType.ResearchSubscription ||
-        type == NetworkConnectionType.RecordSubscription;
+        type == NetworkConnectionType.RecordSubscription ||
+        type == NetworkConnectionType.GpsSubscription;
 
     public static bool TryGetServiceTypeForComponent(Type compType, out NetworkConnectionType serviceType)
     {
@@ -1005,6 +1004,18 @@ public sealed partial class NetworkRouterSystem
             return fallback;
         }
 
+        if (serviceType == NetworkConnectionType.GpsSubscription)
+        {
+            if (_dataServer.TryFindAvailableGpsServer(sComp, out var gpsSrvUid, out _))
+            {
+                var gpsSrvComp = UnwrapComputerEntity(gpsSrvUid);
+                if (gpsSrvComp != sComp && IsServerOperational(gpsSrvUid))
+                    return gpsSrvUid;
+            }
+
+            return null;
+        }
+
         return null;
     }
 
@@ -1117,6 +1128,44 @@ public sealed partial class NetworkRouterSystem
         }
 
         return false;
+    }
+
+    public void ReconcileServiceSubscribers(
+        EntityUid serverUid,
+        NetworkConnectionType serviceType,
+        string reason = "Service state changed.")
+    {
+        if (!TryGetRegistry(out var reg) || reg == null ||
+            !reg.ServiceSubscribersByType.TryGetValue(serviceType, out var subscribers) ||
+            subscribers.Count == 0)
+        {
+            return;
+        }
+
+        var routerUid = FindNearestRouter(serverUid)?.Owner;
+        var serverNet = routerUid != null ? GetRouterNetwork(routerUid.Value) : null;
+        var snapshot = subscribers.ToList();
+        foreach (var compUid in snapshot)
+        {
+            if (!Exists(compUid) || TerminatingOrDeleted(compUid) ||
+                !_serviceSubQuery.TryComp(compUid, out var subs))
+            {
+                subscribers.Remove(compUid);
+                continue;
+            }
+
+            if (routerUid != null && !IsEntityReachableFromRouterOrNetwork(compUid, routerUid, serverNet))
+                continue;
+
+            var entriesSnapshot = subs.Subscriptions.ToList();
+            foreach (var entry in entriesSnapshot)
+            {
+                if (entry.ServiceType != serviceType)
+                    continue;
+
+                TryBindServiceSubscription(compUid, entry, notifyOnChange: true, reason: reason);
+            }
+        }
     }
 
     private void ReconcileServiceSubscribersForNewServer(

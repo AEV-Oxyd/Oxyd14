@@ -5,6 +5,7 @@ using Content.Server.CriminalRecords.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Access;
 using Content.Shared.Lock;
@@ -88,6 +89,21 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnStationRecordsHardwareChanged(Entity<StationRecordsProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        SyncStationRecords(ent.Owner, args.ComputerUid, ent.Comp, null);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStationRecordsServiceSubscriptionChanged(Entity<StationRecordsProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.RecordSubscription)
+            return;
+
+        SyncStationRecords(ent.Owner, args.ComputerUid, ent.Comp, null);
+    }
+
+    [SubscribeLocalEvent]
     private void OnStationRecordsDeactivated(Entity<StationRecordsProgramComponent> ent, ref ProgramDeactivatedEvent args)
     {
         _router.CloseRecordSubscriptionsForProgram(args.ComputerUid, ent.Owner);
@@ -136,6 +152,21 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnCriminalRecordsHardwareChanged(Entity<CriminalRecordsProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        SyncCriminalRecords(ent.Owner, args.ComputerUid, ent.Comp, null);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCriminalRecordsServiceSubscriptionChanged(Entity<CriminalRecordsProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.RecordSubscription)
+            return;
+
+        SyncCriminalRecords(ent.Owner, args.ComputerUid, ent.Comp, null);
+    }
+
+    [SubscribeLocalEvent]
     private void OnCriminalRecordsDeactivated(Entity<CriminalRecordsProgramComponent> ent, ref ProgramDeactivatedEvent args)
     {
         _router.CloseRecordSubscriptionsForProgram(args.ComputerUid, ent.Owner);
@@ -172,9 +203,20 @@ public sealed partial class RecordsProgramsSystem : EntitySystem
         foreach (var progUid in comp.RunningPrograms)
         {
             if (TryComp<StationRecordsProgramComponent>(progUid, out var st))
-                SendStationRecordsFromLocalCache(progUid, compUid, st, true, locked ? "Console locked." : "Console unlocked.", null);
+            {
+                if (locked)
+                    SendStationRecordsFromLocalCache(progUid, compUid, st, true, "Console locked.", null);
+                else
+                    SyncStationRecords(progUid, compUid, st, null);
+            }
+
             if (TryComp<CriminalRecordsProgramComponent>(progUid, out var cr))
-                SendCriminalRecordsFromLocalCache(progUid, compUid, cr, true, locked ? "Console locked." : "Console unlocked.", null);
+            {
+                if (locked)
+                    SendCriminalRecordsFromLocalCache(progUid, compUid, cr, true, "Console locked.", null);
+                else
+                    SyncCriminalRecords(progUid, compUid, cr, null);
+            }
         }
     }
 

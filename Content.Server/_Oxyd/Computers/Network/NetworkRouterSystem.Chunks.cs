@@ -750,7 +750,11 @@ public sealed partial class NetworkRouterSystem
         if (added && appliedRouters != null && TryGetServiceTypeForComponent(compType, out var serviceType))
         {
             foreach (var rUid in appliedRouters)
+            {
                 ReconcileServiceSubscribersForNewServer(rUid, uid, serviceType);
+                if (serviceType == NetworkConnectionType.RecordSubscription)
+                    ReconcileServiceSubscribersForNewServer(rUid, uid, NetworkConnectionType.GpsSubscription);
+            }
         }
     }
 
@@ -760,7 +764,10 @@ public sealed partial class NetworkRouterSystem
             ReconcileServiceSubscribersForNewServer(routerUid, deviceUid, NetworkConnectionType.ResearchSubscription);
 
         if (HasComp<DataServerComponent>(deviceUid))
+        {
             ReconcileServiceSubscribersForNewServer(routerUid, deviceUid, NetworkConnectionType.RecordSubscription);
+            ReconcileServiceSubscribersForNewServer(routerUid, deviceUid, NetworkConnectionType.GpsSubscription);
+        }
 
         var compUid = UnwrapComputerEntity(deviceUid);
         if (_serviceSubQuery.HasComp(compUid))

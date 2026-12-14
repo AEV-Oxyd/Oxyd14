@@ -39,6 +39,8 @@ public sealed partial class NetworkMasterSystem : EntitySystem
 
         Subs.BuiEvents<NetworkMasterProgramComponent>(ProgramUiKey.Key, subs =>
         {
+            subs.Event<BoundUIOpenedEvent>(OnBuiOpened);
+            subs.Event<BoundUIClosedEvent>(OnBuiClosed);
             subs.Event<NetworkMasterActionMessage>(OnActionMessage);
         });
     }
@@ -46,12 +48,14 @@ public sealed partial class NetworkMasterSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStartup(Entity<NetworkMasterProgramComponent> ent, ref ProgramStartupEvent args)
     {
+        _router.SubscribeToService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Network Master GPS Subscription");
         ScanAndUpdateUi(ent.Owner, ent.Comp);
     }
 
     [SubscribeLocalEvent]
     private void OnActivated(Entity<NetworkMasterProgramComponent> ent, ref ProgramActivatedEvent args)
     {
+        _router.SubscribeToService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Network Master GPS Subscription");
         if (IsOnScanCooldown(ent.Comp, out _) && ent.Comp.LastScanState != null)
         {
             PushCachedState(ent.Owner, ent.Comp, ent.Comp.StatusMessage);
@@ -59,6 +63,52 @@ public sealed partial class NetworkMasterSystem : EntitySystem
         }
 
         ScanAndUpdateUi(ent.Owner, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDeactivated(Entity<NetworkMasterProgramComponent> ent, ref ProgramDeactivatedEvent args)
+    {
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Network master deactivated.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnTerminated(Entity<NetworkMasterProgramComponent> ent, ref ProgramTerminatedEvent args)
+    {
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Network master terminated.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHardwareChanged(Entity<NetworkMasterProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        ScanAndUpdateUi(ent.Owner, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnServiceSubscriptionChanged(Entity<NetworkMasterProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.GpsSubscription)
+            return;
+
+        ScanAndUpdateUi(ent.Owner, ent.Comp);
+    }
+
+    private void OnBuiOpened(Entity<NetworkMasterProgramComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        var compUid = _router.ResolveComputerFromProgram(ent.Owner);
+        if (compUid.IsValid())
+            _router.SubscribeToService(compUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Network Master GPS Subscription");
+
+        ScanAndUpdateUi(ent.Owner, ent.Comp);
+    }
+
+    private void OnBuiClosed(Entity<NetworkMasterProgramComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (!_ui.HasUi(ent.Owner, ProgramUiKey.Key) || !_ui.IsUiOpen(ent.Owner, ProgramUiKey.Key))
+        {
+            var compUid = _router.ResolveComputerFromProgram(ent.Owner);
+            if (compUid.IsValid())
+                _router.UnsubscribeFromService(compUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Network master closed.");
+        }
     }
 
     private void OnActionMessage(Entity<NetworkMasterProgramComponent> ent, ref NetworkMasterActionMessage msg)

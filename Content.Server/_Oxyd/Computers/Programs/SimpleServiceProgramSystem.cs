@@ -2,6 +2,7 @@ using Content.Server._Oxyd.Computers.Network;
 using Content.Server._Oxyd.Computers.Servers;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Hardware;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.Servers;
 using Robust.Server.GameObjects;
@@ -112,6 +113,13 @@ public sealed partial class SimpleServiceProgramSystem : EntitySystem
                 }
 
                 _router.UpdateDeviceGroupingTags(dsEnt.Owner);
+                if (string.Equals(svcId, DataServerSystem.GpsServiceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _router.ReconcileServiceSubscribers(
+                        dsEnt.Owner,
+                        NetworkConnectionType.GpsSubscription,
+                        enabled ? "GPS service enabled." : "GPS service disabled.");
+                }
                 _router.RefreshAllRouterProgramUis();
 
                 ent.Comp.StatusMessage = enabled ? $"{svcName} ENABLED." : $"{svcName} DISABLED.";

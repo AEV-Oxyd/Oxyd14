@@ -345,6 +345,10 @@ public sealed partial class RecordsProgramsSystem
             return;
         }
 
+        // Always register as a RecordSubscription listener so the router automatically binds
+        // and notifies this program when connectivity or a DataServer later comes online.
+        _router.SubscribeToService(compUid, progUid, NetworkConnectionType.RecordSubscription, "Criminal Records Subscription");
+
         if (_router.HasActiveNetworkCard(compUid) && _router.IsNetworkConnected(compUid))
         {
             var router = _router.FindNearestRouter(compUid);

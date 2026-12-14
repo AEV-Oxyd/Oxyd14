@@ -19,18 +19,21 @@ public sealed partial class OxydCameraSystem
     [SubscribeLocalEvent]
     private void OnProgramStartup(Entity<SurveillanceCameraProgramComponent> ent, ref ProgramStartupEvent args)
     {
+        _router.SubscribeToService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Surveillance Camera GPS Subscription");
         UpdateProgramUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
     private void OnProgramActivated(Entity<SurveillanceCameraProgramComponent> ent, ref ProgramActivatedEvent args)
     {
+        _router.SubscribeToService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Surveillance Camera GPS Subscription");
         UpdateProgramUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
     private void OnProgramDeactivated(Entity<SurveillanceCameraProgramComponent> ent, ref ProgramDeactivatedEvent args)
     {
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Surveillance camera deactivated.");
         DisconnectAllCameras(ent, args.ComputerUid);
         ent.Comp.IsAuthorized = false;
         ent.Comp.AuthorizedByLabel = string.Empty;
@@ -41,6 +44,7 @@ public sealed partial class OxydCameraSystem
     [SubscribeLocalEvent]
     private void OnProgramTerminated(Entity<SurveillanceCameraProgramComponent> ent, ref ProgramTerminatedEvent args)
     {
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Surveillance camera terminated.");
         DisconnectAllCameras(ent, args.ComputerUid);
         ent.Comp.ActiveViewers.Clear();
         ent.Comp.IsAuthorized = false;
@@ -52,8 +56,25 @@ public sealed partial class OxydCameraSystem
     private void OnProgramShutdown(Entity<SurveillanceCameraProgramComponent> ent, ref ComponentShutdown args)
     {
         var compUid = _programQuery.TryComp(ent.Owner, out var prog) ? prog.Computer : null;
+        if (compUid != null)
+            _router.UnsubscribeFromService(compUid.Value, ent.Owner, NetworkConnectionType.GpsSubscription, "Surveillance camera shutdown.");
         DisconnectAllCameras(ent, compUid);
         ent.Comp.ActiveViewers.Clear();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHardwareChanged(Entity<SurveillanceCameraProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        UpdateProgramUi(ent.Owner, args.ComputerUid, ent.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnServiceSubscriptionChanged(Entity<SurveillanceCameraProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.GpsSubscription)
+            return;
+
+        UpdateProgramUi(ent.Owner, args.ComputerUid, ent.Comp);
     }
 
     [SubscribeLocalEvent]
@@ -197,6 +218,7 @@ public sealed partial class OxydCameraSystem
 
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
         {
+            _router.SubscribeToService(compUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Surveillance Camera GPS Subscription");
             UpdateProgramUi(ent.Owner, compUid, ent.Comp);
         }
     }
@@ -221,6 +243,8 @@ public sealed partial class OxydCameraSystem
         if (ent.Comp.ActiveViewers.Count == 0)
         {
             var compUid = _programQuery.TryComp(ent.Owner, out var prog) ? prog.Computer : null;
+            if (compUid != null)
+                _router.UnsubscribeFromService(compUid.Value, ent.Owner, NetworkConnectionType.GpsSubscription, "Surveillance camera closed.");
             DisconnectAllCameras(ent, compUid);
             if (compUid != null)
                 UpdateProgramUi(ent.Owner, compUid.Value, ent.Comp);

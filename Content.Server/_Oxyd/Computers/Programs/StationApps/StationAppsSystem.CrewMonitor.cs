@@ -1,6 +1,8 @@
 using System.Linq;
 using System.Numerics;
+using Content.Server._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers;
+using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared.Damage.Components;
 using Content.Shared.Medical.SuitSensors;
@@ -17,22 +19,65 @@ public sealed partial class StationAppsSystem
     // =========================================================================
 
     [SubscribeLocalEvent]
-    private void OnCrewMonitorStartup(Entity<CrewMonitorProgramComponent> ent, ref ProgramStartupEvent args) => UpdateCrewMonitorUi(ent.Owner, args.ComputerUid);
+    private void OnCrewMonitorStartup(Entity<CrewMonitorProgramComponent> ent, ref ProgramStartupEvent args)
+    {
+        _router.SubscribeToService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Crew Monitor GPS Subscription");
+        UpdateCrewMonitorUi(ent.Owner, args.ComputerUid);
+    }
+
     [SubscribeLocalEvent]
-    private void OnCrewMonitorActivated(Entity<CrewMonitorProgramComponent> ent, ref ProgramActivatedEvent args) => UpdateCrewMonitorUi(ent.Owner, args.ComputerUid);
+    private void OnCrewMonitorActivated(Entity<CrewMonitorProgramComponent> ent, ref ProgramActivatedEvent args)
+    {
+        _router.SubscribeToService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Crew Monitor GPS Subscription");
+        UpdateCrewMonitorUi(ent.Owner, args.ComputerUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrewMonitorDeactivated(Entity<CrewMonitorProgramComponent> ent, ref ProgramDeactivatedEvent args)
+    {
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Crew monitor deactivated.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrewMonitorTerminated(Entity<CrewMonitorProgramComponent> ent, ref ProgramTerminatedEvent args)
+    {
+        _router.UnsubscribeFromService(args.ComputerUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Crew monitor terminated.");
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrewMonitorHardwareChanged(Entity<CrewMonitorProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        UpdateCrewMonitorUi(ent.Owner, args.ComputerUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCrewMonitorServiceSubscriptionChanged(Entity<CrewMonitorProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+    {
+        if (args.ServiceType != NetworkConnectionType.GpsSubscription)
+            return;
+
+        UpdateCrewMonitorUi(ent.Owner, args.ComputerUid);
+    }
 
     private void OnCrewMonitorBuiOpened(Entity<CrewMonitorProgramComponent> ent, ref BoundUIOpenedEvent args)
     {
         var active = EnsureComp<ActiveCrewMonitorComponent>(ent.Owner);
         active.NextSync = _timing.CurTime + TimeSpan.FromSeconds(1.0);
         if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+        {
+            _router.SubscribeToService(compUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Crew Monitor GPS Subscription");
             UpdateCrewMonitorUi(ent.Owner, compUid);
+        }
     }
 
     private void OnCrewMonitorBuiClosed(Entity<CrewMonitorProgramComponent> ent, ref BoundUIClosedEvent args)
     {
         if (!_ui.HasUi(ent.Owner, ProgramUiKey.Key) || !_ui.IsUiOpen(ent.Owner, ProgramUiKey.Key))
+        {
             RemCompDeferred<ActiveCrewMonitorComponent>(ent.Owner);
+            if (_programQuery.TryComp(ent.Owner, out var prog) && prog.Computer is { } compUid)
+                _router.UnsubscribeFromService(compUid, ent.Owner, NetworkConnectionType.GpsSubscription, "Crew monitor closed.");
+        }
     }
 
     private void OnCrewMonitorRefresh(Entity<CrewMonitorProgramComponent> ent, ref CrewMonitorRefreshMessage args)

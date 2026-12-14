@@ -25,6 +25,16 @@ public sealed partial class DataServerSystem
     /// </summary>
     public bool IsGpsServiceAvailable(EntityUid originCompUid, out string error)
     {
+        return TryFindAvailableGpsServer(originCompUid, out _, out error);
+    }
+
+    /// <summary>
+    /// Resolves an operational GPS service (<c>GpsService</c>) host (local or remote on the network)
+    /// that has required apps and operational GPS telemetry hardware.
+    /// </summary>
+    public bool TryFindAvailableGpsServer(EntityUid originCompUid, out EntityUid serverUid, out string error)
+    {
+        serverUid = EntityUid.Invalid;
         error = string.Empty;
 
         if (TryGetDataServer(originCompUid, out var selfDs) &&
@@ -44,6 +54,7 @@ public sealed partial class DataServerSystem
                 return false;
             }
 
+            serverUid = selfDs.Owner;
             return true;
         }
 
@@ -122,6 +133,7 @@ public sealed partial class DataServerSystem
             return false;
         }
 
+        serverUid = srvEnt.Owner;
         return true;
     }
 

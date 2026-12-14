@@ -23,6 +23,7 @@ public enum NetworkConnectionType : byte
     ServiceRequest = 9,
     RecordSubscription = 10,
     ResearchSubscription = 11,
+    GpsSubscription = 12,
 }
 
 public static class NetworkConnectionTypeExtensions
@@ -40,6 +41,7 @@ public static class NetworkConnectionTypeExtensions
         NetworkConnectionType.ServiceRequest => "SVC",
         NetworkConnectionType.RecordSubscription => "RECSUB",
         NetworkConnectionType.ResearchSubscription => "RESSUB",
+        NetworkConnectionType.GpsSubscription => "GPSSUB",
         _ => "NET",
     };
 }

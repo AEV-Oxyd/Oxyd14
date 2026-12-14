@@ -63,6 +63,18 @@ public sealed partial class DataServerSystem : EntitySystem
         EnsureDownloadAccessComponent(ent.Owner);
     }
 
+    [SubscribeLocalEvent]
+    private void OnComputerHardwareChanged(Entity<OxydComputerComponent> ent, ref ComputerHardwareChangedEvent args)
+    {
+        if (TryGetDataServer(ent.Owner, out var dsEnt) && dsEnt.Comp.ServerProtocols.Contains(GpsServiceId))
+        {
+            _router.ReconcileServiceSubscribers(
+                dsEnt.Owner,
+                NetworkConnectionType.GpsSubscription,
+                "GPS server hardware changed.");
+        }
+    }
+
     private void EnforceUniqueNetworkProtocols(Entity<DataServerComponent> ent)
     {
         if (ent.Comp.ServerProtocols.Count == 0)
