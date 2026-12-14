@@ -8,12 +8,11 @@ namespace Content.Client._Oxyd.Computers.Programs;
 
 /// <summary>
 /// Reusable Network Configuration card embedded inside OS System tabs (Desktop NTOS, Embedded OS, Server OS).
-/// Displays configured SSID, discovered in-range networks (click to connect, with a password overlay for
-/// secured networks), and a Disconnect action.
+/// Displays discovered in-range networks (click to connect, with a password overlay for secured networks)
+/// and a Disconnect action on a single compact line.
 /// </summary>
 public sealed class OsNetworkConfigPanel : ContentPanelContainer
 {
-    private readonly ContentLabel _statusLabel;
     private readonly ContentButton _disconnectBtn;
     private readonly ContentWrapContainer _availableNetworksWrap;
     private readonly ContentPanelContainer _passwordOverlay;
@@ -49,27 +48,30 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
             ContentMarginBottomOverride = 8
         };
 
-        var netCol = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            SeparationOverride = 6
-        };
-
-        var headerRow = new ContentBoxContainer
+        var mainRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             SeparationOverride = 8
         };
 
-        headerRow.AddChild(new ContentLabel
+        mainRow.AddChild(new ContentLabel
         {
-            Text = "NETWORK CONFIGURATION",
+            Text = "NETWORK CONFIG",
             FontColorOverride = Color.FromHex("#00D4FF"),
-            HorizontalExpand = true,
+            WordWrap = false,
             VerticalAlignment = VAlignment.Center
         });
+
+        _availableNetworksWrap = new ContentWrapContainer
+        {
+            Name = $"{namePrefix}AvailableNetworksWrap",
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            HorizontalSeparation = 6,
+            VerticalSeparation = 4
+        };
+        mainRow.AddChild(_availableNetworksWrap);
 
         _disconnectBtn = new ContentButton
         {
@@ -80,27 +82,9 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
             VerticalAlignment = VAlignment.Center
         };
         _disconnectBtn.OnPressed += _ => _onDisconnect();
-        headerRow.AddChild(_disconnectBtn);
-        netCol.AddChild(headerRow);
+        mainRow.AddChild(_disconnectBtn);
 
-        _statusLabel = new ContentLabel
-        {
-            Name = $"{namePrefix}NetworkStatusLabel",
-            Text = "Network: Auto (Open)",
-            FontColorOverride = Color.FromHex("#E0F7FA"),
-            HorizontalExpand = true
-        };
-        netCol.AddChild(_statusLabel);
-
-        _availableNetworksWrap = new ContentWrapContainer
-        {
-            Name = $"{namePrefix}AvailableNetworksWrap",
-            HorizontalSeparation = 6,
-            VerticalSeparation = 4
-        };
-        netCol.AddChild(_availableNetworksWrap);
-
-        AddChild(netCol);
+        AddChild(mainRow);
 
         // Password prompt overlay for secured networks
         _passwordOverlay = new ContentPanelContainer
@@ -255,9 +239,6 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
             }
         }
 
-        var ssidText = string.IsNullOrEmpty(hw.ConfiguredSsid) ? "Auto (Open)" : hw.ConfiguredSsid;
-        var linkText = hw.IsNetworkDisconnected ? "DISCONNECTED" : (hw.NetworkLabel ?? "OFFLINE");
-        _statusLabel.Text = $"Configured SSID: {ssidText}{(hw.HasNetworkPassword ? " [Password Set]" : "")}   |   Link: {linkText}";
         _disconnectBtn.Disabled = hw.IsNetworkDisconnected;
 
         _availableNetworksWrap.RemoveAllChildren();
@@ -265,8 +246,9 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
         {
             _availableNetworksWrap.AddChild(new ContentLabel
             {
-                Text = "No networks detected in range.",
-                FontColorOverride = Color.FromHex("#8899AA")
+                Text = "No networks in range.",
+                FontColorOverride = Color.FromHex("#8899AA"),
+                VerticalAlignment = VAlignment.Center
             });
             return;
         }
@@ -276,14 +258,9 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
             var capturedNetId = net.NetworkId == "(Default Open)" ? string.Empty : net.NetworkId;
             var capturedDisplayName = net.NetworkId;
             var requiresPassword = net.RequiresPassword;
-            var lockTag = requiresPassword ? " [SECURED]" : " [OPEN]";
-            var connTag = net.IsConnected ? " *" : string.Empty;
             var netBtn = new ContentButton
             {
-                Text = $"{net.NetworkId}{lockTag}{connTag}",
-                ToolTip = requiresPassword
-                    ? "Click to enter password and connect"
-                    : "Click to connect",
+                Text = net.NetworkId,
                 Pressed = net.IsConnected,
                 MinHeight = 24
             };
