@@ -98,12 +98,6 @@ public sealed class StationRecordsUiControl : ProgramUiControl
         };
         _lockBanner.AddChild(_lockBannerLabel);
 
-        var topRow = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 6
-        };
         _headerLabel = new ContentLabel
         {
             Name = "StationRecordsHeaderLabel",
@@ -112,11 +106,7 @@ public sealed class StationRecordsUiControl : ProgramUiControl
             HorizontalExpand = true,
             VerticalAlignment = VAlignment.Center
         };
-        var refreshBtn = new ContentButton { Name = "StationRecordsRefreshBtn", Text = "Sync Network", MinWidth = 104 };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new StationRecordsActionMessage(StationRecordsAction.Refresh));
-        topRow.AddChild(_headerLabel);
-        topRow.AddChild(refreshBtn);
-        root.AddChild(topRow);
+        root.AddChild(_headerLabel);
 
         _statusLabel = new ContentLabel
         {

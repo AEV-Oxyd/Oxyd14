@@ -106,18 +106,6 @@ public sealed class CriminalRecordsUiControl : ProgramUiControl
         };
         _lockBanner.AddChild(_lockBannerLabel);
 
-        var topRow = new ContentBoxContainer
-        {
-            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 6
-        };
-        var refreshBtn = new ContentButton { Name = "CriminalRecordsRefreshBtn", Text = "Sync Network", MinWidth = 104 };
-        refreshBtn.OnPressed += _ => SendProgramMessage(new CriminalRecordsActionMessage(CriminalRecordsAction.Refresh));
-        topRow.AddChild(new Robust.Client.UserInterface.Control { HorizontalExpand = true });
-        topRow.AddChild(refreshBtn);
-        root.AddChild(topRow);
-
         _statusLabel = new ContentLabel
         {
             Text = "Connecting to Data Server...",
