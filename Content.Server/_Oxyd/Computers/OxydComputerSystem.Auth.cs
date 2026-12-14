@@ -529,7 +529,7 @@ public sealed partial class OxydComputerSystem
 
         // 3) Actor's worn/carried ID card when physically in range.
         if (cardUid == null && inPhysicalRange && _idCard.TryFindIdCard(actor, out var foundCard))
-            cardUid = foundCard.Owner;
+            cardUid = foundCard.Value.Owner;
 
         if (cardUid == null || !Exists(cardUid.Value))
         {

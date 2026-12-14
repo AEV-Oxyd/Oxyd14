@@ -25,6 +25,7 @@ using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.ScreenSharing;
 using Content.Shared._Oxyd.Computers.Tools;
 using Content.Shared.Access.Components;
+using Content.Shared.APC;
 using Content.Shared.Interaction;
 using Content.Shared.Atmos.Monitor;
 using Content.Shared.Atmos.Monitor.Components;
@@ -1060,7 +1061,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
         {
             SEntMan.RemoveComponent<Content.Shared.Access.Components.AccessReaderComponent>(apcUid);
             Server.System<LockSystem>().Unlock(apcUid, null);
-            initialBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            initialBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
         });
 
         await Activate();
@@ -1085,7 +1086,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var afterBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            var afterBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             Assert.That(afterBreaker, Is.EqualTo(!initialBreaker));
         });
     }
@@ -1164,7 +1165,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
             SEntMan.RemoveComponent<Content.Shared.Access.Components.AccessReaderComponent>(apcUid);
             Server.System<LockSystem>().Unlock(apcUid, null);
-            initialBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            initialBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             apcCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(apcUid).ComputerEntity!.Value;
 
             wsUid = SEntMan.SpawnEntity("OxydWorkstationComputer", coords);
@@ -1276,7 +1277,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var afterBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            var afterBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             Assert.That(afterBreaker, Is.EqualTo(!initialBreaker), "Clicking Toggle Breaker inside RemoteScreenView must relay click and toggle server APC state.");
         });
 
@@ -1370,7 +1371,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
             SEntMan.RemoveComponent<Content.Shared.Access.Components.AccessReaderComponent>(apcUid);
             Server.System<LockSystem>().Unlock(apcUid, null);
-            initialBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            initialBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             var apcCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(apcUid).ComputerEntity!.Value;
             apcGuid = routerSys.EnsureDeviceGuid(apcCompUid);
 
@@ -1586,7 +1587,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var afterBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            var afterBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             Assert.That(afterBreaker, Is.EqualTo(!initialBreaker),
                 "Remote screen clicking must continue toggling server APC state after already-open target window is closed.");
         });
@@ -1611,7 +1612,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var afterReopenBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            var afterReopenBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             Assert.That(afterReopenBreaker, Is.EqualTo(initialBreaker),
                 "Remote screen clicking must still work after reopening a previously closed target UI.");
         });
@@ -1644,7 +1645,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
             SEntMan.RemoveComponent<Content.Shared.Access.Components.AccessReaderComponent>(apcUid);
             Server.System<LockSystem>().Unlock(apcUid, null);
-            initialBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            initialBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             var apcCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(apcUid).ComputerEntity!.Value;
             apcGuid = routerSys.EnsureDeviceGuid(apcCompUid);
 
@@ -1838,7 +1839,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var afterBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            var afterBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             Assert.That(afterBreaker, Is.EqualTo(!initialBreaker));
         });
 
@@ -1880,7 +1881,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var afterSecondToggle = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            var afterSecondToggle = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             Assert.That(afterSecondToggle, Is.EqualTo(initialBreaker));
         });
 
@@ -1911,7 +1912,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcUid = SEntMan.SpawnEntity("APCBasic", coords);
             SEntMan.RemoveComponent<Content.Shared.Access.Components.AccessReaderComponent>(apcUid);
             Server.System<LockSystem>().Unlock(apcUid, null);
-            initialBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            initialBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             apcCompUid = SEntMan.GetComponent<EmbeddedComputerHostComponent>(apcUid).ComputerEntity!.Value;
             apcGuid = routerSys.EnsureDeviceGuid(apcCompUid);
         });
@@ -2048,7 +2049,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            var afterBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcUid).MainBreakerEnabled;
+            var afterBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcUid).MainBreakerEnabled;
             Assert.That(afterBreaker, Is.EqualTo(!initialBreaker));
         });
 
@@ -7112,8 +7113,8 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             apcBGuid = routerSys.EnsureDeviceGuid(apcBCompUid);
             alarmBGuid = routerSys.EnsureDeviceGuid(alarmBCompUid);
 
-            initialApcABreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcAUid).MainBreakerEnabled;
-            initialApcBBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcBUid).MainBreakerEnabled;
+            initialApcABreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcAUid).MainBreakerEnabled;
+            initialApcBBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcBUid).MainBreakerEnabled;
 
             // Put an Engineering .acc file on powerConsoleHost's drive
             Assert.That(fsSys.TryFindFileSystem(powerCompUid, out var pDrive, out var pFs), Is.True);
@@ -7141,7 +7142,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcAUid).MainBreakerEnabled,
+            Assert.That(SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcAUid).MainBreakerEnabled,
                 Is.EqualTo(initialApcABreaker),
                 "Remote APC Control must block breaker toggle before authorizing to that APC.");
         });
@@ -7154,7 +7155,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcAUid).MainBreakerEnabled,
+            Assert.That(SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcAUid).MainBreakerEnabled,
                 Is.EqualTo(!initialApcABreaker),
                 "Authorizing to APC Alpha via .acc file must allow toggling APC Alpha's breaker.");
         });
@@ -7167,7 +7168,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcBUid).MainBreakerEnabled,
+            Assert.That(SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcBUid).MainBreakerEnabled,
                 Is.EqualTo(initialApcBBreaker),
                 "Authorizing APC Alpha must NOT automatically authorize APC Beta (per-APC authorization required).");
 
@@ -7182,7 +7183,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(apcBUid).MainBreakerEnabled,
+            Assert.That(SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(apcBUid).MainBreakerEnabled,
                 Is.EqualTo(!initialApcBBreaker),
                 "Swiping an Engineering ID card while APC Beta is selected must authorize APC Beta.");
         });
@@ -9231,7 +9232,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
             remoteApcHost = SEntMan.SpawnEntity("APCBasic", coords);
             Assert.That(compSys.EnsureComputerBoundToHost((remoteApcHost, SEntMan.GetComponent<EmbeddedComputerHostComponent>(remoteApcHost)), out var remoteApcComp), Is.True);
             remoteApcGuid = Server.System<NetworkRouterSystem>().EnsureDeviceGuid(remoteApcComp);
-            initialBreaker = SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(remoteApcHost).MainBreakerEnabled;
+            initialBreaker = SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(remoteApcHost).MainBreakerEnabled;
 
             // Ensure APC is locked first -> sending toggle_breaker must be blocked by lock
             Server.System<LockSystem>().Lock(remoteApcHost, null);
@@ -9248,7 +9249,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(remoteApcHost).MainBreakerEnabled,
+            Assert.That(SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(remoteApcHost).MainBreakerEnabled,
                 Is.EqualTo(initialBreaker),
                 "Locked APC must ignore remote toggle_breaker packet from Packet Sniffer.");
 
@@ -9267,7 +9268,7 @@ public sealed class OxydComputerRefactorTests : InteractionTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<Content.Server.Power.Components.ApcComponent>(remoteApcHost).MainBreakerEnabled,
+            Assert.That(SEntMan.GetComponent<Content.Shared.APC.ApcComponent>(remoteApcHost).MainBreakerEnabled,
                 Is.EqualTo(!initialBreaker),
                 "Sending 'toggle_breaker' to an unlocked remote APC's ApcCommandSink from Packet Sniffer must toggle its breaker.");
 

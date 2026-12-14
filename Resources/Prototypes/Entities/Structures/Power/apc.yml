@@ -76,7 +76,6 @@
   - type: PowerProvider
     voltage: Apc
   - type: Apc
-    voltage: Apc
   - type: EmbeddedComputerHost
     computerPrototype: BaseOxydApcEmbeddedController
     borderColor: "#e5821e"

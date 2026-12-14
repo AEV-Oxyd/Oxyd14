@@ -154,7 +154,7 @@ public sealed partial class KioskOsSystem : EntitySystem
             cardUid = inserted;
 
         if (cardUid == null && _idCard.TryFindIdCard(actor, out var wornCard))
-            cardUid = wornCard.Owner;
+            cardUid = wornCard.Value.Owner;
 
         if (cardUid == null || !Exists(cardUid.Value))
         {

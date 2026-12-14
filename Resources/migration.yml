@@ -1177,6 +1177,12 @@ voicesensor: VoiceSensor
 AirlockChapelStandardGlassLocked: AirlockChapelGlassLocked
 AirlockStandardGlass: AirlockGlass
 
+# 2026-10-30
+PlushieArachind: PlushieArachnid
+
+# 2026-11-19
+ShardCrystalRandom: CrystalShardSpawner
+
 # 2026-12-14 Oxyd NTOS migrated devices
 # Chem Dispensers
 ChemDispenserEmpty: OxydChemDispenserEmpty

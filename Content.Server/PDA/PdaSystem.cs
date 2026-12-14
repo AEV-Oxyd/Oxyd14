@@ -22,6 +22,7 @@ using Content.Shared.Light;
 using Content.Shared.Light.EntitySystems;
 using Content.Shared.PDA;
 using Content.Shared.PDA.Ringer;
+using Content.Shared.Station.Events;
 using Content.Shared.Store.Components;
 using Content.Shared.VoiceMask;
 using Robust.Shared.Containers;
@@ -244,9 +245,9 @@ namespace Content.Server.PDA
                 var query = EntityQueryEnumerator<PdaComponent>();
                 while (query.MoveNext(out var uid, out var comp))
                 {
-                    if (comp.ContainedId == idCard.Owner)
+                    if (comp.ContainedId == idCard.Value)
                     {
-                        comp.OwnerName = idCard.Comp.FullName;
+                        comp.OwnerName = idCard.Value.Comp.FullName;
                         Dirty(uid, comp);
                         NotifyHardwareStateChanged(uid, comp);
                     }

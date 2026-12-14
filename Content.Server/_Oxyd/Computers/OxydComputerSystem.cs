@@ -27,6 +27,7 @@ using Content.Shared.Lock;
 using Content.Shared.PDA;
 using Content.Shared.Popups;
 using Content.Shared.Power;
+using Content.Shared.Power.Components;
 using Content.Shared.UserInterface;
 using Robust.Server.GameStates;
 using Robust.Shared.Audio;

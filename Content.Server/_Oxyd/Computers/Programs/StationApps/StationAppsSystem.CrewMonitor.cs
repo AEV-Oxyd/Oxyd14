@@ -113,12 +113,12 @@ public sealed partial class StationAppsSystem
 
             if (_idCard.TryFindIdCard(wearer, out var idCard))
             {
-                if (!string.IsNullOrWhiteSpace(idCard.Comp.FullName))
-                    name = idCard.Comp.FullName;
-                if (!string.IsNullOrWhiteSpace(idCard.Comp.LocalizedJobTitle))
-                    jobTitle = idCard.Comp.LocalizedJobTitle;
-                if (!string.IsNullOrWhiteSpace(idCard.Comp.JobIcon))
-                    jobIcon = idCard.Comp.JobIcon;
+                if (!string.IsNullOrWhiteSpace(idCard.Value.Comp.FullName))
+                    name = idCard.Value.Comp.FullName;
+                if (!string.IsNullOrWhiteSpace(idCard.Value.Comp.LocalizedJobTitle))
+                    jobTitle = idCard.Value.Comp.LocalizedJobTitle;
+                if (!string.IsNullOrWhiteSpace(idCard.Value.Comp.JobIcon))
+                    jobIcon = idCard.Value.Comp.JobIcon;
             }
 
             if (recordsByName.TryGetValue(name, out var genRec))

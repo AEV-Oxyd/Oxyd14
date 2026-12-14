@@ -429,19 +429,19 @@ public sealed partial class DataServerSystem
                 var hasMindOrActor = (TryComp<MindContainerComponent>(mobUid, out var mind) && mind.HasMind) ||
                                      HasComp<ActorComponent>(mobUid);
                 var hasCard = _idCard.TryFindIdCard(mobUid, out var cardEnt) &&
-                              !string.IsNullOrWhiteSpace(cardEnt.Comp.FullName);
+                              !string.IsNullOrWhiteSpace(cardEnt.Value.Comp.FullName);
                 if (!hasMindOrActor && !hasCard)
                     continue;
 
-                var personName = hasCard ? cardEnt!.Comp.FullName! : mobMeta.EntityName;
+                var personName = hasCard ? cardEnt!.Value.Comp.FullName! : mobMeta.EntityName;
                 if (string.IsNullOrWhiteSpace(personName) || !seenNames.Add(personName))
                     continue;
 
-                var jobTitle = hasCard && !string.IsNullOrWhiteSpace(cardEnt!.Comp.LocalizedJobTitle)
-                    ? cardEnt.Comp.LocalizedJobTitle!
+                var jobTitle = hasCard && !string.IsNullOrWhiteSpace(cardEnt!.Value.Comp.LocalizedJobTitle)
+                    ? cardEnt.Value.Comp.LocalizedJobTitle!
                     : "Passenger";
-                var jobIcon = hasCard && !string.IsNullOrWhiteSpace(cardEnt!.Comp.JobIcon.Id)
-                    ? cardEnt.Comp.JobIcon.Id
+                var jobIcon = hasCard && !string.IsNullOrWhiteSpace(cardEnt!.Value.Comp.JobIcon.Id)
+                    ? cardEnt.Value.Comp.JobIcon.Id
                     : "JobIconPassenger";
 
                 var row = $"{RecordsDbCodec.SanitizeField(personName)}\t{RecordsDbCodec.SanitizeField(jobTitle)}\t\t{RecordsDbCodec.SanitizeField(jobIcon)}";

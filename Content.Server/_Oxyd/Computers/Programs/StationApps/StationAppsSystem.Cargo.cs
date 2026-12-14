@@ -195,21 +195,16 @@ public sealed partial class StationAppsSystem
             ? new ProtoId<CargoAccountPrototype>(comp.AuthenticatedAccountProto)
             : ResolveConsoleDefaultAccount(compUid, bankComp);
 
-        if (!orderDb.Orders.TryGetValue(accountProto, out var list))
-        {
-            list = new List<CargoOrderData>();
-            orderDb.Orders[accountProto] = list;
-        }
-
-        if (list.Count >= MaxCargoOrdersPerAccount)
+        if (orderDb.Orders.Count(o => o.Account == accountProto) >= MaxCargoOrdersPerAccount)
         {
             comp.StatusMessage = $"Order queue full (max {MaxCargoOrdersPerAccount} pending orders per account).";
             return;
         }
 
         var orderId = ++orderDb.NumOrdersCreated;
-        var order = new CargoOrderData(orderId, product.ID, qty, requester, reason, accountProto);
-        list.Add(order);
+        var radioChannel = _proto.TryIndex(accountProto, out var accProto) ? accProto.RadioChannel : null;
+        var order = new CargoOrderData(orderId, product.ID, qty, requester, reason, accountProto, radioChannel);
+        orderDb.Orders.Add(order);
         comp.StatusMessage = $"Queued request #{orderId}: {qty}x {product.Name} (${product.Cost * qty}). Authenticate bank account to approve & withdraw.";
     }
 
@@ -242,13 +237,7 @@ public sealed partial class StationAppsSystem
             return;
         }
 
-        if (!orderDb.Orders.TryGetValue(authAccount, out var list))
-        {
-            list = new List<CargoOrderData>();
-            orderDb.Orders[authAccount] = list;
-        }
-
-        if (list.Count >= MaxCargoOrdersPerAccount)
+        if (orderDb.Orders.Count(o => o.Account == authAccount) >= MaxCargoOrdersPerAccount)
         {
             comp.StatusMessage = $"Order queue full (max {MaxCargoOrdersPerAccount} pending orders per account).";
             return;
@@ -281,13 +270,14 @@ public sealed partial class StationAppsSystem
             MaxCargoReasonLength);
 
         var orderId = ++orderDb.NumOrdersCreated;
-        var order = new CargoOrderData(orderId, product.ID, qty, requester, reason, authAccount)
+        var radioChannel = _proto.TryIndex(authAccount, out var authAccProto) ? authAccProto.RadioChannel : null;
+        var order = new CargoOrderData(orderId, product.ID, qty, requester, reason, authAccount, radioChannel)
         {
             Approved = true,
             Approver = $"{requester} [{resolvedAccountId}]",
             ApprovingConsole = GetNetEntity(compUid)
         };
-        list.Add(order);
+        orderDb.Orders.Add(order);
 
         _audio.PlayPvs(new SoundPathSpecifier("/Audio/Effects/Cargo/ping.ogg"), compUid);
         comp.StatusMessage = $"Order #{orderId} paid & approved: {qty}x {product.Name} (-${totalCost} withdrawn from {resolvedAccountId}, remaining: ${remainingBalance}).";
@@ -333,13 +323,7 @@ public sealed partial class StationAppsSystem
             return;
         }
 
-        CargoOrderData? targetOrder = null;
-        foreach (var list in orderDb.Orders.Values)
-        {
-            targetOrder = list.FirstOrDefault(o => o.OrderId == msg.OrderId && !o.Approved);
-            if (targetOrder != null)
-                break;
-        }
+        var targetOrder = orderDb.Orders.FirstOrDefault(o => o.OrderId == msg.OrderId && !o.Approved);
 
         if (targetOrder == null || !_proto.TryIndex<CargoProductPrototype>(targetOrder.Product, out var product))
         {
@@ -399,31 +383,28 @@ public sealed partial class StationAppsSystem
             return;
         }
 
-        foreach (var list in orderDb.Orders.Values)
+        var idx = orderDb.Orders.FindIndex(o => o.OrderId == msg.OrderId);
+        if (idx >= 0)
         {
-            var idx = list.FindIndex(o => o.OrderId == msg.OrderId);
-            if (idx >= 0)
+            var order = orderDb.Orders[idx];
+            if (order.Approved && order.Account != authAccount)
             {
-                var order = list[idx];
-                if (order.Approved && order.Account != authAccount)
-                {
-                    comp.StatusMessage = $"Removal denied: Approved order #{msg.OrderId} belongs to another account.";
-                    return;
-                }
-
-                list.RemoveAt(idx);
-                if (order.Approved && _proto.TryIndex<CargoProductPrototype>(order.Product, out var prod))
-                {
-                    var refund = prod.Cost * order.OrderQuantity;
-                    _cargo.UpdateBankAccount((stationUid, bankComp), refund, order.Account);
-                    comp.StatusMessage = $"Cancelled order #{msg.OrderId} and refunded ${refund} to {resolvedAccountId}.";
-                }
-                else
-                {
-                    comp.StatusMessage = $"Removed order #{msg.OrderId}.";
-                }
+                comp.StatusMessage = $"Removal denied: Approved order #{msg.OrderId} belongs to another account.";
                 return;
             }
+
+            orderDb.Orders.RemoveAt(idx);
+            if (order.Approved && _proto.TryIndex<CargoProductPrototype>(order.Product, out var prod))
+            {
+                var refund = prod.Cost * order.OrderQuantity;
+                _cargo.UpdateBankAccount((stationUid, bankComp), refund, order.Account);
+                comp.StatusMessage = $"Cancelled order #{msg.OrderId} and refunded ${refund} to {resolvedAccountId}.";
+            }
+            else
+            {
+                comp.StatusMessage = $"Removed order #{msg.OrderId}.";
+            }
+            return;
         }
 
         comp.StatusMessage = $"Order #{msg.OrderId} not found.";
@@ -536,11 +517,6 @@ public sealed partial class StationAppsSystem
 
         bankComp = EnsureComp<StationBankAccountComponent>(stationUid);
         orderDb = EnsureComp<StationCargoOrderDatabaseComponent>(stationUid);
-        foreach (var acc in bankComp.Accounts.Keys)
-        {
-            if (!orderDb.Orders.ContainsKey(acc))
-                orderDb.Orders[acc] = new List<CargoOrderData>();
-        }
     }
 
     private void UpdateCargoOrdersUi(EntityUid progUid, EntityUid compUid, CargoOrdersProgramComponent comp)
@@ -602,20 +578,17 @@ public sealed partial class StationAppsSystem
         }
 
         var orders = new List<CargoOrderEntryDto>();
-        foreach (var list in orderDb.Orders.Values)
+        foreach (var o in orderDb.Orders)
         {
-            foreach (var o in list)
-            {
-                orders.Add(new CargoOrderEntryDto(
-                    o.OrderId,
-                    o.Product.Id,
-                    o.OrderQuantity,
-                    o.Requester,
-                    o.Reason,
-                    o.Account.Id,
-                    o.Approved,
-                    o.Approver ?? string.Empty));
-            }
+            orders.Add(new CargoOrderEntryDto(
+                o.OrderId,
+                o.Product.Id,
+                o.OrderQuantity,
+                o.Requester,
+                o.Reason,
+                o.Account.Id,
+                o.Approved,
+                o.Approver ?? string.Empty));
         }
         orders.Sort((a, b) => b.OrderId.CompareTo(a.OrderId));
 

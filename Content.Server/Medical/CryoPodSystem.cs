@@ -1,7 +1,6 @@
 using System.Linq;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Piping.Unary.EntitySystems;
-using Content.Server.Medical.Components;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.NodeGroups;
 using Content.Server.NodeContainer.Nodes;
@@ -25,6 +24,7 @@ namespace Content.Server.Medical;
 public sealed partial class CryoPodSystem : SharedCryoPodSystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
+    [Dependency] private ContainerAirSystem _containerAir = default!;
     [Dependency] private GasCanisterSystem _gasCanisterSystem = default!;
     [Dependency] private GasAnalyzerSystem _gasAnalyzerSystem = default!;
     [Dependency] private HealthAnalyzerSystem _healthAnalyzerSystem = default!;
@@ -38,16 +38,6 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
     private static readonly ProtoId<SourcePortPrototype> PortCryoStatusSource = "CryoPodStatusSource";
     private static readonly ProtoId<SourcePortPrototype> PortMachineStatusSender = "MachineStatusSender";
 
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        SubscribeLocalEvent<CryoPodComponent, AtmosDeviceUpdateEvent>(OnCryoPodUpdateAtmosphere);
-        SubscribeLocalEvent<CryoPodComponent, GasAnalyzerScanEvent>(OnGasAnalyzed);
-        SubscribeLocalEvent<CryoPodComponent, SignalReceivedEvent<ComputerPacket>>(OnCryoComputerPacket);
-        SubscribeLocalEvent<CryoPodComponent, SignalReceivedEvent<ComputerDeviceLinkPayload>>(OnCryoDeviceLinkSignal);
-    }
 
     public override void Update(float frameTime)
     {
@@ -86,11 +76,11 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
 
     public CryoPodUserMessage? BuildCryoPodUiData(Entity<CryoPodComponent> entity)
     {
-        if (!TryComp(entity, out CryoPodAirComponent? air))
+        if (!_containerAir.TryGetAir(entity.Owner, out var air))
             return null;
 
         var patient = entity.Comp.BodyContainer.ContainedEntity;
-        var gasMix = _gasAnalyzerSystem.GenerateGasMixEntry("Cryo pod", air.Air);
+        var gasMix = _gasAnalyzerSystem.GenerateGasMixEntry("Cryo pod", air);
         var (beakerCapacity, beaker) = GetBeakerInfo(entity);
         var injecting = GetInjectingReagents(entity);
         var health = _healthAnalyzerSystem.GetHealthAnalyzerUiState(patient, true);
@@ -100,29 +90,31 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
         return new CryoPodUserMessage(gasMix, health, beakerCapacity, beaker, injecting, hasDamage);
     }
 
+    [SubscribeLocalEvent]
     private void OnCryoPodUpdateAtmosphere(Entity<CryoPodComponent> entity, ref AtmosDeviceUpdateEvent args)
     {
         if (!_nodeContainer.TryGetNode(entity.Owner, entity.Comp.PortName, out PortablePipeNode? portNode))
             return;
 
-        if (!TryComp(entity, out CryoPodAirComponent? cryoPodAir))
+        if (!_containerAir.TryGetAir(entity.Owner, out var air))
             return;
 
-        _atmosphereSystem.React(cryoPodAir.Air, portNode);
+        _atmosphereSystem.React(air, portNode);
 
         if (portNode.NodeGroup is PipeNet { NodeCount: > 1 } net)
         {
-            _gasCanisterSystem.MixContainerWithPipeNet(cryoPodAir.Air, net.Air);
+            _gasCanisterSystem.MixContainerWithPipeNet(air, net.Air);
         }
     }
 
+    [SubscribeLocalEvent]
     private void OnGasAnalyzed(Entity<CryoPodComponent> entity, ref GasAnalyzerScanEvent args)
     {
-        if (!TryComp(entity, out CryoPodAirComponent? cryoPodAir))
+        if (!_containerAir.TryGetAir(entity.Owner, out var air))
             return;
 
         args.GasMixtures ??= new List<(string, GasMixture?)>();
-        args.GasMixtures.Add((Name(entity.Owner), cryoPodAir.Air));
+        args.GasMixtures.Add((Name(entity.Owner), air));
         // If it's connected to a port, include the port side
         // multiply by volume fraction to make sure to send only the gas inside the analyzed pipe element, not the whole pipe system
         if (_nodeContainer.TryGetNode(entity.Owner, entity.Comp.PortName, out PipeNode? port) && port.Air.Volume != 0f)
@@ -134,6 +126,7 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
         }
     }
 
+    [SubscribeLocalEvent]
     private void OnCryoDeviceLinkSignal(Entity<CryoPodComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
     {
         if (args.Port != PortCryoCommandSink && args.Port != PortMachineCommandReceiver)
@@ -144,6 +137,7 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
             EmitCryoPodStatus(ent);
     }
 
+    [SubscribeLocalEvent]
     private void OnCryoComputerPacket(Entity<CryoPodComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
     {
         if (args.Port != PortCryoCommandSink && args.Port != PortMachineCommandReceiver)
@@ -206,10 +200,10 @@ public sealed partial class CryoPodSystem : SharedCryoPodSystem
         pkt.Set("PatientName", patient != null ? Name(patient.Value) : string.Empty);
         pkt.Set("HasDamage", patient != null && _damageable.GetTotalDamage(patient.Value) > 0);
 
-        if (TryComp<CryoPodAirComponent>(ent.Owner, out var air))
+        if (_containerAir.TryGetAir(ent.Owner, out var air))
         {
-            pkt.Set("Pressure", air.Air.Pressure.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
-            pkt.Set("Temperature", air.Air.Temperature.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+            pkt.Set("Pressure", air.Pressure.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+            pkt.Set("Temperature", air.Temperature.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         if (_deviceLink.GetLinkedSinks((ent.Owner, srcComp), PortCryoStatusSource).Any())

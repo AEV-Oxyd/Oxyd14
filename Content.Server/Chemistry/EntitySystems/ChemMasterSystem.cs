@@ -240,7 +240,7 @@ namespace Content.Server.Chemistry.EntitySystems
                 return;
             }
 
-            if (!_storageSystem.HasSpace((container, storage)))
+            if (storage.Grid.GetArea() - _storageSystem.GetCumulativeItemAreas((container, storage)) < message.Number)
             {
                 UpdateUiState(chemMaster, statusFeedback: "Output pill canister is full.");
                 return;
