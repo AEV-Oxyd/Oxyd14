@@ -336,7 +336,17 @@ public sealed class OsUiControl : BaseOsUiControl
         // ---------------------------------------------------------------------
         root.AddChild(ChildViewport);
 
-        AddChild(root);
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_networkPanel.PasswordOverlay, LayoutContainer.LayoutPreset.Wide);
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_networkPanel.PasswordOverlay);
+        AddChild(rootLayout);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -353,6 +363,8 @@ public sealed class OsUiControl : BaseOsUiControl
         _desktopScroll.Visible = activeView == OsShellView.Home;
         _systemView.Visible = activeView == OsShellView.System;
         ChildViewport.Visible = activeView == OsShellView.ActiveApp;
+        if (activeView != OsShellView.System)
+            _networkPanel.ClosePasswordOverlay();
 
         _topEjectDiskBtn.Visible = !string.IsNullOrWhiteSpace(state.InsertedDiskName);
         _nextAccPath = UpdateAccSelectorButton(_osAccBtn, state.Hardware);

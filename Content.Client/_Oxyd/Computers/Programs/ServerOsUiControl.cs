@@ -362,8 +362,10 @@ public sealed class ServerOsUiControl : BaseOsUiControl
         };
         LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
         LayoutContainer.SetAnchorAndMarginPreset(_dropdownOverlay, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_networkPanel.PasswordOverlay, LayoutContainer.LayoutPreset.Wide);
         rootLayout.AddChild(root);
         rootLayout.AddChild(_dropdownOverlay);
+        rootLayout.AddChild(_networkPanel.PasswordOverlay);
         AddChild(rootLayout);
     }
 
@@ -387,6 +389,8 @@ public sealed class ServerOsUiControl : BaseOsUiControl
         _homeView.Visible = activeView == OsShellView.Home;
         _systemView.Visible = activeView == OsShellView.System;
         ChildViewport.Visible = activeView == OsShellView.ActiveApp;
+        if (activeView != OsShellView.System)
+            _networkPanel.ClosePasswordOverlay();
 
         var bootAppPaths = new HashSet<string>(state.BootAlwaysRunApps, StringComparer.OrdinalIgnoreCase);
         var enabledServices = state.Services.Where(s => s.IsEnabled).ToList();

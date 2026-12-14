@@ -237,7 +237,17 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
         _portsView.AddChild(pScroll);
         root.AddChild(_portsView);
 
-        AddChild(root);
+        var rootLayout = new LayoutContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true
+        };
+        LayoutContainer.SetAnchorAndMarginPreset(root, LayoutContainer.LayoutPreset.Wide);
+        LayoutContainer.SetAnchorAndMarginPreset(_networkPanel.PasswordOverlay, LayoutContainer.LayoutPreset.Wide);
+        rootLayout.AddChild(root);
+        rootLayout.AddChild(_networkPanel.PasswordOverlay);
+        AddChild(rootLayout);
     }
 
     public override void UpdateProgramState(BoundUserInterfaceState raw)
@@ -267,6 +277,8 @@ public sealed class EmbeddedOsUiControl : BaseOsUiControl
         _appsView.Visible = activeView == OsShellView.Home;
         _portsView.Visible = activeView == OsShellView.System;
         ChildViewport.Visible = activeView == OsShellView.ActiveApp;
+        if (activeView != OsShellView.System)
+            _networkPanel.ClosePasswordOverlay();
 
         PopulateRunningAppTabs(
             _activeAppsBar,

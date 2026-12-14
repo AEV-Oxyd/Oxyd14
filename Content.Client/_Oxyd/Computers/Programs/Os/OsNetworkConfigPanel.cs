@@ -8,17 +8,26 @@ namespace Content.Client._Oxyd.Computers.Programs;
 
 /// <summary>
 /// Reusable Network Configuration card embedded inside OS System tabs (Desktop NTOS, Embedded OS, Server OS).
-/// Displays configured SSID, discovered in-range networks, and Connect/Auto/Disconnect actions.
+/// Displays configured SSID, discovered in-range networks (click to connect, with a password overlay for
+/// secured networks), and a Disconnect action.
 /// </summary>
 public sealed class OsNetworkConfigPanel : ContentPanelContainer
 {
     private readonly ContentLabel _statusLabel;
+    private readonly ContentButton _disconnectBtn;
     private readonly ContentWrapContainer _availableNetworksWrap;
-    private readonly ContentLineEdit _ssidInput;
-    private readonly ContentLineEdit _passwordInput;
+    private readonly ContentPanelContainer _passwordOverlay;
+    private readonly ContentLabel _overlayNetworkLabel;
+    private readonly ContentLineEdit _overlayPasswordInput;
     private readonly Action<string, string> _onSetNetwork;
     private readonly Action _onDisconnect;
-    private string? _lastSyncedSsid;
+    private string _pendingSsid = string.Empty;
+
+    /// <summary>
+    /// Full-viewport modal overlay used to prompt for a password when connecting to a secured network.
+    /// Must be mounted into the host OS <see cref="LayoutContainer"/> with <see cref="LayoutContainer.LayoutPreset.Wide"/>.
+    /// </summary>
+    public ContentPanelContainer PasswordOverlay => _passwordOverlay;
 
     public OsNetworkConfigPanel(
         string namePrefix,
@@ -47,12 +56,32 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
             SeparationOverride = 6
         };
 
-        netCol.AddChild(new ContentLabel
+        var headerRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+
+        headerRow.AddChild(new ContentLabel
         {
             Text = "NETWORK CONFIGURATION",
             FontColorOverride = Color.FromHex("#00D4FF"),
-            HorizontalExpand = true
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
         });
+
+        _disconnectBtn = new ContentButton
+        {
+            Name = $"{namePrefix}NetworkDisconnectButton",
+            Text = "Disconnect",
+            MinWidth = 84,
+            MinHeight = 24,
+            VerticalAlignment = VAlignment.Center
+        };
+        _disconnectBtn.OnPressed += _ => _onDisconnect();
+        headerRow.AddChild(_disconnectBtn);
+        netCol.AddChild(headerRow);
 
         _statusLabel = new ContentLabel
         {
@@ -71,64 +100,147 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
         };
         netCol.AddChild(_availableNetworksWrap);
 
-        var inputRow = new ContentBoxContainer
+        AddChild(netCol);
+
+        // Password prompt overlay for secured networks
+        _passwordOverlay = new ContentPanelContainer
+        {
+            Name = $"{namePrefix}NetworkPasswordOverlay",
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Visible = false,
+            MouseFilter = MouseFilterMode.Stop,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#070D14D8")
+            }
+        };
+
+        var overlayCard = new ContentPanelContainer
+        {
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MinWidth = 320f,
+            MaxWidth = 400f,
+            PanelOverride = new StyleBoxFlat
+            {
+                BackgroundColor = Color.FromHex("#0D1824"),
+                BorderColor = Color.FromHex("#00C8EE"),
+                BorderThickness = new Thickness(1),
+                ContentMarginLeftOverride = 14,
+                ContentMarginRightOverride = 14,
+                ContentMarginTopOverride = 12,
+                ContentMarginBottomOverride = 12
+            }
+        };
+
+        var overlayCol = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+
+        var overlayHeaderRow = new ContentBoxContainer
         {
             Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
             HorizontalExpand = true,
+            SeparationOverride = 8
+        };
+
+        overlayHeaderRow.AddChild(new ContentLabel
+        {
+            Text = "CONNECT TO SECURED NETWORK",
+            FontColorOverride = Color.FromHex("#00D4FF"),
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center
+        });
+
+        var overlayCloseBtn = new ContentButton
+        {
+            Name = $"{namePrefix}NetworkOverlayCloseButton",
+            Text = "X",
+            MinWidth = 28,
+            MinHeight = 24
+        };
+        overlayCloseBtn.OnPressed += _ => ClosePasswordOverlay();
+        overlayHeaderRow.AddChild(overlayCloseBtn);
+        overlayCol.AddChild(overlayHeaderRow);
+
+        _overlayNetworkLabel = new ContentLabel
+        {
+            Name = $"{namePrefix}NetworkOverlaySsidLabel",
+            Text = "Network:",
+            FontColorOverride = Color.FromHex("#E0F7FA"),
+            HorizontalExpand = true
+        };
+        overlayCol.AddChild(_overlayNetworkLabel);
+
+        _overlayPasswordInput = new ContentLineEdit
+        {
+            Name = $"{namePrefix}NetworkOverlayPasswordInput",
+            HorizontalExpand = true,
+            PlaceHolder = "Enter network password..."
+        };
+        _overlayPasswordInput.OnTextEntered += _ => SubmitPasswordOverlay();
+        _overlayPasswordInput.OnCancelRequested += _ => ClosePasswordOverlay();
+        overlayCol.AddChild(_overlayPasswordInput);
+
+        var overlayActionsRow = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            HorizontalAlignment = HAlignment.Right,
             SeparationOverride = 6
         };
 
-        _ssidInput = new ContentLineEdit
+        var cancelBtn = new ContentButton
         {
-            Name = $"{namePrefix}NetworkSsidInput",
-            HorizontalExpand = true,
-            PlaceHolder = "Network SSID (blank = Auto)..."
+            Name = $"{namePrefix}NetworkOverlayCancelButton",
+            Text = "Cancel",
+            MinWidth = 72,
+            MinHeight = 26
         };
-
-        _passwordInput = new ContentLineEdit
-        {
-            Name = $"{namePrefix}NetworkPasswordInput",
-            HorizontalExpand = true,
-            PlaceHolder = "Network Password (optional)..."
-        };
+        cancelBtn.OnPressed += _ => ClosePasswordOverlay();
 
         var connectBtn = new ContentButton
         {
-            Name = $"{namePrefix}NetworkConnectButton",
+            Name = $"{namePrefix}NetworkOverlayConnectButton",
             Text = "Connect",
-            MinWidth = 76
+            MinWidth = 84,
+            MinHeight = 26
         };
-        connectBtn.OnPressed += _ => _onSetNetwork(_ssidInput.Text, _passwordInput.Text);
+        connectBtn.OnPressed += _ => SubmitPasswordOverlay();
 
-        var autoBtn = new ContentButton
-        {
-            Name = $"{namePrefix}NetworkAutoButton",
-            Text = "Auto",
-            MinWidth = 56
-        };
-        autoBtn.OnPressed += _ =>
-        {
-            _ssidInput.Text = string.Empty;
-            _passwordInput.Text = string.Empty;
-            _onSetNetwork(string.Empty, string.Empty);
-        };
+        overlayActionsRow.AddChild(cancelBtn);
+        overlayActionsRow.AddChild(connectBtn);
+        overlayCol.AddChild(overlayActionsRow);
 
-        var disconnectBtn = new ContentButton
-        {
-            Name = $"{namePrefix}NetworkDisconnectButton",
-            Text = "Disconnect",
-            MinWidth = 84
-        };
-        disconnectBtn.OnPressed += _ => _onDisconnect();
+        overlayCard.AddChild(overlayCol);
+        _passwordOverlay.AddChild(overlayCard);
+    }
 
-        inputRow.AddChild(_ssidInput);
-        inputRow.AddChild(_passwordInput);
-        inputRow.AddChild(connectBtn);
-        inputRow.AddChild(autoBtn);
-        inputRow.AddChild(disconnectBtn);
-        netCol.AddChild(inputRow);
+    public void ClosePasswordOverlay()
+    {
+        _pendingSsid = string.Empty;
+        _overlayPasswordInput.Clear();
+        _passwordOverlay.Visible = false;
+    }
 
-        AddChild(netCol);
+    private void OpenPasswordOverlay(string ssid, string displayName)
+    {
+        _pendingSsid = ssid;
+        _overlayNetworkLabel.Text = $"Network: {displayName}";
+        _overlayPasswordInput.Clear();
+        _passwordOverlay.Visible = true;
+        _overlayPasswordInput.GrabKeyboardFocus();
+    }
+
+    private void SubmitPasswordOverlay()
+    {
+        var ssid = _pendingSsid;
+        var password = _overlayPasswordInput.Text;
+        ClosePasswordOverlay();
+        _onSetNetwork(ssid, password);
     }
 
     public void Update(OsHardwareSummaryDto hw, bool hideWhenNoNic = false)
@@ -137,18 +249,16 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
         {
             Visible = hw.HasNetworkCard;
             if (!hw.HasNetworkCard)
+            {
+                ClosePasswordOverlay();
                 return;
+            }
         }
 
         var ssidText = string.IsNullOrEmpty(hw.ConfiguredSsid) ? "Auto (Open)" : hw.ConfiguredSsid;
         var linkText = hw.IsNetworkDisconnected ? "DISCONNECTED" : (hw.NetworkLabel ?? "OFFLINE");
         _statusLabel.Text = $"Configured SSID: {ssidText}{(hw.HasNetworkPassword ? " [Password Set]" : "")}   |   Link: {linkText}";
-
-        if (_lastSyncedSsid != hw.ConfiguredSsid)
-        {
-            _lastSyncedSsid = hw.ConfiguredSsid;
-            _ssidInput.Text = hw.ConfiguredSsid;
-        }
+        _disconnectBtn.Disabled = hw.IsNetworkDisconnected;
 
         _availableNetworksWrap.RemoveAllChildren();
         if (hw.AvailableNetworks.Count == 0)
@@ -164,22 +274,25 @@ public sealed class OsNetworkConfigPanel : ContentPanelContainer
         foreach (var net in hw.AvailableNetworks)
         {
             var capturedNetId = net.NetworkId == "(Default Open)" ? string.Empty : net.NetworkId;
-            var lockTag = net.RequiresPassword ? " [SECURED]" : " [OPEN]";
+            var capturedDisplayName = net.NetworkId;
+            var requiresPassword = net.RequiresPassword;
+            var lockTag = requiresPassword ? " [SECURED]" : " [OPEN]";
             var connTag = net.IsConnected ? " *" : string.Empty;
             var netBtn = new ContentButton
             {
                 Text = $"{net.NetworkId}{lockTag}{connTag}",
+                ToolTip = requiresPassword
+                    ? "Click to enter password and connect"
+                    : "Click to connect",
                 Pressed = net.IsConnected,
                 MinHeight = 24
             };
             netBtn.OnPressed += _ =>
             {
-                _ssidInput.Text = capturedNetId;
-                if (!net.RequiresPassword)
-                {
-                    _passwordInput.Text = string.Empty;
+                if (requiresPassword)
+                    OpenPasswordOverlay(capturedNetId, capturedDisplayName);
+                else
                     _onSetNetwork(capturedNetId, string.Empty);
-                }
             };
             _availableNetworksWrap.AddChild(netBtn);
         }
