@@ -21,7 +21,7 @@ public sealed partial class ResearchSystem
         Dirty(uid, component);
     }
 
-    private void OnServerShutdown(EntityUid uid, ResearchServerComponent component, ComponentShutdown args)
+    private void OnServerShutdown(EntityUid uid, ResearchServerComponent component, ref ComponentShutdown args)
     {
         foreach (var client in new List<EntityUid>(component.Clients))
         {
@@ -167,6 +167,14 @@ public sealed partial class ResearchSystem
         {
             RaiseLocalEvent(client, ref ev);
         }
+        var broadcast = new ResearchServerUpdatedEvent(uid);
+        RaiseLocalEvent(ref broadcast);
         Dirty(uid, component);
     }
 }
+
+/// <summary>
+/// Broadcast event raised whenever a <see cref="ResearchServerComponent"/>'s points or unlocked technologies change.
+/// </summary>
+[ByRefEvent]
+public readonly record struct ResearchServerUpdatedEvent(EntityUid Server);

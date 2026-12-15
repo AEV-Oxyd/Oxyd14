@@ -1,4 +1,4 @@
-﻿using Content.Shared.Database;
+using Content.Shared.Database;
 using Content.Shared.DeviceConfigurator.Components;
 using Content.Shared.DeviceNetwork;
 using Content.Shared.Popups;
@@ -16,10 +16,11 @@ public sealed partial class NetworkConfiguratorSystem
             return;
 
         if (!targetUid.HasValue || !configurator.Comp.ActiveDeviceLink.HasValue ||
+            !AccessCheck(configurator.Comp.ActiveDeviceLink.Value, userUid, configurator) ||
             !AccessCheck(targetUid.Value, userUid, configurator))
             return;
 
-        _uiSystem.OpenUi(configurator.Owner, NetworkConfiguratorUiKey.Link, userUid, true);
+        _uiSystem.OpenUi(configurator.Owner, NetworkConfiguratorUiKey.Link, userUid, _net.IsClient);
         configurator.Comp.DeviceLinkTarget = targetUid;
         DirtyField(configurator.AsNullable(), nameof(NetworkConfiguratorComponent.DeviceLinkTarget));
 
@@ -62,9 +63,9 @@ public sealed partial class NetworkConfiguratorSystem
         DirtyField(configurator.AsNullable(), nameof(NetworkConfiguratorComponent.ActiveDeviceList));
         DirtyField(targetUid.Value, list, nameof(DeviceListComponent.Configurators));
 
-        if (!_uiSystem.TryOpenUi(configurator.Owner, NetworkConfiguratorUiKey.Configure, userUid, true))
+        if (!_uiSystem.TryOpenUi(configurator.Owner, NetworkConfiguratorUiKey.Configure, userUid))
             return;
-        
+
         if (_uiSystem.TryGetOpenUi(configurator.Owner, NetworkConfiguratorUiKey.Configure, out var bui))
             bui.Update();
     }

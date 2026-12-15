@@ -1,0 +1,1024 @@
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerAlert
+  name: atmospheric alerts computer
+  description: Used to access the station's atmospheric automated alert system.
+  components:
+  - type: Computer
+    board: AlertsComputerCircuitboard
+  - type: ComputerVisuals
+    stateScreen: alert-0
+    stateKeys: atmos_key
+  - type: GenericVisualizer
+    visuals:
+      enum.AtmosAlertsComputerVisuals.ComputerLayerScreen:
+        enum.ComputerVisualLayers.Screen:
+          0: { state: alert-0 }
+          1: { state: alert-0 }
+          2: { state: alert-1 }
+          3: { state: alert-2 }
+          4: { state: alert-2 }
+  - type: AtmosAlertsComputer
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydAtmosConsoleEmbeddedController
+    borderColor: "#00D4FF"
+    title: "REMOTE ATMOS CONTROL"
+    subtitle: " | Atmospheric Network"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    singleUser: false
+    key: enum.ComputerUiKey.Key
+  - type: UserInterface
+    interfaces:
+        enum.AtmosAlertsComputerUiKey.Key:
+            type: AtmosAlertsComputerBoundUserInterface
+        enum.WiresUiKey.Key:
+          type: WiresBoundUserInterface
+  - type: GuideHelp
+    guides:
+    - AtmosphericAlertsComputer
+    - DeviceMonitoringAndControl
+  - type: AmbientMusicMarkerEngineering
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerAtmosMonitoring
+  name: atmospheric network monitor
+  description: Used to monitor the station's atmospheric networks.
+  components:
+  - type: Computer
+    board: AtmosMonitoringComputerCircuitboard
+  - type: ComputerVisuals
+    stateScreen: tank
+    stateKeys: atmos_key
+  - type: AtmosMonitoringConsole
+    navMapTileColor: "#1a1a1a"
+    navMapWallColor: "#404040"
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydAtmosConsoleEmbeddedController
+    borderColor: "#00D4FF"
+    title: "ATMOS NETWORK MONITOR"
+    subtitle: " | Remote Atmos Control"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    singleUser: false
+    key: enum.ComputerUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.AtmosMonitoringConsoleUiKey.Key:
+        type: AtmosMonitoringConsoleBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: GuideHelp
+    guides:
+    - AtmosphericNetworkMonitor
+    - DeviceMonitoringAndControl
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerPowerMonitoring
+  name: power monitoring computer
+  description: It monitors power levels across the station.
+  components:
+  - type: ComputerVisuals
+    stateScreen: power_monitor
+    stateKeys: power_key
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#c9c042"
+  - type: Computer
+    board: PowerComputerCircuitboard
+  - type: PowerMonitoringConsole
+  - type: PowerMonitoringCableNetworks
+  - type: NodeContainer
+    examinable: true
+    nodes:
+      hv:
+        !type:CableDeviceNode
+        nodeGroupID: HVPower
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydPowerConsoleEmbeddedController
+    borderColor: "#FFD166"
+    title: "POWER MONITORING & APC CONTROL"
+    subtitle: " | Engineering Grid"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    singleUser: false
+    key: enum.ComputerUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.PowerMonitoringConsoleUiKey.Key:
+        type: PowerMonitoringConsoleBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: AmbientMusicMarkerEngineering
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerMedicalRecords
+  name: medical records computer
+  description: This can be used to check medical records.
+  components:
+  - type: ComputerVisuals
+    stateScreen: medcomp
+    stateKeys: med_key
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#1f8c28"
+  - type: Computer
+    board: MedicalRecordsComputerCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydMedicalRecordsEmbeddedController
+    borderColor: "#44DDAA"
+    title: "MEDICAL & PERSONNEL RECORDS"
+    subtitle: " | Medical Console"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: AmbientMusicMarkerMedical
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerCriminalRecords
+  name: criminal records computer
+  description: An NTOS security console used to view and modify authoritative criminal records on station Data Servers.
+  components:
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCriminalRecordsEmbeddedController
+    borderColor: "#FF5566"
+    title: "CRIMINAL RECORDS"
+    subtitle: " | Security Console"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: Lock
+    locked: true
+    unlockOnClick: false
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: ComputerVisuals
+    stateScreen: explosive
+    stateKeys: security_key
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#1f8c28"
+  - type: Computer
+    board: CriminalRecordsComputerCircuitboard
+  - type: AccessReader
+    access: [["Security"]]
+  - type: GuideHelp
+    guides:
+    - CriminalRecords
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerStationRecords
+  name: station records computer
+  description: An NTOS records terminal accessing authoritative station personnel records on station Data Servers.
+  components:
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydRecordsEmbeddedController
+    borderColor: "#00D4FF"
+    title: "STATION RECORDS"
+    subtitle: " | Personnel Console"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#1f8c28"
+  - type: Computer
+    board: StationRecordsComputerCircuitboard
+  - type: GuideHelp
+    guides:
+    - Forensics
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerCrewMonitoring
+  name: crew monitoring console
+  description: Used to monitor active health sensors built into most of the crew's uniforms.
+  components:
+  - type: ComputerVisuals
+    stateScreen: crew
+    stateKeys: med_key
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#006400"
+  - type: Computer
+    board: CrewMonitoringComputerCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCrewMonitorEmbeddedController
+    borderColor: "#44DDAA"
+    title: "CREW MONITORING CONSOLE"
+    subtitle: " | Suit Sensor Telemetry"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+        enum.CrewMonitoringUIKey.Key:
+          type: CrewMonitoringBoundUserInterface
+        enum.WiresUiKey.Key:
+          type: WiresBoundUserInterface
+  - type: CrewMonitoringConsole
+  - type: DeviceNetwork
+    deviceNetId: Wireless
+    receiveFrequencyId: CrewMonitor
+    prefix: device-address-prefix-crew-monitor
+  - type: WirelessNetwork
+    range: 1200
+  - type: AmbientMusicMarkerMedical
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerResearchAndDevelopment
+  name: R&D computer
+  description: A computer used to interface with R&D tools and networked R&D servers.
+  components:
+  - type: ComputerVisuals
+    stateScreen: rdcomp
+    stateKeys: rd_key
+  - type: ActiveRadio
+    channels:
+    - Science
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydResearchConsoleEmbeddedController
+    borderColor: "#B211B2"
+    title: "R&D CONSOLE"
+    subtitle: " | Research Terminal"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: ApcPowerReceiver
+    powerLoad: 50
+  - type: PowerState
+    idlePowerDraw: 50
+    workingPowerDraw: 1000
+  - type: Computer
+    board: ResearchComputerCircuitboard
+  - type: AccessReader
+    access: [["Research"]]
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#b53ca1"
+  - type: GuideHelp
+    guides:
+    - Science
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerAnalysisConsole
+  name: analysis console
+  description: A computer used to interface with the artifact analyzer.
+  components:
+  - type: ComputerVisuals
+    stateScreen: artifact
+    stateKeys: tech_key
+  - type: AnalysisConsole
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydAnalysisConsoleEmbeddedController
+    borderColor: "#B53CA1"
+    title: "ANALYSIS CONSOLE"
+    subtitle: " | Xenoarchaeology"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceList
+  - type: DeviceNetwork
+    deviceNetId: Wired
+  - type: DeviceLinkSource
+    range: 5
+    ports:
+      - ArtifactAnalyzerSender
+      - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: ApcPowerReceiver
+    powerLoad: 50
+  - type: PowerState
+    idlePowerDraw: 50
+    workingPowerDraw: 1000
+  - type: Computer
+    board: AnalysisComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#b53ca1"
+  - type: GuideHelp
+    guides:
+    - AnalysisConsole
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerId
+  name: ID card computer
+  description: Terminal for programming Nanotrasen employee ID cards to access parts of the station.
+  components:
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydIdConsoleEmbeddedController
+    borderColor: "#3C88E6"
+    title: "ID AUTHORIZATION & MODIFICATION"
+    subtitle: " | Personnel Access Console"
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: Speech
+    speechVerb: Robotic
+    speechSounds: Pai
+  - type: ComputerVisuals
+    stateScreen: id
+    stateKeys: id_key
+  - type: Computer
+    board: IDComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#3c5eb5"
+  - type: ItemSlots
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerComms
+  name: communications computer
+  description: A computer used to make station wide announcements via keyboard, set the appropriate alert level, and call the emergency shuttle.
+  components:
+  - type: ComputerVisuals
+    stateScreen: comm
+  - type: AccessReader
+    access: [[ "Command" ]]
+  - type: CommunicationsConsole
+    title: comms-console-announcement-title-station
+  - type: DeviceNetwork
+    deviceNetId: Wireless
+    transmitFrequencyId: ShuttleTimer
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCommsConsoleEmbeddedController
+    borderColor: "#3C88E6"
+    title: "STATION COMMUNICATIONS"
+    subtitle: " | Command Console"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+      enum.CommunicationsConsoleUiKey.Key:
+        type: CommunicationsConsoleBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: Computer
+    board: CommsComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#3c5eb5"
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: OxydComputerComms
+  id: OxydSyndicateComputerComms
+  name: syndicate communications computer
+  description: A computer capable of remotely hacking into the station's communications systems. Using this to make an announcement will alert the station to your presence.
+  components:
+  - type: ComputerVisuals
+    stateScreen: comm_syndie
+    stateKeys: syndie_key
+  - type: AccessReader
+    access: [[ "NuclearOperative" ]]
+  - type: CommunicationsConsole
+    title: comms-console-announcement-title-nukie
+    color: "#ff0000"
+    canShuttle: false
+    global: true #announce to everyone they're about to fuck shit up
+    announceSentBy: false # The title already says who they are.
+    sound: /Audio/Announcements/war.ogg
+  - type: Computer
+    board: SyndicateCommsComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#f71713"
+
+- type: entity
+  parent: OxydComputerComms
+  id: OxydWizardComputerComms
+  name: wizard communications computer
+  description: A computer capable of magically projecting your speech to the station. Using this to make an announcement will alert the station to your presence.
+  components:
+  - type: ComputerVisuals
+    stateScreen: comm_wizard
+    stateKeys: wizard_key
+  - type: AccessReader
+    access: [[ "Wizard" ]]
+  - type: CommunicationsConsole
+    title: comms-console-announcement-title-wizard
+    color: "#ff00ff"
+    canShuttle: false
+    global: true #announce to everyone they're about to fuck shit up
+    announceSentBy: false
+    sound: /Audio/Announcements/war.ogg
+  - type: Computer
+    board: WizardCommsComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#F317F3"
+
+- type: entity
+  parent: OxydComputerComms
+  id: OxydCentcommComputerComms
+  name: central command communications computer
+  description: A computer used to make world wide announcements via keyboard. The superior cousin of the regular communications computer.
+  components:
+  - type: ComputerVisuals
+    stateScreen: comm_logs
+  - type: AccessReader
+    access: [[ "CentralCommand" ]]
+  - type: CommunicationsConsole
+    title: comms-console-announcement-title-centcom
+    color: "#1d8bad"
+    canShuttle: false
+    global: true
+  - type: Computer
+    board: CentcommCommsComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#00FF00"
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerSolarControl
+  name: solar control computer
+  description: A controller for solar panel arrays.
+  components:
+  - type: ComputerVisuals
+    stateScreen: solar_screen
+  - type: SolarControlConsole
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydSolarConsoleEmbeddedController
+    borderColor: "#E6E227"
+    title: "SOLAR ARRAY CONTROL"
+    subtitle: " | Power Generation"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+      enum.SolarControlConsoleUiKey.Key:
+        type: SolarControlConsoleBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: Computer
+    board: SolarControlComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#e6e227"
+  - type: GuideHelp
+    guides:
+    - SolarPanels
+    - Power
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  id: OxydComputerCargoOrders
+  parent: BaseComputerAiAccess
+  name: cargo request computer
+  description: Used to order supplies and approve requests.
+  components:
+  - type: ComputerVisuals
+    stateScreen: request
+  - type: CargoOrderConsole
+    removeLimitAccess: [ "Quartermaster" ]
+  - type: ActiveRadio
+    channels:
+    - Supply
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCargoOrdersEmbeddedController
+    borderColor: "#E0B034"
+    title: "CARGO SUPPLY & BANK ORDERS"
+    subtitle: " | Logistics Console"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+      enum.CargoConsoleUiKey.Orders:
+        type: CargoOrderConsoleBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: Computer
+    board: CargoRequestComputerCircuitboard
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#b89f25"
+  - type: AccessReader
+    access: [["Cargo"]]
+  - type: DeviceNetwork
+    deviceNetId: Wireless
+    receiveFrequencyId: BasicDevice
+  - type: WirelessNetwork
+    range: 200
+  - type: DeviceLinkSource
+    range: 200
+    ports:
+    - OrderSender
+    - MachineStatusSender
+  - type: GuideHelp
+    guides:
+    - Cargo
+
+# Request console variants.
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  id: OxydComputerCargoOrdersEngineering
+  parent: OxydComputerCargoOrders
+  name: engineering request computer
+  description: Used by the engineering department to order supplies.
+  components:
+  - type: ComputerVisuals
+    stateScreen: request-eng
+  - type: CargoOrderConsole
+    account: Engineering
+    announcementChannel: Engineering
+    removeLimitAccess: [ "ChiefEngineer" ]
+    mode: SendToPrimary
+  - type: ActiveRadio
+    channels:
+    - Engineering
+  - type: Computer
+    board: CargoRequestEngineeringComputerCircuitboard
+  - type: PointLight
+    color: "#c9c042"
+  - type: AccessReader
+    access: [["Engineering"]]
+  - type: AmbientMusicMarkerEngineering
+
+- type: entity
+  id: OxydComputerCargoOrdersMedical
+  parent: OxydComputerCargoOrders
+  name: medical request computer
+  description: Used by the medical department to order supplies.
+  components:
+  - type: ComputerVisuals
+    stateScreen: request-med
+  - type: CargoOrderConsole
+    account: Medical
+    announcementChannel: Medical
+    removeLimitAccess: [ "ChiefMedicalOfficer" ]
+    mode: SendToPrimary
+  - type: ActiveRadio
+    channels:
+    - Medical
+  - type: Computer
+    board: CargoRequestMedicalComputerCircuitboard
+  - type: PointLight
+    color: "#41e0fc"
+  - type: AccessReader
+    access: [["Medical"]]
+  - type: AmbientMusicMarkerMedical
+
+- type: entity
+  id: OxydComputerCargoOrdersScience
+  parent: OxydComputerCargoOrders
+  name: science request computer
+  description: Used by the science department to order supplies.
+  components:
+  - type: ComputerVisuals
+    stateScreen: request-sci
+  - type: CargoOrderConsole
+    account: Science
+    announcementChannel: Science
+    removeLimitAccess: [ "ResearchDirector" ]
+    mode: SendToPrimary
+  - type: ActiveRadio
+    channels:
+    - Science
+  - type: Computer
+    board: CargoRequestScienceComputerCircuitboard
+  - type: PointLight
+    color: "#b53ca1"
+  - type: AccessReader
+    access: [["Research"]]
+
+- type: entity
+  id: OxydComputerCargoOrdersSecurity
+  parent: OxydComputerCargoOrders
+  name: security request computer
+  description: Used by the security department to order supplies.
+  components:
+  - type: ComputerVisuals
+    stateScreen: request-sec
+  - type: CargoOrderConsole
+    account: Security
+    announcementChannel: Security
+    removeLimitAccess: [ "HeadOfSecurity" ]
+    mode: SendToPrimary
+  - type: ActiveRadio
+    channels:
+    - Security
+  - type: Computer
+    board: CargoRequestSecurityComputerCircuitboard
+  - type: PointLight
+    color: "#d11d00"
+  - type: AccessReader
+    access: [["Security"]]
+
+- type: entity
+  id: OxydComputerCargoOrdersService
+  parent: OxydComputerCargoOrders
+  name: service request computer
+  description: Used by the service department to order supplies.
+  components:
+  - type: ComputerVisuals
+    stateScreen: request-srv
+  - type: CargoOrderConsole
+    account: Service
+    announcementChannel: Service
+    removeLimitAccess: [ "HeadOfPersonnel" ]
+    mode: SendToPrimary
+  - type: ActiveRadio
+    channels:
+    - Service
+  - type: Computer
+    board: CargoRequestServiceComputerCircuitboard
+  - type: PointLight
+    color: "#afe837"
+  - type: AccessReader
+    access: [["Service"], ["Theatre"]]
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerCloningConsole
+  name: cloning console computer
+  description: The centerpiece of the cloning system, medicine's greatest accomplishment. It has lots of ports and wires.
+  components:
+  - type: CloningConsole
+  - type: DeviceList
+  - type: DeviceNetwork
+    deviceNetId: Wired
+  - type: ComputerVisuals
+    stateScreen: dna
+  - type: Computer
+    board: CloningConsoleComputerCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCloningConsoleEmbeddedController
+    borderColor: "#1f8c28"
+    title: "CLONING CONSOLE"
+    subtitle: " | Genetics Subsystem"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: PointLight
+    radius: 1.5
+    energy: 4.0
+    color: "#1f8c28"
+  - type: DeviceLinkSource
+    range: 4
+    ports:
+      - MedicalScannerSender
+      - CloningPodSender
+      - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+      - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: UserInterface
+    interfaces:
+        enum.WiresUiKey.Key:
+          type: WiresBoundUserInterface
+  - type: Speech
+    speechVerb: Robotic
+    speechSounds: Pai
+  - type: GuideHelp
+    guides:
+    - Cloning
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputer
+  id: OxydComputerSurveillanceCameraMonitor
+  name: camera monitor
+  description: An NTOS surveillance camera monitor connecting to station Wi-Fi cameras via the closest network router.
+  components:
+  - type: ComputerVisuals
+    stateScreen: cameras
+    stateKeys: tech_key
+  - type: Computer
+    board: SurveillanceCameraMonitorCircuitboard
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydCameraMonitorEmbeddedController
+    borderColor: "#00D4FF"
+    title: "SURVEILLANCE MONITOR"
+    subtitle: " | Camera Network"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: ActivatableUIRequiresVision
+  - type: Transform
+    anchored: true
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: OxydComputerSurveillanceCameraMonitor
+  id: OxydComputerSurveillanceWirelessCameraMonitor
+  name: wireless camera monitor
+  description: A wireless NTOS surveillance camera monitor connecting via the station network router.
+  components:
+  - type: Computer
+    board: SurveillanceWirelessCameraMonitorCircuitboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerMassMedia
+  name: news manager console
+  description: Write your message to the world!
+  components:
+  - type: ComputerVisuals
+    stateScreen: service
+    stateKeys: service_keys
+  - type: Computer
+    board: ComputerMassMediaCircuitboard
+  - type: DeviceNetworkRequiresPower
+  - type: AccessReader
+    access: [[ "Service" ]]
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydNewsConsoleEmbeddedController
+    borderColor: "#FFE066"
+    title: "STATION NEWS TERMINAL"
+    subtitle: " | Mass Media"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: DeviceLinkSource
+    ports:
+    - MachineStatusSender
+  - type: DeviceLinkSink
+    ports:
+    - MachineCommandReceiver
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+    singleUser: false
+  - type: ActivatableUIRequiresVision
+  - type: Transform
+    anchored: true
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: Wires
+    layoutId: OxydComputerMotherboard
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: OxydComputerRoboticsControl
+  name: robotics control console
+  description: Used to remotely monitor the station's cyborgs.
+  components:
+  - type: ComputerVisuals
+    stateScreen: robot
+    stateKeys: rd_key
+  - type: RoboticsConsole
+    allowBorgControl: false
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydRoboticsConsoleEmbeddedController
+    borderColor: "#B211B2"
+    title: "ROBOTICS CONSOLE"
+    subtitle: " | Cyborg Telemetry"
+  - type: ContainerContainer
+    containers:
+      board: !type:Container
+        ents: []
+      computer_board: !type:ContainerSlot {}
+  - type: ActiveRadio
+    channels:
+    - Science
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: ApcPowerReceiver
+    powerLoad: 5
+  - type: PowerState
+    idlePowerDraw: 5
+    workingPowerDraw: 1000
+  - type: UIPowerState
+  - type: DeviceNetwork
+    deviceNetId: Wireless
+    receiveFrequencyId: RoboticsConsole
+    transmitFrequencyId: CyborgControl
+  - type: Computer
+    board: RoboticsConsoleCircuitboard
+  - type: AccessReader # only used for dangerous things
+    access: [["ResearchDirector"]]
+  - type: Wires
+    layoutId: OxydComputerMotherboard

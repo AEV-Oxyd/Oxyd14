@@ -14,7 +14,8 @@ public sealed partial class ItemSlotsSystem
         ItemSlot slot,
         EntityUid item,
         EntityUid? user,
-        bool excludeUserAudio = false)
+        bool excludeUserAudio = false,
+        bool playSound = true)
     {
         if (slot.ContainerSlot == null || !_containers.Insert(item, slot.ContainerSlot))
             return false;
@@ -26,7 +27,8 @@ public sealed partial class ItemSlotsSystem
                 $"{ToPrettyString(user.Value)} inserted {ToPrettyString(item)} into {slot.ContainerSlot?.ID + " slot of "}{ToPrettyString(uid)}");
         }
 
-        _audioSystem.PlayPredicted(slot.InsertSound, uid, excludeUserAudio ? user : null);
+        if (playSound)
+            _audioSystem.PlayPredicted(slot.InsertSound, uid, excludeUserAudio ? user : null);
         return true;
     }
 
@@ -81,7 +83,8 @@ public sealed partial class ItemSlotsSystem
         string id,
         EntityUid item,
         EntityUid? user,
-        bool excludeUserAudio = false)
+        bool excludeUserAudio = false,
+        bool playSound = true)
     {
         if (!Resolve(ent, ref ent.Comp))
             return false;
@@ -89,7 +92,7 @@ public sealed partial class ItemSlotsSystem
         if (!ent.Comp.Slots.TryGetValue(id, out var slot))
             return false;
 
-        return TryInsert(ent, slot, item, user, excludeUserAudio: excludeUserAudio);
+        return TryInsert(ent, slot, item, user, excludeUserAudio: excludeUserAudio, playSound: playSound);
     }
 
     /// <summary>
@@ -100,12 +103,13 @@ public sealed partial class ItemSlotsSystem
         ItemSlot slot,
         EntityUid item,
         EntityUid? user,
-        bool excludeUserAudio = false)
+        bool excludeUserAudio = false,
+        bool playSound = true)
     {
         if (!CanInsert(uid, slot, item, user))
             return false;
 
-        return Insert(uid, slot, item, user, excludeUserAudio: excludeUserAudio);
+        return Insert(uid, slot, item, user, excludeUserAudio: excludeUserAudio, playSound: playSound);
     }
 
     /// <summary>

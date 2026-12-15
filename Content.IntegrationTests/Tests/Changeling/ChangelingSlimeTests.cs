@@ -1,18 +1,19 @@
+#nullable enable
 using Content.Client.UserInterface.Systems.Hotbar.Widgets;
 using Content.Client.UserInterface.Systems.Storage.Controls;
-using Content.IntegrationTests.NUnit.Constraints;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.NUnit.Constraints;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared.Changeling.Components;
 using Content.Shared.Changeling.Systems;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Input;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Client.UserInterface;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
-using Content.Shared.Input;
 
 namespace Content.IntegrationTests.Tests.Changeling;
 
@@ -206,8 +207,8 @@ public sealed class ChangelingSlimeTests : InteractionTest
     private ItemGridPiece GetStorageControl(NetEntity target)
     {
         var uid = ToClient(target);
-        var hotbar = GetWidget<HotbarGui>();
-        var storageContainer = GetControlFromField<Control>(nameof(HotbarGui.SingleStorageContainer), hotbar);
-        return GetControlFromChildren<ItemGridPiece>(c => c.Entity == uid, storageContainer);
+        if (TryFindWindow<StorageWindow>(out var storageWindow))
+            return GetControlFromChildren<ItemGridPiece>(c => c.Entity == uid, storageWindow);
+        return GetControlFromChildren<ItemGridPiece>(c => c.Entity == uid, UiMan.ActiveScreen!);
     }
 }

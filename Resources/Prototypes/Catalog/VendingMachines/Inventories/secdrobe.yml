@@ -1,32 +1,53 @@
 - type: vendingMachineInventory
   id: SecDrobeInventory
-  startingInventory:
-    erisport_security_backpack: 3
-    erisport_security_satchel: 3
-    ClothingBackpackDuffelSecurity: 3
-    erisport_Ironhammer_Operatives_jumpsuit: 3
-    ClothingShoesBootsJack: 3
-    erisport_Operative_beret: 3
-    erisport_IH_field_cap: 3
-    ClothingHeadBandRed: 3
-    ClothingMaskNeckGaiterRed: 3
-    ClothingHandsGlovesColorBlack: 3
-    ClothingHandsGlovesFingerless: 3
-    erisport_Ironhammer_Operatives_jumpskirt: 3
-    erisport_Ironhammer_Operatives_turtleneck: 3
-    erisport_Gunnery_Sergeant_jumpsuit: 3
-    ClothingHeadsetSecurity: 3
-    ClothingOuterWinterSec: 2
-    erisport_operator_armor: 2
-    ClothingNeckScarfStripedRed: 3
-    erisport_full_operator_armor: 2
-    ClothingEyesBlindfold: 1
-    ClothingShoesBootsCombat: 1
-    ClothingShoesBootsWinterSec: 2
-    ClothingHeadHelmetJustice: 1
-  contrabandInventory:
-    ClothingMaskClownSecurity: 1
-    ClothingMaskMimeSecurity: 1
-    ToyFigurineSecurity: 1
-    ToyFigurineWarden: 1
-    ToyFigurineHeadOfSecurity: 1
+  categories:
+  - name: vending-machine-category-bags
+    icon: { entity: erisport_security_backpack }
+    startingInventory:
+      erisport_security_backpack: 3
+      erisport_security_satchel: 3
+      ClothingBackpackDuffelSecurity: 3
+  - name: vending-machine-category-uniforms
+    icon: { entity: erisport_Ironhammer_Operatives_jumpsuit }
+    startingInventory:
+      erisport_Ironhammer_Operatives_jumpsuit: 3
+      erisport_Ironhammer_Operatives_jumpskirt: 3
+      erisport_Ironhammer_Operatives_turtleneck: 3
+      erisport_Gunnery_Sergeant_jumpsuit: 3
+  - name: vending-machine-category-outerwear
+    icon: { entity: erisport_operator_armor }
+    startingInventory:
+      ClothingOuterWinterSec: 2
+      erisport_operator_armor: 2
+      erisport_full_operator_armor: 2
+  - name: vending-machine-category-headwear
+    icon: { entity: erisport_Operative_beret }
+    startingInventory:
+      erisport_Operative_beret: 3
+      erisport_IH_field_cap: 3
+      ClothingHeadBandRed: 3
+      ClothingHeadHelmetJustice: 1
+  - name: vending-machine-category-gloves
+    icon: { entity: ClothingHandsGlovesColorBlack }
+    startingInventory:
+      ClothingHandsGlovesColorBlack: 3
+      ClothingHandsGlovesFingerless: 3
+  - name: vending-machine-category-footwear
+    icon: { entity: ClothingShoesBootsJack }
+    startingInventory:
+      ClothingShoesBootsJack: 3
+      ClothingShoesBootsCombat: 1
+      ClothingShoesBootsWinterSec: 2
+  - name: vending-machine-category-equipment
+    icon: { entity: erisport_Operative_beret }
+    startingInventory:
+      ClothingMaskNeckGaiterRed: 3
+      ClothingHeadsetSecurity: 3
+      ClothingNeckScarfStripedRed: 3
+      ClothingEyesBlindfold: 1
+    contrabandInventory:
+      ClothingMaskClownSecurity: 1
+      ClothingMaskMimeSecurity: 1
+      ToyFigurineSecurity: 1
+      ToyFigurineWarden: 1
+      ToyFigurineHeadOfSecurity: 1

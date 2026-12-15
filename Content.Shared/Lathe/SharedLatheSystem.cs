@@ -7,6 +7,7 @@ using Content.Shared.Lathe.Prototypes;
 using Content.Shared.Localizations;
 using Content.Shared.Materials;
 using Content.Shared.Research.Prototypes;
+using Content.Shared.Tag;
 using JetBrains.Annotations;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
@@ -20,6 +21,7 @@ public abstract partial class SharedLatheSystem : EntitySystem
 {
     [Dependency] private SharedMaterialStorageSystem _materialStorage = default!;
     [Dependency] private EmagSystem _emag = default!;
+    [Dependency] private TagSystem _tag = default!;
 
     public readonly Dictionary<string, List<LatheRecipePrototype>> InverseRecipes = new();
     public const int MaxItemsPerRequest = 10_000;
@@ -89,6 +91,8 @@ public abstract partial class SharedLatheSystem : EntitySystem
     {
         if (!Resolve(uid, ref component))
             return false;
+        if (!HasRequiredTags(uid, recipe))
+            return false;
         if (!HasRecipe(uid, recipe, component))
             return false;
         if (amount <= 0)
@@ -117,10 +121,21 @@ public abstract partial class SharedLatheSystem : EntitySystem
         if (amount <= 0)
             return false;
 
+        if (!HasRequiredTags(ent, recipe))
+            return false;
+
         if (!HasRecipe(ent, recipe, ent.Comp))
             return false;
 
         return HasMaterials(materials, recipe, ent.Comp.MaterialUseMultiplier, amount);
+    }
+
+    /// <summary>
+    /// Returns whether the given lathe entity has all tags required by <paramref name="recipe"/>.
+    /// </summary>
+    public bool HasRequiredTags(EntityUid uid, LatheRecipePrototype recipe)
+    {
+        return recipe.RequiredTags.Count == 0 || _tag.HasAllTags(uid, recipe.RequiredTags);
     }
 
     /// <summary>

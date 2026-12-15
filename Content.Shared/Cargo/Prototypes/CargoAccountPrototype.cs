@@ -35,11 +35,26 @@ public sealed partial class CargoAccountPrototype : IPrototype
     /// Channel used for announcing transactions.
     /// </summary>
     [DataField]
-    public ProtoId<RadioChannelPrototype> RadioChannel;
+    public ProtoId<RadioChannelPrototype>? RadioChannel = null;
 
     /// <summary>
-    /// Paper prototype used for acquisition slips.
+    /// If true will hide transactions and orders from other accounts.
     /// </summary>
     [DataField]
+    public bool IsHidden;
+
+    [DataField]
     public EntProtoId AcquisitionSlip;
+
+    /// <summary>
+    /// Default bank account identifier used to authenticate cargo orders and withdrawals.
+    /// </summary>
+    [DataField]
+    public string DefaultAccountId = string.Empty;
+
+    /// <summary>
+    /// Default PIN code used to authenticate cargo orders and withdrawals.
+    /// </summary>
+    [DataField]
+    public string DefaultPin = "1111";
 }

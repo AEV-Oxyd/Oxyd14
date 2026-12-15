@@ -1,0 +1,347 @@
+- type: entity
+  abstract: true
+  id: BaseOxydVendingHost
+  components:
+  - type: ActivatableUI
+    key: enum.ComputerUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: EmbeddedComputerHost
+    computerPrototype: BaseOxydVendingEmbeddedController
+    borderColor: "#4FC3F7"
+    accentHColor: "#81D4FA"
+    accentVColor: "#0277BD"
+    title: "VENDING TERMINAL"
+    subtitle: " | Automated Retail"
+  - type: DeviceLinkSink
+    invokeLimit: 0
+    ports:
+    - VendingMachineCommandSink
+    - MachineCommandReceiver
+  - type: DedicatedStatusSource
+  - type: DeviceLinkSource
+    ports:
+    - VendingMachineStatusSource
+    - MachineStatusSender
+  - type: ContainerContainer
+    containers:
+      computer_board: !type:ContainerSlot {}
+
+- type: entity
+  abstract: true
+  parent: [ BaseVendingMachine, BaseOxydVendingHost ]
+  id: BaseOxydVendingMachine
+
+- type: entity
+  abstract: true
+  parent: [ VendingMachine, BaseOxydVendingHost ]
+  id: OxydVendingMachine
+
+- type: entity
+  abstract: true
+  parent: [ VendingMachineWallmount, BaseOxydVendingHost ]
+  id: OxydVendingMachineWallmount
+
+# Concrete Oxyd vending machine variants
+
+- type: entity
+  parent: [ VendingMachineCondiments, BaseOxydVendingHost ]
+  id: OxydVendingMachineCondiments
+
+- type: entity
+  parent: [ VendingMachineAmmo, BaseOxydVendingHost ]
+  id: OxydVendingMachineAmmo
+
+- type: entity
+  parent: [ VendingMachineBooze, BaseOxydVendingHost ]
+  id: OxydVendingMachineBooze
+
+- type: entity
+  parent: [ VendingMachineBoozeSyndicate, BaseOxydVendingHost ]
+  id: OxydVendingMachineBoozeSyndicate
+
+- type: entity
+  parent: [ VendingMachineCart, BaseOxydVendingHost ]
+  id: OxydVendingMachineCart
+
+- type: entity
+  parent: [ VendingMachineChefvend, BaseOxydVendingHost ]
+  id: OxydVendingMachineChefvend
+
+- type: entity
+  parent: [ VendingMachineCigs, BaseOxydVendingHost ]
+  id: OxydVendingMachineCigs
+
+- type: entity
+  parent: [ VendingMachineClothing, BaseOxydVendingHost ]
+  id: OxydVendingMachineClothing
+
+- type: entity
+  parent: [ VendingMachineWinter, BaseOxydVendingHost ]
+  id: OxydVendingMachineWinter
+
+- type: entity
+  parent: [ VendingMachineCoffee, BaseOxydVendingHost ]
+  id: OxydVendingMachineCoffee
+
+- type: entity
+  parent: [ VendingMachineCola, BaseOxydVendingHost ]
+  id: OxydVendingMachineCola
+
+- type: entity
+  parent: [ VendingMachineColaBlack, BaseOxydVendingHost ]
+  id: OxydVendingMachineColaBlack
+
+- type: entity
+  parent: [ VendingMachineColaRed, BaseOxydVendingHost ]
+  id: OxydVendingMachineColaRed
+
+- type: entity
+  parent: [ VendingMachineSpaceUp, BaseOxydVendingHost ]
+  id: OxydVendingMachineSpaceUp
+
+- type: entity
+  parent: [ VendingMachineSoda, BaseOxydVendingHost ]
+  id: OxydVendingMachineSoda
+
+- type: entity
+  parent: [ VendingMachineStarkist, BaseOxydVendingHost ]
+  id: OxydVendingMachineStarkist
+
+- type: entity
+  parent: [ VendingMachineShamblersJuice, BaseOxydVendingHost ]
+  id: OxydVendingMachineShamblersJuice
+
+- type: entity
+  parent: [ VendingMachinePwrGame, BaseOxydVendingHost ]
+  id: OxydVendingMachinePwrGame
+
+- type: entity
+  parent: [ VendingMachineDrGibb, BaseOxydVendingHost ]
+  id: OxydVendingMachineDrGibb
+
+- type: entity
+  parent: [ VendingMachineSmite, BaseOxydVendingHost ]
+  id: OxydVendingMachineSmite
+
+- type: entity
+  parent: [ VendingMachineDinnerware, BaseOxydVendingHost ]
+  id: OxydVendingMachineDinnerware
+
+- type: entity
+  parent: [ VendingMachineMagivend, BaseOxydVendingHost ]
+  id: OxydVendingMachineMagivend
+
+- type: entity
+  parent: [ VendingMachineDiscount, BaseOxydVendingHost ]
+  id: OxydVendingMachineDiscount
+
+- type: entity
+  parent: [ VendingMachineEngivend, BaseOxydVendingHost ]
+  id: OxydVendingMachineEngivend
+
+- type: entity
+  parent: [ VendingMachineMedicalBase, BaseOxydVendingHost ]
+  id: OxydVendingMachineMedicalBase
+
+- type: entity
+  parent: [ VendingMachineMedical, BaseOxydVendingHost ]
+  id: OxydVendingMachineMedical
+
+- type: entity
+  parent: [ VendingMachineNutri, BaseOxydVendingHost ]
+  id: OxydVendingMachineNutri
+
+- type: entity
+  parent: [ VendingMachineSec, BaseOxydVendingHost ]
+  id: OxydVendingMachineSec
+
+- type: entity
+  parent: [ VendingMachineSeedsUnlocked, BaseOxydVendingHost ]
+  id: OxydVendingMachineSeedsUnlocked
+
+- type: entity
+  parent: [ VendingMachineSeeds, BaseOxydVendingHost ]
+  id: OxydVendingMachineSeeds
+
+- type: entity
+  parent: [ VendingMachineSnack, BaseOxydVendingHost ]
+  id: OxydVendingMachineSnack
+
+- type: entity
+  parent: [ VendingMachineSustenance, BaseOxydVendingHost ]
+  id: OxydVendingMachineSustenance
+
+- type: entity
+  parent: [ VendingMachineSnackBlue, BaseOxydVendingHost ]
+  id: OxydVendingMachineSnackBlue
+
+- type: entity
+  parent: [ VendingMachineSnackOrange, BaseOxydVendingHost ]
+  id: OxydVendingMachineSnackOrange
+
+- type: entity
+  parent: [ VendingMachineSnackGreen, BaseOxydVendingHost ]
+  id: OxydVendingMachineSnackGreen
+
+- type: entity
+  parent: [ VendingMachineSnackTeal, BaseOxydVendingHost ]
+  id: OxydVendingMachineSnackTeal
+
+- type: entity
+  parent: [ VendingMachineSovietSoda, BaseOxydVendingHost ]
+  id: OxydVendingMachineSovietSoda
+
+- type: entity
+  parent: [ VendingMachineTheater, BaseOxydVendingHost ]
+  id: OxydVendingMachineTheater
+
+- type: entity
+  parent: [ VendingMachineVendomat, BaseOxydVendingHost ]
+  id: OxydVendingMachineVendomat
+
+- type: entity
+  parent: [ VendingMachineRobotics, BaseOxydVendingHost ]
+  id: OxydVendingMachineRobotics
+
+- type: entity
+  parent: [ VendingMachineYouTool, BaseOxydVendingHost ]
+  id: OxydVendingMachineYouTool
+
+- type: entity
+  parent: [ VendingMachineGames, BaseOxydVendingHost ]
+  id: OxydVendingMachineGames
+
+- type: entity
+  parent: [ VendingMachineChang, BaseOxydVendingHost ]
+  id: OxydVendingMachineChang
+
+- type: entity
+  parent: [ VendingMachineSalvage, BaseOxydVendingHost ]
+  id: OxydVendingMachineSalvage
+
+- type: entity
+  parent: [ VendingMachineSalvageCargo, BaseOxydVendingHost ]
+  id: OxydVendingMachineSalvageCargo
+
+- type: entity
+  parent: [ VendingMachineDonut, BaseOxydVendingHost ]
+  id: OxydVendingMachineDonut
+
+- type: entity
+  parent: [ VendingMachineHydrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineHydrobe
+
+- type: entity
+  parent: [ VendingMachineLawDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineLawDrobe
+
+- type: entity
+  parent: [ VendingMachineSecDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineSecDrobe
+
+- type: entity
+  parent: [ VendingBarDrobe, BaseOxydVendingHost ]
+  id: OxydVendingBarDrobe
+
+- type: entity
+  parent: [ VendingMachineChapel, BaseOxydVendingHost ]
+  id: OxydVendingMachineChapel
+
+- type: entity
+  parent: [ VendingMachineCargoDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineCargoDrobe
+
+- type: entity
+  parent: [ VendingMachineMediDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineMediDrobe
+
+- type: entity
+  parent: [ VendingMachineChemDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineChemDrobe
+
+- type: entity
+  parent: [ VendingMachineCuraDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineCuraDrobe
+
+- type: entity
+  parent: [ VendingMachineAtmosDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineAtmosDrobe
+
+- type: entity
+  parent: [ VendingMachineEngiDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineEngiDrobe
+
+- type: entity
+  parent: [ VendingMachineChefDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineChefDrobe
+
+- type: entity
+  parent: [ VendingMachineDetDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineDetDrobe
+
+- type: entity
+  parent: [ VendingMachineJaniDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineJaniDrobe
+
+- type: entity
+  parent: [ VendingMachineSciDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineSciDrobe
+
+- type: entity
+  parent: [ VendingMachineSyndieDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineSyndieDrobe
+
+- type: entity
+  parent: [ VendingMachineRoboDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineRoboDrobe
+
+- type: entity
+  parent: [ VendingMachineGeneDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineGeneDrobe
+
+- type: entity
+  parent: [ VendingMachineViroDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineViroDrobe
+
+- type: entity
+  parent: [ VendingMachineCentDrobe, BaseOxydVendingHost ]
+  id: OxydVendingMachineCentDrobe
+
+- type: entity
+  parent: [ VendingMachineHappyHonk, BaseOxydVendingHost ]
+  id: OxydVendingMachineHappyHonk
+
+- type: entity
+  parent: [ VendingMachinePride, BaseOxydVendingHost ]
+  id: OxydVendingMachinePride
+
+- type: entity
+  parent: [ VendingMachineTankDispenserEVA, BaseOxydVendingHost ]
+  id: OxydVendingMachineTankDispenserEVA
+
+- type: entity
+  parent: [ VendingMachineTankDispenserEngineering, BaseOxydVendingHost ]
+  id: OxydVendingMachineTankDispenserEngineering
+
+- type: entity
+  parent: [ VendingMachineChemicals, BaseOxydVendingHost ]
+  id: OxydVendingMachineChemicals
+
+- type: entity
+  parent: [ VendingMachineChemicalsMed, BaseOxydVendingHost ]
+  id: OxydVendingMachineChemicalsMed
+
+- type: entity
+  parent: [ VendingMachineChemicalsSyndicate, BaseOxydVendingHost ]
+  id: OxydVendingMachineChemicalsSyndicate
+
+- type: entity
+  parent: [ VendingMachineWallMedicalCivilian, BaseOxydVendingHost ]
+  id: OxydVendingMachineWallMedicalCivilian
+
+- type: entity
+  parent: [ VendingMachineWallMedical, BaseOxydVendingHost ]
+  id: OxydVendingMachineWallMedical

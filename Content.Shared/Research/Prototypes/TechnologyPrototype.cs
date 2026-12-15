@@ -1,3 +1,4 @@
+using System.Numerics;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
@@ -63,6 +64,12 @@ public sealed partial class TechnologyPrototype : IPrototype
     /// </summary>
     [DataField]
     public List<ProtoId<LatheRecipePrototype>> RecipeUnlocks = new();
+
+    /// <summary>
+    /// Optional explicit grid position (column, row) for rendering this node in the R&D tech tree UI.
+    /// </summary>
+    [DataField]
+    public Vector2? TreePosition;
 
     /// <summary>
     /// A list of non-standard effects that are done when this technology is unlocked.

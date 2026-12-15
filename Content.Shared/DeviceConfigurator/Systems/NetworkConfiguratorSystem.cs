@@ -10,6 +10,7 @@ using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.DeviceNetwork.Systems;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
+using Content.Shared.Lock;
 using Content.Shared.Popups;
 using Content.Shared.Timing.Systems;
 using Content.Shared.UserInterface;
@@ -138,7 +139,6 @@ public sealed partial class NetworkConfiguratorSystem : EntitySystem
             return;
 
         var address = _deviceNetwork.GetAddress(target);
-        var addressId = target.Comp.Address;
         if (target.Comp.Address == 0)
         {
             // This primarily checks if the entity in question is pre-map init or not.
@@ -159,7 +159,6 @@ public sealed partial class NetworkConfiguratorSystem : EntitySystem
             }
 
             address = $"UID: {target}";
-            addressId = new DeviceAddress(target.Owner.Id); // Weird but works for me.
         }
 
         if (configurator.Comp.Devices.ContainsValue(target))
@@ -168,7 +167,7 @@ public sealed partial class NetworkConfiguratorSystem : EntitySystem
             return;
         }
 
-        AddDevice(configurator, target, addressId);
+        AddDevice(configurator, target);
 
         _popupSystem.PopupEntity(Loc.GetString("network-configurator-device-saved", ("address", address), ("device", target)),
             target,
@@ -206,6 +205,9 @@ public sealed partial class NetworkConfiguratorSystem : EntitySystem
             || _deviceLinkSinkQuery.HasComp(target) && _deviceLinkSinkQuery.HasComp(configurator.Comp.ActiveDeviceLink))
             return;
 
+        if (!AccessCheck(target.Value, user, configurator))
+            return;
+
         _popupSystem.PopupEntity(Loc.GetString("network-configurator-link-mode-started", ("device", Name(target.Value))), target.Value, user);
         configurator.Comp.ActiveDeviceLink = target;
         DirtyField(configurator.AsNullable(), nameof(NetworkConfiguratorComponent.ActiveDeviceLink));
@@ -241,18 +243,34 @@ public sealed partial class NetworkConfiguratorSystem : EntitySystem
         if (user == null)
             return true;
 
+        // Lockable devices (e.g. APC, Air Alarm) must be physically unlocked themselves to configure/link,
+        // regardless of whether the user is wearing an authorized ID.
+        if (TryComp<LockComponent>(target, out var lockComp))
+        {
+            if (!lockComp.Locked)
+                return true;
+
+            _popupSystem.PopupEntity(Loc.GetString("network-configurator-device-access-denied"), target, user.Value);
+            PlayNoAccessSound(configurator, user.Value);
+            return false;
+        }
+
         if (_accessSystem.IsAllowed(user.Value, target))
             return true;
 
         _popupSystem.PopupEntity(Loc.GetString("network-configurator-device-access-denied"), target, user.Value);
+        PlayNoAccessSound(configurator, user.Value);
+        return false;
+    }
 
+    private void PlayNoAccessSound(Entity<NetworkConfiguratorComponent> configurator, EntityUid user)
+    {
         if (configurator.Comp.SoundNoAccess == null)
-            return false;
+            return;
 
         var audioParams = configurator.Comp.SoundNoAccess.Params;
         audioParams = audioParams.AddVolume(-2f).WithPitchScale(1.2f);
-        _audioSystem.PlayPredicted(configurator.Comp.SoundNoAccess, configurator, user.Value, audioParams);
-        return false;
+        _audioSystem.PlayPredicted(configurator.Comp.SoundNoAccess, configurator, user, audioParams);
     }
 
     [SubscribeLocalEvent]
@@ -350,17 +368,23 @@ public sealed partial class NetworkConfiguratorSystem : EntitySystem
     /// </summary>
     /// <param name="configurator">Configurator to add the device to.</param>
     /// <param name="target">Target device to add.</param>
-    /// <param name="addressId">Optional address ID to use as an override.</param>
-    private void AddDevice(Entity<NetworkConfiguratorComponent?> configurator, Entity<DeviceNetworkComponent?> target, DeviceAddress? addressId = null)
+    private void AddDevice(Entity<NetworkConfiguratorComponent?> configurator, Entity<DeviceNetworkComponent?> target)
     {
         if (!_networkConfigQuery.Resolve(configurator.Owner, ref configurator.Comp)
             || !_deviceNetworkQuery.Resolve(target.Owner, ref target.Comp, false))
             return;
 
         var name = Identity.Name(target, EntityManager, configurator);
-        addressId ??= target.Comp.Address;
-        configurator.Comp.Devices.Add(addressId.Value, target);
-        configurator.Comp.NamedDevices.Add(addressId.Value, (target.Comp.Prefix, name));
+        var addressId = target.Comp.Address == DeviceAddress.Invalid // Pre MapInit devices will have an invalid address, make up a consistent one
+            ? new DeviceAddress(target.Owner.Id)
+            : target.Comp.Address;
+
+        if (!configurator.Comp.Devices.TryAdd(addressId, target))
+            Log.Warning($"Tried to add device {ToPrettyString(target)} with address {addressId} but it was already present.");
+
+        if (!configurator.Comp.NamedDevices.TryAdd(addressId, (target.Comp.Prefix, name)))
+            Log.Warning($"Tried to add device name {name} with prefix {target.Comp.Prefix} and address {addressId} but was already present.");
+
         DirtyFields(configurator, null, nameof(NetworkConfiguratorComponent.Devices), nameof(NetworkConfiguratorComponent.NamedDevices));
 
         var linkedDeviceComp = EnsureComp<LinkedDeviceNetworkComponent>(target.Owner);

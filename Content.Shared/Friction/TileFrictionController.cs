@@ -107,7 +107,17 @@ namespace Content.Shared.Friction
                 PhysicsSystem.SetLinearDamping(uid, body, friction);
                 PhysicsSystem.SetAngularDamping(uid, body, friction);
 
-                if (body.BodyType != BodyType.KinematicController)
+                // Kinematic just for aghost.
+                var manualFriction = body.BodyType == BodyType.KinematicController ||
+                                     body.BodyType == BodyType.Kinematic && _moverQuery.HasComp(uid);
+
+                if (!manualFriction)
+                {
+                    // Extra catch for input movers that may be temporarily unable to move for whatever reason.
+                    // Block movement shouldn't be added and removed frivolously so it should be reliable to use this
+                    // as a check for brains and such which have input mover purely for ghosting behavior.
+                    DebugTools.Assert(!_moverQuery.HasComp(uid) || _blockMoverQuery.HasComp(uid),
+                        $"Input mover: {ToPrettyString(uid)} in TileFrictionController is not the correct BodyType, BodyType found: {body.BodyType}, expected: KinematicController or Kinematic.");
                     continue;
 
                 // Physics engine doesn't apply damping to Kinematic Controllers so we have to do it here.

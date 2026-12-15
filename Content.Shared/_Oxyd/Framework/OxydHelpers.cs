@@ -171,7 +171,7 @@ public partial class SharedOxydHelpers : EntitySystem
                 ent = new Entity<T>(target, comp);
                 return true;
             }
-            if (!TryComp(uid, out TransformComponent? transform))
+            if (!TryComp(target, out TransformComponent? transform))
                 break;
             if(HasComp<MapGridComponent>(target) || HasComp<MapComponent>(target))
                 break;
