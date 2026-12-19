@@ -5,8 +5,12 @@
     <HBox>
         <client:AnimatedTextureRect Name="Health"/>
         <client:AnimatedTextureRect Name="Sanity"/>
-        <controls:ContentTextureRect Mode="Image" Name="NSA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/nsa0.png" TextureScale="2,2"/>
-        <controls:ContentTextureRect Mode="Image" Name="Nutrition" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/nutrition0.png" TextureScale="2,2"/>
-        <controls:ContentTextureRect Mode="Image" Name="Temperature" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/temp0.png" TextureScale="2,2"/>
+        <VBox>
+            <controls:ContentTextureRect Mode="Image" Name="NSA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/nsa0.png" TextureScale="2,2"/>
+            <controls:ContentTextureRect Mode="Image" Name="Nutrition" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/nutrition0.png" TextureScale="2,2"/>
+        </VBox>
+        <VBox>
+            <controls:ContentTextureRect Mode="Image" Name="Temperature" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x14.rsi/temp0.png" TextureScale="2,2"/>
+        </VBox>
     </HBox>
 </controls:StatusBar>
