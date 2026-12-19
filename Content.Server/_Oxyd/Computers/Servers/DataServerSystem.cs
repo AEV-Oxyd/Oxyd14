@@ -64,12 +64,12 @@ public sealed partial class DataServerSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnComputerHardwareChanged(Entity<OxydComputerComponent> ent, ref ComputerHardwareChangedEvent args)
+    private void OnComputerHardwareChanged(Entity<DataServerComponent> ent, ref ComputerHardwareChangedEvent args)
     {
-        if (TryGetDataServer(ent.Owner, out var dsEnt) && dsEnt.Comp.ServerProtocols.Contains(GpsServiceId))
+        if (ent.Comp.ServerProtocols.Contains(GpsServiceId))
         {
             _router.ReconcileServiceSubscribers(
-                dsEnt.Owner,
+                ent.Owner,
                 NetworkConnectionType.GpsSubscription,
                 "GPS server hardware changed.");
         }
