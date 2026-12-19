@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadHardsuitBase , ClothingHeadSuitWithLightBase]
+  parent: ErisPortedClothingHeadHardsuitWithLightBase
   id: erisport_blood-red_voidsuit_helmet
   name: blood-red voidsuit helmet
   description: An advanced helmet designed for work in special operations. This version is additionally reinforced against melee attacks.
@@ -23,4 +23,9 @@
   - type: IngestionBlocker
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

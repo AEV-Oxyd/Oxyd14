@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadHardsuitBase , ClothingHeadSuitWithLightBase]
+  parent: ErisPortedClothingHeadHardsuitWithLightBase
   id: erisport_Santas_hat
   name: Santa's hat
   description: Ho ho ho. Merrry X-mas!
@@ -20,4 +20,9 @@
     color: "#FFFFFF"
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

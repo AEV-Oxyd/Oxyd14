@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadHardsuitBase , ClothingHeadSuitWithLightBase]
+  parent: ErisPortedClothingHeadHardsuitWithLightBase
   id: erisport_stealth_hood
   name: stealth hood
   description: It seems to be part of a stealth suit control module.
@@ -23,4 +23,9 @@
   - type: IngestionBlocker
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

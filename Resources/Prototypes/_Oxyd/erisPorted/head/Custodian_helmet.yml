@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadBase , ClothingHeadLightBase]
+  parent: ErisPortedClothingHeadLightBase
   id: erisport_Custodian_helmet
   name: Custodian helmet
   description: Cleaning floors is more dangerous than it looks.
@@ -20,4 +20,9 @@
     color: "#FFFFFF"
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

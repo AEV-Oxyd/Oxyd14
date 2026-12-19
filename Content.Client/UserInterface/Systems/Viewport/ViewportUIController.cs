@@ -88,11 +88,8 @@ public sealed partial class ViewportUIController : UIController
 
     public MainViewport? TryGetMainViewport()
     {
-        foreach (var ctrl in tags.getControls("Viewport"))
-        {
-            if (ctrl is MainViewport mv && !mv.Disposed)
-                return mv;
-        }
+        if (tags.TryGetControl<MainViewport>(OxTags.Viewport, out var viewport))
+            return viewport;
 
         return UIManager.ActiveScreen?.GetWidget<MainViewport>();
     }
@@ -106,16 +103,16 @@ public sealed partial class ViewportUIController : UIController
     {
         var rootSize = UIManager.RootControl.Size;
 
-        foreach (var ctrl in tags.getControls("RightRect"))
+        foreach (var ctrl in tags.GetControls(OxTags.RightRect))
         {
-            if (!ctrl.Disposed && ctrl.IsInsideTree && ctrl.Size.X > 0f && ctrl.Size.Y > 0f && ctrl.GlobalPosition.X >= 64f)
+            if (ctrl.IsInsideTree && ctrl.Size.X > 0f && ctrl.Size.Y > 0f && ctrl.GlobalPosition.X >= 64f)
             {
                 var bottom = rootSize.Y;
                 if (bottom <= 0f)
                 {
-                    foreach (var lower in tags.getControls("LowerBar"))
+                    foreach (var lower in tags.GetControls(OxTags.LowerBar))
                     {
-                        if (!lower.Disposed && lower.IsInsideTree)
+                        if (lower.IsInsideTree)
                             bottom = MathF.Max(bottom, lower.GlobalPosition.Y + lower.Size.Y);
                     }
                 }
@@ -141,9 +138,9 @@ public sealed partial class ViewportUIController : UIController
     }
     public Control? GetViewportDockTarget()
     {
-        foreach (var ctrl in tags.getControls("ViewportContainer"))
+        foreach (var ctrl in tags.GetControls(OxTags.ViewportContainer))
         {
-            if (!ctrl.Disposed && ctrl.IsInsideTree && ctrl.Size.X > 0f && ctrl.Size.Y > 0f)
+            if (ctrl.IsInsideTree && ctrl.Size.X > 0f && ctrl.Size.Y > 0f)
                 return ctrl;
         }
 

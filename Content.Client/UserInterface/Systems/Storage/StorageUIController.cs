@@ -111,10 +111,9 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
         };
         
 
-        if (StaticStorageUIEnabled && tags.map.TryGetValue("DynamicPanel", out var list) && list.Count != 0)
+        if (StaticStorageUIEnabled && tags.TryGetControl(OxTags.DynamicPanel, out var dynamicPanel))
         {
-            var c = list.First();
-            c.Children.Add(window);
+            dynamicPanel.Children.Add(window);
             _closeRecentWindowUIController.SetMostRecentlyInteractedWindow(window);
         }
         else

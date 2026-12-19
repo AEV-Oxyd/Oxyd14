@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadBase , ClothingHeadLightBase]
+  parent: ErisPortedClothingHeadLightBase
   id: erisport_carved_pumpkin
   name: carved pumpkin
   description: A jack o' lantern! Believed to ward off evil spirits.

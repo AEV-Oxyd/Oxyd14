@@ -1,72 +1,59 @@
 <ui:ErisUIGameScreen
     xmlns="https://spacestation14.io"
-    xmlns:screens="clr-namespace:Content.Client.UserInterface.Screens"
-    xmlns:menuBar="clr-namespace:Content.Client.UserInterface.Systems.MenuBar.Widgets"
     xmlns:actions="clr-namespace:Content.Client.UserInterface.Systems.Actions.Widgets"
     xmlns:chat="clr-namespace:Content.Client.UserInterface.Systems.Chat.Widgets"
     xmlns:alerts="clr-namespace:Content.Client.UserInterface.Systems.Alerts.Widgets"
     xmlns:hotbar="clr-namespace:Content.Client.UserInterface.Systems.Hotbar.Widgets"
     xmlns:widgets="clr-namespace:Content.Client.UserInterface.Systems.Ghost.Widgets"
     xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
-    xmlns:graphics="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
-    xmlns:inventory="clr-namespace:Content.Client.UserInterface.Systems.Inventory.Widgets"
     xmlns:ui="clr-namespace:Content.Client._Oxyd.UI"
-    xmlns:oxyd="clr-namespace:Content.Client._Oxyd"
-    xmlns:client="clr-namespace:Content.Client"
     VerticalExpand="True"
     HorizontalExpand="True"
     VerticalAlignment="Top"
     HorizontalAlignment="Left">
     <VBox HorizontalExpand="True" VerticalExpand="True">
         <HBox SizeFlagsStretchRatio="16.875" VerticalExpand="True" HorizontalExpand="True" MinHeight="512">
-            <ui:ContentTexturePanel TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="True">
-                <ui:OxTag tag="LeftRect"/>
+            <ui:ContentTexturePanel Name="LeftRect" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="True">
                 <VBox Name="LeftSplit" HorizontalExpand="True" VerticalExpand="True" SizeFlagsStretchRatio="1" MinHeight="512">
                     <alerts:AlertsUI Name="Alerts" Access="Protected" />
                     <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical"/>
-                    <ui:ContentTexturePanel TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDigital.png" PatchMargin="5" TextureScaleUniform="2" MinWidth="256" MinHeight="128">
-                        <ui:OxTag tag="DynPanelBox"/>
+                    <ui:ContentTexturePanel Name="DynPanelBox" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDigital.png" PatchMargin="5" TextureScaleUniform="2" MinWidth="256" MinHeight="128">
                         <BoxContainer VerticalExpand="True">
-                            <ui:OxTag tag="DynamicPanel"/>
+                            <ui:OxTag Tag="DynamicPanel"/>
                         </BoxContainer>
                     </ui:ContentTexturePanel>
                     <HBox MinHeight="256" MinWidth="256" HorizontalExpand="True">
                         <ui:GridMapping Name="inventory" MinWidth="192" MinHeight="256" MaxWidth="256">
-                           <ui:OxTag tag="inventory"/>
+                            <ui:OxTag Tag="inventory"/>
                         </ui:GridMapping>
                         <ui:ZoneSelector Kind="Self" Scale="4"/>
                         <ui:ZoneSelector Kind="Other" Scale="4"/>
                     </HBox>
-                    <ui:StatusBar Name="StatusBar" Access="Public" MinWidth="256" MinHeight="32">
-                        <ui:OxTag tag="StatusBar"/>
-                    </ui:StatusBar>
+                    <ui:StatusBar Name="StatusBar" Access="Public" MinWidth="256" MinHeight="32"/>
                 </VBox>
             </ui:ContentTexturePanel>
             <PanelContainer Name="ViewportContainer" HorizontalExpand="True" VerticalExpand="True" SizeFlagsStretchRatio="1.82" MinWidth="512" MinHeight="512">
-                <ui:OxTag tag="ViewportContainer"/>
+                <ui:OxTag Tag="ViewportContainer"/>
                 <controls:MainViewport Name="MainViewport" HorizontalExpand="True" VerticalExpand="True">
-                    <ui:OxTag tag="FitToParentViewport"/>
-                    <ui:OxTag tag="Viewport"/>
+                    <ui:OxTag Tag="Viewport"/>
                 </controls:MainViewport>
             </PanelContainer>
-            <ui:ContentTexturePanel TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" MinWidth="256" MinHeight="512">
-                <ui:OxTag tag="RightRect"/>
+            <ui:ContentTexturePanel Name="RightRect" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" MinWidth="256" MinHeight="512">
+                <ui:OxTag Tag="RightRect"/>
                 <VBox HorizontalExpand="True" VerticalExpand="True" SeparationOverride="10" SizeFlagsStretchRatio="1" MinWidth="256" MinHeight="512">
-                    <ui:StatPanel HorizontalExpand="True" MinHeight="256" MinWidth="256">
-                        <ui:OxTag tag="ControlPanel"/>
-                    </ui:StatPanel>
+                    <ui:StatPanel HorizontalExpand="True" MinHeight="256" MinWidth="256"/>
                     <chat:ChatBox StyleClasses="ChatOutput" VerticalExpand="True" HorizontalExpand="True" Name="Chat" Access="Protected" MinSize="256 256"/>
                 </VBox>
             </ui:ContentTexturePanel>
         </HBox>
         <HBox SizeFlagsStretchRatio="1" HorizontalAlignment="Stretch" VerticalAlignment="Top" HorizontalExpand="True" VerticalExpand="True">
             <ui:ContentTexturePanel TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDisplay.png" PatchMargin="0" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="True">
-                <BoxContainer StyleClasses="ErisStyleDisplay" HorizontalExpand="True" VerticalExpand="True">
-                    <ui:OxTag tag="LowerBar"/>
+                <BoxContainer Name="LowerBar" StyleClasses="ErisStyleDisplay" HorizontalExpand="True" VerticalExpand="True">
+                    <ui:OxTag Tag="LowerBar"/>
                     <widgets:GhostGui Name="Ghost" Access="Protected"/>
                     <ui:QuickInventorySelector/>
                     <HBox VerticalAlignment="Center" HorizontalAlignment="Right" MinHeight="64" MinWidth="771" Align="End">
-                        <ui:OxTag tag="quickStorage"/>
+                        <ui:OxTag Tag="quickStorage"/>
                     </HBox>
                     <HBox MinWidth="378">
                         <hotbar:HotbarGui Name="Hotbar" Access="Protected" VerticalAlignment="Top" HorizontalExpand="True" MinWidth="378"/>

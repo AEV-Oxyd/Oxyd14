@@ -42,7 +42,6 @@ public sealed partial class StatusPanelSystem : EntitySystem
     private StatPanel? panel => _uiManager.GetActiveUIWidgetOrNull<StatPanel>();
 
     public readonly Dictionary<string, Control> panelContent = new();
-    public RadioOptions<string> buttons = new(RadioOptionsLayout.Horizontal);
 
     private readonly Dictionary<string, Button> _categoryButtons = new();
     private readonly List<(string Category, Control Control)> _entityControls = new();
@@ -53,8 +52,6 @@ public sealed partial class StatusPanelSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-
-        InitButtons();
 
         SubscribeLocalEvent<SetStatPanel>(ev =>
         {
@@ -91,14 +88,6 @@ public sealed partial class StatusPanelSystem : EntitySystem
                 OnStateExited(oldState);
             }
         };
-    }
-
-    public void InitButtons()
-    {
-        buttons = new(RadioOptionsLayout.Horizontal);
-        buttons.FirstButtonStyle = "OpenBoth";
-        buttons.LastButtonStyle = "OpenBoth";
-        buttons.ButtonStyle = "OpenBoth";
     }
 
     public void SelectCategory(string category)
@@ -206,7 +195,7 @@ public sealed partial class StatusPanelSystem : EntitySystem
         // Automatically default to "IC" when it is added, or the first category if none yet
         if (CurrentCategory == null || (CurrentCategory != "IC" && name == "IC"))
         {
-            SelectCategory("IC");
+            SelectCategory(name);
         }
         else
         {
@@ -443,10 +432,11 @@ public sealed partial class StatusPanelSystem : EntitySystem
 
     public void OnStateEntered(GameplayState state)
     {
-        var ev = new CollectStaticPanels(panelContent);
+        var collected = new Dictionary<string, Control>();
+        var ev = new CollectStaticPanels(collected);
         RaiseLocalEvent(ev);
 
-        foreach (var (key, value) in ev.content)
+        foreach (var (key, value) in collected)
         {
             if (!panelContent.ContainsKey(key))
             {

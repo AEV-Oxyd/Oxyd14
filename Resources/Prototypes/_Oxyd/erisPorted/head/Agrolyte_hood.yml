@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadBase , ClothingHeadLightBase]
+  parent: ErisPortedClothingHeadLightBase
   id: erisport_Agrolyte_hood
   name: Agrolyte hood
   description: Don't want anything getting in your eyes.
@@ -20,4 +20,9 @@
     color: "#FFFFFF"
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

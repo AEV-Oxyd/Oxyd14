@@ -14,7 +14,7 @@ using Robust.Shared.Timing;
 
 namespace Content.Client._Oxyd.UI;
 
-public sealed class QuickInventoryStorage : Container
+public sealed partial class QuickInventoryStorage : Container
 {
     [Dependency] private IEntityManager entityManager = default!;
     private OxydStyler styler = default!;
@@ -94,62 +94,45 @@ public sealed class QuickInventoryStorage : Container
 
     protected override Vector2 MeasureOverride(Vector2 availableSize)
     {
-        var c = contained.Count;
-        Vector2 desired = new Vector2(Math.Max((c/2 + c%2)* 32f, 64f) + styler.sideTextWidth*2, 64f);
-        return desired;
+        var columns = (contained.Count + 1) / 2;
+        return new Vector2(Math.Max(columns * 32f, 64f) + styler.SidePaneWidth * 2, 64f);
     }
 
     protected override Vector2 ArrangeOverride(Vector2 finalSize)
     {
-        int bc = 0;
-        Vector2 posOffset = new Vector2(styler.sideTextWidth, 0);
+        var index = 0;
         foreach (var elem in Children)
         {
-            if (elem is SpriteView x)
-            {
-                if (x == containerRender)
-                    continue;
-                x.Arrange(new UIBox2(posOffset.X, posOffset.Y,  posOffset.X + 32f, posOffset.Y + 32f));
-                switch(bc%4)
-                {
-                    case 0:
-                        posOffset.Y += 32;
-                        break;
-                    case 1:
-                        posOffset.Y -= 32;
-                        posOffset.X += 32;
-                        break;
-                    case 2:
-                        posOffset.Y += 32;
-                        break;
-                    case 3:
-                        posOffset.X += 32;
-                        posOffset.Y -= 32;
-                        break;
-                }
+            if (elem is not SpriteView view || view == containerRender)
+                continue;
 
-                bc++;
-
-            }
+            var col = index / 2;
+            var row = index % 2;
+            var x = styler.SidePaneWidth + col * 32f;
+            var y = row * 32f;
+            view.Arrange(new UIBox2(x, y, x + 32f, y + 32f));
+            index++;
         }
-        var finalBox = new UIBox2(0f, 0f, Math.Max((bc/2+bc%2 ) * 32f + styler.sideTextWidth * 2, 64f+styler.sideTextWidth*2), 64);
+
+        var columns = (index + 1) / 2;
+        var width = Math.Max(columns * 32f, 64f) + styler.SidePaneWidth * 2;
+        var finalBox = new UIBox2(0f, 0f, width, 64f);
         containerRender.Arrange(finalBox);
         return finalBox.BottomRight;
     }
 
     protected override void Draw(DrawingHandleScreen handle)
     {
-        Vector2 offset = Vector2.Zero;
-        handle.DrawTexture(styler.leftText, offset);
-        offset.X += styler.sideTextWidth;
-        while (offset.X < PixelWidth - styler.sideTextWidth)
+        var offset = Vector2.Zero;
+        handle.DrawTexture(styler.LeftPaneTexture, offset);
+        offset.X += styler.SidePaneWidth;
+        while (offset.X < PixelWidth - styler.SidePaneWidth)
         {
-            handle.DrawTexture(styler.middleText, offset);
+            handle.DrawTexture(styler.MiddlePaneTexture, offset);
             offset.X += 32;
         }
-        handle.DrawTexture(styler.RightText, offset);
+        handle.DrawTexture(styler.RightPaneTexture, offset);
         base.Draw(handle);
-        handle.DrawRect(new UIBox2(Vector2.One*2, Rect.BottomRight - Rect.TopLeft - Vector2.One*2), Color.FromHex("#16161e"), false);
-        
+        handle.DrawRect(new UIBox2(Vector2.One * 2, Rect.BottomRight - Rect.TopLeft - Vector2.One * 2), Color.FromHex("#16161e"), false);
     }
 }

@@ -112,45 +112,43 @@ public class GridMapping : Container
         base.ChildRemoved(child);
     }
 
-    public void UpdateGrid(Vector2i max)
+    public void UpdateGrid()
     {
-        for (var x = 0; x <= max.X; x++)
+        foreach (var (pos, slot) in Slots)
         {
-            for (var y = 0; y <= max.Y; y++)
-            {
-                if (!Slots.TryGetValue(new Vector2i(x,y), out GridSlot? v))
-                {
-                    continue;
-                }
-
-                var box = new UIBox2(gridsize.X * x, y * gridsize.Y, gridsize.X * (x+1), gridsize.Y * (y+1));
-                //Log.Info($"Grid slot {x},{y} is {box}");
-                v.Arrange(box);
-            }
+            var box = new UIBox2(
+                gridsize.X * pos.X,
+                gridsize.Y * pos.Y,
+                gridsize.X * (pos.X + 1),
+                gridsize.Y * (pos.Y + 1));
+            slot.Arrange(box);
         }
     }
-    
+
     protected override Vector2 MeasureOverride(Vector2 availableSize)
     {
         if (Slots.Count == 0)
             return base.MeasureOverride(availableSize);
 
-        var maxX = Slots.Keys.Max(k => k.X);
-        var maxY = Slots.Keys.Max(k => k.Y);
+        var maxX = 0;
+        var maxY = 0;
+        foreach (var pos in Slots.Keys)
+        {
+            if (pos.X > maxX)
+                maxX = pos.X;
+            if (pos.Y > maxY)
+                maxY = pos.Y;
+        }
 
-        var desired = new Vector2(
-            (maxX + 1) * gridsize.X,
-            (maxY + 1) * gridsize.Y);
-
-        return desired;
+        return new Vector2((maxX + 1) * gridsize.X, (maxY + 1) * gridsize.Y);
     }
 
     protected override Vector2 ArrangeOverride(Vector2 finalSize)
-    { 
-        if(Slots.Keys.Count == 0)
+    {
+        if (Slots.Count == 0)
             return base.ArrangeOverride(finalSize);
-        Vector2i max = new Vector2i(Slots.Keys.Max(x => x.X), Slots.Keys.Max(x => x.Y));
-        UpdateGrid(max);
+
+        UpdateGrid();
         return finalSize;
     }
 }

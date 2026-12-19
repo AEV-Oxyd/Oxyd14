@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadBase , ClothingHeadLightBase]
+  parent: ErisPortedClothingHeadLightBase
   id: erisport_insulated_technomancer_helmet
   name: insulated technomancer helmet
   description: A piece of armor used in hostile work conditions to protect the head. Comes with a built-in flashlight.
@@ -26,4 +26,9 @@
       Hair: HEAD
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 
