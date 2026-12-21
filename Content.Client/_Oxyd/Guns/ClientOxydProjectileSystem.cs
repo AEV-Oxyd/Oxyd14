@@ -206,7 +206,14 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
             if (TerminatingOrDeleted(projectile.Owner))
                 continue;
 
-            _transform.SetMapCoordinates(projectile.Owner, projectile.Comp.initialPosition);
+            var initPos = projectile.Comp.initialPosition;
+            if (initPos.MapId == MapId.Nullspace || !_map.MapExists(initPos.MapId))
+            {
+                QueueDel(projectile.Owner);
+                continue;
+            }
+
+            _transform.SetMapCoordinates(projectile.Owner, initPos);
             if (!HasComp<OxydHitscanProjectileComponent>(projectile.Owner))
             {
                 var phys = Comp<PhysicsComponent>(projectile.Owner);

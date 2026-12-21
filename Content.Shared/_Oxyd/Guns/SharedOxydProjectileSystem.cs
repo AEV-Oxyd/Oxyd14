@@ -49,6 +49,7 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
 {
     [Dependency] protected IGameTiming _gameTiming = default!;
     [Dependency] protected SharedTransformSystem _transform = default!;
+    [Dependency] protected SharedMapSystem _map = default!;
     [Dependency] protected SharedOxydGunSystem _Guns = default!;
     [Dependency] protected SharedPhysicsSystem _physics = default!;
     [Dependency] protected RayCastSystem _rayCastSystem = default!;
@@ -81,6 +82,8 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
     {
         traveled = 0f;
         if (range <= 0f || !TryComp<PhysicsComponent>(ent, out var phys))
+            return false;
+        if (ent.Comp.initialPosition.MapId == MapId.Nullspace || !_map.MapExists(ent.Comp.initialPosition.MapId))
             return false;
 
         var dirSq = ent.Comp.initialMovement.LengthSquared();

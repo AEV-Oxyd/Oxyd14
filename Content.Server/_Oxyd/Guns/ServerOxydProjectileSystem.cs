@@ -33,7 +33,6 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
     [Dependency] private ColorFlashEffectSystem _flashEffectSystem = default!;
     [Dependency] private ServerOxydHelpers _serverHelp = default!;
     [Dependency] private OxydLagCompensationSystem _lagComp = default!;
-    [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
 
     private EntityQuery<ActiveOxydProjectileComponent> _activeQuery;
@@ -378,7 +377,8 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
         {
             if (hasClaim && !isHitscan && claim!.ConfirmedLagCompHits <= comp.maxHits)
             {
-                EnterDormantLinger(bullet, claim, hitWorldPos);
+                if (!HasComp<DormantOxydProjectileComponent>(uid))
+                    EnterDormantLinger(bullet, claim, hitWorldPos);
             }
             else
             {
@@ -393,6 +393,9 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
         Vector2 wallStopPos)
     {
         var uid = bullet.Owner;
+        if (HasComp<DormantOxydProjectileComponent>(uid))
+            return;
+
         claim.WallStopPosition = wallStopPos;
 
         if (_physQuery.TryComp(uid, out var phys))
@@ -401,7 +404,7 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
             _physicsSystem.SetCanCollide(uid, false, body: phys);
         }
 
-        _transform.SetMapCoordinates(uid, MapCoordinates.Nullspace);
+        _transform.DetachEntity(uid, Transform(uid));
         RemCompDeferred<ActiveOxydProjectileComponent>(uid);
 
         var dormant = EnsureComp<DormantOxydProjectileComponent>(uid);
@@ -491,7 +494,7 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
 
         // If the hitscan still has penetration left after validated client claims, run server-sim sweep.
         var actualTravel = claimDist < float.MaxValue ? claimDist : HitscanTickRange;
-        if (!TerminatingOrDeleted(uid))
+        if (!TerminatingOrDeleted(uid) && startPos.MapId != MapId.Nullspace && _map.MapExists(startPos.MapId))
         {
             _transform.SetMapCoordinates(uid, startPos);
             ProcessHitscan(ent, HitscanTickRange, out var simTravel);
@@ -533,6 +536,8 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
         var stepVec = comp.initialMovement * tickSec;
         var stepDist = speed * tickSec;
         var mapId = comp.initialPosition.MapId;
+        if (mapId == MapId.Nullspace || !_map.MapExists(mapId))
+            return;
         var curPos = comp.initialPosition.Position;
         var startTick = _claimQuery.TryComp(uid, out var claim)
             ? claim.FiredServerTick
@@ -667,7 +672,14 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
             if (TerminatingOrDeleted(projectile.Owner) || HasComp<DormantOxydProjectileComponent>(projectile.Owner))
                 continue;
 
-            _transform.SetMapCoordinates(projectile.Owner, projectile.Comp.initialPosition);
+            var initPos = projectile.Comp.initialPosition;
+            if (initPos.MapId == MapId.Nullspace || !_map.MapExists(initPos.MapId))
+            {
+                CleanupAndDeleteBullet(projectile.Owner);
+                continue;
+            }
+
+            _transform.SetMapCoordinates(projectile.Owner, initPos);
             if (!HasComp<OxydHitscanProjectileComponent>(projectile.Owner))
             {
                 var phys = Comp<PhysicsComponent>(projectile.Owner);

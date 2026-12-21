@@ -9,6 +9,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._Oxyd.Guns;
 using Content.Shared;
+using Content.Shared._Oxyd.Framework.Bundles;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared.CCVar;
@@ -16,6 +17,7 @@ using Content.Shared.Hands;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mind;
+using Content.Shared.Physics;
 using Content.Shared.Players;
 using Robust.Client.Player;
 using Robust.Shared.Configuration;
@@ -23,6 +25,8 @@ using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Timing;
 using Robust.UnitTesting;
 
@@ -237,6 +241,23 @@ public sealed partial class OxydGunPredictionIntegrationTests : GameTest
         whitelist:
           components:
           - OxydBullet
+
+- type: entity
+  id: TestOxydSolidWall
+  name: test oxyd solid wall
+  components:
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: ""-0.5,-1.5,0.5,1.5""
+        hard: true
+        layer:
+        - Impassable
+        - BulletImpassable
 ";
 
     private sealed class TestContext
@@ -1617,6 +1638,142 @@ public sealed partial class OxydGunPredictionIntegrationTests : GameTest
 
             Assert.That(sPred.GetContainer(sMag, SharedOxydGunSystem.oxydContents, out var magCont), Is.True);
             Assert.That(magCont!.contained, Is.EqualTo(new[] { bullets[0] }));
+        });
+    }
+
+    [Test]
+    public async Task Gun_RevolverLoadedViaBundle_FiringIntoWall_EntersDormantLingerWithoutNullspaceCrash()
+    {
+        var ctx = await SetupPlayerAsync();
+
+        EntityUid sRevolver = default, sBundle = default, sWall = default;
+        NetEntity netRevolver = default, netBundle = default;
+        string revStore = string.Empty;
+        var bullets = new NetEntity[2];
+
+        await Server.WaitAssertion(() =>
+        {
+            var sHands = Server.System<SharedHandsSystem>();
+            var sBundleSys = Server.System<BundleSystem>();
+
+            sRevolver = SEntMan.SpawnEntity("WeaponOxydRevolver", ctx.Map.GridCoords);
+            var gunComp = SEntMan.GetComponent<OxydGunComponent>(sRevolver);
+            gunComp.safety = false;
+            SEntMan.Dirty(sRevolver, gunComp);
+            revStore = SEntMan.GetComponent<OxydRevolvingChamberComponent>(sRevolver).providers["defaultRevolver"].store;
+
+            var b0 = SEntMan.SpawnEntity("BulletOxyd", ctx.Map.GridCoords);
+            var b1 = SEntMan.SpawnEntity("BulletOxyd", ctx.Map.GridCoords);
+            bullets[0] = SEntMan.GetNetEntity(b0);
+            bullets[1] = SEntMan.GetNetEntity(b1);
+
+            sBundle = sBundleSys.CreateBundle((b0, SEntMan.GetComponent<BundableComponent>(b0)), ctx.SPlayer);
+            Assert.That(sBundle, Is.Not.EqualTo(EntityUid.Invalid));
+            Assert.That(
+                sBundleSys.TryMerge(
+                    (b1, SEntMan.GetComponent<BundableComponent>(b1)),
+                    (sBundle, SEntMan.GetComponent<BundleComponent>(sBundle)),
+                    ctx.SPlayer),
+                Is.True);
+
+            // Spawn a static BulletImpassable wall 2m ahead along the aim ray (+X).
+            var wallCoords = new MapCoordinates(ctx.Map.MapCoords.Position + new Vector2(2f, 0f), ctx.Map.MapId);
+            sWall = SEntMan.SpawnEntity("TestOxydSolidWall", wallCoords);
+
+            Assert.That(sHands.TryPickup(ctx.SPlayer, sRevolver, ctx.RightHand, checkActionBlocker: false), Is.True);
+            Assert.That(sHands.TryPickup(ctx.SPlayer, sBundle, ctx.LeftHand, checkActionBlocker: false), Is.True);
+            sHands.SetActiveHand(ctx.SPlayer, ctx.LeftHand);
+
+            netRevolver = SEntMan.GetNetEntity(sRevolver);
+            netBundle = SEntMan.GetNetEntity(sBundle);
+        });
+
+        await EnsurePredictionBufferReadyAsync();
+
+        // Load both bullets from the bundle into WeaponOxydRevolver via predicted InteractUsing.
+        await Client.WaitPost(() =>
+        {
+            CEntMan.RaisePredictiveEvent(new RequestHandInteractUsingEvent(ctx.RightHand));
+            CEntMan.RaisePredictiveEvent(new RequestHandInteractUsingEvent(ctx.RightHand));
+            CEntMan.RaisePredictiveEvent(new RequestSetHandEvent(ctx.RightHand));
+        });
+
+        await Pair.RunTicksSync(12);
+        await AssertContainerSyncedAsync(sRevolver, netRevolver, revStore, new[] { bullets[0], bullets[1] });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(sBundle), Is.True, "Emptied bundle should have been deleted");
+            Assert.That(SEntMan.Deleted(sWall), Is.False);
+        });
+
+        // Fire WeaponOxydRevolver straight at the wall (live physics StartCollide -> EnterDormantLinger).
+        await Client.WaitPost(() => EnqueueClientFire(ctx, netRevolver));
+
+        var observedDormant = false;
+        EntityUid dormantBullet = EntityUid.Invalid;
+        for (var i = 0; i < 20; i++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitAssertion(() =>
+            {
+                var query = SEntMan.EntityQueryEnumerator<DormantOxydProjectileComponent, ServerOxydProjectileClaimComponent, TransformComponent, PhysicsComponent>();
+                while (query.MoveNext(out var uid, out _, out var claim, out var xform, out var phys))
+                {
+                    if (claim.Shooter != ctx.SPlayer)
+                        continue;
+
+                    observedDormant = true;
+                    dormantBullet = uid;
+                    Assert.That(xform.MapID, Is.EqualTo(MapId.Nullspace), "Dormant bullet must be detached into Nullspace");
+                    Assert.That(xform.ParentUid, Is.EqualTo(EntityUid.Invalid), "Dormant bullet must have no parent");
+                    Assert.That(phys.CanCollide, Is.False, "Dormant bullet must not collide");
+                    Assert.That(SEntMan.HasComponent<ActiveOxydProjectileComponent>(uid), Is.False);
+                    Assert.That(claim.WallStopPosition, Is.Not.Null);
+                }
+            });
+
+            if (observedDormant)
+                break;
+        }
+
+        Assert.That(observedDormant, Is.True, "Server bullet fired from bundle-loaded WeaponOxydRevolver into a wall must enter dormant linger cleanly");
+
+        // Advance past the lag-comp linger window and confirm dormant bullet is cleaned up & unregistered.
+        await Pair.RunTicksSync(30);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(dormantBullet), Is.True, "Dormant bullet should be deleted after linger expiry");
+            if (SEntMan.TryGetComponent<ServerOxydShooterProjectilesComponent>(ctx.SPlayer, out var shooterProjs))
+                Assert.That(shooterProjs.Projectiles.Count, Is.EqualTo(0), "Expired bullet must be removed from shooter projectile tracking");
+        });
+
+        // Also verify warp-time wall stop (while bullet is still in Nullspace prior to processProjectiles) never throws.
+        await Server.WaitAssertion(() =>
+        {
+            var projSys = Server.System<ServerOxydProjectileSystem>();
+            var timing = Server.ResolveDependency<IGameTiming>();
+
+            var b = SEntMan.SpawnEntity("ProjectileOxyd", MapCoordinates.Nullspace);
+            var projComp = SEntMan.EnsureComponent<OxydProjectileComponent>(b);
+            projComp.shotBy = ctx.SPlayer;
+            projComp.firedFrom = sRevolver;
+            projComp.ClientProjectileId = 99999u;
+            projComp.TargetLimb = OxydLimb.Chest;
+            projComp.initialPosition = new MapCoordinates(ctx.Map.MapCoords.Position + new Vector2(0.5f, 0f), ctx.Map.MapId);
+            projComp.initialMovement = new Vector2(20f, 0f);
+
+            var claim = SEntMan.EnsureComponent<ServerOxydProjectileClaimComponent>(b);
+            claim.Shooter = ctx.SPlayer;
+            claim.ClientProjectileId = 99999u;
+            claim.FiredServerTick = timing.CurTick;
+            claim.SpawnPosition = projComp.initialPosition;
+
+            projSys.LaunchWarpedProjectiles(new[] { new Entity<OxydProjectileComponent>(b, projComp) }, ticksBehind: 6, immediateHitscanClaims: null);
+
+            Assert.That(SEntMan.HasComponent<DormantOxydProjectileComponent>(b), Is.True, "Warp wall-stop must enter dormant linger cleanly");
+            var xform = SEntMan.GetComponent<TransformComponent>(b);
+            Assert.That(xform.MapID, Is.EqualTo(MapId.Nullspace));
+            Assert.That(xform.ParentUid, Is.EqualTo(EntityUid.Invalid));
         });
     }
 
