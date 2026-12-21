@@ -74,6 +74,9 @@ public sealed partial class StorageSystem : SharedStorageSystem
 
         var uiDirty = !component.StoredItems.SequenceEqual(_oldStoredItems);
 
+        if (uiDirty)
+            oxydInv.UpdateUI((uid, component));
+
         if (uiDirty && UI.TryGetOpenUi<StorageBoundUserInterface>(uid, StorageComponent.StorageUiKey.Key, out var storageBui))
         {
             storageBui.Refresh();

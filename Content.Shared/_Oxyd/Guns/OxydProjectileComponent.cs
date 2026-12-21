@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._Oxyd.Limbs;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 
@@ -30,4 +31,8 @@ public sealed partial class OxydProjectileComponent : Component
     // initial pos to fire from on tick
     [AutoNetworkedField]
     public MapCoordinates initialPosition = MapCoordinates.Nullspace;
+    // Per-instance monotonic correlation ID assigned at fire time
+    public uint ClientProjectileId;
+    // Single targeted limb bit (multi-limb bullets are rejected as invalid)
+    public OxydLimb TargetLimb = OxydLimb.Chest;
 }

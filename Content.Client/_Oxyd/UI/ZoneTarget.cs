@@ -1,25 +1,9 @@
+using Content.Shared._Oxyd.Limbs;
+
 namespace Content.Client._Oxyd.UI;
 
 /// <summary>
-/// Body zones that can be targeted through the <see cref="ZoneSelector"/>. UI only for now.
-/// Left / Right are anatomical (the character's own left / right), matching the Eris sprite names,
-/// so <see cref="RightArm"/> is drawn on the left side of the zone selector body.
-/// </summary>
-public enum ZoneTarget : byte
-{
-    Head,
-    Eyes,
-    Mouth,
-    Chest,
-    Groin,
-    LeftArm,
-    RightArm,
-    LeftLeg,
-    RightLeg,
-}
-
-/// <summary>
-/// How an Alt + click-drag gesture is converted into a <see cref="ZoneTarget"/>.
+/// How an Alt + click-drag gesture is converted into an <see cref="OxydLimb"/>.
 /// </summary>
 public enum ZoneDragMode : byte
 {
@@ -33,17 +17,17 @@ public enum ZoneDragMode : byte
 public static class ZoneTargetExtensions
 {
     /// <summary>Name of the matching state inside <c>zone_sel.rsi</c>.</summary>
-    public static string SpriteState(this ZoneTarget zone) => zone switch
+    public static string SpriteState(this OxydLimb limb) => limb switch
     {
-        ZoneTarget.Head => "head",
-        ZoneTarget.Eyes => "eyes",
-        ZoneTarget.Mouth => "mouth",
-        ZoneTarget.Chest => "chest",
-        ZoneTarget.Groin => "groin",
-        ZoneTarget.LeftArm => "l_arm",
-        ZoneTarget.RightArm => "r_arm",
-        ZoneTarget.LeftLeg => "l_leg",
-        ZoneTarget.RightLeg => "r_leg",
+        OxydLimb.Head => "head",
+        OxydLimb.Eyes => "eyes",
+        OxydLimb.Mouth => "mouth",
+        OxydLimb.Chest => "chest",
+        OxydLimb.Groin => "groin",
+        OxydLimb.LeftArm => "l_arm",
+        OxydLimb.RightArm => "r_arm",
+        OxydLimb.LeftLeg => "l_leg",
+        OxydLimb.RightLeg => "r_leg",
         _ => "chest",
     };
 }

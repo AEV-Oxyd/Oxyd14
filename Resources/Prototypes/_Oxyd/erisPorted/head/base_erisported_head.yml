@@ -83,14 +83,17 @@
   - type: PressureProtection
     highPressureMultiplier: 0.3
     lowPressureMultiplier: 1000
-  - type: Armor
-    modifiers:
-      coefficients:
-        Blunt: 0.90
-        Slash: 0.90
-        Piercing: 0.95
-        Heat: 0.90
-        Radiation: 0.25
+  - type: OxydArmour
+    maxHealth: 150
+    layers:
+    - degradationModel: Metallic
+      coveredLimbs: [ Head, Eyes, Mouth ]
+      flatBlocks:
+        Blunt: 5
+        Slash: 5
+        Piercing: 4
+        Heat: 5
+        Radiation: 15
   - type: GroupExamine
   - type: IngestionBlocker
   - type: Tag

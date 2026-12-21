@@ -9,6 +9,7 @@ using Content.Server.Station.Systems;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.FileSystem;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared._Oxyd.Damage;
 using Content.Shared.Access;
 using Content.Shared.Access.Systems;
 using Content.Shared.AlertLevel;
@@ -58,6 +59,8 @@ public sealed partial class StationAppsSystem : EntitySystem
     [Dependency] private ServerStationSystem _station = default!;
     [Dependency] private CargoSystem _cargo = default!;
     [Dependency] private StackSystem _stack = default!;
+    [Dependency] private OxydDamageSystem _oxydDamage = default!;
+    [Dependency] private OxydMobThresholdSystem _oxydMobThreshold = default!;
     [Dependency] private AlertLevelSystem _alertLevel = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private PowerSolarSystem _solar = default!;

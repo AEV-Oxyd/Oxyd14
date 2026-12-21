@@ -56,6 +56,9 @@
     layoutId: CryoPod
   - type: Damageable
     damageModifierSet: GlassReinforcedMod
+  - type: OxydDamageable
+    usesLimbs: false
+    allowedDamageTypes: [ Blunt, Slash, Piercing, Heat, Shock, Caustic, Structural ]
   - type: Destructible
     thresholds:
     - trigger:

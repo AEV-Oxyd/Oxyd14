@@ -14,14 +14,22 @@
     - ClothMade
     - Recyclable
     - WhitelistChameleon
-  - type: Armor
-    modifiers:
-      coefficients:
-        Blunt: 0.65
-        Slash: 0.65
-        Piercing: 0.70
-        Heat: 0.70
-        Caustic: 0.9
+  - type: OxydArmour
+    maxHealth: 320
+    layers:
+    - degradationModel: Metallic
+      coveredLimbs: [ Chest, Groin ]
+      flatBlocks:
+        Blunt: 6
+        Piercing: 8
+    - degradationModel: Kevlar
+      coveredLimbs: [ Chest, Groin, LeftArm, RightArm, LeftLeg, RightLeg ]
+      flatBlocks:
+        Blunt: 7
+        Slash: 9
+        Piercing: 7
+        Heat: 7
+        Caustic: 4
   - type: Item
     size: Normal
 

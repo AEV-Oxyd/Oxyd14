@@ -1,5 +1,8 @@
 using Content.Client._Oxyd.Framework;
+using Content.Client._Oxyd.Limbs;
+using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
+using Content.Shared.Popups;
 using Robust.Shared.Map;
 
 namespace Content.Client._Oxyd.OxydGunSystem;
@@ -7,6 +10,9 @@ namespace Content.Client._Oxyd.OxydGunSystem;
 public sealed partial class ClientOxydGunSystem
 {
     [Dependency] private OxydMouseHandlingSystem _mouseSys = default!;
+    [Dependency] private ClientLimbTargetSystem _limbTarget = default!;
+    [Dependency] private ClientOxydProjectileSystem _clientProjectiles = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
 
     public void BroadcastMouseStatus(Entity<OxydGunComponent> gun)
     {
@@ -103,22 +109,46 @@ public sealed partial class ClientOxydGunSystem
         }
 
 
-        var returnedList = TryFireGunAt(gun, shooter.Value, mouseData.mouseMap, shootingPos, effect.shots);
-        if (returnedList is null)
+        if (!_limbTarget.TryGetSingleOtherTarget(out var targetLimb))
+        {
+            _popup.PopupClient("Bullets can only target a single limb!", shooter.Value, PopupType.Small);
+            ResetFiremode(firemodePrototype, gun, shooter);
+            return false;
+        }
+
+        // Allocate per-client monotonic projectile IDs BEFORE firing so container opIds and projectile IDs align.
+        var firstProjId = AllocateClientProjectileIds(gun.Owner, effect.shots);
+        var returnedList = TryFireGunAt(gun, shooter.Value, mouseData.mouseMap, shootingPos, effect.shots, firstProjId, targetLimb);
+        if (returnedList is null || returnedList.Count == 0)
         {
             Log.Debug($"Fail la fire mouse direction");
             ResetFiremode(firemodePrototype, gun, shooter);
             return false;
         }
+
         _charge.applyMultiplier(returnedList, _charge.getMultiplier(gun.Owner));
-        //Log.Warning($"Trimis event cu datele {gun} , {GetNetEntity(gun)} , {mouseData.mouseMap}, {firemodePrototype.currentStep}");
+
+        List<ClientHitClaimEntry>? immediateClaims = null;
+        for (var i = 0; i < returnedList.Count; i++)
+        {
+            var proj = returnedList[i];
+            if (HasComp<OxydHitscanProjectileComponent>(proj.Owner))
+            {
+                immediateClaims ??= new List<ClientHitClaimEntry>();
+                _clientProjectiles.CollectImmediateHitscanClaims(proj, immediateClaims);
+            }
+        }
+
         RaiseNetworkEvent(new FiremodeClientsideFiredEvent()
         {
             gun = GetNetEntity(gun),
             shotFrom = GetNetCoordinates(_transformSystem.ToCoordinates(shootingPos)),
-            aimedPosition =  GetNetCoordinates(_transformSystem.ToCoordinates(mouseData.mouseMap)),
+            aimedPosition = GetNetCoordinates(_transformSystem.ToCoordinates(mouseData.mouseMap)),
             firemodeStep = firemodePrototype.currentStep,
             clientTick = _gameTiming.CurTick,
+            firstProjectileId = firstProjId,
+            targetLimb = targetLimb,
+            ImmediateHitscanClaims = immediateClaims,
         });
 
         return true;

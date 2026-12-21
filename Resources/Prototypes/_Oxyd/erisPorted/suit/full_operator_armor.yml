@@ -9,13 +9,36 @@
   - type: Clothing
     sprite: Oxyd/erisported/clothing/full_operator_armor.rsi
     quickEquip: true
-  - type: Armor
-    modifiers:
-      coefficients:
-        Blunt: 0.70
-        Slash: 0.70
-        Piercing: 0.70
-        Heat: 0.80
+  - type: OxydArmour
+    maxHealth: 400
+    layers:
+    - degradationModel: Ceramic
+      coveredLimbs: [ Chest, Groin ]
+      flatBlocks:
+        Blunt: 10
+        Piercing: 14
+        Heat: 6
+      modelConfig:
+        ceramicThresholds:
+        - minDamage: 0
+          maxDamage: 15
+          degradation: 0
+        - minDamage: 15
+          maxDamage: 35
+          degradation: 80
+          sound:
+            collection: GlassSmack
+        - minDamage: 35
+          degradation: 200
+          sound:
+            collection: GlassSmash
+    - degradationModel: Kevlar
+      coveredLimbs: [ Chest, Groin, LeftArm, RightArm, LeftLeg, RightLeg ]
+      flatBlocks:
+        Blunt: 8
+        Slash: 10
+        Piercing: 8
+        Heat: 5
   - type: ExplosionResistance
     damageCoefficient: 0.90
   - type: Tag

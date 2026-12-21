@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Limbs;
 using Content.Shared.Damage;
 using Robust.Shared.Map;
 using Robust.Shared.Serialization;
@@ -11,10 +12,12 @@ namespace Content.Shared.Weapons.Melee.Events
         /// Coordinates being attacked.
         /// </summary>
         public readonly NetCoordinates Coordinates;
+        public readonly OxydLimb TargetLimbs;
 
-        protected AttackEvent(NetCoordinates coordinates)
+        protected AttackEvent(NetCoordinates coordinates, OxydLimb targetLimbs = OxydLimb.Chest)
         {
             Coordinates = coordinates;
+            TargetLimbs = targetLimbs;
         }
     }
 
@@ -39,12 +42,14 @@ namespace Content.Shared.Weapons.Melee.Events
         public EntityCoordinates ClickLocation { get; }
 
         public DamageSpecifier BonusDamage = new();
+        public OxydLimb TargetLimbs { get; }
 
-        public AttackedEvent(EntityUid used, EntityUid user, EntityCoordinates clickLocation)
+        public AttackedEvent(EntityUid used, EntityUid user, EntityCoordinates clickLocation, OxydLimb targetLimbs = OxydLimb.Chest)
         {
             Used = used;
             User = user;
             ClickLocation = clickLocation;
+            TargetLimbs = targetLimbs;
         }
     }
 }

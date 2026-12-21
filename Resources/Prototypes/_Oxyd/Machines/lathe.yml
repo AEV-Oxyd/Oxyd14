@@ -45,6 +45,9 @@
     containers:
     - disk_slot
   - type: MaterialStorage
+  - type: OxydDamageable
+    usesLimbs: false
+    allowedDamageTypes: [ Blunt, Slash, Piercing, Heat, Shock, Caustic, Structural ]
   - type: Destructible
     thresholds:
     - trigger:

@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._Oxyd.Limbs;
 using Content.Client._Oxyd.UI;
 using Content.Client.Examine;
 using Content.Client.Hands.Systems;
@@ -47,6 +48,7 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
     [UISystemDependency] private readonly StorageSystem _storage = default!;
     [UISystemDependency] private readonly UserInterfaceSystem _ui = default!;
     [UISystemDependency] private readonly Pointing.PointingSystem _pointing = default!;
+    [UISystemDependency] private readonly ClientLimbTargetSystem _limbTarget = default!;
 
     private readonly DragDropHelper<ItemGridPiece> _menuDragHelper;
 
@@ -239,12 +241,13 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
         else if (args.Function == ContentKeyFunctions.ActivateItemInWorld)
         {
             EntityManager.RaisePredictiveEvent(
-                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: false));
+                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: false, _limbTarget.GetTargetLimbs(control.Entity)));
             args.Handle();
         }
         else if (args.Function == ContentKeyFunctions.AltActivateItemInWorld)
         {
-            EntityManager.RaisePredictiveEvent(new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: true));
+            EntityManager.RaisePredictiveEvent(
+                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: true, _limbTarget.GetTargetLimbs(control.Entity)));
             args.Handle();
         }
         else if (args.Function == ContentKeyFunctions.Point)

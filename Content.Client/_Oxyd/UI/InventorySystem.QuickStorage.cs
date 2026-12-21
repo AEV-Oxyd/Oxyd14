@@ -26,6 +26,20 @@ public sealed partial class ClientInventorySystem
         _quickStorage.Clear();
     }
 
+    public void RebuildQuickStorage(EntityUid wearer)
+    {
+        ClearQuickStorage();
+        if (TerminatingOrDeleted(wearer) || !TryComp<InventoryComponent>(wearer, out var inv))
+            return;
+
+        var enumerator = GetSlotEnumerator((wearer, inv));
+        while (enumerator.NextItem(out var item))
+        {
+            if (TryComp<StorageComponent>(item, out var storage))
+                AttachQuickStorage((item, storage));
+        }
+    }
+
     public void UpdateUI(Entity<StorageComponent> entity)
     {
         if (_quickStorage.TryGetValue(entity.Owner, out var quick))
@@ -37,7 +51,12 @@ public sealed partial class ClientInventorySystem
         if (!TryComp<StorageComponent>(args.Equipment, out var storage))
             return;
 
-        if (_quickStorage.TryGetValue(args.Equipment, out var quick))
+        AttachQuickStorage((args.Equipment, storage));
+    }
+
+    private void AttachQuickStorage(Entity<StorageComponent> item)
+    {
+        if (_quickStorage.TryGetValue(item.Owner, out var quick))
         {
             quick.UpdateContained();
             return;
@@ -47,8 +66,8 @@ public sealed partial class ClientInventorySystem
         {
             HorizontalAlignment = Control.HAlignment.Right,
         };
-        control.UpdateContainer((args.Equipment, storage));
-        _quickStorage[args.Equipment] = control;
+        control.UpdateContainer(item);
+        _quickStorage[item.Owner] = control;
 
         if (_tagger.TryGetControl(OxTags.QuickStorage, out var container))
             container.AddChild(control);

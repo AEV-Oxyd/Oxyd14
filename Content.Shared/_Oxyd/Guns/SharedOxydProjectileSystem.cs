@@ -1,21 +1,15 @@
-
-/// </summary>
-using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Numerics;
+using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
-using Content.Shared.Damage;
-using Content.Shared.Damage.Systems;
 using Content.Shared.Weapons.Hitscan.Components;
-using Content.Shared.Weapons.Ranged.Components;
-using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Dynamics;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
-using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -31,6 +25,7 @@ public sealed class OxydProjectileFiredEvent : EntityEventArgs
     public NetEntity shooter;
     public int projectileKey;
 }
+
 [Serializable, NetSerializable]
 public class HitscanVisualsData(NetCoordinates coordinates, Angle angle, SpriteSpecifier sprite, float scale)
 {
@@ -39,50 +34,81 @@ public class HitscanVisualsData(NetCoordinates coordinates, Angle angle, SpriteS
     public SpriteSpecifier sprite = sprite;
     public float scale = scale;
 }
+
 [Serializable, NetSerializable]
 public sealed class DrawHitscanEvent : EntityEventArgs
 {
-    public required List<HitscanVisualsData> data ;
+    public required List<HitscanVisualsData> data;
 }
+
 /// <summary>
-/// This handles...
+/// Shared projectile base. Damage and armour mutations are strictly server-authoritative
+/// via <see cref="OnProjectileHit"/>; clients only simulate local visuals and send lag-comp hit claims.
 /// </summary>
 public abstract partial class SharedOxydProjectileSystem : EntitySystem
 {
-    [Dependency] protected  IGameTiming _gameTiming = default!;
-    [Dependency] protected  SharedTransformSystem _transform = default!;
-    [Dependency] protected  SharedOxydGunSystem _Guns = default!;
-    [Dependency] protected  SharedPhysicsSystem _physics = default!;
-    [Dependency] protected  RayCastSystem _rayCastSystem = default!;
-    [Dependency] protected  INetManager _netmanager = default!;
-    [Dependency] protected  DamageableSystem _damage = default!;
-    [Dependency] protected  SharedOxydHelpers _help = default!;
-    //[Dependency] private  EntityManager _entityManager = default!;
-    public List<Entity<OxydProjectileComponent>> FireNextTick =  new List<Entity<OxydProjectileComponent>>();
-    private float tickDelay = 0;
-    // hitscans process 100m per tick
-    public const float HitscanTickRange = 100f;
+    [Dependency] protected IGameTiming _gameTiming = default!;
+    [Dependency] protected SharedTransformSystem _transform = default!;
+    [Dependency] protected SharedOxydGunSystem _Guns = default!;
+    [Dependency] protected SharedPhysicsSystem _physics = default!;
+    [Dependency] protected RayCastSystem _rayCastSystem = default!;
+    [Dependency] protected INetManager _netmanager = default!;
+    [Dependency] protected OxydDamageSystem _oxydDamage = default!;
+    [Dependency] protected IPrototypeManager _protoMan = default!;
+    [Dependency] protected SharedOxydHelpers _help = default!;
 
     private EntityQuery<HitscanBasicVisualsComponent> _visualsQuery;
+    private EntityQuery<FixturesComponent> _fixturesQuery;
+
+    public const float HitscanTickRange = 100f;
+
+    public List<Entity<OxydProjectileComponent>> FireNextTick = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        _visualsQuery = GetEntityQuery<HitscanBasicVisualsComponent>();
+        _fixturesQuery = GetEntityQuery<FixturesComponent>();
+    }
+
+    public override void Update(float deltaTime)
+    {
+        processProjectiles(deltaTime);
+        FireNextTick.Clear();
+    }
 
     public bool ProcessHitscan(Entity<OxydProjectileComponent> ent, float range, out float traveled)
     {
-        traveled = float.MinValue;
-        if (!TryComp<PhysicsComponent>(ent, out var phys))
+        traveled = 0f;
+        if (range <= 0f || !TryComp<PhysicsComponent>(ent, out var phys))
             return false;
-        Vector2 finalTranslation = ent.Comp.initialMovement.Normalized() * range;
-        QueryFilter filter = new QueryFilter()
+
+        var dirSq = ent.Comp.initialMovement.LengthSquared();
+        if (dirSq < 1e-8f)
+            return false;
+
+        var dir = ent.Comp.initialMovement / MathF.Sqrt(dirSq);
+        var finalTranslation = dir * range;
+        var projUid = ent.Owner;
+        var comp = ent.Comp;
+
+        var filter = new QueryFilter
         {
-            MaskBits =  phys.CollisionMask,
-            LayerBits = phys.CollisionMask,
+            MaskBits = phys.CollisionMask,
+            LayerBits = 0,
+            IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e) || comp.hits.Contains(e),
         };
-        var result = _rayCastSystem.CastRay(ent.Comp.initialPosition.MapId, ent.Comp.initialPosition.Position, finalTranslation, filter);
+
+        var result = _rayCastSystem.CastRay(comp.initialPosition.MapId, comp.initialPosition.Position, finalTranslation, filter);
         if (result.Hit)
         {
             foreach (var hit in result.Results)
             {
-                onCollide(ent, hit.Entity);
-                if (ent.Comp.maxHits < ent.Comp.hits.Count)
+                if (TerminatingOrDeleted(projUid))
+                    return false;
+
+                onCollide(ent, hit.Entity, hit.Point);
+                if (TerminatingOrDeleted(projUid) || comp.hits.Count > comp.maxHits)
                 {
                     traveled = hit.Fraction * range;
                     return false;
@@ -91,133 +117,121 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
         }
 
         traveled = range;
-        _transform.SetMapCoordinates(ent.Owner, ent.Comp.initialPosition.Offset(finalTranslation));
+        if (!TerminatingOrDeleted(projUid))
+            _transform.SetMapCoordinates(projUid, comp.initialPosition.Offset(finalTranslation));
         return true;
-
-    }
-
-    public override void Initialize()
-    {
-        base.Initialize();
-        tickDelay = 1000.0f/(float)_gameTiming.TickRate;
-        _visualsQuery = GetEntityQuery<HitscanBasicVisualsComponent>();
-        SubscribeLocalEvent<OxydProjectileComponent, StartCollideEvent>(onCollide);
     }
 
     public virtual bool shouldTriggerCollide(Entity<OxydProjectileComponent> obj, ref StartCollideEvent args)
     {
-        if(!shouldTriggerCollide(obj, args.OtherEntity))
+        if (!args.OtherFixture.Hard)
             return false;
-        if (!TryComp<FixturesComponent>(obj, out var fixtures))
+        if (!shouldTriggerCollide(obj, args.OtherEntity))
             return false;
-        if (args.OurFixture != fixtures.Fixtures.Values.First())
+        if (!_fixturesQuery.TryComp(obj, out var fixtures))
+            return false;
+        if (args.OurFixtureId != "oxyd" && !IsPrimaryFixture(fixtures, args.OurFixture))
             return false;
         return true;
     }
 
+    private static bool IsPrimaryFixture(FixturesComponent fixtures, Fixture fixture)
+    {
+        foreach (var f in fixtures.Fixtures.Values)
+            return ReferenceEquals(f, fixture);
+        return false;
+    }
+
     public virtual bool shouldTriggerCollide(Entity<OxydProjectileComponent> obj, EntityUid hitting)
     {
-        if (hitting == obj.Comp.shotBy)
+        if (hitting == obj.Owner || hitting == obj.Comp.shotBy)
+            return false;
+        if (obj.Comp.ignoring.Contains(hitting) || obj.Comp.hits.Contains(hitting))
             return false;
         return true;
     }
 
     public virtual void afterBulletCollide(Entity<OxydProjectileComponent> obj, EntityUid other)
     {
-        if (obj.Comp.maxHits < obj.Comp.hits.Count)
-        {
-            _help.QueueDel(obj.Owner);
-
-        }
+        if (obj.Comp.hits.Count > obj.Comp.maxHits)
+            QueueDel(obj.Owner);
     }
 
-
-    public void onCollide(Entity<OxydProjectileComponent> obj, ref StartCollideEvent args)
+    [SubscribeLocalEvent]
+    private void OnStartCollide(Entity<OxydProjectileComponent> obj, ref StartCollideEvent args)
     {
-        onCollide(obj, args.OtherEntity);
+        if (!shouldTriggerCollide(obj, ref args))
+            return;
+
+        var hitPos = _transform.GetWorldPosition(obj.Owner);
+        OnProjectileHit(obj, args.OtherEntity, hitPos);
     }
 
-    public void onCollide(Entity<OxydProjectileComponent> obj, EntityUid other)
+    public void onCollide(Entity<OxydProjectileComponent> obj, EntityUid other, Vector2? hitWorldPos = null)
     {
-        //Log.Warning("OxydProjectileSystem::onCollide");
         if (!shouldTriggerCollide(obj, other))
             return;
-        obj.Comp.hits.Add(other);
-        if (TryComp<OxydProjectileApplyDamageComponent>(obj, out var damage))
-        {
-            _damage.TryChangeDamage(other, damage.DamageSpecifier, false, true);
-            /*
-            if (_netmanager.IsClient)
-                Log.Error($"CLIENT - Applying damage to {MetaData(other).EntityName}");
-            else
-                Log.Error($"SERVER - Applying damage to {MetaData(other).EntityName}");
-                */
 
-        }
-        afterBulletCollide(obj, other);
+        OnProjectileHit(obj, other, hitWorldPos);
     }
+
+    /// <summary>
+    /// Overridden by client (claims + local visuals only, zero damage mutation) and
+    /// server (authoritative damage + dormant linger / cleanup).
+    /// </summary>
+    protected abstract void OnProjectileHit(Entity<OxydProjectileComponent> obj, EntityUid other, Vector2? hitWorldPos);
+
     public void queueProjectile(Entity<OxydProjectileComponent> projectile)
     {
         FireNextTick.Add(projectile);
         projectileQueued(projectile);
     }
-    // taken from HitscanBasicRaycastSystem but modded to be client/server side
+
+    // Taken from HitscanBasicRaycastSystem, modded to work client/server side.
     public bool GetHitscanEffect(EntityCoordinates fromCoordinates, float distance, Angle shotAngle, HitscanBasicVisualsComponent vizComp, out List<HitscanVisualsData> data)
     {
         data = new();
-        if (distance == 0)
+        if (distance <= 0f)
             return false;
+
         var fromXform = Transform(fromCoordinates.EntityId);
-
-        // We'll get the effects relative to the grid / map of the firer
-        // Look you could probably optimise this a bit with redundant transforms at this point.
-
         var gridUid = fromXform.GridUid;
         if (gridUid != fromCoordinates.EntityId && TryComp(gridUid, out TransformComponent? gridXform))
         {
             var (_, gridRot, gridInvMatrix) = _transform.GetWorldPositionRotationInvMatrix(gridXform);
             var map = _transform.ToMapCoordinates(fromCoordinates);
             fromCoordinates = new EntityCoordinates(gridUid.Value, Vector2.Transform(map.Position, gridInvMatrix));
-            // Dont know why it has to be 2x but 1x was off and i couldn't be bothered to investigate. SPCR 2026
-            shotAngle -= gridRot*2;
+            shotAngle -= gridRot * 2;
         }
         else
         {
             shotAngle -= _transform.GetWorldRotation(fromXform);
         }
+
         if (distance >= 1f)
         {
             if (vizComp.MuzzleFlash != null)
             {
                 var coords = fromCoordinates.Offset(shotAngle.ToVec().Normalized() / 2);
-                var netCoords = GetNetCoordinates(coords);
-
-                data.Add(new HitscanVisualsData(netCoords, shotAngle, vizComp.MuzzleFlash, 1f));
+                data.Add(new HitscanVisualsData(GetNetCoordinates(coords), shotAngle, vizComp.MuzzleFlash, 1f));
             }
 
             if (vizComp.TravelFlash != null)
             {
                 var coords = fromCoordinates.Offset(shotAngle.ToVec() * (distance + 0.5f) / 2);
-                var netCoords = GetNetCoordinates(coords);
-
-                data.Add(new HitscanVisualsData(netCoords, shotAngle, vizComp.TravelFlash, distance - 1.5f));
+                data.Add(new HitscanVisualsData(GetNetCoordinates(coords), shotAngle, vizComp.TravelFlash, distance - 1.5f));
             }
         }
 
         if (vizComp.ImpactFlash != null)
         {
             var coords = fromCoordinates.Offset(shotAngle.ToVec() * distance);
-            var netCoords = GetNetCoordinates(coords);
-            data.Add(new HitscanVisualsData(netCoords, shotAngle.FlipPositive(), vizComp.ImpactFlash, 1f));
+            data.Add(new HitscanVisualsData(GetNetCoordinates(coords), shotAngle.FlipPositive(), vizComp.ImpactFlash, 1f));
         }
 
         return true;
     }
+
     public abstract void projectileQueued(Entity<OxydProjectileComponent> projectile);
     public abstract void processProjectiles(float deltaTime);
-    public override void Update(float  deltaTime)
-    {
-        processProjectiles(deltaTime);
-        FireNextTick.Clear();
-    }
 }

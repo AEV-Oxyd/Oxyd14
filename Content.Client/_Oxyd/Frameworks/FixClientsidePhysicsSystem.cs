@@ -1,15 +1,16 @@
+using System.Linq;
 using System.Numerics;
 using Content.Client.Effects;
 using Content.Client.Projectiles;
 using Content.Shared._Oxyd.Framework;
 using Content.Shared._Oxyd.OxydGunSystem;
-using Content.Shared._Oxyd.Predictors;
 using Content.Shared.Friction;
 using Robust.Client.GameObjects;
 using Robust.Client.Physics;
 using Robust.Client.Player;
 using Robust.Shared;
 using Robust.Shared.Configuration;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Controllers;
 using Robust.Shared.Physics.Events;
@@ -52,8 +53,8 @@ public sealed partial  class FixClientsidePhysicsSystem : VirtualController
 {
     [Dependency] private  IGameTiming _timing = default!;
     [Dependency] private  TransformSystem _transform = default!;
-    [Dependency] private  Robust.Client.Physics.PhysicsSystem _physics = default!;
-    [Dependency] private  BasicPhysicsPredictorSystem _predictor = default!;
+    [Dependency] private Robust.Client.Physics.PhysicsSystem _physics = default!;
+    [Dependency] private RayCastSystem _rayCast = default!;
 
     public override void Initialize()
     {
@@ -143,10 +144,30 @@ public sealed partial  class FixClientsidePhysicsSystem : VirtualController
         var qery = AllEntityQuery<FixClientsidePhysicsComponent>();
         while (qery.MoveNext(out var uid, out var comp))
         {
-            if (_timing.CurTime - comp.lastProcessed >= _timing.TickPeriod * 2)
+            if (_timing.CurTime - comp.lastProcessed >= _timing.TickPeriod * 2 &&
+                TryComp<PhysicsComponent>(uid, out var phys) &&
+                phys.LinearVelocity.LengthSquared() > 1e-6f)
             {
-                var tickc = (int)Math.Floor((_timing.CurTime - comp.lastProcessed) / _timing.TickPeriod) - 1;
-                _transform.SetWorldPosition(uid, _predictor.PredictWorldPosition(uid, (uint)tickc));
+                var tickc = Math.Max(0, (int)Math.Floor((_timing.CurTime - comp.lastProcessed) / _timing.TickPeriod) - 1);
+                var dt = (float)(_timing.TickPeriod.TotalSeconds * tickc);
+                var mapCoords = _transform.GetMapCoordinates(uid);
+                var dir = phys.LinearVelocity.Normalized();
+                var dist = phys.LinearVelocity.Length() * dt;
+                var filter = new QueryFilter
+                {
+                    MaskBits = phys.CollisionMask,
+                    LayerBits = 0,
+                    IsIgnored = e => e == uid,
+                };
+                var hit = _rayCast.CastRayClosest(mapCoords.MapId, mapCoords.Position, dir * dist, filter);
+                var finalDist = hit.Hit ? MathF.Max(0f, hit.Results[0].Fraction * dist - 0.05f) : dist;
+                var newWorld = mapCoords.Position + dir * finalDist;
+                _transform.SetWorldPosition(uid, newWorld);
+
+                var xform = Transform(uid);
+                comp.truePos = xform.LocalPosition;
+                comp.lastWorld = newWorld;
+                comp.lastParent = xform.ParentUid;
             }
             comp.lastProcessed = _timing.CurTime;
         }

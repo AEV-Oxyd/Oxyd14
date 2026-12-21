@@ -3,7 +3,6 @@ using System.Linq;
 using Content.Client.Items.Systems;
 using Content.Client.Sound;
 using Content.Shared._Oxyd.OxydGunSystem;
-using Content.Shared._Oxyd.Predictors;
 using Content.Shared.Sound;
 using Robust.Client.Animations;
 using Robust.Client.GameObjects;

@@ -4,6 +4,9 @@ using Content.Client._Oxyd.Framework;
 using Content.Client.DoAfter;
 using Content.Client.Hands.Systems;
 using Content.Client.Items;
+using Content.Shared;
+using Content.Shared._Oxyd.Framework.Collections;
+using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Containers.ItemSlots;
@@ -16,6 +19,7 @@ using Content.Shared.Verbs;
 using Robust.Client.GameObjects;
 using Robust.Client.GameStates;
 using Robust.Client.Player;
+using Robust.Client.Timing;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Map;
@@ -33,23 +37,139 @@ namespace Content.Client._Oxyd.OxydGunSystem;
 /// </summary>
 public sealed partial class ClientOxydGunSystem : SharedOxydGunSystem
 {
-    [Dependency] private  IPlayerManager _playerManager = default!;
-    [Dependency] private  SpriteSystem _spriteSystem = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private IClientGameTiming _clientTiming = default!;
 
+    private uint _nextClientProjectileId = 1;
+    private readonly List<(EntityUid Gun, EntityUid Shooter, MapCoordinates ClickMap)> _deferredFires = new();
 
     /// <inheritdoc/>
     public override void Initialize()
     {
         base.Initialize();
+        SubscribeLocalEvent<LocalPlayerAttachedEvent>(OnLocalPlayerAttached);
+        SubscribeLocalEvent<LocalPlayerDetachedEvent>(OnLocalPlayerDetached);
         SubscribeLocalEvent<OxydHandheldGunComponent, SyncedEntityEventArgs<UsingMouseDownEvent>>(HandleHandheldGun);
         SubscribeLocalEvent<OxydHandheldGunComponent, ItemStatusCollectMessage>(onInventoryControlRequest);
-        //SubscribeLocalEvent<OxydChamberComponent, SyncedEntityEventArgs<UsingMouseDownEvent>>(OnTryInsertChamber);
         SubscribeLocalEvent<OxydGunComponent, GunAfterFireIndividualProjectileEvent>(afterFireIndividual);
         SubscribeLocalEvent<OxydHandheldGunComponent, GetVerbsEvent<InteractionVerb>>(OnGetInteractionVerbs);
         SubscribeLocalEvent<OxydHandheldGunComponent, GetInhandVisualsKeyEvent>(onGetInhandVisuals);
         SubscribeLocalEvent<OxydHandheldGunComponent, DroppedEvent>(onDrop);
         SubscribeNetworkEvent<SetGunChargeEvent>(onChargeSet);
         SubscribeNetworkEvent<GunCompareFired>(onCompare);
+    }
+
+    private void OnLocalPlayerAttached(LocalPlayerAttachedEvent args)
+    {
+        _deferredFires.Clear();
+    }
+
+    private void OnLocalPlayerDetached(LocalPlayerDetachedEvent args)
+    {
+        _deferredFires.Clear();
+    }
+
+    protected override NetEntity GetLocalGunActorNetEntity()
+    {
+        if (_playerManager.LocalEntity is { } local && !TerminatingOrDeleted(local))
+            return GetNetEntity(local);
+        return NetEntity.Invalid;
+    }
+
+    protected override GameTick GetRevolverExpiryReferenceTick()
+    {
+        return _clientTiming.LastRealTick != GameTick.Zero
+            ? _clientTiming.LastRealTick
+            : _gameTiming.CurTick;
+    }
+
+    protected override void OnRevolverPendingOpRecorded(EntityUid gun)
+    {
+        EnsureComp<ActiveClientRevolverOpsComponent>(gun);
+    }
+
+    private void UpdateActiveRevolverPendingOps()
+    {
+        var curTick = _gameTiming.CurTick;
+        var expiryRefTick = GetRevolverExpiryReferenceTick();
+        var maxTick = _gameTiming.IsFirstTimePredicted ? GameTick.MaxValue : curTick;
+        var query = EntityQueryEnumerator<ActiveClientRevolverOpsComponent, OxydRevolvingChamberComponent>();
+        while (query.MoveNext(out var uid, out _, out var rev))
+        {
+            for (var i = rev.PendingOps.Count - 1; i >= 0; i--)
+            {
+                if (expiryRefTick != GameTick.Zero &&
+                    TickRollingDictionary<byte>.SignedTickDelta(rev.PendingOps[i].SourceTick, expiryRefTick) >
+                    OxydPredContainerSystem.MaxPendingOpTicks)
+                {
+                    rev.PendingOps.RemoveAt(i);
+                }
+            }
+
+            if (rev.PendingOps.Count > 0)
+            {
+                ReplayDueRevolverOps((uid, rev), maxTick);
+            }
+            else
+            {
+                RemCompDeferred<ActiveClientRevolverOpsComponent>(uid);
+            }
+        }
+    }
+
+    private uint AllocateClientProjectileIds(EntityUid gun, int count)
+    {
+        // Ensure newly allocated OpIds are always strictly greater than any existing LastAckedOpId for this
+        // local actor (prevents immediate self-pruning after reconnect or entity re-attach).
+        var localActor = GetLocalGunActorNetEntity();
+        if (localActor != NetEntity.Invalid)
+        {
+            var maxAck = 0u;
+            CollectMaxActorAck(gun, localActor, ref maxAck);
+
+            if (TryComp<OxydMagazineChamberComponent>(gun, out var magChamber))
+            {
+                foreach (var data in magChamber.providers.Values)
+                {
+                    if (TryGetLoadedMagazine(gun, data, out var mag, out _))
+                        CollectMaxActorAck(mag.Owner, localActor, ref maxAck);
+                }
+            }
+
+            if (TryComp<OxydRevolvingChamberComponent>(gun, out var rev) &&
+                rev.Ack.LastOpActor == localActor &&
+                rev.Ack.LastAckedOpId > maxAck)
+            {
+                maxAck = rev.Ack.LastAckedOpId;
+            }
+
+            if (maxAck >= _nextClientProjectileId)
+            {
+                _nextClientProjectileId = maxAck;
+                NextNonZeroId(ref _nextClientProjectileId);
+            }
+        }
+
+        if (_nextClientProjectileId == 0)
+            _nextClientProjectileId = 1;
+        var first = _nextClientProjectileId;
+        var advance = Math.Max(1, count);
+        for (var i = 0; i < advance; i++)
+            NextNonZeroId(ref _nextClientProjectileId);
+        return first;
+    }
+
+    private void CollectMaxActorAck(EntityUid uid, NetEntity localActor, ref uint maxAck)
+    {
+        if (!TryComp<OxydPredContComponent>(uid, out var predCont))
+            return;
+
+        foreach (var cont in predCont.containers.Values)
+        {
+            if (cont.ack.LastOpActor == localActor && cont.ack.LastAckedOpId > maxAck)
+                maxAck = cont.ack.LastAckedOpId;
+        }
     }
 
     public void onGetInhandVisuals(Entity<OxydHandheldGunComponent> ent, ref GetInhandVisualsKeyEvent args)
@@ -210,14 +330,33 @@ public sealed partial class ClientOxydGunSystem : SharedOxydGunSystem
                 return false;
             if (!ev.self.InViewport)
                 return false;
-            if (!TryComp<OxydGunComponent>(obj, out var gun))
+            if (!TryComp<OxydGunComponent>(obj, out _))
             {
                 Log.Error($"Tried to fire handheld gun without gun component {MetaData(obj).EntityName}");
                 return false;
             }
-            DoInterpret((obj.Owner, gun), ev.self.user);
+
+            // Defer initial fire execution from GameLoop.Input into ClientOxydGunSystem.Update so all
+            // same-tick Predicted inputs/events always execute before Optimistic gun ops both on first
+            // execution and on PredictTicks() rollback replay.
+            var clickMap = _transformSystem.ToMapCoordinates(ev.self.clickCoords);
+            QueueDeferredFire(obj.Owner, ev.self.user, clickMap);
             return true;
         });
+    }
+
+    private void QueueDeferredFire(EntityUid gun, EntityUid shooter, MapCoordinates clickMap)
+    {
+        for (var i = 0; i < _deferredFires.Count; i++)
+        {
+            if (_deferredFires[i].Gun == gun && _deferredFires[i].Shooter == shooter)
+            {
+                _deferredFires[i] = (gun, shooter, clickMap);
+                return;
+            }
+        }
+
+        _deferredFires.Add((gun, shooter, clickMap));
     }
 
     public void DoInterpret(Entity<OxydGunComponent> gun, EntityUid shooter)
@@ -264,22 +403,49 @@ public sealed partial class ClientOxydGunSystem : SharedOxydGunSystem
         }
     }
 
-    public override HashSet<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
-        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots)
+    public override List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
+        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots,
+        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest)
     {
         if (!_gameTiming.IsFirstTimePredicted)
             return null;
         if (!preFireChecks(gun))
             return null;
-        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots);
-
+        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots, baseProjectileId, targetLimb);
     }
 
     public override void Update(float frameTime)
     {
+        if (!_gameTiming.ApplyingState)
+            UpdateActiveRevolverPendingOps();
         if (!_gameTiming.IsFirstTimePredicted)
             return;
         base.Update(frameTime);
+
+        if (_deferredFires.Count > 0)
+        {
+            for (var i = 0; i < _deferredFires.Count; i++)
+            {
+                var (gunUid, shooter, clickMap) = _deferredFires[i];
+                if (TerminatingOrDeleted(gunUid) || EntityManager.IsQueuedForDeletion(gunUid))
+                    continue;
+                if (TerminatingOrDeleted(shooter) || EntityManager.IsQueuedForDeletion(shooter))
+                    continue;
+                if (!TryComp<OxydGunComponent>(gunUid, out var gunComp))
+                    continue;
+
+                if (clickMap.MapId != MapId.Nullspace)
+                {
+                    var mouseData = EnsureComp<OxydMouseDataComponent>(shooter);
+                    mouseData.mouseMap = clickMap;
+                }
+
+                DoInterpret((gunUid, gunComp), shooter);
+            }
+
+            _deferredFires.Clear();
+        }
+
         var simTime = GetSimTime();
         var query = EntityQuery<OxydActiveFiremodeUpdatingComponent>();
         foreach (var active in query)

@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Limbs;
 using JetBrains.Annotations;
 
 namespace Content.Shared.Interaction;
@@ -28,11 +29,14 @@ public sealed class ActivateInWorldEvent : HandledEntityEventArgs
     /// </summary>
     public bool WasLogged { get; set; }
 
-    public ActivateInWorldEvent(EntityUid user, EntityUid target, bool complex)
+    public OxydLimb TargetLimbs { get; }
+
+    public ActivateInWorldEvent(EntityUid user, EntityUid target, bool complex, OxydLimb targetLimbs = OxydLimb.Chest)
     {
         User = user;
         Target = target;
         Complex = complex;
+        TargetLimbs = targetLimbs;
     }
 }
 
@@ -57,10 +61,13 @@ public sealed class UserActivateInWorldEvent : HandledEntityEventArgs
     /// </summary>
     public bool Complex;
 
-    public UserActivateInWorldEvent(EntityUid user, EntityUid target, bool complex)
+    public OxydLimb TargetLimbs { get; }
+
+    public UserActivateInWorldEvent(EntityUid user, EntityUid target, bool complex, OxydLimb targetLimbs = OxydLimb.Chest)
     {
         User = user;
         Target = target;
         Complex = complex;
+        TargetLimbs = targetLimbs;
     }
 }

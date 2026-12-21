@@ -184,6 +184,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         var usedBudget = needTime < firemodePrototype.timeBudget ? needTime : firemodePrototype.timeBudget;
         effect.alreadyWaited += usedBudget;
         firemodePrototype.timeBudget -= usedBudget;
+        firemodePrototype.spentBudget += usedBudget;
         Log.Debug($"consumed:{usedBudget.Milliseconds}ms,storing:{effect.alreadyWaited.Milliseconds}ms");
         if (effect.alreadyWaited < effect.waitPeriod)
         {

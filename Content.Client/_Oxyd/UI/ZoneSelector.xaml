@@ -4,7 +4,6 @@
     <PanelContainer>
         <controls:ContentTextureRect Name="Base" Mode="Image" TextureScale="6,6"
                                      TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x32.rsi/zone_sel.png"/>
-        <controls:ContentTextureRect Name="Selector" Mode="Image" TextureScale="6,6"/>
         <Label Name="KindLabel" Text="SELF" HorizontalAlignment="Left" VerticalAlignment="Top"
                FontColorOverride="#00D4FF"/>
         <Button Name="ModeButton" Text="DIR" StyleClasses="ErisHoloButton"

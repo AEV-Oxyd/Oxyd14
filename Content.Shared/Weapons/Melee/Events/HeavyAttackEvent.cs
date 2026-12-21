@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Limbs;
 using Robust.Shared.Map;
 using Robust.Shared.Serialization;
 
@@ -16,7 +17,8 @@ public sealed class HeavyAttackEvent : AttackEvent
     /// </summary>
     public HashSet<NetEntity> Entities;
 
-    public HeavyAttackEvent(NetEntity weapon, HashSet<NetEntity> entities, NetCoordinates coordinates) : base(coordinates)
+    public HeavyAttackEvent(NetEntity weapon, HashSet<NetEntity> entities, NetCoordinates coordinates, OxydLimb targetLimbs = OxydLimb.Chest)
+        : base(coordinates, targetLimbs)
     {
         Weapon = weapon;
         Entities = entities;

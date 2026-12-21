@@ -1,4 +1,5 @@
 using System.IO;
+using Content.Shared._Oxyd.Limbs;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
@@ -35,6 +36,15 @@ public sealed class FiremodeMouseStatus : EntityEventArgs
 }
 
 [Serializable, NetSerializable]
+public struct ClientHitClaimEntry
+{
+    public uint ClientProjectileId;
+    public NetEntity Target;
+    public MapCoordinates ClaimedHitPosition;
+    public GameTick TargetTick;
+}
+
+[Serializable, NetSerializable]
 public sealed class FiremodeClientsideFiredEvent : EntityEventArgs
 {
     public NetCoordinates aimedPosition;
@@ -42,6 +52,24 @@ public sealed class FiremodeClientsideFiredEvent : EntityEventArgs
     public int firemodeStep = 0;
     public NetEntity gun;
     public GameTick clientTick;
+    public uint firstProjectileId;
+    public OxydLimb targetLimb = OxydLimb.Chest;
+    public List<ClientHitClaimEntry>? ImmediateHitscanClaims;
+}
+
+/// <summary>
+/// Client-declared projectile hit claim sent to the server for discrete tick-based lag-comp validation.
+/// Zero tick fractions: <see cref="TargetTick"/> is a single server-timeline <see cref="GameTick"/>.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class ClientProjectileHitClaimEvent : EntityEventArgs
+{
+    public uint ClientProjectileId;
+    public NetEntity Gun;
+    public NetEntity Target;
+    public MapCoordinates ClaimedHitPosition;
+    public OxydLimb TargetLimb = OxydLimb.Chest;
+    public GameTick TargetTick;
 }
 
 [Serializable, NetSerializable]
@@ -56,7 +84,7 @@ public sealed class ClientSideDoneInterpretingFiremode : EntityEventArgs
 public sealed class FiremodeProjectilesFiredEvent : EntityEventArgs
 {
     public Entity<OxydGunComponent> gun;
-    public required HashSet<Entity<OxydProjectileComponent>> projectiles;
+    public required List<Entity<OxydProjectileComponent>> projectiles;
     public EntityUid shooter = EntityUid.Invalid;
 }
 [Serializable, NetSerializable]
@@ -75,9 +103,9 @@ public sealed class GunSafetyChangedEvent : EntityEventArgs
     public required bool newState;
 }
 
-public sealed  class GunFiredEvent : EntityEventArgs
+public sealed class GunFiredEvent : EntityEventArgs
 {
-    public HashSet<Entity<OxydProjectileComponent>> projectiles = new();
+    public List<Entity<OxydProjectileComponent>> projectiles = new();
 
     public GameTick simTick;
 }
@@ -150,12 +178,14 @@ public struct GunTryLoadAmmoEvent
     public EntityUid ammo;
     public bool handled;
     public bool prediction;
-    
-    public GunTryLoadAmmoEvent(EntityUid ammo, bool pred)
+    public EntityUid? User;
+
+    public GunTryLoadAmmoEvent(EntityUid ammo, bool pred, EntityUid? user = null)
     {
         this.ammo = ammo;
         handled = false;
         prediction = pred;
+        User = user;
     }
 }
 [ByRefEvent]
@@ -165,13 +195,15 @@ public struct GunTryGetAmmoEvent
     public EntityUid ammo;
     public EntProtoId projectile;
     public bool prediction;
+    public uint OpId;
 
-    public GunTryGetAmmoEvent(string id, bool prediction = false)
+    public GunTryGetAmmoEvent(string id, bool prediction = false, uint opId = 0)
     {
         providerId = id;
         ammo = EntityUid.Invalid;
         projectile = default;
         this.prediction = prediction;
+        OpId = opId;
     }
 }
 /// <summary>
@@ -183,12 +215,13 @@ public struct GunAfterUseAmmoEvent
     public string providerId;
     public EntityUid ammo;
     public EntityUid projectile;
+    public uint OpId;
 
-    public GunAfterUseAmmoEvent(string id, EntityUid ammo, EntityUid projectile)
+    public GunAfterUseAmmoEvent(string id, EntityUid ammo, EntityUid projectile, uint opId = 0)
     {
         providerId = id;
         this.ammo = ammo;
         this.projectile = projectile;
+        OpId = opId;
     }
-    
 }

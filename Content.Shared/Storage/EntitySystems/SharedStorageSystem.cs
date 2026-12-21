@@ -1926,9 +1926,10 @@ public abstract partial class SharedStorageSystem : EntitySystem
         // However, we still need to manually validate that items being used are in the users hands or in the storage.
         if (!UI.IsUiOpen(storageUid.Value, StorageComponent.StorageUiKey.Key, playerUid))
         {
-            // This might allow cheaters to be more creative in the future, SPCR 2026
-            // Allow any interaction to still go if the storage item is on a slot that the player entity has.
-            if(!_inventory.TryGetContainingSlot((storageUid.Value,null,null), out var slot) || !_inventory.TryGetSlot(playerUid, slot.Name, out var _))
+            // Verify storageUid is actually equipped in one of playerUid's own slots.
+            if (!_inventory.TryGetContainingSlot((storageUid.Value, null, null), out var slot) ||
+                !_inventory.TryGetSlotEntity(playerUid, slot.Name, out var equipped) ||
+                equipped != storageUid.Value)
                 return false;
         }
 

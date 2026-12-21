@@ -237,7 +237,7 @@
   - type: MovementSpeedModifier
     baseAcceleration: 3
     baseFriction: 3
-  - type: UseBasicPrediction
+  - type: OxydLagCompensated
 
 - type: entity
   abstract: true

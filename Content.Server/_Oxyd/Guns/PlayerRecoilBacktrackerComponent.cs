@@ -1,14 +1,13 @@
-using Robust.Shared.Timing;
+using Content.Shared._Oxyd.Framework.Collections;
 
 namespace Content.Server._Oxyd.Guns;
 
 /// <summary>
-/// This is used for...
+/// Tracks per-tick recoil history for server-side lag-compensated accuracy checks.
 /// </summary>
 [RegisterComponent]
 public sealed partial class PlayerRecoilBacktrackerComponent : Component
 {
     [ViewVariables]
-    public Dictionary<uint, float> recoils = new Dictionary<uint, float>();
+    public TickRollingDictionary<float> Recoils = new(Math.Max(1, ServerOxydGunSystem.MaxTicksIncosistencyBehind * 2));
 }
-

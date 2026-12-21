@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Limbs;
 using JetBrains.Annotations;
 using Robust.Shared.Map;
 
@@ -34,18 +35,22 @@ namespace Content.Shared.Interaction
         /// </summary>
         public bool CanReach { get; }
 
+        public OxydLimb TargetLimbs { get; }
+
         public BeforeRangedInteractEvent(
             EntityUid user,
             EntityUid used,
             EntityUid? target,
             EntityCoordinates clickLocation,
-            bool canReach)
+            bool canReach,
+            OxydLimb targetLimbs = OxydLimb.Chest)
         {
             User = user;
             Used = used;
             Target = target;
             ClickLocation = clickLocation;
             CanReach = canReach;
+            TargetLimbs = targetLimbs;
         }
     }
 }

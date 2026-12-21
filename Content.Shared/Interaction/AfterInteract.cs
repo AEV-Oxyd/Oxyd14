@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using Content.Shared._Oxyd.Limbs;
 using JetBrains.Annotations;
 using Robust.Shared.Map;
 
@@ -33,14 +34,17 @@ namespace Content.Shared.Interaction
         /// </summary>
         public bool CanReach { get; }
 
+        public OxydLimb TargetLimbs { get; }
+
         public InteractEvent(EntityUid user, EntityUid used, EntityUid? target,
-            EntityCoordinates clickLocation, bool canReach)
+            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest)
         {
             User = user;
             Used = used;
             Target = target;
             ClickLocation = clickLocation;
             CanReach = canReach;
+            TargetLimbs = targetLimbs;
         }
     }
 
@@ -51,7 +55,8 @@ namespace Content.Shared.Interaction
     public sealed class AfterInteractEvent : InteractEvent
     {
         public AfterInteractEvent(EntityUid user, EntityUid used, EntityUid? target,
-            EntityCoordinates clickLocation, bool canReach) : base(user, used, target, clickLocation, canReach)
+            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest)
+            : base(user, used, target, clickLocation, canReach, targetLimbs)
         { }
     }
 
@@ -62,7 +67,8 @@ namespace Content.Shared.Interaction
     public sealed class AfterInteractUsingEvent : InteractEvent
     {
         public AfterInteractUsingEvent(EntityUid user, EntityUid used, EntityUid? target,
-            EntityCoordinates clickLocation, bool canReach) : base(user, used, target, clickLocation, canReach)
+            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest)
+            : base(user, used, target, clickLocation, canReach, targetLimbs)
         { }
     }
 }

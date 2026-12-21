@@ -1,0 +1,23 @@
+- type: oxydDamage
+  id: OxydDamageBlunt25
+  damages:
+  - type: Blunt
+    entries:
+    - amount: 25
+      armorPen: 0
+
+- type: oxydDamage
+  id: OxydBulletDefaultDamage
+  damages:
+  - type: Piercing
+    entries:
+    - amount: 20
+      armorPen: 5
+
+- type: oxydDamage
+  id: OxydHitscanDefaultDamage
+  damages:
+  - type: Heat
+    entries:
+    - amount: 18
+      armorPen: 8

@@ -1,17 +1,10 @@
-using System.Collections;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Reflection.Metadata.Ecma335;
 using Content.Shared._Oxyd.Framework;
+using Content.Shared._Oxyd.Framework.Collections;
+using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
-using Content.Shared.Actions.Components;
-using Content.Shared.Containers.ItemSlots;
-using Content.Shared.Doors.Electronics;
-using Content.Shared.Weapons.Ranged.Components;
-using Robust.Shared.GameStates;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
-using Robust.Shared.Utility;
+using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Guns;
 
@@ -23,71 +16,69 @@ public partial class ServerOxydGunSystem
         gun.mouseDown = stat;
         gun.lastNetMouseUpdate = _gameTiming.CurTime;
     }
-    
-   
-    public void onTryStateGun(Entity<OxydGunComponent> ent, ref ComponentGetStateAttemptEvent args)
-    {
-        //Log.Debug($"getstate {args.Player} {ent.Comp}");
-        if (!TryComp<FiremodeStateHandlerComponent>(ent, out var state))
-            return;
-        // always give state to replay
-        if (args.Player is null)
-            return;
-        if (args.Player == state.shooterSession)
-        {
-            //Log.Debug($"canceled {args.Player} {ent.Comp}");
-            return;
-        }
 
+    private enum ClientTickCheckResult : byte
+    {
+        ExecuteNow = 0,
+        QueueAhead = 1,
+        Reject = 2,
     }
 
-    public void onTryStateGeneric(EntityUid target, IComponent comp, ref ComponentGetStateAttemptEvent args)
+    /// <summary>
+    /// Classifies an incoming client tick safely without uint underflow.
+    /// </summary>
+    private ClientTickCheckResult CheckClientTick(GameTick clientTick, out uint ticksBehind, out int ticksAhead)
     {
-        //Log.Debug($"getstate {args.Player} {comp}");
-        if (!_help.GetParentWithComp<OxydGunComponent>(target, out var ent))
-            return;
-        if (comp.CreationTick.Value - _gameTiming.CurTick.Value == 0)
-            return;
-        if (!TryComp<FiremodeStateHandlerComponent>(ent, out var state))
-            return;
-        // always give state to replay
-        if (args.Player is null)
-            return;
-        if (args.Player == state.shooterSession)
+        var signedAhead = TickRollingDictionary<byte>.SignedTickDelta(_gameTiming.CurTick, clientTick);
+        if (signedAhead >= MaxTicksAhead)
         {
-            //Log.Debug($"canceled {args.Player} {comp}");
-            args.Cancelled = true;
-            return;
+            ticksBehind = 0;
+            ticksAhead = signedAhead;
+            return ClientTickCheckResult.Reject;
         }
+
+        if (signedAhead >= 0)
+        {
+            ticksBehind = 0;
+            ticksAhead = signedAhead;
+            return ClientTickCheckResult.QueueAhead;
+        }
+
+        ticksAhead = 0;
+        ticksBehind = (uint)(-signedAhead);
+        return ticksBehind > (uint)MaxTicksIncosistencyBehind
+            ? ClientTickCheckResult.Reject
+            : ClientTickCheckResult.ExecuteNow;
     }
+
     public void OnClientMouseInform(FiremodeMouseStatus ev, EntitySessionEventArgs sessionArgs)
     {
-        //Log.Debug($"Received mouse network at {_gameTiming.RealTime}");
         var player = sessionArgs.SenderSession;
         if (player.AttachedEntity is null)
             return;
-        EntityUid gun = GetEntity(ev.gun);
+        var gun = GetEntity(ev.gun);
         if (TerminatingOrDeleted(gun))
             return;
-        if (!TryComp<OxydGunComponent>(gun, out var gcomp))
+        if (!TryComp<OxydGunComponent>(gun, out _))
             return;
-        if (ev.clientTick >= _gameTiming.CurTick && ev.clientTick.Value - _gameTiming.CurTick.Value < MaxTicksAhead)
+
+        switch (CheckClientTick(ev.clientTick, out var tickDiff, out var ticksAhead))
         {
-            queueStatus(ev, (int)(ev.clientTick.Value - _gameTiming.CurTick.Value));
-            return;
+            case ClientTickCheckResult.QueueAhead:
+                queueStatus(ev, ticksAhead);
+                return;
+            case ClientTickCheckResult.Reject:
+                return;
+            default:
+                DoNetMessage(ev, tickDiff);
+                break;
         }
-        var tickDiff = _gameTiming.CurTick.Value - ev.clientTick.Value;
-        if (tickDiff > MaxTicksIncosistencyBehind)
-        {
-            return;
-        }
-        DoNetMessage(ev, tickDiff);
     }
 
     public void DoNetMessage(FiremodeMouseStatus args, uint tickDiff)
     {
         Log.Debug($"Handling mouse status change at {_gameTiming.CurTime}, td {tickDiff}!");
-        EntityUid gun = GetEntity(args.gun);
+        var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
         if (!TryComp<OxydGunComponent>(gun, out var gunComp))
@@ -98,9 +89,12 @@ public partial class ServerOxydGunSystem
             return;
         updateMouseStat(gunComp, args.held);
 
-        Log.Debug($"Immediate interpret ran!");
-        giveTickInterpTime(gunComp.selectedFiremodePrototype);
-        TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
+        if (gunComp.selectedFiremodePrototype.Active)
+        {
+            Log.Debug($"Immediate interpret ran!");
+            giveTickInterpTime(gunComp.selectedFiremodePrototype);
+            TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
+        }
     }
 
     public void OnClientFiremodeChange(FiremodeChangedEvent ev, EntitySessionEventArgs arg)
@@ -118,7 +112,7 @@ public partial class ServerOxydGunSystem
             Log.Info($"{arg.SenderSession.Name} {arg.SenderSession.AttachedEntity} has tried to set the firemode for someone else. [EXPLOIT][BUG]");
             return;
         }
-        if(!ValidateUserPosition((gun, gcomp), switcher))
+        if (!ValidateUserPosition((gun, gcomp), switcher))
             return;
         TryDoFiremodeSwitch((gun, gcomp), switcher);
     }
@@ -138,7 +132,7 @@ public partial class ServerOxydGunSystem
             Log.Info($"{arg.SenderSession.Name} {arg.SenderSession.AttachedEntity} has tried to set the safety for someone else. [EXPLOIT][BUG]");
             return;
         }
-        if(!ValidateUserPosition((gun, gcomp), switcher))
+        if (!ValidateUserPosition((gun, gcomp), switcher))
             return;
         TryDoSafetySwitch((gun, gcomp), switcher);
         if (ev.newState != gcomp.safety)
@@ -148,54 +142,50 @@ public partial class ServerOxydGunSystem
         }
     }
 
-
-
-
-
     public void OnClientInterpret(ClientSideInterpretingFiremode args, EntitySessionEventArgs sessionArgs)
     {
         Log.Debug($"Receiving client interpret at {_gameTiming.RealTime}");
         var player = sessionArgs.SenderSession;
         if (player.AttachedEntity is null)
             return;
-        EntityUid gun = GetEntity(args.gun);
+        var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
         if (!TryComp<OxydGunComponent>(gun, out var gcomp))
             return;
         if (!ValidateUserPosition((gun, gcomp), player.AttachedEntity.Value))
             return;
-        if (args.clientTick >= _gameTiming.CurTick && args.clientTick.Value - _gameTiming.CurTick.Value < MaxTicksAhead)
+
+        switch (CheckClientTick(args.clientTick, out var tickDiff, out var ticksAhead))
         {
-            queueMessage(new QueuedClientInterpret(args, player), (int)(args.clientTick.Value - _gameTiming.CurTick.Value));
-            return;
+            case ClientTickCheckResult.QueueAhead:
+                queueMessage(new QueuedClientInterpret(args, player), ticksAhead);
+                return;
+            case ClientTickCheckResult.Reject:
+                DirtyEntity(gun);
+                return;
+            default:
+                DoNetMessage(args, tickDiff, player);
+                break;
         }
-        var tickDiff = _gameTiming.CurTick.Value - args.clientTick.Value;
-        if (tickDiff > MaxTicksIncosistencyBehind)
-        {
-            DirtyEntity(gun);
-            return;
-        }
-        DoNetMessage(args, tickDiff, player);
     }
 
     public void DoNetMessage(ClientSideInterpretingFiremode args, uint tickDiff, ICommonSession player)
     {
         Log.Debug($"Interpreting Client-Firemode at {_gameTiming.RealTime}, td {tickDiff}");
-        EntityUid gun = GetEntity(args.gun);
+        var gun = GetEntity(args.gun);
         if (player.AttachedEntity is null)
         {
             Log.Debug($"Interpret failed to AttachedEntity");
             return;
         }
 
-        EntityUid shooter = player.AttachedEntity.Value;
+        var shooter = player.AttachedEntity.Value;
         if (!TryComp<OxydGunComponent>(gun, out var gunComp))
         {
             Log.Debug($"Interpret failed to GunComp");
             return;
         }
-        // entity desync
         if (TerminatingOrDeleted(gun) || TerminatingOrDeleted(shooter))
         {
             Log.Debug($"Interpret failed to Deletion");
@@ -208,21 +198,26 @@ public partial class ServerOxydGunSystem
             return;
         }
 
-        gunComp.jammed = false;
-        // state desync - force update to client or something - SPCR 2025
+        if (gunComp.jammed)
+        {
+            gunComp.jammed = false;
+            Dirty(gun, gunComp);
+        }
+
         if (gunComp.selectedFiremodePrototype.currentStep != args.clientsideStartingStep)
         {
             Log.Error($"State desync - interpret {gunComp.selectedFiremodePrototype.currentStep} != {args.clientsideStartingStep}");
             PunishChud((gun, gunComp));
             return;
         }
+
         gunComp.simulateAsTick = _gameTiming.CurTick - tickDiff;
         var c = EnsureComp<FiremodeStateHandlerComponent>(gun);
         c.shooterEntity = shooter;
         c.shooterSession = player;
         c.executedFiringSteps.Clear();
         c.catchupNeeded = (int)tickDiff;
-        gunComp.selectedFiremodePrototype.timeBudget = _gameTiming.TickPeriod *(1+ tickDiff) + TimeSpan.FromMilliseconds(25);
+        gunComp.selectedFiremodePrototype.timeBudget = _gameTiming.TickPeriod * (1 + tickDiff) + TimeSpan.FromMilliseconds(25);
         updateMouseStat(gunComp, args.mouseHeld);
         TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), shooter);
     }
@@ -233,31 +228,31 @@ public partial class ServerOxydGunSystem
         var player = sessionArgs.SenderSession;
         if (player.AttachedEntity is null)
             return;
-        EntityUid gun = GetEntity(args.gun);
+        var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
         if (!TryComp<OxydGunComponent>(gun, out var gcomp))
             return;
         if (!ValidateUserPosition((gun, gcomp), player.AttachedEntity.Value))
             return;
-        if(args.clientTick >= _gameTiming.CurTick && args.clientTick.Value - _gameTiming.CurTick.Value < MaxTicksAhead)
-        {
-            queueMessage(args, (int)(args.clientTick.Value - _gameTiming.CurTick.Value));
-            return;
-        }
-        var tickDiff = _gameTiming.CurTick.Value - args.clientTick.Value;
-        if (tickDiff > MaxTicksIncosistencyBehind)
-        {
-            return;
-        }
 
-        DoNetMessage(args, tickDiff);
+        switch (CheckClientTick(args.clientTick, out var tickDiff, out var ticksAhead))
+        {
+            case ClientTickCheckResult.QueueAhead:
+                queueMessage(args, ticksAhead);
+                return;
+            case ClientTickCheckResult.Reject:
+                return;
+            default:
+                DoNetMessage(args, tickDiff);
+                break;
+        }
     }
 
     public void DoNetMessage(ClientSideDoneInterpretingFiremode args, uint tickDiff)
     {
         Log.Debug($"Ending Client-Firemode at {_gameTiming.RealTime}, td {tickDiff}");
-        EntityUid gun = GetEntity(args.gun);
+        var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
         if (!TryComp<FiremodeStateHandlerComponent>(gun, out var handler))
@@ -268,23 +263,22 @@ public partial class ServerOxydGunSystem
 
         if (!TryComp<OxydGunComponent>(gun, out var gunComp))
             return;
-        // state desync
         if (gunComp.selectedFiremodePrototype.currentStep != args.stoppedAt)
         {
             Log.Error($"Sesiunea ------ are un state desync pe arma {gun}, {gunComp.selectedFiremodePrototype.currentStep} != {args.stoppedAt}");
         }
         updateMouseStat(gunComp, args.mouseHeld);
         ResetFiremode(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
-        if(handler.executedFiringSteps.Values.Sum(t => t.Count) != 0)
-            Log.Error($"Done Intrepret ended with a bullet never being fired!");
+        if (handler.executedFiringSteps.Values.Sum(t => t.Count) != 0)
+            Log.Warning($"Done Interpret on {gun} ended with unconsumed firing steps (client shot rejected or dropped)");
         handler.executedFiringSteps.Clear();
         handler.shooterEntity = EntityUid.Invalid;
+        handler.shooterSession = null;
         handler.catchupNeeded = 0;
         handler.ticksFoward = 0;
         Dirty(gun, gunComp);
-        RaiseNetworkEvent(new GunCompareFired(){firedCount = (int)gunComp.timesFired, target = args.gun});
+        RaiseNetworkEvent(new GunCompareFired { firedCount = (int)gunComp.timesFired, target = args.gun });
     }
-
 
     public void OnClientFireGun(FiremodeClientsideFiredEvent args, EntitySessionEventArgs sessionArgs)
     {
@@ -292,45 +286,45 @@ public partial class ServerOxydGunSystem
         var player = sessionArgs.SenderSession;
         if (player.AttachedEntity is null)
             return;
-        EntityUid gun = GetEntity(args.gun);
+        var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
         if (!TryComp<OxydGunComponent>(gun, out var gcomp))
             return;
         if (!ValidateUserPosition((gun, gcomp), player.AttachedEntity.Value))
         {
-            Log.Error($"Failed to validate user pos");
+            Log.Warning($"Failed to validate user pos for {gun}");
             PunishChud((gun, gcomp));
             return;
         }
 
-        if(!ValidateFiringPosition((gun, gcomp), player.AttachedEntity.Value, _transformSystem.ToMapCoordinates(args.shotFrom)))
+        if (!ValidateFiringPosition((gun, gcomp), player.AttachedEntity.Value, _transformSystem.ToMapCoordinates(args.shotFrom), args.clientTick))
         {
-            Log.Error($"Did not fire due to failed position validation");
+            Log.Warning($"Did not fire {gun} due to failed position validation");
             PunishChud((gun, gcomp));
             return;
         }
-        if(args.clientTick >= _gameTiming.CurTick && args.clientTick.Value - _gameTiming.CurTick.Value < MaxTicksAhead)
+
+        switch (CheckClientTick(args.clientTick, out var tickDiff, out var ticksAhead))
         {
-            queueMessage(args, (int)(args.clientTick.Value - _gameTiming.CurTick.Value));
-            return;
+            case ClientTickCheckResult.QueueAhead:
+                queueMessage(args, ticksAhead);
+                return;
+            case ClientTickCheckResult.Reject:
+                Log.Warning($"Message discarded for {gun} due to invalid client tick window");
+                PunishChud((gun, gcomp));
+                return;
+            default:
+                DoNetMessage(args, tickDiff);
+                break;
         }
-        var tickDiff = _gameTiming.CurTick.Value - args.clientTick.Value;
-        if (tickDiff > MaxTicksIncosistencyBehind)
-        {
-            Log.Error($"Message discarded due to many ticks behind");
-            PunishChud((gun, gcomp));
-            return;
-        }
-        DoNetMessage(args, tickDiff);
     }
 
     public void DoNetMessage(FiremodeClientsideFiredEvent args, uint tickDiff)
     {
         Log.Debug($"Interpreting fire gun at {_gameTiming.RealTime}, td {tickDiff}");
-        EntityUid gun = GetEntity(args.gun);
+        var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
-
             return;
         if (!TryComp<OxydGunComponent>(gun, out var gunComp))
             return;
@@ -342,26 +336,43 @@ public partial class ServerOxydGunSystem
         }
         if (TerminatingOrDeleted(handler.shooterEntity))
             return;
-        giveTickInterpTime(gunComp.selectedFiremodePrototype);
-        TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
+
         if (!handler.executedFiringSteps.TryGetValue(args.firemodeStep, out var queue) || queue.Count == 0)
         {
-            gunComp.selectedFiremodePrototype.timeBudget += TimeSpan.FromMilliseconds(10);
-            TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
-            Log.Debug($"-000- fire was given 10 ms");
-            if (!handler.executedFiringSteps.TryGetValue(args.firemodeStep, out var queue2) || queue2.Count == 0)
+            if (gunComp.selectedFiremodePrototype.Active)
             {
-                Log.Error($"-111- no fire step. step {args.firemodeStep} at {_gameTiming.RealTime}");
-
-                PunishChud((gun, gunComp));
-                return;
+                giveTickInterpTime(gunComp.selectedFiremodePrototype);
+                TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
             }
+
+            if (!handler.executedFiringSteps.TryGetValue(args.firemodeStep, out var queue1) || queue1.Count == 0)
+            {
+                if (gunComp.selectedFiremodePrototype.Active)
+                {
+                    gunComp.selectedFiremodePrototype.timeBudget += TimeSpan.FromMilliseconds(10);
+                    TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
+                    Log.Debug($"-000- fire was given 10 ms");
+                }
+
+                if (!handler.executedFiringSteps.TryGetValue(args.firemodeStep, out var queue2) || queue2.Count == 0)
+                {
+                    Log.Warning($"-111- no fire step. step {args.firemodeStep} at {_gameTiming.RealTime}");
+                    PunishChud((gun, gunComp));
+                    return;
+                }
+            }
+        }
+
+        if (args.firemodeStep < 0 || args.firemodeStep >= gunComp.selectedFiremodePrototype.Effects.Count)
+        {
+            PunishChud((gun, gunComp));
+            return;
         }
 
         var s = gunComp.selectedFiremodePrototype.Effects[args.firemodeStep];
         if (s is not OxydFiringGunEffect step)
         {
-            Log.Error($"-222- not fire effect.  step {args.firemodeStep} at {_gameTiming.RealTime}");
+            Log.Error($"-222- not fire effect. step {args.firemodeStep} at {_gameTiming.RealTime}");
             PunishChud((gun, gunComp));
             return;
         }
@@ -372,35 +383,73 @@ public partial class ServerOxydGunSystem
             Log.Error($"-333- no fire queued. step {args.firemodeStep} at {_gameTiming.RealTime}");
             return;
         }
-        gunComp.simulateAsTick = _gameTiming.CurTick - tickDiff;
-        var projectiles = TryFireGunAt((gun, gunComp), handler.shooterEntity, _transformSystem.ToMapCoordinates(args.aimedPosition), _transformSystem.ToMapCoordinates(args.shotFrom), step.shots);
 
-        if (projectiles is null)
+        if (!args.targetLimb.IsSingleLimb())
+        {
+            Log.Error($"Rejected fire gun event with invalid multi-limb target: {args.targetLimb}");
+            PunishChud((gun, gunComp));
+            return;
+        }
+
+        var firedServerTick = _gameTiming.CurTick - tickDiff;
+        gunComp.simulateAsTick = firedServerTick;
+        var projectiles = TryFireGunAt(
+            (gun, gunComp),
+            handler.shooterEntity,
+            _transformSystem.ToMapCoordinates(args.aimedPosition),
+            _transformSystem.ToMapCoordinates(args.shotFrom),
+            step.shots,
+            args.firstProjectileId,
+            args.targetLimb);
+
+        if (projectiles is null || projectiles.Count == 0)
         {
             Log.Debug($"-444- no projectile fired {_gameTiming.RealTime}");
+            ForceResyncGunContainers(gun);
             return;
         }
 
-        if (!_playerManager.TryGetSessionByEntity(handler.shooterEntity, out var session))
-            return;
         _charge.applyMultiplier(projectiles, damageMult);
-        foreach (var bullet in projectiles)
+
+        var shooterProjs = EnsureComp<ServerOxydShooterProjectilesComponent>(handler.shooterEntity);
+        var lastAckOpId = 0u;
+        if (args.firstProjectileId != 0)
         {
-            var pvsBlk = EnsureComp<ClientsidePleaseIgnoreComponent>(bullet.Owner);
-            pvsBlk.forSessions.Add(session.Name);
-            if (TryComp<OxydHandheldGunComponent>(gun, out var handheld))
-            {
-                if (!physQ.TryGetComponent(handler.shooterEntity, out var physicsComponent))
-                    continue;
-                var offset = EnsureComp<ApplyVisualOffsetComponent>(bullet.Owner);
-                offset.offset = _predictor.PredictWorldPosition(handler.shooterEntity, (uint)predictedTicks) - _transformSystem.GetWorldPosition(handler.shooterEntity);
-            }
+            // Cover ALL attempted shot IDs in the burst (including trailing empty revolver chambers),
+            // not only projectiles that actually spawned.
+            var idCursor = args.firstProjectileId;
+            var attemptedShots = Math.Max(1, step.shots);
+            for (var shotIdx = 0; shotIdx < attemptedShots; shotIdx++)
+                lastAckOpId = NextNonZeroId(ref idCursor);
         }
 
-        if (tickDiff > 0)
+        for (var i = 0; i < projectiles.Count; i++)
         {
-            _oxydProjectileSystem.SimulateExtraPhysicsTicks(projectiles, (int)tickDiff);
+            var bullet = projectiles[i];
+            if (bullet.Comp.ClientProjectileId > lastAckOpId)
+                lastAckOpId = bullet.Comp.ClientProjectileId;
+
+            var pvsBlk = EnsureComp<ClientsidePleaseIgnoreComponent>(bullet.Owner);
+            pvsBlk.IgnoreActor = GetNetEntity(handler.shooterEntity);
+            Dirty(bullet.Owner, pvsBlk);
+
+            var claim = EnsureComp<ServerOxydProjectileClaimComponent>(bullet.Owner);
+            claim.Shooter = handler.shooterEntity;
+            claim.ClientProjectileId = bullet.Comp.ClientProjectileId;
+            claim.FiredServerTick = firedServerTick;
+            claim.SpawnPosition = bullet.Comp.initialPosition;
+            claim.WarpTicks = tickDiff;
+            claim.WarpDurationSeconds = tickDiff * (float)_gameTiming.TickPeriod.TotalSeconds;
+
+            if (!HasComp<OxydHitscanProjectileComponent>(bullet.Owner) && bullet.Comp.ClientProjectileId != 0)
+                shooterProjs.Projectiles.Set(bullet.Comp.ClientProjectileId, bullet.Owner);
         }
+
+        // Acknowledge client's optimistic container & revolver ops via uniform broadcast OxydTargetedAck.
+        if (lastAckOpId != 0)
+            AckGunContainerOps(gun, handler.shooterEntity, lastAckOpId);
+
+        _oxydProjectileSystem.LaunchWarpedProjectiles(projectiles, (int)tickDiff, args.ImmediateHitscanClaims);
         Log.Debug($"Fired Gun, {handler.executedFiringSteps[args.firemodeStep].Count}");
     }
 }

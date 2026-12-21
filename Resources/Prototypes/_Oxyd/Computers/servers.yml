@@ -55,6 +55,9 @@
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: Appearance
+  - type: OxydDamageable
+    usesLimbs: false
+    allowedDamageTypes: [ Blunt, Slash, Piercing, Heat, Shock, Caustic, Structural ]
 
 - type: entity
   id: OxydBaseDataServer
@@ -155,8 +158,9 @@
     subtitle: " | Telemetry Host"
   - type: WiresPanel
   - type: WiresVisuals
-  - type: Damageable
-    damageModifierSet: Structure
+  - type: OxydDamageable
+    usesLimbs: false
+    allowedDamageTypes: [ Blunt, Slash, Piercing, Heat, Shock, Caustic, Structural ]
   - type: Destructible
     thresholds:
     - trigger:
@@ -282,3 +286,6 @@
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: Appearance
+  - type: OxydDamageable
+    usesLimbs: false
+    allowedDamageTypes: [ Blunt, Slash, Piercing, Heat, Shock, Caustic, Structural ]

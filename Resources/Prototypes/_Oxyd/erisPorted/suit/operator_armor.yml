@@ -9,13 +9,16 @@
   - type: Clothing
     sprite: Oxyd/erisported/clothing/operator_armor.rsi
     quickEquip: true
-  - type: Armor
-    modifiers:
-      coefficients:
-        Blunt: 0.70
-        Slash: 0.70
-        Piercing: 0.70
-        Heat: 0.80
+  - type: OxydArmour
+    maxHealth: 250
+    layers:
+    - degradationModel: Kevlar
+      coveredLimbs: [ Chest, Groin ]
+      flatBlocks:
+        Blunt: 8
+        Slash: 10
+        Piercing: 10
+        Heat: 5
   - type: ExplosionResistance
     damageCoefficient: 0.90
   - type: Tag

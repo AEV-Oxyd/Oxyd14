@@ -1,138 +1,129 @@
-using System.Collections;
-using System.Linq;
 using System.Numerics;
 using Content.Shared;
 using Content.Shared._Oxyd.Framework.Bundles;
-using Content.Shared.CCVar;
-using Content.Shared.Singularity.Components;
 using Robust.Client.GameObjects;
-using Robust.Client.Graphics;
-using Robust.Client.Player;
-using Robust.Client.UserInterface.CustomControls;
-using Robust.Shared.Configuration;
-using Robust.Shared.Enums;
-using Robust.Shared.Network;
-using Robust.Shared.Prototypes;
-using Robust.Shared.Utility;
 
 namespace Content.Client._Oxyd.Framework.Bundle;
 
 /// <summary>
-/// This handles...
+/// Re-bakes bundled item sprite layers with zero frame delay by running after <see cref="AppearanceSystem"/>
+/// and flushing deduplicated dirty bundles in <see cref="FrameUpdate"/>.
+/// Ready to swap directly to AfterAppearanceChangedEvent once RobustToolbox is bumped.
 /// </summary>
 public sealed partial class BundleVisualiserSystem : VisualizerSystem<BundableComponent>
 {
-    [Dependency] private ContainerSystem containers = default!;
-    [Dependency] private OxydPredContainerSystem predCont = default!;
-    public const string BakeIdentifier = "@";
-    public const string BakeEnder = "@";
-    /// <summary>
-    /// Refactor after engine PR gets merged if ever SPCR 2026
-    /// https://github.com/space-wizards/RobustToolbox/pull/6606
-    /// </summary>
-    public Queue<EntityUid> queued = new();
-    public Queue<EntityUid> queuedThisTick = new();
+    [Dependency] private ContainerSystem _containers = default!;
+    [Dependency] private OxydPredContainerSystem _predCont = default!;
 
+    private const string LayerPrefix = "bundle_layer_";
 
-    /// <inheritdoc/>
+    private readonly HashSet<EntityUid> _dirtyBundles = new();
+
     public override void Initialize()
     {
         base.Initialize();
+        UpdatesAfter.Add(typeof(AppearanceSystem));
     }
-    protected override void OnAppearanceChange(EntityUid uid,
-        BundableComponent component,
-        ref AppearanceChangeEvent args)
+
+    protected override void OnAppearanceChange(EntityUid uid, BundableComponent component, ref AppearanceChangeEvent args)
     {
         base.OnAppearanceChange(uid, component, ref args);
-        if (containers.TryGetContainingContainer(uid, out var container) && HasComp<BundleComponent>(container.Owner))
-            queuedThisTick.Enqueue(container.Owner);
-    }
-
-    public void BakeLayers(Entity<SpriteComponent> source, Entity<SpriteComponent> target, Vector2 offset)
-    {
-        var indice = target.Comp.AllLayers.Count();
-        for (var i = 0; i < source.Comp.AllLayers.Count(); i++)
-        {
-            var layer = source.Comp[i];
-            if (layer is SpriteComponent.Layer layerData)
-            {
-                var genKey = BakeIdentifier + source.Owner + i;
-                if (i == source.Comp.AllLayers.Count() - 1)
-                    genKey += BakeEnder;
-                var clone = SpriteSystem.AddBlankLayer((target.Owner, target.Comp), indice);
-                SpriteSystem.LayerSetRsi((target.Owner, target.Comp), indice, layer.ActualRsi, layer.RsiState);
-                SpriteSystem.LayerSetData((target.Owner, target.Comp), indice, layerData.ToPrototypeData());
-                //clone.SetRsi(layer.Rsi);
-                SpriteSystem.LayerSetOffset((target.Owner, target.Comp), indice, clone.Offset + offset);
-                SpriteSystem.LayerMapSet((target.Owner, target.Comp), genKey, indice++);
-            }
-        }
-    }
-
-    public void WipeBaked(Entity<SpriteComponent> source, Entity<SpriteComponent> target)
-    {
-        var i = 0;
-        var indexed = 0;
-        while (indexed++ < 1000)
-        {
-            var key = BakeIdentifier + source.Owner + i++;
-            if (SpriteSystem.TryGetLayer((target.Owner, target.Comp), key, out _, false))
-                SpriteSystem.RemoveLayer((target.Owner, target.Comp), key, false);
-            else
-            {
-                key += BakeEnder;
-                if (SpriteSystem.TryGetLayer((target.Owner, target.Comp), key, out _, false))
-                {
-                    SpriteSystem.RemoveLayer((target.Owner, target.Comp), key, false);
-                    break;
-                }
-                else
-                    Log.Error(
-                        $"BundleVisualizer had a SpriteBakeWipe with no BakeEnder identification present , layers aren't being properly built/configured, key was {key}");
-            }
-
-        }
+        if (_containers.TryGetContainingContainer(uid, out var container) && HasComp<BundleComponent>(container.Owner))
+            _dirtyBundles.Add(container.Owner);
     }
 
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
-    }
+        if (_dirtyBundles.Count == 0)
+            return;
 
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        while (queued.TryDequeue(out var thing))
+        foreach (var thing in _dirtyBundles)
         {
-            if (!TryComp<BundleComponent>(thing, out var bundle))
+            if (TerminatingOrDeleted(thing) || EntityManager.IsQueuedForDeletion(thing))
                 continue;
-            if (!TryComp<SpriteComponent>(thing, out var selfsprite))
+            if (!TryComp<BundleComponent>(thing, out _))
                 continue;
-            if (SpriteSystem.LayerExists((thing, selfsprite), 0))
-            {
-                var output = SpriteSystem.RemoveLayer((thing, selfsprite), 0, false);
-                while (output)
-                {
-                    output = SpriteSystem.RemoveLayer((thing, selfsprite), 0, false);
-                }
-            }
+            if (!TryComp<SpriteComponent>(thing, out var selfSprite))
+                continue;
 
-            if (!predCont.GetContainer(thing, BundleSystem.storeKey, out var cont))
-                continue;
-            foreach (var ent in cont.contained)
-            {
-                if (TerminatingOrDeleted(ent))
-                    continue;
-                if (!TryComp<SpriteComponent>(ent, out var sprite))
-                    continue;
-                if (!bundle.bundlePositions.ContainsKey(ent))
-                    continue;
-                //WipeBaked((ent, sprite), (thing, selfsprite));
-                BakeLayers((ent, sprite), (thing, selfsprite), bundle.bundlePositions[ent].pos);
-            }
+            RebuildBundleSprite((thing, selfSprite));
         }
 
-        while (queuedThisTick.TryDequeue(out var uid))
-            queued.Enqueue(uid);
+        _dirtyBundles.Clear();
+    }
+
+    public void MarkDirty(EntityUid uid) => _dirtyBundles.Add(uid);
+
+    [SubscribeLocalEvent]
+    private void OnBundleStartup(Entity<BundleComponent> ent, ref ComponentStartup args)
+        => _dirtyBundles.Add(ent.Owner);
+
+    [SubscribeLocalEvent]
+    private void OnBundleAfterState(Entity<BundleComponent> ent, ref AfterAutoHandleStateEvent args)
+        => _dirtyBundles.Add(ent.Owner);
+
+    private void RebuildBundleSprite(Entity<SpriteComponent> target)
+    {
+        Entity<SpriteComponent?> targetOpt = (target.Owner, target.Comp);
+
+        // Clear previous managed layers.
+        var layerIdx = 0;
+        while (SpriteSystem.TryGetLayer(targetOpt, LayerPrefix + layerIdx, out _, false))
+        {
+            SpriteSystem.RemoveLayer(targetOpt, LayerPrefix + layerIdx, false);
+            layerIdx++;
+        }
+
+        if (!_predCont.GetContainer(target.Owner, BundleSystem.storeKey, out var cont))
+            return;
+
+        var outIndex = 0;
+        var netBundle = GetNetEntity(target.Owner);
+        for (var i = 0; i < cont.contained.Count; i++)
+        {
+            var ent = cont.contained[i];
+            if (TerminatingOrDeleted(ent) || !TryComp<SpriteComponent>(ent, out var sprite))
+                continue;
+
+            var offset = ComputeDeterministicOffset(netBundle, GetNetEntity(ent));
+            foreach (var rawLayer in sprite.AllLayers)
+            {
+                if (rawLayer is not SpriteComponent.Layer layerData)
+                    continue;
+
+                var key = LayerPrefix + outIndex;
+                var protoData = layerData.ToPrototypeData();
+                // ToPrototypeData() omits BaseRSI, raw Texture, and Offset; set RsiPath before LayerSetData so
+                // resolving State never logs a missing-RSI error on blank layers.
+                if (layerData.ActualRsi is { } actualRsi)
+                {
+                    protoData.RsiPath = actualRsi.Path.ToString();
+                }
+                else
+                {
+                    protoData.State = null;
+                }
+
+                var layerIndex = SpriteSystem.LayerMapReserve(targetOpt, key);
+                SpriteSystem.LayerSetData(targetOpt, layerIndex, protoData);
+
+                if (layerData.ActualRsi is null && layerData.Texture is { } tex)
+                {
+                    SpriteSystem.LayerSetTexture(targetOpt, layerIndex, tex);
+                }
+
+                SpriteSystem.LayerSetOffset(targetOpt, layerIndex, layerData.Offset + offset);
+                outIndex++;
+            }
+        }
+    }
+
+    private static Vector2 ComputeDeterministicOffset(NetEntity bundle, NetEntity item)
+    {
+        var hash = HashCode.Combine(bundle.Id, item.Id);
+        var ox = (((hash & 0xFF) / 255f) - 0.5f) * 0.08f;
+        var oy = ((((hash >> 8) & 0xFF) / 255f) - 0.5f) * 0.08f;
+        return new Vector2(ox, oy);
     }
 }

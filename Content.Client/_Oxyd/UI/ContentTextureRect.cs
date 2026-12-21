@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
@@ -48,7 +49,7 @@ public sealed partial class ContentTextureRect : Control
     private const string TileShaderId = "NineSliceTile";
 
     // Textures loaded with repeat sampling are shared between all instances.
-    private static readonly Dictionary<ResPath, OwnedTexture> RepeatTextures = new();
+    private static readonly ConcurrentDictionary<ResPath, OwnedTexture> RepeatTextures = new();
 
     [Dependency] private IResourceManager _resManager = default!;
     [Dependency] private IClyde _clyde = default!;

@@ -2,7 +2,9 @@ using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
+using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
+using Content.Shared._Oxyd.Limbs;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.EntitySystems;
@@ -72,7 +74,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     private const string revolverStoreKey = "Revolver";
     public static readonly List<string> AllAmmoStoreKeys = new List<string>() { chamberStoreKey, magazineStoreKey, revolverStoreKey };
 
-    protected const string oxydContents = "storagebase";
+    public const string oxydContents = "storagebase";
 
     protected const string configProto = "gunConfig";
 
@@ -102,6 +104,22 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     }
     
     public abstract void doVisUpdate(EntityUid gun);
+
+    protected virtual NetEntity GetLocalGunActorNetEntity() => NetEntity.Invalid;
+
+    protected virtual GameTick GetRevolverExpiryReferenceTick() => _gameTiming.CurTick;
+
+    protected virtual void OnRevolverPendingOpRecorded(EntityUid gun) { }
+
+    public static uint NextNonZeroId(ref uint counter)
+    {
+        if (counter == 0)
+            counter = 1u;
+        var id = counter++;
+        if (counter == 0)
+            counter = 1u;
+        return id;
+    }
     
 
     public void giveTickInterpTime(GunFiremodePrototype prot)
@@ -163,19 +181,21 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     
     public bool TryDoFiremodeSwitch(Entity<OxydGunComponent> gun, EntityUid initiator)
     {
-        if (gun.Comp.selectedFiremodePrototype.Active)
+        if (gun.Comp.InstanciatedFiremodes.Count == 0 || gun.Comp.selectedFiremodePrototype.Active)
             return false;
         var gcomp = gun.Comp;
         gcomp.selectedFiremodeIndex = (++gcomp.selectedFiremodeIndex) % gcomp.InstanciatedFiremodes.Count;
+        Dirty(gun);
         Log.Debug($"Switched firesmode to {gcomp.selectedFiremodeIndex}");
         return true;
     }
 
     public bool TryDoSafetySwitch(Entity<OxydGunComponent> gun, EntityUid initiator)
     {
-        if (gun.Comp.selectedFiremodePrototype.Active)
+        if (gun.Comp.InstanciatedFiremodes.Count == 0 || gun.Comp.selectedFiremodePrototype.Active)
             return false;
         gun.Comp.safety = !gun.Comp.safety;
+        Dirty(gun);
         Log.Debug($"Switched safety to  {gun.Comp.safety}");
         return true;
     }
@@ -252,11 +272,12 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
 
     public bool tryGetProviderAmmo(Entity<OxydGunComponent> gun, string key,
         [NotNullWhen(true)] out EntProtoId? projectile,
-        [NotNullWhen(true)] out EntityUid? ammo)
+        [NotNullWhen(true)] out EntityUid? ammo,
+        uint opId = 0)
     {
-        ammo  = null;
+        ammo = null;
         projectile = null;
-        var ev = new GunTryGetAmmoEvent(key);
+        var ev = new GunTryGetAmmoEvent(key, prediction: false, opId: opId);
         RaiseLocalEvent(gun, ref ev);
         if (TerminatingOrDeleted(ev.ammo))
             return false;
@@ -272,28 +293,37 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         return ev.hasAmmo;
     }
 
-    public void afterProviderAmmo(Entity<OxydGunComponent> gun, string key, EntityUid ammo,  EntityUid projectile)
+    public void afterProviderAmmo(Entity<OxydGunComponent> gun, string key, EntityUid ammo, EntityUid projectile, uint opId = 0)
     {
-        var ev = new GunAfterUseAmmoEvent(key, ammo, projectile);
-        RaiseLocalEvent(gun,ref ev);
+        var ev = new GunAfterUseAmmoEvent(key, ammo, projectile, opId);
+        RaiseLocalEvent(gun, ref ev);
     }
 
     public void applyMods(Entity<OxydProjectileComponent> projectile, CompoundedModifiers mods)
     {
-        OxydProjectileApplyDamageComponent? dc = null;
-        OxydBulletOnFireRecoilComponent? rc = null;
-        TryComp<OxydProjectileApplyDamageComponent>(projectile, out dc);
-        TryComp<OxydBulletOnFireRecoilComponent>(projectile, out rc);
+        TryComp<OxydProjectileApplyDamageComponent>(projectile, out var dc);
+        TryComp<OxydBulletOnFireRecoilComponent>(projectile, out var rc);
 
-        if (mods.damageAdd is not null)
+        var hasDamageAdd = mods.damageAdd is { Length: > 0 };
+        var hasDamageMult = mods.damageMult is { Count: > 0 };
+        var hasGlobalMult = MathF.Abs(mods.GlobalDamageMultiplier - 1f) > 1e-6f;
+        var hasArmorPenAdd = MathF.Abs(mods.ArmorPenAdd) > 1e-6f;
+
+        if (hasDamageAdd || (dc is not null && (hasDamageMult || hasGlobalMult || hasArmorPenAdd)))
         {
             dc ??= EnsureComp<OxydProjectileApplyDamageComponent>(projectile);
-            dc.DamageSpecifier += mods.damageAdd;
-        }
+            var working = hasDamageAdd
+                ? OxydDamageHelpers.CombineByType(dc.Damage.ResolveReadOnly(_prototypeManager).Span, mods.damageAdd!)
+                : dc.Damage.ResolveCopy(_prototypeManager);
 
-        if (mods.damageMult is not null && dc is not null)
-        {
-            dc.DamageSpecifier = DamageHelpers.multiply(dc.DamageSpecifier, mods.damageMult);
+            if (hasDamageMult)
+                OxydDamageHelpers.MultiplyByTypeMapInPlace(working, mods.damageMult!);
+            if (hasGlobalMult)
+                OxydDamageHelpers.MultiplyAllInPlace(working, mods.GlobalDamageMultiplier);
+            if (hasArmorPenAdd)
+                OxydDamageHelpers.AddArmorPenInPlace(working, mods.ArmorPenAdd);
+
+            dc.Damage.SetRuntimeOverride(working);
         }
 
         if (mods.recoilAdd != 0)
@@ -306,17 +336,16 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         {
             rc.recoil *= mods.recoilMult;
         }
-
     }
 
-
-    public bool getProjectileLoaded(EntityUid shooter, Entity<OxydGunComponent> gun, GunFiremodePrototype firemode,CompoundedModifiers mods,
+    public bool getProjectileLoaded(EntityUid shooter, Entity<OxydGunComponent> gun, GunFiremodePrototype firemode, CompoundedModifiers mods,
         [NotNullWhen(true)] out Entity<OxydProjectileComponent>? outputComp,
-        [NotNullWhen(true)] out EntityUid? used)
+        [NotNullWhen(true)] out EntityUid? used,
+        uint opId = 0)
     {
         outputComp = null;
         used = null;
-        if (!tryGetProviderAmmo(gun, firemode.providerId, out var proj, out var ammoEnt))
+        if (!tryGetProviderAmmo(gun, firemode.providerId, out var proj, out var ammoEnt, opId))
             return false;
         EntityUid projectile = Spawn(proj.ToString(), MapCoordinates.Nullspace);
         var projectileComp = EnsureComp<OxydProjectileComponent>(projectile);
@@ -348,40 +377,46 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         return totalWait;
     }
 
-    public HashSet<Entity<OxydProjectileComponent>> fireGun(EntityUid shooter,
+    public List<Entity<OxydProjectileComponent>> fireGun(EntityUid shooter,
         Entity<OxydGunComponent> gun,
         MapCoordinates shootingFrom,
         MapCoordinates targetPos,
-        int shots)
+        int shots,
+        uint baseProjectileId = 0,
+        OxydLimb targetLimb = OxydLimb.Chest)
     {
         GunFiremodePrototype gunFiremodePrototype = gun.Comp.selectedFiremodePrototype;
         var mods = _mods.getModifiers(gun.Owner);
         AudioParams param = AudioParams.Default;
         param.Volume += mods.soundVolume;
         param.Pitch += mods.soundPitch;
-        HashSet<Entity<OxydProjectileComponent>> projectiles = new();
+        var projectiles = new List<Entity<OxydProjectileComponent>>(Math.Max(1, shots));
         var sameTickCounter = 0;
+        var nextProjId = baseProjectileId;
         var gbfev = new GunBeforeFireIndividualProjectileEvent()
         {
             simTick = gun.Comp.simulateAsTick
         };
-        var gafev =  new GunAfterFireIndividualProjectileEvent()
+        var gafev = new GunAfterFireIndividualProjectileEvent()
         {
             simTick = gun.Comp.simulateAsTick
         };
         while (shots-- > 0)
         {
             Log.Debug($"Firing gun ---");
-            if (!getProjectileLoaded(shooter, gun, gunFiremodePrototype, mods, out var projectileNullable, out var used))
+            var shotId = baseProjectileId != 0 ? NextNonZeroId(ref nextProjId) : 0u;
+            if (!getProjectileLoaded(shooter, gun, gunFiremodePrototype, mods, out var projectileNullable, out var used, shotId))
             {
                 continue;
             }
             var shootSound = gunFiremodePrototype.fireSound;
             gbfev.projectile = projectileNullable.Value;
             RaiseLocalEvent(gun.Owner, gbfev);
-            if(shooter != gun.Owner)
+            if (shooter != gun.Owner)
                 RaiseLocalEvent(shooter, gbfev);
             Entity<OxydProjectileComponent> projectile = projectileNullable.Value;
+            projectile.Comp.ClientProjectileId = shotId;
+            projectile.Comp.TargetLimb = targetLimb;
             projectile.Comp.initialMovement *= gunFiremodePrototype.SpeedMultiplier;
             projectile.Comp.initialMovement *= GetBulletInitialMovementDirection(projectile, gun, mods, shootingFrom, targetPos, shooter);
             projectile.Comp.initialPosition = shootingFrom.Offset(projectile.Comp.initialMovement * sameTickCounter * (float)gunFiremodePrototype.spentBudget.TotalSeconds);
@@ -397,9 +432,9 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
                 filter.RemoveWhereAttachedEntity(play => play == shooter);
             _audio.PlayEntity(_audio.ResolveSound(shootSound), filter, gun.Owner, true, param.WithPlayOffset((float)gunFiremodePrototype.spentBudget.TotalSeconds));
             RaiseLocalEvent(gun.Owner, gafev);
-            if(shooter != gun.Owner)
+            if (shooter != gun.Owner)
                 RaiseLocalEvent(shooter, gafev);
-            afterProviderAmmo(gun,gunFiremodePrototype.providerId, used.Value, projectile.Owner);
+            afterProviderAmmo(gun, gunFiremodePrototype.providerId, used.Value, projectile.Owner, shotId);
         }
 
         if (sameTickCounter == 0)
@@ -415,6 +450,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         {
             gun.Comp.timesFired = 0;
         }
+        Dirty(gun);
         RaiseLocalEvent(new FiremodeProjectilesFiredEvent()
         {
             gun = gun,
@@ -460,7 +496,8 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
             gun.Comp.InstanciatedFiremodes.Add(newFiremode);
 
         }
-        gun.Comp.selectedFiremodeIndex = 0;
+        if (gun.Comp.selectedFiremodeIndex < 0 || gun.Comp.selectedFiremodeIndex >= gun.Comp.InstanciatedFiremodes.Count)
+            gun.Comp.selectedFiremodeIndex = 0;
         _containerSystem.EnsureContainer<Container>(gun, oxydContents);
     }
 
@@ -496,10 +533,11 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         return true;
     }
 
-    public virtual HashSet<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
-        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shotCount)
+    public virtual List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
+        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shotCount,
+        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest)
     {
-        return fireGun(shooter, gun, firingCoordinates, targetCoordinates, shotCount);
+        return fireGun(shooter, gun, firingCoordinates, targetCoordinates, shotCount, baseProjectileId, targetLimb);
     }
 
     public void EnsureActiveUpdating(GunFiremodePrototype fireProto,
@@ -546,6 +584,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
                 return true;
             }
         }
+        firemodePrototype.spentBudget = TimeSpan.Zero;
         firemodePrototype.lastInterpret = GetSimTime();
         firemodePrototype.Active = true;
         while (firemodePrototype.Active)
