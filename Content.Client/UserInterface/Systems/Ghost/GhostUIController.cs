@@ -1,9 +1,13 @@
+using Content.Client._Oxyd.UI;
 using Content.Client.Gameplay;
 using Content.Client.Ghost;
 using Content.Client.UserInterface.Systems.Gameplay;
+using Content.Client.UserInterface.Systems.Ghost.Controls.Roles;
 using Content.Client.UserInterface.Systems.Ghost.Widgets;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Ghost.Roles;
 using Content.Shared.Ghost.Systems;
+using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 
@@ -13,8 +17,10 @@ namespace Content.Client.UserInterface.Systems.Ghost;
 public sealed partial class GhostUIController : UIController, IOnSystemChanged<GhostSystem>
 {
     [Dependency] private IEntityNetworkManager _net = default!;
+    [Dependency] private IStateManager _stateManager = default!;
 
     [UISystemDependency] private readonly GhostSystem? _system = default;
+    [UISystemDependency] private readonly StatusPanelSystem? _statusPanel = default;
 
     private GhostGui? Gui => UIManager.GetActiveUIWidgetOrNull<GhostGui>();
 
@@ -45,6 +51,7 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
         system.PlayerDetached += OnPlayerDetached;
         system.GhostWarpsResponse += OnWarpsResponse;
         system.GhostRoleCountUpdated += OnRoleCountUpdated;
+        system.GhostRoleLotteryAlert += OnGhostRoleLotteryAlert;
     }
 
     public void OnSystemUnloaded(GhostSystem system)
@@ -55,6 +62,7 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
         system.PlayerDetached -= OnPlayerDetached;
         system.GhostWarpsResponse -= OnWarpsResponse;
         system.GhostRoleCountUpdated -= OnRoleCountUpdated;
+        system.GhostRoleLotteryAlert -= OnGhostRoleLotteryAlert;
     }
 
     public void UpdateGui()
@@ -70,6 +78,9 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
 
     private void OnPlayerRemoved(GhostComponent component)
     {
+        _statusPanel?.SetGhostMode(false);
+        if (_stateManager.CurrentState is GameplayState gameplay)
+            gameplay.SwitchScreen(false);
         Gui?.Hide();
     }
 
@@ -80,6 +91,10 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
 
     private void OnPlayerAttached(GhostComponent component)
     {
+        _statusPanel?.SetGhostMode(true);
+        if (_stateManager.CurrentState is GameplayState gameplay)
+            gameplay.SwitchScreen(true);
+
         if (Gui == null)
             return;
 
@@ -89,6 +104,9 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
 
     private void OnPlayerDetached()
     {
+        _statusPanel?.SetGhostMode(false);
+        if (_stateManager.CurrentState is GameplayState gameplay)
+            gameplay.SwitchScreen(false);
         Gui?.Hide();
     }
 
@@ -104,6 +122,13 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
     private void OnRoleCountUpdated(GhostUpdateGhostRoleCountEvent msg)
     {
         UpdateGui();
+    }
+
+    private void OnGhostRoleLotteryAlert(GhostRoleLotteryAlertEvent msg)
+    {
+        var alertWindow = new GhostRoleAlertWindow(msg);
+        alertWindow.OnOpenRolesPressed += GhostRolesPressed;
+        alertWindow.OpenCentered();
     }
 
     private void OnWarpClicked(NetEntity player)

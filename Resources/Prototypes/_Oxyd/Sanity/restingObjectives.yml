@@ -141,6 +141,17 @@
     flavours:
      - cheesy
 
+- type: entity
+  parent: BaseRestObjective
+  id: RestObjectiveExperienceTasteSmokey
+  name: SmokeMuncher
+  description: You have a desire for something smokey.
+  components:
+  - type: ExperienceFlavourObjective
+    timesToExperience: 3
+    flavours:
+     - smokey
+
 
 - type: entity
   parent: BaseRestObjective

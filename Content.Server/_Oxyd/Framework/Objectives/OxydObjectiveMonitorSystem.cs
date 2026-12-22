@@ -5,44 +5,67 @@ using Content.Shared.Objectives.Components;
 
 namespace Content.Server._Oxyd.Framework.Objectives;
 
-public class ObjectiveCompletedEvent : EntityEventArgs
-{
-    public Entity<MindComponent> mind;
-}
+[ByRefEvent]
+public readonly record struct ObjectiveCompletedEvent(Entity<MindComponent> Mind);
+
+[ByRefEvent]
+public readonly record struct ObjectiveProgressChangedEvent(EntityUid Objective, float Progress);
 
 /// <summary>
-/// This handles...
+/// Event-driven monitor for Oxyd objectives that emits progress and completion events without per-tick polling.
 /// </summary>
 public sealed partial class OxydObjectiveMonitorSystem : EntitySystem
 {
-    [Dependency] private ObjectivesSystem objsys = default!;
+    [Dependency] private ObjectivesSystem _objectives = default!;
+
+    private EntityQuery<ObjectiveEventOnCompleteComponent> _monitorQuery;
+
+    private const float CompletionThreshold = 0.999f;
 
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<ObjectiveEventOnCompleteComponent, ObjectiveAssignedEvent>(OnAssign);
+        _monitorQuery = GetEntityQuery<ObjectiveEventOnCompleteComponent>();
     }
 
+    [SubscribeLocalEvent]
     private void OnAssign(Entity<ObjectiveEventOnCompleteComponent> ent, ref ObjectiveAssignedEvent args)
     {
-        ent.Comp.mind = (args.MindId, args.Mind);
+        ent.Comp.Mind = (args.MindId, args.Mind);
     }
 
-    public override void Update(float frameTime)
+    /// <summary>
+    /// Evaluates objective progress and raises <see cref="ObjectiveProgressChangedEvent"/> and, once complete,
+    /// <see cref="ObjectiveCompletedEvent"/>.
+    /// </summary>
+    public void NotifyProgressChanged(EntityUid objectiveUid)
     {
-        base.Update(frameTime);
-        var en = EntityQueryEnumerator<ObjectiveEventOnCompleteComponent>();
-        while (en.MoveNext(out var uid, out var comp))
-        {
-            var p = objsys.GetProgress(uid, comp.mind);
-            if (p >= 0.999f)
-            {
-                var ev = new  ObjectiveCompletedEvent(){mind = comp.mind};
-                RaiseLocalEvent(uid, ev);
-                RemCompDeferred<ObjectiveEventOnCompleteComponent>(uid);
-            }
+        if (TerminatingOrDeleted(objectiveUid) || !_monitorQuery.TryComp(objectiveUid, out var comp))
+            return;
 
+        if (TerminatingOrDeleted(comp.Mind.Owner))
+            return;
+
+        var progress = _objectives.GetProgress(objectiveUid, comp.Mind);
+        if (progress is null)
+            return;
+
+        var clamped = Math.Clamp(progress.Value, 0f, 1f);
+
+        var progressEv = new ObjectiveProgressChangedEvent(objectiveUid, clamped);
+        RaiseLocalEvent(objectiveUid, ref progressEv);
+        if (comp.Mind.Comp.OwnedEntity is { } owned && !TerminatingOrDeleted(owned))
+        {
+            RaiseLocalEvent(owned, ref progressEv);
         }
 
+        if (clamped >= CompletionThreshold)
+        {
+            var mind = comp.Mind;
+            RemComp<ObjectiveEventOnCompleteComponent>(objectiveUid);
+
+            var completedEv = new ObjectiveCompletedEvent(mind);
+            RaiseLocalEvent(objectiveUid, ref completedEv);
+        }
     }
 }

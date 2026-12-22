@@ -45,6 +45,7 @@ public sealed partial class StatusPanelSystem : EntitySystem
 
     private readonly Dictionary<string, Button> _categoryButtons = new();
     private readonly List<(string Category, Control Control)> _entityControls = new();
+    private bool _ghostMode;
 
     public string? CurrentCategory { get; private set; }
 
@@ -90,9 +91,42 @@ public sealed partial class StatusPanelSystem : EntitySystem
         };
     }
 
+    public void SetGhostMode(bool isGhost)
+    {
+        if (_ghostMode == isGhost)
+            return;
+
+        _ghostMode = isGhost;
+
+        if (_categoryButtons.TryGetValue("IC", out var icBtn))
+            icBtn.Visible = !isGhost;
+
+        if (isGhost && CurrentCategory == "IC")
+        {
+            var next = panelContent.Keys.FirstOrDefault(k => k != "IC");
+            if (next != null)
+            {
+                SelectCategory(next);
+            }
+            else
+            {
+                CurrentCategory = null;
+                if (panel is StatPanel exist)
+                    exist.StatContent.RemoveAllChildren();
+            }
+        }
+        else if (!isGhost && CurrentCategory == null && panelContent.ContainsKey("IC"))
+        {
+            SelectCategory("IC");
+        }
+    }
+
     public void SelectCategory(string category)
     {
         if (!panelContent.ContainsKey(category))
+            return;
+
+        if (_ghostMode && category == "IC")
             return;
 
         CurrentCategory = category;
@@ -115,20 +149,24 @@ public sealed partial class StatusPanelSystem : EntitySystem
         exist.StatContent.RemoveAllChildren();
 
         UpdateCategoryButtonStyles();
-        foreach (var btn in _categoryButtons.Values)
+        foreach (var (cat, btn) in _categoryButtons)
         {
             btn.Orphan();
+            btn.Visible = !(_ghostMode && cat == "IC");
             exist.StatMenus.AddChild(btn);
         }
 
-        if (CurrentCategory != null && panelContent.ContainsKey(CurrentCategory))
+        if (CurrentCategory != null && panelContent.ContainsKey(CurrentCategory) && !(_ghostMode && CurrentCategory == "IC"))
         {
             SelectCategory(CurrentCategory);
         }
         else if (panelContent.Count > 0)
         {
-            var target = panelContent.ContainsKey("IC") ? "IC" : panelContent.Keys.First();
-            SelectCategory(target);
+            var target = !_ghostMode && panelContent.ContainsKey("IC")
+                ? "IC"
+                : panelContent.Keys.FirstOrDefault(k => !(_ghostMode && k == "IC"));
+            if (target != null)
+                SelectCategory(target);
         }
     }
 
@@ -189,11 +227,16 @@ public sealed partial class StatusPanelSystem : EntitySystem
         if (panel is StatPanel exist)
         {
             btn.Orphan();
+            btn.Visible = !(_ghostMode && name == "IC");
             exist.StatMenus.AddChild(btn);
         }
 
-        // Automatically default to "IC" when it is added, or the first category if none yet
-        if (CurrentCategory == null || (CurrentCategory != "IC" && name == "IC"))
+        // Automatically default to "IC" when it is added (unless in ghost mode), or the first category if none yet
+        if (!_ghostMode && (CurrentCategory == null || (CurrentCategory != "IC" && name == "IC")))
+        {
+            SelectCategory(name);
+        }
+        else if (_ghostMode && CurrentCategory == null && name != "IC")
         {
             SelectCategory(name);
         }
@@ -461,5 +504,6 @@ public sealed partial class StatusPanelSystem : EntitySystem
         }
         panelContent.Clear();
         CurrentCategory = null;
+        _ghostMode = false;
     }
 }

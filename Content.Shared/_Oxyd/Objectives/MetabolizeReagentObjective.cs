@@ -10,11 +10,14 @@ namespace Content.Shared._Oxyd.Objectives;
 public sealed partial class MetabolizeReagentObjectiveComponent : Component
 {
     [DataField]
-    public List<ProtoId<ReagentPrototype>> reagents;
+    public List<ProtoId<ReagentPrototype>> reagents = new();
     [DataField]
     public int metabolizeTimes = 15;
     [ViewVariables]
     public int metabolized = 0;
+
+    [ViewVariables]
+    public EntityUid? TrackedEntity;
 }
 
 [RegisterComponent]

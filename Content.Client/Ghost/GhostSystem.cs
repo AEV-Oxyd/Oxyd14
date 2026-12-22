@@ -2,12 +2,15 @@ using Content.Client.Movement.Systems;
 using Content.Shared.Actions;
 using Content.Shared.Chat;
 using Content.Shared.Ghost.Components;
+using Content.Shared.Ghost.Roles;
 using Content.Shared.Ghost.Systems;
 using Content.Shared.NightVision;
 using Content.Shared.Overlays;
 using Robust.Client.Console;
 using Robust.Client.GameObjects;
 using Robust.Client.Player;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Player;
 
 namespace Content.Client.Ghost
@@ -20,6 +23,7 @@ namespace Content.Client.Ghost
         [Dependency] private ContentEyeSystem _contentEye = default!;
         [Dependency] private SpriteSystem _sprite = default!;
         [Dependency] private SharedNightVisionSystem _nv = default!;
+        [Dependency] private SharedAudioSystem _audio = default!;
 
         [Dependency] private EntityQuery<NightVisionComponent> _nightVisionQuery;
 
@@ -36,6 +40,7 @@ namespace Content.Client.Ghost
         public event Action? PlayerDetached;
         public event Action<GhostWarpsResponseEvent>? GhostWarpsResponse;
         public event Action<GhostUpdateGhostRoleCountEvent>? GhostRoleCountUpdated;
+        public event Action<GhostRoleLotteryAlertEvent>? GhostRoleLotteryAlert;
 
         [SubscribeLocalEvent]
         private void OnStartup(EntityUid uid, GhostComponent component, ComponentStartup args)
@@ -172,6 +177,16 @@ namespace Content.Client.Ghost
         {
             AvailableGhostRoleCount = msg.AvailableGhostRoles;
             GhostRoleCountUpdated?.Invoke(msg);
+        }
+
+        [SubscribeNetworkEvent]
+        private void OnGhostRoleLotteryAlert(GhostRoleLotteryAlertEvent msg)
+        {
+            if (!IsGhost)
+                return;
+
+            _audio.PlayGlobal(new SoundPathSpecifier("/Audio/Effects/adminhelp.ogg"), Filter.Local(), false);
+            GhostRoleLotteryAlert?.Invoke(msg);
         }
 
         public void RequestWarps()

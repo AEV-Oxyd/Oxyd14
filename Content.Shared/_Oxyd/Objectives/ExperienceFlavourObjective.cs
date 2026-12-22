@@ -17,6 +17,9 @@ public sealed partial class ExperienceFlavourObjectiveComponent : Component
 
     [ViewVariables]
     public int experienced = 0;
+
+    [ViewVariables]
+    public EntityUid? TrackedEntity;
 }
 [RegisterComponent]
 public sealed partial class ExperienceFlavourObjectiveTrackerComponent : Component

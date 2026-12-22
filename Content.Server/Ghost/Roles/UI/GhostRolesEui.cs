@@ -33,6 +33,9 @@ namespace Content.Server.Ghost.Roles.UI
                 case LeaveGhostRoleRaffleMessage req:
                     _ghostRoleSystem.LeaveRaffle(Player, req.Identifier);
                     break;
+                case SetGhostRolePreferenceMessage req:
+                    _ghostRoleSystem.SetGhostRolePreference(Player, req.PreferenceId, req.Enabled);
+                    break;
             }
         }
 

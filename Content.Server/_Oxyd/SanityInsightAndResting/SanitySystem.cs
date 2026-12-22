@@ -1,292 +1,655 @@
-using System.Linq;
 using Content.Server._Oxyd.Framework;
 using Content.Server._Oxyd.Framework.Objectives;
 using Content.Server._Oxyd.Framework.RadialMenu;
 using Content.Server._Oxyd.Framework.ViewCalc;
 using Content.Server._Oxyd.Skill;
-using Content.Server.Database.Migrations.Postgres;
 using Content.Server.Mind;
-using Content.Server.Mind.Toolshed;
 using Content.Server.Objectives;
-using Content.Server.Storage.EntitySystems;
 using Content.Shared._Oxyd.Framework.Objectives;
 using Content.Shared._Oxyd.Framework.RadialMenu;
+using Content.Shared._Oxyd.Sanity;
 using Content.Shared._Oxyd.Skills;
-using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Eye.Blinding.Components;
+using Content.Shared.Eye.Blinding.Systems;
 using Content.Shared.Mind;
-using Content.Shared.Mobs.Events;
+using Content.Shared.Mind.Components;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Nutrition.EntitySystems;
-using Content.Shared.Shuttles.Systems;
-using Robust.Server.Containers;
-using Robust.Server.GameObjects;
+using Content.Shared.Random;
+using Content.Shared.Rejuvenate;
 using Robust.Server.Player;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
 using Robust.Shared.Utility;
 
 namespace Content.Server._Oxyd.SanityInsightAndResting;
 
-
 /// <summary>
-/// This handles...
+/// Manages entity sanity deltas, insight accumulation, resting desires, and oddity/internal focus rewards.
 /// </summary>
-public sealed partial class SanitySystem : EntitySystem
+public sealed partial class SanitySystem : SharedSanitySystem
 {
-    [Dependency] private ObjectivesSystem objectivesys = default!;
-    [Dependency] private MindSystem mindsys = default!;
-    [Dependency] private ServerOxydHelpers helpers = default!;
-    [Dependency] private UserInterfaceSystem uimanager = default!;
-    [Dependency] private ContainerSystem containers = default!;
-    [Dependency] private ServerRadialMenuSystem radials = default!;
-    [Dependency] private IPlayerManager players = default!;
-    [Dependency] private ServerSkillSystem skills = default!;
-    public EntityQuery<InfluenceSanityOnViewComponent> influenceQuery;
-    /// <inheritdoc/>
+    [Dependency] private ObjectivesSystem _objectives = default!;
+    [Dependency] private MindSystem _mind = default!;
+    [Dependency] private ServerOxydHelpers _helpers = default!;
+    [Dependency] private ServerRadialMenuSystem _radials = default!;
+    [Dependency] private ServerSkillSystem _skills = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private IPlayerManager _players = default!;
+    [Dependency] private IRobustRandom _random = default!;
+
+    private EntityQuery<InfluenceSanityOnViewComponent> _influenceQuery;
+    private EntityQuery<SanityComponent> _sanityQuery;
+    private EntityQuery<MobSkillComponent> _skillQuery;
+    private EntityQuery<OddityComponent> _oddityQuery;
+    private EntityQuery<BlindableComponent> _blindableQuery;
+    private EntityQuery<MobStateComponent> _mobStateQuery;
+
+    private static readonly ProtoId<WeightedRandomPrototype> RestObjectivesProto = "RestObjectives";
+
+    private const float InternalFocusGainModifier = 0.75f;
+    private const float SanityDirtyThreshold = 0.1f;
+    private const float MaxRestObjectiveDifficulty = 9999f;
+    private const int DefaultRestBaseGain = 2;
+    private const int DefaultRestTopGain = 6;
+    private const int DefaultInternalBaseGain = 1;
+    private const int DefaultInternalTopGain = 10;
+
+    private static readonly SpriteSpecifier CancelFocusIcon =
+        new SpriteSpecifier.Rsi(new ResPath("/Textures/Oxyd/erisported/gunactions16.rsi"), "safety0");
+
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<SanityComponent, ViewTickEvent>(onSanityTick);
-        SubscribeLocalEvent<SanityComponent, ComponentInit>(OnInit);
-        SubscribeLocalEvent<InfluenceSanityOnViewComponent, ComponentInit>(onInfluencerInit);
-        SubscribeLocalEvent<InfluenceSanityOnTasteComponent, FlavorProfileModificationEvent>(OnBite);
-        SubscribeLocalEvent<ObjectiveGiveInsightComponent, ObjectiveCompletedEvent>(ObjectiveGiveInsight);
-        SubscribeLocalEvent<ObjectiveGiveRestComponent, ObjectiveCompletedEvent>(ObjectiveGiveRest);
-        influenceQuery = GetEntityQuery<InfluenceSanityOnViewComponent>();
+        _influenceQuery = GetEntityQuery<InfluenceSanityOnViewComponent>();
+        _sanityQuery = GetEntityQuery<SanityComponent>();
+        _skillQuery = GetEntityQuery<MobSkillComponent>();
+        _oddityQuery = GetEntityQuery<OddityComponent>();
+        _blindableQuery = GetEntityQuery<BlindableComponent>();
+        _mobStateQuery = GetEntityQuery<MobStateComponent>();
     }
 
-    private void OnBite(Entity<InfluenceSanityOnTasteComponent> ent, ref FlavorProfileModificationEvent args)
+    public SanityModifier GetModifier(SanityComponent comp, SanitySource source)
     {
-        if (TryComp<SanityComponent>(args.User, out var hisComp))
-        {
-            ApplySanityDelta((args.User, hisComp), ent.Comp.sanityType, ent.Comp.sanityDelta);
-        }
+        return comp.Modifiers.TryGetValue(source, out var mod) ? mod : SanityModifier.Default;
     }
 
-    private void onInfluencerInit(Entity<InfluenceSanityOnViewComponent> ent, ref ComponentInit args)
+    public void SetModifier(Entity<SanityComponent> ent, SanitySource source, SanityModifier modifier)
+    {
+        ent.Comp.Modifiers[source] = modifier;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSanityInit(Entity<SanityComponent> ent, ref ComponentInit args)
+    {
+        ent.Comp.Sanity = Math.Clamp(ent.Comp.Sanity, ent.Comp.MinSanity, ent.Comp.MaxSanity);
+        ent.Comp.LastNetworkedSanity = ent.Comp.Sanity;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSanityStartup(Entity<SanityComponent> ent, ref ComponentStartup args)
+    {
+        UpdateViewTickerState(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSanityShutdown(Entity<SanityComponent> ent, ref ComponentShutdown args)
+    {
+        if (ent.Comp.ActiveRadialRequestId is { } reqId)
+        {
+            _radials.CancelRadial(reqId);
+            ent.Comp.ActiveRadialRequestId = null;
+        }
+
+        if (HasActiveDesire(ent.Comp))
+        {
+            QueueDel(ent.Comp.DesireId);
+            ent.Comp.DesireId = EntityUid.Invalid;
+        }
+
+        if (!TerminatingOrDeleted(ent.Owner))
+            RemCompDeferred<ViewTickerComponent>(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobStateChanged(Entity<SanityComponent> ent, ref MobStateChangedEvent args)
+    {
+        UpdateViewTickerState(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnBlindnessChanged(Entity<SanityComponent> ent, ref BlindnessChangedEvent args)
+    {
+        UpdateViewTickerState(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMindAdded(Entity<SanityComponent> ent, ref MindAddedMessage args)
+    {
+        if (ent.Comp.RestAccumulated > 0 && !HasActiveDesire(ent.Comp))
+            TryGiveRestObjective(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRejuvenate(Entity<SanityComponent> ent, ref RejuvenateEvent args)
+    {
+        if (MathF.Abs(ent.Comp.Sanity - ent.Comp.MaxSanity) <= float.Epsilon)
+            return;
+
+        ent.Comp.Sanity = ent.Comp.MaxSanity;
+        ent.Comp.LastNetworkedSanity = ent.Comp.Sanity;
+        DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.Sanity));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnInfluencerInit(Entity<InfluenceSanityOnViewComponent> ent, ref ComponentInit args)
     {
         EnsureComp<ViewRelevantComponent>(ent);
     }
 
-    private void ObjectiveGiveRest(Entity<ObjectiveGiveRestComponent> ent, ref ObjectiveCompletedEvent args)
+    [SubscribeLocalEvent]
+    private void OnBite(Entity<InfluenceSanityOnTasteComponent> ent, ref FlavorProfileModificationEvent args)
     {
-        Log.Fatal($"Triggered rest");
-        if (args.mind.Comp.OwnedEntity is EntityUid exist && TryComp<SanityComponent>(exist, out var sancomp))
+        if (_sanityQuery.TryComp(args.User, out var comp))
         {
-            var c = ent.Comp;
-            sancomp.RestCompleted++;
-            sancomp.desireId = EntityUid.Invalid;
-            FulfillRest((exist, sancomp), c.mod, c.baseG, c.topG);
-            TryGiveRestObjective((exist, sancomp));
+            ApplySanityDelta((args.User, comp), ent.Comp.SanityType, ent.Comp.SanityDelta);
         }
-    }
-    [SubscribeNetworkEvent]
-    public void HandleReq(RequestInternalFocus args, EntitySessionEventArgs sesh)
-    {
-        if (sesh.SenderSession.AttachedEntity is EntityUid exist)
-        {
-            if(TryComp<SanityComponent>(exist, out var sanity))
-                FulfillRest((exist, sanity), 0.75f);
-        }
-    }
-    public void FulfillRest(Entity<SanityComponent> ent , float gainModifier= 1f, int baseGain = 2,  int topGain = 6)
-    {
-        var c = ent.Comp;
-        if (c.RestCompleted < 1)
-            return;
-        if(!players.TryGetSessionByEntity(ent, out var sesh))
-            return;
-        var oddities = helpers.GetChildrenWithComp<OddityComponent>(ent).ToList();
-        List<RadialMenuOption> options = new();
-        foreach (var oddit in oddities)
-        {
-            var opt = new PrototypeRadialMenuOption()
-            {
-                Prototype = MetaData(oddit).EntityPrototype!.ID,
-            };
-            options.Add(opt);
-        }
-        options.Add(new EntityRadialMenuOption(){Entity = GetNetEntity(ent),Tooltip = "Focus Internally"});
-        options.Add(new SpriteRadialMenuOption(){Sprite = new SpriteSpecifier.Texture(new ResPath("/Textures/Oxyd/erisported/gunactions16.rsi/safety0.png"))  , Tooltip = "Don't use focus"});
-        if(!c.currentlySelecting)
-            c.RestCompleted--;
-        c.currentlySelecting = true;
-        radials.ShowRadial(sesh, options, selection =>
-        {
-            if (selection.Index < 0 || selection.Index >= oddities.Count)
-            {
-                if(options[selection.Index] is EntityRadialMenuOption entChoice)
-                    UseInternalFocus(ent, ent, gainModifier, baseGain, topGain);
-                return;
-            }
-            UseOddity(ent, oddities[selection.Index], gainModifier);
-        }, ent, true, false, true );
     }
 
-    public bool UseInternalFocus(Entity<SanityComponent> ent, EntityUid target, float gainMod = 1f, int baseGain = 1, int topGain = 10)
+    [SubscribeLocalEvent]
+    private void OnSanityTick(Entity<SanityComponent> ent, ref ViewTickEvent args)
     {
-        var c = ent.Comp;
-        if (!c.currentlySelecting)
+        if (!CanReceiveViewSanity(ent) || args.seen.Count == 0)
+            return;
+
+        Span<float> deltas = stackalloc float[SanitySourceCount];
+        foreach (var entity in args.seen)
+        {
+            if (!_influenceQuery.TryComp(entity, out var comp))
+                continue;
+
+            var idx = (int)comp.SanityType;
+            if ((uint)idx < SanitySourceCount)
+                deltas[idx] += comp.SanityDelta;
+        }
+
+        for (var i = 0; i < SanitySourceCount; i++)
+        {
+            if (deltas[i] != 0f)
+                ApplySanityDelta(ent, (SanitySource)i, deltas[i]);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDesireProgressChanged(Entity<SanityComponent> ent, ref ObjectiveProgressChangedEvent args)
+    {
+        if (args.Objective != ent.Comp.DesireId)
+            return;
+
+        if (MathF.Abs(ent.Comp.DesireProgress - args.Progress) <= float.Epsilon)
+            return;
+
+        ent.Comp.DesireProgress = args.Progress;
+        DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.DesireProgress));
+    }
+
+    [SubscribeLocalEvent]
+    private void ObjectiveGiveInsight(Entity<ObjectiveGiveInsightComponent> ent, ref ObjectiveCompletedEvent args)
+    {
+        if (args.Mind.Comp.OwnedEntity is { } owned && _sanityQuery.TryComp(owned, out var sanity))
+        {
+            GiveInsight((owned, sanity), ent.Comp.Amount);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void ObjectiveGiveRest(Entity<ObjectiveGiveRestComponent> ent, ref ObjectiveCompletedEvent args)
+    {
+        var objectiveUid = ent.Owner;
+        if (args.Mind.Comp.OwnedEntity is { } owned && _sanityQuery.TryComp(owned, out var sanity))
+        {
+            sanity.RestCompleted++;
+            DirtyField(owned, sanity, nameof(SanityComponent.RestCompleted));
+
+            if (sanity.DesireId == objectiveUid)
+                sanity.DesireId = EntityUid.Invalid;
+
+            QueueDel(objectiveUid);
+
+            FulfillRest((owned, sanity), ent.Comp.Mod, ent.Comp.BaseGain, ent.Comp.TopGain);
+            TryGiveRestObjective((owned, sanity));
+            return;
+        }
+
+        QueueDel(objectiveUid);
+    }
+
+    [SubscribeNetworkEvent]
+    private void HandleInternalFocusRequest(RequestInternalFocusEvent args, EntitySessionEventArgs sesh)
+    {
+        if (sesh.SenderSession.AttachedEntity is not { } entity || !_sanityQuery.TryComp(entity, out var sanity))
+            return;
+
+        if (sanity.RestCompleted > 0)
+        {
+            // Re-open deferred/banked completed rest without penalty.
+            FulfillRest((entity, sanity), 1f, DefaultRestBaseGain, DefaultInternalTopGain, useEarlyFocus: false);
+            return;
+        }
+
+        if (HasActiveDesire(sanity) || sanity.RestAccumulated > 0)
+        {
+            // Cash in active desire or accumulated rest early with reduced gain modifier.
+            FulfillRest((entity, sanity), InternalFocusGainModifier, DefaultRestBaseGain, DefaultRestTopGain, useEarlyFocus: true);
+        }
+    }
+
+    public bool FulfillRest(
+        Entity<SanityComponent> ent,
+        float gainModifier = 1f,
+        int baseGain = DefaultRestBaseGain,
+        int topGain = DefaultRestTopGain,
+        bool useEarlyFocus = false)
+    {
+        var comp = ent.Comp;
+        if (!useEarlyFocus && comp.RestCompleted < 1)
             return false;
-        if (!TryComp<MobSkillComponent>(ent, out var skcomp))
+
+        if (useEarlyFocus && !HasActiveDesire(comp) && comp.RestAccumulated < 1)
             return false;
-        c.currentlySelecting = false;
-        var rand = new Random();
+
+        if (comp.ActiveRadialRequestId != null)
+            return false;
+
+        if (!_players.TryGetSessionByEntity(ent, out var sesh))
+            return false;
+
+        var oddities = _helpers.GetChildrenWithComp<OddityComponent>(ent);
+        var oddityEntities = new List<EntityUid>(oddities.Count);
+        var options = new List<RadialMenuOption>(oddities.Count + 2);
+
+        foreach (var oddit in oddities)
+        {
+            var tooltip = Name(oddit.Owner);
+            if (MetaData(oddit.Owner).EntityPrototype?.ID is { } protoId)
+            {
+                options.Add(new PrototypeRadialMenuOption
+                {
+                    Prototype = protoId,
+                    Tooltip = tooltip,
+                });
+            }
+            else
+            {
+                options.Add(new EntityRadialMenuOption
+                {
+                    Entity = GetNetEntity(oddit.Owner),
+                    Tooltip = tooltip,
+                });
+            }
+
+            oddityEntities.Add(oddit.Owner);
+        }
+
+        var internalFocusIndex = options.Count;
+        options.Add(new EntityRadialMenuOption
+        {
+            Entity = GetNetEntity(ent),
+            Tooltip = Loc.GetString("sanity-radial-focus-internally"),
+        });
+        options.Add(new SpriteRadialMenuOption
+        {
+            Sprite = CancelFocusIcon,
+            Tooltip = Loc.GetString("sanity-radial-cancel-focus"),
+        });
+
+        var owner = ent.Owner;
+        var reqId = _radials.ShowRadial(
+            sesh,
+            options,
+            selection =>
+            {
+                if (TerminatingOrDeleted(owner) || !_sanityQuery.TryComp(owner, out var currentComp))
+                    return;
+
+                currentComp.ActiveRadialRequestId = null;
+
+                if (selection.Index < 0 || selection.Index >= options.Count)
+                    return;
+
+                if (selection.Index < oddityEntities.Count)
+                {
+                    var chosenOddity = oddityEntities[selection.Index];
+                    if (!CanUseOddity(owner, chosenOddity) || !_skillQuery.HasComp(owner))
+                        return;
+
+                    if (!TryConsumeRestCharge((owner, currentComp), useEarlyFocus))
+                        return;
+
+                    UseOddity((owner, currentComp), chosenOddity, gainModifier);
+                    return;
+                }
+
+                if (selection.Index == internalFocusIndex)
+                {
+                    if (!_skillQuery.HasComp(owner))
+                        return;
+
+                    if (!TryConsumeRestCharge((owner, currentComp), useEarlyFocus))
+                        return;
+
+                    UseInternalFocus((owner, currentComp), gainModifier, baseGain, topGain);
+                }
+            },
+            owner,
+            server: true,
+            client: false,
+            forceChoice: true,
+            onCancel: () =>
+            {
+                if (!TerminatingOrDeleted(owner) && _sanityQuery.TryComp(owner, out var currentComp))
+                    currentComp.ActiveRadialRequestId = null;
+            });
+
+        if (reqId is null)
+            return false;
+
+        comp.ActiveRadialRequestId = reqId;
+        return true;
+    }
+
+    public bool UseInternalFocus(
+        Entity<SanityComponent> ent,
+        float gainMod = 1f,
+        int baseGain = DefaultInternalBaseGain,
+        int topGain = DefaultInternalTopGain)
+    {
+        if (!_skillQuery.TryComp(ent, out var skcomp))
+            return false;
+
         var dict = new Dictionary<ProtoId<SkillPrototype>, int>();
         foreach (var skill in ProtoMan.EnumeratePrototypes<SkillPrototype>())
         {
-            dict[skill] = (int)(rand.Next(baseGain, topGain) * gainMod);
+            if (!skcomp.skills.ContainsKey(skill.ID))
+                continue;
+
+            var rolled = topGain > baseGain ? _random.Next(baseGain, topGain) : baseGain;
+            dict[skill.ID] = (int)(rolled * gainMod);
         }
-        skills.ModifySkills((ent, skcomp), dict);
-        RaiseLocalEvent(ent, new FocusedInternallyEvent(){skills = dict});
+
+        _skills.ModifySkills((ent, skcomp), dict);
+        var ev = new FocusedInternallyEvent(dict);
+        RaiseLocalEvent(ent, ref ev);
         return true;
     }
 
-    public bool UseOddity(Entity<SanityComponent> ent, EntityUid target, float gainMod = 1f)
+    public bool UseOddity(Entity<SanityComponent> ent, EntityUid target, float gainMod = 1f, bool requireOwnership = true)
     {
-        var c = ent.Comp;
-        if (!c.currentlySelecting)
+        if (TerminatingOrDeleted(target) || !_oddityQuery.TryComp(target, out var odcomp))
             return false;
-        if (!TryComp<OddityComponent>(target, out var odcomp))
+
+        if (requireOwnership && !IsOddityOwnedBy(ent.Owner, target))
             return false;
-        if (!TryComp<MobSkillComponent>(ent, out var skcomp))
+
+        if (!_skillQuery.TryComp(ent, out var skcomp))
             return false;
-        c.currentlySelecting = false;
-        var giving = odcomp.giving;
-        if (gainMod != 1f)
+
+        var giving = new Dictionary<ProtoId<SkillPrototype>, int>(odcomp.Giving.Count);
+        foreach (var (skillId, amount) in odcomp.Giving)
         {
-            giving = giving.ToDictionary();
-            giving.Values.Select(val => val * gainMod);
+            if (!skcomp.skills.ContainsKey(skillId))
+                continue;
+
+            giving[skillId] = gainMod == 1f ? amount : (int)(amount * gainMod);
         }
-        skills.ModifySkills((ent, skcomp), giving);
-        RaiseLocalEvent(target, new OddityUsedEvent(){user = ent});
+
+        _skills.ModifySkills((ent, skcomp), giving);
+        var ev = new OddityUsedEvent(ent.Owner);
+        RaiseLocalEvent(target, ref ev);
         return true;
-    }
-
-    private void ObjectiveGiveInsight(Entity<ObjectiveGiveInsightComponent> ent, ref ObjectiveCompletedEvent args)
-    {
-        if (args.mind.Comp.OwnedEntity is EntityUid val)
-        {
-            if (TryComp<SanityComponent>(val, out var sanity))
-            {
-                GiveInsight((val, sanity), ent.Comp.amount);
-            }
-
-        }
-    }
-
-    private void OnInit(Entity<SanityComponent> ent, ref ComponentInit args)
-    {
-        foreach (var f in Enum.GetValues<SanitySource>())
-        {
-            if (ent.Comp.modifiers.ContainsKey(f))
-                continue;
-            ent.Comp.modifiers[f] = new float[Enum.GetValues<SanIndex>().Length];
-            ent.Comp.modifiers[f][(int)SanIndex.damageToInsight] = 0.05f;
-            ent.Comp.modifiers[f][(int)SanIndex.deltaMult] = 1f;
-        }
-
-        EnsureComp<ViewTickerComponent>(ent);
-    }
-
-
-    private void onSanityTick(Entity<SanityComponent> ent, ref ViewTickEvent args)
-    {
-        Dictionary<SanitySource, float> affect = new(3);
-        foreach (var f in Enum.GetValues<SanitySource>())
-            affect[f] = 0;
-        foreach (var entity in args.seen)
-        {
-            if (!influenceQuery.TryComp(entity, out var comp))
-                continue;
-            affect[comp.sanityType] += comp.sanityDelta;
-        }
-
-        foreach (var f in Enum.GetValues<SanitySource>())
-        {
-            ApplySanityDelta(ent, f, affect[f]);
-        }
-        UpdateDesireData(ent);
     }
 
     public float ApplySanityDelta(Entity<SanityComponent> ent, SanitySource type, float amount)
     {
-        var mods = ent.Comp.modifiers[type];
-        amount *= mods[(int)SanIndex.deltaMult];
-        var result = ent.Comp.Sanity + amount;
-        if (amount < 0)
+        if (amount == 0f || !float.IsFinite(amount))
+            return 0f;
+
+        var mod = GetModifier(ent.Comp, type);
+        amount *= mod.DeltaMult;
+        if (amount == 0f)
+            return 0f;
+
+        var oldSanity = ent.Comp.Sanity;
+        var result = oldSanity + amount;
+        var hitBoundary = false;
+
+        if (amount < 0f)
         {
-            if (ent.Comp.Sanity >= mods[(int)SanIndex.damageCap] && result < mods[(int)SanIndex.damageCap])
+            var floor = MathF.Max(ent.Comp.MinSanity, mod.DamageCap);
+            if (oldSanity <= floor)
             {
-                amount = ent.Comp.Sanity - mods[(int)SanIndex.damageCap];
-                result = ent.Comp.Sanity + amount;
+                amount = 0f;
+                result = oldSanity;
+            }
+            else if (result <= floor)
+            {
+                result = floor;
+                amount = result - oldSanity;
+                hitBoundary = true;
             }
 
-            if (ent.Comp.Sanity >= ent.Comp.MinSanity && result < ent.Comp.MinSanity)
-            {
-                amount = ent.Comp.Sanity - ent.Comp.MinSanity;
-                result = ent.Comp.Sanity + amount;
-            }
-            GiveInsight(ent, -amount * mods[(int)SanIndex.damageToInsight]);
+            if (amount < 0f && mod.DamageToInsight > 0f)
+                GiveInsight(ent, -amount * mod.DamageToInsight);
         }
         else
         {
-            if (ent.Comp.Sanity <= ent.Comp.MaxSanity && result > ent.Comp.MaxSanity)
+            if (oldSanity >= ent.Comp.MaxSanity)
             {
-                amount = ent.Comp.MaxSanity - ent.Comp.Sanity;
-                result = ent.Comp.Sanity + amount;
+                amount = 0f;
+                result = oldSanity;
+            }
+            else if (result >= ent.Comp.MaxSanity)
+            {
+                result = ent.Comp.MaxSanity;
+                amount = result - oldSanity;
+                hitBoundary = true;
             }
         }
-        if(ent.Comp.Sanity - result > 0.1f)
-            DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.Sanity));
+
         ent.Comp.Sanity = result;
+
+        if (amount != 0f && (hitBoundary || MathF.Abs(result - ent.Comp.LastNetworkedSanity) >= SanityDirtyThreshold))
+        {
+            ent.Comp.LastNetworkedSanity = result;
+            DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.Sanity));
+        }
+
         return amount;
     }
 
     public bool TryGiveRestObjective(Entity<SanityComponent> ent)
     {
-        if (!mindsys.TryGetMind(ent.Owner, out var mindent, out var mindcomp))
+        if (HasActiveDesire(ent.Comp))
             return false;
-        if (!TerminatingOrDeleted(ent.Comp.desireId))
-            return false;
-        ent.Comp.DesireDescription = "";
-        ent.Comp.DesireProgress = 0f;
+
         if (ent.Comp.RestAccumulated < 1)
-            return false;
-        var objective = objectivesys.GetRandomObjective(mindent, mindcomp, "RestObjectives", 9999);
-        if (objective is EntityUid existing)
         {
-            ent.Comp.DesireDescription = MetaData(existing).EntityDescription;
-            ent.Comp.desireId = existing;
-            ent.Comp.RestAccumulated--;
+            ClearDesireFields(ent);
+            return false;
         }
-        DirtyFields(ent.Owner, ent.Comp, null, nameof(SanityComponent.DesireProgress), nameof(SanityComponent.DesireDescription));
+
+        if (!_mind.TryGetMind(ent.Owner, out var mindId, out var mindComp))
+        {
+            ClearDesireFields(ent);
+            return false;
+        }
+
+        var objective = _objectives.GetRandomObjective(mindId, mindComp, RestObjectivesProto, MaxRestObjectiveDifficulty);
+        if (objective is not { } existing)
+        {
+            ClearDesireFields(ent);
+            return false;
+        }
+
+        ent.Comp.DesireId = existing;
+        ent.Comp.DesireDescription = MetaData(existing).EntityDescription;
+        ent.Comp.DesireProgress = 0f;
+        ent.Comp.RestAccumulated--;
+
+        DirtyFields(
+            ent.Owner,
+            ent.Comp,
+            null,
+            nameof(SanityComponent.DesireProgress),
+            nameof(SanityComponent.DesireDescription),
+            nameof(SanityComponent.RestAccumulated));
+
         return true;
     }
+
     public void GiveInsight(Entity<SanityComponent> ent, float amount)
     {
+        if (amount <= 0f || !float.IsFinite(amount))
+            return;
+
         ent.Comp.Insight += amount;
-        DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.Insight));
-        while (ent.Comp.Insight > 100f)
+        var accumulatedChanged = false;
+
+        while (ent.Comp.Insight >= MaxInsight)
         {
-            ent.Comp.Insight -= 100f;
+            ent.Comp.Insight -= MaxInsight;
             ent.Comp.RestAccumulated++;
+            accumulatedChanged = true;
+        }
+
+        if (accumulatedChanged)
+        {
+            DirtyFields(
+                ent.Owner,
+                ent.Comp,
+                null,
+                nameof(SanityComponent.Insight),
+                nameof(SanityComponent.RestAccumulated));
             TryGiveRestObjective(ent);
+        }
+        else
+        {
+            DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.Insight));
         }
     }
 
     public void UpdateDesireData(Entity<SanityComponent> ent)
     {
-        if (TerminatingOrDeleted(ent.Comp.desireId))
+        if (!HasActiveDesire(ent.Comp))
             return;
-        var mind = mindsys.GetMind(ent.Owner);
-        if (mind is EntityUid exist)
+
+        if (!_mind.TryGetMind(ent.Owner, out var mindId, out var mindComp))
+            return;
+
+        var prog = _objectives.GetProgress(ent.Comp.DesireId, (mindId, mindComp));
+        if (prog is null)
+            return;
+
+        var clamped = Math.Clamp(prog.Value, 0f, 1f);
+        if (MathF.Abs(ent.Comp.DesireProgress - clamped) <= float.Epsilon)
+            return;
+
+        ent.Comp.DesireProgress = clamped;
+        DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.DesireProgress));
+    }
+
+    private void ClearDesireFields(Entity<SanityComponent> ent)
+    {
+        var changed = ent.Comp.DesireDescription != string.Empty || ent.Comp.DesireProgress != 0f;
+        ent.Comp.DesireDescription = string.Empty;
+        ent.Comp.DesireProgress = 0f;
+
+        if (changed)
         {
-            var prog = objectivesys.GetProgress(ent.Comp.desireId, (exist, Comp<MindComponent>(exist)));
-            if (prog is null)
-                return;
-            ent.Comp.DesireProgress = prog.Value;
-            DirtyField(ent.Owner, ent.Comp, nameof(SanityComponent.DesireProgress));
+            DirtyFields(
+                ent.Owner,
+                ent.Comp,
+                null,
+                nameof(SanityComponent.DesireProgress),
+                nameof(SanityComponent.DesireDescription));
         }
     }
+
+    private bool TryConsumeRestCharge(Entity<SanityComponent> ent, bool useEarlyFocus)
+    {
+        var comp = ent.Comp;
+        if (!useEarlyFocus)
+        {
+            if (comp.RestCompleted < 1)
+                return false;
+
+            comp.RestCompleted--;
+            DirtyField(ent.Owner, comp, nameof(SanityComponent.RestCompleted));
+            return true;
+        }
+
+        if (HasActiveDesire(comp))
+        {
+            var oldDesire = comp.DesireId;
+            comp.DesireId = EntityUid.Invalid;
+            QueueDel(oldDesire);
+            ClearDesireFields(ent);
+
+            if (comp.RestAccumulated > 0)
+                TryGiveRestObjective(ent);
+
+            return true;
+        }
+
+        if (comp.RestAccumulated > 0)
+        {
+            comp.RestAccumulated--;
+            DirtyField(ent.Owner, comp, nameof(SanityComponent.RestAccumulated));
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool HasActiveDesire(SanityComponent comp)
+    {
+        return !TerminatingOrDeleted(comp.DesireId) && !EntityManager.IsQueuedForDeletion(comp.DesireId);
+    }
+
+    private bool CanUseOddity(EntityUid user, EntityUid oddity)
+    {
+        return !TerminatingOrDeleted(oddity) &&
+               _oddityQuery.HasComp(oddity) &&
+               IsOddityOwnedBy(user, oddity);
+    }
+
+    private bool IsOddityOwnedBy(EntityUid user, EntityUid oddity)
+    {
+        return _helpers.GetParentWithComp<SanityComponent>(oddity, out var parent) &&
+               parent.Value.Owner == user;
+    }
+
+    private bool CanReceiveViewSanity(EntityUid uid)
+    {
+        if (TerminatingOrDeleted(uid))
+            return false;
+
+        if (_mobStateQuery.TryComp(uid, out var mobState) && _mobState.IsIncapacitated(uid, mobState))
+            return false;
+
+        if (_blindableQuery.TryComp(uid, out var blindable) && blindable.IsBlind)
+            return false;
+
+        return true;
+    }
+
+    private void UpdateViewTickerState(Entity<SanityComponent> ent)
+    {
+        if (CanReceiveViewSanity(ent.Owner))
+            EnsureComp<ViewTickerComponent>(ent.Owner);
+        else
+            RemCompDeferred<ViewTickerComponent>(ent.Owner);
+    }
 }
-
-

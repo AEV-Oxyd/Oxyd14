@@ -2,15 +2,16 @@ using Content.Shared._Oxyd.Skills;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
-namespace Content.Server._Oxyd.SanityInsightAndResting;
+namespace Content.Shared._Oxyd.Sanity;
 
 /// <summary>
-/// Gained skills without selecting a oddity
+/// Raised locally on an entity when it gains skills via internal focus rather than an oddity.
 /// </summary>
-public sealed class FocusedInternallyEvent : EntityEventArgs
-{
-    public required Dictionary<ProtoId<SkillPrototype>, int> skills;
-}
+[ByRefEvent]
+public readonly record struct FocusedInternallyEvent(Dictionary<ProtoId<SkillPrototype>, int> Skills);
 
+/// <summary>
+/// Sent from client to server when the player requests to focus their insight/rest.
+/// </summary>
 [Serializable, NetSerializable]
-public sealed class RequestInternalFocus : EntityEventArgs;
+public sealed class RequestInternalFocusEvent : EntityEventArgs;

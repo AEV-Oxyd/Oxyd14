@@ -1,41 +1,42 @@
 <controls:SanityMenu
     xmlns="https://spacestation14.io"
     xmlns:controls="clr-namespace:Content.Client._Oxyd.Sanity"
+    xmlns:cc="clr-namespace:Content.Client.UserInterface.Controls"
     xmlns:ui="clr-namespace:Content.Client._Oxyd.UI">
     <VBox>
         <HBox>
             <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/sanity.png"/>
             <VBox>
-                <Label Text="Sanity"/>
-                <Label Text="Represents your character's wellbeing.Low sanity makes you susceptible to breakdowns."/>
-                <Label Text="Raised by eating good food, drinking spirits, drugging yourself and smoking."/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-sanity-title'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-sanity-desc-1'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-sanity-desc-2'}" WordWrap="False" Selectable="False"/>
                 <ProgressBar Name="SanityBar" SetWidth="300" HorizontalAlignment="Left"/>
             </VBox>
         </HBox>
         <HBox>
             <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/insight.png"/>
             <VBox>
-                <Label Text="Insight"/>
-                <Label Text="Represents your learnings and observations from experience."/>
-                <Label Text="Raised by taking sanity damage"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-insight-title'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-insight-desc-1'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-insight-desc-2'}" WordWrap="False" Selectable="False"/>
                 <ProgressBar Name="InsightBar" SetWidth="300" HorizontalAlignment="Left" MinValue="0" MaxValue="100"/>
             </VBox>
         </HBox>
         <HBox>
             <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/style.png"/>
             <VBox>
-                <Label Text="Style"/>
-                <Label Text="Represents how stylish your character is. Good clothes do more than make you look good"/>
-                <Label Text="Increases the amount of insight received. Raises your sanity thresholds"/>
-                <ProgressBar Name="StyleBar" SetWidth="300" HorizontalAlignment="Left"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-style-title'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-style-desc-1'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-style-desc-2'}" WordWrap="False" Selectable="False"/>
+                <ProgressBar Name="StyleBar" SetWidth="300" HorizontalAlignment="Left" MinValue="0" MaxValue="100" Value="0"/>
             </VBox>
         </HBox>
         <HBox>
             <ui:ContentTextureRect Mode="Image" SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/desire.png"/>
             <VBox>
-                <Label Text="Desire"/>
-                <Label Text="Once you gain insight you will need to fulfill a desire to cash in on it."/>
-                <Label Name="DesireText" Text="You currently have no desires"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-desire-title'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Text="{Loc 'sanity-menu-desire-desc'}" WordWrap="False" Selectable="False"/>
+                <cc:ContentLabel Name="DesireText" Text="{Loc 'sanity-menu-desire-none'}" WordWrap="False" Selectable="False"/>
                 <ProgressBar Name="DesireBar" SetWidth="300" HorizontalAlignment="Left" Visible="False" MinValue="0" MaxValue="1"/>
             </VBox>
         </HBox>

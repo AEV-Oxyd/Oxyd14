@@ -162,7 +162,8 @@ public sealed partial class ViewCalcSystem : EntitySystem
                 ticker.lastTickTime = curTime;
                 ticker.lastTickPosition = active.Coordinates;
 
-                ticker.lastSeen = active.Seen;
+                ticker.lastSeen.Clear();
+                ticker.lastSeen.UnionWith(active.Seen);
                 var ev = new ViewTickEvent(ticker.lastSeen);
                 RaiseLocalEvent(active.Uid, ref ev);
             }

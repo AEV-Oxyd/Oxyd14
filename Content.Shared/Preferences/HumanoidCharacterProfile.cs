@@ -5,6 +5,7 @@ using Content.Shared.CCVar;
 using Content.Shared.Chat.Prototypes;
 using Content.Shared.EntityEffects.Effects;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost.Roles;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Preferences.Loadouts;
@@ -60,6 +61,18 @@ namespace Content.Shared.Preferences
         /// </summary>
         [DataField]
         private HashSet<ProtoId<TraitPrototype>> _traitPreferences = new();
+
+        /// <summary>
+        /// Per ghost-role preference map (prototype ID -> opted in for lottery alerts).
+        /// Invalid or removed prototype IDs are automatically sanitized in <see cref="EnsureValid"/>.
+        /// </summary>
+        [DataField]
+        private Dictionary<string, bool> _ghostRolePreferences = new();
+
+        /// <summary>
+        /// <see cref="_ghostRolePreferences"/>
+        /// </summary>
+        public IReadOnlyDictionary<string, bool> GhostRolePreferences => _ghostRolePreferences;
 
         /// <summary>
         /// <see cref="_loadouts"/>
@@ -144,7 +157,8 @@ namespace Content.Shared.Preferences
             PreferenceUnavailableMode preferenceUnavailable,
             HashSet<ProtoId<AntagPrototype>> antagPreferences,
             HashSet<ProtoId<TraitPrototype>> traitPreferences,
-            Dictionary<string, RoleLoadout> loadouts)
+            Dictionary<string, RoleLoadout> loadouts,
+            Dictionary<string, bool>? ghostRolePreferences = null)
         {
             Name = name;
             FlavorText = flavortext;
@@ -160,6 +174,9 @@ namespace Content.Shared.Preferences
             _antagPreferences = antagPreferences;
             _traitPreferences = traitPreferences;
             _loadouts = loadouts;
+            _ghostRolePreferences = ghostRolePreferences != null
+                ? new Dictionary<string, bool>(ghostRolePreferences)
+                : new Dictionary<string, bool>();
 
             var hasHighPrority = false;
             foreach (var (key, value) in _jobPriorities)
@@ -191,7 +208,8 @@ namespace Content.Shared.Preferences
                 other.PreferenceUnavailable,
                 new HashSet<ProtoId<AntagPrototype>>(other.AntagPreferences),
                 new HashSet<ProtoId<TraitPrototype>>(other.TraitPreferences),
-                new Dictionary<string, RoleLoadout>(other.Loadouts))
+                new Dictionary<string, RoleLoadout>(other.Loadouts),
+                new Dictionary<string, bool>(other.GhostRolePreferences))
         {
         }
 
@@ -624,6 +642,7 @@ namespace Content.Shared.Preferences
             if (!_jobPriorities.SequenceEqual(other._jobPriorities)) return false;
             if (!_antagPreferences.SequenceEqual(other._antagPreferences)) return false;
             if (!_traitPreferences.SequenceEqual(other._traitPreferences)) return false;
+            if (!_ghostRolePreferences.SequenceEqual(other._ghostRolePreferences)) return false;
             if (!Loadouts.SequenceEqual(other.Loadouts)) return false;
             if (FlavorText != other.FlavorText) return false;
             return Appearance.Equals(other.Appearance);
@@ -781,6 +800,20 @@ namespace Content.Shared.Preferences
             _traitPreferences.Clear();
             _traitPreferences.UnionWith(GetValidTraits(traits, prototypeManager));
 
+            // Sanitize ghost role preferences: keep only valid GhostRolePrototype IDs
+            // or EntityPrototype IDs that actually carry a GhostRole component.
+            var validGhostRolePrefs = new Dictionary<string, bool>();
+            foreach (var (roleId, enabled) in _ghostRolePreferences)
+            {
+                if (IsValidGhostRolePreferenceId(roleId, prototypeManager))
+                    validGhostRolePrefs[roleId] = enabled;
+            }
+            _ghostRolePreferences.Clear();
+            foreach (var (roleId, enabled) in validGhostRolePrefs)
+            {
+                _ghostRolePreferences[roleId] = enabled;
+            }
+
             // Checks prototypes exist for all loadouts and dump / set to default if not.
             var toRemove = new ValueList<string>();
 
@@ -802,6 +835,35 @@ namespace Content.Shared.Preferences
             {
                 _loadouts.Remove(value);
             }
+        }
+
+        public HumanoidCharacterProfile WithGhostRolePreference(string roleId, bool enabled)
+        {
+            var copy = new HumanoidCharacterProfile(this);
+            copy._ghostRolePreferences[roleId] = enabled;
+            return copy;
+        }
+
+        public bool GetGhostRolePreference(string roleId)
+        {
+            return _ghostRolePreferences.TryGetValue(roleId, out var enabled) && enabled;
+        }
+
+        public static bool IsValidGhostRolePreferenceId(string roleId, IPrototypeManager prototypeManager)
+        {
+            if (string.IsNullOrWhiteSpace(roleId))
+                return false;
+
+            if (prototypeManager.HasIndex<GhostRolePrototype>(roleId))
+                return true;
+
+            if (prototypeManager.TryIndex<EntityPrototype>(roleId, out var entProto)
+                && entProto.Components.ContainsKey("GhostRole"))
+            {
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>

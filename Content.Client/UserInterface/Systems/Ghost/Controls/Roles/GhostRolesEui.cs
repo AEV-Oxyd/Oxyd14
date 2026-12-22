@@ -51,6 +51,11 @@ namespace Content.Client.UserInterface.Systems.Ghost.Controls.Roles
                 SendMessage(new FollowGhostRoleMessage(info.Identifier));
             };
 
+            _window.OnRolePreferenceToggled += (prefId, enabled) =>
+            {
+                SendMessage(new SetGhostRolePreferenceMessage(prefId, enabled));
+            };
+
             _window.OnClose += () =>
             {
                 SendMessage(new CloseEuiMessage());

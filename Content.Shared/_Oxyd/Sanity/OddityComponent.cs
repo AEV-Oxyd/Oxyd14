@@ -1,13 +1,14 @@
 using Content.Shared._Oxyd.Skills;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._Oxyd.SanityInsightAndResting;
+namespace Content.Shared._Oxyd.Sanity;
 
 /// <summary>
-/// This is used for...
+/// Marks an entity as an oddity that grants skill points when focused during sanity resting.
 /// </summary>
 [RegisterComponent]
 public sealed partial class OddityComponent : Component
 {
-    public Dictionary<ProtoId<SkillPrototype>, int> giving =  new Dictionary<ProtoId<SkillPrototype>, int>();
+    [DataField]
+    public Dictionary<ProtoId<SkillPrototype>, int> Giving = new();
 }

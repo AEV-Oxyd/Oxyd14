@@ -19,6 +19,7 @@ public sealed partial class SimpleRadialMenu : RadialMenu
     private static readonly RadialMenuOptionComparer Comparer = new();
 
     private EntityUid? _attachMenuToEntity;
+    private bool _pendingClose;
 
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private IEntityManager _entManager = default!;
@@ -264,23 +265,40 @@ public sealed partial class SimpleRadialMenu : RadialMenu
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
-        if (_attachMenuToEntity != null)
+        if (_attachMenuToEntity != null && !_pendingClose)
         {
             UpdatePosition();
         }
     }
 
+    private void DeferClose()
+    {
+        if (_pendingClose)
+            return;
+
+        _pendingClose = true;
+        Visible = false;
+        UserInterfaceManager.DeferAction(() =>
+        {
+            if (!Disposed && IsOpen)
+                Close();
+        });
+    }
+
     public void UpdatePosition()
     {
+        if (_pendingClose)
+            return;
+
         if (!_entManager.TryGetComponent(_attachMenuToEntity, out TransformComponent? xform))
         {
-            Close();
+            DeferClose();
             return;
         }
 
         if (!xform.Coordinates.IsValid(_entManager))
         {
-            Close();
+            DeferClose();
             return;
         }
 
@@ -288,7 +306,7 @@ public sealed partial class SimpleRadialMenu : RadialMenu
 
         if (!coords.IsValid)
         {
-            Close();
+            DeferClose();
             return;
         }
 
