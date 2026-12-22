@@ -207,11 +207,16 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
     public bool HandleMouse(in PointerInputCmdHandler.PointerInputCmdArgs args)
     {
         bool inView = false;
-        if (_uiManager.MouseGetControl(args.ScreenCoordinates) is Control value &&
-            tags.TryGetControl(OxTags.Viewport, out var viewport) &&
-            viewport.Children.Contains(value))
+        if (_uiManager.MouseGetControl(args.ScreenCoordinates) is Control value)
         {
-            inView = true;
+            foreach (var viewport in tags.GetControls(OxTags.Viewport))
+            {
+                if (!viewport.Disposed && viewport.IsInsideTree && viewport.Children.Contains(value))
+                {
+                    inView = true;
+                    break;
+                }
+            }
         }
 
         //Log.Debug($"Mouse: {inView}");

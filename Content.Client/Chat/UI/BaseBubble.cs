@@ -73,9 +73,15 @@ public abstract partial class BaseBubble : Control
 
         // shit fix for shit issue locked behind engine. Viewport doesn't return a position with its GlobalPixelPos(which is what is expected here)
         // SPCR 2026
-        var viewportOffset = tags.TryGetControl(OxTags.Viewport, out var viewport)
-            ? viewport.GlobalPosition
-            : Vector2.Zero;
+        var viewportOffset = Vector2.Zero;
+        foreach (var viewport in tags.GetControls(OxTags.Viewport))
+        {
+            if (!viewport.Disposed && viewport.IsInsideTree)
+            {
+                viewportOffset = viewport.GlobalPosition;
+                break;
+            }
+        }
         var lowerCenter = EyeManager.WorldToScreen(worldPos) / UIScale - viewportOffset;
         var screenPos = lowerCenter - new Vector2(ContentSize.X / 2, ContentSize.Y + VerticalOffsetAchieved);
         // Round to nearest 0.5

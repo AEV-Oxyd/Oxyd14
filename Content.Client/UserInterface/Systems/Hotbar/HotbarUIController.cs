@@ -59,11 +59,24 @@ public sealed partial class HotbarUIController : UIController
         }
 
         _hands?.ReloadHands();
-        _inventory?.ReloadSlots();
 
-        if (!_tags.TryGetControl<GridMapping>(OxTags.Inventory, out var f))
+        GridMapping? activeInventory = null;
+        foreach (var candidate in _tags.GetControls<GridMapping>(OxTags.Inventory))
+        {
+            if (!candidate.Disposed && candidate.IsInsideTree)
+            {
+                activeInventory = candidate;
+                break;
+            }
+        }
+
+        if (activeInventory == null)
+        {
+            _inventory?.ReloadSlots();
             return;
-        _inventory?.RegisterSlotGroupContainer(f, "Default");
+        }
+
+        _inventory?.RegisterSlotGroupContainer(activeInventory, "Default");
 
         //todo move this over to its own hellhole
         var inventory = UIManager.ActiveScreen.GetWidget<InventoryGui>();

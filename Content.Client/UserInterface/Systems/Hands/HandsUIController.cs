@@ -123,7 +123,9 @@ public sealed partial class HandsUIController : UIController, IOnStateEntered<Ga
 
     private void LoadPlayerHands(Entity<HandsComponent> handsComp)
     {
-        DebugTools.Assert(_playerHandsComponent == null);
+        if (_playerHandsComponent != null)
+            UnloadPlayerHands();
+
         HandsGui?.Visible = true;
         HandsGui?.HandContainer.PlayerHandsComponent = handsComp;
         _playerHandsComponent = handsComp;

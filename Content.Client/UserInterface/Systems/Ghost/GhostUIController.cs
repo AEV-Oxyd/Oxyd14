@@ -95,6 +95,9 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
         if (_stateManager.CurrentState is GameplayState gameplay)
             gameplay.SwitchScreen(true);
 
+        if (UIManager.ActiveScreen is Content.Client._Oxyd.UI.GhostGameScreen ghostScreen)
+            ghostScreen.RefreshAvailableControls(component.Owner);
+
         if (Gui == null)
             return;
 

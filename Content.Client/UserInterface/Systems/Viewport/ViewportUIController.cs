@@ -88,8 +88,11 @@ public sealed partial class ViewportUIController : UIController
 
     public MainViewport? TryGetMainViewport()
     {
-        if (tags.TryGetControl<MainViewport>(OxTags.Viewport, out var viewport))
-            return viewport;
+        foreach (var viewport in tags.GetControls<MainViewport>(OxTags.Viewport))
+        {
+            if (!viewport.Disposed && viewport.IsInsideTree)
+                return viewport;
+        }
 
         return UIManager.ActiveScreen?.GetWidget<MainViewport>();
     }
@@ -213,6 +216,12 @@ public sealed partial class ViewportUIController : UIController
         else if (width < min || width > max)
         {
             width = CCVars.ViewportWidth.DefaultValue;
+        }
+
+        if (Viewport.MatchPixelSize)
+        {
+            Viewport.UpdateCfg();
+            return;
         }
 
         Viewport.Viewport.ViewportSize = (EyeManager.PixelsPerMeter * 17, EyeManager.PixelsPerMeter * 17);

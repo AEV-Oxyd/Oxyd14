@@ -1,0 +1,194 @@
+<DefaultWindow xmlns="https://spacestation14.io"
+               xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+               xmlns:graphics="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
+               Title="Entity Spawn Menu"
+               MinSize="880 580"
+               SetSize="1060 700">
+    <LayoutContainer Name="RootLayout" HorizontalExpand="True" VerticalExpand="True">
+    <controls:ContentBoxContainer Name="MainContent"
+                                  Access="Public"
+                                  Orientation="Vertical"
+                                  SeparationOverride="6"
+                                  Margin="6"
+                                  HorizontalExpand="True"
+                                  VerticalExpand="True">
+        <!-- Primary search & action bar -->
+        <controls:ContentBoxContainer Orientation="Horizontal" SeparationOverride="4" HorizontalExpand="True">
+            <controls:ContentLineEdit Name="SearchBar"
+                                      Access="Public"
+                                      PlaceHolder="Search name, ID, or tag:Name..."
+                                      MinWidth="120"
+                                      HorizontalExpand="True"/>
+            <controls:ContentButton Name="ClearButton"
+                                    Access="Public"
+                                    Text="Clear"
+                                    Disabled="True"
+                                    MinWidth="52"/>
+            <controls:ContentButton Name="FilterToggleButton"
+                                    Access="Public"
+                                    Text="Filters"
+                                    ToggleMode="True"
+                                    MinWidth="48"/>
+            <controls:ContentButton Name="ViewToggleButton"
+                                    Access="Public"
+                                    Text="Icon View"
+                                    ToggleMode="True"
+                                    MinWidth="48"/>
+            <controls:ContentButton Name="CompactToggleButton"
+                                    Access="Public"
+                                    Text="Compact"
+                                    ToggleMode="True"
+                                    MinWidth="48"/>
+            <controls:ContentButton Name="InspectorToggleButton"
+                                    Access="Public"
+                                    Text="Info"
+                                    ToggleMode="True"
+                                    Visible="False"
+                                    MinWidth="44"/>
+        </controls:ContentBoxContainer>
+
+        <!-- Expandable filter panel (multi-category + tag lookup + persistent save) -->
+        <controls:ContentPanelContainer Name="FilterPanel"
+                                        Access="Public"
+                                        Visible="False"
+                                        HorizontalExpand="True"
+                                        RectClipContent="True">
+            <controls:ContentPanelContainer.PanelOverride>
+                <graphics:StyleBoxFlat BackgroundColor="#222429" BorderColor="#3E414A" BorderThickness="1" ContentMarginTopOverride="6" ContentMarginBottomOverride="6" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+            </controls:ContentPanelContainer.PanelOverride>
+            <controls:ContentBoxContainer Orientation="Vertical" SeparationOverride="6" HorizontalExpand="True">
+                <controls:ContentBoxContainer Orientation="Horizontal" SeparationOverride="6" HorizontalExpand="True">
+                    <controls:ContentLabel Text="Tags:" VerticalAlignment="Center" MinWidth="42"/>
+                    <controls:ContentLineEdit Name="TagFilterEdit"
+                                              Access="Public"
+                                              PlaceHolder="Comma-separated tags (e.g. Weapon, Metal)..."
+                                              HorizontalExpand="True"/>
+                    <controls:ContentButton Name="SaveFilterButton"
+                                            Access="Public"
+                                            Text="Save Filter"
+                                            MinWidth="90"/>
+                    <controls:ContentButton Name="ClearFiltersButton"
+                                            Access="Public"
+                                            Text="Reset"
+                                            MinWidth="58"/>
+                </controls:ContentBoxContainer>
+                <controls:ContentLabel Text="Categories (multi-select):" StyleClasses="LabelKeyText"/>
+                <controls:ContentScrollContainer SetHeight="120"
+                                                 HScrollEnabled="False"
+                                                 VScrollEnabled="True"
+                                                 HorizontalExpand="True"
+                                                 RectClipContent="True">
+                    <GridContainer Name="CategoryChecksContainer"
+                                   Access="Public"
+                                   Columns="4"
+                                   HSeparationOverride="10"
+                                   VSeparationOverride="4"
+                                   Margin="0 0 12 8"
+                                   HorizontalExpand="True"/>
+                </controls:ContentScrollContainer>
+            </controls:ContentBoxContainer>
+        </controls:ContentPanelContainer>
+
+        <!-- Placement controls row -->
+        <controls:ContentBoxContainer Name="PlacementRow" Access="Public" Orientation="Horizontal" SeparationOverride="6" HorizontalExpand="True">
+            <controls:ContentBoxContainer Name="OverrideMenuHost" Access="Public" HorizontalExpand="True"/>
+            <controls:ContentButton Name="ReplaceButton" Access="Public" Text="Replace" ToggleMode="True" MinWidth="72"/>
+            <controls:ContentButton Name="EraseButton" Access="Public" Text="Erase" ToggleMode="True" MinWidth="60"/>
+            <controls:ContentLabel Name="RotationLabel" Access="Public" Text="South" MinWidth="52" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </controls:ContentBoxContainer>
+
+        <!-- Main content area: left expands to fill remaining space; right inspector stays fixed width so neither ever crushes/covers the other -->
+        <controls:ContentBoxContainer Orientation="Horizontal"
+                                      SeparationOverride="8"
+                                      HorizontalExpand="True"
+                                      VerticalExpand="True"
+                                      RectClipContent="True">
+            <!-- Virtualized entity list / icon grid -->
+            <controls:ContentPanelContainer HorizontalExpand="True"
+                                            VerticalExpand="True"
+                                            RectClipContent="True">
+                <controls:ContentPanelContainer.PanelOverride>
+                    <graphics:StyleBoxFlat BackgroundColor="#1B1C20" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="4" ContentMarginBottomOverride="4" ContentMarginLeftOverride="4" ContentMarginRightOverride="4"/>
+                </controls:ContentPanelContainer.PanelOverride>
+                <controls:ContentRecyclerView Name="EntityRecycler"
+                                              Access="Public"
+                                              HorizontalExpand="True"
+                                              VerticalExpand="True"
+                                              RectClipContent="True"
+                                              EmptyText="No matching entities found."/>
+            </controls:ContentPanelContainer>
+
+            <!-- Fixed-width Inspector panel (never squeezed off screen) -->
+            <controls:ContentPanelContainer Name="InspectorPanel"
+                                            Access="Public"
+                                            SetWidth="310"
+                                            MinWidth="310"
+                                            HorizontalExpand="False"
+                                            VerticalExpand="True"
+                                            RectClipContent="True">
+                <controls:ContentPanelContainer.PanelOverride>
+                    <graphics:StyleBoxFlat BackgroundColor="#1E2025" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+                </controls:ContentPanelContainer.PanelOverride>
+                <controls:ContentScrollContainer HScrollEnabled="False"
+                                                 VScrollEnabled="True"
+                                                 HorizontalExpand="True"
+                                                 VerticalExpand="True"
+                                                 RectClipContent="True">
+                    <controls:ContentBoxContainer Orientation="Vertical" SeparationOverride="8" HorizontalExpand="True" Margin="0 0 8 0">
+                        <controls:ContentLabel Name="InspectorEmptyLabel"
+                                               Access="Public"
+                                               Text="Select an entity to inspect tags, OxydHealth, and OxydArmour."
+                                               HorizontalAlignment="Center"/>
+                        <controls:ContentBoxContainer Name="InspectorDetails"
+                                                      Access="Public"
+                                                      Orientation="Vertical"
+                                                      SeparationOverride="8"
+                                                      Visible="False"
+                                                      HorizontalExpand="True">
+                            <!-- Framed preview + title -->
+                            <controls:ContentBoxContainer Orientation="Horizontal" SeparationOverride="8" HorizontalExpand="True">
+                                <controls:ContentPanelContainer MinSize="60 60" MaxSize="60 60" HorizontalExpand="False" RectClipContent="True">
+                                    <controls:ContentPanelContainer.PanelOverride>
+                                        <graphics:StyleBoxFlat BackgroundColor="#26282E" BorderColor="#3E414A" BorderThickness="1" ContentMarginTopOverride="3" ContentMarginBottomOverride="3" ContentMarginLeftOverride="3" ContentMarginRightOverride="3"/>
+                                    </controls:ContentPanelContainer.PanelOverride>
+                                    <EntityPrototypeView Name="InspectorIcon"
+                                                         Access="Public"
+                                                         Scale="2 2"
+                                                         MinSize="48 48"
+                                                         MaxSize="48 48"
+                                                         HorizontalAlignment="Center"
+                                                         VerticalAlignment="Center"/>
+                                    <controls:ContentLabel Name="InspectorIconFallback"
+                                                           Access="Public"
+                                                           Visible="False"
+                                                           ClipText="True"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"/>
+                                </controls:ContentPanelContainer>
+                                <controls:ContentBoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalAlignment="Center">
+                                    <RichTextLabel Name="InspectorName" Access="Public" HorizontalExpand="True"/>
+                                    <RichTextLabel Name="InspectorId" Access="Public" HorizontalExpand="True"/>
+                                </controls:ContentBoxContainer>
+                            </controls:ContentBoxContainer>
+
+                            <!-- Structured sections populated in code -->
+                            <controls:ContentBoxContainer Name="InspectorSections"
+                                                          Access="Public"
+                                                          Orientation="Vertical"
+                                                          SeparationOverride="6"
+                                                          HorizontalExpand="True"/>
+                        </controls:ContentBoxContainer>
+                    </controls:ContentBoxContainer>
+                </controls:ContentScrollContainer>
+            </controls:ContentPanelContainer>
+        </controls:ContentBoxContainer>
+
+        <!-- Footer status -->
+        <controls:ContentBoxContainer Orientation="Horizontal" HorizontalExpand="True">
+            <controls:ContentLabel Name="ResultCountLabel" Access="Public" Text="0 entities" StyleClasses="LabelKeyText" HorizontalExpand="True"/>
+            <controls:ContentLabel Name="SaveStatusLabel" Access="Public" Text="" StyleClasses="LabelKeyText" HorizontalAlignment="Right"/>
+        </controls:ContentBoxContainer>
+    </controls:ContentBoxContainer>
+    <LayoutContainer Name="DropdownOverlay" Access="Public" MouseFilter="Ignore" HorizontalExpand="True" VerticalExpand="True"/>
+    </LayoutContainer>
+</DefaultWindow>

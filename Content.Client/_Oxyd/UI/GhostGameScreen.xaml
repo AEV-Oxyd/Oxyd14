@@ -11,60 +11,95 @@
     HorizontalExpand="True"
     VerticalAlignment="Top"
     HorizontalAlignment="Left">
-    <HBox HorizontalExpand="True" VerticalExpand="True">
-        <LayoutContainer Name="ViewportContainer" HorizontalExpand="True" VerticalExpand="True">
+    <HBox Name="RootBox" Access="Public" HorizontalExpand="True" VerticalExpand="True">
+        <PanelContainer Name="ViewportContainer" MinSize="512 512" HorizontalExpand="True" VerticalExpand="True">
             <ui:OxTag Tag="ViewportContainer"/>
-            <controls:MainViewport Name="MainViewport" HorizontalExpand="True" VerticalExpand="True">
-                <ui:OxTag Tag="Viewport"/>
-            </controls:MainViewport>
+            <LayoutContainer Name="ViewportOverlay" HorizontalExpand="True" VerticalExpand="True">
+                <controls:MainViewport Name="MainViewport" HorizontalExpand="True" VerticalExpand="True">
+                    <ui:OxTag Tag="Viewport"/>
+                </controls:MainViewport>
 
-            <!-- Left vertical scroll bar with buttons to open popup UIs -->
-            <ScrollContainer Name="LeftButtonBar"
-                             HScrollEnabled="False"
-                             VScrollEnabled="True"
-                             VerticalExpand="True"
-                             MaxWidth="120">
-                <BoxContainer Orientation="Vertical" SeparationOverride="6" Margin="4">
-                    <Button Name="InventoryPopupButton"
-                            Text="Inventory"
-                            ToggleMode="True"
-                            StyleClasses="ErisHoloButton"/>
-                    <Button Name="SelfLimbsPopupButton"
-                            Text="Self Limbs"
-                            ToggleMode="True"
-                            StyleClasses="ErisHoloButton"/>
-                    <Button Name="TargetLimbsPopupButton"
-                            Text="Target Limbs"
-                            ToggleMode="True"
-                            StyleClasses="ErisHoloButton"/>
-                </BoxContainer>
-            </ScrollContainer>
+                <!-- Transparent overlay grid positioned over the native-resolution viewport -->
+                <HBox Name="OverlayRow"
+                      HorizontalExpand="True"
+                      VerticalExpand="True"
+                      SeparationOverride="6"
+                      Margin="4 4 4 4"
+                      MouseFilter="Ignore">
+                    <!-- Left column hugging the left edge: Controls dropdown + inline visible controls -->
+                    <ScrollContainer Name="LeftControlsColumn"
+                                     HScrollEnabled="False"
+                                     VScrollEnabled="True"
+                                     ReturnMeasure="True"
+                                     VerticalExpand="True"
+                                     HorizontalAlignment="Left"
+                                     HorizontalExpand="False"
+                                     MaxWidth="280"
+                                     Visible="False"
+                                     MouseFilter="Ignore">
+                        <controls:ContentBoxContainer Orientation="Vertical"
+                                                      SeparationOverride="4"
+                                                      HorizontalAlignment="Left"
+                                                      MouseFilter="Ignore">
+                            <controls:ContentButton Name="ControlsDropdownButton"
+                                                    Text="Controls v"
+                                                    ToggleMode="True"
+                                                    HorizontalAlignment="Left"
+                                                    MinWidth="96"
+                                                    MinHeight="24"/>
+                            <controls:ContentPanelContainer Name="ControlsDropdownMenu"
+                                                            Visible="False"
+                                                            HorizontalAlignment="Left"
+                                                            MouseFilter="Stop">
+                                <controls:ContentBoxContainer Name="ControlsDropdownList"
+                                                              Orientation="Vertical"
+                                                              SeparationOverride="2"/>
+                            </controls:ContentPanelContainer>
+                            <controls:ContentBoxContainer Name="InlinePopupHost"
+                                                          Orientation="Vertical"
+                                                          SeparationOverride="4"
+                                                          HorizontalAlignment="Left"
+                                                          MouseFilter="Ignore"/>
+                        </controls:ContentBoxContainer>
+                    </ScrollContainer>
 
-            <!-- Top-left overlay: Alerts, Votes, Actions -->
-            <BoxContainer Name="TopLeftOverlay" Orientation="Vertical" SeparationOverride="4">
-                <alerts:AlertsUI Name="Alerts" Access="Protected"/>
-                <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical"/>
-                <actions:ActionsBar Name="Actions" Access="Protected" HorizontalAlignment="Left"/>
-            </BoxContainer>
+                    <!-- Main overlay column: top alerts/actions, open center, bottom ghost bar directly above hands -->
+                    <BoxContainer Orientation="Vertical"
+                                  HorizontalExpand="True"
+                                  VerticalExpand="True"
+                                  SeparationOverride="2"
+                                  MouseFilter="Ignore">
+                        <BoxContainer Name="TopOverlay"
+                                      Orientation="Vertical"
+                                      HorizontalExpand="True"
+                                      HorizontalAlignment="Right"
+                                      VerticalAlignment="Top"
+                                      SeparationOverride="4"
+                                      MouseFilter="Ignore">
+                            <alerts:AlertsUI Name="Alerts" Access="Protected" HorizontalAlignment="Right"/>
+                            <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical" HorizontalAlignment="Right" MouseFilter="Ignore"/>
+                            <actions:ActionsBar Name="Actions" Access="Protected" HorizontalAlignment="Right"/>
+                        </BoxContainer>
 
-            <!-- Ghost controls overlaid above bottom -->
-            <widgets:GhostGui Name="Ghost" Access="Protected" HorizontalAlignment="Center"/>
+                        <Control VerticalExpand="True" MouseFilter="Ignore"/>
 
-            <!-- Inventory/Hotbar overlaid directly on top of the screen view (no bottom bar) -->
-            <BoxContainer Name="BottomOverlay"
-                          Orientation="Vertical"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Bottom"
-                          SeparationOverride="4">
-                <HBox HorizontalAlignment="Center" SeparationOverride="4">
-                    <ui:QuickInventorySelector/>
-                    <HBox VerticalAlignment="Center" HorizontalAlignment="Center" MinHeight="48">
-                        <ui:OxTag Tag="quickStorage"/>
-                    </HBox>
+                        <widgets:GhostGui Name="Ghost" Access="Protected" HorizontalAlignment="Center"/>
+
+                        <HBox Name="BottomOverlay"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Bottom"
+                              SeparationOverride="6"
+                              MouseFilter="Ignore">
+                            <ui:QuickInventorySelector VerticalAlignment="Center"/>
+                            <hotbar:HotbarGui Name="Hotbar" Access="Protected" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <HBox VerticalAlignment="Center" HorizontalAlignment="Center" MouseFilter="Ignore">
+                                <ui:OxTag Tag="quickStorage"/>
+                            </HBox>
+                        </HBox>
+                    </BoxContainer>
                 </HBox>
-                <hotbar:HotbarGui Name="Hotbar" Access="Protected" HorizontalAlignment="Center"/>
-            </BoxContainer>
-        </LayoutContainer>
+            </LayoutContainer>
+        </PanelContainer>
 
         <!-- Right panel kept as-is (StatPanel + Chat) -->
         <ui:ContentTexturePanel Name="RightRect"
