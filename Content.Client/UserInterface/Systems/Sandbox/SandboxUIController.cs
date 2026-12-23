@@ -38,7 +38,7 @@ public sealed partial class SandboxUIController : UIController, IOnStateChanged<
     private SandboxWindow? _window;
 
     // TODO hud refactor cache
-    private EntitySpawningUIController EntitySpawningController => UIManager.GetUIController<EntitySpawningUIController>();
+    private OxydEntitySpawningUIController EntitySpawningController => UIManager.GetUIController<OxydEntitySpawningUIController>();
     private TileSpawningUIController TileSpawningController => UIManager.GetUIController<TileSpawningUIController>();
     private DecalPlacerUIController DecalPlacerController => UIManager.GetUIController<DecalPlacerUIController>();
 
@@ -51,10 +51,7 @@ public sealed partial class SandboxUIController : UIController, IOnStateChanged<
 
         CheckSandboxVisibility();
 
-        if (_sandbox.SandboxAllowed)
-        {
-            statPanel.addStatCatButton("OOC", "Sandbox Menu", SandboxButtonPressed);
-        }
+        statPanel.addStatCatButton("OOC", "Sandbox Menu", SandboxButtonPressed, () => _sandbox.SandboxAllowed);
 
 
         _input.SetInputCommand(ContentKeyFunctions.OpenEntitySpawnWindow,

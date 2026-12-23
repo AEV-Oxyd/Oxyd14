@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._Oxyd.Limbs;
 using Content.Client._Oxyd.UI;
 using Content.Client.Examine;
 using Content.Client.Hands.Systems;
@@ -47,6 +48,7 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
     [UISystemDependency] private readonly StorageSystem _storage = default!;
     [UISystemDependency] private readonly UserInterfaceSystem _ui = default!;
     [UISystemDependency] private readonly Pointing.PointingSystem _pointing = default!;
+    [UISystemDependency] private readonly ClientLimbTargetSystem _limbTarget = default!;
 
     private readonly DragDropHelper<ItemGridPiece> _menuDragHelper;
 
@@ -111,10 +113,9 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
         };
         
 
-        if (StaticStorageUIEnabled && tags.map.TryGetValue("DynamicPanel", out var list) && list.Count != 0)
+        if (StaticStorageUIEnabled && tags.TryGetControl(OxTags.DynamicPanel, out var dynamicPanel))
         {
-            var c = list.First();
-            c.Children.Add(window);
+            dynamicPanel.Children.Add(window);
             _closeRecentWindowUIController.SetMostRecentlyInteractedWindow(window);
         }
         else
@@ -239,13 +240,18 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
         }
         else if (args.Function == ContentKeyFunctions.ActivateItemInWorld)
         {
+            var targetLimbs = _limbTarget.GetTargetLimbs(control.Entity);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
             EntityManager.RaisePredictiveEvent(
-                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: false));
+                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: false, targetLimbs, usingLimbs));
             args.Handle();
         }
         else if (args.Function == ContentKeyFunctions.AltActivateItemInWorld)
         {
-            EntityManager.RaisePredictiveEvent(new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: true));
+            var targetLimbs = _limbTarget.GetTargetLimbs(control.Entity);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
+            EntityManager.RaisePredictiveEvent(
+                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: true, targetLimbs, usingLimbs));
             args.Handle();
         }
         else if (args.Function == ContentKeyFunctions.Point)

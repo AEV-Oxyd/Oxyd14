@@ -109,7 +109,11 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
             _actionsSystem.ActionsUpdated += OnActionsUpdated;
         }
 
-        statPanel.addStatCatButton("Actions", "Bind Actions", ActionButtonPressed);
+        statPanel.addStatCatButton(
+            "Actions",
+            "Bind Actions",
+            ActionButtonPressed,
+            () => _playerManager.LocalEntity is { } ent && EntityManager.HasComponent<ActionsComponent>(ent));
 
         UpdateFilterLabel();
         QueueWindowUpdate();

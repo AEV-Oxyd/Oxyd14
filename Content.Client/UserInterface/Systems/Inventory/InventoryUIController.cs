@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
 using Content.Client._Oxyd.Framework;
@@ -149,16 +150,16 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
 
             return;
         }
-
         foreach (var (_, data) in clientInv.SlotData)
         {
-            if (!data.ShowInWindow || !_slotGroups.TryGetValue(data.SlotGroup, out var container))
+            if (!data.ShowInWindow || !TryGetSlotGroupContainer(data.SlotGroup, out var container))
                 continue;
             
-            if (!container.GetByPosName(data.ButtonOffset, data.SlotName, out var ctrl) || ctrl is not SlotButton button)
+            if (!container.GetByName(data.SlotName, out var ctrl) || ctrl is not SlotButton button)
             {
                 button = CreateSlotButton(data);
-                container.InitSlot(data.ButtonOffset,data.SlotName, button);
+                var pos = FindAvailableSlotPos(container, data.ButtonOffset);
+                container.InitSlot(pos, data.SlotName, button);
             }
 
             button.Visible = ShouldRender(data.SlotDef);
@@ -384,21 +385,57 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
         control.HoverSpriteView.SetEntity(hoverEntity);
     }
 
+    private bool TryGetSlotGroupContainer(string slotGroup, [NotNullWhen(true)] out GridMapping? container)
+    {
+        if (_slotGroups.TryGetValue(slotGroup, out container))
+            return true;
+
+        return _slotGroups.TryGetValue("Default", out container);
+    }
+
+    private static Vector2i FindAvailableSlotPos(GridMapping container, Vector2i preferred)
+    {
+        if (!container.Slots.TryGetValue(preferred, out var existing) || existing.ChildCount == 0)
+            return preferred;
+
+        var maxX = Math.Max(preferred.X, 3);
+        foreach (var pos in container.Slots.Keys)
+        {
+            if (pos.X > maxX)
+                maxX = pos.X;
+        }
+
+        for (var y = 0; ; y++)
+        {
+            for (var x = 0; x <= maxX; x++)
+            {
+                var candidate = new Vector2i(x, y);
+                if (!container.Slots.TryGetValue(candidate, out var slot) || slot.ChildCount == 0)
+                    return candidate;
+            }
+        }
+    }
+
     private void AddSlot(SlotData data)
     {
-        if (!_slotGroups.TryGetValue(data.SlotGroup, out var slotGroup))
+        if (!TryGetSlotGroupContainer(data.SlotGroup, out var slotGroup))
+            return;
+
+        if (slotGroup.GetByName(data.SlotName, out _))
             return;
 
         var button = CreateSlotButton(data);
-        slotGroup.InitSlot(data.ButtonOffset, data.SlotName, button);
+        var pos = FindAvailableSlotPos(slotGroup, data.ButtonOffset);
+        slotGroup.InitSlot(pos, data.SlotName, button);
     }
 
     private void RemoveSlot(SlotData data)
     {
-        if (!_slotGroups.TryGetValue(data.SlotGroup, out var slotGroup))
+        if (!TryGetSlotGroupContainer(data.SlotGroup, out var slotGroup))
             return;
-        if(slotGroup.Slots.TryGetValue(data.ButtonOffset, out var slot) && slot.Children.TryFirstOrDefault(t => t is SlotButton c && c.Name == data.SlotName, out var button))
-            slot.RemoveChild(button);
+
+        if (slotGroup.GetByName(data.SlotName, out var button) && button is SlotButton)
+            button.Orphan();
     }
 
     public void ReloadSlots()
@@ -447,7 +484,7 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
             inventoryButton.StorageButton.Visible = showStorage;
         }
 
-        if (!_slotGroups.TryGetValue(group, out var slotGroup))
+        if (!TryGetSlotGroupContainer(group, out var slotGroup))
             return;
 
         if (!slotGroup.GetByName(name, out var output))
@@ -472,13 +509,10 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
     public bool RegisterSlotGroupContainer(GridMapping map, string key)
     {
         Log.Info($"Registering slot group {key} with {map.Slots.Count} slots");
-        if (_slotGroups.TryAdd(key, map))
-        {
-            ReloadSlots();
-            return true;
-        }
-
-        return false;
+        var isNew = !_slotGroups.ContainsKey(key);
+        _slotGroups[key] = map;
+        ReloadSlots();
+        return isNew;
     }
 
     public void RemoveSlotGroup(string slotGroupName)

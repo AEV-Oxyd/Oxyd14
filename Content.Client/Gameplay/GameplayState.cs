@@ -106,6 +106,26 @@ namespace Content.Client.Gameplay
             LoadMainScreen();
         }
 
+        public void SwitchScreen(bool isGhost)
+        {
+            if (_uiManager.ActiveScreen == null)
+                return;
+
+            var alreadyCorrect = isGhost
+                ? _uiManager.ActiveScreen is GhostGameScreen
+                : _uiManager.ActiveScreen is ErisUIGameScreen;
+
+            if (alreadyCorrect)
+                return;
+
+            UnloadMainScreen();
+            if (isGhost)
+                _uiManager.LoadScreen<GhostGameScreen>();
+            else
+                _uiManager.LoadScreen<ErisUIGameScreen>();
+            _loadController.LoadScreen();
+        }
+
         private void UnloadMainScreen()
         {
             _loadController.UnloadScreen();
@@ -114,8 +134,15 @@ namespace Content.Client.Gameplay
 
         private void LoadMainScreen()
         {
-            // Oxyd-Edit , force to only 1 UI layout. SPCR 2026
-            _uiManager.LoadScreen<ErisUIGameScreen>();
+            var isGhost = IoCManager.Resolve<IEntitySystemManager>()
+                .TryGetEntitySystem<Content.Client.Ghost.GhostSystem>(out var ghostSystem)
+                && ghostSystem.IsGhost;
+
+            if (isGhost)
+                _uiManager.LoadScreen<GhostGameScreen>();
+            else
+                _uiManager.LoadScreen<ErisUIGameScreen>();
+
             _loadController.LoadScreen();
         }
 

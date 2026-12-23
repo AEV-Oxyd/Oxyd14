@@ -74,12 +74,6 @@ public sealed partial class ClientOxydHelpers : EntitySystem
         return false;
     }
 
-    // returns how many ticks ahead we are simulating as the client
-    public uint getPredTicks()
-    {
-        return _gameTiming.CurTick.Value - _gameTiming.LastRealTick.Value;
-    }
-
     /// <summary>
     /// This is AI generated because i couldn't be bothered to manually do this SPCR 2026
     /// Duplicates all data from <paramref name="source"/> into a new <see cref="Layer"/> appended to

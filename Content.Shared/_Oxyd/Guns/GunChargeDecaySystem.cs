@@ -1,3 +1,5 @@
+using Content.Shared._Oxyd.Damage;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._Oxyd.OxydGunSystem;
@@ -7,7 +9,8 @@ namespace Content.Shared._Oxyd.OxydGunSystem;
 /// </summary>
 public abstract partial class GunChargeDecaySystem : EntitySystem
 {
-    [Dependency] private  IGameTiming _time = default!;
+    [Dependency] private IGameTiming _time = default!;
+    [Dependency] private IPrototypeManager _protoMan = default!;
 
     public override void Initialize()
     {
@@ -25,13 +28,19 @@ public abstract partial class GunChargeDecaySystem : EntitySystem
 
     }
 
-    public void applyMultiplier(HashSet<Entity<OxydProjectileComponent>> projectiles, float multiplier)
+    public void applyMultiplier(IReadOnlyList<Entity<OxydProjectileComponent>> projectiles, float multiplier)
     {
-        foreach (var proj in projectiles)
+        if (MathF.Abs(multiplier - 1f) < 1e-6f)
+            return;
+
+        for (var i = 0; i < projectiles.Count; i++)
         {
+            var proj = projectiles[i];
             if (!TryComp<OxydProjectileApplyDamageComponent>(proj.Owner, out var damageComp))
                 continue;
-            damageComp.DamageSpecifier *= multiplier;
+
+            var scaled = OxydDamageHelpers.MultiplyAll(damageComp.Damage.ResolveReadOnly(_protoMan).Span, multiplier);
+            damageComp.Damage.SetRuntimeOverride(scaled);
         }
     }
 

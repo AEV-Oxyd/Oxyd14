@@ -194,13 +194,13 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
 
     public void HandleAltEnabled(ICommonSession? session)
     {
-        Log.Error($"Alt enabled");
+        //Log.Error($"Alt enabled");
         altDown = true;
     }
 
     public void HandleAltDisabled(ICommonSession? session)
     {
-        Log.Error($"Alt disabled");
+        //Log.Error($"Alt disabled");
         altDown = false;
     }
 
@@ -209,11 +209,18 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
         bool inView = false;
         if (_uiManager.MouseGetControl(args.ScreenCoordinates) is Control value)
         {
-            if (tags.getControl("Viewport").Children.Contains(value))
-                inView = true;
+            foreach (var viewport in tags.GetControls(OxTags.Viewport))
+            {
+                if (!viewport.Disposed && viewport.IsInsideTree && viewport.Children.Contains(value))
+                {
+                    inView = true;
+                    break;
+                }
+            }
         }
 
-        Log.Debug($"Mouse: {inView}, {args.State == BoundKeyState.Down}");
+        //Log.Debug($"Mouse: {inView}");
+        //Log.Debug($"Mouse: {inView}, {args.State == BoundKeyState.Down}");
         var handled = false;
         if(args.State == BoundKeyState.Down)
             handled = HandleMouseEnabled(args.Session, args.Coordinates, args.EntityUid, inView);
@@ -350,7 +357,9 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        if (_stateManager.CurrentState is not GameplayState gameplayState)
+        if (!_timing.IsFirstTimePredicted)
+            return;
+        if (_stateManager.CurrentState is not GameplayState)
             return;
         if (_playerManager.LocalEntity is not { } localEntity)
             return;
@@ -363,12 +372,12 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
             mousePos = _eyeManager.PixelToMap(mouseScreenPos.Position);
         }
 
-        var hoveredControl = _uiManager.CurrentlyHovered;
-        var ent = FindEntityForControl(hoveredControl, out var isViewportUpdate);
-
-        if (mousePos.MapId == MapId.Nullspace && ent != null)
+        if (mousePos.MapId == MapId.Nullspace)
         {
-            mousePos = _transformSystem.GetMapCoordinates(ent.Value);
+            var hoveredControl = _uiManager.CurrentlyHovered;
+            var ent = FindEntityForControl(hoveredControl, out _);
+            if (ent != null)
+                mousePos = _transformSystem.GetMapCoordinates(ent.Value);
         }
 
         if (mousePos.MapId == MapId.Nullspace)
@@ -377,41 +386,5 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
         }
 
         mouseData.mouseMap = mousePos;
-        if (!mousedDown)
-            return;
-
-        var held = _handsSystem.GetActiveHandEntity();
-        var heldList = _handsSystem.EnumerateHeld(localEntity).ToList();
-
-        if (isViewportUpdate)
-        {
-            ent = gameplayState.GetClickedEntity(mousePos);
-        }
-        if (ent is not null)
-        {
-            mouseData.lastHovered = ent.Value;
-        }
-
-        var ev = new SyncedEntityEventArgs<MouseCrossEvent>()
-        {
-            self = new MouseCrossEvent()
-            {
-                user = localEntity,
-                clickCoords = mousePos,
-                holding = heldList,
-            }
-        };
-        if (ent is not null)
-            ev.self.crossed = ent.Value;
-        if (held is not null)
-        {
-            ev.self.activeHolding = held.Value;
-            RaiseLocalEvent(held.Value, ev);
-        }
-        RaiseLocalEvent(ev);
-        if (ent is not null)
-            RaiseLocalEvent(ent.Value, ev);
-        ev.Execute();
-
     }
 }

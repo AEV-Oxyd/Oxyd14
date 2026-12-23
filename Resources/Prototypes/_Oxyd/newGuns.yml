@@ -141,8 +141,7 @@
         friction: 0
   - type: OxydProjectileApplyDamage
     damage:
-        types:
-          Blunt: 25
+      proto: OxydHitscanDefaultDamage
   - type: TimedDespawn
     lifetime: 10
 
@@ -207,8 +206,10 @@
     mods:
      - !type:DamageMod
         addMod:
-          types:
-            Blunt: 50
+        - type: Blunt
+          entries:
+          - amount: 50
+            armorPen: 0
 
 - type: entity
   name: Oxyd Scope Attachment
@@ -227,12 +228,16 @@
     mods:
      - !type:DamageMod
         addMod:
-          types:
-            Heat: 250
+        - type: Heat
+          entries:
+          - amount: 250
+            armorPen: 0
      - !type:DamageMod
         addMod:
-          types:
-            Heat: 250
+        - type: Heat
+          entries:
+          - amount: 250
+            armorPen: 0
 
 - type: entity
   name: Oxyd Capacity Attachment
@@ -256,15 +261,17 @@
   id: ProjectileOxyd
   name: bullet (15.2×169 mm shrapnel)
   categories: [ HideSpawnMenu ]
-  parent: BaseItem
   components:
   - type: Sprite
+    noRot: false
     sprite: Objects/Weapons/Guns/Projectiles/projectiles2.rsi
     state: buckshot-flare
   - type: Physics
     bodyType: Dynamic
     linearDamping: 0
     angularDamping: 0
+  - type: TileFrictionModifier
+    modifier: 0
   - type: Fixtures
     fixtures:
       oxyd:
@@ -280,7 +287,6 @@
     lifetime: 10
   - type: OxydProjectileApplyDamage
     damage:
-        types:
-          Blunt: 25
+      proto: OxydBulletDefaultDamage
   - type: OxydBulletOnFireRecoil
     recoil: 10

@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Client._Oxyd.Limbs;
 using Content.Client.Gameplay;
 using Content.Shared.CCVar;
 using Content.Shared.Effects;
@@ -31,6 +32,7 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
     [Dependency] private MapSystem _map = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private ClientLimbTargetSystem _limbTarget = default!;
 
     private const string MeleeLungeKey = "melee-lunge";
 
@@ -190,7 +192,9 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         // Server will validate it with InRangeUnobstructed.
         var entities = GetNetEntitySet(ArcRayCast(userPos, direction.ToWorldAngle(), component.Angle, component.Range, userXform.MapID, user));
         entities = entities.Take(Math.Min(MaxTargets, entities.Count)).ToHashSet();
-        RaisePredictiveEvent(new HeavyAttackEvent(GetNetEntity(meleeUid), entities, GetNetCoordinates(coordinates)));
+        var targetLimbs = _limbTarget.GetOtherTarget();
+        var usingLimbs = _limbTarget.ResolveUsingLimbs(user);
+        RaisePredictiveEvent(new HeavyAttackEvent(GetNetEntity(meleeUid), entities, GetNetCoordinates(coordinates), targetLimbs, usingLimbs));
     }
 
     private void ClientDisarm(EntityUid attacker, MapCoordinates mousePos, EntityCoordinates coordinates)
@@ -200,7 +204,9 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         if (_stateManager.CurrentState is GameplayStateBase screen)
             target = screen.GetClickedEntity(mousePos);
 
-        RaisePredictiveEvent(new DisarmAttackEvent(GetNetEntity(target), GetNetCoordinates(coordinates)));
+        var targetLimbs = _limbTarget.GetTargetLimbs(target);
+        var usingLimbs = _limbTarget.ResolveUsingLimbs(attacker);
+        RaisePredictiveEvent(new DisarmAttackEvent(GetNetEntity(target), GetNetCoordinates(coordinates), targetLimbs, usingLimbs));
     }
 
     private void ClientLightAttack(EntityUid attacker, MapCoordinates mousePos, EntityCoordinates coordinates, EntityUid weaponUid, MeleeWeaponComponent meleeComponent)
@@ -219,7 +225,9 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         if (Interaction.CombatModeCanHandInteract(attacker, target))
             return;
 
-        RaisePredictiveEvent(new LightAttackEvent(GetNetEntity(target), GetNetEntity(weaponUid), GetNetCoordinates(coordinates)));
+        var targetLimbs = _limbTarget.GetTargetLimbs(target);
+        var usingLimbs = _limbTarget.ResolveUsingLimbs(attacker);
+        RaisePredictiveEvent(new LightAttackEvent(GetNetEntity(target), GetNetEntity(weaponUid), GetNetCoordinates(coordinates), targetLimbs, usingLimbs));
     }
 
     private void OnMeleeLunge(MeleeLungeEvent ev)

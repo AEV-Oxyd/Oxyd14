@@ -15,13 +15,19 @@ public sealed partial class ClientBundleSystem : BundleSystem
     public override void afterMerge(Entity<BundleComponent> bundle)
     {
         base.afterMerge(bundle);
-        visualizer.queuedThisTick.Enqueue(bundle);
+        visualizer.MarkDirty(bundle);
     }
 
     public override void afterRemove(Entity<BundleComponent> bundle)
     {
         base.afterRemove(bundle);
-        visualizer.queuedThisTick.Enqueue(bundle);
+        visualizer.MarkDirty(bundle);
+    }
+
+    public override void afterStateReset(Entity<BundleComponent> bundle)
+    {
+        base.afterStateReset(bundle);
+        visualizer.MarkDirty(bundle);
     }
 }
 

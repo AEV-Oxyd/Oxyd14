@@ -4,6 +4,7 @@ using Content.Server._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared._Oxyd.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Medical.SuitSensors;
 using Content.Shared.Mobs;
@@ -177,9 +178,14 @@ public sealed partial class StationAppsSystem
             var alive = !_mobState.IsDead(wearer);
             var hasVitals = sensor.Mode >= SuitSensorMode.SensorVitals;
             var isCrit = hasVitals && _mobState.IsCritical(wearer);
-            var dmg = hasVitals && TryComp<DamageableComponent>(wearer, out var dmgComp)
-                ? (int) _damageable.GetTotalDamage((wearer, dmgComp)).Int()
-                : 0;
+            var dmg = 0;
+            if (hasVitals)
+            {
+                if (TryComp<OxydDamageableComponent>(wearer, out var oxydDmg))
+                    dmg = (int) MathF.Round(_oxydDamage.GetTotalDamage((wearer, oxydDmg)));
+                else if (TryComp<DamageableComponent>(wearer, out var dmgComp))
+                    dmg = (int) _damageable.GetTotalDamage((wearer, dmgComp)).Int();
+            }
 
             var healthRatio = 1f;
             if (!alive)
@@ -189,7 +195,12 @@ public sealed partial class StationAppsSystem
             else if (hasVitals)
             {
                 var critLimit = 100f;
-                if (_mobThreshold.TryGetThresholdForState(wearer, MobState.Critical, out var critThresh) &&
+                if (_oxydMobThreshold.TryGetThresholdForState(wearer, MobState.Critical, out var oxydCrit) &&
+                    oxydCrit > 0f)
+                {
+                    critLimit = oxydCrit;
+                }
+                else if (_mobThreshold.TryGetThresholdForState(wearer, MobState.Critical, out var critThresh) &&
                     critThresh is { } ct &&
                     ct.Float() > 0f)
                 {

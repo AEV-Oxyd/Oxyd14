@@ -62,8 +62,7 @@ public sealed partial class AdminUIController : UIController,
     {
         EnsureWindow();
         AdminStatusUpdated();
-        if(_conGroups.CanAdminMenu())
-            statPanel.addStatCatButton("Admin", "Game Panel", AdminButtonPressed);
+        statPanel.addStatCatButton("Admin", "Game Panel", AdminButtonPressed, () => _conGroups.CanAdminMenu());
     }
 
     public void OnStateEntered(LobbyState state)

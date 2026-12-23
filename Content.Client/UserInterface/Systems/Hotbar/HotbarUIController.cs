@@ -14,8 +14,9 @@ using Robust.Client.UserInterface.Controllers;
 
 namespace Content.Client.UserInterface.Systems.Hotbar;
 
-public sealed class HotbarUIController : UIController
+public sealed partial class HotbarUIController : UIController
 {
+    [Dependency] private OxTagController _tags = default!;
     private InventoryUIController? _inventory;
     private HandsUIController? _hands;
     private StorageUIController? _storage;
@@ -58,11 +59,24 @@ public sealed class HotbarUIController : UIController
         }
 
         _hands?.ReloadHands();
-        _inventory?.ReloadSlots();
 
-        if (!ClientOxydHelpers.FindControl<GridMapping>(UIManager.ActiveScreen, "inventory", out var f))
+        GridMapping? activeInventory = null;
+        foreach (var candidate in _tags.GetControls<GridMapping>(OxTags.Inventory))
+        {
+            if (!candidate.Disposed && candidate.IsInsideTree)
+            {
+                activeInventory = candidate;
+                break;
+            }
+        }
+
+        if (activeInventory == null)
+        {
+            _inventory?.ReloadSlots();
             return;
-        _inventory?.RegisterSlotGroupContainer(f, "Default");
+        }
+
+        _inventory?.RegisterSlotGroupContainer(activeInventory, "Default");
 
         //todo move this over to its own hellhole
         var inventory = UIManager.ActiveScreen.GetWidget<InventoryGui>();

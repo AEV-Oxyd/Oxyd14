@@ -5,7 +5,7 @@ using Robust.Shared.Player;
 
 namespace Content.Shared._Oxyd.Framework.RadialMenu;
 
-public abstract partial  class SharedRadialMenuSystem : EntitySystem
+public abstract partial class SharedRadialMenuSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
 
@@ -16,18 +16,33 @@ public abstract partial  class SharedRadialMenuSystem : EntitySystem
         List<RadialMenuOption> Options,
         TimeSpan CreationTime,
         ICommonSession Player,
-        EntityUid? Target = null
+        EntityUid? Target = null,
+        Action? OnCancel = null
     );
 
     /// <summary>
     /// Show a generic radial menu to <paramref name="player"/>.
+    /// Returns the request ID on the server if opened, or null if skipped/rejected.
     /// </summary>
-    public abstract void ShowRadial(ICommonSession player, List<RadialMenuOption> options, Action<RadialBaseSelection> callback, EntityUid? target = null, bool server = true, bool client = true, bool forceChoice = false);
+    public abstract Guid? ShowRadial(
+        ICommonSession player,
+        List<RadialMenuOption> options,
+        Action<RadialBaseSelection> callback,
+        EntityUid? target = null,
+        bool server = true,
+        bool client = true,
+        bool forceChoice = false,
+        Action? onCancel = null);
 
     /// <summary>
     /// Helper to show a radial menu with entity icons.
     /// </summary>
-    public void ShowRadial(ICommonSession player, List<NetEntity> entities, Action<RadialItemSelection> callback, EntityUid? target = null)
+    public Guid? ShowRadial(
+        ICommonSession player,
+        List<NetEntity> entities,
+        Action<RadialItemSelection> callback,
+        EntityUid? target = null,
+        Action? onCancel = null)
     {
         var options = new List<RadialMenuOption>();
         foreach (var entity in entities)
@@ -38,7 +53,7 @@ public abstract partial  class SharedRadialMenuSystem : EntitySystem
             });
         }
 
-        ShowRadial(player, options, sel =>
+        return ShowRadial(player, options, sel =>
         {
             if (sel.Index < 0 || sel.Index >= entities.Count)
                 return;
@@ -49,7 +64,7 @@ public abstract partial  class SharedRadialMenuSystem : EntitySystem
                 Entity = entities[sel.Index],
                 Options = sel.Options
             });
-        }, target);
+        }, target, onCancel: onCancel);
     }
 
     protected abstract void OpenMenu(Guid requestId, List<RadialMenuOption> options, bool forceChoice = false, EntityUid? target = null);
@@ -116,4 +131,22 @@ public sealed class RadialMenuSelectionEvent : EntityEventArgs
 {
     public Guid RequestId;
     public int SelectedIndex;
+}
+
+/// <summary>
+/// Sent client → server when a radial menu is closed without selecting an option.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class RadialMenuCancelEvent : EntityEventArgs
+{
+    public Guid RequestId;
+}
+
+/// <summary>
+/// Sent server → client to close an open radial menu (e.g. on cancellation or timeout).
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class RadialMenuCloseEvent : EntityEventArgs
+{
+    public Guid RequestId;
 }

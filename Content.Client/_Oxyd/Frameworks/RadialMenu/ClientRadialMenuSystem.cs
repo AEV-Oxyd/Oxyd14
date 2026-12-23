@@ -8,50 +8,75 @@ using Robust.Shared.Timing;
 
 namespace Content.Client._Oxyd.Frameworks.RadialMenu;
 
-public sealed partial  class ClientRadialMenuSystem : SharedRadialMenuSystem
+public sealed partial class ClientRadialMenuSystem : SharedRadialMenuSystem
 {
-    [Dependency] private  IUserInterfaceManager _ui = default!;
-    [Dependency] private  IPlayerManager _playerManager = default!;
-    [Dependency] private  IGameTiming _timing = default!;
+    [Dependency] private IUserInterfaceManager _ui = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeNetworkEvent<RadialMenuOpenEvent>(OnOpenRadial);
-    }
+    private readonly Dictionary<Guid, SimpleRadialMenu> _openMenus = new();
 
+    [SubscribeNetworkEvent]
     private void OnOpenRadial(RadialMenuOpenEvent ev)
     {
         OpenMenu(ev.RequestId, ev.Options, ev.ForceChoice, GetEntity(ev.Target));
     }
 
-    public override void ShowRadial(ICommonSession player,
+    [SubscribeNetworkEvent]
+    private void OnCloseRadial(RadialMenuCloseEvent ev)
+    {
+        if (!_openMenus.Remove(ev.RequestId, out var menu))
+            return;
+
+        if (!menu.Disposed && menu.IsOpen)
+            menu.Close();
+    }
+
+    public override Guid? ShowRadial(
+        ICommonSession player,
         List<RadialMenuOption> options,
         Action<RadialBaseSelection> callback,
         EntityUid? target = null,
         bool server = true,
         bool client = true,
-        bool forceChoice = false)
+        bool forceChoice = false,
+        Action? onCancel = null)
     {
         if (!client)
-            return;
+            return null;
+
         if (player == _playerManager.LocalSession)
         {
-            OpenMenu(Guid.NewGuid(), options, forceChoice, target);
+            OpenMenu(Guid.Empty, options, forceChoice, target);
         }
+
+        return null;
     }
 
-    protected override void OpenMenu(Guid requestId, List<RadialMenuOption> options,bool forceChoice = false, EntityUid? target = null)
+    protected override void OpenMenu(Guid requestId, List<RadialMenuOption> options, bool forceChoice = false, EntityUid? target = null)
     {
         if (!_timing.IsFirstTimePredicted)
             return;
-        var menu = _ui.CreateWindow<SimpleRadialMenu>();
-        if(forceChoice)
-            menu.ForceChoices();
 
+        var menu = _ui.CreateWindow<SimpleRadialMenu>();
+        if (forceChoice)
+            menu.ForceChoices();
 
         if (target != null)
             menu.Track(target.Value);
+
+        var selectionSent = false;
+        if (requestId != Guid.Empty)
+            _openMenus[requestId] = menu;
+
+        menu.OnClose += () =>
+        {
+            var wasTracked = requestId != Guid.Empty && _openMenus.Remove(requestId);
+            if (!selectionSent && wasTracked)
+            {
+                RaiseNetworkEvent(new RadialMenuCancelEvent { RequestId = requestId });
+            }
+        };
 
         var menuOptions = new List<RadialMenuOptionBase>();
         for (var i = 0; i < options.Count; i++)
@@ -61,11 +86,15 @@ public sealed partial  class ClientRadialMenuSystem : SharedRadialMenuSystem
             var option = new RadialMenuActionOption<int>(
                 selectedIndex =>
                 {
-                    RaiseNetworkEvent(new RadialMenuSelectionEvent
+                    selectionSent = true;
+                    if (requestId != Guid.Empty)
                     {
-                        RequestId = requestId,
-                        SelectedIndex = selectedIndex,
-                    });
+                        RaiseNetworkEvent(new RadialMenuSelectionEvent
+                        {
+                            RequestId = requestId,
+                            SelectedIndex = selectedIndex,
+                        });
+                    }
                     menu.Close();
                 },
                 index

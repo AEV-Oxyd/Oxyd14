@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadHardsuitBase , ClothingHeadSuitWithLightBase]
+  parent: ErisPortedClothingHeadHardsuitWithLightBase
   id: erisport_helmet
   name: helmet
   description: A special helmet designed for work in a hazardous, low-pressure environment.
@@ -23,4 +23,9 @@
   - type: IngestionBlocker
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

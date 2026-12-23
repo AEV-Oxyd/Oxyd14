@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Client.UserInterface.Systems.Viewport;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Programs;
+using Content.Shared._Oxyd.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Robust.Client.Player;
@@ -67,6 +68,16 @@ public sealed partial class ClientComputerUiSystem : EntitySystem
 
     [SubscribeLocalEvent]
     private void OnLocalPlayerDamageChanged(Entity<DamageableComponent> ent, ref DamageChangedEvent args)
+    {
+        if (_displays.Count == 0 || ent.Owner != _player.LocalEntity)
+            return;
+
+        if (args.DamageIncreased && args.InterruptsDoAfters)
+            CloseDockedDisplays();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnLocalPlayerOxydDamageChanged(Entity<OxydDamageableComponent> ent, ref OxydDamageChangedEvent args)
     {
         if (_displays.Count == 0 || ent.Owner != _player.LocalEntity)
             return;

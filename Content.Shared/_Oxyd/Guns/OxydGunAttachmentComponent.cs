@@ -1,5 +1,5 @@
+using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
-using Content.Shared.Damage;
 using JetBrains.Annotations;
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
@@ -89,27 +89,44 @@ public sealed partial class GunWaitMod : OxydModifier, GunMod
 public sealed partial class DamageMod : OxydModifier, GunMod, ToolMod
 {
     [DataField]
-    public DamageSpecifier addMod = new DamageSpecifier();
+    public OxydDamage[] addMod = Array.Empty<OxydDamage>();
     [DataField]
-    public DamageSpecifier multMod = new DamageSpecifier();
+    public Dictionary<OxydDamageType, float> multMod = new();
+    [DataField]
+    public float globalMult = 1f;
+    [DataField]
+    public float armorPenAdd = 0f;
 
     public override void addToCompound(CompoundedModifiers target)
     {
-        if (target.damageAdd is null)
-            target.damageAdd = addMod;
-        else
-            target.damageAdd += addMod;
+        if (addMod.Length > 0)
+        {
+            target.damageAdd = target.damageAdd is null
+                ? OxydDamageHelpers.CombineByType(addMod)
+                : OxydDamageHelpers.CombineByType(target.damageAdd, addMod);
+        }
 
-        if (multMod.Empty)
+        if (MathF.Abs(globalMult - 1f) > 1e-6f)
+            target.GlobalDamageMultiplier *= globalMult;
+
+        if (MathF.Abs(armorPenAdd) > 1e-6f)
+            target.ArmorPenAdd += armorPenAdd;
+
+        if (multMod.Count == 0)
             return;
 
         if (target.damageMult is null)
         {
-            target.damageMult = multMod;
+            target.damageMult = new Dictionary<OxydDamageType, float>(multMod);
         }
         else
         {
-            target.damageMult = DamageHelpers.multiply(target.damageMult, multMod);
+            foreach (var (dmgType, mult) in multMod)
+            {
+                target.damageMult[dmgType] = target.damageMult.TryGetValue(dmgType, out var cur)
+                    ? cur * mult
+                    : mult;
+            }
         }
     }
 }

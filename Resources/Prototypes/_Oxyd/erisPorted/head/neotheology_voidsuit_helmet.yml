@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadHardsuitBase , ClothingHeadSuitWithLightBase]
+  parent: ErisPortedClothingHeadHardsuitWithLightBase
   id: erisport_neotheology_voidsuit_helmet
   name: neotheology voidsuit helmet
   description: A voidsuit helmet designed by NeoTheology with a most holy mix of biomatter and inorganic matter.
@@ -21,4 +21,9 @@
   - type: IngestionBlocker
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

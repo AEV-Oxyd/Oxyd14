@@ -279,6 +279,9 @@ public sealed partial class MetabolizerSystem : EntitySystem
                 // We have processed a reagant, so count it towards the cap
                 reagentsProcessed += 1;
 
+                var metaEv = new ReagentMetabolizedEvent(reagent.Prototype, mostToRemove);
+                RaiseLocalEvent(actualEntity, ref metaEv);
+
                 if (transferSolution is not null && entry.Metabolites is not null)
                 {
                     foreach (var (metabolite, ratio) in entry.Metabolites)

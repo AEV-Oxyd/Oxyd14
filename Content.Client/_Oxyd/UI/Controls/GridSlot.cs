@@ -1,8 +1,9 @@
 using System.Numerics;
-using Content.Client._Oxyd.UI;
 using Content.Client._Oxyd.UI.Style;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+
+namespace Content.Client._Oxyd.UI;
 
 public sealed class GridSlot : PanelContainer
 {

@@ -59,6 +59,11 @@ namespace Content.Client.UserInterface.Controls
             field = value;
             UpdateCfg();
         } }= true;
+        [ViewVariables(VVAccess.ReadWrite)] public bool MatchPixelSize { get; set
+        {
+            field = value;
+            UpdateCfg();
+        } } = false;
         [ViewVariables(VVAccess.ReadWrite)] public string ViewportScalingFilterMode { get; set
         {
             field = value;
@@ -98,6 +103,20 @@ namespace Content.Client.UserInterface.Controls
 
         public void UpdateCfg()
         {
+            if (MatchPixelSize)
+            {
+                if (PixelSize.X > 1 && PixelSize.Y > 1)
+                    Viewport.ViewportSize = PixelSize;
+
+                Viewport.FixedStretchSize = null;
+                Viewport.StretchToFill = true;
+                Viewport.StretchMode = ScalingViewportStretchMode.Nearest;
+                Viewport.IgnoreDimension = ScalingViewportIgnoreDimension.None;
+                Viewport.RenderScaleMode = ScalingViewportRenderScaleMode.Fixed;
+                Viewport.FixedRenderScale = 1;
+                return;
+            }
+
             var stretch = ViewportStretch;
             var renderScaleUp = ViewportRenderScaleUp;
             var fixedFactor = ViewportFixedScaleFactor;

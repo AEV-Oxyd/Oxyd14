@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Client._Oxyd.Limbs;
 using Content.Client.Clothing;
 using Content.Client.Examine;
 using Content.Client.Pointing;
@@ -25,6 +26,7 @@ namespace Content.Client.Inventory
         [Dependency] private ClientClothingSystem _clothingVisualsSystem = default!;
         [Dependency] private ExamineSystem _examine = default!;
         [Dependency] private PointingSystem _pointing = default!;
+        [Dependency] private ClientLimbTargetSystem _limbTarget = default!;
 
         public Action<SlotDataAction>? EntitySlotUpdate = null;
         public Action<SlotData>? OnSlotAdded = null;
@@ -69,7 +71,7 @@ namespace Content.Client.Inventory
                     continue;
                     
                 _equipEventsQueue.Dequeue();
-
+                
                 switch (args)
                 {
                     case DidEquipEvent equipped:
@@ -118,17 +120,22 @@ namespace Content.Client.Inventory
             }
 
             if (uid == _playerManager.LocalEntity)
+            {
+                ClearQuickStorage();
                 OnUnlinkInventory?.Invoke();
+            }
         }
 
         private void OnPlayerDetached(EntityUid uid, InventorySlotsComponent component, LocalPlayerDetachedEvent args)
         {
+            ClearQuickStorage();
             OnUnlinkInventory?.Invoke();
         }
 
         private void OnPlayerAttached(EntityUid uid, InventorySlotsComponent component, LocalPlayerAttachedEvent args)
         {
             OnLinkInventorySlots?.Invoke(uid, component);
+            RebuildQuickStorage(uid);
         }
 
         protected override void OnInit(Entity<InventoryComponent> ent, ref ComponentInit args)
@@ -152,8 +159,10 @@ namespace Content.Client.Inventory
                 return;
             }
 
+            ClearQuickStorage();
             OnUnlinkInventory?.Invoke();
             OnLinkInventorySlots?.Invoke(player.Value, component);
+            RebuildQuickStorage(player.Value);
         }
 
         public void SetSlotHighlight(EntityUid owner, InventorySlotsComponent component, string slotName, bool state)
@@ -252,8 +261,10 @@ namespace Content.Client.Inventory
             if (!TryGetSlotEntity(uid, slot, out var item))
                 return;
 
+            var targetLimbs = _limbTarget.GetTargetLimbs(uid);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
             RaisePredictiveEvent(
-                new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: false));
+                new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: false, targetLimbs, usingLimbs));
         }
 
         public void UIInventoryAltActivateItem(string slot, EntityUid uid)
@@ -261,7 +272,10 @@ namespace Content.Client.Inventory
             if (!TryGetSlotEntity(uid, slot, out var item))
                 return;
 
-            RaisePredictiveEvent(new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: true));
+            var targetLimbs = _limbTarget.GetTargetLimbs(uid);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
+            RaisePredictiveEvent(
+                new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: true, targetLimbs, usingLimbs));
         }
 
         /// <summary>

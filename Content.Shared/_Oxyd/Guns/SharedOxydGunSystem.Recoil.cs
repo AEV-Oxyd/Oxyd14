@@ -8,7 +8,8 @@ public partial class SharedOxydGunSystem : EntitySystem
     [SubscribeLocalEvent]
     public void onStart(Entity<RecoilHandlerComponent> ent, ref ComponentStartup args)
     {
-        EnsureComp<ActiveRecoilHandlerComponent>(ent);
+        if (ent.Comp.currentRecoil > 0f)
+            EnsureComp<ActiveRecoilHandlerComponent>(ent);
     }
     public static Angle getRecoilDeviation(float curRecoil, float maxRecoil , Angle maxDev)
     {
@@ -26,6 +27,8 @@ public partial class SharedOxydGunSystem : EntitySystem
     public void onChange(Entity<RecoilHandlerComponent> ent, ref RecoilChangedEvent args)
     {
         ent.Comp.currentRecoil = Math.Clamp(args.currentRecoil, 0, ent.Comp.maxRecoil);
+        if (ent.Comp.currentRecoil > 0f)
+            EnsureComp<ActiveRecoilHandlerComponent>(ent);
     }
 
     [SubscribeLocalEvent]
@@ -44,17 +47,16 @@ public partial class SharedOxydGunSystem : EntitySystem
     {
         var entQ = EntityQueryEnumerator<ActiveRecoilHandlerComponent>();
         var recoilCheck = GetEntityQuery<RecoilHandlerComponent>();
-        //var removeAfter = new List<EntityUid>(16);
-        while (entQ.MoveNext(out var id, out var comp))
+        while (entQ.MoveNext(out var id, out _))
         {
-            //comp.activeTicks--;
-            //if(comp.activeTicks <= 0)
-            //    removeAfter.Add(id);
             if (!recoilCheck.TryComp(id, out var handler))
+            {
+                RemCompDeferred<ActiveRecoilHandlerComponent>(id);
                 continue;
+            }
             var oldR = handler.currentRecoil;
             var ev = new RecoilGetModifiersEvent();
-            RaiseLocalEvent(id,ev);
+            RaiseLocalEvent(id, ev);
             float newR;
             if (ev.set is not null)
             {
@@ -64,18 +66,16 @@ public partial class SharedOxydGunSystem : EntitySystem
             {
                 newR = ((handler.currentRecoil + ev.add) - handler.lossPerTick) * ev.multiply;
             }
+            var clampedNew = Math.Clamp(newR, 0f, handler.maxRecoil);
             RaiseLocalEvent(id, new RecoilChangedEvent()
             {
                 oldRecoil = oldR,
-                currentRecoil = newR,
+                currentRecoil = clampedNew,
                 fromTick = _gameTiming.CurTick
             });
+
+            if (clampedNew <= 0f && oldR <= 0f)
+                RemCompDeferred<ActiveRecoilHandlerComponent>(id);
         }
-        /*
-        foreach (var ent in removeAfter)
-        {
-            RemComp<ActiveRecoilHandlerComponent>(ent);
-        }
-        */
     }
 }

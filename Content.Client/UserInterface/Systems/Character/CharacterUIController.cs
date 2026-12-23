@@ -1,5 +1,4 @@
 using System.Linq;
-using Content.Client._Oxyd.Framework;
 using Content.Client._Oxyd.UI;
 using Content.Client.CharacterInfo;
 using Content.Client.Gameplay;
@@ -14,6 +13,7 @@ using Content.Shared.Mind.Components;
 using Content.Shared.Roles;
 using JetBrains.Annotations;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
@@ -37,15 +37,28 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
     [UISystemDependency] private readonly SpriteSystem _sprite = default!;
     [UISystemDependency] private StatusPanelSystem statPanel = default!;
 
-    public RadioOptions<string> panelButtons = new RadioOptions<string>(RadioOptionsLayout.Horizontal);
+    private static readonly StyleBoxFlat ObjectiveCardStyle = new()
+    {
+        BackgroundColor = Color.FromHex("#222429"),
+        BorderColor = Color.FromHex("#383B44"),
+        BorderThickness = new Thickness(1),
+        ContentMarginTopOverride = 6,
+        ContentMarginBottomOverride = 6,
+        ContentMarginLeftOverride = 8,
+        ContentMarginRightOverride = 8,
+    };
 
     public Dictionary<string, Control> panels = new();
+    private readonly Dictionary<string, ContentButton> _panelTabButtons = new();
+    private string? _activePanelKey;
+    private string? _pendingPanelKey;
 
     public override void Initialize()
     {
         base.Initialize();
         SubscribeNetworkEvent<MindRoleTypeChangedEvent>(OnRoleTypeChanged);
     }
+
     // oxyd
     public void setPanel(string key, Control content)
     {
@@ -54,19 +67,87 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
         if (_window is null)
             return;
 
-        panelButtons.AddItem(key,key, _ =>
+        if (_panelTabButtons.ContainsKey(key))
+            return;
+
+        var tabButton = new ContentButton(key)
         {
-            _window.CategoryContent.RemoveAllChildren();
-            _window.CategoryContent.AddChild(panels[key]);
-        });
+            ToggleMode = true,
+            MinWidth = 76,
+        };
+        tabButton.OnPressed += _ => SelectPanel(key);
+
+        _panelTabButtons[key] = tabButton;
+        _window.CategoryButton.AddChild(tabButton);
     }
+
     // oxyd
     public void removePanel(string key)
     {
-        if (!ClientOxydHelpers.tryGetRadioOptionId(panelButtons, key, out var id))
-            return;
         panels.Remove(key);
-        panelButtons.RemoveItem(id.Value);
+        if (_panelTabButtons.Remove(key, out var button))
+            button.Orphan();
+
+        if (_activePanelKey == key)
+            _activePanelKey = null;
+    }
+
+    /// <summary>
+    /// Opens the Character Info window and selects the specified right-side panel tab (e.g. "Sanity", "Skills").
+    /// </summary>
+    public void OpenPanel(string key)
+    {
+        _pendingPanelKey = key;
+
+        if (_window == null)
+            return;
+
+        if (_window.IsOpen)
+        {
+            if (panels.ContainsKey(key))
+            {
+                SelectPanel(key);
+                _pendingPanelKey = null;
+            }
+            else
+            {
+                _characterInfo.RequestCharacterInfo();
+            }
+
+            _window.MoveToFront();
+            return;
+        }
+
+        CharacterButton?.SetClickPressed(true);
+        _characterInfo.RequestCharacterInfo();
+        _window.Open();
+    }
+
+    private void SelectPanel(string key)
+    {
+        if (_window == null || !panels.TryGetValue(key, out var content))
+            return;
+
+        _activePanelKey = key;
+
+        foreach (var (tabKey, button) in _panelTabButtons)
+        {
+            button.Pressed = tabKey == key;
+        }
+
+        _window.CategoryContent.RemoveAllChildren();
+        content.Orphan();
+        content.HorizontalExpand = true;
+        content.VerticalExpand = true;
+        _window.CategoryContent.AddChild(content);
+    }
+
+    private void ClearPanels()
+    {
+        panels.Clear();
+        _panelTabButtons.Clear();
+        _window?.CategoryButton.RemoveAllChildren();
+        _window?.CategoryContent.RemoveAllChildren();
     }
 
     private CharacterWindow? _window;
@@ -75,19 +156,16 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
     public void OnStateEntered(GameplayState state)
     {
         DebugTools.Assert(_window == null);
-        panelButtons.Orphan();
 
         _window = UIManager.CreateWindow<CharacterWindow>();
-        _window.CategoryButton.Children.Add(panelButtons);
+        _panelTabButtons.Clear();
+
         foreach (var (key, content) in panels)
         {
             content.Orphan();
-            panelButtons.AddItem(key, key, _ =>
-            {
-                _window.CategoryContent.RemoveAllChildren();
-                _window.CategoryContent.AddChild(panels[key]);
-            });
+            setPanel(key, content);
         }
+
         LayoutContainer.SetAnchorPreset(_window, LayoutContainer.LayoutPreset.CenterTop);
 
         _window.OnClose += DeactivateButton;
@@ -108,6 +186,10 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
             _window.Close();
             _window = null;
         }
+
+        _panelTabButtons.Clear();
+        _activePanelKey = null;
+        _pendingPanelKey = null;
 
         CommandBinds.Unregister<CharacterUIController>();
     }
@@ -184,12 +266,18 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
 
         foreach (var (groupId, conditions) in objectives)
         {
-            var objectiveControl = new CharacterObjectiveControl
+            var card = new ContentPanelContainer
             {
-                Orientation = BoxContainer.LayoutOrientation.Vertical,
-                Modulate = Color.Gray
+                HorizontalExpand = true,
+                PanelOverride = ObjectiveCardStyle,
             };
 
+            var objectiveControl = new CharacterObjectiveControl
+            {
+                Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+                HorizontalExpand = true,
+            };
+            objectiveControl.Group.Visible = false;
 
             var objectiveText = new FormattedMessage();
             objectiveText.TryAddMarkup(groupId, out _);
@@ -218,17 +306,24 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
                 objectiveControl.AddChild(conditionControl);
             }
 
-            _window.Objectives.AddChild(objectiveControl);
+            card.AddChild(objectiveControl);
+            _window.Objectives.AddChild(card);
         }
 
         if (briefing != null)
         {
+            var card = new ContentPanelContainer
+            {
+                HorizontalExpand = true,
+                PanelOverride = ObjectiveCardStyle,
+            };
             var briefingControl = new ObjectiveBriefingControl();
             var text = new FormattedMessage();
-            text.PushColor(Color.Yellow);
+            text.PushColor(Color.FromHex("#F6D365"));
             text.AddText(briefing);
             briefingControl.Label.SetMessage(text);
-            _window.Objectives.AddChild(briefingControl);
+            card.AddChild(briefingControl);
+            _window.Objectives.AddChild(card);
         }
 
         var info = _characterInfo.GetCharacterInfoControls(entity);
@@ -237,7 +332,7 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
             _window.Objectives.AddChild(control);
         }
 
-        panelButtons.Clear();
+        ClearPanels();
         foreach (var (key, content) in info.PanelControls)
         {
             setPanel(key, content);
@@ -247,13 +342,23 @@ public sealed partial class CharacterUIController : UIController, IOnStateEntere
         {
             _window.MinWidth = 400;
             _window.PanelSide.Visible = false;
+            _pendingPanelKey = null;
         }
         else
         {
-            _window.MinWidth = 1000;
+            _window.MinWidth = 960;
             _window.PanelSide.Visible = true;
-            _window.CategoryContent.RemoveAllChildren();
-            _window.CategoryContent.AddChild(panels[info.PanelControls.Keys.First()]);
+
+            string selectedKey;
+            if (_pendingPanelKey != null && panels.ContainsKey(_pendingPanelKey))
+                selectedKey = _pendingPanelKey;
+            else if (_activePanelKey != null && panels.ContainsKey(_activePanelKey))
+                selectedKey = _activePanelKey;
+            else
+                selectedKey = info.PanelControls.Keys.First();
+
+            _pendingPanelKey = null;
+            SelectPanel(selectedKey);
         }
 
         _window.RolePlaceholder.Visible = briefing == null && !info.Controls.Any() && !objectives.Any();

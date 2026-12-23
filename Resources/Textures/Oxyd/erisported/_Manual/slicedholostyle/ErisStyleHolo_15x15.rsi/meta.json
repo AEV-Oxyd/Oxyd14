@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "size": {
+    "x": 15,
+    "y": 15
+  },
+  "states": [
+    {
+      "name": "fire0"
+    },
+    {
+      "name": "fire1"
+    },
+    {
+      "name": "oxy0"
+    },
+    {
+      "name": "oxy1"
+    },
+    {
+      "name": "tox0"
+    },
+    {
+      "name": "tox1"
+    },
+    {
+      "name": "pressure-2"
+    },
+    {
+      "name": "pressure-1"
+    },
+    {
+      "name": "pressure0"
+    },
+    {
+      "name": "pressure1"
+    },
+    {
+      "name": "pressure2"
+    }
+  ]
+}

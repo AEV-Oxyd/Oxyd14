@@ -336,6 +336,11 @@ public sealed partial class MobThresholdSystem : EntitySystem
     private void CheckThresholds(EntityUid target, MobStateComponent mobStateComponent,
         MobThresholdsComponent thresholdsComponent, DamageableComponent damageableComponent, EntityUid? origin = null)
     {
+        var beforeEv = new BeforeMobThresholdCheckEvent();
+        RaiseLocalEvent(target, ref beforeEv);
+        if (beforeEv.Cancelled)
+            return;
+
         foreach (var (threshold, mobState) in thresholdsComponent.Thresholds.Reverse())
         {
             if (_damageable.GetTotalDamage((target, damageableComponent)) < threshold)
@@ -458,6 +463,9 @@ public sealed partial class MobThresholdSystem : EntitySystem
 /// <param name="Threshold">Threshold Component owned by the Target</param>
 /// <param name="MobState">MobState Component owned by the Target</param>
 /// <param name="Damageable">Damageable Component owned by the Target</param>
+[ByRefEvent]
+public record struct BeforeMobThresholdCheckEvent(bool Cancelled = false);
+
 [ByRefEvent]
 public readonly record struct MobThresholdChecked(EntityUid Target, MobStateComponent MobState,
     MobThresholdsComponent Threshold, DamageableComponent Damageable);

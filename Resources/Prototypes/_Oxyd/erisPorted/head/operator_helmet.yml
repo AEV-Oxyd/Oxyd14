@@ -17,13 +17,22 @@
   - type: HideLayerClothing
     layers:
       Hair: HEAD
-  - type: Armor
-    modifiers:
-      coefficients:
-        Blunt: 0.9
-        Slash: 0.9
-        Piercing: 0.9
-        Heat: 0.9
+  - type: OxydArmour
+    maxHealth: 160
+    layers:
+    - degradationModel: Metallic
+      coveredLimbs: [ Head ]
+      flatBlocks:
+        Blunt: 7
+        Slash: 7
+        Piercing: 8
+        Heat: 4
+    - degradationModel: Kevlar
+      coveredLimbs: [ Head ]
+      flatBlocks:
+        Blunt: 3
+        Slash: 3
+        Piercing: 3
   - type: Item
     size: Normal
 

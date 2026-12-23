@@ -1,49 +1,121 @@
-using System.Linq;
-using Content.Client.Gameplay;
+using System.Diagnostics.CodeAnalysis;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 
 namespace Content.Client._Oxyd.UI;
 
 /// <summary>
-/// This handles...
+/// Tracks controls tagged via <see cref="OxTag"/> so client systems can locate screen regions
+/// without coupling to a specific game screen implementation.
 /// </summary>
 public sealed partial class OxTagController : UIController
 {
-    [ViewVariables(VVAccess.ReadOnly)] public Dictionary<string, List<Control>> map = new();
-    
-    public Action<string, Control>? Added;
-    public Action<string, Control>? Removed;
+    [ViewVariables(VVAccess.ReadOnly)]
+    private readonly Dictionary<string, List<Control>> _controls = new();
 
-    public IEnumerable<Control> getControls(string key)
+    public event Action<string, Control>? Added;
+    public event Action<string, Control>? Removed;
+
+    public IEnumerable<Control> GetControls(string tag)
     {
-        if (!map.TryGetValue(key, out var lst))
+        if (!_controls.TryGetValue(tag, out var list))
             yield break;
-        foreach (var control in lst)
-            yield return control;
+
+        foreach (var control in list)
+        {
+            if (!control.Disposed)
+                yield return control;
+        }
     }
 
-    public Control getControl(string key)
+    public IEnumerable<T> GetControls<T>(string tag) where T : Control
     {
-        return map[key].First();
+        if (!_controls.TryGetValue(tag, out var list))
+            yield break;
+
+        foreach (var control in list)
+        {
+            if (control is T typed && !typed.Disposed)
+                yield return typed;
+        }
     }
 
-    public void RegisterControl(string tag, Control parent, bool unique = false)
+    public bool TryGetControl(string tag, [NotNullWhen(true)] out Control? control)
     {
-        if (!map.ContainsKey(tag))
-            map[tag] = new List<Control>();
-        Log.Info("Registering control {tag} to {parent}", tag, parent);
-        map[tag].Add(parent);
+        Control? fallback = null;
+        if (_controls.TryGetValue(tag, out var list))
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i].Disposed)
+                    continue;
+
+                if (list[i].IsInsideTree)
+                {
+                    control = list[i];
+                    return true;
+                }
+
+                fallback ??= list[i];
+            }
+        }
+
+        control = fallback;
+        return control is not null;
+    }
+
+    public bool TryGetControl<T>(string tag, [NotNullWhen(true)] out T? control) where T : Control
+    {
+        T? fallback = null;
+        if (_controls.TryGetValue(tag, out var list))
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] is not T typed || typed.Disposed)
+                    continue;
+
+                if (typed.IsInsideTree)
+                {
+                    control = typed;
+                    return true;
+                }
+
+                fallback ??= typed;
+            }
+        }
+
+        control = fallback;
+        return control is not null;
+    }
+
+    public void RegisterControl(string tag, Control parent)
+    {
+        if (!_controls.TryGetValue(tag, out var list))
+        {
+            list = new List<Control>();
+            _controls[tag] = list;
+        }
+
+        if (list.Contains(parent))
+            return;
+
+        list.Add(parent);
+        Log.Debug("Registering control {tag} to {parent}", tag, parent);
         Added?.Invoke(tag, parent);
     }
-    
+
     public void UnregisterControl(string tag, Control parent)
     {
-        if (!map.ContainsKey(tag))
+        if (!_controls.TryGetValue(tag, out var list))
             return;
-        map[tag].Remove(parent);
-        Log.Info("Unregistering control {tag} from {parent}", tag, parent);
+
+        if (!list.Remove(parent))
+            return;
+
+        if (list.Count == 0)
+            _controls.Remove(tag);
+
+        Log.Debug("Unregistering control {tag} from {parent}", tag, parent);
         Removed?.Invoke(tag, parent);
     }
-    
 }

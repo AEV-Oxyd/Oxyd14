@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadBase , ClothingHeadLightBase]
+  parent: ErisPortedClothingHeadLightBase
   id: erisport_hard_hat
   name: hard hat
   description: A piece of headgear used in dangerous working conditions to protect the head. Comes with a built-in flashlight.

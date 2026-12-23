@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadHardsuitBase , ClothingHeadSuitWithLightBase]
+  parent: ErisPortedClothingHeadHardsuitWithLightBase
   id: erisport_emergency_space_helmet
   name: emergency space helmet
   description: A simple helmet with a built in light, smells like mothballs.
@@ -23,4 +23,9 @@
   - type: IngestionBlocker
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

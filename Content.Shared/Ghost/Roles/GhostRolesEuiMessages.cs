@@ -14,6 +14,21 @@ namespace Content.Shared.Ghost.Roles
         public string Rules { get; set; }
 
         /// <summary>
+        /// Prototype ID used for per-role preferences (entity prototype ID or GhostRolePrototype ID).
+        /// </summary>
+        public string PreferenceId { get; set; }
+
+        /// <summary>
+        /// Whether this player has opted into lottery alert popups for this role.
+        /// </summary>
+        public bool AlertPreference { get; set; }
+
+        /// <summary>
+        /// Category used to group ghost roles in the selector UI.
+        /// </summary>
+        public GhostRoleCategory Category { get; set; }
+
+        /// <summary>
         /// A list of all antag and job prototype IDs of the ghost role and its mind role(s).
         /// </summary>
         public (List<ProtoId<JobPrototype>>?,List<ProtoId<AntagPrototype>>?)  RolePrototypes;
@@ -76,6 +91,60 @@ namespace Content.Shared.Ghost.Roles
         {
             Identifier = identifier;
         }
+    }
+
+    [NetSerializable, Serializable]
+    public sealed class SetGhostRolePreferenceMessage : EuiMessageBase
+    {
+        public string PreferenceId { get; }
+        public bool Enabled { get; }
+
+        public SetGhostRolePreferenceMessage(string preferenceId, bool enabled)
+        {
+            PreferenceId = preferenceId;
+            Enabled = enabled;
+        }
+    }
+
+    /// <summary>
+    /// Sent from server to opted-in ghost sessions when a ghost role or raffle becomes available.
+    /// </summary>
+    [NetSerializable, Serializable]
+    public sealed class GhostRoleLotteryAlertEvent : EntityEventArgs
+    {
+        public uint Identifier { get; }
+        public string PreferenceId { get; }
+        public string Name { get; }
+        public string Description { get; }
+        public string Rules { get; }
+        public GhostRoleCategory Category { get; }
+        public bool IsRaffle { get; }
+
+        public GhostRoleLotteryAlertEvent(
+            uint identifier,
+            string preferenceId,
+            string name,
+            string description,
+            string rules,
+            GhostRoleCategory category,
+            bool isRaffle)
+        {
+            Identifier = identifier;
+            PreferenceId = preferenceId;
+            Name = name;
+            Description = description;
+            Rules = rules;
+            Category = category;
+            IsRaffle = isRaffle;
+        }
+    }
+
+    [NetSerializable, Serializable]
+    public enum GhostRoleCategory : byte
+    {
+        Antagonistic,
+        Neutral,
+        FriendlyNpc,
     }
 
     /// <summary>

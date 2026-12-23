@@ -1,38 +1,18 @@
-using System.Collections.Frozen;
-using System.Linq;
 using System.Numerics;
-using System.Reflection;
-using Content.Server._Crescent.HullrotGunSystem;
-using Content.Server.Hands.Systems;
-using Content.Server.Players.RateLimiting;
+using Content.Server._Oxyd.LagCompensation;
 using Content.Shared;
 using Content.Shared._Oxyd;
-using Content.Shared._Oxyd.Framework;
+using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
-using Content.Shared._Oxyd.Predictors;
 using Content.Shared.Containers;
-using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Interaction.Events;
-using Content.Shared.Power;
-using Content.Shared.Power.Components;
-using Content.Shared.Trigger.Components.Effects;
-using Robust.Server.GameStates;
 using Robust.Server.Player;
-using Robust.Shared;
 using Robust.Shared.Configuration;
-using Robust.Shared.GameStates;
 using Robust.Shared.Map;
-using Robust.Shared.Network;
-using Robust.Shared.Physics.Components;
-using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
-using Robust.Shared.Prototypes;
-using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Guns;
-
-public record struct QueuedClientInterpret(ClientSideInterpretingFiremode Args, ICommonSession Session);
 
 /// <summary>
 /// This handles...
@@ -41,38 +21,25 @@ public record struct QueuedClientInterpret(ClientSideInterpretingFiremode Args, 
 public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
 {
 
-    [Dependency] private  IPlayerManager _playerManager = default!;
-    [Dependency] private  ServerOxydProjectileSystem _oxydProjectileSystem = default!;
-    [Dependency] private  IPrototypeManager _prototypeManager = default!;
-    [Dependency] private  BasicPhysicsPredictorSystem _predictor = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private ServerOxydProjectileSystem _oxydProjectileSystem = default!;
+    [Dependency] private OxydLagCompensationSystem _lagComp = default!;
 
     public static int MaxTicksIncosistencyBehind = OxydCvars.maxPastTicks.DefaultValue;
-    public static int MaxTicksAhead = OxydCvars.maxFutureTicks.DefaultValue;
-    public List<Queue<object>> delayedMessages = new List<Queue<object>>();
-    public List<Queue<object>> immediateStatus = new List<Queue<object>>();
-    public int currentMessagesIndex = 0;
-    public int currentImmediateIndex = 0;
-    public float acceptableOffset = 2f;
-
-    private EntityQuery<PhysicsComponent> physQ;
-    public int predictedTicks = OxydCvars.predictionTicks.DefaultValue;
+    public float acceptableOffset = OxydCvars.ShooterPosValidationTolerance.DefaultValue;
 
     public override void doVisUpdate(EntityUid gun)
     {
         return;
     }
 
-
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<OxydMagazineComponent, MapInitEvent>(onMagazineInitialized, after: new []{typeof(ContainerFillSystem)});
+        Subs.CVar(_cfg, OxydCvars.ShooterPosValidationTolerance, v => acceptableOffset = Math.Max(0.25f, v), true);
+
+        SubscribeLocalEvent<OxydMagazineComponent, MapInitEvent>(onMagazineInitialized, after: new[] { typeof(ContainerFillSystem) });
         SubscribeLocalEvent<RecoilHandlerComponent, ComponentInit>(onAddRecoil);
-        SubscribeLocalEvent<OxydGunComponent, ComponentGetStateAttemptEvent>(onTryStateGun);
-        SubscribeLocalEvent<OxydChamberComponent, ComponentGetStateAttemptEvent>(onTryStateGeneric);
-        SubscribeLocalEvent<OxydMagazineChamberComponent, ComponentGetStateAttemptEvent>(onTryStateGeneric);
-        SubscribeLocalEvent<OxydMagazineComponent, ComponentGetStateAttemptEvent>(onTryStateGeneric);
-        SubscribeLocalEvent<OxydRevolvingChamberComponent, ComponentGetStateAttemptEvent>(onTryStateGeneric);
         SubscribeLocalEvent<OxydHandheldGunComponent, DroppedEvent>(onDrop);
         SubscribeNetworkEvent<ClientSideDoneInterpretingFiremode>(OnClientEndInterpret);
         SubscribeNetworkEvent<ClientSideInterpretingFiremode>(OnClientInterpret);
@@ -80,18 +47,6 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         SubscribeNetworkEvent<FiremodeMouseStatus>(OnClientMouseInform);
         SubscribeNetworkEvent<FiremodeChangedEvent>(OnClientFiremodeChange);
         SubscribeNetworkEvent<GunSafetyChangedEvent>(OnClientSafetyChange);
-        //SubscribeLocalEvent<FiremodeProjectilesFiredEvent>(ev => Dirty(ev.gun));
-        for (var i = 0; i < MaxTicksAhead; i++)
-        {
-            delayedMessages.Add(new Queue<object>());
-        }
-
-        for (var i = 0; i < MaxTicksAhead; i++)
-        {
-            immediateStatus.Add(new Queue<object>());
-        }
-
-        physQ = GetEntityQuery<PhysicsComponent>();
     }
 
     public void onDrop(Entity<OxydHandheldGunComponent> ent, ref DroppedEvent args)
@@ -102,7 +57,10 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         var frd = gcomp.selectedFiremodePrototype;
         if (frd.Active)
         {
-            Log.Debug($"Resetting thrown weapon");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Resetting thrown weapon");
+#endif
             ResetFiremode(frd, (ent.Owner, gcomp), args.User);
             TotalResync((ent, gcomp));
             c.silenceDesyncs = _gameTiming.CurTime + TimeSpan.FromMilliseconds(500);
@@ -110,64 +68,11 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         }
         else
         {
-            Log.Debug($"Thrown but not reset weapon");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Thrown but not reset weapon");
+#endif
         }
-    }
-
-
-    public void doMessageTick()
-    {
-        while(delayedMessages[currentMessagesIndex].TryDequeue(out var thing))
-        {
-            switch (thing)
-            {
-                case QueuedClientInterpret ev:
-                    DoNetMessage(ev.Args, 0, ev.Session);
-                    break;
-                case ClientSideDoneInterpretingFiremode ev:
-                    DoNetMessage(ev, 0);
-                    break;
-                case  FiremodeClientsideFiredEvent ev:
-                    DoNetMessage(ev, 0);
-                    break;
-                default:
-                    Log.Error($"Unimplemented doMessageTick in ServerOxydGunSystem for {thing}");
-                    break;
-            }
-
-        }
-        delayedMessages[currentMessagesIndex].Clear();
-        currentMessagesIndex = (currentMessagesIndex + 1) % MaxTicksAhead;
-    }
-
-    public void doStatusTick()
-    {
-        while(immediateStatus[currentImmediateIndex].TryDequeue(out var thing))
-        {
-            //Log.Debug($"Dequeqed {thing} at {_gameTiming.CurTime}");
-            switch (thing)
-            {
-                case FiremodeMouseStatus ev:
-                    DoNetMessage(ev, 0);
-                    break;
-                default:
-                    Log.Error($"Unimplemented STATUS  in ServerOxydGunSystem for {thing}");
-                    break;
-            }
-
-        }
-        immediateStatus[currentImmediateIndex].Clear();
-        currentImmediateIndex = (currentImmediateIndex + 1) % MaxTicksAhead;
-    }
-
-    public void queueMessage(object thing, int tickDiff)
-    {
-        delayedMessages[(currentMessagesIndex + tickDiff) % MaxTicksAhead].Enqueue(thing);
-    }
-
-    public void queueStatus(object thing, int tickDiff)
-    {
-        immediateStatus[(currentImmediateIndex + tickDiff) % MaxTicksAhead].Enqueue(thing);
     }
 
 
@@ -180,26 +85,43 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
     {
         if (HasComp<OxydHandheldGunComponent>(gun) && !_hands.IsHolding(user, gun.Owner))
         {
-            Log.Debug($"Entity {user} failed userPosition check! using gun {gun}");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Entity {user} failed userPosition check! using gun {gun}");
+#endif
             return false;
         }
 
         return true;
     }
-    // validates the client-side received firing position to the current knonw position of the user
-    // add backtracking handling if desyncs too much / false triggers - SPCR 2026
-    public bool ValidateFiringPosition(Entity<OxydGunComponent> gun, EntityUid user, MapCoordinates firingPos)
+    /// <summary>
+    /// Validates the client's firing position against the shooter's lag-compensated historical snapshot
+    /// at <paramref name="clientTick"/> (with current world position fallback and same-map enforcement).
+    /// </summary>
+    public bool ValidateFiringPosition(Entity<OxydGunComponent> gun, EntityUid user, MapCoordinates firingPos, GameTick clientTick)
     {
-        var predicedWorldPosition = _predictor.PredictWorldPosition(user,(uint)predictedTicks);
-        if (HasComp<OxydHandheldGunComponent>(gun) &&
-            (predicedWorldPosition- firingPos.Position).Length() >
-            acceptableOffset)
-        {
-            Log.Debug($"Entity {user} failed firingPosition check! using gun {gun}, diff was {(predicedWorldPosition- firingPos.Position).Length()} ");
-            return false;
-        }
-        return true;
+        if (!HasComp<OxydHandheldGunComponent>(gun))
+            return true;
 
+        var serverMapCoords = _transformSystem.GetMapCoordinates(user);
+        if (firingPos.MapId == MapId.Nullspace || firingPos.MapId != serverMapCoords.MapId)
+            return false;
+
+        if (_lagComp.TryGetSnapshotAtTick(user, clientTick, out var snap, 2) &&
+            snap.MapId == firingPos.MapId &&
+            Vector2.Distance(snap.WorldPosition, firingPos.Position) <= acceptableOffset)
+        {
+            return true;
+        }
+
+        if (Vector2.Distance(serverMapCoords.Position, firingPos.Position) <= acceptableOffset)
+            return true;
+
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Entity {user} failed firingPosition check! using gun {gun}, diff was {Vector2.Distance(serverMapCoords.Position, firingPos.Position)}");
+#endif
+        return false;
     }
 
 
@@ -209,11 +131,11 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         var storeKey = string.IsNullOrEmpty(ent.Comp.storeKey) ? oxydContents : ent.Comp.storeKey;
         var cnt = _containerSystem.EnsureContainer<Robust.Shared.Containers.Container>(ent, storeKey);
         if (!conts.GetContainer(ent, storeKey, out var oxydCont))
-            oxydCont = conts.CreateContainer(ent, storeKey, (int)ent.Comp.maxBullets);
+            oxydCont = conts.EnsureContainer(ent, storeKey, (int)ent.Comp.maxBullets);
 
         foreach (var bullet in cnt.ContainedEntities)
         {
-            oxydCont.insert(bullet, GetNetEntity(bullet));
+            oxydCont.InsertInternal(bullet, GetNetEntity(bullet));
         }
 
         if (TryComp<OxydPredContComponent>(ent, out var predComp))
@@ -223,7 +145,7 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
 
     public void PunishChud(Entity<OxydGunComponent> target)
     {
-        Log.Error($"Doing total resync");
+        Log.Warning($"Doing total resync for {target.Owner}");
         if (!(TryComp<FiremodeStateHandlerComponent>(target, out var state) &&
               state.silenceDesyncs > _gameTiming.CurTime))
         {
@@ -239,8 +161,10 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         if (TryComp<FiremodeStateHandlerComponent>(target, out var state))
         {
             ResetFiremode(target.Comp.selectedFiremodePrototype,target, state.shooterEntity);
+            state.executedFiringSteps.Clear();
             state.shooterSession = null;
         }
+        ForceResyncGunContainers(target.Owner);
         Dirty(target);
         if (TryComp<OxydPredContComponent>(target, out var gunPredCont))
             Dirty(target.Owner, gunPredCont);
@@ -258,13 +182,13 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         }
     }
 
-    public override HashSet<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
-        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots)
+    public override List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
+        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots,
+        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest)
     {
         if (!preFireChecks(gun))
             return null;
-        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots);
-
+        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots, baseProjectileId, targetLimb);
     }
 
 
@@ -272,12 +196,16 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        doStatusTick();
         foreach (var ent in checkActive)
         {
-            Log.Debug($"Active tick on PRE {ent.gun.Owner}");
-            if( HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
-                Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+#if DEBUG
+            if (_debugGunLogging)
+            {
+                Log.Debug($"Active tick on PRE {ent.gun.Owner}");
+                if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
+                    Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+            }
+#endif
             if (ent.gun.Comp.keepUpdating)
             {
                 if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun))
@@ -303,12 +231,16 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
             TryExecuteFiremodeCycle(active.FiremodePrototype, active.gun, active.shooter);
             //Dirty(active.gun.Owner, active.gun.Comp);
         }
-        doMessageTick();
         foreach (var ent in checkActive)
         {
-            Log.Debug($"Active tick on POST {ent.gun.Owner}");
-            if( HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
-                Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+#if DEBUG
+            if (_debugGunLogging)
+            {
+                Log.Debug($"Active tick on POST {ent.gun.Owner}");
+                if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
+                    Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+            }
+#endif
             if (ent.gun.Comp.keepUpdating)
             {
                 if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun))

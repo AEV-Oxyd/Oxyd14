@@ -4,6 +4,7 @@ using Content.Server.Administration.Managers;
 using Content.Server.EUI;
 using Content.Server.GameTicking.Events;
 using Content.Server.Ghost.Roles.Components;
+using Content.Server.Preferences.Managers;
 using Content.Shared.Ghost.Roles.Raffles;
 using Content.Server.Ghost.Roles.UI;
 using Content.Shared.Administration;
@@ -17,6 +18,7 @@ using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Players;
+using Content.Shared.Preferences;
 using Content.Shared.Roles;
 using JetBrains.Annotations;
 using Robust.Server.GameObjects;
@@ -54,6 +56,7 @@ public sealed partial class GhostRoleSystem : EntitySystem
     [Dependency] private SharedRoleSystem _roleSystem = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private PopupSystem _popupSystem = default!;
+    [Dependency] private IServerPreferencesManager _prefs = default!;
 
     private uint _nextRoleIdentifier;
     private bool _needsUpdateGhostRoleCount = true;
@@ -319,6 +322,7 @@ public sealed partial class GhostRoleSystem : EntitySystem
 
         _ghostRoles[role.Comp.Identifier = GetNextRoleIdentifier()] = role;
         UpdateAllEui();
+        NotifyOptedInGhosts(role, isRaffle: role.Comp.RaffleConfig is not null);
     }
 
     public void UnregisterGhostRole(Entity<GhostRoleComponent> role)
@@ -391,8 +395,9 @@ public sealed partial class GhostRoleSystem : EntitySystem
             return;
 
         // get raffle or create a new one if it doesn't exist
-        var raffle = _ghostRoleRaffles.TryGetValue(identifier, out var raffleEnt)
-            ? raffleEnt.Comp
+        var isNewRaffle = !_ghostRoleRaffles.TryGetValue(identifier, out var raffleEnt);
+        var raffle = !isNewRaffle
+            ? raffleEnt!.Comp
             : EnsureComp<GhostRoleRaffleComponent>(roleEnt.Owner);
 
         _ghostRoleRaffles.TryAdd(identifier, (roleEnt.Owner, raffle));
@@ -401,6 +406,11 @@ public sealed partial class GhostRoleSystem : EntitySystem
         {
             Log.Warning($"{player.Name} tried to join raffle for ghost role {identifier} but they are already in the raffle");
             return;
+        }
+
+        if (isNewRaffle)
+        {
+            NotifyOptedInGhosts(roleEnt, isRaffle: true, excludeSession: player);
         }
 
         // if this is the first time the player joins this raffle, and the player wasn't the starter of the raffle:
@@ -662,6 +672,12 @@ public sealed partial class GhostRoleSystem : EntitySystem
                 : TimeSpan.MinValue;
 
             TryPrototypes((uid, role), out var antags, out var jobs);
+            var prefId = GetGhostRolePreferenceId((uid, role));
+            var alertPref = false;
+            if (player != null && _prefs.TryGetCachedPreferences(player.UserId, out var prefs))
+            {
+                alertPref = prefs.SelectedCharacter.GetGhostRolePreference(prefId);
+            }
 
             roles.Add(new GhostRoleInfo
             {
@@ -669,6 +685,9 @@ public sealed partial class GhostRoleSystem : EntitySystem
                 Name = role.RoleName,
                 Description = role.RoleDescription,
                 Rules = role.RoleRules,
+                PreferenceId = prefId,
+                AlertPreference = alertPref,
+                Category = GetGhostRoleCategory((uid, role), antags),
                 RolePrototypes = (jobs, antags),
                 Kind = kind,
                 RafflePlayerCount = rafflePlayerCount,
@@ -677,6 +696,81 @@ public sealed partial class GhostRoleSystem : EntitySystem
         }
 
         return roles.ToArray();
+    }
+
+    public string GetGhostRolePreferenceId(Entity<GhostRoleComponent> role)
+    {
+        return MetaData(role.Owner).EntityPrototype?.ID ?? role.Comp.RoleName;
+    }
+
+    public GhostRoleCategory GetGhostRoleCategory(Entity<GhostRoleComponent> role, List<ProtoId<AntagPrototype>>? antags = null)
+    {
+        if (role.Comp.Category is { } explicitCategory)
+            return explicitCategory;
+
+        if (antags is { Count: > 0 })
+            return GhostRoleCategory.Antagonistic;
+
+        foreach (var mindRole in role.Comp.MindRoles)
+        {
+            var id = mindRole.Id;
+            if (id.Contains("Antagonist", StringComparison.OrdinalIgnoreCase))
+                return GhostRoleCategory.Antagonistic;
+
+            if (id.Contains("Familiar", StringComparison.OrdinalIgnoreCase))
+                return GhostRoleCategory.FriendlyNpc;
+        }
+
+        return GhostRoleCategory.Neutral;
+    }
+
+    public async void SetGhostRolePreference(ICommonSession session, string preferenceId, bool enabled)
+    {
+        if (!_prefs.TryGetCachedPreferences(session.UserId, out var prefs))
+            return;
+
+        if (!HumanoidCharacterProfile.IsValidGhostRolePreferenceId(preferenceId, ProtoMan))
+            return;
+
+        var updated = prefs.SelectedCharacter.WithGhostRolePreference(preferenceId, enabled);
+        await _prefs.SetProfile(session.UserId, prefs.SelectedCharacterIndex, updated);
+        UpdateAllEui();
+    }
+
+    private void NotifyOptedInGhosts(Entity<GhostRoleComponent> role, bool isRaffle, ICommonSession? excludeSession = null)
+    {
+        var prefId = GetGhostRolePreferenceId(role);
+        TryPrototypes(role, out var antags, out _);
+        var category = GetGhostRoleCategory(role, antags);
+
+        var alertEvent = new GhostRoleLotteryAlertEvent(
+            role.Comp.Identifier,
+            prefId,
+            role.Comp.RoleName,
+            role.Comp.RoleDescription,
+            role.Comp.RoleRules,
+            category,
+            isRaffle);
+
+        foreach (var session in _playerManager.Sessions)
+        {
+            if (session.Status != SessionStatus.InGame)
+                continue;
+
+            if (excludeSession != null && session == excludeSession)
+                continue;
+
+            if (session.AttachedEntity is not { Valid: true } attached || !HasComp<GhostComponent>(attached))
+                continue;
+
+            if (!_prefs.TryGetCachedPreferences(session.UserId, out var prefs))
+                continue;
+
+            if (!prefs.SelectedCharacter.GetGhostRolePreference(prefId))
+                continue;
+
+            RaiseNetworkEvent(alertEvent, session.Channel);
+        }
     }
 
     private void OnPlayerAttached(PlayerAttachedEvent message)

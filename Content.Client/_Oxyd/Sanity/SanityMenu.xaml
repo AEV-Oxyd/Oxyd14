@@ -1,43 +1,131 @@
 <controls:SanityMenu
     xmlns="https://spacestation14.io"
-    xmlns:controls="clr-namespace:Content.Client._Oxyd.Sanity">
-    <VBox>
-        <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/sanity.png"/>
-            <VBox>
-                <Label Text="Sanity"/>
-                <Label Text="Represents your character's wellbeing.Low sanity makes you susceptible to breakdowns."/>
-                <Label Text="Raised by eating good food, drinking spirits, drugging yourself and smoking."/>
-                <ProgressBar Name="SanityBar" SetWidth="300" HorizontalAlignment="Left"/>
-            </VBox>
-        </HBox>
-        <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/insight.png"/>
-            <VBox>
-                <Label Text="Insight"/>
-                <Label Text="Represents your learnings and observations from experience."/>
-                <Label Text="Raised by taking sanity damage"/>
-                <ProgressBar Name="InsightBar" SetWidth="300" HorizontalAlignment="Left" MinValue="0" MaxValue="100"/>
-            </VBox>
-        </HBox>
-        <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/style.png"/>
-            <VBox>
-                <Label Text="Style"/>
-                <Label Text="Represents how stylish your character is. Good clothes do more than make you look good"/>
-                <Label Text="Increases the amount of insight received. Raises your sanity thresholds"/>
-                <ProgressBar Name="StyleBar" SetWidth="300" HorizontalAlignment="Left"/>
-            </VBox>
-        </HBox>
-        <HBox>
-            <TextureRect SetWidth="100" SetHeight="100" TexturePath="/Textures/Oxyd/erisported/UI/desire.png"/>
-            <VBox>
-                <Label Text="Desire"/>
-                <Label Text="Once you gain insight you will need to fulfill a desire to cash in on it."/>
-                <Label Name="DesireText" Text="You currently have no desires"/>
-                <ProgressBar Name="DesireBar" SetWidth="300" HorizontalAlignment="Left" Visible="False" MinValue="0" MaxValue="1"/>
-            </VBox>
-        </HBox>
-    </VBox>
+    xmlns:controls="clr-namespace:Content.Client._Oxyd.Sanity"
+    xmlns:cc="clr-namespace:Content.Client.UserInterface.Controls"
+    xmlns:prog="clr-namespace:Content.Client._Oxyd.Computers.Programs"
+    xmlns:graphics="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
+    xmlns:ui="clr-namespace:Content.Client._Oxyd.UI"
+    HorizontalExpand="True"
+    VerticalExpand="True">
+    <cc:ContentScrollContainer HScrollEnabled="False"
+                               VScrollEnabled="True"
+                               HorizontalExpand="True"
+                               VerticalExpand="True"
+                               RectClipContent="True">
+        <cc:ContentBoxContainer Orientation="Vertical"
+                                SeparationOverride="8"
+                                HorizontalExpand="True"
+                                Margin="0 0 8 0">
+            <!-- Sanity -->
+            <cc:ContentPanelContainer HorizontalExpand="True">
+                <cc:ContentPanelContainer.PanelOverride>
+                    <graphics:StyleBoxFlat BackgroundColor="#222429" BorderColor="#3E414A" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+                </cc:ContentPanelContainer.PanelOverride>
+                <cc:ContentBoxContainer Orientation="Horizontal" SeparationOverride="10" HorizontalExpand="True">
+                    <cc:ContentPanelContainer MinSize="76 76" MaxSize="76 76" HorizontalExpand="False" VerticalAlignment="Center" RectClipContent="True">
+                        <cc:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#1B1C20" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="4" ContentMarginBottomOverride="4" ContentMarginLeftOverride="4" ContentMarginRightOverride="4"/>
+                        </cc:ContentPanelContainer.PanelOverride>
+                        <ui:ContentTextureRect Mode="Image" SetWidth="68" SetHeight="68" TexturePath="/Textures/Oxyd/erisported/UI/sanity.png"/>
+                    </cc:ContentPanelContainer>
+                    <cc:ContentBoxContainer Orientation="Vertical" SeparationOverride="3" HorizontalExpand="True" VerticalAlignment="Center">
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-sanity-title'}" FontColorOverride="#F0F2F5" WordWrap="False" Selectable="False"/>
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-sanity-desc-1'}" FontColorOverride="#A6AEBC" WordWrap="True" Selectable="False"/>
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-sanity-desc-2'}" FontColorOverride="#8A93A2" WordWrap="True" Selectable="False"/>
+                        <prog:ContentProgressBar Name="SanityBar"
+                                                 HorizontalExpand="True"
+                                                 MinHeight="20"
+                                                 Margin="0 4 0 0"
+                                                 BackgroundColor="#16181D"
+                                                 BorderColor="#3E414A"
+                                                 FillColor="#2C7A68"/>
+                    </cc:ContentBoxContainer>
+                </cc:ContentBoxContainer>
+            </cc:ContentPanelContainer>
 
+            <!-- Insight -->
+            <cc:ContentPanelContainer HorizontalExpand="True">
+                <cc:ContentPanelContainer.PanelOverride>
+                    <graphics:StyleBoxFlat BackgroundColor="#222429" BorderColor="#3E414A" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+                </cc:ContentPanelContainer.PanelOverride>
+                <cc:ContentBoxContainer Orientation="Horizontal" SeparationOverride="10" HorizontalExpand="True">
+                    <cc:ContentPanelContainer MinSize="76 76" MaxSize="76 76" HorizontalExpand="False" VerticalAlignment="Center" RectClipContent="True">
+                        <cc:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#1B1C20" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="4" ContentMarginBottomOverride="4" ContentMarginLeftOverride="4" ContentMarginRightOverride="4"/>
+                        </cc:ContentPanelContainer.PanelOverride>
+                        <ui:ContentTextureRect Mode="Image" SetWidth="68" SetHeight="68" TexturePath="/Textures/Oxyd/erisported/UI/insight.png"/>
+                    </cc:ContentPanelContainer>
+                    <cc:ContentBoxContainer Orientation="Vertical" SeparationOverride="3" HorizontalExpand="True" VerticalAlignment="Center">
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-insight-title'}" FontColorOverride="#F0F2F5" WordWrap="False" Selectable="False"/>
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-insight-desc-1'}" FontColorOverride="#A6AEBC" WordWrap="True" Selectable="False"/>
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-insight-desc-2'}" FontColorOverride="#8A93A2" WordWrap="True" Selectable="False"/>
+                        <prog:ContentProgressBar Name="InsightBar"
+                                                 HorizontalExpand="True"
+                                                 MinHeight="20"
+                                                 Margin="0 4 0 0"
+                                                 BackgroundColor="#16181D"
+                                                 BorderColor="#3E414A"
+                                                 FillColor="#2A6F97"/>
+                    </cc:ContentBoxContainer>
+                </cc:ContentBoxContainer>
+            </cc:ContentPanelContainer>
+
+            <!-- Style -->
+            <cc:ContentPanelContainer HorizontalExpand="True">
+                <cc:ContentPanelContainer.PanelOverride>
+                    <graphics:StyleBoxFlat BackgroundColor="#222429" BorderColor="#3E414A" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+                </cc:ContentPanelContainer.PanelOverride>
+                <cc:ContentBoxContainer Orientation="Horizontal" SeparationOverride="10" HorizontalExpand="True">
+                    <cc:ContentPanelContainer MinSize="76 76" MaxSize="76 76" HorizontalExpand="False" VerticalAlignment="Center" RectClipContent="True">
+                        <cc:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#1B1C20" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="4" ContentMarginBottomOverride="4" ContentMarginLeftOverride="4" ContentMarginRightOverride="4"/>
+                        </cc:ContentPanelContainer.PanelOverride>
+                        <ui:ContentTextureRect Mode="Image" SetWidth="68" SetHeight="68" TexturePath="/Textures/Oxyd/erisported/UI/style.png"/>
+                    </cc:ContentPanelContainer>
+                    <cc:ContentBoxContainer Orientation="Vertical" SeparationOverride="3" HorizontalExpand="True" VerticalAlignment="Center">
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-style-title'}" FontColorOverride="#F0F2F5" WordWrap="False" Selectable="False"/>
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-style-desc-1'}" FontColorOverride="#A6AEBC" WordWrap="True" Selectable="False"/>
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-style-desc-2'}" FontColorOverride="#8A93A2" WordWrap="True" Selectable="False"/>
+                        <prog:ContentProgressBar Name="StyleBar"
+                                                 HorizontalExpand="True"
+                                                 MinHeight="20"
+                                                 Margin="0 4 0 0"
+                                                 Value="0"
+                                                 OverlayText="0%"
+                                                 BackgroundColor="#16181D"
+                                                 BorderColor="#3E414A"
+                                                 FillColor="#6B5B95"/>
+                    </cc:ContentBoxContainer>
+                </cc:ContentBoxContainer>
+            </cc:ContentPanelContainer>
+
+            <!-- Desire -->
+            <cc:ContentPanelContainer HorizontalExpand="True">
+                <cc:ContentPanelContainer.PanelOverride>
+                    <graphics:StyleBoxFlat BackgroundColor="#222429" BorderColor="#3E414A" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+                </cc:ContentPanelContainer.PanelOverride>
+                <cc:ContentBoxContainer Orientation="Horizontal" SeparationOverride="10" HorizontalExpand="True">
+                    <cc:ContentPanelContainer MinSize="76 76" MaxSize="76 76" HorizontalExpand="False" VerticalAlignment="Center" RectClipContent="True">
+                        <cc:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#1B1C20" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="4" ContentMarginBottomOverride="4" ContentMarginLeftOverride="4" ContentMarginRightOverride="4"/>
+                        </cc:ContentPanelContainer.PanelOverride>
+                        <ui:ContentTextureRect Mode="Image" SetWidth="68" SetHeight="68" TexturePath="/Textures/Oxyd/erisported/UI/desire.png"/>
+                    </cc:ContentPanelContainer>
+                    <cc:ContentBoxContainer Orientation="Vertical" SeparationOverride="3" HorizontalExpand="True" VerticalAlignment="Center">
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-desire-title'}" FontColorOverride="#F0F2F5" WordWrap="False" Selectable="False"/>
+                        <cc:ContentLabel Text="{Loc 'sanity-menu-desire-desc'}" FontColorOverride="#A6AEBC" WordWrap="True" Selectable="False"/>
+                        <cc:ContentLabel Name="DesireText" Text="{Loc 'sanity-menu-desire-none'}" FontColorOverride="#D5DCE6" WordWrap="True" Selectable="False"/>
+                        <prog:ContentProgressBar Name="DesireBar"
+                                                 HorizontalExpand="True"
+                                                 MinHeight="20"
+                                                 Margin="0 4 0 0"
+                                                 Visible="False"
+                                                 BackgroundColor="#16181D"
+                                                 BorderColor="#3E414A"
+                                                 FillColor="#9A6B2F"/>
+                    </cc:ContentBoxContainer>
+                </cc:ContentBoxContainer>
+            </cc:ContentPanelContainer>
+        </cc:ContentBoxContainer>
+    </cc:ContentScrollContainer>
 </controls:SanityMenu>

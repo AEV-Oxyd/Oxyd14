@@ -1,10 +1,9 @@
-using System.ComponentModel.Design;
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework.RadialMenu;
-using Content.Shared.Damage;
 using Content.Shared.DoAfter;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
-using Content.Shared.Interaction.Events;
 using Content.Shared.Popups;
 using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
@@ -21,9 +20,6 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._Oxyd.OxydGunSystem;
 
-/// <summary>
-/// This handles...
-/// </summary>
 [Serializable, NetSerializable]
 public sealed class CompoundedModifiers
 {
@@ -44,11 +40,14 @@ public sealed class CompoundedModifiers
     [ViewVariables(VVAccess.ReadWrite)]
     public float firerateMult = 1;
     [ViewVariables(VVAccess.ReadWrite)]
-    public DamageSpecifier? damageAdd;
+    public OxydDamage[]? damageAdd;
     [ViewVariables(VVAccess.ReadWrite)]
-    public DamageSpecifier? damageMult;
+    public Dictionary<OxydDamageType, float>? damageMult;
     [ViewVariables(VVAccess.ReadWrite)]
-            // unimplemented
+    public float GlobalDamageMultiplier = 1f;
+    [ViewVariables(VVAccess.ReadWrite)]
+    public float ArmorPenAdd = 0f;
+    [ViewVariables(VVAccess.ReadWrite)]
     public float zoomMod = 1;
     [ViewVariables(VVAccess.ReadWrite)]
     public float soundRange = 0;
@@ -56,20 +55,44 @@ public sealed class CompoundedModifiers
     public float soundVolume = 0;
     [ViewVariables(VVAccess.ReadWrite)]
     public float soundPitch = 0;
-    // unimplemented
     [ViewVariables(VVAccess.ReadWrite)]
     public float workspeedMult = 1;
     [ViewVariables(VVAccess.ReadWrite)]
     public int gunCapacityAdd = 0;
     [ViewVariables(VVAccess.ReadWrite)]
-        // unimplemented
     public float toolCapacityAdd = 0;
     [ViewVariables(VVAccess.ReadWrite)]
-        // unimplemented
     public SoundSpecifier? soundOverride;
     [ViewVariables(VVAccess.ReadWrite)]
     public float speedMult = 1;
+
+    public CompoundedModifiers Clone()
+        => new()
+        {
+            recoilAdd = recoilAdd,
+            recoilMult = recoilMult,
+            firerateAdd = firerateAdd,
+            waitAdd = waitAdd,
+            waitMult = waitMult,
+            accuracyAdd = accuracyAdd,
+            accuracyMult = accuracyMult,
+            firerateMult = firerateMult,
+            damageAdd = damageAdd is not null ? OxydDamageHelpers.DeepClone(damageAdd) : null,
+            damageMult = damageMult is not null ? new Dictionary<OxydDamageType, float>(damageMult) : null,
+            GlobalDamageMultiplier = GlobalDamageMultiplier,
+            ArmorPenAdd = ArmorPenAdd,
+            zoomMod = zoomMod,
+            soundRange = soundRange,
+            soundVolume = soundVolume,
+            soundPitch = soundPitch,
+            workspeedMult = workspeedMult,
+            gunCapacityAdd = gunCapacityAdd,
+            toolCapacityAdd = toolCapacityAdd,
+            soundOverride = soundOverride,
+            speedMult = speedMult,
+        };
 }
+
 [Serializable, NetSerializable]
 public sealed partial class RemoveAttachmentEvent : DoAfterEvent
 {
@@ -88,40 +111,41 @@ public record struct ModifiersUpdatedEvent
 {
     public required CompoundedModifiers mods;
 }
+
 public sealed partial class OxydModifiersSystem : EntitySystem
 {
-    [Dependency] private  SharedContainerSystem _container = default!;
-    [Dependency] private  EntityWhitelistSystem _whitelist = default!;
-    [Dependency] private  SharedPopupSystem _popup = default!;
-    [Dependency] private  MetaDataSystem _meta = default!;
-    [Dependency] private  SharedAudioSystem _audio = default!;
-    [Dependency] private  SharedRadialMenuSystem _radials = default!;
-    [Dependency] private  SharedToolSystem _tools = default!;
-    [Dependency] private  ISharedPlayerManager _player = default!;
-    [Dependency] private  SharedDoAfterSystem _after = default!;
-    [Dependency] private  INetManager _net = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private EntityWhitelistSystem _whitelist = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedRadialMenuSystem _radials = default!;
+    [Dependency] private SharedToolSystem _tools = default!;
+    [Dependency] private ISharedPlayerManager _player = default!;
+    [Dependency] private SharedDoAfterSystem _after = default!;
+    [Dependency] private INetManager _net = default!;
+
+    private EntityQuery<OxydAttachmentHolderComponent> oAttHoldQuery;
+
+    private static readonly ProtoId<ToolQualityPrototype> ScrewingQuality = "Screwing";
 
     public const string cid = "oAtts";
-    private static  ProtoId<ToolQualityPrototype> ScrewingQuality = "Screwing";
-    private EntityQuery<OxydAttachmentHolderComponent> oAttHoldQuery;
-    /// <inheritdoc/>
 
     public override void Initialize()
     {
-        SubscribeLocalEvent<OxydAttachmentHolderComponent, ComponentInit>(onInit);
-        SubscribeLocalEvent<OxydAttachmentHolderComponent, AfterInteractUsingEvent>(onUse);
-        SubscribeLocalEvent<OxydAttachmentHolderComponent, RemoveAttachmentEvent>(onRemove);
-        SubscribeLocalEvent<OxydAttachmentHolderComponent, ComponentGetState>(OnGetState);
-        SubscribeLocalEvent<OxydAttachmentHolderComponent, ComponentHandleState>(OnHandleState);
-        SubscribeLocalEvent<OxydAttachmentSpawnerComponent, ComponentStartup>(onStart);
+        base.Initialize();
         oAttHoldQuery = GetEntityQuery<OxydAttachmentHolderComponent>();
     }
 
+    [SubscribeLocalEvent]
     private void OnGetState(Entity<OxydAttachmentHolderComponent> ent, ref ComponentGetState args)
     {
-        args.State = new OxydAttachmentHolderComponentState(ent.Comp.attachments, ent.Comp.slots, ent.Comp.mods);
+        args.State = new OxydAttachmentHolderComponentState(
+            new Dictionary<AttSlot, NetEntity>(ent.Comp.attachments),
+            new List<AttSlot>(ent.Comp.slots),
+            ent.Comp.mods.Clone());
     }
 
+    [SubscribeLocalEvent]
     private void OnHandleState(Entity<OxydAttachmentHolderComponent> ent, ref ComponentHandleState args)
     {
         if (args.Current is not OxydAttachmentHolderComponentState state)
@@ -129,25 +153,29 @@ public sealed partial class OxydModifiersSystem : EntitySystem
 
         ent.Comp.attachments = new Dictionary<AttSlot, NetEntity>(state.Attachments);
         ent.Comp.slots = new List<AttSlot>(state.Slots);
-        ent.Comp.mods = state.Mods;
-        updateModifiers(ent);
+        ent.Comp.mods = state.Mods.Clone();
+        RaiseLocalEvent(ent.Owner, new ModifiersUpdatedEvent { mods = ent.Comp.mods });
     }
 
+    [SubscribeLocalEvent]
     public void onStart(Entity<OxydAttachmentSpawnerComponent> ent, ref ComponentStartup args)
     {
         if (_net.IsClient)
             return;
+        if (!TryComp<OxydAttachmentHolderComponent>(ent, out var holder))
+            return;
+
         foreach (var id in ent.Comp.insert)
         {
             var entId = SpawnNextToOrDrop(id, ent.Owner);
-            if (TerminatingOrDeleted(entId))
+            if (TerminatingOrDeleted(entId) || !TryComp<OxydAttachmentComponent>(entId, out var att))
             {
                 Log.Error($"Invalid entity {entId} in OxydAttachmentSpawnerComponent {ent}!");
                 continue;
             }
-            tryAddAttachment((ent, Comp<OxydAttachmentHolderComponent>(ent)), (entId, Comp<OxydAttachmentComponent>(entId)), out var errorMsg);
+            tryAddAttachment((ent, holder), (entId, att), out _);
         }
-        Dirty(ent, Comp<OxydAttachmentHolderComponent>(ent));
+        Dirty(ent, holder);
     }
 
     public bool tryGetModifiers(EntityUid target, [NotNullWhen(true)] out CompoundedModifiers? mods)
@@ -165,35 +193,51 @@ public sealed partial class OxydModifiersSystem : EntitySystem
     public CompoundedModifiers getModifiers(EntityUid target)
     {
         if (oAttHoldQuery.TryGetComponent(target, out var c))
-        {
             return c.mods;
-        }
         return new CompoundedModifiers();
     }
 
+    [SubscribeLocalEvent]
     public void onRemove(Entity<OxydAttachmentHolderComponent> holder, ref RemoveAttachmentEvent args)
     {
-        tryRemoveAttachment(holder, args.attachment, out var removed, out var errorMsg);
+        if (args.Cancelled || args.Handled)
+            return;
+        if (tryRemoveAttachment(holder, args.attachment, out _, out _))
+            args.Handled = true;
     }
 
+    [SubscribeLocalEvent]
     public void onUse(Entity<OxydAttachmentHolderComponent> holder, ref AfterInteractUsingEvent args)
     {
-        EntityUid user = args.User;
-        EntityUid used = args.Used;
+        if (args.Handled || !args.CanReach)
+            return;
+
+        var user = args.User;
+        var used = args.Used;
         if (!_player.TryGetSessionByEntity(user, out var session))
             return;
+
         if (TryComp<ToolComponent>(used, out var tool) && _tools.HasQuality(used, ScrewingQuality, tool))
         {
             var options = new List<RadialMenuOption>();
             var revMap = new List<AttSlot>();
-            foreach (var (key , thing) in holder.Comp.attachments)
+            foreach (var (key, thing) in holder.Comp.attachments)
             {
-                options.Add(new EntityRadialMenuOption(){ Entity = thing});
+                if (thing == NetEntity.Invalid)
+                    continue;
+                options.Add(new EntityRadialMenuOption { Entity = thing });
                 revMap.Add(key);
             }
+
+            if (options.Count == 0)
+                return;
+
+            args.Handled = true;
             _radials.ShowRadial(session, options,
                 selection =>
                 {
+                    if (selection.Index < 0 || selection.Index >= revMap.Count)
+                        return;
                     _after.TryStartDoAfter(new DoAfterArgs(EntityManager,
                         user,
                         TimeSpan.FromSeconds(2),
@@ -201,19 +245,24 @@ public sealed partial class OxydModifiersSystem : EntitySystem
                         holder.Owner,
                         holder.Owner,
                         used));
-                } , holder, true, false );
+                }, holder, true, false);
             return;
         }
+
         if (!TryComp<OxydAttachmentComponent>(used, out var att))
             return;
+
+        args.Handled = true;
         if (!tryAddAttachment(holder, (used, att), out var errorMsg))
         {
             _popup.PopupClient(errorMsg, user, PopupType.Small);
             return;
         }
+
         _popup.PopupClient($"You attach the {MetaData(args.Used).EntityName}!", user);
     }
 
+    [SubscribeLocalEvent]
     public void onInit(Entity<OxydAttachmentHolderComponent> ent, ref ComponentInit args)
     {
         _container.EnsureContainer<Container>(ent.Owner, cid);
@@ -222,6 +271,7 @@ public sealed partial class OxydModifiersSystem : EntitySystem
             ent.Comp.attachments.TryAdd(key, NetEntity.Invalid);
         }
     }
+
     public List<OxydModifier> getModifiers(Entity<OxydAttachmentHolderComponent> ent, Type filter)
     {
         var list = new List<OxydModifier>();
@@ -245,7 +295,7 @@ public sealed partial class OxydModifiersSystem : EntitySystem
     {
         if (!Resolve(ent, ref ent.Comp))
         {
-            Log.Error($"Entity {ent}, with prototype {MetaData(ent)?.EntityPrototype!.ID} has no OxydAttachmentHolderComponent!");
+            Log.Error($"Entity {ent}, with prototype {MetaData(ent)?.EntityPrototype?.ID} has no OxydAttachmentHolderComponent!");
             return new List<OxydModifier>();
         }
         return getModifiers((ent.Owner, ent.Comp), typeof(GunMod));
@@ -255,7 +305,7 @@ public sealed partial class OxydModifiersSystem : EntitySystem
     {
         if (!Resolve(ent, ref ent.Comp))
         {
-            Log.Error($"Entity {ent}, with prototype {MetaData(ent)?.EntityPrototype!.ID} has no OxydAttachmentHolderComponent!");
+            Log.Error($"Entity {ent}, with prototype {MetaData(ent)?.EntityPrototype?.ID} has no OxydAttachmentHolderComponent!");
             return new List<OxydModifier>();
         }
         return getModifiers((ent.Owner, ent.Comp), typeof(ToolMod));
@@ -275,19 +325,39 @@ public sealed partial class OxydModifiersSystem : EntitySystem
     public bool tryAddAttachment(Entity<OxydAttachmentHolderComponent> ent, Entity<OxydAttachmentComponent> attachment, out string errorMsg)
     {
         errorMsg = "";
-        var cont = (Container)_container.GetContainer(ent.Owner, cid);
+        if (!_container.TryGetContainer(ent.Owner, cid, out var baseCont) || baseCont is not Container cont)
+        {
+            errorMsg = "Attachment container unavailable.";
+            return false;
+        }
         if (!_whitelist.IsValid(ent.Comp.whitelist, attachment.Owner))
         {
             errorMsg = "The attachment cannot be installed on this!";
             return false;
         }
-
-        if (ent.Comp.attachments.TryGetValue(attachment.Comp.Slot, out var oldAtt) && oldAtt != NetEntity.Invalid)
+        if (ent.Comp.slots.Count > 0 && !ent.Comp.slots.Contains(attachment.Comp.Slot))
         {
-            errorMsg = "A attachment is already installed in that slot!";
+            errorMsg = "This item does not have a compatible attachment slot!";
             return false;
         }
-        _container.Insert(attachment.Owner, cont, null, true);
+        if (ent.Comp.attachments.TryGetValue(attachment.Comp.Slot, out var oldAtt) && oldAtt != NetEntity.Invalid)
+        {
+            errorMsg = "An attachment is already installed in that slot!";
+            return false;
+        }
+
+        bool inserted;
+        if (_hands.IsHeld(attachment.Owner, out var holderUser))
+            inserted = _hands.TryDropIntoContainer((holderUser.Value, null), attachment.Owner, cont, false);
+        else
+            inserted = _container.Insert(attachment.Owner, cont);
+
+        if (!inserted)
+        {
+            errorMsg = "Could not insert the attachment!";
+            return false;
+        }
+
         ent.Comp.attachments[attachment.Comp.Slot] = GetNetEntity(attachment.Owner);
         updateModifiers(ent);
         return true;
@@ -307,13 +377,24 @@ public sealed partial class OxydModifiersSystem : EntitySystem
         var attachment = GetEntity(netEnt);
         if (TerminatingOrDeleted(attachment))
         {
-            ent.Comp.attachments.Remove(slot);
+            ent.Comp.attachments[slot] = NetEntity.Invalid;
+            updateModifiers(ent);
             errorMsg = "The attachment no longer exists!";
             return false;
         }
 
-        var cont = (Container)_container.GetContainer(ent.Owner, cid);
-        _container.Remove(attachment, cont, destination: Transform(ent.Owner).Coordinates);
+        if (!_container.TryGetContainer(ent.Owner, cid, out var baseCont) || baseCont is not Container cont)
+        {
+            errorMsg = "Attachment container unavailable.";
+            return false;
+        }
+
+        if (!_container.Remove(attachment, cont, destination: Transform(ent.Owner).Coordinates))
+        {
+            errorMsg = "Could not remove the attachment!";
+            return false;
+        }
+
         ent.Comp.attachments[slot] = NetEntity.Invalid;
         updateModifiers(ent);
         removed = attachment;

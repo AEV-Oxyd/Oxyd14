@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "size": {
+    "x": 30,
+    "y": 30
+  },
+  "states": [
+    {
+      "name": "health0"
+    },
+    {
+      "name": "health1"
+    },
+    {
+      "name": "health2"
+    },
+    {
+      "name": "health3"
+    },
+    {
+      "name": "health4"
+    },
+    {
+      "name": "health5"
+    },
+    {
+      "name": "health6",
+      "delays": [
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "health7"
+    },
+    {
+      "name": "sanity0"
+    },
+    {
+      "name": "sanity1"
+    },
+    {
+      "name": "sanity2"
+    },
+    {
+      "name": "sanity3"
+    },
+    {
+      "name": "sanity4"
+    },
+    {
+      "name": "sanity5"
+    },
+    {
+      "name": "sanity6",
+      "delays": [
+        [
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "block"
+    },
+    {
+      "name": "reinforce",
+      "directions": 4
+    },
+    {
+      "name": "reinforce1",
+      "directions": 4
+    },
+    {
+      "name": "kill",
+      "directions": 4,
+      "delays": [
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "kill1",
+      "directions": 4,
+      "delays": [
+        [
+          0.3,
+          0.2,
+          0.2,
+          0.1,
+          0.1
+        ],
+        [
+          0.3,
+          0.2,
+          0.2,
+          0.1,
+          0.1
+        ],
+        [
+          0.3,
+          0.2,
+          0.2,
+          0.1,
+          0.1
+        ],
+        [
+          0.3,
+          0.2,
+          0.2,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "hand-r"
+    },
+    {
+      "name": "hand-l"
+    },
+    {
+      "name": "act_hand-r"
+    },
+    {
+      "name": "act_hand-l"
+    },
+    {
+      "name": "reservrh"
+    },
+    {
+      "name": "reservlh"
+    },
+    {
+      "name": "pocket_l"
+    },
+    {
+      "name": "pocket_r"
+    },
+    {
+      "name": "mask"
+    },
+    {
+      "name": "center"
+    },
+    {
+      "name": "id"
+    },
+    {
+      "name": "hair"
+    },
+    {
+      "name": "gloves"
+    },
+    {
+      "name": "glasses"
+    },
+    {
+      "name": "ears0"
+    },
+    {
+      "name": "ears1"
+    },
+    {
+      "name": "shoes"
+    },
+    {
+      "name": "suit-belt"
+    },
+    {
+      "name": "belt"
+    },
+    {
+      "name": "b-open"
+    },
+    {
+      "name": "back"
+    },
+    {
+      "name": "equip"
+    },
+    {
+      "name": "no_walk1"
+    },
+    {
+      "name": "no_walk0"
+    },
+    {
+      "name": "no_items1"
+    },
+    {
+      "name": "no_items0"
+    },
+    {
+      "name": "no_run1"
+    },
+    {
+      "name": "no_run0"
+    },
+    {
+      "name": "no_radio1"
+    },
+    {
+      "name": "no_radio0"
+    },
+    {
+      "name": "gun0"
+    },
+    {
+      "name": "gun1",
+      "directions": 4
+    },
+    {
+      "name": "storage"
+    },
+    {
+      "name": "x"
+    },
+    {
+      "name": "x2"
+    },
+    {
+      "name": "x3"
+    }
+  ]
+}

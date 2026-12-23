@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "size": {
+    "x": 19,
+    "y": 13
+  },
+  "states": [
+    {
+      "name": "swap-l"
+    }
+  ]
+}

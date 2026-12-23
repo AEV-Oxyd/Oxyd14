@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
+using Content.Shared._Oxyd.Framework;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.DoAfter;
 using Content.Shared.Weapons.Ranged.Components;
@@ -40,8 +41,6 @@ public sealed partial class UnjamGunEvent : SimpleDoAfterEvent
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class OxydGunComponent : Component
 {
-    public override bool SessionSpecific => true;
-
     [ViewVariables]
     public bool keepUpdating = false;
 
@@ -137,6 +136,41 @@ public partial class MagazineData : ChamberData
     }
 }
 
+[Serializable, NetSerializable]
+public sealed class ChamberProviderNetworkData
+{
+    public string Store = string.Empty;
+    public COM OperatingMode;
+    public bool Pushback;
+    public int Capacity;
+    public int BaseCapacity;
+}
+
+[Serializable, NetSerializable]
+public sealed class ChamberComponentState : IComponentState
+{
+    public Dictionary<string, ChamberProviderNetworkData> Providers = new();
+}
+
+[Serializable, NetSerializable]
+public sealed class MagazineChamberProviderNetworkData
+{
+    public string Store = string.Empty;
+    public string MagStore = string.Empty;
+    public COM OperatingMode;
+    public bool Pushback;
+    public int Capacity;
+    public int BaseCapacity;
+}
+
+[Serializable, NetSerializable]
+public sealed class MagazineChamberComponentState : IComponentState
+{
+    public bool MagAbove;
+    public bool MagInhands;
+    public Dictionary<string, MagazineChamberProviderNetworkData> Providers = new();
+}
+
 [RegisterComponent, NetworkedComponent]
 public partial class OxydChamberComponent : OxydGunProvidersComponent<ChamberData>;
 
@@ -148,6 +182,15 @@ public sealed partial class OxydMagazineChamberComponent : OxydGunProvidersCompo
     public bool magAbove = false;
     [DataField]
     public bool MagInhands = false;
+}
+
+public struct PendingRevolverOp
+{
+    public uint OpId;
+    public GameTick SourceTick;
+    public string ProviderId;
+    public EntityUid ConsumedBullet;
+    public bool AppliedThisPass;
 }
 
 [Serializable, NetSerializable, DataDefinition]
@@ -165,18 +208,29 @@ public partial class RevolverData
 [Serializable, NetSerializable, DataDefinition]
 public partial class RevolverNetworkData
 {
-    public required RevolverData data;
+    public string store = string.Empty;
+    public int index;
+    public int capacity;
+    public int basecapacity;
     public NetEntity[] loadedNet = Array.Empty<NetEntity>();
 }
 
 [Serializable, NetSerializable, DataDefinition]
-public partial class RevolverDataState : IgnorableComponentState
+public partial class RevolverDataState : IComponentState
 {
+    public OxydTargetedAck Ack;
     public Dictionary<string, RevolverNetworkData> providers = new();
 }
 
 [RegisterComponent, NetworkedComponent]
-public sealed partial class OxydRevolvingChamberComponent : OxydGunProvidersComponent<RevolverData>;
+public sealed partial class OxydRevolvingChamberComponent : OxydGunProvidersComponent<RevolverData>
+{
+    [ViewVariables]
+    public OxydTargetedAck Ack;
+
+    [ViewVariables, NonSerialized]
+    public List<PendingRevolverOp> PendingOps = new();
+}
 
 [DataDefinition]
 [Serializable, NetSerializable]
@@ -202,7 +256,7 @@ public sealed partial class OxydBulletComponent : Component
     [DataField]
     public EntProtoId projectileEntity = default!;
     [DataField]
-    public EntProtoId casingEntity = default!;
+    public EntProtoId? casingEntity;
 }
 
 [RegisterComponent]
@@ -211,7 +265,7 @@ public sealed partial class OxydHitscanProjectileComponent : Component;
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class OxydMagazineComponent : Component
 {
-    [DataField] public string storeKey = string.Empty;
+    [DataField] public string storeKey = SharedOxydGunSystem.oxydContents;
     [DataField("capacity"), AutoNetworkedField] public uint maxBullets = 1;
     [DataField] public EntityWhitelist whitelist = new();
 }

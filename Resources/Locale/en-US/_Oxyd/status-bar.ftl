@@ -1,0 +1,9 @@
+status-bar-health-tooltip = Health
+status-bar-sanity-tooltip = Sanity
+status-bar-nsa-tooltip = Neural System Activity (NSA)
+status-bar-nutrition-tooltip = Hunger
+status-bar-temperature-tooltip = Body Temperature
+status-bar-energy-tooltip = Stamina
+status-bar-pressure-tooltip = Perceived Pressure
+status-bar-breath-tooltip = Breathing
+status-bar-internals-tooltip = Toggle Internals

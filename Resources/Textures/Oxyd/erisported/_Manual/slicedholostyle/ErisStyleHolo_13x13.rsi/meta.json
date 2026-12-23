@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "size": {
+    "x": 13,
+    "y": 13
+  },
+  "states": [
+    {
+      "name": "bionics"
+    },
+    {
+      "name": "t18"
+    }
+  ]
+}

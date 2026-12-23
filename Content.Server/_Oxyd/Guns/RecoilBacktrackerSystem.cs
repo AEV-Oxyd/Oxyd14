@@ -1,99 +1,87 @@
-using System.Linq;
+using Content.Shared._Oxyd.Framework.Collections;
 using Content.Shared._Oxyd.OxydGunSystem;
-using Content.Shared.Fluids;
-using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Guns;
 
 /// <summary>
-/// This handles...
+/// Tracks historical recoil per tick using <see cref="TickRollingDictionary{TValue}"/>.
+/// Safe against uint underflow for future or out-of-order ticks.
 /// </summary>
 public sealed partial class RecoilBacktrackerSystem : EntitySystem
 {
-    [Dependency] public IGameTiming _timing = default!;
-    /// <inheritdoc/>
-    public override void Initialize()
-    {
-        SubscribeLocalEvent<PlayerRecoilBacktrackerComponent, RecoilChangedEvent>(OnRecoilChange);
-        SubscribeLocalEvent<PlayerRecoilBacktrackerComponent, ComponentStartup>(OnStart);
-        SubscribeLocalEvent<PlayerRecoilBacktrackerComponent, GunGetInaccuracyEvent>(OnRequestRecoil);
+    [Dependency] private IGameTiming _timing = default!;
 
-    }
-
-    public void OnRequestRecoil(Entity<PlayerRecoilBacktrackerComponent> ent, ref GunGetInaccuracyEvent args)
+    [SubscribeLocalEvent]
+    private void OnRequestRecoil(Entity<PlayerRecoilBacktrackerComponent> ent, ref GunGetInaccuracyEvent args)
     {
-        // same tick is handled by normal recoil!
-        if (_timing.CurTick.Value - args.simTick.Value == 0)
+        if (args.simTick == _timing.CurTick)
             return;
         if (!TryComp<RecoilHandlerComponent>(ent, out var rcomp))
             return;
-        args.addedInaccuracy += SharedOxydGunSystem.getRecoilDeviation(rcomp.currentRecoil, rcomp.maxRecoil, rcomp.maxDeviation);
+        if (ent.Comp.Recoils.TryGetFloor(args.simTick, out _, out var historicalRecoil))
+            args.addedInaccuracy += SharedOxydGunSystem.getRecoilDeviation(historicalRecoil, rcomp.maxRecoil, rcomp.maxDeviation);
     }
 
-    public void OnStart(Entity<PlayerRecoilBacktrackerComponent> ent, ref ComponentStartup args)
+    [SubscribeLocalEvent]
+    private void OnStart(Entity<PlayerRecoilBacktrackerComponent> ent, ref ComponentStartup args)
     {
         if (!TryComp<RecoilHandlerComponent>(ent, out var recoil))
             return;
-        var ticksToDo = (uint)ServerOxydGunSystem.MaxTicksIncosistencyBehind;
-        while (ticksToDo > 0)
+
+        var curTick = _timing.CurTick;
+        if (curTick == GameTick.Zero)
         {
-            ent.Comp.recoils.Add(_timing.CurTick.Value-ticksToDo, recoil.currentRecoil);
-            ticksToDo--;
+            ent.Comp.Recoils.Set(GameTick.Zero, Math.Clamp(recoil.currentRecoil, 0f, recoil.maxRecoil));
+            return;
         }
+
+        var ticksToDo = (uint)Math.Max(1, ServerOxydGunSystem.MaxTicksIncosistencyBehind);
+        var startTick = curTick.Value > ticksToDo ? new GameTick(curTick.Value - ticksToDo) : GameTick.First;
+        ent.Comp.Recoils.FillRange(startTick, curTick, Math.Clamp(recoil.currentRecoil, 0f, recoil.maxRecoil));
     }
 
-    public void OnRecoilChange(Entity<PlayerRecoilBacktrackerComponent> ent, ref RecoilChangedEvent args)
+    [SubscribeLocalEvent]
+    private void OnRecoilChange(Entity<PlayerRecoilBacktrackerComponent> ent, ref RecoilChangedEvent args)
     {
         if (!TryComp<RecoilHandlerComponent>(ent, out var recoilCom))
             return;
-        var tickDiff = _timing.CurTick.Value - args.fromTick.Value;
-        if (tickDiff > 0 && ent.Comp.recoils.ContainsKey(args.fromTick.Value))
+
+        var clampedCurrent = Math.Clamp(args.currentRecoil, 0f, recoilCom.maxRecoil);
+        var signedDiff = TickRollingDictionary<float>.SignedTickDelta(args.fromTick, _timing.CurTick);
+
+        if (signedDiff > 0 && ent.Comp.Recoils.TryGetValue(args.fromTick, out var prevRecoil))
         {
-            //Log.Debug($"Before with tick diff of {tickDiff}");
-            //var outstf = ent.Comp.recoils.Select((key, value) => { return $"to {_timing.CurTick.Value - key.Key}:={key.Value} ";});
-            //Log.Debug($"{string.Join("", outstf)}");
+            var deltaDiff = clampedCurrent - prevRecoil;
+            ent.Comp.Recoils.Set(args.fromTick, clampedCurrent);
 
-            var deltaDiff = ent.Comp.recoils[args.fromTick.Value] - args.currentRecoil;
-
-            ent.Comp.recoils[args.fromTick.Value] = args.currentRecoil;
-            tickDiff--;
-            while (tickDiff > 0)
+            for (var offset = 1; offset < signedDiff; offset++)
             {
+                var targetTick = new GameTick(args.fromTick.Value + (uint)offset);
                 var recoilLoss = 0f;
-                var targetTick = _timing.CurTick.Value - tickDiff;
-                if (tickDiff > 1)
+                if (offset + 1 < signedDiff &&
+                    ent.Comp.Recoils.TryGetValue(targetTick, out var currVal) &&
+                    ent.Comp.Recoils.TryGetValue(new GameTick(targetTick.Value + 1), out var nextVal))
                 {
-                    var stepChange = ent.Comp.recoils[targetTick] - ent.Comp.recoils[targetTick + 1];
+                    var stepChange = currVal - nextVal;
                     if (stepChange < recoilCom.lossPerTick)
                         recoilLoss = recoilCom.lossPerTick - stepChange;
                 }
 
-                ent.Comp.recoils[targetTick] += Math.Clamp(deltaDiff - recoilLoss, 0, recoilCom.maxRecoil);
-                tickDiff--;
+                if (ent.Comp.Recoils.TryGetValue(targetTick, out var existing))
+                {
+                    var applied = deltaDiff > 0f
+                        ? MathF.Max(0f, deltaDiff - recoilLoss)
+                        : deltaDiff;
+                    ent.Comp.Recoils.Set(targetTick, Math.Clamp(existing + applied, 0f, recoilCom.maxRecoil));
+                }
             }
-            //Log.Debug($"after");
-            //var outstf2 = ent.Comp.recoils.Select((key, value) => { return $"to {_timing.CurTick.Value - key.Key}:={key.Value} ";});
-            //Log.Debug($"{string.Join("", outstf2)}");
-
-
-
         }
         else
         {
-            if (ent.Comp.recoils.ContainsKey(args.fromTick.Value))
-                ent.Comp.recoils[args.fromTick.Value] = Math.Clamp(args.currentRecoil, 0, recoilCom.maxRecoil);
-            else
-                ent.Comp.recoils.Add(args.fromTick.Value, Math.Clamp(args.currentRecoil, 0, recoilCom.maxRecoil));
+            ent.Comp.Recoils.Set(args.fromTick, clampedCurrent);
         }
 
-        if (ent.Comp.recoils.Count > ServerOxydGunSystem.MaxTicksIncosistencyBehind * 2)
-        {
-            ent.Comp.recoils = ent.Comp.recoils.Where((pair, i) =>
-            {
-                return !(_timing.CurTick.Value - pair.Key > ServerOxydGunSystem.MaxTicksIncosistencyBehind);
-            }).ToDictionary();
-        }
+        ent.Comp.Recoils.PruneOlderThanAge(_timing.CurTick, (uint)Math.Max(1, ServerOxydGunSystem.MaxTicksIncosistencyBehind));
     }
-
 }

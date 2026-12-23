@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared._Oxyd.Computers.Cameras;
+using Content.Shared._Oxyd.Damage;
 using Content.Shared.Chat;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage.Components;
@@ -127,7 +128,9 @@ public sealed partial class OxydCameraSystem
         if (!Exists(args.Thrown) || !Exists(args.Target))
             return;
 
-        if (!_mobStateQuery.HasComp(args.Target) && !HasComp<DamageableComponent>(args.Target))
+        if (!_mobStateQuery.HasComp(args.Target) &&
+            !HasComp<OxydDamageableComponent>(args.Target) &&
+            !HasComp<DamageableComponent>(args.Target))
             return;
 
         var throwerUid = args.Component.Thrower is { Valid: true } t && Exists(t) ? t : (EntityUid?) null;

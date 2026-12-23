@@ -2,10 +2,7 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
-using System.Reflection;
-using System.Runtime.Intrinsics;
 using Content.Shared._Oxyd.OxydGunSystem;
-using Content.Shared.Damage;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Whitelist;
 using Robust.Shared;
@@ -22,27 +19,9 @@ using Robust.Shared.Utility;
 namespace Content.Shared._Oxyd.Framework;
 
 
-public static class DamageHelpers
-{
-    public static DamageSpecifier multiply(DamageSpecifier first, DamageSpecifier second)
-    {
-        var newSpec = new DamageSpecifier(first);
-        foreach (var (damageType, multiplier) in first.DamageDict)
-        {
-            if (second.DamageDict.ContainsKey(damageType))
-                newSpec.DamageDict[damageType] *= multiplier;
-            else
-                newSpec.DamageDict.Add(
-                    damageType,
-                    second.DamageDict.GetValueOrDefault(damageType) * multiplier
-                );
-        }
-
-        return newSpec;
-    }
-}/// <summary>
- ///  FLAG HELPERS. ONLY VALID FOR POSITIVE VALUES
- /// </summary>
+/// <summary>
+/// FLAG HELPERS. ONLY VALID FOR POSITIVE VALUES
+/// </summary>
 public static class FH
 {
     public static bool hasAny(COM a, COM b)
@@ -70,42 +49,15 @@ public static class FH
 
 public partial class SharedOxydHelpers : EntitySystem
 {
-    [Dependency] private  INetManager _netManager = default!;
-    [Dependency] private ISharedPlayerManager playman = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private  IConfigurationManager _config = default!;
-    [Dependency] private  EntityWhitelistSystem _whitelistSystem = default!;
+    [Dependency] private IConfigurationManager _config = default!;
+    [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private SharedContainerSystem containers = default!;
-    public HashSet<EntityUid> queued = new HashSet<EntityUid>();
-
-    public override void Initialize()
-    {
-        UpdatesBefore.Add(typeof(SharedTransformSystem));
-        UpdatesBefore.Add(typeof(SharedPhysicsSystem));
-    }
 
     public float getRangeToPvsMultiplier(float range)
     {
         return 2*range / _config.GetCVar(CVars.NetMaxUpdateRange);
     }
 
-    public void QueueDel(EntityUid uid)
-    {
-        Log.Error($"Queuing {uid} for deletion");
-        if (_netManager.IsClient)
-        {
-            queued.Add(uid);
-        }
-        else
-            base.QueueDel(uid);
-    }
-
-    public bool shouldIgnoreState(IComponentState? state)
-    {
-        if (state is IgnorableComponentState cast && playman.LocalEntity is EntityUid real && cast.ignore == GetNetEntity(real) && !TerminatingOrDeleted(real))
-            return true;
-        return false;
-    }
     public List<EntityUid> extractEntitities(object? variable, List<EntityUid>? lst)
     {
         lst ??= new();
@@ -142,6 +94,8 @@ public partial class SharedOxydHelpers : EntitySystem
         targets.Enqueue(uid);
         while (targets.TryDequeue(out var targetEnt))
         {
+            if (!cq.HasComp(targetEnt))
+                continue;
             foreach (var storer in containers.GetAllContainers(targetEnt))
             {
 
@@ -222,21 +176,8 @@ public partial class SharedOxydHelpers : EntitySystem
         var isvalid = true;
         if(slot.Whitelist != null && !_whitelistSystem.IsWhitelistPass(slot.Whitelist, item))
             isvalid = false;
-        if(slot.Blacklist != null && _whitelistSystem.IsWhitelistFail(slot.Blacklist, item))
+        if(slot.Blacklist != null && _whitelistSystem.IsWhitelistPass(slot.Blacklist, item))
             isvalid = false;
         return isvalid;
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        foreach (var uid in queued)
-        {
-            if (TerminatingOrDeleted(uid))
-                continue;
-            SetPaused(uid, true);
-            _transform.DetachEntity(uid);
-        }
-        queued.Clear();
     }
 }

@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Limbs;
 using Content.Shared.Clothing.EntitySystems;
 using Content.Shared.Timing.Components;
 using JetBrains.Annotations;
@@ -21,8 +22,13 @@ public sealed class UseInHandEvent : HandledEntityEventArgs
     /// </summary>
     public bool ApplyDelay = true;
 
-    public UseInHandEvent(EntityUid user)
+    public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
+
+    public UseInHandEvent(EntityUid user, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         User = user;
+        TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }

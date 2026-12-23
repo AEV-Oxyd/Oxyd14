@@ -14,9 +14,12 @@ namespace Content.Client.UserInterface.Systems.Ghost.Controls.Roles
     {
         public event Action<GhostRoleInfo>? OnRoleRequestButtonClicked;
         public event Action<GhostRoleInfo>? OnRoleFollow;
+        public event Action<string, bool>? OnRolePreferenceToggled;
 
         private Dictionary<(string name, string description), Collapsible> _collapsibleBoxes = new();
         private HashSet<(string name, string description)> _uncollapsedStates = new();
+        private readonly Dictionary<GhostRoleCategory, BoxContainer> _categoryContainers = new();
+        private readonly Dictionary<GhostRoleCategory, BoxContainer> _categorySections = new();
 
         public GhostRolesWindow()
         {
@@ -28,6 +31,56 @@ namespace Content.Client.UserInterface.Systems.Ghost.Controls.Roles
             NoRolesMessage.Visible = true;
             EntryContainer.RemoveAllChildren();
             _collapsibleBoxes.Clear();
+            _categoryContainers.Clear();
+            _categorySections.Clear();
+        }
+
+        private BoxContainer GetOrCreateCategoryContainer(GhostRoleCategory category)
+        {
+            if (_categoryContainers.TryGetValue(category, out var existing))
+                return existing;
+
+            var title = category switch
+            {
+                GhostRoleCategory.Antagonistic => "Antagonistic",
+                GhostRoleCategory.Neutral => "Neutral",
+                GhostRoleCategory.FriendlyNpc => "Friendly NPCs",
+                _ => category.ToString()
+            };
+
+            var section = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Vertical,
+                Margin = new Thickness(0, 0, 0, 10),
+            };
+
+            var header = new Label
+            {
+                Text = title,
+                StyleClasses = { "LabelHeading" },
+                Margin = new Thickness(4, 2, 4, 4),
+            };
+
+            var content = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Vertical,
+            };
+
+            section.AddChild(header);
+            section.AddChild(content);
+
+            _categorySections[category] = section;
+            _categoryContainers[category] = content;
+
+            // Keep sections in consistent order: Antagonistic, Neutral, FriendlyNpc
+            EntryContainer.RemoveAllChildren();
+            foreach (var cat in new[] { GhostRoleCategory.Antagonistic, GhostRoleCategory.Neutral, GhostRoleCategory.FriendlyNpc })
+            {
+                if (_categorySections.TryGetValue(cat, out var sec))
+                    EntryContainer.AddChild(sec);
+            }
+
+            return content;
         }
 
         public void SaveCollapsibleBoxesStates()
@@ -56,13 +109,28 @@ namespace Content.Client.UserInterface.Systems.Ghost.Controls.Roles
 
             var ghostRoleInfos = roles.ToList();
             var rolesCount = ghostRoleInfos.Count;
+            var first = ghostRoleInfos[0];
+            var targetContainer = GetOrCreateCategoryContainer(first.Category);
 
             var info = new GhostRoleInfoBox(name, description);
             var buttons = new GhostRoleButtonsBox(hasAccess, reason, ghostRoleInfos, spriteSystem);
             buttons.OnRoleSelected += OnRoleRequestButtonClicked;
             buttons.OnRoleFollow += OnRoleFollow;
 
-            EntryContainer.AddChild(info);
+            targetContainer.AddChild(info);
+
+            if (!string.IsNullOrEmpty(first.PreferenceId))
+            {
+                var alertToggle = new CheckBox
+                {
+                    Text = "Alert me for this role's lottery",
+                    Pressed = first.AlertPreference,
+                    Margin = new Thickness(8, 0, 8, 2),
+                };
+                var prefId = first.PreferenceId;
+                alertToggle.OnToggled += args => OnRolePreferenceToggled?.Invoke(prefId, args.Pressed);
+                targetContainer.AddChild(alertToggle);
+            }
 
             if (rolesCount > 1)
             {
@@ -89,12 +157,12 @@ namespace Content.Client.UserInterface.Systems.Ghost.Controls.Roles
 
                 body.AddChild(buttons);
 
-                EntryContainer.AddChild(collapsible);
+                targetContainer.AddChild(collapsible);
                 _collapsibleBoxes.Add(key, collapsible);
             }
             else
             {
-                EntryContainer.AddChild(buttons);
+                targetContainer.AddChild(buttons);
             }
         }
     }

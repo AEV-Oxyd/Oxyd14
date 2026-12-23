@@ -169,13 +169,19 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     {
         if (gun.Comp.safety || !firemodePrototype.Active)
         {
-            Log.Debug("wait cancel: safety-active");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug("wait cancel: safety-active");
+#endif
             ResetFiremode(firemodePrototype, gun, shooter);
             return false;
         }
         if (effect.skip)
         {
-            Log.Debug("wait cancel: skip");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug("wait cancel: skip");
+#endif
             effect.skip = false;
             return true;
         }
@@ -184,7 +190,11 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         var usedBudget = needTime < firemodePrototype.timeBudget ? needTime : firemodePrototype.timeBudget;
         effect.alreadyWaited += usedBudget;
         firemodePrototype.timeBudget -= usedBudget;
-        Log.Debug($"consumed:{usedBudget.Milliseconds}ms,storing:{effect.alreadyWaited.Milliseconds}ms");
+        firemodePrototype.spentBudget += usedBudget;
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"consumed:{usedBudget.Milliseconds}ms,storing:{effect.alreadyWaited.Milliseconds}ms");
+#endif
         if (effect.alreadyWaited < effect.waitPeriod)
         {
             return false;

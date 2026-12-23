@@ -1,3 +1,7 @@
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
+using Robust.Shared.Prototypes;
+
 namespace Content.Shared.Body.Events;
 
 /// <summary>
@@ -32,3 +36,9 @@ public readonly record struct ApplyMetabolicMultiplierEvent(float Multiplier)
     /// </summary>
     public readonly float Multiplier = Multiplier;
 }
+
+/// <summary>
+/// Raised locally on the metabolizing entity whenever a reagent quantity is actually metabolized.
+/// </summary>
+[ByRefEvent]
+public readonly record struct ReagentMetabolizedEvent(ProtoId<ReagentPrototype> Reagent, FixedPoint2 Quantity);

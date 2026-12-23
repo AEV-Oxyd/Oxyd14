@@ -1,47 +1,60 @@
-using System.Linq;
 using Content.Shared._Oxyd.Framework;
 using Robust.Client.GameObjects;
 using Robust.Client.Player;
-using Robust.Shared.Physics;
-using Robust.Shared.Physics.Components;
 
 namespace Content.Client._Oxyd.Framework;
 
 /// <summary>
-/// This handles...
+/// Hides and suppresses local collisions for server-authoritative entities marked to be ignored
+/// by a specific actor (broadcast-and-filter using a single 4-byte NetEntity).
 /// </summary>
-public sealed partial  class OxydClientsidePleaseIgnoreSystem : EntitySystem
+public sealed partial class OxydClientsidePleaseIgnoreSystem : EntitySystem
 {
     [Dependency] private IPlayerManager _playerManager = default!;
-    private EntityQuery<ClientsidePleaseIgnoreComponent> ignore;
-    /// <inheritdoc/>
+    [Dependency] private SpriteSystem _sprite = default!;
+
+    private EntityQuery<ClientsidePleaseIgnoreComponent> _ignoreQuery;
+    private EntityQuery<SpriteComponent> _spriteQuery;
+
     public override void Initialize()
     {
-        SubscribeLocalEvent<ClientsidePleaseIgnoreComponent, ComponentInit>(Purge);
-        ignore = GetEntityQuery<ClientsidePleaseIgnoreComponent>();
+        base.Initialize();
+        _ignoreQuery = GetEntityQuery<ClientsidePleaseIgnoreComponent>();
+        _spriteQuery = GetEntityQuery<SpriteComponent>();
     }
 
-    public void Purge(Entity<ClientsidePleaseIgnoreComponent> obj,ref ComponentInit componentAdd)
+    [SubscribeLocalEvent]
+    private void OnIgnoreStartup(Entity<ClientsidePleaseIgnoreComponent> ent, ref ComponentStartup args)
     {
-        if (_playerManager.LocalSession is null)
-            return;
-        if (obj.Comp.forSessions.Contains(_playerManager.LocalSession.Name))
-        {
-            RemComp<SpriteComponent>(obj);
-        }
+        TryHide(ent);
+    }
 
+    [SubscribeLocalEvent]
+    private void OnIgnoreAfterState(Entity<ClientsidePleaseIgnoreComponent> ent, ref AfterAutoHandleStateEvent args)
+    {
+        TryHide(ent);
+    }
+
+    private void TryHide(Entity<ClientsidePleaseIgnoreComponent> obj)
+    {
+        if (_playerManager.LocalEntity is not { } local || TerminatingOrDeleted(local))
+            return;
+
+        if (obj.Comp.IgnoreActor != NetEntity.Invalid &&
+            obj.Comp.IgnoreActor == GetNetEntity(local) &&
+            _spriteQuery.TryComp(obj.Owner, out var sprite))
+        {
+            _sprite.SetVisible((obj.Owner, sprite), false);
+        }
     }
 
     public bool shouldIgnore(EntityUid uid)
     {
-        if (_playerManager.LocalSession is null)
-            return true;
+        if (_playerManager.LocalEntity is not { } local || TerminatingOrDeleted(local))
+            return false;
 
-        if (ignore.TryGetComponent(uid, out var comp) &&  comp.forSessions.Contains(_playerManager.LocalSession.Name))
-        {
-            return true;
-        }
-
-        return false;
+        return _ignoreQuery.TryGetComponent(uid, out var comp) &&
+               comp.IgnoreActor != NetEntity.Invalid &&
+               comp.IgnoreActor == GetNetEntity(local);
     }
 }

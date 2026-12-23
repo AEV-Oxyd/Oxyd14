@@ -25,7 +25,6 @@ namespace Content.Client.UserInterface.Systems.Storage.Controls;
 public sealed partial class StorageWindow : BaseWindow
 {
     [Dependency] private IEntityManager _entity = default!;
-    private OxTagController tags = default!;
     private readonly StorageUIController _storageController;
 
     public EntityUid? StorageEntity;
@@ -81,7 +80,6 @@ public sealed partial class StorageWindow : BaseWindow
         Resizable = false;
 
         _storageController = UserInterfaceManager.GetUIController<StorageUIController>();
-        tags = UserInterfaceManager.GetUIController<OxTagController>();
 
         OnThemeUpdated();
 

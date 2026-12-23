@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Limbs;
 using JetBrains.Annotations;
 
 namespace Content.Shared.Interaction;
@@ -18,10 +19,15 @@ public sealed class InteractHandEvent : HandledEntityEventArgs
     /// </summary>
     public EntityUid Target { get; }
 
-    public InteractHandEvent(EntityUid user, EntityUid target)
+    public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
+
+    public InteractHandEvent(EntityUid user, EntityUid target, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         User = user;
         Target = target;
+        TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }
 
@@ -41,10 +47,15 @@ public sealed class UserInteractHandEvent : HandledEntityEventArgs
     /// </summary>
     public EntityUid Target { get; }
 
-    public UserInteractHandEvent(EntityUid user, EntityUid target)
+    public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
+
+    public UserInteractHandEvent(EntityUid user, EntityUid target, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         User = user;
         Target = target;
+        TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }
 
@@ -56,8 +67,13 @@ public sealed class BeforeInteractHandEvent : HandledEntityEventArgs
 {
     public EntityUid Target { get; }
 
-    public BeforeInteractHandEvent(EntityUid target)
+    public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
+
+    public BeforeInteractHandEvent(EntityUid target, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         Target = target;
+        TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }

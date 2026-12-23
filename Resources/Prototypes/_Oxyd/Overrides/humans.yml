@@ -12,6 +12,10 @@
         - Universal
     - type: Inventory
       templateId: oxydhuman
+    - type: OxydDamageable
+      usesLimbs: true
+    - type: OxydMobThresholds
+    - type: OxydLagCompensated
 
 - type: entity
   parent: MobHumanOxyd

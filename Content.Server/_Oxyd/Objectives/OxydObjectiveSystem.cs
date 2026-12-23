@@ -1,82 +1,165 @@
-using System.Linq;
+using Content.Server._Oxyd.Framework.Objectives;
+using Content.Shared._Oxyd.Framework.Objectives;
 using Content.Shared._Oxyd.Objectives;
 using Content.Shared.Body.Events;
-using Content.Shared.Chemistry.Components;
-using Content.Shared.Chemistry.EntitySystems;
-using Content.Shared.Mind.Components;
-using Content.Shared.Nutrition;
 using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Objectives.Components;
-using Robust.Shared.Utility;
 
 namespace Content.Server._Oxyd.Objectives;
 
 /// <summary>
-/// This handles...
+/// Tracks progress for Oxyd flavor-tasting and reagent-metabolizing objectives and notifies
+/// <see cref="OxydObjectiveMonitorSystem"/> on each change.
 /// </summary>
-public sealed  partial class OxydObjectiveSystem : EntitySystem
+public sealed partial class OxydObjectiveSystem : EntitySystem
 {
+    [Dependency] private OxydObjectiveMonitorSystem _monitor = default!;
 
-    /// <inheritdoc/>
+    private EntityQuery<ObjectiveEventOnCompleteComponent> _activeMonitorQuery;
+
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<ExperienceFlavourObjectiveComponent, ObjectiveAfterAssignEvent>(AfterAssignExperience);
-        SubscribeLocalEvent<ExperienceFlavourObjectiveComponent, ObjectiveGetProgressEvent>(OnRequestProgressFlavor);
-        SubscribeLocalEvent<ExperienceFlavourObjectiveTrackerComponent, FlavorProfileModificationEvent>(OnFlavorIngest);
-        SubscribeLocalEvent<MetabolizeReagentObjectiveComponent, ObjectiveAfterAssignEvent>(AfterAssignMetabolize);
-        SubscribeLocalEvent<MetabolizeReagentObjectiveTrackerComponent, SolutionChangedEvent>(MetabolizeObjectiveHandle);
+        _activeMonitorQuery = GetEntityQuery<ObjectiveEventOnCompleteComponent>();
     }
 
     [SubscribeLocalEvent]
-    void MetabolizeReagentGetProgress(Entity<MetabolizeReagentObjectiveComponent> ent,
-        ref ObjectiveGetProgressEvent args)
+    private void MetabolizeReagentGetProgress(Entity<MetabolizeReagentObjectiveComponent> ent, ref ObjectiveGetProgressEvent args)
     {
-        args.Progress = (ent.Comp.metabolized + 0.01f) / ent.Comp.metabolizeTimes;
+        args.Progress = ent.Comp.metabolizeTimes <= 0
+            ? 1f
+            : Math.Clamp((float)ent.Comp.metabolized / ent.Comp.metabolizeTimes, 0f, 1f);
     }
 
-    void AfterAssignMetabolize(Entity<MetabolizeReagentObjectiveComponent> ent,ref ObjectiveAfterAssignEvent args)
+    [SubscribeLocalEvent]
+    private void AfterAssignMetabolize(Entity<MetabolizeReagentObjectiveComponent> ent, ref ObjectiveAfterAssignEvent args)
     {
-        if (args.Mind.CurrentEntity is EntityUid valid)
+        if (args.Mind.CurrentEntity is EntityUid valid && !TerminatingOrDeleted(valid))
         {
-            var c = EnsureComp<MetabolizeReagentObjectiveTrackerComponent>(valid);
-            c.origin.Add(ent);
+            ent.Comp.TrackedEntity = valid;
+            var tracker = EnsureComp<MetabolizeReagentObjectiveTrackerComponent>(valid);
+            if (!tracker.origin.Contains(ent))
+                tracker.origin.Add(ent);
         }
     }
 
-    void MetabolizeObjectiveHandle(Entity<MetabolizeReagentObjectiveTrackerComponent> ent, ref SolutionChangedEvent args)
+    [SubscribeLocalEvent]
+    private void OnMetabolizeObjectiveShutdown(Entity<MetabolizeReagentObjectiveComponent> ent, ref ComponentShutdown args)
     {
-        var refCast = args.Solution.Comp.Solution;
-        foreach (var target in ent.Comp.origin)
+        if (ent.Comp.TrackedEntity is not { } tracked ||
+            TerminatingOrDeleted(tracked) ||
+            !TryComp<MetabolizeReagentObjectiveTrackerComponent>(tracked, out var tracker))
+            return;
+
+        tracker.origin.RemoveAll(x => x.Owner == ent.Owner || TerminatingOrDeleted(x.Owner) || EntityManager.IsQueuedForDeletion(x.Owner));
+        if (tracker.origin.Count == 0)
+            RemCompDeferred<MetabolizeReagentObjectiveTrackerComponent>(tracked);
+    }
+
+    [SubscribeLocalEvent]
+    private void MetabolizeObjectiveHandle(Entity<MetabolizeReagentObjectiveTrackerComponent> ent, ref ReagentMetabolizedEvent args)
+    {
+        for (var i = ent.Comp.origin.Count - 1; i >= 0; i--)
         {
-            if (target.Comp.reagents.Any(thing => refCast.ContainsPrototype(thing)))
+            var target = ent.Comp.origin[i];
+            if (IsObjectiveInactive(target.Owner))
+            {
+                ent.Comp.origin.RemoveAt(i);
+                continue;
+            }
+
+            if (target.Comp.reagents.Contains(args.Reagent))
+            {
                 target.Comp.metabolized++;
+                _monitor.NotifyProgressChanged(target.Owner);
+
+                if (IsObjectiveInactive(target.Owner))
+                {
+                    ent.Comp.origin.RemoveAt(i);
+                }
+            }
         }
+
+        if (ent.Comp.origin.Count == 0)
+            RemCompDeferred<MetabolizeReagentObjectiveTrackerComponent>(ent);
     }
 
-    void OnRequestProgressFlavor(Entity<ExperienceFlavourObjectiveComponent> ent, ref ObjectiveGetProgressEvent args)
+    [SubscribeLocalEvent]
+    private void OnRequestProgressFlavor(Entity<ExperienceFlavourObjectiveComponent> ent, ref ObjectiveGetProgressEvent args)
     {
-        args.Progress = (ent.Comp.experienced+0.1f) / ent.Comp.timesToExperience;
+        args.Progress = ent.Comp.timesToExperience <= 0
+            ? 1f
+            : Math.Clamp((float)ent.Comp.experienced / ent.Comp.timesToExperience, 0f, 1f);
     }
 
-
-    void OnFlavorIngest(Entity<ExperienceFlavourObjectiveTrackerComponent> ent, ref FlavorProfileModificationEvent ev)
+    [SubscribeLocalEvent]
+    private void OnFlavorIngest(Entity<ExperienceFlavourObjectiveTrackerComponent> ent, ref FlavorProfileModificationEvent ev)
     {
-        var refCast = ev.Flavors;
-        foreach (var flavorTarget in ent.Comp.origin)
+        if (ev.User != ent.Owner)
+            return;
+
+        for (var i = ent.Comp.origin.Count - 1; i >= 0; i--)
         {
-            if (flavorTarget.Comp.flavours.Any(targ => refCast.Contains(targ)))
-                flavorTarget.Comp.experienced++;
+            var target = ent.Comp.origin[i];
+            if (IsObjectiveInactive(target.Owner))
+            {
+                ent.Comp.origin.RemoveAt(i);
+                continue;
+            }
+
+            var matched = false;
+            foreach (var flavor in target.Comp.flavours)
+            {
+                if (ev.Flavors.Contains(flavor))
+                {
+                    matched = true;
+                    break;
+                }
+            }
+
+            if (!matched)
+                continue;
+
+            target.Comp.experienced++;
+            _monitor.NotifyProgressChanged(target.Owner);
+
+            if (IsObjectiveInactive(target.Owner))
+            {
+                ent.Comp.origin.RemoveAt(i);
+            }
+        }
+
+        if (ent.Comp.origin.Count == 0)
+            RemCompDeferred<ExperienceFlavourObjectiveTrackerComponent>(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void AfterAssignExperience(Entity<ExperienceFlavourObjectiveComponent> ent, ref ObjectiveAfterAssignEvent args)
+    {
+        if (args.Mind.CurrentEntity is EntityUid valid && !TerminatingOrDeleted(valid))
+        {
+            ent.Comp.TrackedEntity = valid;
+            var tracker = EnsureComp<ExperienceFlavourObjectiveTrackerComponent>(valid);
+            if (!tracker.origin.Contains(ent))
+                tracker.origin.Add(ent);
         }
     }
 
-    void AfterAssignExperience(Entity<ExperienceFlavourObjectiveComponent> ent, ref ObjectiveAfterAssignEvent args)
+    [SubscribeLocalEvent]
+    private void OnExperienceObjectiveShutdown(Entity<ExperienceFlavourObjectiveComponent> ent, ref ComponentShutdown args)
     {
-        if (args.Mind.CurrentEntity is EntityUid valid)
-        {
-            var c = EnsureComp<ExperienceFlavourObjectiveTrackerComponent>(valid);
-            c.origin.Add(ent);
-        }
+        if (ent.Comp.TrackedEntity is not { } tracked ||
+            TerminatingOrDeleted(tracked) ||
+            !TryComp<ExperienceFlavourObjectiveTrackerComponent>(tracked, out var tracker))
+            return;
+
+        tracker.origin.RemoveAll(x => x.Owner == ent.Owner || TerminatingOrDeleted(x.Owner) || EntityManager.IsQueuedForDeletion(x.Owner));
+        if (tracker.origin.Count == 0)
+            RemCompDeferred<ExperienceFlavourObjectiveTrackerComponent>(tracked);
+    }
+
+    private bool IsObjectiveInactive(EntityUid uid)
+    {
+        return TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid) || !_activeMonitorQuery.HasComp(uid);
     }
 }
-

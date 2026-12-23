@@ -1,5 +1,5 @@
 - type: entity
-  parent: [ ClothingHeadHardsuitBase , ClothingHeadSuitWithLightBase]
+  parent: ErisPortedClothingHeadHardsuitWithLightBase
   id: erisport_One_Star_Voidsuit_Helmet
   name: One Star Voidsuit Helmet
   description: A lightweight bubble helmet providing unrestricted vision and protection from space with a light on top. The glass is plasma-reinforced and could easily stop a rifle round.
@@ -23,4 +23,9 @@
   - type: IngestionBlocker
   - type: Item
     size: Normal
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
 

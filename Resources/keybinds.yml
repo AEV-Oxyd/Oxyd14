@@ -247,6 +247,16 @@ binds:
 - function: OpenInventoryMenu
   type: State
   key: I
+- function: ZoneSelectorDrag
+  type: State
+  key: MouseLeft
+  canFocus: true
+  mod1: Alt
+- function: ZoneSelectorDragSelf
+  type: State
+  key: MouseRight
+  canFocus: true
+  mod1: Alt
 - function: SmartEquipBackpack
   type: State
   key: B

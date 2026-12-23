@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.Limbs;
 using JetBrains.Annotations;
 using Robust.Shared.Map;
 using Robust.Shared.Utility;
@@ -35,7 +36,10 @@ public sealed class InteractUsingEvent : HandledEntityEventArgs
     /// </summary>
     public bool DroppingOverride { get; set; } = false;
 
-    public InteractUsingEvent(EntityUid user, EntityUid used, EntityUid target, EntityCoordinates clickLocation)
+    public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
+
+    public InteractUsingEvent(EntityUid user, EntityUid used, EntityUid target, EntityCoordinates clickLocation, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         // Interact using should not have the same used and target.
         // That should be a use-in-hand event instead.
@@ -46,6 +50,8 @@ public sealed class InteractUsingEvent : HandledEntityEventArgs
         Used = used;
         Target = target;
         ClickLocation = clickLocation;
+        TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }
 
@@ -75,7 +81,10 @@ public sealed class UserInteractUsingEvent : HandledEntityEventArgs
     /// </summary>
     public EntityCoordinates ClickLocation { get; }
 
-    public UserInteractUsingEvent(EntityUid user, EntityUid used, EntityUid target, EntityCoordinates clickLocation)
+    public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
+
+    public UserInteractUsingEvent(EntityUid user, EntityUid used, EntityUid target, EntityCoordinates clickLocation, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         // Interact using should not have the same used and target.
         // That should be a use-in-hand event instead.
@@ -86,6 +95,8 @@ public sealed class UserInteractUsingEvent : HandledEntityEventArgs
         Used = used;
         Target = target;
         ClickLocation = clickLocation;
+        TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }
 
