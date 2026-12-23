@@ -44,12 +44,23 @@ public abstract class StatPanelCategoryHandler : IStatPanelCategoryHandler
     public event Action<string>? AvailabilityChanged;
 
     private bool _active;
+    private bool _dependenciesInjected;
+
+    protected void EnsureDependenciesInjected()
+    {
+        if (_dependenciesInjected)
+            return;
+
+        IoCManager.Resolve<IEntitySystemManager>().DependencyCollection.InjectDependencies(this);
+        _dependenciesInjected = true;
+    }
 
     public void Activate(StatusPanelSystem panelSystem)
     {
         if (_active)
             return;
 
+        EnsureDependenciesInjected();
         _active = true;
         OnActivate(panelSystem);
     }

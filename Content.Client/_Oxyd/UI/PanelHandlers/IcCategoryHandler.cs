@@ -19,11 +19,6 @@ public sealed partial class IcCategoryHandler : StatPanelCategoryHandler
 
     public override string Category => CategoryName;
 
-    public IcCategoryHandler()
-    {
-        IoCManager.Resolve<IEntitySystemManager>().DependencyCollection.InjectDependencies(this);
-    }
-
     protected override void OnActivate(StatusPanelSystem panelSystem)
     {
         _playerManager.LocalPlayerAttached += OnLocalPlayerChanged;
@@ -48,6 +43,8 @@ public sealed partial class IcCategoryHandler : StatPanelCategoryHandler
 
     public override bool IsEntryAvailable(StatPanelEntry entry)
     {
+        EnsureDependenciesInjected();
+
         if (entry.IsAvailable != null)
             return entry.IsAvailable();
 

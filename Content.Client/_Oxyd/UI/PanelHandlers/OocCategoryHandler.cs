@@ -14,11 +14,6 @@ public sealed partial class OocCategoryHandler : StatPanelCategoryHandler
 
     public override string Category => CategoryName;
 
-    public OocCategoryHandler()
-    {
-        IoCManager.Resolve<IEntitySystemManager>().DependencyCollection.InjectDependencies(this);
-    }
-
     protected override void OnActivate(StatusPanelSystem panelSystem)
     {
         _sandboxSystem.SandboxEnabled += NotifyAvailabilityChanged;

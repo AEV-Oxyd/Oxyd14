@@ -62,6 +62,20 @@ public sealed class OxydArmourReduction
 public readonly record struct OxydArmourNetReduction(float Reduction, int LayerIndex);
 
 /// <summary>
+/// Sandbox-safe reference-equality comparer for <typeparamref name="T"/>.
+/// Avoids <c>ReferenceEqualityComparer</c> / <c>RuntimeHelpers.GetHashCode</c>, which are not whitelisted
+/// in <c>Robust.Shared.Sandboxing</c>.
+/// </summary>
+internal sealed class SandboxReferenceComparer<T> : IEqualityComparer<T> where T : class
+{
+    public static readonly SandboxReferenceComparer<T> Instance = new();
+
+    public bool Equals(T? x, T? y) => ReferenceEquals(x, y);
+
+    public int GetHashCode(T obj) => obj.GetHashCode();
+}
+
+/// <summary>
 /// Wire DTO for networking <see cref="OxydArmourRuntime"/> without duplicating shared layer objects
 /// and without transmitting server-only reverse-index structures.
 /// </summary>
@@ -74,7 +88,7 @@ public sealed class OxydArmourNetRuntime
     public static OxydArmourNetRuntime FromRuntime(OxydArmourRuntime runtime)
     {
         var layerList = new List<OxydArmourRuntimeLayer>();
-        var layerIndices = new Dictionary<OxydArmourRuntimeLayer, int>(ReferenceEqualityComparer.Instance);
+        var layerIndices = new Dictionary<OxydArmourRuntimeLayer, int>(SandboxReferenceComparer<OxydArmourRuntimeLayer>.Instance);
         var byLimb = new Dictionary<OxydLimb, Dictionary<OxydDamageType, List<OxydArmourNetReduction>>>(runtime.ByLimb.Count);
 
         foreach (var (limb, byType) in runtime.ByLimb)
@@ -183,10 +197,10 @@ public readonly record struct OxydArmourMappedReduction(
 public sealed class OxydArmourServerIndex
 {
     public readonly Dictionary<OxydArmourRuntimeLayer, List<OxydArmourMappedReduction>> LayerToReductions =
-        new(ReferenceEqualityComparer.Instance);
+        new(SandboxReferenceComparer<OxydArmourRuntimeLayer>.Instance);
 
     public readonly Dictionary<OxydArmourReduction, OxydArmourRuntimeLayer> ReductionToLayer =
-        new(ReferenceEqualityComparer.Instance);
+        new(SandboxReferenceComparer<OxydArmourReduction>.Instance);
 
     public void Clear()
     {
@@ -290,7 +304,7 @@ public sealed class OxydArmourRuntime
             ByLimb = new Dictionary<OxydLimb, Dictionary<OxydDamageType, List<OxydArmourReduction>>>(ByLimb.Count),
         };
 
-        var layerMap = new Dictionary<OxydArmourRuntimeLayer, OxydArmourRuntimeLayer>(ReferenceEqualityComparer.Instance);
+        var layerMap = new Dictionary<OxydArmourRuntimeLayer, OxydArmourRuntimeLayer>(SandboxReferenceComparer<OxydArmourRuntimeLayer>.Instance);
 
         foreach (var (limb, byType) in ByLimb)
         {
@@ -436,7 +450,7 @@ public static class OxydArmourCompiler
             // Gather ordered distinct layers on this limb along with their per-damage-type flat blocks.
             var limbLayers = new List<OxydArmourRuntimeLayer>();
             var limbLayerBlocks = new List<Dictionary<OxydDamageType, float>>();
-            var layerLookup = new Dictionary<OxydArmourRuntimeLayer, int>(ReferenceEqualityComparer.Instance);
+            var layerLookup = new Dictionary<OxydArmourRuntimeLayer, int>(SandboxReferenceComparer<OxydArmourRuntimeLayer>.Instance);
 
             foreach (var (dmgType, reductions) in byType)
             {
