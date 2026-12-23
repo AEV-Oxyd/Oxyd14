@@ -64,6 +64,7 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
     public const float HitscanTickRange = 100f;
 
     public List<Entity<OxydProjectileComponent>> FireNextTick = new();
+    private readonly List<EntityUid> _pendingDelete = new();
 
     public override void Initialize()
     {
@@ -74,6 +75,18 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
 
     public override void Update(float deltaTime)
     {
+        if (_pendingDelete.Count > 0)
+        {
+            for (var i = 0; i < _pendingDelete.Count; i++)
+            {
+                var uid = _pendingDelete[i];
+                if (!TerminatingOrDeleted(uid))
+                    QueueDel(uid);
+            }
+
+            _pendingDelete.Clear();
+        }
+
         processProjectiles(deltaTime);
         FireNextTick.Clear();
     }
@@ -149,6 +162,8 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
     {
         if (hitting == obj.Owner || hitting == obj.Comp.shotBy)
             return false;
+        if (obj.Comp.hits.Count > obj.Comp.maxHits)
+            return false;
         if (obj.Comp.ignoring.Contains(hitting) || obj.Comp.hits.Contains(hitting))
             return false;
         return true;
@@ -157,7 +172,12 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
     public virtual void afterBulletCollide(Entity<OxydProjectileComponent> obj, EntityUid other)
     {
         if (obj.Comp.hits.Count > obj.Comp.maxHits)
-            QueueDel(obj.Owner);
+        {
+            if (_gameTiming.ApplyingState)
+                _pendingDelete.Add(obj.Owner);
+            else
+                QueueDel(obj.Owner);
+        }
     }
 
     [SubscribeLocalEvent]

@@ -1069,7 +1069,14 @@ public abstract partial class SharedOxydGunSystem
     [SubscribeLocalEvent]
     public void MagazineContReset(Entity<OxydMagazineChamberComponent> gun, ref PredContStateReset args)
     {
-        doVisUpdate(gun.Owner);
+        foreach (var (_, data) in gun.Comp.providers)
+        {
+            if (args.resetted.ContainsKey(data.magstore))
+            {
+                doVisUpdate(gun.Owner);
+                break;
+            }
+        }
     }
 
     private void TrySpawnCasing(EntityUid gun, OxydBulletComponent bullet)

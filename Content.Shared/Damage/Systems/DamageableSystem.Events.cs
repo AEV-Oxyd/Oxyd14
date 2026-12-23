@@ -218,7 +218,7 @@ public sealed partial class DamageableSystem
 
     private void OnDamageDealt(Entity<InjurableComponent> ent, ref DamageDealtEvent args)
     {
-        if (!_damageableQuery.TryGetComponent(ent, out var damageable))
+        if (args.ManagedExternally || !_damageableQuery.TryGetComponent(ent, out var damageable))
             return;
 
         var damageDone = new DamageSpecifier();
@@ -250,6 +250,41 @@ public sealed partial class DamageableSystem
 /// </summary>
 [ByRefEvent]
 public record struct BeforeDamageChangedEvent(DamageSpecifier Damage, EntityUid? Origin = null, bool Cancelled = false);
+
+public enum DamageableHealMode : byte
+{
+    Evenly = 0,
+    Distributed = 1,
+}
+
+[ByRefEvent]
+public record struct DamageableChangeOverrideEvent(
+    DamageSpecifier Damage,
+    bool IgnoreResistances,
+    bool InterruptsDoAfters,
+    EntityUid? Origin,
+    bool IgnoreGlobalModifiers,
+    bool Handled = false,
+    DamageSpecifier? Result = null);
+
+[ByRefEvent]
+public record struct DamageableSetOverrideEvent(
+    DamageSpecifier Damage,
+    bool Handled = false);
+
+[ByRefEvent]
+public record struct DamageableSetAllOverrideEvent(
+    FixedPoint2 NewValue,
+    bool Handled = false);
+
+[ByRefEvent]
+public record struct DamageableHealOverrideEvent(
+    DamageableHealMode Mode,
+    FixedPoint2 Amount,
+    ProtoId<DamageGroupPrototype>? Group,
+    EntityUid? Origin,
+    bool Handled = false,
+    DamageSpecifier? Result = null);
 
 /// <summary>
 ///     Raised on an entity when damage is about to be dealt,
@@ -291,7 +326,11 @@ public sealed class DamageModifyEvent(DamageSpecifier damage, EntityUid? origin 
 /// <param name="Origin">The originator of the damage</param>
 /// <param name="InterruptsDoAfters">If the damage being dealt will interrupt do-afters</param>
 [ByRefEvent]
-public readonly record struct DamageDealtEvent(DamageSpecifier Damage, EntityUid? Origin, bool InterruptsDoAfters)
+public readonly record struct DamageDealtEvent(
+    DamageSpecifier Damage,
+    EntityUid? Origin,
+    bool InterruptsDoAfters,
+    bool ManagedExternally = false)
 {
     /// <summary>
     /// A cached version of <see cref="DamageSpecifier.AnyPositive"/> for <see cref="Damage"/>.

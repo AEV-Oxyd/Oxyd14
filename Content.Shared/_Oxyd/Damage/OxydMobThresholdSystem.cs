@@ -31,6 +31,12 @@ public sealed partial class OxydMobThresholdSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnBeforeMobThresholdCheck(Entity<OxydMobThresholdsComponent> ent, ref BeforeMobThresholdCheckEvent args)
+    {
+        args.Cancelled = true;
+    }
+
+    [SubscribeLocalEvent]
     private void OnDamageChanged(Entity<OxydMobThresholdsComponent> ent, ref OxydDamageChangedEvent args)
     {
         if (_damageableQuery.TryComp(ent.Owner, out var damageable))

@@ -17,6 +17,7 @@ public abstract partial class OxydPredContainerSystem : EntitySystem
 {
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] protected SharedTransformSystem TransformSys = default!;
     [Dependency] protected IGameTiming GameTime = default!;
     [Dependency] private INetManager _net = default!;
 
@@ -420,7 +421,14 @@ public abstract partial class OxydPredContainerSystem : EntitySystem
         bool removed;
         try
         {
-            removed = _containers.Remove(target, mirror, reparent: doReparent);
+            if (consumeDelete)
+            {
+                removed = DetachAndRemoveForConsume(target, mirror);
+            }
+            else
+            {
+                removed = _containers.Remove(target, mirror, reparent: doReparent);
+            }
         }
         finally
         {
@@ -548,6 +556,7 @@ public abstract partial class OxydPredContainerSystem : EntitySystem
                 Entity = target,
                 NetEntity = netTarget,
                 Reparent = false,
+                ExpectedTargetOwner = toUid,
                 AppliedThisPass = true,
             });
             RecordPendingOp(toUid, toContainer, new PendingContainerOp
@@ -621,6 +630,25 @@ public abstract partial class OxydPredContainerSystem : EntitySystem
         }
 
         Dirty(uid, oc);
+    }
+
+    /// <summary>
+    /// Removes an entity that is about to be deleted by detaching it directly to Nullspace first,
+    /// so <see cref="SharedContainerSystem.OnParentChanged"/> removes it from the container while
+    /// already in Nullspace without waking its physics or inserting it into the grid broadphase.
+    /// </summary>
+    protected bool DetachAndRemoveForConsume(EntityUid target, BaseContainer mirror)
+    {
+        if (!_containers.CanRemove(target, mirror))
+            return false;
+
+        if (_xformq.TryComp(target, out var xform))
+            TransformSys.DetachEntity(target, xform);
+
+        if (mirror.Contains(target))
+            return _containers.Remove(target, mirror, reparent: false, force: true);
+
+        return true;
     }
 
     private void RebuildContainedFromServerSnapshot(EntityUid owner, OxydContainer local, EntityUid? forceInclude = null)

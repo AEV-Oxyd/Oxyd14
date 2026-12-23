@@ -189,7 +189,10 @@ public sealed partial class ClientOxydGunSystem : SharedOxydGunSystem
         var frd = gcomp.selectedFiremodePrototype;
         if (frd.Active)
         {
-            Log.Debug($"Resetting thrown weapon");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Resetting thrown weapon");
+#endif
             ResetFiremode(frd, (ent.Owner, gcomp), args.User);
         }
         else
@@ -375,7 +378,6 @@ public sealed partial class ClientOxydGunSystem : SharedOxydGunSystem
         if (!firemode.Active)
         {
             firemode.timeBudget = _gameTiming.TickPeriod;
-            //Log.Debug($"Sending new interpretation start message!");
             RaiseNetworkEvent(new ClientSideInterpretingFiremode()
             {
                 gun = GetNetEntity(gun),

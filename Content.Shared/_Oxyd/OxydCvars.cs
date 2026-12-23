@@ -28,4 +28,9 @@ public sealed class OxydCvars
 
     public static readonly CVarDef<int> MaxBulletWarpTicks =
         CVarDef.Create("oxydgun.max_bullet_warp_ticks", 15, CVar.SERVERONLY);
+
+#if DEBUG
+    public static readonly CVarDef<bool> DebugGunLogging =
+        CVarDef.Create("oxydgun.debug_logging", false, CVar.CLIENT | CVar.SERVER);
+#endif
 }

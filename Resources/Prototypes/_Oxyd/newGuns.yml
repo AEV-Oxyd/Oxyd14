@@ -261,15 +261,17 @@
   id: ProjectileOxyd
   name: bullet (15.2×169 mm shrapnel)
   categories: [ HideSpawnMenu ]
-  parent: BaseItem
   components:
   - type: Sprite
+    noRot: false
     sprite: Objects/Weapons/Guns/Projectiles/projectiles2.rsi
     state: buckshot-flare
   - type: Physics
     bodyType: Dynamic
     linearDamping: 0
     angularDamping: 0
+  - type: TileFrictionModifier
+    modifier: 0
   - type: Fixtures
     fixtures:
       oxyd:

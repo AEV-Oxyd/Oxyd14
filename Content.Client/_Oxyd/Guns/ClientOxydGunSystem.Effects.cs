@@ -19,7 +19,10 @@ public sealed partial class ClientOxydGunSystem
         // dont spam to overwhelm.
         //if (_gameTiming.RealTime - lastBroadcast < _gameTiming.TickPeriod * 2)
         //    return;
-        Log.Debug($"#55 Sending mouse data at {_gameTiming.RealTime}, with held {_mouseSys.mousedDown}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"#55 Sending mouse data at {_gameTiming.RealTime}, with held {_mouseSys.mousedDown}");
+#endif
         RaiseNetworkEvent(new FiremodeMouseStatus()
         {
             clientTick = _gameTiming.CurTick,
@@ -121,7 +124,10 @@ public sealed partial class ClientOxydGunSystem
         var returnedList = TryFireGunAt(gun, shooter.Value, mouseData.mouseMap, shootingPos, effect.shots, firstProjId, targetLimb);
         if (returnedList is null || returnedList.Count == 0)
         {
-            Log.Debug($"Fail la fire mouse direction");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Fail la fire mouse direction");
+#endif
             ResetFiremode(firemodePrototype, gun, shooter);
             return false;
         }

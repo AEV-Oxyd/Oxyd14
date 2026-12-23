@@ -26,7 +26,6 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private ServerOxydProjectileSystem _oxydProjectileSystem = default!;
     [Dependency] private OxydLagCompensationSystem _lagComp = default!;
-    [Dependency] private IConfigurationManager _cfg = default!;
 
     public static int MaxTicksIncosistencyBehind = OxydCvars.maxPastTicks.DefaultValue;
     public static int MaxTicksAhead = OxydCvars.maxFutureTicks.DefaultValue;
@@ -71,7 +70,10 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         var frd = gcomp.selectedFiremodePrototype;
         if (frd.Active)
         {
-            Log.Debug($"Resetting thrown weapon");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Resetting thrown weapon");
+#endif
             ResetFiremode(frd, (ent.Owner, gcomp), args.User);
             TotalResync((ent, gcomp));
             c.silenceDesyncs = _gameTiming.CurTime + TimeSpan.FromMilliseconds(500);
@@ -79,7 +81,10 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         }
         else
         {
-            Log.Debug($"Thrown but not reset weapon");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Thrown but not reset weapon");
+#endif
         }
     }
 
@@ -149,7 +154,10 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
     {
         if (HasComp<OxydHandheldGunComponent>(gun) && !_hands.IsHolding(user, gun.Owner))
         {
-            Log.Debug($"Entity {user} failed userPosition check! using gun {gun}");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Entity {user} failed userPosition check! using gun {gun}");
+#endif
             return false;
         }
 
@@ -178,7 +186,10 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         if (Vector2.Distance(serverMapCoords.Position, firingPos.Position) <= acceptableOffset)
             return true;
 
-        Log.Debug($"Entity {user} failed firingPosition check! using gun {gun}, diff was {Vector2.Distance(serverMapCoords.Position, firingPos.Position)}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Entity {user} failed firingPosition check! using gun {gun}, diff was {Vector2.Distance(serverMapCoords.Position, firingPos.Position)}");
+#endif
         return false;
     }
 
@@ -257,9 +268,14 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         doStatusTick();
         foreach (var ent in checkActive)
         {
-            Log.Debug($"Active tick on PRE {ent.gun.Owner}");
-            if( HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
-                Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+#if DEBUG
+            if (_debugGunLogging)
+            {
+                Log.Debug($"Active tick on PRE {ent.gun.Owner}");
+                if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
+                    Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+            }
+#endif
             if (ent.gun.Comp.keepUpdating)
             {
                 if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun))
@@ -288,9 +304,14 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         doMessageTick();
         foreach (var ent in checkActive)
         {
-            Log.Debug($"Active tick on POST {ent.gun.Owner}");
-            if( HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
-                Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+#if DEBUG
+            if (_debugGunLogging)
+            {
+                Log.Debug($"Active tick on POST {ent.gun.Owner}");
+                if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun) != ent.gun.Comp.keepUpdating)
+                    Log.Debug($"Active set for {ent.gun.Owner}, {ent.gun.Comp.keepUpdating}");
+            }
+#endif
             if (ent.gun.Comp.keepUpdating)
             {
                 if (HasComp<OxydActiveFiremodeUpdatingComponent>(ent.gun))

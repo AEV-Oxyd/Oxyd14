@@ -12,7 +12,10 @@ public partial class ServerOxydGunSystem
 {
     public void updateMouseStat(OxydGunComponent gun, bool stat)
     {
-        Log.Debug($"Mouse:{stat}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Mouse:{stat}");
+#endif
         gun.mouseDown = stat;
         gun.lastNetMouseUpdate = _gameTiming.CurTime;
     }
@@ -77,7 +80,10 @@ public partial class ServerOxydGunSystem
 
     public void DoNetMessage(FiremodeMouseStatus args, uint tickDiff)
     {
-        Log.Debug($"Handling mouse status change at {_gameTiming.CurTime}, td {tickDiff}!");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Handling mouse status change at {_gameTiming.CurTime}, td {tickDiff}!");
+#endif
         var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
@@ -91,7 +97,10 @@ public partial class ServerOxydGunSystem
 
         if (gunComp.selectedFiremodePrototype.Active)
         {
-            Log.Debug($"Immediate interpret ran!");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Immediate interpret ran!");
+#endif
             giveTickInterpTime(gunComp.selectedFiremodePrototype);
             TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
         }
@@ -144,7 +153,10 @@ public partial class ServerOxydGunSystem
 
     public void OnClientInterpret(ClientSideInterpretingFiremode args, EntitySessionEventArgs sessionArgs)
     {
-        Log.Debug($"Receiving client interpret at {_gameTiming.RealTime}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Receiving client interpret at {_gameTiming.RealTime}");
+#endif
         var player = sessionArgs.SenderSession;
         if (player.AttachedEntity is null)
             return;
@@ -172,23 +184,35 @@ public partial class ServerOxydGunSystem
 
     public void DoNetMessage(ClientSideInterpretingFiremode args, uint tickDiff, ICommonSession player)
     {
-        Log.Debug($"Interpreting Client-Firemode at {_gameTiming.RealTime}, td {tickDiff}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Interpreting Client-Firemode at {_gameTiming.RealTime}, td {tickDiff}");
+#endif
         var gun = GetEntity(args.gun);
         if (player.AttachedEntity is null)
         {
-            Log.Debug($"Interpret failed to AttachedEntity");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Interpret failed to AttachedEntity");
+#endif
             return;
         }
 
         var shooter = player.AttachedEntity.Value;
         if (!TryComp<OxydGunComponent>(gun, out var gunComp))
         {
-            Log.Debug($"Interpret failed to GunComp");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Interpret failed to GunComp");
+#endif
             return;
         }
         if (TerminatingOrDeleted(gun) || TerminatingOrDeleted(shooter))
         {
-            Log.Debug($"Interpret failed to Deletion");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Interpret failed to Deletion");
+#endif
             return;
         }
 
@@ -224,7 +248,10 @@ public partial class ServerOxydGunSystem
 
     public void OnClientEndInterpret(ClientSideDoneInterpretingFiremode args, EntitySessionEventArgs sessionArgs)
     {
-        Log.Debug($"Receiving end interpret at {_gameTiming.RealTime}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Receiving end interpret at {_gameTiming.RealTime}");
+#endif
         var player = sessionArgs.SenderSession;
         if (player.AttachedEntity is null)
             return;
@@ -251,7 +278,10 @@ public partial class ServerOxydGunSystem
 
     public void DoNetMessage(ClientSideDoneInterpretingFiremode args, uint tickDiff)
     {
-        Log.Debug($"Ending Client-Firemode at {_gameTiming.RealTime}, td {tickDiff}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Ending Client-Firemode at {_gameTiming.RealTime}, td {tickDiff}");
+#endif
         var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
@@ -282,7 +312,10 @@ public partial class ServerOxydGunSystem
 
     public void OnClientFireGun(FiremodeClientsideFiredEvent args, EntitySessionEventArgs sessionArgs)
     {
-        Log.Debug($"Receiving fire gun at {_gameTiming.RealTime}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Receiving fire gun at {_gameTiming.RealTime}");
+#endif
         var player = sessionArgs.SenderSession;
         if (player.AttachedEntity is null)
             return;
@@ -322,7 +355,10 @@ public partial class ServerOxydGunSystem
 
     public void DoNetMessage(FiremodeClientsideFiredEvent args, uint tickDiff)
     {
-        Log.Debug($"Interpreting fire gun at {_gameTiming.RealTime}, td {tickDiff}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Interpreting fire gun at {_gameTiming.RealTime}, td {tickDiff}");
+#endif
         var gun = GetEntity(args.gun);
         if (TerminatingOrDeleted(gun))
             return;
@@ -351,7 +387,10 @@ public partial class ServerOxydGunSystem
                 {
                     gunComp.selectedFiremodePrototype.timeBudget += TimeSpan.FromMilliseconds(10);
                     TryExecuteFiremodeCycle(gunComp.selectedFiremodePrototype, (gun, gunComp), handler.shooterEntity);
-                    Log.Debug($"-000- fire was given 10 ms");
+#if DEBUG
+                    if (_debugGunLogging)
+                        Log.Debug($"-000- fire was given 10 ms");
+#endif
                 }
 
                 if (!handler.executedFiringSteps.TryGetValue(args.firemodeStep, out var queue2) || queue2.Count == 0)
@@ -404,7 +443,10 @@ public partial class ServerOxydGunSystem
 
         if (projectiles is null || projectiles.Count == 0)
         {
-            Log.Debug($"-444- no projectile fired {_gameTiming.RealTime}");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"-444- no projectile fired {_gameTiming.RealTime}");
+#endif
             ForceResyncGunContainers(gun);
             return;
         }
@@ -450,6 +492,9 @@ public partial class ServerOxydGunSystem
             AckGunContainerOps(gun, handler.shooterEntity, lastAckOpId);
 
         _oxydProjectileSystem.LaunchWarpedProjectiles(projectiles, (int)tickDiff, args.ImmediateHitscanClaims);
-        Log.Debug($"Fired Gun, {handler.executedFiringSteps[args.firemodeStep].Count}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Fired Gun, {handler.executedFiringSteps[args.firemodeStep].Count}");
+#endif
     }
 }

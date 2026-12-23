@@ -145,8 +145,25 @@ public sealed class ClientOxydPredContainerSystem : OxydPredContainerSystem
                         break;
 
                     case OxydContainerOpKind.Remove:
-                        if (container.CanRemove(ent) &&
-                            (!mirror.Contains(ent) || _containers.Remove(ent, mirror, reparent: op.Reparent)))
+                        if (!container.CanRemove(ent))
+                            break;
+
+                        // If this Remove is the source half of an optimistic cross-container transfer and the paired
+                        // target container still has a pending Insert for the same entity, defer the physical move to
+                        // the target's atomic _containers.Insert(ent, toMirror) so the entity never leaves a container
+                        // and never wakes physics mid-replay.
+                        if (!op.Reparent &&
+                            op.ExpectedTargetOwner != EntityUid.Invalid &&
+                            HasPendingTransferInsert(op.ExpectedTargetOwner, ent, op.OpId))
+                        {
+                            container.RemoveInternal(ent, op.NetEntity);
+                            appliedEvents ??= new List<(OxydContainerOpKind, EntityUid)>();
+                            appliedEvents.Add((op.Kind, ent));
+                            anyApplied = true;
+                            break;
+                        }
+
+                        if (!mirror.Contains(ent) || _containers.Remove(ent, mirror, reparent: op.Reparent))
                         {
                             container.RemoveInternal(ent, op.NetEntity);
                             appliedEvents ??= new List<(OxydContainerOpKind, EntityUid)>();
@@ -157,7 +174,7 @@ public sealed class ClientOxydPredContainerSystem : OxydPredContainerSystem
 
                     case OxydContainerOpKind.ConsumeRemove:
                         if (container.CanRemove(ent) &&
-                            (!mirror.Contains(ent) || _containers.Remove(ent, mirror, reparent: false)))
+                            (!mirror.Contains(ent) || DetachAndRemoveForConsume(ent, mirror)))
                         {
                             container.RemoveInternal(ent, op.NetEntity);
                             QueueDel(ent);
@@ -201,5 +218,27 @@ public sealed class ClientOxydPredContainerSystem : OxydPredContainerSystem
 
             Dirty(uid, opc);
         }
+    }
+
+    private bool HasPendingTransferInsert(EntityUid targetOwner, EntityUid entity, uint opId)
+    {
+        if (TerminatingOrDeleted(targetOwner) || !_opcq.TryComp(targetOwner, out var targetOpc))
+            return false;
+
+        foreach (var targetCont in targetOpc.containers.Values)
+        {
+            for (var i = 0; i < targetCont.pendingOps.Count; i++)
+            {
+                var pending = targetCont.pendingOps[i];
+                if (pending.Kind == OxydContainerOpKind.Insert &&
+                    pending.Entity == entity &&
+                    (opId == 0 || pending.OpId == opId))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

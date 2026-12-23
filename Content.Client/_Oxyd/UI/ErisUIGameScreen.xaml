@@ -46,7 +46,7 @@
                 <ui:OxTag Tag="RightRect"/>
                 <VBox Name="RightSplit" HorizontalExpand="True" VerticalExpand="True" SeparationOverride="10">
                     <ui:StatPanel Name="StatPanel" HorizontalExpand="True" MinHeight="128"/>
-                    <chat:ChatBox StyleClasses="ChatOutput" VerticalExpand="True" HorizontalExpand="True" Name="Chat" Access="Protected" MinHeight="128"/>
+                    <chat:ChatBox StyleClasses="ChatOutput" VerticalExpand="True" HorizontalExpand="True" Name="Chat" Access="Protected" MinSize="0 128"/>
                 </VBox>
             </ui:ContentTexturePanel>
         </HBox>

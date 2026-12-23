@@ -357,7 +357,9 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        if (_stateManager.CurrentState is not GameplayState gameplayState)
+        if (!_timing.IsFirstTimePredicted)
+            return;
+        if (_stateManager.CurrentState is not GameplayState)
             return;
         if (_playerManager.LocalEntity is not { } localEntity)
             return;
@@ -370,12 +372,12 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
             mousePos = _eyeManager.PixelToMap(mouseScreenPos.Position);
         }
 
-        var hoveredControl = _uiManager.CurrentlyHovered;
-        var ent = FindEntityForControl(hoveredControl, out var isViewportUpdate);
-
-        if (mousePos.MapId == MapId.Nullspace && ent != null)
+        if (mousePos.MapId == MapId.Nullspace)
         {
-            mousePos = _transformSystem.GetMapCoordinates(ent.Value);
+            var hoveredControl = _uiManager.CurrentlyHovered;
+            var ent = FindEntityForControl(hoveredControl, out _);
+            if (ent != null)
+                mousePos = _transformSystem.GetMapCoordinates(ent.Value);
         }
 
         if (mousePos.MapId == MapId.Nullspace)
@@ -384,41 +386,5 @@ public sealed partial  class OxydMouseHandlingSystem : EntitySystem
         }
 
         mouseData.mouseMap = mousePos;
-        if (!mousedDown)
-            return;
-
-        var held = _handsSystem.GetActiveHandEntity();
-        var heldList = _handsSystem.EnumerateHeld(localEntity).ToList();
-
-        if (isViewportUpdate)
-        {
-            ent = gameplayState.GetClickedEntity(mousePos);
-        }
-        if (ent is not null)
-        {
-            mouseData.lastHovered = ent.Value;
-        }
-
-        var ev = new SyncedEntityEventArgs<MouseCrossEvent>()
-        {
-            self = new MouseCrossEvent()
-            {
-                user = localEntity,
-                clickCoords = mousePos,
-                holding = heldList,
-            }
-        };
-        if (ent is not null)
-            ev.self.crossed = ent.Value;
-        if (held is not null)
-        {
-            ev.self.activeHolding = held.Value;
-            RaiseLocalEvent(held.Value, ev);
-        }
-        RaiseLocalEvent(ev);
-        if (ent is not null)
-            RaiseLocalEvent(ent.Value, ev);
-        ev.Execute();
-
     }
 }

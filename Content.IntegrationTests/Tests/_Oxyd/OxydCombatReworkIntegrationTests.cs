@@ -9,6 +9,11 @@ using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.LagCompensation;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Effects;
+using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -380,5 +385,142 @@ public sealed class OxydCombatReworkIntegrationTests : GameTest
             Assert.That(clientChamberCont!.contained.Count, Is.EqualTo(9));
             Assert.That(clientChamberCont.netContained.ToArray(), Is.EqualTo(expectedChamberOrder));
         });
+    }
+
+    [Test]
+    public async Task BaseDamageable_RoutesThroughOxydDamageAndArmour_MirrorsAndRespectsGodmode()
+    {
+        var map = await Pair.CreateTestMap();
+        var damageableSys = Server.System<DamageableSystem>();
+        var oxydDamageSys = Server.System<OxydDamageSystem>();
+        var godmodeSys = Server.System<SharedGodmodeSystem>();
+        var invSys = Server.System<InventorySystem>();
+
+        await Server.WaitAssertion(() =>
+        {
+            var human = SEntMan.SpawnEntity("MobHumanOxyd", map.GridCoords);
+            var vest = SEntMan.SpawnEntity("erisport_operator_armor", map.GridCoords);
+            Assert.That(invSys.TryEquip(human, vest, "outerClothing", force: true), Is.True);
+
+            var armourComp = SEntMan.GetComponent<OxydArmourComponent>(vest);
+            var startHp = armourComp.Health;
+
+            // 1. Base DamageableSystem.TryChangeDamage routes through OxydArmour (Chest fallback) and mirrors back.
+            var piercing20 = new DamageSpecifier();
+            piercing20.DamageDict["Piercing"] = FixedPoint2.New(20);
+
+            Assert.That(damageableSys.TryChangeDamage(human, piercing20, out var dealt), Is.True);
+            Assert.That(dealt.GetTotal(), Is.EqualTo(FixedPoint2.New(10)));
+            Assert.That(oxydDamageSys.GetTotalDamage(human), Is.EqualTo(10f).Within(1e-3f));
+            Assert.That(damageableSys.GetTotalDamage(human), Is.EqualTo(FixedPoint2.New(10)));
+            Assert.That(armourComp.Health, Is.EqualTo(startHp - 20f).Within(1e-3f));
+
+            // 2. ignoreResistances: true bypasses OxydArmour and does not degrade vest HP.
+            var hpBeforeBypass = armourComp.Health;
+            Assert.That(damageableSys.TryChangeDamage(human, piercing20, out var bypassDealt, ignoreResistances: true), Is.True);
+            Assert.That(bypassDealt.GetTotal(), Is.EqualTo(FixedPoint2.New(20)));
+            Assert.That(oxydDamageSys.GetTotalDamage(human), Is.EqualTo(30f).Within(1e-3f));
+            Assert.That(damageableSys.GetTotalDamage(human), Is.EqualTo(FixedPoint2.New(30)));
+            Assert.That(armourComp.Health, Is.EqualTo(hpBeforeBypass).Within(1e-3f));
+
+            // 3. HealEvenly heals OxydDamageable and mirrors back to DamageableComponent.
+            var healed = damageableSys.HealEvenly(human, FixedPoint2.New(-10));
+            Assert.That(healed.GetTotal(), Is.EqualTo(FixedPoint2.New(-10)));
+            Assert.That(oxydDamageSys.GetTotalDamage(human), Is.EqualTo(20f).Within(1e-3f));
+            Assert.That(damageableSys.GetTotalDamage(human), Is.EqualTo(FixedPoint2.New(20)));
+
+            // 4. Direct OxydDamageSystem.ApplyDamage mirrors into DamageableComponent.
+            oxydDamageSys.ApplyDamage(
+                human,
+                new[] { new OxydDamage(OxydDamageType.Blunt, new[] { new OxydDamageEntry(15f, 0f) }) },
+                OxydLimb.LeftLeg,
+                OxydMultiLimbMode.SingleOnly);
+            Assert.That(oxydDamageSys.GetTotalDamage(human), Is.EqualTo(35f).Within(1e-3f));
+            Assert.That(damageableSys.GetTotalDamage(human), Is.EqualTo(FixedPoint2.New(35)));
+
+            // 5. ClearAllDamage clears both systems.
+            damageableSys.ClearAllDamage(human);
+            Assert.That(oxydDamageSys.GetTotalDamage(human), Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(damageableSys.GetTotalDamage(human), Is.EqualTo(FixedPoint2.Zero));
+
+            // 6. Godmode blocks both base DamageableSystem and direct OxydDamageSystem calls.
+            godmodeSys.EnableGodmode(human);
+            Assert.That(damageableSys.TryChangeDamage(human, piercing20, ignoreResistances: true), Is.False);
+            Assert.That(oxydDamageSys.TryApplyDamage(
+                human,
+                new[] { new OxydDamage(OxydDamageType.Blunt, new[] { new OxydDamageEntry(50f, 0f) }) },
+                OxydLimb.Chest,
+                OxydMultiLimbMode.SingleOnly), Is.False);
+            Assert.That(oxydDamageSys.GetTotalDamage(human), Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(damageableSys.GetTotalDamage(human), Is.EqualTo(FixedPoint2.Zero));
+        });
+    }
+
+    [Test]
+    public async Task OxydProjectile_ClientRedFlash_PlaysOnWallWindowIanAndHuman()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid sWall = default;
+        EntityUid sWindow = default;
+        EntityUid sIan = default;
+        EntityUid sHuman = default;
+
+        await Server.WaitPost(() =>
+        {
+            sWall = SEntMan.SpawnEntity("WallSolid", map.GridCoords.Offset(new Vector2(2f, 0f)));
+            sWindow = SEntMan.SpawnEntity("Window", map.GridCoords.Offset(new Vector2(0f, 2f)));
+            sIan = SEntMan.SpawnEntity("MobCorgiIan", map.GridCoords.Offset(new Vector2(-2f, 0f)));
+            sHuman = SEntMan.SpawnEntity("MobHumanOxyd", map.GridCoords.Offset(new Vector2(0f, -2f)));
+        });
+
+        await Pair.RunTicksSync(10);
+
+        var targets = new (string Name, EntityUid ServerUid, Vector2 Dir)[]
+        {
+            ("Wall", sWall, new Vector2(1f, 0f)),
+            ("Window", sWindow, new Vector2(0f, 1f)),
+            ("Ian", sIan, new Vector2(-1f, 0f)),
+            ("Human", sHuman, new Vector2(0f, -1f)),
+        };
+
+        foreach (var (name, sTarget, dir) in targets)
+        {
+            EntityUid cProj = default;
+            await Client.WaitPost(() =>
+            {
+                var cProjSys = Client.System<Content.Client._Oxyd.OxydGunSystem.ClientOxydProjectileSystem>();
+                var cXform = Client.System<SharedTransformSystem>();
+                var cTarget = Pair.ToClientUid(sTarget);
+                var targetPos = cXform.GetMapCoordinates(cTarget);
+                var startPos = new MapCoordinates(targetPos.Position - dir * 1.2f, targetPos.MapId);
+                cProj = CEntMan.SpawnEntity("ProjectileOxyd", MapCoordinates.Nullspace);
+                var comp = CEntMan.EnsureComponent<OxydProjectileComponent>(cProj);
+                comp.initialPosition = startPos;
+                comp.initialMovement = dir * 20f;
+                comp.TargetLimb = OxydLimb.Chest;
+                cProjSys.queueProjectile((cProj, comp));
+            });
+
+            var flashed = false;
+            var hitLogged = false;
+            for (var i = 0; i < 15; i++)
+            {
+                await Pair.RunTicksSync(1);
+                await Client.WaitPost(() =>
+                {
+                    var cTarget = Pair.ToClientUid(sTarget);
+                    if (CEntMan.HasComponent<ColorFlashEffectComponent>(cTarget))
+                        flashed = true;
+                    if (!CEntMan.EntityExists(cProj) ||
+                        (CEntMan.TryGetComponent<OxydProjectileComponent>(cProj, out var pc) && pc.hits.Count > 0))
+                        hitLogged = true;
+                });
+                if (flashed)
+                    break;
+            }
+
+            TestContext.Out.WriteLine($"Target={name} Flashed={flashed} HitLogged={hitLogged}");
+            Assert.That(flashed, Is.True, $"Client red flash did NOT play on {name}! HitLogged={hitLogged}");
+        }
     }
 }

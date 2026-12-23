@@ -5,6 +5,7 @@ using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.LagCompensation;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
+using Content.Shared.Damage.Components;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Client.Animations;
@@ -38,6 +39,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
 
     private EntityQuery<OxydLagCompensatedComponent> _lagCompQuery;
     private EntityQuery<OxydDamageableComponent> _damageableQuery;
+    private EntityQuery<DamageableComponent> _baseDamageableQuery;
 
     public static readonly EntProtoId HitscanProto = "HitscanEffect";
 
@@ -46,6 +48,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
         base.Initialize();
         _lagCompQuery = GetEntityQuery<OxydLagCompensatedComponent>();
         _damageableQuery = GetEntityQuery<OxydDamageableComponent>();
+        _baseDamageableQuery = GetEntityQuery<DamageableComponent>();
     }
 
     [SubscribeNetworkEvent]
@@ -94,8 +97,8 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
             });
         }
 
-        if (_damageableQuery.HasComp(other) || _lagCompQuery.HasComp(other))
-            _colorFlashEffect.RaiseEffect(Color.Red, new List<EntityUid> { other }, Filter.Local());
+        if (_damageableQuery.HasComp(other) || _baseDamageableQuery.HasComp(other) || _lagCompQuery.HasComp(other))
+            _colorFlashEffect.RaiseEffectLocal(Color.Red, new List<EntityUid> { other });
 
         afterBulletCollide(obj, other);
     }

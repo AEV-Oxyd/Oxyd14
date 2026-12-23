@@ -41,6 +41,7 @@ public struct PendingContainerOp
     public int? TargetIndex;
     public bool Reparent;
     public EntityUid ExpectedSourceOwner;
+    public EntityUid ExpectedTargetOwner;
     public bool AppliedThisPass;
 }
 

@@ -40,6 +40,11 @@ public sealed partial class DamageableSystem
         if (!_damageableQuery.Resolve(ent, ref ent.Comp, false))
             return;
 
+        var overrideEv = new DamageableSetOverrideEvent(damage);
+        RaiseLocalEvent(ent, ref overrideEv);
+        if (overrideEv.Handled)
+            return;
+
         foreach (var type in ent.Comp.Damage.DamageDict.Keys)
         {
             if (!damage.DamageDict.ContainsKey(type))
@@ -134,6 +139,16 @@ public sealed partial class DamageableSystem
         if (damage.Empty)
             return damageDone;
 
+        var overrideEv = new DamageableChangeOverrideEvent(
+            damage,
+            ignoreResistances,
+            interruptsDoAfters,
+            origin,
+            ignoreGlobalModifiers);
+        RaiseLocalEvent(ent, ref overrideEv);
+        if (overrideEv.Handled)
+            return overrideEv.Result ?? damageDone;
+
         var before = new BeforeDamageChangedEvent(damage, origin);
         RaiseLocalEvent(ent, ref before);
 
@@ -184,6 +199,11 @@ public sealed partial class DamageableSystem
 
         if (!_damageableQuery.Resolve(ent, ref ent.Comp, false) || amount >= 0)
             return damageChange;
+
+        var overrideEv = new DamageableHealOverrideEvent(DamageableHealMode.Evenly, amount, group, origin);
+        RaiseLocalEvent(ent, ref overrideEv);
+        if (overrideEv.Handled)
+            return overrideEv.Result ?? damageChange;
 
         // Get our total damage, or heal if we're below a certain amount.
         if (!TryGetDamageGreaterThan((ent, ent.Comp), -amount, out var damage, group))
@@ -255,6 +275,11 @@ public sealed partial class DamageableSystem
 
         if (!_damageableQuery.Resolve(ent, ref ent.Comp, false) || amount >= 0)
             return damageChange;
+
+        var overrideEv = new DamageableHealOverrideEvent(DamageableHealMode.Distributed, amount, group, origin);
+        RaiseLocalEvent(ent, ref overrideEv);
+        if (overrideEv.Handled)
+            return overrideEv.Result ?? damageChange;
 
         // Get our total damage, or heal if we're below a certain amount.
         if (!TryGetDamageGreaterThan((ent, ent.Comp), -amount, out var damage, group))
@@ -371,6 +396,17 @@ public sealed partial class DamageableSystem
         return damage;
     }
 
+    public void SyncMirroredDamage(
+        Entity<DamageableComponent> ent,
+        DamageSpecifier totalDamage,
+        DamageSpecifier? damageDelta = null,
+        bool interruptsDoAfters = true,
+        EntityUid? origin = null)
+    {
+        ent.Comp.Damage = totalDamage;
+        OnEntityDamageChanged(ent, damageDelta, interruptsDoAfters, origin);
+    }
+
     public void ClearAllDamage(Entity<DamageableComponent?> ent)
     {
         SetAllDamage(ent, FixedPoint2.Zero);
@@ -388,6 +424,11 @@ public sealed partial class DamageableSystem
             return;
 
         if (newValue < 0)
+            return;
+
+        var overrideEv = new DamageableSetAllOverrideEvent(newValue);
+        RaiseLocalEvent(ent, ref overrideEv);
+        if (overrideEv.Handled)
             return;
 
         foreach (var type in ent.Comp.Damage.DamageDict.Keys)

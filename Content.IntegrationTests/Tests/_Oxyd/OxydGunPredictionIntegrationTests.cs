@@ -1318,6 +1318,182 @@ public sealed partial class OxydGunPredictionIntegrationTests : GameTest
     }
 
     [Test]
+    public async Task Gun_ProductionWeaponOxydRifle_FullAutoFiring_NoResetContactsCrash()
+    {
+        var ctx = await SetupPlayerAsync();
+
+        EntityUid sRifle = default, sMag = default;
+        NetEntity netRifle = default, netMag = default;
+        string chamberKey = string.Empty, magStoreKey = string.Empty;
+
+        await Server.WaitAssertion(() =>
+        {
+            var sHands = Server.System<SharedHandsSystem>();
+            sRifle = SEntMan.SpawnEntity("WeaponOxydRifle", ctx.Map.GridCoords);
+            var gunComp = SEntMan.GetComponent<OxydGunComponent>(sRifle);
+            gunComp.safety = false;
+            SEntMan.Dirty(sRifle, gunComp);
+
+            sMag = SEntMan.SpawnEntity("MagazineOxyd", ctx.Map.GridCoords);
+            var magChamber = SEntMan.GetComponent<OxydMagazineChamberComponent>(sRifle);
+            chamberKey = magChamber.providers["defaultMagazine"].store;
+            magStoreKey = magChamber.providers["defaultMagazine"].magstore;
+
+            var loadEv = new GunTryLoadAmmoEvent(sMag, true);
+            SEntMan.EventBus.RaiseLocalEvent(sRifle, ref loadEv);
+            Assert.That(loadEv.handled, Is.True);
+
+            Assert.That(sHands.TryPickup(ctx.SPlayer, sRifle, ctx.RightHand, checkActionBlocker: false), Is.True);
+            sHands.SetActiveHand(ctx.SPlayer, ctx.RightHand);
+
+            // Spawn a wall 2m ahead so projectiles collide during flight & prediction resets.
+            var wallCoords = new MapCoordinates(ctx.Map.MapCoords.Position + new Vector2(2f, 0f), ctx.Map.MapId);
+            SEntMan.SpawnEntity("TestOxydSolidWall", wallCoords);
+
+            netRifle = SEntMan.GetNetEntity(sRifle);
+            netMag = SEntMan.GetNetEntity(sMag);
+        });
+
+        await Pair.SyncTicks(targetDelta: 3);
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitPost(() =>
+        {
+            var mouseSys = Client.System<OxydMouseHandlingSystem>();
+            mouseSys.mousedDown = true;
+            EnqueueClientFire(ctx, netRifle);
+        });
+
+        for (var i = 0; i < 40; i++)
+        {
+            await StepPredictionTickAsync();
+        }
+
+        await Client.WaitPost(() =>
+        {
+            var mouseSys = Client.System<OxydMouseHandlingSystem>();
+            mouseSys.mousedDown = false;
+        });
+
+        await Pair.RunTicksSync(20);
+
+        await Server.WaitAssertion(() =>
+        {
+            var proj = SEntMan.SpawnEntity("ProjectileOxyd", MapCoordinates.Nullspace);
+            Assert.That(SEntMan.HasComponent<Content.Shared.Item.ItemComponent>(proj), Is.False,
+                "ProjectileOxyd must not inherit BaseItem");
+            Assert.That(SEntMan.HasComponent<CollisionWakeComponent>(proj), Is.False,
+                "ProjectileOxyd must not have CollisionWakeComponent");
+            var fixtures = SEntMan.GetComponent<FixturesComponent>(proj);
+            Assert.That(fixtures.Fixtures.ContainsKey("fix1"), Is.False,
+                "ProjectileOxyd must not inherit BaseItem's hard fix1 fixture");
+            Assert.That(fixtures.Fixtures.ContainsKey("oxyd"), Is.True);
+            Assert.That(fixtures.Fixtures["oxyd"].Hard, Is.False);
+            SEntMan.DeleteEntity(proj);
+        });
+    }
+
+    [Test]
+    public async Task Gun_ProductionWeaponOxydRifle_ClientPredictsHitsOnMobHumanOxyd_NoPhasingOrCrash()
+    {
+        var ctx = await SetupPlayerAsync();
+
+        EntityUid sRifle = default, sMag = default, sTarget = default;
+        NetEntity netRifle = default, netTarget = default;
+        var targetPos = ctx.Map.MapCoords.Position + new Vector2(1.5f, 0f);
+
+        await Server.WaitAssertion(() =>
+        {
+            var sHands = Server.System<SharedHandsSystem>();
+            sRifle = SEntMan.SpawnEntity("WeaponOxydRifle", ctx.Map.GridCoords);
+            var gunComp = SEntMan.GetComponent<OxydGunComponent>(sRifle);
+            gunComp.safety = false;
+            SEntMan.Dirty(sRifle, gunComp);
+
+            sMag = SEntMan.SpawnEntity("MagazineOxyd", ctx.Map.GridCoords);
+            var loadEv = new GunTryLoadAmmoEvent(sMag, true);
+            SEntMan.EventBus.RaiseLocalEvent(sRifle, ref loadEv);
+            Assert.That(loadEv.handled, Is.True);
+
+            Assert.That(sHands.TryPickup(ctx.SPlayer, sRifle, ctx.RightHand, checkActionBlocker: false), Is.True);
+            sHands.SetActiveHand(ctx.SPlayer, ctx.RightHand);
+
+            // Spawn MobHumanOxyd 1.5m ahead along +X.
+            var targetCoords = new MapCoordinates(targetPos, ctx.Map.MapId);
+            sTarget = SEntMan.SpawnEntity("MobHumanOxyd", targetCoords);
+
+            netRifle = SEntMan.GetNetEntity(sRifle);
+            netTarget = SEntMan.GetNetEntity(sTarget);
+        });
+
+        await Pair.SyncTicks(targetDelta: 3);
+        await Pair.RunTicksSync(10);
+
+        // Fire 5 shots in full-auto with server state resets happening every tick.
+        await Client.WaitPost(() =>
+        {
+            var mouseSys = Client.System<OxydMouseHandlingSystem>();
+            mouseSys.mousedDown = true;
+            EnqueueClientFire(ctx, netRifle);
+        });
+
+        var clientObservedBullets = new HashSet<EntityUid>();
+        var clientBulletsHitTarget = new HashSet<EntityUid>();
+        var clientBulletsPhasedPast = new List<(EntityUid Uid, float X)>();
+
+        for (var i = 0; i < 35; i++)
+        {
+            await StepPredictionTickAsync();
+            await Client.WaitAssertion(() =>
+            {
+                var cTarget = CEntMan.GetEntity(netTarget);
+                var xformSys = Client.System<SharedTransformSystem>();
+                var query = CEntMan.EntityQueryEnumerator<OxydProjectileComponent, TransformComponent>();
+                while (query.MoveNext(out var uid, out var proj, out var xform))
+                {
+                    if (!CEntMan.IsClientSide(uid))
+                        continue;
+
+                    clientObservedBullets.Add(uid);
+                    if (proj.hits.Contains(cTarget))
+                        clientBulletsHitTarget.Add(uid);
+
+                    if (xform.MapID == ctx.Map.MapId)
+                    {
+                        var pos = xformSys.GetWorldPosition(xform);
+                        if (pos.X > targetPos.X + 0.6f)
+                            clientBulletsPhasedPast.Add((uid, pos.X));
+                    }
+                }
+            });
+
+            if (i == 18)
+            {
+                await Client.WaitPost(() =>
+                {
+                    var mouseSys = Client.System<OxydMouseHandlingSystem>();
+                    mouseSys.mousedDown = false;
+                });
+            }
+        }
+
+        await Pair.RunTicksSync(20);
+
+        Assert.That(clientObservedBullets.Count, Is.GreaterThanOrEqualTo(3),
+            "Expected at least 3 client-side predicted bullets to be fired");
+        Assert.That(clientBulletsPhasedPast, Is.Empty,
+            "No client-side bullet should phase past MobHumanOxyd during ResetContacts/UpdateIsTouching");
+
+        await Server.WaitAssertion(() =>
+        {
+            var dmgSys = Server.System<Content.Shared._Oxyd.Damage.OxydDamageSystem>();
+            var totalDamage = dmgSys.GetTotalDamage(sTarget);
+            Assert.That(totalDamage, Is.GreaterThan(0f),
+                "Server must apply Oxyd damage to MobHumanOxyd from predicted rifle shots");
+        });
+    }
+
+    [Test]
     public async Task Gun_DeferredMouseFire_SameTickWithPredictedMagEject_NeverStealsFromEjectedMag()
     {
         var ctx = await SetupPlayerAsync();

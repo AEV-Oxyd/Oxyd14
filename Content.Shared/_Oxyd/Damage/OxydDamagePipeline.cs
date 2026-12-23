@@ -20,6 +20,7 @@ public readonly struct OxydDamageHandlerContext
     public readonly EntityUid? Source;
     public readonly bool IgnoreShields;
     public readonly bool IgnoreArmor;
+    public readonly bool IgnoreModifiers;
     public readonly bool SimulateOnly;
 
     public OxydDamageHandlerContext(
@@ -29,7 +30,8 @@ public readonly struct OxydDamageHandlerContext
         EntityUid? source,
         bool ignoreShields,
         bool ignoreArmor,
-        bool simulateOnly)
+        bool simulateOnly,
+        bool ignoreModifiers = false)
     {
         Target = target;
         Limb = limb;
@@ -37,6 +39,7 @@ public readonly struct OxydDamageHandlerContext
         Source = source;
         IgnoreShields = ignoreShields;
         IgnoreArmor = ignoreArmor;
+        IgnoreModifiers = ignoreModifiers;
         SimulateOnly = simulateOnly;
     }
 }

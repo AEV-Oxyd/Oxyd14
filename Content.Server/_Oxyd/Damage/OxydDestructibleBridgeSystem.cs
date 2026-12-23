@@ -1,5 +1,6 @@
 using Content.Server.Destructible;
 using Content.Shared._Oxyd.Damage;
+using Content.Shared.Damage.Components;
 using Content.Shared.Destructible;
 using Content.Shared.Destructible.Thresholds.Triggers;
 using Content.Shared.FixedPoint;
@@ -17,6 +18,10 @@ public sealed partial class OxydDestructibleBridgeSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnOxydDamageChanged(Entity<DestructibleComponent> ent, ref OxydDamageChangedEvent args)
     {
+        // Entities with DamageableComponent are mirrored by OxydDamageBridgeSystem and handled by base DestructibleSystem.
+        if (HasComp<DamageableComponent>(ent.Owner))
+            return;
+
         var (uid, comp) = ent;
         var total = FixedPoint2.New(args.TotalDamage);
 

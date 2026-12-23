@@ -23,13 +23,15 @@ public partial class ClientOxydGunSystem
     [Dependency] private  SharedPointLightSystem _lightSystem = default!;
     [Dependency] private ItemSystem items = default!;
 
+    private static readonly GVis[] AllGVisValues = Enum.GetValues<GVis>();
+
     public void afterFireIndividual(Entity<OxydGunComponent> ent, ref GunAfterFireIndividualProjectileEvent args)
     {
         var effect = Spawn("MuzzleFlashEffect", args.projectile.Comp.initialPosition);
         _transformSystem.SetWorldRotation(effect, args.projectile.Comp.initialMovement.ToAngle());
         var lifetime = 0.4f;
 
-        if (TryComp<TimedDespawnComponent>(args.projectile, out var despawn))
+        if (TryComp<TimedDespawnComponent>(effect, out var despawn))
         {
             lifetime = despawn.Lifetime;
         }
@@ -68,7 +70,7 @@ public partial class ClientOxydGunSystem
     {
         if (!TryComp<SpriteComponent>(target.Owner, out var spriteComp))
             return;
-        foreach (var key in Enum.GetValues<GVis>())
+        foreach (var key in AllGVisValues)
         {
             if (!_spriteSystem.LayerMapTryGet((target.Owner, spriteComp), key, out var layer, false))
             {

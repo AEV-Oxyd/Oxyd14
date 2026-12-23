@@ -38,6 +38,16 @@ public sealed partial class ColorFlashEffectSystem : SharedColorFlashEffectSyste
         OnColorFlashEffect(new ColorFlashEffectEvent(color, GetNetEntityList(entities)));
     }
 
+    /// <summary>
+    /// Plays a local color flash immediately without gating on <see cref="IGameTiming.IsFirstTimePredicted"/>.
+    /// Intended for client-only entities (such as predicted Oxyd projectiles) that already deduplicate their own hits
+    /// and may resolve collisions during prediction replay ticks.
+    /// </summary>
+    public void RaiseEffectLocal(Color color, List<EntityUid> entities)
+    {
+        OnColorFlashEffect(new ColorFlashEffectEvent(color, GetNetEntityList(entities)));
+    }
+
     private void OnEffectAnimationCompleted(EntityUid uid, ColorFlashEffectComponent component, AnimationCompletedEvent args)
     {
         if (args.Key != AnimationKey)

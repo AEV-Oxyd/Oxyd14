@@ -16,6 +16,7 @@ using Content.Shared.Random.Helpers;
 using Content.Shared.Stacks;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
@@ -68,6 +69,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     [Dependency] protected  OxydModifiersSystem _mods = default!;
     [Dependency] protected  SharedHandsSystem _hands = default!;
     [Dependency] protected OxydPredContainerSystem conts = default!;
+    [Dependency] protected IConfigurationManager _cfg = default!;
 
     private const string chamberStoreKey = "Chamber";
     private const string magazineStoreKey = "Magazine";
@@ -81,6 +83,18 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     public static readonly TimeSpan forceWaitThreshold = TimeSpan.FromMilliseconds(125);
 
     protected HashSet<OxydFireDataWrap> checkActive = new();
+
+#if DEBUG
+    protected bool _debugGunLogging;
+#endif
+
+    public override void Initialize()
+    {
+        base.Initialize();
+#if DEBUG
+        Subs.CVar(_cfg, OxydCvars.DebugGunLogging, v => _debugGunLogging = v, true);
+#endif
+    }
 
     public TimeSpan GetSimTime()
     {
@@ -136,7 +150,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
 
         if(giving.Ticks > 0)
             prot.timeBudget += giving;
-        Log.Debug($"Ran giveTickTime, was given {(simTime - prot.lastInterpret).TotalMilliseconds}ms, total: {prot.timeBudget.TotalMilliseconds}ms");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Ran giveTickTime, was given {(simTime - prot.lastInterpret).TotalMilliseconds}ms, total: {prot.timeBudget.TotalMilliseconds}ms");
+#endif
         prot.lastInterpret = simTime;
     }
 
@@ -174,7 +191,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
                     return;
             }
         }
-        Log.Debug($"Oxyd battery charge from {ent.Comp.charge} to {args.CurrentCharge}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Oxyd battery charge from {ent.Comp.charge} to {args.CurrentCharge}");
+#endif
 
         ent.Comp.charge = args.CurrentCharge;
     }
@@ -186,7 +206,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         var gcomp = gun.Comp;
         gcomp.selectedFiremodeIndex = (++gcomp.selectedFiremodeIndex) % gcomp.InstanciatedFiremodes.Count;
         Dirty(gun);
-        Log.Debug($"Switched firesmode to {gcomp.selectedFiremodeIndex}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Switched firesmode to {gcomp.selectedFiremodeIndex}");
+#endif
         return true;
     }
 
@@ -196,7 +219,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
             return false;
         gun.Comp.safety = !gun.Comp.safety;
         Dirty(gun);
-        Log.Debug($"Switched safety to  {gun.Comp.safety}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Switched safety to  {gun.Comp.safety}");
+#endif
         return true;
     }
     
@@ -403,7 +429,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         };
         while (shots-- > 0)
         {
-            Log.Debug($"Firing gun ---");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Firing gun ---");
+#endif
             var shotId = baseProjectileId != 0 ? NextNonZeroId(ref nextProjId) : 0u;
             if (!getProjectileLoaded(shooter, gun, gunFiremodePrototype, mods, out var projectileNullable, out var used, shotId))
             {
@@ -489,7 +518,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
             }
             if(!valid)
             {
-                Log.Debug($"Missing provider for id: {newFiremode.providerId} for firemode prototype: {proto} on gun prototype id: {MetaData(gun).EntityPrototype?.ID}");
+#if DEBUG
+                if (_debugGunLogging)
+                    Log.Debug($"Missing provider for id: {newFiremode.providerId} for firemode prototype: {proto} on gun prototype id: {MetaData(gun).EntityPrototype?.ID}");
+#endif
                 continue;
             }
 
@@ -544,7 +576,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         Entity<OxydGunComponent> gun,
         EntityUid? shooter)
     {
-        Log.Debug($"Updating+++");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Updating+++");
+#endif
         checkActive.Add(new OxydFireDataWrap(fireProto, gun, shooter));
         gun.Comp.keepUpdating = true;
     }
@@ -552,8 +587,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         Entity<OxydGunComponent> gun,
         EntityUid? shooter)
     {
-        Log.Debug($"Updating---");
-        //Log.Debug($"Queued for active removal {gun.Owner}");
+#if DEBUG
+        if (_debugGunLogging)
+            Log.Debug($"Updating---");
+#endif
         checkActive.Add(new OxydFireDataWrap(fireProto, gun, shooter));
         gun.Comp.keepUpdating = false;
     }
@@ -561,17 +598,22 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
 
     public bool TryExecuteFiremodeCycle(GunFiremodePrototype firemodePrototype, Entity<OxydGunComponent> gun, EntityUid? shooter)
     {
-        //Log.Debug($"Executing firecycle at {_gameTiming.CurTick}");
         if (gun.Comp.jammed)
         {
             ResetFiremode(firemodePrototype, gun, shooter);
-            Log.Debug($"Interpret failed: jam");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Interpret failed: jam");
+#endif
             return false;
         }
 
         if (firemodePrototype.timeBudget <= TimeSpan.Zero)
         {
-            Log.Debug($"Interpret failed: time budget");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"Interpret failed: time budget");
+#endif
             return false;
         }
 
@@ -580,7 +622,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
             // wait for network update at this stage
             if (GetSimTime() - gun.Comp.lastNetMouseUpdate > forceWaitThreshold)
             {
-                Log.Debug($"Interpret failed: force wait");
+#if DEBUG
+                if (_debugGunLogging)
+                    Log.Debug($"Interpret failed: force wait");
+#endif
                 return true;
             }
         }
@@ -589,10 +634,16 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         firemodePrototype.Active = true;
         while (firemodePrototype.Active)
         {
-            Log.Debug($"step:{firemodePrototype.Effects[firemodePrototype.currentStep]},index:{firemodePrototype.currentStep},time:{firemodePrototype.timeBudget.TotalMilliseconds},tick: {_gameTiming.CurTick}");
+#if DEBUG
+            if (_debugGunLogging)
+                Log.Debug($"step:{firemodePrototype.Effects[firemodePrototype.currentStep]},index:{firemodePrototype.currentStep},time:{firemodePrototype.timeBudget.TotalMilliseconds},tick: {_gameTiming.CurTick}");
+#endif
             if (!InterpretStep(firemodePrototype, firemodePrototype.Effects[firemodePrototype.currentStep], gun, shooter))
             {
-                Log.Debug($"cycle:{firemodePrototype.timeBudget.TotalMilliseconds}");
+#if DEBUG
+                if (_debugGunLogging)
+                    Log.Debug($"cycle:{firemodePrototype.timeBudget.TotalMilliseconds}");
+#endif
                 break;
             }
             firemodePrototype.currentStep++;

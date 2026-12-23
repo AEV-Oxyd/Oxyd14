@@ -1,4 +1,5 @@
 using Content.Shared._Oxyd.Limbs;
+using Content.Shared.Rejuvenate;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._Oxyd.Damage;
@@ -64,6 +65,12 @@ public sealed partial class OxydDamageSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnRejuvenate(Entity<OxydDamageableComponent> ent, ref RejuvenateEvent args)
+    {
+        ClearAllDamage(ent.Owner);
+    }
+
+    [SubscribeLocalEvent]
     private void OnCollectBodyCommit(Entity<OxydDamageableComponent> ent, ref OxydCollectDamageHandlersEvent args)
     {
         if (!args.Context.SimulateOnly)
@@ -80,7 +87,8 @@ public sealed partial class OxydDamageSystem : EntitySystem
         bool ignoreShields = false,
         bool ignoreArmor = false,
         bool simulateOnly = false,
-        bool interruptsDoAfters = true)
+        bool interruptsDoAfters = true,
+        bool ignoreModifiers = false)
     {
         return ApplyDamage(
             target,
@@ -92,7 +100,8 @@ public sealed partial class OxydDamageSystem : EntitySystem
             ignoreShields,
             ignoreArmor,
             simulateOnly,
-            interruptsDoAfters).Applied;
+            interruptsDoAfters,
+            ignoreModifiers).Applied;
     }
 
     public OxydDamageResult ApplyDamage(
@@ -105,7 +114,8 @@ public sealed partial class OxydDamageSystem : EntitySystem
         bool ignoreShields = false,
         bool ignoreArmor = false,
         bool simulateOnly = false,
-        bool interruptsDoAfters = true)
+        bool interruptsDoAfters = true,
+        bool ignoreModifiers = false)
     {
         if (sourceDamages.IsEmpty || !_damageableQuery.TryComp(target, out var damageable))
             return OxydDamageResult.None;
@@ -129,7 +139,7 @@ public sealed partial class OxydDamageSystem : EntitySystem
             working,
             ignoreShields,
             ignoreArmor,
-            ignoreModifiers: false,
+            ignoreModifiers,
             simulateOnly);
         RaiseLocalEvent(target, ref before);
         if (before.Cancelled)
@@ -149,12 +159,13 @@ public sealed partial class OxydDamageSystem : EntitySystem
 
         var effIgnoreShields = before.IgnoreShields;
         var effIgnoreArmor = before.IgnoreArmor;
+        var effIgnoreModifiers = before.IgnoreModifiers;
         var effSimulateOnly = before.SimulateOnly;
 
         if (!damageable.UsesLimbs)
         {
             var prevTotal = damageable.TotalDamage;
-            var rem = RunPipelineForLimb(target, OxydLimb.None, working, origin, source, effIgnoreShields, effIgnoreArmor, effSimulateOnly);
+            var rem = RunPipelineForLimb(target, OxydLimb.None, working, origin, source, effIgnoreShields, effIgnoreArmor, effIgnoreModifiers, effSimulateOnly);
             var applied = effSimulateOnly ? OxydDamageHelpers.SumAll(rem) : damageable.TotalDamage - prevTotal;
             if (!effSimulateOnly && applied > 0f)
             {
@@ -186,7 +197,7 @@ public sealed partial class OxydDamageSystem : EntitySystem
         {
             var limbBuf = limbCount == 1 ? working : OxydDamageHelpers.DeepClone(working);
             var limbPrev = damageable.TotalDamage;
-            var rem = RunPipelineForLimb(target, limb, limbBuf, origin, source, effIgnoreShields, effIgnoreArmor, effSimulateOnly);
+            var rem = RunPipelineForLimb(target, limb, limbBuf, origin, source, effIgnoreShields, effIgnoreArmor, effIgnoreModifiers, effSimulateOnly);
             var limbDelta = effSimulateOnly ? OxydDamageHelpers.SumAll(rem) : damageable.TotalDamage - limbPrev;
 
             if (limbDelta > 0f)
@@ -269,6 +280,275 @@ public sealed partial class OxydDamageSystem : EntitySystem
         return true;
     }
 
+    public Dictionary<OxydDamageType, float>? TryHealDamageByTypes(
+        EntityUid target,
+        IReadOnlyDictionary<OxydDamageType, float> healByType,
+        OxydLimb targetLimbs = OxydLimb.All,
+        EntityUid? origin = null,
+        EntityUid? source = null)
+    {
+        if (healByType.Count == 0 || !_damageableQuery.TryComp(target, out var damageable))
+            return null;
+
+        if (damageable.TotalDamage <= 0f || damageable.Limbs.Count == 0)
+            return null;
+
+        Dictionary<OxydDamageType, float>? healedPerType = null;
+        var healedTotal = 0f;
+        var affectedLimbs = OxydLimb.None;
+
+        foreach (var (type, requested) in healByType)
+        {
+            if (requested <= 0f || !type.IsSingleType())
+                continue;
+
+            var remaining = requested;
+            var typeHealed = 0f;
+
+            if (!damageable.UsesLimbs)
+            {
+                typeHealed = HealLimbBucket(damageable, OxydLimb.None, type, remaining);
+            }
+            else
+            {
+                var limbs = targetLimbs & damageable.ValidLimbs;
+                foreach (var limb in limbs.EnumerateLimbs())
+                {
+                    if (remaining <= 0f)
+                        break;
+
+                    var healed = HealLimbBucket(damageable, limb, type, remaining);
+                    if (healed > 0f)
+                    {
+                        typeHealed += healed;
+                        remaining -= healed;
+                        affectedLimbs |= limb;
+                    }
+                }
+            }
+
+            if (typeHealed > 0f)
+            {
+                healedPerType ??= new Dictionary<OxydDamageType, float>();
+                healedPerType[type] = healedPerType.GetValueOrDefault(type) + typeHealed;
+                healedTotal += typeHealed;
+            }
+        }
+
+        if (healedTotal <= 0f)
+            return null;
+
+        RecalculateTotals(damageable);
+        Dirty(target, damageable);
+        var changed = new OxydDamageChangedEvent(target, affectedLimbs, damageable.TotalDamage, -healedTotal, origin, source, interruptsDoAfters: false);
+        RaiseLocalEvent(target, ref changed);
+        return healedPerType;
+    }
+
+    public Dictionary<OxydDamageType, float>? HealEvenly(
+        EntityUid target,
+        float amount,
+        OxydDamageType typeMask = OxydDamageType.All,
+        OxydLimb targetLimbs = OxydLimb.All,
+        EntityUid? origin = null,
+        EntityUid? source = null)
+    {
+        if (amount <= 0f || typeMask == OxydDamageType.None || !_damageableQuery.TryComp(target, out var damageable))
+            return null;
+
+        var totalsByType = CollectPositiveDamageByType(damageable, typeMask, targetLimbs);
+        if (totalsByType.Count == 0)
+            return null;
+
+        var totalDamage = 0f;
+        foreach (var v in totalsByType.Values)
+            totalDamage += v;
+
+        if (totalDamage <= amount)
+            return TryHealDamageByTypes(target, totalsByType, targetLimbs, origin, source);
+
+        var healPlan = new Dictionary<OxydDamageType, float>(totalsByType.Count);
+        var keys = new List<OxydDamageType>(totalsByType.Keys);
+        var remaining = amount;
+
+        while (remaining > 1e-5f && keys.Count > 0)
+        {
+            var share = remaining / keys.Count;
+            for (var i = keys.Count - 1; i >= 0; i--)
+            {
+                var type = keys[i];
+                var avail = totalsByType[type] - healPlan.GetValueOrDefault(type);
+                var take = MathF.Min(avail, share);
+                if (take >= remaining)
+                {
+                    healPlan[type] = healPlan.GetValueOrDefault(type) + remaining;
+                    remaining = 0f;
+                    break;
+                }
+
+                healPlan[type] = healPlan.GetValueOrDefault(type) + take;
+                remaining -= take;
+                if (avail - take <= 1e-5f)
+                    keys.RemoveAt(i);
+            }
+        }
+
+        return TryHealDamageByTypes(target, healPlan, targetLimbs, origin, source);
+    }
+
+    public Dictionary<OxydDamageType, float>? HealDistributed(
+        EntityUid target,
+        float amount,
+        OxydDamageType typeMask = OxydDamageType.All,
+        OxydLimb targetLimbs = OxydLimb.All,
+        EntityUid? origin = null,
+        EntityUid? source = null)
+    {
+        if (amount <= 0f || typeMask == OxydDamageType.None || !_damageableQuery.TryComp(target, out var damageable))
+            return null;
+
+        var totalsByType = CollectPositiveDamageByType(damageable, typeMask, targetLimbs);
+        if (totalsByType.Count == 0)
+            return null;
+
+        var totalDamage = 0f;
+        foreach (var v in totalsByType.Values)
+            totalDamage += v;
+
+        if (totalDamage <= amount)
+            return TryHealDamageByTypes(target, totalsByType, targetLimbs, origin, source);
+
+        var healPlan = new Dictionary<OxydDamageType, float>(totalsByType.Count);
+        foreach (var (type, value) in totalsByType)
+            healPlan[type] = (value / totalDamage) * amount;
+
+        return TryHealDamageByTypes(target, healPlan, targetLimbs, origin, source);
+    }
+
+    public void ClearAllDamage(EntityUid target, EntityUid? origin = null, EntityUid? source = null)
+    {
+        if (!_damageableQuery.TryComp(target, out var damageable))
+            return;
+
+        var prevTotal = damageable.TotalDamage;
+        damageable.Limbs.Clear();
+        damageable.TotalDamage = 0f;
+        Dirty(target, damageable);
+
+        var changed = new OxydDamageChangedEvent(target, OxydLimb.None, 0f, -prevTotal, origin, source, interruptsDoAfters: false);
+        RaiseLocalEvent(target, ref changed);
+    }
+
+    public void SetDamage(
+        EntityUid target,
+        IReadOnlyDictionary<OxydDamageType, float> damages,
+        OxydLimb? limb = null,
+        EntityUid? origin = null,
+        EntityUid? source = null)
+    {
+        if (!_damageableQuery.TryComp(target, out var damageable))
+            return;
+
+        var prevTotal = damageable.TotalDamage;
+        damageable.Limbs.Clear();
+
+        var targetLimb = damageable.UsesLimbs
+            ? ((limb ?? damageable.FallbackLimb) & damageable.ValidLimbs).Sanitize(damageable.FallbackLimb)
+            : OxydLimb.None;
+
+        OxydLimbDamageState? bucket = null;
+        foreach (var (type, amount) in damages)
+        {
+            if (amount <= 0f || !type.IsSingleType() || !type.HasAny(damageable.AllowedDamageTypes))
+                continue;
+
+            bucket ??= new OxydLimbDamageState();
+            bucket.Damage[type] = amount;
+        }
+
+        if (bucket is not null)
+            damageable.Limbs[targetLimb] = bucket;
+
+        RecalculateTotals(damageable);
+        Dirty(target, damageable);
+        var changed = new OxydDamageChangedEvent(
+            target,
+            bucket is not null ? targetLimb : OxydLimb.None,
+            damageable.TotalDamage,
+            damageable.TotalDamage - prevTotal,
+            origin,
+            source,
+            interruptsDoAfters: false);
+        RaiseLocalEvent(target, ref changed);
+    }
+
+    public void SetAllDamage(EntityUid target, float newValue, EntityUid? origin = null, EntityUid? source = null)
+    {
+        if (newValue < 0f || !_damageableQuery.TryComp(target, out var damageable))
+            return;
+
+        if (newValue <= 0f)
+        {
+            ClearAllDamage(target, origin, source);
+            return;
+        }
+
+        var prevTotal = damageable.TotalDamage;
+        foreach (var (_, state) in damageable.Limbs)
+        {
+            var types = new List<OxydDamageType>(state.Damage.Keys);
+            foreach (var type in types)
+                state.Damage[type] = newValue;
+        }
+
+        RecalculateTotals(damageable);
+        Dirty(target, damageable);
+        var changed = new OxydDamageChangedEvent(
+            target,
+            OxydLimb.None,
+            damageable.TotalDamage,
+            damageable.TotalDamage - prevTotal,
+            origin,
+            source,
+            interruptsDoAfters: false);
+        RaiseLocalEvent(target, ref changed);
+    }
+
+    private static Dictionary<OxydDamageType, float> CollectPositiveDamageByType(
+        OxydDamageableComponent comp,
+        OxydDamageType typeMask,
+        OxydLimb targetLimbs)
+    {
+        var result = new Dictionary<OxydDamageType, float>();
+        if (!comp.UsesLimbs)
+        {
+            if (comp.Limbs.TryGetValue(OxydLimb.None, out var state))
+            {
+                foreach (var (type, amount) in state.Damage)
+                {
+                    if (amount > 0f && type.HasAny(typeMask))
+                        result[type] = result.GetValueOrDefault(type) + amount;
+                }
+            }
+            return result;
+        }
+
+        var limbs = targetLimbs & comp.ValidLimbs;
+        foreach (var limb in limbs.EnumerateLimbs())
+        {
+            if (!comp.Limbs.TryGetValue(limb, out var state))
+                continue;
+
+            foreach (var (type, amount) in state.Damage)
+            {
+                if (amount > 0f && type.HasAny(typeMask))
+                    result[type] = result.GetValueOrDefault(type) + amount;
+            }
+        }
+
+        return result;
+    }
+
     private static float HealLimbBucket(OxydDamageableComponent comp, OxydLimb limb, OxydDamageType typeMask, float budget)
     {
         if (budget <= 0f || !comp.Limbs.TryGetValue(limb, out var state) || state.Total <= 0f)
@@ -322,9 +602,10 @@ public sealed partial class OxydDamageSystem : EntitySystem
         EntityUid? source,
         bool ignoreShields,
         bool ignoreArmor,
+        bool ignoreModifiers,
         bool simulateOnly)
     {
-        var context = new OxydDamageHandlerContext(target, limb, origin, source, ignoreShields, ignoreArmor, simulateOnly);
+        var context = new OxydDamageHandlerContext(target, limb, origin, source, ignoreShields, ignoreArmor, simulateOnly, ignoreModifiers);
         var handlers = RentHandlerList();
 
         try
