@@ -4,24 +4,24 @@
     xmlns:cc="clr-namespace:Content.Client.UserInterface.Controls"
     xmlns:controls="clr-namespace:Content.Client._Oxyd.UI" >
     <cc:ContentBoxContainer Orientation="Horizontal">
-        <client:AnimatedTextureRect Name="Health" VerticalAlignment="Center" ToolTip="{Loc 'alerts-health-name'}" TooltipDelay="0"/>
-        <cc:ContentContainerButton Name="SanityButton" Access="Public" VerticalAlignment="Center" ToolTip="{Loc 'sanity-menu-sanity-title'}" TooltipDelay="0">
+        <client:AnimatedTextureRect Name="Health" VerticalAlignment="Center" MouseFilter="Stop" ToolTip="{Loc 'status-bar-health-tooltip'}" TooltipDelay="0"/>
+        <cc:ContentContainerButton Name="SanityButton" Access="Public" VerticalAlignment="Center" ToolTip="{Loc 'status-bar-sanity-tooltip'}" TooltipDelay="0">
             <client:AnimatedTextureRect Name="Sanity" MouseFilter="Ignore"/>
         </cc:ContentContainerButton>
         <cc:ContentBoxContainer Orientation="Vertical" VerticalAlignment="Center">
-            <controls:ContentTextureRect Mode="Image" Name="NSA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nsa0.png" TextureScale="2,2" Margin="0 2 0 2"/>
-            <controls:ContentTextureRect Mode="Image" Name="Nutrition" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nutrition0.png" TextureScale="2,2" Margin="0 2 0 2" ToolTip="{Loc 'alerts-hunger-name'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="NSA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nsa0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-nsa-tooltip'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="Nutrition" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nutrition0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-nutrition-tooltip'}" TooltipDelay="0"/>
         </cc:ContentBoxContainer>
         <cc:ContentBoxContainer Orientation="Vertical" VerticalAlignment="Center">
-            <controls:ContentTextureRect Mode="Image" Name="Temperature" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/temp0.png" TextureScale="2,2" Margin="0 2 0 2"/>
-            <controls:ContentTextureRect Mode="Image" Name="Energy" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/energy0.png" TextureScale="2,2" Margin="0 2 0 2" ToolTip="{Loc 'alerts-stamina-name'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="Temperature" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/temp0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-temperature-tooltip'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="Energy" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/energy0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-energy-tooltip'}" TooltipDelay="0"/>
         </cc:ContentBoxContainer>
         <cc:ContentBoxContainer Orientation="Vertical" VerticalAlignment="Center">
             <cc:ContentBoxContainer Orientation="Horizontal">
-                <controls:ContentTextureRect Mode="Image" Name="PKA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_15x15.rsi/pressure0.png" TextureScale="2,2"/>
-                <controls:ContentTextureRect Mode="Image" Name="Breath" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_15x15.rsi/oxy0.png" TextureScale="2,2"/>
+                <controls:ContentTextureRect Mode="Image" Name="PKA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_15x15.rsi/pressure0.png" TextureScale="2,2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-pressure-tooltip'}" TooltipDelay="0"/>
+                <controls:ContentTextureRect Mode="Image" Name="Breath" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_15x15.rsi/oxy0.png" TextureScale="2,2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-breath-tooltip'}" TooltipDelay="0"/>
             </cc:ContentBoxContainer>
-            <cc:ContentContainerButton Name="InternalButton" Access="Public" ToolTip="{Loc 'alerts-internals-name'}" TooltipDelay="0">
+            <cc:ContentContainerButton Name="InternalButton" Access="Public" ToolTip="{Loc 'status-bar-internals-tooltip'}" TooltipDelay="0">
                 <controls:ContentTextureRect Mode="Image" Name="Internal" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_30x16.rsi/internal0.png" TextureScale="2,2" MouseFilter="Ignore"/>
             </cc:ContentContainerButton>
         </cc:ContentBoxContainer>

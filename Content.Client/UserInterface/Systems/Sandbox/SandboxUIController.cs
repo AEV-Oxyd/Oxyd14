@@ -51,10 +51,7 @@ public sealed partial class SandboxUIController : UIController, IOnStateChanged<
 
         CheckSandboxVisibility();
 
-        if (_sandbox.SandboxAllowed)
-        {
-            statPanel.addStatCatButton("OOC", "Sandbox Menu", SandboxButtonPressed);
-        }
+        statPanel.addStatCatButton("OOC", "Sandbox Menu", SandboxButtonPressed, () => _sandbox.SandboxAllowed);
 
 
         _input.SetInputCommand(ContentKeyFunctions.OpenEntitySpawnWindow,

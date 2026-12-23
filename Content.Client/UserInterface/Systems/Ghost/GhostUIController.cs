@@ -20,7 +20,6 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
     [Dependency] private IStateManager _stateManager = default!;
 
     [UISystemDependency] private readonly GhostSystem? _system = default;
-    [UISystemDependency] private readonly StatusPanelSystem? _statusPanel = default;
 
     private GhostGui? Gui => UIManager.GetActiveUIWidgetOrNull<GhostGui>();
 
@@ -78,7 +77,6 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
 
     private void OnPlayerRemoved(GhostComponent component)
     {
-        _statusPanel?.SetGhostMode(false);
         if (_stateManager.CurrentState is GameplayState gameplay)
             gameplay.SwitchScreen(false);
         Gui?.Hide();
@@ -91,7 +89,6 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
 
     private void OnPlayerAttached(GhostComponent component)
     {
-        _statusPanel?.SetGhostMode(true);
         if (_stateManager.CurrentState is GameplayState gameplay)
             gameplay.SwitchScreen(true);
 
@@ -107,7 +104,6 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
 
     private void OnPlayerDetached()
     {
-        _statusPanel?.SetGhostMode(false);
         if (_stateManager.CurrentState is GameplayState gameplay)
             gameplay.SwitchScreen(false);
         Gui?.Hide();
