@@ -148,38 +148,22 @@ public sealed partial class OxydLagCompensationSystem : EntitySystem
         }
     }
 
+    /// <summary>
+    /// Rebuilds the cached fixture snapshots only when <see cref="FixturesComponent"/> has been dirtied
+    /// (RobustToolbox has no general FixtureChangedEvent — <c>FixtureUpdate</c> only raises
+    /// <c>CollisionLayerChangeEvent</c> when the aggregate layer mask changes, while all fixture mutations
+    /// dirty <see cref="FixturesComponent"/> and advance <see cref="Component.LastModifiedTick"/>).
+    /// </summary>
     private static void EnsureFixtureCache(OxydPositionHistoryComponent history, FixturesComponent fixtures)
     {
-        var hash = new HashCode();
-        hash.Add(fixtures.Fixtures.Count);
-        foreach (var fix in fixtures.Fixtures.Values)
-        {
-            hash.Add((byte)fix.Shape.ShapeType);
-            hash.Add(fix.Shape.Radius);
-            hash.Add(fix.Hard);
-            hash.Add(fix.CollisionLayer);
-            hash.Add(fix.CollisionMask);
-
-            switch (fix.Shape)
-            {
-                case PhysShapeCircle circle:
-                    hash.Add(circle.Position);
-                    break;
-                case PolygonShape poly:
-                    hash.Add(poly.VertexCount);
-                    hash.Add(poly.Centroid);
-                    break;
-                case PhysShapeAabb aabb:
-                    hash.Add(aabb.LocalBounds);
-                    break;
-            }
-        }
-
-        var computed = hash.ToHashCode();
-        if (computed == history.CachedFixtureHash && history.CachedFixtures.Length > 0)
+        if (history.CachedFixturesInitialized &&
+            fixtures.LastModifiedTick == history.CachedFixtureModifiedTick &&
+            fixtures.FixtureCount == history.CachedFixtureCount)
             return;
 
-        history.CachedFixtureHash = computed;
+        history.CachedFixturesInitialized = true;
+        history.CachedFixtureModifiedTick = fixtures.LastModifiedTick;
+        history.CachedFixtureCount = fixtures.FixtureCount;
         if (fixtures.Fixtures.Count == 0)
         {
             history.CachedFixtures = Array.Empty<FixtureSnapshot>();
@@ -358,48 +342,87 @@ public sealed partial class OxydLagCompensationSystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    /// Swept-segment vs AABB check delegating to RobustToolbox's <see cref="Ray.Intersects(Box2, out float, out Vector2)"/>
+    /// (with a guard for zero-length or exact axis-aligned edge-grazing segments where <c>0 * Inf</c> would yield NaN).
+    /// Note: RobustToolbox's <c>RayCastSystem</c> public APIs only query the live broadphase at the current tick, and its
+    /// per-shape ray/shape-cast helpers (<c>RayCastSystem.Geometry.cs</c>) are <c>private</c>/<c>internal</c>, so circle
+    /// and Minkowski-expanded polygon intersections against historical snapshots must be evaluated analytically below.
+    /// </summary>
     private static bool SegmentIntersectsAabb(Vector2 p0, Vector2 p1, Box2 box, out float tEnter)
     {
-        tEnter = 1f;
-        var d = p1 - p0;
-        var tMin = 0f;
-        var tMax = 1f;
+        if (box.Contains(p0))
+        {
+            tEnter = 0f;
+            return true;
+        }
 
-        if (MathF.Abs(d.X) < 1e-6f)
+        var d = p1 - p0;
+        var lenSq = d.LengthSquared();
+        if (lenSq < 1e-12f)
+        {
+            tEnter = 1f;
+            return false;
+        }
+
+        var len = MathF.Sqrt(lenSq);
+        var dir = d / len;
+
+        // Guard exact axis-aligned rays (Ray.Intersects computes 0 * Inf = NaN when lying on a box edge).
+        if (MathF.Abs(dir.X) < 1e-6f)
         {
             if (p0.X < box.Left || p0.X > box.Right)
+            {
+                tEnter = 1f;
                 return false;
-        }
-        else
-        {
-            var invD = 1f / d.X;
-            var t1 = (box.Left - p0.X) * invD;
-            var t2 = (box.Right - p0.X) * invD;
+            }
+
+            var t1 = (box.Bottom - p0.Y) / d.Y;
+            var t2 = (box.Top - p0.Y) / d.Y;
             if (t1 > t2) (t1, t2) = (t2, t1);
-            tMin = MathF.Max(tMin, t1);
-            tMax = MathF.Min(tMax, t2);
+            var tMin = MathF.Max(0f, t1);
+            var tMax = MathF.Min(1f, t2);
             if (tMin > tMax)
+            {
+                tEnter = 1f;
                 return false;
+            }
+
+            tEnter = tMin;
+            return true;
         }
 
-        if (MathF.Abs(d.Y) < 1e-6f)
+        if (MathF.Abs(dir.Y) < 1e-6f)
         {
             if (p0.Y < box.Bottom || p0.Y > box.Top)
+            {
+                tEnter = 1f;
                 return false;
-        }
-        else
-        {
-            var invD = 1f / d.Y;
-            var t1 = (box.Bottom - p0.Y) * invD;
-            var t2 = (box.Top - p0.Y) * invD;
+            }
+
+            var t1 = (box.Left - p0.X) / d.X;
+            var t2 = (box.Right - p0.X) / d.X;
             if (t1 > t2) (t1, t2) = (t2, t1);
-            tMin = MathF.Max(tMin, t1);
-            tMax = MathF.Min(tMax, t2);
+            var tMin = MathF.Max(0f, t1);
+            var tMax = MathF.Min(1f, t2);
             if (tMin > tMax)
+            {
+                tEnter = 1f;
                 return false;
+            }
+
+            tEnter = tMin;
+            return true;
         }
 
-        tEnter = tMin;
+        var ray = new Ray(p0, dir);
+        if (!ray.Intersects(box, out var distance, out _) || distance > len)
+        {
+            tEnter = 1f;
+            return false;
+        }
+
+        tEnter = distance / len;
         return true;
     }
 

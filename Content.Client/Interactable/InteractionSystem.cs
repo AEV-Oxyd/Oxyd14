@@ -11,5 +11,8 @@ namespace Content.Client.Interactable
 
         protected override OxydLimb ResolveClientTargetLimbs(EntityUid user, EntityUid? target)
             => _limbTarget.GetTargetLimbs(target);
+
+        protected override OxydLimb ResolveClientUsingLimbs(EntityUid user)
+            => _limbTarget.ResolveUsingLimbs(user);
     }
 }

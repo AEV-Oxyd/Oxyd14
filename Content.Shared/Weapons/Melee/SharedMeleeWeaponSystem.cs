@@ -539,7 +539,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     LogImpact.Low,
                     $"{ToPrettyString(user):actor} melee attacked (light) using {ToPrettyString(meleeUid):tool} and missed");
             }
-            var missEvent = new MeleeHitEvent(new HashSet<EntityUid>(), user, meleeUid, damage, null, ev.TargetLimbs.Sanitize());
+            var missEvent = new MeleeHitEvent(new HashSet<EntityUid>(), user, meleeUid, damage, null, ev.TargetLimbs.Sanitize(), ev.UsingLimbs.Sanitize(OxydLimb.Arms));
             RaiseLocalEvent(meleeUid, missEvent);
             _meleeSound.PlaySwingSound(user, meleeUid, component);
             return;
@@ -549,7 +549,8 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         // Raise event before doing damage so we can cancel damage if the event is handled
         var targetLimbs = ev.TargetLimbs.Sanitize();
-        var hitEvent = new MeleeHitEvent(new HashSet<EntityUid> { target.Value }, user, meleeUid, damage, null, targetLimbs);
+        var usingLimbs = ev.UsingLimbs.Sanitize(OxydLimb.Arms);
+        var hitEvent = new MeleeHitEvent(new HashSet<EntityUid> { target.Value }, user, meleeUid, damage, null, targetLimbs, usingLimbs);
         RaiseLocalEvent(meleeUid, hitEvent);
 
         if (hitEvent.Handled)
@@ -570,7 +571,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         Interaction.DoContactInteraction(user, target);
 
         // For stuff that cares about it being attacked.
-        var attackedEvent = new AttackedEvent(meleeUid, user, targetXform.Coordinates, targetLimbs);
+        var attackedEvent = new AttackedEvent(meleeUid, user, targetXform.Coordinates, targetLimbs, usingLimbs);
         RaiseLocalEvent(target.Value, attackedEvent);
 
         var modifiedDamage = DamageSpecifier.ApplyModifierSets(damage + hitEvent.BonusDamage + attackedEvent.BonusDamage, hitEvent.ModifiersList);
@@ -648,7 +649,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     LogImpact.Low,
                     $"{ToPrettyString(user):actor} melee attacked (heavy) using {ToPrettyString(meleeUid):tool} and missed");
             }
-            var missEvent = new MeleeHitEvent(new HashSet<EntityUid>(), user, meleeUid, damage, direction, ev.TargetLimbs.Sanitize());
+            var missEvent = new MeleeHitEvent(new HashSet<EntityUid>(), user, meleeUid, damage, direction, ev.TargetLimbs.Sanitize(), ev.UsingLimbs.Sanitize(OxydLimb.Arms));
             RaiseLocalEvent(meleeUid, missEvent);
 
             // immediate audio feedback
@@ -688,7 +689,8 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         // Raise event before doing damage so we can cancel damage if the event is handled
         var targetLimbs = ev.TargetLimbs.Sanitize();
-        var hitEvent = new MeleeHitEvent(targets, user, meleeUid, damage, direction, targetLimbs);
+        var usingLimbs = ev.UsingLimbs.Sanitize(OxydLimb.Arms);
+        var hitEvent = new MeleeHitEvent(targets, user, meleeUid, damage, direction, targetLimbs, usingLimbs);
         RaiseLocalEvent(meleeUid, hitEvent);
 
         if (hitEvent.Handled)
@@ -723,7 +725,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                 continue;
             }
 
-            var attackedEvent = new AttackedEvent(meleeUid, user, GetCoordinates(ev.Coordinates), targetLimbs);
+            var attackedEvent = new AttackedEvent(meleeUid, user, GetCoordinates(ev.Coordinates), targetLimbs, usingLimbs);
             RaiseLocalEvent(entity, attackedEvent);
             var modifiedDamage = DamageSpecifier.ApplyModifierSets(damage + hitEvent.BonusDamage + attackedEvent.BonusDamage, hitEvent.ModifiersList);
 

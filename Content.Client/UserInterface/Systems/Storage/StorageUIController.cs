@@ -240,14 +240,18 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
         }
         else if (args.Function == ContentKeyFunctions.ActivateItemInWorld)
         {
+            var targetLimbs = _limbTarget.GetTargetLimbs(control.Entity);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
             EntityManager.RaisePredictiveEvent(
-                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: false, _limbTarget.GetTargetLimbs(control.Entity)));
+                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: false, targetLimbs, usingLimbs));
             args.Handle();
         }
         else if (args.Function == ContentKeyFunctions.AltActivateItemInWorld)
         {
+            var targetLimbs = _limbTarget.GetTargetLimbs(control.Entity);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
             EntityManager.RaisePredictiveEvent(
-                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: true, _limbTarget.GetTargetLimbs(control.Entity)));
+                new InteractInventorySlotEvent(EntityManager.GetNetEntity(control.Entity), altInteract: true, targetLimbs, usingLimbs));
             args.Handle();
         }
         else if (args.Function == ContentKeyFunctions.Point)

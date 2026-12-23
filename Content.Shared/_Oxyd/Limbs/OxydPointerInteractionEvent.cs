@@ -22,16 +22,19 @@ public sealed class OxydPointerInteractionEvent : EntityEventArgs
     public NetCoordinates Coordinates;
     public NetEntity Target;
     public OxydLimb TargetLimbs;
+    public OxydLimb UsingLimbs;
 
     public OxydPointerInteractionEvent(
         OxydPointerInteractionKind kind,
         NetCoordinates coordinates,
         NetEntity target,
-        OxydLimb targetLimbs)
+        OxydLimb targetLimbs,
+        OxydLimb usingLimbs = OxydLimb.Arms)
     {
         Kind = kind;
         Coordinates = coordinates;
         Target = target;
         TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }

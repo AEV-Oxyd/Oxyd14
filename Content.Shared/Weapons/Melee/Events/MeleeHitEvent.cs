@@ -68,8 +68,9 @@ public sealed class MeleeHitEvent : HandledEntityEventArgs
     public bool IsHit = true;
 
     public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
 
-    public MeleeHitEvent(HashSet<EntityUid> hitEntities, EntityUid user, EntityUid weapon, DamageSpecifier baseDamage, Vector2? direction, OxydLimb targetLimbs = OxydLimb.Chest)
+    public MeleeHitEvent(HashSet<EntityUid> hitEntities, EntityUid user, EntityUid weapon, DamageSpecifier baseDamage, Vector2? direction, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         HitEntities = hitEntities;
         User = user;
@@ -77,6 +78,7 @@ public sealed class MeleeHitEvent : HandledEntityEventArgs
         BaseDamage = baseDamage;
         Direction = direction;
         TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }
 

@@ -23,10 +23,12 @@ public sealed class UseInHandEvent : HandledEntityEventArgs
     public bool ApplyDelay = true;
 
     public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
 
-    public UseInHandEvent(EntityUid user, OxydLimb targetLimbs = OxydLimb.Chest)
+    public UseInHandEvent(EntityUid user, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         User = user;
         TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }

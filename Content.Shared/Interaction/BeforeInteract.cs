@@ -36,6 +36,7 @@ namespace Content.Shared.Interaction
         public bool CanReach { get; }
 
         public OxydLimb TargetLimbs { get; }
+        public OxydLimb UsingLimbs { get; }
 
         public BeforeRangedInteractEvent(
             EntityUid user,
@@ -43,7 +44,8 @@ namespace Content.Shared.Interaction
             EntityUid? target,
             EntityCoordinates clickLocation,
             bool canReach,
-            OxydLimb targetLimbs = OxydLimb.Chest)
+            OxydLimb targetLimbs = OxydLimb.Chest,
+            OxydLimb usingLimbs = OxydLimb.Arms)
         {
             User = user;
             Used = used;
@@ -51,6 +53,7 @@ namespace Content.Shared.Interaction
             ClickLocation = clickLocation;
             CanReach = canReach;
             TargetLimbs = targetLimbs;
+            UsingLimbs = usingLimbs;
         }
     }
 }

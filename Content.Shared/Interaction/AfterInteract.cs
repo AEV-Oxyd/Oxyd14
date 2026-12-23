@@ -35,9 +35,10 @@ namespace Content.Shared.Interaction
         public bool CanReach { get; }
 
         public OxydLimb TargetLimbs { get; }
+        public OxydLimb UsingLimbs { get; }
 
         public InteractEvent(EntityUid user, EntityUid used, EntityUid? target,
-            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest)
+            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             User = user;
             Used = used;
@@ -45,6 +46,7 @@ namespace Content.Shared.Interaction
             ClickLocation = clickLocation;
             CanReach = canReach;
             TargetLimbs = targetLimbs;
+            UsingLimbs = usingLimbs;
         }
     }
 
@@ -55,8 +57,8 @@ namespace Content.Shared.Interaction
     public sealed class AfterInteractEvent : InteractEvent
     {
         public AfterInteractEvent(EntityUid user, EntityUid used, EntityUid? target,
-            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest)
-            : base(user, used, target, clickLocation, canReach, targetLimbs)
+            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
+            : base(user, used, target, clickLocation, canReach, targetLimbs, usingLimbs)
         { }
     }
 
@@ -67,8 +69,8 @@ namespace Content.Shared.Interaction
     public sealed class AfterInteractUsingEvent : InteractEvent
     {
         public AfterInteractUsingEvent(EntityUid user, EntityUid used, EntityUid? target,
-            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest)
-            : base(user, used, target, clickLocation, canReach, targetLimbs)
+            EntityCoordinates clickLocation, bool canReach, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
+            : base(user, used, target, clickLocation, canReach, targetLimbs, usingLimbs)
         { }
     }
 }

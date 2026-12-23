@@ -10,4 +10,5 @@ namespace Content.Shared._Oxyd.Limbs;
 public abstract partial class OxydLimbDoAfterEvent : SimpleDoAfterEvent
 {
     public OxydLimb TargetLimbs = OxydLimb.Chest;
+    public OxydLimb UsingLimbs = OxydLimb.Arms;
 }

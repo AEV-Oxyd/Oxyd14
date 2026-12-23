@@ -31,14 +31,16 @@ namespace Content.Shared.Interaction
         public EntityCoordinates ClickLocation { get; }
 
         public OxydLimb TargetLimbs { get; }
+        public OxydLimb UsingLimbs { get; }
 
-        public RangedInteractEvent(EntityUid user, EntityUid used, EntityUid target, EntityCoordinates clickLocation, OxydLimb targetLimbs = OxydLimb.Chest)
+        public RangedInteractEvent(EntityUid user, EntityUid used, EntityUid target, EntityCoordinates clickLocation, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             UserUid = user;
             UsedUid = used;
             TargetUid = target;
             ClickLocation = clickLocation;
             TargetLimbs = targetLimbs;
+            UsingLimbs = usingLimbs;
         }
     }
 }

@@ -119,10 +119,26 @@ public sealed class OxydCombatSystemsTests
             },
         };
 
-        var runtime = OxydArmourCompiler.Compile(layers);
-        Assert.That(runtime.GetLimbBucket(OxydLimb.Chest).Layers.Length, Is.EqualTo(2));
-        Assert.That(runtime.GetLimbBucket(OxydLimb.Groin).Layers.Length, Is.EqualTo(1));
-        Assert.That(runtime.GetLimbBucket(OxydLimb.Head).IsEmpty, Is.True);
+        var serverIndex = new OxydArmourServerIndex();
+        var runtime = OxydArmourCompiler.Compile(layers, serverIndex);
+        Assert.That(runtime.TryGetReductions(OxydLimb.Chest, OxydDamageType.Piercing, out var chestPierce), Is.True);
+        Assert.That(chestPierce!.Count, Is.EqualTo(2));
+        Assert.That(runtime.TryGetReductions(OxydLimb.Groin, OxydDamageType.Piercing, out var groinPierce), Is.True);
+        Assert.That(groinPierce!.Count, Is.EqualTo(1));
+        Assert.That(runtime.TryGetLimbMap(OxydLimb.Head, out _), Is.False);
+
+        // Server bidirectional index: layer -> mapped reductions and reduction -> layer.
+        var kevlarLayer = chestPierce[0].Layer;
+        Assert.That(serverIndex.TryGetMappedReductions(kevlarLayer, out var mapped), Is.True);
+        Assert.That(mapped!.Count, Is.EqualTo(4)); // Chest(Blunt,Piercing) + Groin(Blunt,Piercing)
+        Assert.That(serverIndex.TryGetLayer(chestPierce[0], out var reverseLayer), Is.True);
+        Assert.That(ReferenceEquals(reverseLayer, kevlarLayer), Is.True);
+
+        // Wire round-trip preserves shared layer references.
+        var netRoundTrip = OxydArmourNetRuntime.FromRuntime(runtime).ToRuntime();
+        Assert.That(netRoundTrip.TryGetReductions(OxydLimb.Chest, OxydDamageType.Blunt, out var netChestBlunt), Is.True);
+        Assert.That(netRoundTrip.TryGetReductions(OxydLimb.Groin, OxydDamageType.Blunt, out var netGroinBlunt), Is.True);
+        Assert.That(ReferenceEquals(netChestBlunt![0].Layer, netGroinBlunt![0].Layer), Is.True);
 
         var decompiled = OxydArmourCompiler.Decompile(runtime);
         Assert.That(decompiled.Count, Is.EqualTo(2));
@@ -154,26 +170,28 @@ public sealed class OxydCombatSystemsTests
         var ceramic = new OxydArmourRuntimeLayer
         {
             DegradationModel = OxydArmourDegradationModel.Ceramic,
-            FlatBlocks = OxydFlatBlocks.FromSpan(new[] { (OxydDamageType.Piercing, 15f) }),
             ModelConfig = cfg1.Clone(),
         };
         var kevlar = new OxydArmourRuntimeLayer
         {
             DegradationModel = OxydArmourDegradationModel.Kevlar,
-            FlatBlocks = OxydFlatBlocks.FromSpan(new[] { (OxydDamageType.Blunt, 8f) }),
         };
 
-        runtime.ByLimb[OxydLimb.Head.ToBitIndex()] = new OxydArmourLimbBucket { Layers = new[] { ceramic.Clone(), kevlar.Clone() } };
-        runtime.ByLimb[OxydLimb.Chest.ToBitIndex()] = new OxydArmourLimbBucket { Layers = new[] { kevlar.Clone(), ceramic.Clone() } };
+        OxydArmourCompiler.AddOrMergeReduction(runtime, null, OxydLimb.Head, OxydDamageType.Piercing, 15f, ceramic);
+        OxydArmourCompiler.AddOrMergeReduction(runtime, null, OxydLimb.Head, OxydDamageType.Piercing, 8f, kevlar);
+        OxydArmourCompiler.AddOrMergeReduction(runtime, null, OxydLimb.Chest, OxydDamageType.Piercing, 8f, kevlar);
+        OxydArmourCompiler.AddOrMergeReduction(runtime, null, OxydLimb.Chest, OxydDamageType.Piercing, 15f, ceramic);
         OxydArmourCompiler.RefreshMasks(runtime);
 
         var decompiled = OxydArmourCompiler.Decompile(runtime);
         var recompiled = OxydArmourCompiler.Compile(decompiled);
 
-        Assert.That(recompiled.GetLimbBucket(OxydLimb.Head).Layers[0].DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Ceramic));
-        Assert.That(recompiled.GetLimbBucket(OxydLimb.Head).Layers[1].DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Kevlar));
-        Assert.That(recompiled.GetLimbBucket(OxydLimb.Chest).Layers[0].DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Kevlar));
-        Assert.That(recompiled.GetLimbBucket(OxydLimb.Chest).Layers[1].DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Ceramic));
+        Assert.That(recompiled.TryGetReductions(OxydLimb.Head, OxydDamageType.Piercing, out var headPierce), Is.True);
+        Assert.That(headPierce![0].Layer.DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Ceramic));
+        Assert.That(headPierce[1].Layer.DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Kevlar));
+        Assert.That(recompiled.TryGetReductions(OxydLimb.Chest, OxydDamageType.Piercing, out var chestPierce), Is.True);
+        Assert.That(chestPierce![0].Layer.DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Kevlar));
+        Assert.That(chestPierce[1].Layer.DegradationModel, Is.EqualTo(OxydArmourDegradationModel.Ceramic));
     }
 
     [Test]

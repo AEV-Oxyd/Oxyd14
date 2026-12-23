@@ -20,38 +20,23 @@ public partial class ServerOxydGunSystem
         gun.lastNetMouseUpdate = _gameTiming.CurTime;
     }
 
-    private enum ClientTickCheckResult : byte
-    {
-        ExecuteNow = 0,
-        QueueAhead = 1,
-        Reject = 2,
-    }
-
     /// <summary>
-    /// Classifies an incoming client tick safely without uint underflow.
+    /// Validates an incoming client tick without uint underflow.
+    /// RobustToolbox's <c>ServerEntityManager</c> already holds messages with <c>SourceTick &gt; CurTick</c>
+    /// until their target tick arrives, so legitimate packets are either on-time (<c>ticksBehind == 0</c>)
+    /// or late (<c>ticksBehind &gt; 0</c>); any <c>clientTick &gt; CurTick</c> is rejected.
     /// </summary>
-    private ClientTickCheckResult CheckClientTick(GameTick clientTick, out uint ticksBehind, out int ticksAhead)
+    private bool TryValidateClientTick(GameTick clientTick, out uint ticksBehind)
     {
         var signedAhead = TickRollingDictionary<byte>.SignedTickDelta(_gameTiming.CurTick, clientTick);
-        if (signedAhead >= MaxTicksAhead)
+        if (signedAhead > 0)
         {
             ticksBehind = 0;
-            ticksAhead = signedAhead;
-            return ClientTickCheckResult.Reject;
+            return false;
         }
 
-        if (signedAhead >= 0)
-        {
-            ticksBehind = 0;
-            ticksAhead = signedAhead;
-            return ClientTickCheckResult.QueueAhead;
-        }
-
-        ticksAhead = 0;
         ticksBehind = (uint)(-signedAhead);
-        return ticksBehind > (uint)MaxTicksIncosistencyBehind
-            ? ClientTickCheckResult.Reject
-            : ClientTickCheckResult.ExecuteNow;
+        return ticksBehind <= (uint)MaxTicksIncosistencyBehind;
     }
 
     public void OnClientMouseInform(FiremodeMouseStatus ev, EntitySessionEventArgs sessionArgs)
@@ -65,17 +50,10 @@ public partial class ServerOxydGunSystem
         if (!TryComp<OxydGunComponent>(gun, out _))
             return;
 
-        switch (CheckClientTick(ev.clientTick, out var tickDiff, out var ticksAhead))
-        {
-            case ClientTickCheckResult.QueueAhead:
-                queueStatus(ev, ticksAhead);
-                return;
-            case ClientTickCheckResult.Reject:
-                return;
-            default:
-                DoNetMessage(ev, tickDiff);
-                break;
-        }
+        if (!TryValidateClientTick(ev.clientTick, out var tickDiff))
+            return;
+
+        DoNetMessage(ev, tickDiff);
     }
 
     public void DoNetMessage(FiremodeMouseStatus args, uint tickDiff)
@@ -168,18 +146,13 @@ public partial class ServerOxydGunSystem
         if (!ValidateUserPosition((gun, gcomp), player.AttachedEntity.Value))
             return;
 
-        switch (CheckClientTick(args.clientTick, out var tickDiff, out var ticksAhead))
+        if (!TryValidateClientTick(args.clientTick, out var tickDiff))
         {
-            case ClientTickCheckResult.QueueAhead:
-                queueMessage(new QueuedClientInterpret(args, player), ticksAhead);
-                return;
-            case ClientTickCheckResult.Reject:
-                DirtyEntity(gun);
-                return;
-            default:
-                DoNetMessage(args, tickDiff, player);
-                break;
+            DirtyEntity(gun);
+            return;
         }
+
+        DoNetMessage(args, tickDiff, player);
     }
 
     public void DoNetMessage(ClientSideInterpretingFiremode args, uint tickDiff, ICommonSession player)
@@ -263,17 +236,10 @@ public partial class ServerOxydGunSystem
         if (!ValidateUserPosition((gun, gcomp), player.AttachedEntity.Value))
             return;
 
-        switch (CheckClientTick(args.clientTick, out var tickDiff, out var ticksAhead))
-        {
-            case ClientTickCheckResult.QueueAhead:
-                queueMessage(args, ticksAhead);
-                return;
-            case ClientTickCheckResult.Reject:
-                return;
-            default:
-                DoNetMessage(args, tickDiff);
-                break;
-        }
+        if (!TryValidateClientTick(args.clientTick, out var tickDiff))
+            return;
+
+        DoNetMessage(args, tickDiff);
     }
 
     public void DoNetMessage(ClientSideDoneInterpretingFiremode args, uint tickDiff)
@@ -338,19 +304,14 @@ public partial class ServerOxydGunSystem
             return;
         }
 
-        switch (CheckClientTick(args.clientTick, out var tickDiff, out var ticksAhead))
+        if (!TryValidateClientTick(args.clientTick, out var tickDiff))
         {
-            case ClientTickCheckResult.QueueAhead:
-                queueMessage(args, ticksAhead);
-                return;
-            case ClientTickCheckResult.Reject:
-                Log.Warning($"Message discarded for {gun} due to invalid client tick window");
-                PunishChud((gun, gcomp));
-                return;
-            default:
-                DoNetMessage(args, tickDiff);
-                break;
+            Log.Warning($"Message discarded for {gun} due to invalid client tick window");
+            PunishChud((gun, gcomp));
+            return;
         }
+
+        DoNetMessage(args, tickDiff);
     }
 
     public void DoNetMessage(FiremodeClientsideFiredEvent args, uint tickDiff)

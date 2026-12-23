@@ -13,11 +13,13 @@ namespace Content.Shared.Weapons.Melee.Events
         /// </summary>
         public readonly NetCoordinates Coordinates;
         public readonly OxydLimb TargetLimbs;
+        public readonly OxydLimb UsingLimbs;
 
-        protected AttackEvent(NetCoordinates coordinates, OxydLimb targetLimbs = OxydLimb.Chest)
+        protected AttackEvent(NetCoordinates coordinates, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             Coordinates = coordinates;
             TargetLimbs = targetLimbs;
+            UsingLimbs = usingLimbs;
         }
     }
 
@@ -43,13 +45,15 @@ namespace Content.Shared.Weapons.Melee.Events
 
         public DamageSpecifier BonusDamage = new();
         public OxydLimb TargetLimbs { get; }
+        public OxydLimb UsingLimbs { get; }
 
-        public AttackedEvent(EntityUid used, EntityUid user, EntityCoordinates clickLocation, OxydLimb targetLimbs = OxydLimb.Chest)
+        public AttackedEvent(EntityUid used, EntityUid user, EntityCoordinates clickLocation, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             Used = used;
             User = user;
             ClickLocation = clickLocation;
             TargetLimbs = targetLimbs;
+            UsingLimbs = usingLimbs;
         }
     }
 }

@@ -308,12 +308,14 @@ namespace Content.Shared.Interaction
         ///     alt-clicking it or pressing 'E' while hovering over it.
         /// </summary>
         protected virtual OxydLimb ResolveClientTargetLimbs(EntityUid user, EntityUid? target) => OxydLimb.Chest;
+        protected virtual OxydLimb ResolveClientUsingLimbs(EntityUid user) => OxydLimb.Arms;
 
         private void HandleOxydPointerInteractionEvent(OxydPointerInteractionEvent msg, EntitySessionEventArgs args)
         {
             var coords = GetCoordinates(msg.Coordinates);
             var uid = GetEntity(msg.Target);
             var targetLimbs = msg.TargetLimbs.Sanitize();
+            var usingLimbs = msg.UsingLimbs.Sanitize(OxydLimb.Arms);
 
             if (!ValidateClientInput(args.SenderSession, coords, uid, out var userEntity))
             {
@@ -329,7 +331,8 @@ namespace Content.Shared.Interaction
                         coords,
                         !Deleted(uid) ? uid : null,
                         checkAccess: ShouldCheckAccess(userEntity.Value),
-                        targetLimbs: targetLimbs);
+                        targetLimbs: targetLimbs,
+                        usingLimbs: usingLimbs);
                     break;
 
                 case OxydPointerInteractionKind.AltUse:
@@ -339,12 +342,13 @@ namespace Content.Shared.Interaction
                         uid,
                         altInteract: true,
                         checkAccess: ShouldCheckAccess(userEntity.Value),
-                        targetLimbs: targetLimbs);
+                        targetLimbs: targetLimbs,
+                        usingLimbs: usingLimbs);
                     break;
 
                 case OxydPointerInteractionKind.ActivateInWorld:
                     if (!Deleted(uid))
-                        InteractionActivate(userEntity.Value, uid, checkAccess: ShouldCheckAccess(userEntity.Value), targetLimbs: targetLimbs);
+                        InteractionActivate(userEntity.Value, uid, checkAccess: ShouldCheckAccess(userEntity.Value), targetLimbs: targetLimbs, usingLimbs: usingLimbs);
                     break;
             }
         }
@@ -361,6 +365,7 @@ namespace Content.Shared.Interaction
             }
 
             var targetLimbs = msg.TargetLimbs.Sanitize();
+            var usingLimbs = msg.UsingLimbs.Sanitize(OxydLimb.Arms);
 
             // We won't bother to check that the target item is ACTUALLY in an inventory slot. UserInteraction() and
             // InteractionActivate() should check that the item is accessible. So.. if a user wants to lie about an
@@ -369,10 +374,10 @@ namespace Content.Shared.Interaction
 
             if (msg.AltInteract)
                 // Use 'UserInteraction' function - behaves as if the user alt-clicked the item in the world.
-                UserInteraction(user.Value, itemXform.Coordinates, item, msg.AltInteract, targetLimbs: targetLimbs);
+                UserInteraction(user.Value, itemXform.Coordinates, item, msg.AltInteract, targetLimbs: targetLimbs, usingLimbs: usingLimbs);
             else
                 // User used 'E'. We want to activate it, not simulate clicking on the item
-                InteractionActivate(user.Value, item, targetLimbs: targetLimbs);
+                InteractionActivate(user.Value, item, targetLimbs: targetLimbs, usingLimbs: usingLimbs);
         }
 
         public bool HandleAltUseInteraction(ICommonSession? session, EntityCoordinates coords, EntityUid uid)
@@ -388,11 +393,13 @@ namespace Content.Shared.Interaction
                 if (_gameTiming.IsFirstTimePredicted)
                 {
                     var limbs = ResolveClientTargetLimbs(clientUser, uid);
+                    var usingLimbs = ResolveClientUsingLimbs(clientUser);
                     RaisePredictiveEvent(new OxydPointerInteractionEvent(
                         OxydPointerInteractionKind.AltUse,
                         GetNetCoordinates(coords),
                         GetNetEntity(uid),
-                        limbs));
+                        limbs,
+                        usingLimbs));
                 }
 
                 return true;
@@ -421,11 +428,13 @@ namespace Content.Shared.Interaction
                 {
                     var target = !Deleted(uid) ? uid : (EntityUid?)null;
                     var limbs = ResolveClientTargetLimbs(clientUser, target);
+                    var usingLimbs = ResolveClientUsingLimbs(clientUser);
                     RaisePredictiveEvent(new OxydPointerInteractionEvent(
                         OxydPointerInteractionKind.Use,
                         GetNetCoordinates(coords),
                         GetNetEntity(uid),
-                        limbs));
+                        limbs,
+                        usingLimbs));
                 }
 
                 return true;
@@ -504,7 +513,8 @@ namespace Content.Shared.Interaction
             bool checkCanInteract = true,
             bool checkAccess = true,
             bool checkCanUse = true,
-            OxydLimb targetLimbs = OxydLimb.Chest)
+            OxydLimb targetLimbs = OxydLimb.Chest,
+            OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (_relayQuery.TryComp(user, out var relay) && relay.RelayEntity is not null)
             {
@@ -518,7 +528,8 @@ namespace Content.Shared.Interaction
                         checkCanInteract,
                         checkAccess,
                         checkCanUse,
-                        targetLimbs);
+                        targetLimbs,
+                        usingLimbs);
                     return;
                 }
             }
@@ -561,14 +572,14 @@ namespace Content.Shared.Interaction
             if (!TryGetUsedEntity(user, out var used, checkCanUse))
             {
                 if (inRangeUnobstructed && target != null)
-                    InteractHand(user, target.Value, targetLimbs);
+                    InteractHand(user, target.Value, targetLimbs, usingLimbs);
 
                 return;
             }
 
             if (target == used)
             {
-                UseInHandInteraction(user, target.Value, checkCanUse: false, checkCanInteract: false, targetLimbs: targetLimbs);
+                UseInHandInteraction(user, target.Value, checkCanUse: false, checkCanInteract: false, targetLimbs: targetLimbs, usingLimbs: usingLimbs);
                 return;
             }
 
@@ -581,7 +592,8 @@ namespace Content.Shared.Interaction
                     coordinates,
                     checkCanInteract: false,
                     checkCanUse: false,
-                    targetLimbs: targetLimbs);
+                    targetLimbs: targetLimbs,
+                    usingLimbs: usingLimbs);
 
                 return;
             }
@@ -592,7 +604,8 @@ namespace Content.Shared.Interaction
                 target,
                 coordinates,
                 inRangeUnobstructed,
-                targetLimbs);
+                targetLimbs,
+                usingLimbs);
         }
 
         private bool IsDeleted(EntityUid uid)
@@ -606,7 +619,7 @@ namespace Content.Shared.Interaction
             return uid != null && IsDeleted(uid.Value);
         }
 
-        public void InteractHand(EntityUid user, EntityUid target, OxydLimb targetLimbs = OxydLimb.Chest)
+        public void InteractHand(EntityUid user, EntityUid target, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (IsDeleted(user) || IsDeleted(target))
                 return;
@@ -621,12 +634,13 @@ namespace Content.Shared.Interaction
                     checkAccess: false,
                     complexInteractions: complexInteractions,
                     checkDeletion: false,
-                    targetLimbs: targetLimbs);
+                    targetLimbs: targetLimbs,
+                    usingLimbs: usingLimbs);
                 return;
             }
 
             // allow for special logic before main interaction
-            var ev = new BeforeInteractHandEvent(target, targetLimbs);
+            var ev = new BeforeInteractHandEvent(target, targetLimbs, usingLimbs);
             RaiseLocalEvent(user, ev);
             if (ev.Handled)
             {
@@ -637,9 +651,9 @@ namespace Content.Shared.Interaction
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(target));
 
             // all interactions should only happen when in range / unobstructed, so no range check is needed
-            var message = new InteractHandEvent(user, target, targetLimbs);
+            var message = new InteractHandEvent(user, target, targetLimbs, usingLimbs);
             RaiseLocalEvent(target, message, true);
-            var userMessage = new UserInteractHandEvent(user, target, targetLimbs);
+            var userMessage = new UserInteractHandEvent(user, target, targetLimbs, usingLimbs);
             RaiseLocalEvent(user, userMessage, true);
 
             _adminLogger.Add(LogType.InteractHand, LogImpact.Low, $"{user} interacted with {target}");
@@ -656,11 +670,12 @@ namespace Content.Shared.Interaction
                 checkAccess: false,
                 complexInteractions: complexInteractions,
                 checkDeletion: false,
-                targetLimbs: targetLimbs);
+                targetLimbs: targetLimbs,
+                usingLimbs: usingLimbs);
         }
 
         public void InteractUsingRanged(EntityUid user, EntityUid used, EntityUid? target,
-            EntityCoordinates clickLocation, bool inRangeUnobstructed, OxydLimb targetLimbs = OxydLimb.Chest)
+            EntityCoordinates clickLocation, bool inRangeUnobstructed, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (IsDeleted(user) || IsDeleted(used) || IsDeleted(target))
                 return;
@@ -680,13 +695,13 @@ namespace Content.Shared.Interaction
                     $"{ToPrettyString(user):user} interacted with *nothing* using {ToPrettyString(used):used}");
             }
 
-            if (RangedInteractDoBefore(user, used, target, clickLocation, inRangeUnobstructed, checkDeletion: false, targetLimbs: targetLimbs))
+            if (RangedInteractDoBefore(user, used, target, clickLocation, inRangeUnobstructed, checkDeletion: false, targetLimbs: targetLimbs, usingLimbs: usingLimbs))
                 return;
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used) && !IsDeleted(target));
             if (target != null)
             {
-                var rangedMsg = new RangedInteractEvent(user, used, target.Value, clickLocation, targetLimbs);
+                var rangedMsg = new RangedInteractEvent(user, used, target.Value, clickLocation, targetLimbs, usingLimbs);
                 RaiseLocalEvent(target.Value, rangedMsg, true);
 
                 // We contact the USED entity, but not the target.
@@ -696,7 +711,7 @@ namespace Content.Shared.Interaction
             }
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used) && !IsDeleted(target));
-            InteractDoAfter(user, used, target, clickLocation, inRangeUnobstructed, checkDeletion: false, targetLimbs: targetLimbs);
+            InteractDoAfter(user, used, target, clickLocation, inRangeUnobstructed, checkDeletion: false, targetLimbs: targetLimbs, usingLimbs: usingLimbs);
         }
 
         protected bool ValidateInteractAndFace(EntityUid user, EntityCoordinates coordinates)
@@ -1119,12 +1134,13 @@ namespace Content.Shared.Interaction
             EntityCoordinates clickLocation,
             bool canReach,
             bool checkDeletion = true,
-            OxydLimb targetLimbs = OxydLimb.Chest)
+            OxydLimb targetLimbs = OxydLimb.Chest,
+            OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (checkDeletion && (IsDeleted(user) || IsDeleted(used) || IsDeleted(target)))
                 return false;
 
-            var ev = new BeforeRangedInteractEvent(user, used, target, clickLocation, canReach, targetLimbs);
+            var ev = new BeforeRangedInteractEvent(user, used, target, clickLocation, canReach, targetLimbs, usingLimbs);
             RaiseLocalEvent(used, ev);
 
             if (!ev.Handled)
@@ -1158,7 +1174,8 @@ namespace Content.Shared.Interaction
             bool checkCanInteract = true,
             bool checkCanUse = true,
             bool dropOverride = false,
-            OxydLimb targetLimbs = OxydLimb.Chest)
+            OxydLimb targetLimbs = OxydLimb.Chest,
+            OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (IsDeleted(user) || IsDeleted(used) || IsDeleted(target))
                 return false;
@@ -1174,15 +1191,15 @@ namespace Content.Shared.Interaction
                 LogImpact.Low,
                 $"{ToPrettyString(user):user} interacted with {ToPrettyString(target):target} using {ToPrettyString(used):used}");
 
-            if (RangedInteractDoBefore(user, used, target, clickLocation, canReach: true, checkDeletion: false, targetLimbs: targetLimbs))
+            if (RangedInteractDoBefore(user, used, target, clickLocation, canReach: true, checkDeletion: false, targetLimbs: targetLimbs, usingLimbs: usingLimbs))
                 return true;
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used) && !IsDeleted(target));
             // all interactions should only happen when in range / unobstructed, so no range check is needed
-            var interactUsingEvent = new InteractUsingEvent(user, used, target, clickLocation, targetLimbs){ DroppingOverride = dropOverride};
+            var interactUsingEvent = new InteractUsingEvent(user, used, target, clickLocation, targetLimbs, usingLimbs){ DroppingOverride = dropOverride};
             RaiseLocalEvent(target, interactUsingEvent, true);
 
-            var userInteractUsingEvent = new UserInteractUsingEvent(user, used, target, clickLocation, targetLimbs);
+            var userInteractUsingEvent = new UserInteractUsingEvent(user, used, target, clickLocation, targetLimbs, usingLimbs);
             RaiseLocalEvent(user, userInteractUsingEvent, true);
 
             DoContactInteraction(user, used, interactUsingEvent);
@@ -1191,7 +1208,7 @@ namespace Content.Shared.Interaction
             if (interactUsingEvent.Handled || userInteractUsingEvent.Handled)
                 return true;
 
-            if (InteractDoAfter(user, used, target, clickLocation, canReach: true, checkDeletion: false, targetLimbs: targetLimbs))
+            if (InteractDoAfter(user, used, target, clickLocation, canReach: true, checkDeletion: false, targetLimbs: targetLimbs, usingLimbs: usingLimbs))
                 return true;
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used) && !IsDeleted(target));
@@ -1208,7 +1225,7 @@ namespace Content.Shared.Interaction
         /// <param name="canReach">Whether the <paramref name="user"/> is in range of the <paramref name="target"/>.
         ///     </param>
         /// <returns>True if the interaction was handled. Otherwise, false.</returns>
-        public bool InteractDoAfter(EntityUid user, EntityUid used, EntityUid? target, EntityCoordinates clickLocation, bool canReach, bool checkDeletion = true, OxydLimb targetLimbs = OxydLimb.Chest)
+        public bool InteractDoAfter(EntityUid user, EntityUid used, EntityUid? target, EntityCoordinates clickLocation, bool canReach, bool checkDeletion = true, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (target is { Valid: false })
                 target = null;
@@ -1216,7 +1233,7 @@ namespace Content.Shared.Interaction
             if (checkDeletion && (IsDeleted(user) || IsDeleted(used) || IsDeleted(target)))
                 return false;
 
-            var afterInteractEvent = new AfterInteractEvent(user, used, target, clickLocation, canReach, targetLimbs);
+            var afterInteractEvent = new AfterInteractEvent(user, used, target, clickLocation, canReach, targetLimbs, usingLimbs);
             RaiseLocalEvent(used, afterInteractEvent);
             DoContactInteraction(user, used, afterInteractEvent);
             if (canReach)
@@ -1232,7 +1249,7 @@ namespace Content.Shared.Interaction
                 return false;
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used) && !IsDeleted(target));
-            var afterInteractUsingEvent = new AfterInteractUsingEvent(user, used, target, clickLocation, canReach, targetLimbs);
+            var afterInteractUsingEvent = new AfterInteractUsingEvent(user, used, target, clickLocation, canReach, targetLimbs, usingLimbs);
             RaiseLocalEvent(target.Value, afterInteractUsingEvent);
 
             DoContactInteraction(user, used, afterInteractUsingEvent);
@@ -1253,11 +1270,13 @@ namespace Content.Shared.Interaction
                 if (_gameTiming.IsFirstTimePredicted && session?.AttachedEntity is { } clientUser && !Deleted(clientUser))
                 {
                     var limbs = ResolveClientTargetLimbs(clientUser, !Deleted(uid) ? uid : null);
+                    var usingLimbs = ResolveClientUsingLimbs(clientUser);
                     RaisePredictiveEvent(new OxydPointerInteractionEvent(
                         OxydPointerInteractionKind.ActivateInWorld,
                         GetNetCoordinates(coords),
                         GetNetEntity(uid),
-                        limbs));
+                        limbs,
+                        usingLimbs));
                 }
 
                 return true;
@@ -1291,7 +1310,8 @@ namespace Content.Shared.Interaction
             bool checkAccess = true,
             bool? complexInteractions = null,
             bool checkDeletion = true,
-            OxydLimb targetLimbs = OxydLimb.Chest)
+            OxydLimb targetLimbs = OxydLimb.Chest,
+            OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (checkDeletion && (IsDeleted(user) || IsDeleted(used)))
                 return false;
@@ -1313,7 +1333,7 @@ namespace Content.Shared.Interaction
                 return false;
 
             complexInteractions ??= _actionBlockerSystem.CanComplexInteract(user);
-            var activateMsg = new ActivateInWorldEvent(user, used, complexInteractions.Value, targetLimbs);
+            var activateMsg = new ActivateInWorldEvent(user, used, complexInteractions.Value, targetLimbs, usingLimbs);
             RaiseLocalEvent(used, activateMsg, true);
             if (activateMsg.Handled)
             {
@@ -1327,7 +1347,7 @@ namespace Content.Shared.Interaction
             }
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used));
-            var userEv = new UserActivateInWorldEvent(user, used, complexInteractions.Value, targetLimbs);
+            var userEv = new UserActivateInWorldEvent(user, used, complexInteractions.Value, targetLimbs, usingLimbs);
             RaiseLocalEvent(user, userEv, true);
             if (!userEv.Handled)
                 return false;
@@ -1355,7 +1375,8 @@ namespace Content.Shared.Interaction
             bool checkCanUse = true,
             bool checkCanInteract = true,
             bool checkUseDelay = true,
-            OxydLimb targetLimbs = OxydLimb.Chest)
+            OxydLimb targetLimbs = OxydLimb.Chest,
+            OxydLimb usingLimbs = OxydLimb.Arms)
         {
             if (IsDeleted(user) || IsDeleted(used))
                 return false;
@@ -1370,7 +1391,7 @@ namespace Content.Shared.Interaction
             if (checkCanUse && !_actionBlockerSystem.CanUseHeldEntity(user, used))
                 return false;
 
-            var useMsg = new UseInHandEvent(user, targetLimbs);
+            var useMsg = new UseInHandEvent(user, targetLimbs, usingLimbs);
             RaiseLocalEvent(used, useMsg, true);
             if (useMsg.Handled)
             {
@@ -1382,7 +1403,7 @@ namespace Content.Shared.Interaction
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used));
             // else, default to activating the item
-            return InteractionActivate(user, used, false, false, false, checkDeletion: false, targetLimbs: targetLimbs);
+            return InteractionActivate(user, used, false, false, false, checkDeletion: false, targetLimbs: targetLimbs, usingLimbs: usingLimbs);
         }
 
         /// <summary>
@@ -1672,12 +1693,14 @@ namespace Content.Shared.Interaction
         public bool AltInteract { get; }
 
         public OxydLimb TargetLimbs { get; }
+        public OxydLimb UsingLimbs { get; }
 
-        public InteractInventorySlotEvent(NetEntity itemUid, bool altInteract = false, OxydLimb targetLimbs = OxydLimb.Chest)
+        public InteractInventorySlotEvent(NetEntity itemUid, bool altInteract = false, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
         {
             ItemUid = itemUid;
             AltInteract = altInteract;
             TargetLimbs = targetLimbs;
+            UsingLimbs = usingLimbs;
         }
     }
 

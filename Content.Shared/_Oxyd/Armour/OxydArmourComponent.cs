@@ -8,9 +8,9 @@ public sealed class OxydArmourComponentState : IComponentState
 {
     public readonly float Health;
     public readonly float MaxHealth;
-    public readonly OxydArmourRuntime Runtime;
+    public readonly OxydArmourNetRuntime Runtime;
 
-    public OxydArmourComponentState(float health, float maxHealth, OxydArmourRuntime runtime)
+    public OxydArmourComponentState(float health, float maxHealth, OxydArmourNetRuntime runtime)
     {
         Health = health;
         MaxHealth = maxHealth;
@@ -37,7 +37,14 @@ public sealed partial class OxydArmourComponent : Component
     [DataField("layers")]
     public List<OxydArmourLayerDefinition> Layers = new();
 
-    /// <summary>Limb-indexed runtime armour form (networked directly).</summary>
+    /// <summary>Limb -> DamageType -> Reductions runtime armour form.</summary>
     [ViewVariables]
     public OxydArmourRuntime Runtime = new();
+
+    /// <summary>
+    /// Server-side non-networked bidirectional index (<c>layer -> mapped reductions</c> and
+    /// <c>mapped reduction -> layer</c>) for fast local runtime updates without full-runtime iteration.
+    /// </summary>
+    [NonSerialized]
+    public OxydArmourServerIndex? ServerIndex;
 }

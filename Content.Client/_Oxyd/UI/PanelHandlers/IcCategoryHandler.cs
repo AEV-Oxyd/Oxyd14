@@ -13,17 +13,15 @@ public sealed partial class IcCategoryHandler : StatPanelCategoryHandler
 {
     public const string CategoryName = "IC";
 
+    [Dependency] private GhostSystem _ghostSystem = default!;
     [Dependency] private IEntityManager _entityManager = default!;
-    [Dependency] private IEntitySystemManager _entitySystemManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
-
-    private GhostSystem? _ghostSystem;
 
     public override string Category => CategoryName;
 
     public IcCategoryHandler()
     {
-        IoCManager.InjectDependencies(this);
+        IoCManager.Resolve<IEntitySystemManager>().DependencyCollection.InjectDependencies(this);
     }
 
     protected override void OnActivate(StatusPanelSystem panelSystem)
@@ -31,14 +29,10 @@ public sealed partial class IcCategoryHandler : StatPanelCategoryHandler
         _playerManager.LocalPlayerAttached += OnLocalPlayerChanged;
         _playerManager.LocalPlayerDetached += OnLocalPlayerChanged;
 
-        if (_entitySystemManager.TryGetEntitySystem<GhostSystem>(out var ghostSystem))
-        {
-            _ghostSystem = ghostSystem;
-            _ghostSystem.PlayerAttached += OnGhostChanged;
-            _ghostSystem.PlayerRemoved += OnGhostChanged;
-            _ghostSystem.PlayerDetached += OnGhostDetached;
-            _ghostSystem.PlayerUpdated += OnGhostChanged;
-        }
+        _ghostSystem.PlayerAttached += OnGhostChanged;
+        _ghostSystem.PlayerRemoved += OnGhostChanged;
+        _ghostSystem.PlayerDetached += OnGhostDetached;
+        _ghostSystem.PlayerUpdated += OnGhostChanged;
     }
 
     protected override void OnDeactivate()
@@ -46,14 +40,10 @@ public sealed partial class IcCategoryHandler : StatPanelCategoryHandler
         _playerManager.LocalPlayerAttached -= OnLocalPlayerChanged;
         _playerManager.LocalPlayerDetached -= OnLocalPlayerChanged;
 
-        if (_ghostSystem != null)
-        {
-            _ghostSystem.PlayerAttached -= OnGhostChanged;
-            _ghostSystem.PlayerRemoved -= OnGhostChanged;
-            _ghostSystem.PlayerDetached -= OnGhostDetached;
-            _ghostSystem.PlayerUpdated -= OnGhostChanged;
-            _ghostSystem = null;
-        }
+        _ghostSystem.PlayerAttached -= OnGhostChanged;
+        _ghostSystem.PlayerRemoved -= OnGhostChanged;
+        _ghostSystem.PlayerDetached -= OnGhostDetached;
+        _ghostSystem.PlayerUpdated -= OnGhostChanged;
     }
 
     public override bool IsEntryAvailable(StatPanelEntry entry)

@@ -29,6 +29,13 @@ public sealed class OxydCvars
     public static readonly CVarDef<int> MaxBulletWarpTicks =
         CVarDef.Create("oxydgun.max_bullet_warp_ticks", 15, CVar.SERVERONLY);
 
+    /// <summary>
+    /// When enabled, automatically resets the client's self-limb selector back to Chest
+    /// after an interaction if a non-Chest self limb was selected.
+    /// </summary>
+    public static readonly CVarDef<bool> AutoResetSelfLimb =
+        CVarDef.Create("oxyd.auto_reset_self_limb", true, CVar.CLIENTONLY | CVar.ARCHIVE);
+
 #if DEBUG
     public static readonly CVarDef<bool> DebugGunLogging =
         CVarDef.Create("oxydgun.debug_logging", false, CVar.CLIENT | CVar.SERVER);

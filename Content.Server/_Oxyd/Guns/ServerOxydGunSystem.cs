@@ -14,8 +14,6 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.Guns;
 
-public record struct QueuedClientInterpret(ClientSideInterpretingFiremode Args, ICommonSession Session);
-
 /// <summary>
 /// This handles...
 /// </summary>
@@ -28,11 +26,6 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
     [Dependency] private OxydLagCompensationSystem _lagComp = default!;
 
     public static int MaxTicksIncosistencyBehind = OxydCvars.maxPastTicks.DefaultValue;
-    public static int MaxTicksAhead = OxydCvars.maxFutureTicks.DefaultValue;
-    public List<Queue<object>> delayedMessages = new List<Queue<object>>();
-    public List<Queue<object>> immediateStatus = new List<Queue<object>>();
-    public int currentMessagesIndex = 0;
-    public int currentImmediateIndex = 0;
     public float acceptableOffset = OxydCvars.ShooterPosValidationTolerance.DefaultValue;
 
     public override void doVisUpdate(EntityUid gun)
@@ -54,12 +47,6 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
         SubscribeNetworkEvent<FiremodeMouseStatus>(OnClientMouseInform);
         SubscribeNetworkEvent<FiremodeChangedEvent>(OnClientFiremodeChange);
         SubscribeNetworkEvent<GunSafetyChangedEvent>(OnClientSafetyChange);
-
-        for (var i = 0; i < MaxTicksAhead; i++)
-            delayedMessages.Add(new Queue<object>());
-
-        for (var i = 0; i < MaxTicksAhead; i++)
-            immediateStatus.Add(new Queue<object>());
     }
 
     public void onDrop(Entity<OxydHandheldGunComponent> ent, ref DroppedEvent args)
@@ -86,62 +73,6 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
                 Log.Debug($"Thrown but not reset weapon");
 #endif
         }
-    }
-
-
-    public void doMessageTick()
-    {
-        while(delayedMessages[currentMessagesIndex].TryDequeue(out var thing))
-        {
-            switch (thing)
-            {
-                case QueuedClientInterpret ev:
-                    DoNetMessage(ev.Args, 0, ev.Session);
-                    break;
-                case ClientSideDoneInterpretingFiremode ev:
-                    DoNetMessage(ev, 0);
-                    break;
-                case  FiremodeClientsideFiredEvent ev:
-                    DoNetMessage(ev, 0);
-                    break;
-                default:
-                    Log.Error($"Unimplemented doMessageTick in ServerOxydGunSystem for {thing}");
-                    break;
-            }
-
-        }
-        delayedMessages[currentMessagesIndex].Clear();
-        currentMessagesIndex = (currentMessagesIndex + 1) % MaxTicksAhead;
-    }
-
-    public void doStatusTick()
-    {
-        while(immediateStatus[currentImmediateIndex].TryDequeue(out var thing))
-        {
-            //Log.Debug($"Dequeqed {thing} at {_gameTiming.CurTime}");
-            switch (thing)
-            {
-                case FiremodeMouseStatus ev:
-                    DoNetMessage(ev, 0);
-                    break;
-                default:
-                    Log.Error($"Unimplemented STATUS  in ServerOxydGunSystem for {thing}");
-                    break;
-            }
-
-        }
-        immediateStatus[currentImmediateIndex].Clear();
-        currentImmediateIndex = (currentImmediateIndex + 1) % MaxTicksAhead;
-    }
-
-    public void queueMessage(object thing, int tickDiff)
-    {
-        delayedMessages[(currentMessagesIndex + tickDiff) % MaxTicksAhead].Enqueue(thing);
-    }
-
-    public void queueStatus(object thing, int tickDiff)
-    {
-        immediateStatus[(currentImmediateIndex + tickDiff) % MaxTicksAhead].Enqueue(thing);
     }
 
 
@@ -265,7 +196,6 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-        doStatusTick();
         foreach (var ent in checkActive)
         {
 #if DEBUG
@@ -301,7 +231,6 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
             TryExecuteFiremodeCycle(active.FiremodePrototype, active.gun, active.shooter);
             //Dirty(active.gun.Owner, active.gun.Comp);
         }
-        doMessageTick();
         foreach (var ent in checkActive)
         {
 #if DEBUG

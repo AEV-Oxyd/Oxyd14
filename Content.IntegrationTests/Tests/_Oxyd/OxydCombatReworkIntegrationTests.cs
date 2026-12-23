@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._Oxyd.Guns;
@@ -110,11 +111,17 @@ public sealed class OxydCombatReworkIntegrationTests : GameTest
             var comp = SEntMan.AddComponent<OxydArmourComponent>(ent);
             comp.MaxHealth = 1000f;
             comp.Health = 1000f;
-            armourSys.AddRuntimeLayer((ent, comp), OxydLimb.Chest, new OxydArmourRuntimeLayer
-            {
-                DegradationModel = OxydArmourDegradationModel.Metallic,
-                FlatBlocks = OxydFlatBlocks.FromSpan(new[] { (OxydDamageType.Piercing, 15f) }),
-            });
+            armourSys.AddRuntimeLayer(
+                (ent, comp),
+                OxydLimb.Chest,
+                new OxydArmourRuntimeLayer
+                {
+                    DegradationModel = OxydArmourDegradationModel.Metallic,
+                },
+                new Dictionary<OxydDamageType, float>
+                {
+                    [OxydDamageType.Piercing] = 15f,
+                });
 
             // Simulation includes innate armour.
             var simNonPierce = armourSys.SimulateDamageAfterAllArmour(

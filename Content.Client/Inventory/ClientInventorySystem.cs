@@ -261,8 +261,10 @@ namespace Content.Client.Inventory
             if (!TryGetSlotEntity(uid, slot, out var item))
                 return;
 
+            var targetLimbs = _limbTarget.GetTargetLimbs(uid);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
             RaisePredictiveEvent(
-                new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: false, _limbTarget.GetTargetLimbs(uid)));
+                new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: false, targetLimbs, usingLimbs));
         }
 
         public void UIInventoryAltActivateItem(string slot, EntityUid uid)
@@ -270,8 +272,10 @@ namespace Content.Client.Inventory
             if (!TryGetSlotEntity(uid, slot, out var item))
                 return;
 
+            var targetLimbs = _limbTarget.GetTargetLimbs(uid);
+            var usingLimbs = _limbTarget.ResolveUsingLimbs();
             RaisePredictiveEvent(
-                new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: true, _limbTarget.GetTargetLimbs(uid)));
+                new InteractInventorySlotEvent(GetNetEntity(item.Value), altInteract: true, targetLimbs, usingLimbs));
         }
 
         /// <summary>

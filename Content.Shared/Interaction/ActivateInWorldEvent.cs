@@ -30,13 +30,15 @@ public sealed class ActivateInWorldEvent : HandledEntityEventArgs
     public bool WasLogged { get; set; }
 
     public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
 
-    public ActivateInWorldEvent(EntityUid user, EntityUid target, bool complex, OxydLimb targetLimbs = OxydLimb.Chest)
+    public ActivateInWorldEvent(EntityUid user, EntityUid target, bool complex, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         User = user;
         Target = target;
         Complex = complex;
         TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }
 
@@ -62,12 +64,14 @@ public sealed class UserActivateInWorldEvent : HandledEntityEventArgs
     public bool Complex;
 
     public OxydLimb TargetLimbs { get; }
+    public OxydLimb UsingLimbs { get; }
 
-    public UserActivateInWorldEvent(EntityUid user, EntityUid target, bool complex, OxydLimb targetLimbs = OxydLimb.Chest)
+    public UserActivateInWorldEvent(EntityUid user, EntityUid target, bool complex, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
     {
         User = user;
         Target = target;
         Complex = complex;
         TargetLimbs = targetLimbs;
+        UsingLimbs = usingLimbs;
     }
 }

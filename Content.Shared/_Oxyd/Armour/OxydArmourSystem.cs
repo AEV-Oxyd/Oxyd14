@@ -5,6 +5,7 @@ using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map.Events;
+using Robust.Shared.Network;
 
 namespace Content.Shared._Oxyd.Armour;
 
@@ -16,6 +17,7 @@ public sealed partial class OxydArmourSystem : EntitySystem
 {
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private INetManager _net = default!;
 
     private EntityQuery<OxydArmourComponent> _armourQuery;
     private EntityQuery<MetaDataComponent> _metaQuery;
@@ -38,11 +40,32 @@ public sealed partial class OxydArmourSystem : EntitySystem
     private static float GetCurrentHealth(OxydArmourComponent comp)
         => comp.Health < 0f ? comp.MaxHealth : comp.Health;
 
+    private OxydArmourServerIndex? EnsureServerIndex(OxydArmourComponent comp)
+    {
+        if (!_net.IsServer)
+            return null;
+
+        if (comp.ServerIndex is null)
+        {
+            comp.ServerIndex = new OxydArmourServerIndex();
+            comp.ServerIndex.RebuildFrom(comp.Runtime);
+        }
+
+        return comp.ServerIndex;
+    }
+
     [SubscribeLocalEvent]
     private void OnArmourInit(Entity<OxydArmourComponent> ent, ref ComponentInit args)
     {
         if (ent.Comp.Runtime.CoveredLimbs == OxydLimb.None && ent.Comp.Layers.Count > 0)
-            ent.Comp.Runtime = OxydArmourCompiler.Compile(ent.Comp.Layers);
+        {
+            var serverIndex = _net.IsServer ? (ent.Comp.ServerIndex ??= new OxydArmourServerIndex()) : null;
+            ent.Comp.Runtime = OxydArmourCompiler.Compile(ent.Comp.Layers, serverIndex);
+        }
+        else if (_net.IsServer)
+        {
+            EnsureServerIndex(ent.Comp);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -54,7 +77,10 @@ public sealed partial class OxydArmourSystem : EntitySystem
         if (ent.Comp.Layers.Count > 0)
         {
             if (ent.Comp.Runtime.CoveredLimbs == OxydLimb.None)
-                ent.Comp.Runtime = OxydArmourCompiler.Compile(ent.Comp.Layers);
+            {
+                var serverIndex = _net.IsServer ? (ent.Comp.ServerIndex ??= new OxydArmourServerIndex()) : null;
+                ent.Comp.Runtime = OxydArmourCompiler.Compile(ent.Comp.Layers, serverIndex);
+            }
             ent.Comp.Layers.Clear();
         }
     }
@@ -62,7 +88,10 @@ public sealed partial class OxydArmourSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnGetState(Entity<OxydArmourComponent> ent, ref ComponentGetState args)
     {
-        args.State = new OxydArmourComponentState(GetCurrentHealth(ent.Comp), ent.Comp.MaxHealth, ent.Comp.Runtime.Clone());
+        args.State = new OxydArmourComponentState(
+            GetCurrentHealth(ent.Comp),
+            ent.Comp.MaxHealth,
+            OxydArmourNetRuntime.FromRuntime(ent.Comp.Runtime));
     }
 
     [SubscribeLocalEvent]
@@ -73,7 +102,8 @@ public sealed partial class OxydArmourSystem : EntitySystem
 
         ent.Comp.Health = state.Health;
         ent.Comp.MaxHealth = state.MaxHealth;
-        ent.Comp.Runtime = state.Runtime.Clone();
+        ent.Comp.Runtime = state.Runtime.ToRuntime();
+        ent.Comp.ServerIndex = null;
     }
 
     [SubscribeLocalEvent]
@@ -272,38 +302,40 @@ public sealed partial class OxydArmourSystem : EntitySystem
         if ((comp.Runtime.AllDamageMask & incomingMask) == OxydDamageType.None)
             return;
 
-        ref readonly var bucket = ref comp.Runtime.GetLimbBucket(targetLimb);
-        if (bucket.IsEmpty || (bucket.CombinedMask & incomingMask) == OxydDamageType.None)
+        if (!comp.Runtime.TryGetLimbMap(targetLimb, out var byDamageType) || byDamageType.Count == 0)
             return;
 
         SoundSpecifier? bestSound = null;
         var bestSoundImpact = -1f;
 
-        for (var l = 0; l < bucket.Layers.Length; l++)
+        for (var d = 0; d < damages.Length; d++)
         {
             if (health <= 0f)
                 break;
 
-            var layer = bucket.Layers[l];
-            var overlap = layer.FlatBlocks.Mask & incomingMask;
-            if (overlap == OxydDamageType.None || layer.FlatBlocks.Values is null)
+            ref var dmgBucket = ref damages[d];
+            if (!dmgBucket.Type.IsSingleType() ||
+                !byDamageType.TryGetValue(dmgBucket.Type, out var reductions) ||
+                reductions.Count == 0)
                 continue;
 
-            var cfg = layer.ModelConfig;
-            for (var d = 0; d < damages.Length; d++)
+            var entries = dmgBucket.Entries;
+            if (entries is null || entries.Length == 0)
+                continue;
+
+            for (var r = 0; r < reductions.Count; r++)
             {
                 if (health <= 0f)
                     break;
 
-                ref var dmgBucket = ref damages[d];
-                if (!dmgBucket.Type.IsSingleType() || (overlap & dmgBucket.Type) == OxydDamageType.None)
+                var reduction = reductions[r];
+                var baseFlatBlock = reduction.Reduction;
+                if (baseFlatBlock <= 0f)
                     continue;
 
-                var entries = dmgBucket.Entries;
-                if (entries is null || entries.Length == 0)
-                    continue;
+                var layer = reduction.Layer;
+                var cfg = layer.ModelConfig;
 
-                var baseFlatBlock = layer.FlatBlocks.Values[layer.FlatBlocks.GetRankIndex(dmgBucket.Type)];
                 for (var j = 0; j < entries.Length; j++)
                 {
                     if (health <= 0f)
@@ -410,69 +442,108 @@ public sealed partial class OxydArmourSystem : EntitySystem
         return matched is { } m ? (m.Degradation, m.Sound) : (0f, null);
     }
 
-    public void AddRuntimeLayer(
+    public OxydArmourRuntimeLayer AddRuntimeLayer(
         Entity<OxydArmourComponent> ent,
         OxydLimb limbs,
-        OxydArmourRuntimeLayer layer)
+        OxydArmourRuntimeLayer layer,
+        IReadOnlyDictionary<OxydDamageType, float> flatBlocks)
     {
-        if (layer.FlatBlocks.IsEmpty)
-            return;
-
+        var serverIndex = EnsureServerIndex(ent.Comp);
         var cfg = layer.ModelConfig?.Clone();
         if (cfg?.CeramicThresholds is { Length: > 1 } thresholds)
             Array.Sort(thresholds, static (a, b) => a.MinDamage.CompareTo(b.MinDamage));
 
+        var runtimeLayer = new OxydArmourRuntimeLayer
+        {
+            DegradationModel = layer.DegradationModel,
+            ModelConfig = cfg,
+        };
+
+        // Reuse an existing server-indexed layer with matching (DegradationModel, ModelConfig) if present.
+        if (serverIndex is not null)
+        {
+            foreach (var existing in serverIndex.LayerToReductions.Keys)
+            {
+                if (existing.Equals(runtimeLayer))
+                {
+                    runtimeLayer = existing;
+                    break;
+                }
+            }
+        }
+
         foreach (var limb in limbs.EnumerateLimbs())
         {
-            var idx = limb.ToBitIndex();
-            var bucket = ent.Comp.Runtime.ByLimb[idx];
-            var existingLayers = bucket.Layers;
-
-            if (existingLayers is not null)
+            foreach (var (dmgType, blockVal) in flatBlocks)
             {
-                var merged = false;
-                for (var i = 0; i < existingLayers.Length; i++)
-                {
-                    if (existingLayers[i].DegradationModel == layer.DegradationModel &&
-                        Equals(existingLayers[i].ModelConfig, cfg))
-                    {
-                        existingLayers[i].FlatBlocks.MergeAdd(in layer.FlatBlocks);
-                        merged = true;
-                        break;
-                    }
-                }
-
-                if (merged)
+                if (blockVal <= 0f || !dmgType.IsSingleType())
                     continue;
 
-                var expanded = new OxydArmourRuntimeLayer[existingLayers.Length + 1];
-                Array.Copy(existingLayers, expanded, existingLayers.Length);
-                expanded[^1] = new OxydArmourRuntimeLayer
-                {
-                    DegradationModel = layer.DegradationModel,
-                    FlatBlocks = layer.FlatBlocks.Clone(),
-                    ModelConfig = cfg?.Clone(),
-                };
-                bucket.Layers = expanded;
+                OxydArmourCompiler.AddOrMergeReduction(
+                    ent.Comp.Runtime,
+                    serverIndex,
+                    limb,
+                    dmgType,
+                    blockVal,
+                    runtimeLayer);
             }
-            else
-            {
-                bucket.Layers = new[]
-                {
-                    new OxydArmourRuntimeLayer
-                    {
-                        DegradationModel = layer.DegradationModel,
-                        FlatBlocks = layer.FlatBlocks.Clone(),
-                        ModelConfig = cfg?.Clone(),
-                    },
-                };
-            }
-
-            ent.Comp.Runtime.ByLimb[idx] = bucket;
         }
 
         OxydArmourCompiler.RefreshMasks(ent.Comp.Runtime);
         Dirty(ent);
+        return runtimeLayer;
+    }
+
+    /// <summary>
+    /// Removes all mapped reductions belonging to <paramref name="layer"/> in O(entries in layer)
+    /// using the server-side reverse index without iterating all limbs or damage types.
+    /// </summary>
+    public bool RemoveRuntimeLayer(Entity<OxydArmourComponent> ent, OxydArmourRuntimeLayer layer)
+    {
+        var serverIndex = EnsureServerIndex(ent.Comp);
+        if (serverIndex is null || !serverIndex.TryGetMappedReductions(layer, out var mapped))
+            return false;
+
+        for (var i = 0; i < mapped.Count; i++)
+        {
+            var m = mapped[i];
+            serverIndex.ReductionToLayer.Remove(m.Entry);
+
+            if (ent.Comp.Runtime.ByLimb.TryGetValue(m.Limb, out var byType) &&
+                byType.TryGetValue(m.DamageType, out var list))
+            {
+                list.Remove(m.Entry);
+                if (list.Count == 0)
+                    byType.Remove(m.DamageType);
+                if (byType.Count == 0)
+                    ent.Comp.Runtime.ByLimb.Remove(m.Limb);
+            }
+        }
+
+        serverIndex.LayerToReductions.Remove(layer);
+        OxydArmourCompiler.RefreshMasks(ent.Comp.Runtime);
+        Dirty(ent);
+        return true;
+    }
+
+    /// <summary>
+    /// Scales every mapped reduction belonging to <paramref name="layer"/> in-place in O(entries in layer)
+    /// using the server-side reverse index without scanning the full runtime dictionary.
+    /// </summary>
+    public bool ScaleRuntimeLayer(Entity<OxydArmourComponent> ent, OxydArmourRuntimeLayer layer, float multiplier)
+    {
+        if (float.IsNaN(multiplier) || multiplier <= 0f)
+            return RemoveRuntimeLayer(ent, layer);
+
+        var serverIndex = EnsureServerIndex(ent.Comp);
+        if (serverIndex is null || !serverIndex.TryGetMappedReductions(layer, out var mapped))
+            return false;
+
+        for (var i = 0; i < mapped.Count; i++)
+            mapped[i].Entry.Reduction *= multiplier;
+
+        Dirty(ent);
+        return true;
     }
 
     public void ModifyLimbFlatBlock(
@@ -482,12 +553,29 @@ public sealed partial class OxydArmourSystem : EntitySystem
         float delta,
         int layerIndex = 0)
     {
+        if (layerIndex < 0 || float.IsNaN(delta) || MathF.Abs(delta) < 1e-6f)
+            return;
+
+        var serverIndex = EnsureServerIndex(ent.Comp);
+
         foreach (var limb in limbs.EnumerateLimbs())
         {
-            var bucket = ent.Comp.Runtime.ByLimb[limb.ToBitIndex()];
-            if (bucket.Layers is null || layerIndex < 0 || layerIndex >= bucket.Layers.Length)
+            if (!ent.Comp.Runtime.ByLimb.TryGetValue(limb, out var byType))
                 continue;
-            bucket.Layers[layerIndex].FlatBlocks.Add(typeMask, delta);
+
+            foreach (var dmgType in typeMask.EnumerateTypes())
+            {
+                if (!byType.TryGetValue(dmgType, out var list) || layerIndex >= list.Count)
+                    continue;
+
+                var entry = list[layerIndex];
+                entry.Reduction += delta;
+                if (entry.Reduction <= 0f)
+                {
+                    list.RemoveAt(layerIndex);
+                    serverIndex?.Unregister(entry);
+                }
+            }
         }
 
         OxydArmourCompiler.RefreshMasks(ent.Comp.Runtime);

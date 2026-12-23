@@ -17,8 +17,8 @@ public sealed class HeavyAttackEvent : AttackEvent
     /// </summary>
     public HashSet<NetEntity> Entities;
 
-    public HeavyAttackEvent(NetEntity weapon, HashSet<NetEntity> entities, NetCoordinates coordinates, OxydLimb targetLimbs = OxydLimb.Chest)
-        : base(coordinates, targetLimbs)
+    public HeavyAttackEvent(NetEntity weapon, HashSet<NetEntity> entities, NetCoordinates coordinates, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
+        : base(coordinates, targetLimbs, usingLimbs)
     {
         Weapon = weapon;
         Entities = entities;

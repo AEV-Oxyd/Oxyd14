@@ -10,34 +10,24 @@ public sealed partial class OocCategoryHandler : StatPanelCategoryHandler
 {
     public const string CategoryName = "OOC";
 
-    [Dependency] private IEntitySystemManager _entitySystemManager = default!;
-
-    private SandboxSystem? _sandboxSystem;
+    [Dependency] private SandboxSystem _sandboxSystem = default!;
 
     public override string Category => CategoryName;
 
     public OocCategoryHandler()
     {
-        IoCManager.InjectDependencies(this);
+        IoCManager.Resolve<IEntitySystemManager>().DependencyCollection.InjectDependencies(this);
     }
 
     protected override void OnActivate(StatusPanelSystem panelSystem)
     {
-        if (_entitySystemManager.TryGetEntitySystem<SandboxSystem>(out var sandboxSystem))
-        {
-            _sandboxSystem = sandboxSystem;
-            _sandboxSystem.SandboxEnabled += NotifyAvailabilityChanged;
-            _sandboxSystem.SandboxDisabled += NotifyAvailabilityChanged;
-        }
+        _sandboxSystem.SandboxEnabled += NotifyAvailabilityChanged;
+        _sandboxSystem.SandboxDisabled += NotifyAvailabilityChanged;
     }
 
     protected override void OnDeactivate()
     {
-        if (_sandboxSystem != null)
-        {
-            _sandboxSystem.SandboxEnabled -= NotifyAvailabilityChanged;
-            _sandboxSystem.SandboxDisabled -= NotifyAvailabilityChanged;
-            _sandboxSystem = null;
-        }
+        _sandboxSystem.SandboxEnabled -= NotifyAvailabilityChanged;
+        _sandboxSystem.SandboxDisabled -= NotifyAvailabilityChanged;
     }
 }

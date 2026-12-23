@@ -13,17 +13,15 @@ public sealed partial class ActionsCategoryHandler : StatPanelCategoryHandler
 {
     public const string CategoryName = "Actions";
 
+    [Dependency] private ActionsSystem _actionsSystem = default!;
     [Dependency] private IEntityManager _entityManager = default!;
-    [Dependency] private IEntitySystemManager _entitySystemManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
-
-    private ActionsSystem? _actionsSystem;
 
     public override string Category => CategoryName;
 
     public ActionsCategoryHandler()
     {
-        IoCManager.InjectDependencies(this);
+        IoCManager.Resolve<IEntitySystemManager>().DependencyCollection.InjectDependencies(this);
     }
 
     protected override void OnActivate(StatusPanelSystem panelSystem)
@@ -31,13 +29,9 @@ public sealed partial class ActionsCategoryHandler : StatPanelCategoryHandler
         _playerManager.LocalPlayerAttached += OnLocalPlayerChanged;
         _playerManager.LocalPlayerDetached += OnLocalPlayerChanged;
 
-        if (_entitySystemManager.TryGetEntitySystem<ActionsSystem>(out var actionsSystem))
-        {
-            _actionsSystem = actionsSystem;
-            _actionsSystem.OnActionAdded += OnActionChanged;
-            _actionsSystem.OnActionRemoved += OnActionChanged;
-            _actionsSystem.ActionsUpdated += NotifyAvailabilityChanged;
-        }
+        _actionsSystem.OnActionAdded += OnActionChanged;
+        _actionsSystem.OnActionRemoved += OnActionChanged;
+        _actionsSystem.ActionsUpdated += NotifyAvailabilityChanged;
     }
 
     protected override void OnDeactivate()
@@ -45,13 +39,9 @@ public sealed partial class ActionsCategoryHandler : StatPanelCategoryHandler
         _playerManager.LocalPlayerAttached -= OnLocalPlayerChanged;
         _playerManager.LocalPlayerDetached -= OnLocalPlayerChanged;
 
-        if (_actionsSystem != null)
-        {
-            _actionsSystem.OnActionAdded -= OnActionChanged;
-            _actionsSystem.OnActionRemoved -= OnActionChanged;
-            _actionsSystem.ActionsUpdated -= NotifyAvailabilityChanged;
-            _actionsSystem = null;
-        }
+        _actionsSystem.OnActionAdded -= OnActionChanged;
+        _actionsSystem.OnActionRemoved -= OnActionChanged;
+        _actionsSystem.ActionsUpdated -= NotifyAvailabilityChanged;
     }
 
     public override bool IsEntryAvailable(StatPanelEntry entry)
