@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "size": {
+    "x": 14,
+    "y": 13
+  },
+  "states": [
+    {
+      "name": "intent_help"
+    },
+    {
+      "name": "intent_disarm"
+    },
+    {
+      "name": "intent_grab"
+    },
+    {
+      "name": "intent_harm"
+    }
+  ]
+}

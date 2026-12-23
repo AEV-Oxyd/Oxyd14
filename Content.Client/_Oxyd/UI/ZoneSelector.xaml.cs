@@ -65,16 +65,6 @@ public sealed partial class ZoneSelector : ContentControl
             }
         }
 
-        ModeButton.OnPressed += _ =>
-        {
-            if (_controller == null)
-                return;
-
-            _controller.DragMode = _controller.DragMode == ZoneDragMode.Directional
-                ? ZoneDragMode.Angle
-                : ZoneDragMode.Directional;
-        };
-
         ShowZones(_selected);
     }
 
@@ -119,8 +109,6 @@ public sealed partial class ZoneSelector : ContentControl
         _input = IoCManager.Resolve<IInputManager>();
         _controller = IoCManager.Resolve<IUserInterfaceManager>().GetUIController<ZoneSelectionUIController>();
         _controller.Register(this);
-        _controller.DragModeChanged += OnDragModeChanged;
-        OnDragModeChanged(_controller.DragMode);
     }
 
     protected override void ExitedTree()
@@ -130,14 +118,8 @@ public sealed partial class ZoneSelector : ContentControl
         if (_controller == null)
             return;
 
-        _controller.DragModeChanged -= OnDragModeChanged;
         _controller.Unregister(this);
         _controller = null;
-    }
-
-    private void OnDragModeChanged(ZoneDragMode mode)
-    {
-        ModeButton.Text = mode == ZoneDragMode.Directional ? "DIR" : "ANG";
     }
 
     private void ShowZones(OxydLimb mask)

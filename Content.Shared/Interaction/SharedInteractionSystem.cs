@@ -379,9 +379,15 @@ namespace Content.Shared.Interaction
         {
             if (_netManager.IsClient)
             {
-                if (_gameTiming.IsFirstTimePredicted && session?.AttachedEntity is { } clientUser && !Deleted(clientUser))
+                if (session?.AttachedEntity is not { } clientUser || Deleted(clientUser) || Deleted(uid))
+                    return false;
+
+                if (_verbSystem.GetLocalVerbs(uid, clientUser, typeof(AlternativeVerb)).Count == 0)
+                    return false;
+
+                if (_gameTiming.IsFirstTimePredicted)
                 {
-                    var limbs = ResolveClientTargetLimbs(clientUser, !Deleted(uid) ? uid : null);
+                    var limbs = ResolveClientTargetLimbs(clientUser, uid);
                     RaisePredictiveEvent(new OxydPointerInteractionEvent(
                         OxydPointerInteractionKind.AltUse,
                         GetNetCoordinates(coords),
@@ -391,6 +397,9 @@ namespace Content.Shared.Interaction
 
                 return true;
             }
+
+            if (Deleted(uid))
+                return false;
 
             // client sanitization
             if (!ValidateClientInput(session, coords, uid, out var user))

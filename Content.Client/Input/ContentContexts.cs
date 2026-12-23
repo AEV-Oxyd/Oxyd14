@@ -92,6 +92,8 @@ namespace Content.Client.Input
                 ContentKeyFunctions.ReleasePulledObject,
                 ContentKeyFunctions.OpenCraftingMenu,
                 ContentKeyFunctions.OpenInventoryMenu,
+                ContentKeyFunctions.ZoneSelectorDrag,
+                ContentKeyFunctions.ZoneSelectorDragSelf,
                 ContentKeyFunctions.SmartEquipBackpack,
                 ContentKeyFunctions.SmartEquipBelt,
                 ContentKeyFunctions.SmartEquipPocket1,
@@ -117,7 +119,6 @@ namespace Content.Client.Input
                 aghost.AddFunction(keyFunction);
             }
             human.AddFunction(ContentKeyFunctions.ToggleKnockdown);
-            human.AddFunction(ContentKeyFunctions.ZoneSelectorDrag);
             human.AddFunction(ContentKeyFunctions.OpenEmotesMenu);
 
             var ghost = contexts.New("ghost", "human");

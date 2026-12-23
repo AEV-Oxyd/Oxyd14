@@ -6,8 +6,5 @@
                                      TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_32x32.rsi/zone_sel.png"/>
         <Label Name="KindLabel" Text="SELF" HorizontalAlignment="Left" VerticalAlignment="Top"
                FontColorOverride="#00D4FF"/>
-        <Button Name="ModeButton" Text="DIR" StyleClasses="ErisHoloButton"
-                HorizontalAlignment="Right" VerticalAlignment="Top" MinSize="40 20"
-                ToolTip="Drag mode. DIR: directional (fast combat). ANG: angle based."/>
     </PanelContainer>
 </controls:ZoneSelector>

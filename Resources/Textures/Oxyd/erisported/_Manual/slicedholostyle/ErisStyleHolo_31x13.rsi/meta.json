@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "size": {
+    "x": 31,
+    "y": 13
+  },
+  "states": [
+    {
+      "name": "nutrition0"
+    },
+    {
+      "name": "nutrition1"
+    },
+    {
+      "name": "nutrition2"
+    },
+    {
+      "name": "nutrition3"
+    },
+    {
+      "name": "nutrition4"
+    },
+    {
+      "name": "temp0"
+    },
+    {
+      "name": "temp1"
+    },
+    {
+      "name": "temp2"
+    },
+    {
+      "name": "temp3"
+    },
+    {
+      "name": "temp4"
+    },
+    {
+      "name": "temp-1"
+    },
+    {
+      "name": "temp-2"
+    },
+    {
+      "name": "temp-3"
+    },
+    {
+      "name": "temp-4"
+    },
+    {
+      "name": "nsa0"
+    },
+    {
+      "name": "energy1"
+    },
+    {
+      "name": "energy0.8"
+    },
+    {
+      "name": "energy0.6"
+    },
+    {
+      "name": "energy0.4"
+    },
+    {
+      "name": "energy0.2"
+    },
+    {
+      "name": "energy0"
+    },
+    {
+      "name": "energy-0.2"
+    },
+    {
+      "name": "energy-0.4"
+    },
+    {
+      "name": "energy-0.6"
+    },
+    {
+      "name": "energy-0.8"
+    },
+    {
+      "name": "energy-1"
+    },
+    {
+      "name": "nsa1"
+    },
+    {
+      "name": "nsa2"
+    },
+    {
+      "name": "nsa3"
+    },
+    {
+      "name": "nsa4"
+    },
+    {
+      "name": "nsa5"
+    },
+    {
+      "name": "nsa6"
+    },
+    {
+      "name": "nsa7"
+    },
+    {
+      "name": "nsa8"
+    },
+    {
+      "name": "nsa9"
+    },
+    {
+      "name": "nsa10"
+    },
+    {
+      "name": "swap-r"
+    }
+  ]
+}

@@ -1,29 +1,113 @@
 <windows:CharacterWindow
     xmlns="https://spacestation14.io"
     xmlns:cc="clr-namespace:Content.Client.UserInterface.Controls"
+    xmlns:graphics="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
     xmlns:windows="clr-namespace:Content.Client.UserInterface.Systems.Character.Windows"
     Title="{Loc 'character-info-title'}"
-    MinWidth="1000"
-    MinHeight="545">
-    <HBox>
-        <ScrollContainer MinWidth="400">
-            <BoxContainer Orientation="Vertical">
-                <Label Name="RoleType" VerticalAlignment="Top" Margin="0 6 0 10" HorizontalAlignment="Center" StyleClasses="LabelHeading" Access="Public"/>
-                <BoxContainer Orientation="Horizontal">
-                    <SpriteView OverrideDirection="South" Scale="2 2" Name="SpriteView" Access="Public" SetSize="64 64"/>
-                    <BoxContainer Orientation="Vertical" VerticalAlignment="Top">
-                        <Label Name="NameLabel" Access="Public"/>
-                        <Label Name="SubText" VerticalAlignment="Top" StyleClasses="LabelSubText" Access="Public"/>
-                    </BoxContainer>
-                </BoxContainer>
-                <Label Name="ObjectivesLabel" Access="Public" Text="{Loc 'character-info-objectives-label'}" HorizontalAlignment="Center"/>
-                <BoxContainer Orientation="Vertical" Name="Objectives" Access="Public"/>
-                <cc:Placeholder Name="RolePlaceholder" Access="Public" PlaceholderText="{Loc 'character-info-roles-antagonist-text'}"/>
-            </BoxContainer>
-        </ScrollContainer>
-        <VBox MinWidth="600" Name="PanelSide" Access="Public">
-            <BoxContainer Name="CategoryButton" Access="Public"/>
-            <BoxContainer Name="CategoryContent" Access="Public"/>
-        </VBox>
-    </HBox>
+    MinWidth="960"
+    MinHeight="545"
+    SetSize="1000 580">
+    <cc:ContentBoxContainer Orientation="Horizontal"
+                            SeparationOverride="8"
+                            Margin="6"
+                            HorizontalExpand="True"
+                            VerticalExpand="True">
+        <!-- Left column: character header + objectives -->
+        <cc:ContentPanelContainer SetWidth="380"
+                                  MinWidth="380"
+                                  HorizontalExpand="False"
+                                  VerticalExpand="True"
+                                  RectClipContent="True">
+            <cc:ContentPanelContainer.PanelOverride>
+                <graphics:StyleBoxFlat BackgroundColor="#1E2025" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+            </cc:ContentPanelContainer.PanelOverride>
+            <cc:ContentBoxContainer Orientation="Vertical"
+                                    SeparationOverride="8"
+                                    HorizontalExpand="True"
+                                    VerticalExpand="True">
+                <!-- Character identity card -->
+                <cc:ContentPanelContainer HorizontalExpand="True">
+                    <cc:ContentPanelContainer.PanelOverride>
+                        <graphics:StyleBoxFlat BackgroundColor="#26282E" BorderColor="#3E414A" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+                    </cc:ContentPanelContainer.PanelOverride>
+                    <cc:ContentBoxContainer Orientation="Horizontal" SeparationOverride="10" HorizontalExpand="True">
+                        <cc:ContentPanelContainer MinSize="72 72" MaxSize="72 72" HorizontalExpand="False" VerticalAlignment="Center" RectClipContent="True">
+                            <cc:ContentPanelContainer.PanelOverride>
+                                <graphics:StyleBoxFlat BackgroundColor="#1B1C20" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="4" ContentMarginBottomOverride="4" ContentMarginLeftOverride="4" ContentMarginRightOverride="4"/>
+                            </cc:ContentPanelContainer.PanelOverride>
+                            <SpriteView OverrideDirection="South" Scale="2 2" Name="SpriteView" Access="Public" SetSize="64 64" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </cc:ContentPanelContainer>
+                        <cc:ContentBoxContainer Orientation="Vertical" SeparationOverride="3" HorizontalExpand="True" VerticalAlignment="Center">
+                            <cc:ContentLabel Name="NameLabel" Access="Public" FontColorOverride="#F0F2F5" WordWrap="True" Selectable="False"/>
+                            <cc:ContentLabel Name="SubText" Access="Public" FontColorOverride="#A6AEBC" WordWrap="True" Selectable="False"/>
+                            <cc:ContentLabel Name="RoleType" Access="Public" FontColorOverride="#C8D6E5" WordWrap="True" Selectable="False"/>
+                        </cc:ContentBoxContainer>
+                    </cc:ContentBoxContainer>
+                </cc:ContentPanelContainer>
+
+                <!-- Objectives section header -->
+                <cc:ContentLabel Name="ObjectivesLabel"
+                                 Access="Public"
+                                 Text="{Loc 'character-info-objectives-label'}"
+                                 FontColorOverride="#C8D6E5"
+                                 WordWrap="False"
+                                 Selectable="False"
+                                 HorizontalAlignment="Left"/>
+
+                <!-- Scrollable objectives / briefing / extra controls -->
+                <cc:ContentScrollContainer HScrollEnabled="False"
+                                           VScrollEnabled="True"
+                                           HorizontalExpand="True"
+                                           VerticalExpand="True"
+                                           RectClipContent="True">
+                    <cc:ContentBoxContainer Orientation="Vertical" SeparationOverride="6" HorizontalExpand="True" Margin="0 0 8 0">
+                        <cc:ContentBoxContainer Orientation="Vertical" SeparationOverride="6" Name="Objectives" Access="Public" HorizontalExpand="True"/>
+                        <cc:ContentPanelContainer Name="RolePlaceholder" Access="Public" HorizontalExpand="True">
+                            <cc:ContentPanelContainer.PanelOverride>
+                                <graphics:StyleBoxFlat BackgroundColor="#222429" BorderColor="#383B44" BorderThickness="1" ContentMarginTopOverride="10" ContentMarginBottomOverride="10" ContentMarginLeftOverride="10" ContentMarginRightOverride="10"/>
+                            </cc:ContentPanelContainer.PanelOverride>
+                            <cc:ContentLabel Text="{Loc 'character-info-roles-antagonist-text'}"
+                                             FontColorOverride="#8A93A2"
+                                             WordWrap="True"
+                                             Selectable="False"
+                                             HorizontalAlignment="Stretch"
+                                             TextAlignment="Center"/>
+                        </cc:ContentPanelContainer>
+                    </cc:ContentBoxContainer>
+                </cc:ContentScrollContainer>
+            </cc:ContentBoxContainer>
+        </cc:ContentPanelContainer>
+
+        <!-- Right column: tabbed panels (Sanity, Skills, etc.) -->
+        <cc:ContentPanelContainer Name="PanelSide"
+                                  Access="Public"
+                                  HorizontalExpand="True"
+                                  VerticalExpand="True"
+                                  RectClipContent="True">
+            <cc:ContentPanelContainer.PanelOverride>
+                <graphics:StyleBoxFlat BackgroundColor="#1B1C20" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="8" ContentMarginBottomOverride="8" ContentMarginLeftOverride="8" ContentMarginRightOverride="8"/>
+            </cc:ContentPanelContainer.PanelOverride>
+            <cc:ContentBoxContainer Orientation="Vertical"
+                                    SeparationOverride="8"
+                                    HorizontalExpand="True"
+                                    VerticalExpand="True">
+                <cc:ContentPanelContainer HorizontalExpand="True">
+                    <cc:ContentPanelContainer.PanelOverride>
+                        <graphics:StyleBoxFlat BackgroundColor="#222429" BorderColor="#3A3D46" BorderThickness="1" ContentMarginTopOverride="4" ContentMarginBottomOverride="4" ContentMarginLeftOverride="6" ContentMarginRightOverride="6"/>
+                    </cc:ContentPanelContainer.PanelOverride>
+                    <cc:ContentBoxContainer Name="CategoryButton"
+                                            Access="Public"
+                                            Orientation="Horizontal"
+                                            SeparationOverride="4"
+                                            HorizontalExpand="True"/>
+                </cc:ContentPanelContainer>
+                <cc:ContentBoxContainer Name="CategoryContent"
+                                        Access="Public"
+                                        Orientation="Vertical"
+                                        HorizontalExpand="True"
+                                        VerticalExpand="True"
+                                        RectClipContent="True"/>
+            </cc:ContentBoxContainer>
+        </cc:ContentPanelContainer>
+    </cc:ContentBoxContainer>
 </windows:CharacterWindow>

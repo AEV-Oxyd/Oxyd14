@@ -9,60 +9,64 @@
     xmlns:ui="clr-namespace:Content.Client._Oxyd.UI"
     VerticalExpand="True"
     HorizontalExpand="True"
-    VerticalAlignment="Top"
-    HorizontalAlignment="Left">
-    <VBox HorizontalExpand="True" VerticalExpand="True">
-        <HBox SizeFlagsStretchRatio="16.875" VerticalExpand="True" HorizontalExpand="True" MinHeight="512">
-            <ui:ContentTexturePanel Name="LeftRect" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="True">
-                <VBox Name="LeftSplit" HorizontalExpand="True" VerticalExpand="True" SizeFlagsStretchRatio="1" MinHeight="512">
-                    <alerts:AlertsUI Name="Alerts" Access="Protected" />
+    VerticalAlignment="Stretch"
+    HorizontalAlignment="Stretch">
+    <VBox Name="RootLayout" HorizontalExpand="True" VerticalExpand="True">
+        <HBox Name="TopRow" VerticalExpand="True" HorizontalExpand="True">
+            <ui:ContentTexturePanel Name="LeftRect" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" HorizontalExpand="False" VerticalExpand="True" RectClipContent="True">
+                <VBox Name="LeftSplit" HorizontalExpand="True" VerticalExpand="True">
+                    <Control Visible="False">
+                        <alerts:AlertsUI Name="Alerts" Access="Protected" Visible="False" />
+                    </Control>
                     <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical"/>
-                    <ui:ContentTexturePanel Name="DynPanelBox" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDigital.png" PatchMargin="5" TextureScaleUniform="2" MinWidth="256" MinHeight="128">
-                        <BoxContainer VerticalExpand="True">
+                    <ui:ContentTexturePanel Name="DynPanelBox" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDigital.png" PatchMargin="5" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="True" MinHeight="64" RectClipContent="True">
+                        <BoxContainer VerticalExpand="True" HorizontalExpand="True">
                             <ui:OxTag Tag="DynamicPanel"/>
                         </BoxContainer>
                     </ui:ContentTexturePanel>
-                    <HBox MinHeight="256" MinWidth="256" HorizontalExpand="True">
+                    <HBox Name="InventoryRow" HorizontalExpand="True">
                         <ui:GridMapping Name="inventory" MinWidth="192" MinHeight="256" MaxWidth="256">
                             <ui:OxTag Tag="inventory"/>
                         </ui:GridMapping>
-                        <ui:ZoneSelector Kind="Self" Scale="4"/>
-                        <ui:ZoneSelector Kind="Other" Scale="4"/>
+                        <BoxContainer Name="ZoneSelectorsBox" Orientation="Vertical" HorizontalExpand="True" VerticalAlignment="Center" Align="Center">
+                            <ui:ZoneSelector Name="SelfZoneSelector" Kind="Self" Scale="4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ui:ZoneSelector Name="OtherZoneSelector" Kind="Other" Scale="4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </BoxContainer>
                     </HBox>
-                    <ui:StatusBar Name="StatusBar" Access="Public" MinWidth="256" MinHeight="32"/>
+                    <ui:StatusBar Name="StatusBar" Access="Public" HorizontalAlignment="Center" MinWidth="304" MinHeight="62"/>
                 </VBox>
             </ui:ContentTexturePanel>
-            <PanelContainer Name="ViewportContainer" HorizontalExpand="True" VerticalExpand="True" SizeFlagsStretchRatio="1.82" MinWidth="512" MinHeight="512">
+            <PanelContainer Name="ViewportContainer" HorizontalExpand="False" VerticalExpand="True" RectClipContent="True">
                 <ui:OxTag Tag="ViewportContainer"/>
                 <controls:MainViewport Name="MainViewport" HorizontalExpand="True" VerticalExpand="True">
                     <ui:OxTag Tag="Viewport"/>
                 </controls:MainViewport>
             </PanelContainer>
-            <ui:ContentTexturePanel Name="RightRect" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" MinWidth="256" MinHeight="512">
+            <ui:ContentTexturePanel Name="RightRect" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" HorizontalExpand="False" VerticalExpand="True" RectClipContent="True">
                 <ui:OxTag Tag="RightRect"/>
-                <VBox HorizontalExpand="True" VerticalExpand="True" SeparationOverride="10" SizeFlagsStretchRatio="1" MinWidth="256" MinHeight="512">
-                    <ui:StatPanel HorizontalExpand="True" MinHeight="256" MinWidth="256"/>
-                    <chat:ChatBox StyleClasses="ChatOutput" VerticalExpand="True" HorizontalExpand="True" Name="Chat" Access="Protected" MinSize="256 256"/>
+                <VBox Name="RightSplit" HorizontalExpand="True" VerticalExpand="True" SeparationOverride="10">
+                    <ui:StatPanel Name="StatPanel" HorizontalExpand="True" MinHeight="128"/>
+                    <chat:ChatBox StyleClasses="ChatOutput" VerticalExpand="True" HorizontalExpand="True" Name="Chat" Access="Protected" MinHeight="128"/>
                 </VBox>
             </ui:ContentTexturePanel>
         </HBox>
-        <HBox SizeFlagsStretchRatio="1" HorizontalAlignment="Stretch" VerticalAlignment="Top" HorizontalExpand="True" VerticalExpand="True">
-            <ui:ContentTexturePanel TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDisplay.png" PatchMargin="0" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="True">
-                <BoxContainer Name="LowerBar" StyleClasses="ErisStyleDisplay" HorizontalExpand="True" VerticalExpand="True">
-                    <ui:OxTag Tag="LowerBar"/>
-                    <widgets:GhostGui Name="Ghost" Access="Protected"/>
+        <ui:ContentTexturePanel Name="LowerBarPanel" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDisplay.png" PatchMargin="0" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="False" SetHeight="64">
+            <BoxContainer Name="LowerBar" StyleClasses="ErisStyleDisplay" HorizontalExpand="True" VerticalExpand="True">
+                <ui:OxTag Tag="LowerBar"/>
+                <HBox Name="LowerLeftFlank" HorizontalExpand="True" VerticalExpand="True" RectClipContent="True" Align="End">
+                    <widgets:GhostGui Name="Ghost" Access="Protected" VerticalAlignment="Center"/>
                     <ui:QuickInventorySelector/>
-                    <HBox VerticalAlignment="Center" HorizontalAlignment="Right" MinHeight="64" MinWidth="771" Align="End">
+                    <HBox Name="QuickStorageContainer" VerticalAlignment="Center" MinHeight="64" Align="End">
                         <ui:OxTag Tag="quickStorage"/>
                     </HBox>
-                    <HBox MinWidth="378">
-                        <hotbar:HotbarGui Name="Hotbar" Access="Protected" VerticalAlignment="Top" HorizontalExpand="True" MinWidth="378"/>
-                    </HBox>
-                    <HBox SetWidth="771">
-                        <actions:ActionsBar Name="Actions" Access="Protected" HorizontalAlignment="Left"/>
-                    </HBox>
-                </BoxContainer>
-            </ui:ContentTexturePanel>
-        </HBox>
+                </HBox>
+                <HBox Name="HotbarContainer" HorizontalExpand="False" VerticalExpand="True" Align="Center">
+                    <hotbar:HotbarGui Name="Hotbar" Access="Protected" VerticalAlignment="Center" HorizontalExpand="False"/>
+                </HBox>
+                <HBox Name="LowerRightFlank" HorizontalExpand="True" VerticalExpand="True" RectClipContent="True" Align="Begin">
+                    <actions:ActionsBar Name="Actions" Access="Protected" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                </HBox>
+            </BoxContainer>
+        </ui:ContentTexturePanel>
     </VBox>
 </ui:ErisUIGameScreen>

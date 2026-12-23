@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 13
+  },
+  "states": [
+    {
+      "name": "wield_alt"
+    },
+    {
+      "name": "act_resist"
+    },
+    {
+      "name": "act_throw_off"
+    },
+    {
+      "name": "act_throw_on"
+    },
+    {
+      "name": "act_drop"
+    },
+    {
+      "name": "pull0"
+    },
+    {
+      "name": "pull1"
+    },
+    {
+      "name": "block_off"
+    },
+    {
+      "name": "block_on"
+    },
+    {
+      "name": "jump"
+    },
+    {
+      "name": "look_up"
+    },
+    {
+      "name": "rest"
+    }
+  ]
+}

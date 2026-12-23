@@ -22,6 +22,15 @@ public sealed partial class GhostGameScreen : InGameScreen
     public const string StyleClassChatContainer = "ChatContainer";
     public const string StyleClassChatOutput = "ChatOutput";
 
+    private const float SidePanelPadding = 32f;
+    private const float DefaultHotbarWidth = 378f;
+    private const float BottomBarSeparationTotal = 12f;
+    private const float MinStatPanelHeight = 128f;
+    private const float MaxStatPanelHeight = 320f;
+    private const float MinChatHeight = 128f;
+    private const float RightSplitSeparation = 10f;
+    private static readonly Vector2i MinWindowSize = new(1024, 576);
+
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
 
@@ -36,6 +45,9 @@ public sealed partial class GhostGameScreen : InGameScreen
     private bool _lastHasInventory;
     private bool _lastHasSelfLimbs;
     private bool _lastHasTargetLimbs;
+    private float _lastFlankWidth = -1f;
+    private bool _clampingWindowSize;
+    private Vector2i _lastClampedWindowSize;
 
     public GhostGameScreen()
     {
@@ -47,8 +59,12 @@ public sealed partial class GhostGameScreen : InGameScreen
         MainViewport.Viewport.ViewportSize = ViewportUIController.ViewportSize;
         MainViewport.MatchPixelSize = true;
 
+        SetAnchorPreset(RootBox, LayoutPreset.Wide);
         LayoutContainer.SetAnchorPreset(MainViewport, LayoutPreset.Wide);
         LayoutContainer.SetAnchorPreset(OverlayRow, LayoutPreset.Wide);
+
+        BottomOverlay.OnResized += UpdateBottomBarLayout;
+        Hotbar.OnResized += UpdateBottomBarLayout;
 
         // Stack action buttons top-down along the right edge instead of a clamped horizontal row
         // whose overflow would be pushed behind RightRect.
@@ -149,6 +165,7 @@ public sealed partial class GhostGameScreen : InGameScreen
     protected override void Resized()
     {
         base.Resized();
+        ClampWindowSize();
         UpdatePanelLayout();
     }
 
@@ -258,13 +275,72 @@ public sealed partial class GhostGameScreen : InGameScreen
         return panel;
     }
 
+    private void ClampWindowSize()
+    {
+        if (_clampingWindowSize || Window is not { IsDisposed: false, IsMinimized: false } window)
+            return;
+
+        var cur = window.Size;
+        if (cur.X <= 0 || cur.Y <= 0)
+            return;
+
+        var targetW = Math.Max(cur.X, MinWindowSize.X);
+        var targetH = Math.Max(cur.Y, MinWindowSize.Y);
+        if (targetW == cur.X && targetH == cur.Y)
+        {
+            _lastClampedWindowSize = default;
+            return;
+        }
+
+        if (cur == _lastClampedWindowSize)
+            return;
+
+        _lastClampedWindowSize = cur;
+        _clampingWindowSize = true;
+        try
+        {
+            window.Size = new Vector2i(targetW, targetH);
+        }
+        finally
+        {
+            _clampingWindowSize = false;
+        }
+    }
+
     private void UpdatePanelLayout()
     {
         if (Size.X <= 0f || Size.Y <= 0f)
             return;
 
-        var rightWidth = Math.Clamp(Size.X * 0.22f, 256f, 400f);
+        var maxRightWidth = MathF.Min(400f, Size.X * 0.4f);
+        var rightWidth = MathF.Floor(Math.Clamp(Size.X * 0.22f, MathF.Min(256f, maxRightWidth), maxRightWidth));
         RightRect.SetWidth = rightWidth;
-        ViewportContainer.SetSize = new Vector2(MathF.Max(512f, Size.X - rightWidth), MathF.Max(512f, Size.Y));
+
+        var innerHeight = MathF.Max(0f, Size.Y - SidePanelPadding);
+        var maxStatForChat = MathF.Max(0f, innerHeight - RightSplitSeparation - MinChatHeight);
+        var desiredStat = Math.Clamp(innerHeight * 0.35f, MinStatPanelHeight, MaxStatPanelHeight);
+        var statHeight = MathF.Min(desiredStat, maxStatForChat);
+        if (statHeight <= 0f)
+            statHeight = MathF.Floor(MathF.Max(0f, innerHeight - RightSplitSeparation) * 0.5f);
+        StatPanel.SetHeight = statHeight;
+
+        UpdateBottomBarLayout();
+    }
+
+    private void UpdateBottomBarLayout()
+    {
+        var totalWidth = BottomOverlay.Size.X;
+        if (totalWidth <= 0f)
+            return;
+
+        var hotbarWidth = Hotbar.DesiredSize.X > 0f ? Hotbar.DesiredSize.X : DefaultHotbarWidth;
+        var flankWidth = MathF.Floor(MathF.Max(0f, (totalWidth - hotbarWidth - BottomBarSeparationTotal) * 0.5f));
+
+        if (MathF.Abs(flankWidth - _lastFlankWidth) <= 0.5f)
+            return;
+
+        _lastFlankWidth = flankWidth;
+        BottomLeftFlank.MaxWidth = flankWidth;
+        BottomRightFlank.MaxWidth = flankWidth;
     }
 }

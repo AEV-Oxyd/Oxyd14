@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 7
+  },
+  "states": [
+    {
+      "name": "frame0-1"
+    },
+    {
+      "name": "frame0-4"
+    },
+    {
+      "name": "frame1-1"
+    },
+    {
+      "name": "frame1-8"
+    }
+  ]
+}

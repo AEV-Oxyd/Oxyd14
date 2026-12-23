@@ -171,6 +171,9 @@ public sealed partial class QuickInventoryStorage : Container, IInputRelayTarget
 
     protected override void Draw(DrawingHandleScreen handle)
     {
+        if (PixelWidth <= 0 || PixelHeight <= 0)
+            return;
+
         var offset = Vector2.Zero;
         handle.DrawTexture(_styler.LeftPaneTexture, offset);
         offset.X += _styler.SidePaneWidth;
@@ -181,7 +184,10 @@ public sealed partial class QuickInventoryStorage : Container, IInputRelayTarget
         }
         handle.DrawTexture(_styler.RightPaneTexture, offset);
         base.Draw(handle);
-        handle.DrawRect(new UIBox2(Vector2.One * 2, Rect.BottomRight - Rect.TopLeft - Vector2.One * 2), Color.FromHex("#16161e"), false);
+
+        var rectSize = Rect.BottomRight - Rect.TopLeft;
+        if (rectSize.X > 4f && rectSize.Y > 4f)
+            handle.DrawRect(new UIBox2(Vector2.One * 2, rectSize - Vector2.One * 2), Color.FromHex("#16161e"), false);
     }
 
     public void RelayKeyBindDown(GUIBoundKeyEventArgs args) => KeyBindDown(args);

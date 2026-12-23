@@ -16,6 +16,7 @@ public sealed partial class ClientSanityUIHandler : SharedSanitySystem
 
     private EntityQuery<SanityComponent> _sanityQuery;
 
+    public const string SanityPanelKey = "Sanity";
     public const string FocusInsightButtonId = "fins";
     private const int MaxSanityIconState = 6;
 
@@ -36,7 +37,7 @@ public sealed partial class ClientSanityUIHandler : SharedSanitySystem
 
         var menu = new SanityMenu(ev.Entity, sanityComponent);
         _activeMenu = menu;
-        ev.PanelControls["Sanity"] = menu;
+        ev.PanelControls[SanityPanelKey] = menu;
     }
 
     [SubscribeLocalEvent]

@@ -42,38 +42,50 @@ public sealed partial class OxTagController : UIController
 
     public bool TryGetControl(string tag, [NotNullWhen(true)] out Control? control)
     {
+        Control? fallback = null;
         if (_controls.TryGetValue(tag, out var list))
         {
             for (var i = 0; i < list.Count; i++)
             {
-                if (!list[i].Disposed)
+                if (list[i].Disposed)
+                    continue;
+
+                if (list[i].IsInsideTree)
                 {
                     control = list[i];
                     return true;
                 }
+
+                fallback ??= list[i];
             }
         }
 
-        control = null;
-        return false;
+        control = fallback;
+        return control is not null;
     }
 
     public bool TryGetControl<T>(string tag, [NotNullWhen(true)] out T? control) where T : Control
     {
+        T? fallback = null;
         if (_controls.TryGetValue(tag, out var list))
         {
             for (var i = 0; i < list.Count; i++)
             {
-                if (list[i] is T typed && !typed.Disposed)
+                if (list[i] is not T typed || typed.Disposed)
+                    continue;
+
+                if (typed.IsInsideTree)
                 {
                     control = typed;
                     return true;
                 }
+
+                fallback ??= typed;
             }
         }
 
-        control = null;
-        return false;
+        control = fallback;
+        return control is not null;
     }
 
     public void RegisterControl(string tag, Control parent)

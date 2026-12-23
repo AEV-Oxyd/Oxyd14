@@ -10,6 +10,7 @@ using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Input.Binding;
 using Robust.Shared.Timing;
 
 namespace Content.Client._Oxyd.UI;
@@ -39,9 +40,7 @@ public sealed partial class ZoneSelectionUIController : UIController,
         { ZoneSelectorKind.Self, OxydLimb.Chest },
         { ZoneSelectorKind.Other, OxydLimb.Chest },
     };
-    private readonly HashSet<Keyboard.Key> _swallowedButtons = new();
 
-    private ZoneDragMode _dragMode = ZoneDragMode.Directional;
     private bool _dragging;
     private ZoneSelectorKind _previewKind;
     private Vector2 _dragStart;
@@ -49,22 +48,8 @@ public sealed partial class ZoneSelectionUIController : UIController,
     private DragOverlay? _overlay;
 
     public event Action<ZoneSelectorKind, OxydLimb>? ZoneChanged;
-    public event Action<ZoneDragMode>? DragModeChanged;
 
     public Dictionary<OxydLimb, float> Angles { get; } = new(ZoneDragGesture.DefaultAngles);
-
-    public ZoneDragMode DragMode
-    {
-        get => _dragMode;
-        set
-        {
-            if (_dragMode == value)
-                return;
-
-            _dragMode = value;
-            DragModeChanged?.Invoke(value);
-        }
-    }
 
     public OxydLimb GetSelected(ZoneSelectorKind kind) => _zones[kind];
     public OxydLimb GetZone(ZoneSelectorKind kind) => _zones[kind];
@@ -109,7 +94,20 @@ public sealed partial class ZoneSelectionUIController : UIController,
 
     public void OnStateEntered(GameplayState state)
     {
-        _input.FirstChanceOnKeyEvent += OnFirstChanceKeyEvent;
+        CommandBinds.Builder
+            .Bind(ContentKeyFunctions.ZoneSelectorDrag,
+                InputCmdHandler.FromDelegate(
+                    _ => OnDragDown(ZoneSelectorKind.Other),
+                    _ => OnDragUp(ZoneSelectorKind.Other),
+                    handle: true,
+                    outsidePrediction: true))
+            .Bind(ContentKeyFunctions.ZoneSelectorDragSelf,
+                InputCmdHandler.FromDelegate(
+                    _ => OnDragDown(ZoneSelectorKind.Self),
+                    _ => OnDragUp(ZoneSelectorKind.Self),
+                    handle: true,
+                    outsidePrediction: true))
+            .Register<ZoneSelectionUIController>();
 
         var zoneTex = new Dictionary<OxydLimb, Texture>();
         foreach (var zone in OxydLimbExtensions.AllSingleLimbs)
@@ -122,82 +120,39 @@ public sealed partial class ZoneSelectionUIController : UIController,
 
     public void OnStateExited(GameplayState state)
     {
-        _input.FirstChanceOnKeyEvent -= OnFirstChanceKeyEvent;
-        _swallowedButtons.Clear();
+        CommandBinds.Unregister<ZoneSelectionUIController>();
         EndDrag(commit: false, _previewKind);
 
         _overlay?.Orphan();
         _overlay = null;
     }
 
-    private void OnFirstChanceKeyEvent(KeyEventArgs args, KeyEventType type)
+    private void OnDragDown(ZoneSelectorKind kind)
     {
-        if (type == KeyEventType.Repeat)
-            return;
-        if (args.Key is not (Keyboard.Key.MouseLeft or Keyboard.Key.MouseRight))
-            return;
-
-        var kind = args.Key == Keyboard.Key.MouseRight ? ZoneSelectorKind.Self : ZoneSelectorKind.Other;
-
-        if (type == KeyEventType.Down)
+        if (!_dragging)
         {
-            if (!_dragging)
-            {
-                if (!IsDragBindHeld())
-                    return;
-
-                _swallowedButtons.Add(args.Key);
-                BeginDrag(kind);
-                args.Handle();
-                return;
-            }
-
-            _swallowedButtons.Add(args.Key);
-            if (_previewKind != kind)
-            {
-                SetZone(_previewKind, _zones[_previewKind]);
-                _previewKind = kind;
-                PreviewZone(kind, ResolveCurrent());
-            }
-
-            args.Handle();
+            BeginDrag(kind);
             return;
         }
 
-        if (type == KeyEventType.Up)
+        if (_previewKind != kind)
         {
-            if (_dragging)
-            {
-                _swallowedButtons.Remove(args.Key);
-                if (_previewKind != kind)
-                    SetZone(_previewKind, _zones[_previewKind]);
-
-                EndDrag(commit: true, kind);
-                args.Handle();
-                return;
-            }
-
-            if (_swallowedButtons.Remove(args.Key))
-                args.Handle();
+            SetZone(_previewKind, _zones[_previewKind]);
+            _previewKind = kind;
+            PreviewZone(kind, ResolveCurrent());
         }
     }
 
-    private bool IsDragBindHeld()
+    private void OnDragUp(ZoneSelectorKind kind)
     {
-        foreach (var binding in _input.GetKeyBindings(ContentKeyFunctions.ZoneSelectorDrag))
-        {
-            if (IsKeyHeld(binding.BaseKey) &&
-                IsModHeld(binding.Mod1) &&
-                IsModHeld(binding.Mod2) &&
-                IsModHeld(binding.Mod3))
-                return true;
-        }
+        if (!_dragging)
+            return;
 
-        return false;
+        if (_previewKind != kind)
+            SetZone(_previewKind, _zones[_previewKind]);
+
+        EndDrag(commit: true, kind);
     }
-
-    private bool IsKeyHeld(Keyboard.Key key) => key != Keyboard.Key.Unknown && _input.IsKeyDown(key);
-    private bool IsModHeld(Keyboard.Key key) => key == Keyboard.Key.Unknown || _input.IsKeyDown(key);
 
     public override void FrameUpdate(FrameEventArgs args)
     {
@@ -208,7 +163,7 @@ public sealed partial class ZoneSelectionUIController : UIController,
         _dragCurrent = _input.MouseScreenPosition.Position;
         var hovered = ResolveCurrent();
         PreviewZone(_previewKind, hovered);
-        _overlay?.Update(_dragStart, _dragCurrent, _dragMode, Angles, _zones[_previewKind], hovered);
+        _overlay?.Update(_dragStart, _dragCurrent, Angles, _zones[_previewKind], hovered);
     }
 
     private void PreviewZone(ZoneSelectorKind kind, OxydLimb hovered)
@@ -235,7 +190,7 @@ public sealed partial class ZoneSelectionUIController : UIController,
     {
         var scale = UIManager.RootControl.UIScale;
         var delta = (_dragCurrent - _dragStart) / (scale <= 0f ? 1f : scale);
-        return ZoneDragGesture.Resolve(delta, _dragMode, Angles);
+        return ZoneDragGesture.Resolve(delta, Angles);
     }
 
     private void BeginDrag(ZoneSelectorKind kind)
@@ -250,7 +205,7 @@ public sealed partial class ZoneSelectionUIController : UIController,
 
         if (_overlay != null)
         {
-            _overlay.Update(_dragStart, _dragCurrent, _dragMode, Angles, _zones[kind], hovered);
+            _overlay.Update(_dragStart, _dragCurrent, Angles, _zones[kind], hovered);
             _overlay.Visible = true;
         }
     }
@@ -297,7 +252,6 @@ public sealed partial class ZoneSelectionUIController : UIController,
 
         private Vector2 _start;
         private Vector2 _end;
-        private ZoneDragMode _mode;
         private IReadOnlyDictionary<OxydLimb, float>? _angles;
         private OxydLimb _committed;
         private OxydLimb _hovered;
@@ -311,14 +265,12 @@ public sealed partial class ZoneSelectionUIController : UIController,
         public void Update(
             Vector2 start,
             Vector2 end,
-            ZoneDragMode mode,
             IReadOnlyDictionary<OxydLimb, float> angles,
             OxydLimb committed,
             OxydLimb hovered)
         {
             _start = start;
             _end = end;
-            _mode = mode;
             _angles = angles;
             _committed = committed;
             _hovered = hovered;
@@ -331,13 +283,10 @@ public sealed partial class ZoneSelectionUIController : UIController,
             var scale = UIScale <= 0f ? 1f : UIScale;
 
             handle.DrawCircle(_start, ZoneDragGesture.DeadZone * scale, GuideRingColor, filled: false);
-            var outerRadius = _mode == ZoneDragMode.Angle
-                ? ZoneDragGesture.AngleMarkerDistance
-                : ZoneDragGesture.DrasticDistance;
-            handle.DrawCircle(_start, outerRadius * scale, GuideRingColor, filled: false);
+            handle.DrawCircle(_start, ZoneDragGesture.AngleMarkerDistance * scale, GuideRingColor, filled: false);
             handle.DrawLine(_start, _end, LineColor);
 
-            foreach (var (zone, offset) in ZoneDragGesture.Markers(_mode, _angles))
+            foreach (var (zone, offset) in ZoneDragGesture.Markers(_angles))
             {
                 var isHovered = (_hovered & zone) != OxydLimb.None;
                 var isCommitted = (_committed & zone) != OxydLimb.None;

@@ -9,10 +9,10 @@
     xmlns:ui="clr-namespace:Content.Client._Oxyd.UI"
     VerticalExpand="True"
     HorizontalExpand="True"
-    VerticalAlignment="Top"
-    HorizontalAlignment="Left">
+    VerticalAlignment="Stretch"
+    HorizontalAlignment="Stretch">
     <HBox Name="RootBox" Access="Public" HorizontalExpand="True" VerticalExpand="True">
-        <PanelContainer Name="ViewportContainer" MinSize="512 512" HorizontalExpand="True" VerticalExpand="True">
+        <PanelContainer Name="ViewportContainer" HorizontalExpand="True" VerticalExpand="True" RectClipContent="True">
             <ui:OxTag Tag="ViewportContainer"/>
             <LayoutContainer Name="ViewportOverlay" HorizontalExpand="True" VerticalExpand="True">
                 <controls:MainViewport Name="MainViewport" HorizontalExpand="True" VerticalExpand="True">
@@ -63,37 +63,80 @@
                         </controls:ContentBoxContainer>
                     </ScrollContainer>
 
-                    <!-- Main overlay column: top alerts/actions, open center, bottom ghost bar directly above hands -->
+                    <!-- Main overlay column: opened inventories + top alerts/actions, open center, bottom ghost bar directly above hands -->
                     <BoxContainer Orientation="Vertical"
                                   HorizontalExpand="True"
                                   VerticalExpand="True"
                                   SeparationOverride="2"
                                   MouseFilter="Ignore">
-                        <BoxContainer Name="TopOverlay"
-                                      Orientation="Vertical"
-                                      HorizontalExpand="True"
-                                      HorizontalAlignment="Right"
-                                      VerticalAlignment="Top"
-                                      SeparationOverride="4"
-                                      MouseFilter="Ignore">
-                            <alerts:AlertsUI Name="Alerts" Access="Protected" HorizontalAlignment="Right"/>
-                            <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical" HorizontalAlignment="Right" MouseFilter="Ignore"/>
-                            <actions:ActionsBar Name="Actions" Access="Protected" HorizontalAlignment="Right"/>
-                        </BoxContainer>
+                        <HBox HorizontalExpand="True"
+                              VerticalAlignment="Top"
+                              SeparationOverride="6"
+                              MouseFilter="Ignore">
+                            <BoxContainer Name="DynamicPanelHost"
+                                          Orientation="Vertical"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Top"
+                                          SeparationOverride="4"
+                                          MouseFilter="Ignore">
+                                <ui:OxTag Tag="DynamicPanel"/>
+                            </BoxContainer>
+                            <Control HorizontalExpand="True" MouseFilter="Ignore"/>
+                            <BoxContainer Name="TopOverlay"
+                                          Orientation="Vertical"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Top"
+                                          SeparationOverride="4"
+                                          MouseFilter="Ignore">
+                                <alerts:AlertsUI Name="Alerts" Access="Protected" HorizontalAlignment="Right"/>
+                                <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical" HorizontalAlignment="Right" MouseFilter="Ignore"/>
+                                <actions:ActionsBar Name="Actions" Access="Protected" HorizontalAlignment="Right"/>
+                            </BoxContainer>
+                        </HBox>
 
                         <Control VerticalExpand="True" MouseFilter="Ignore"/>
 
                         <widgets:GhostGui Name="Ghost" Access="Protected" HorizontalAlignment="Center"/>
 
                         <HBox Name="BottomOverlay"
-                              HorizontalAlignment="Center"
+                              HorizontalExpand="True"
+                              VerticalExpand="False"
                               VerticalAlignment="Bottom"
+                              SetHeight="64"
                               SeparationOverride="6"
                               MouseFilter="Ignore">
-                            <ui:QuickInventorySelector VerticalAlignment="Center"/>
-                            <hotbar:HotbarGui Name="Hotbar" Access="Protected" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <HBox VerticalAlignment="Center" HorizontalAlignment="Center" MouseFilter="Ignore">
-                                <ui:OxTag Tag="quickStorage"/>
+                            <HBox Name="BottomLeftFlank"
+                                  HorizontalExpand="True"
+                                  VerticalExpand="True"
+                                  RectClipContent="True"
+                                  Align="End"
+                                  MouseFilter="Ignore">
+                                <ui:QuickInventorySelector VerticalAlignment="Center"/>
+                            </HBox>
+                            <HBox Name="HotbarContainer"
+                                  HorizontalExpand="False"
+                                  VerticalExpand="True"
+                                  Align="Center"
+                                  MouseFilter="Ignore">
+                                <hotbar:HotbarGui Name="Hotbar"
+                                                  Access="Protected"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalExpand="False"/>
+                            </HBox>
+                            <HBox Name="BottomRightFlank"
+                                  HorizontalExpand="True"
+                                  VerticalExpand="True"
+                                  RectClipContent="True"
+                                  Align="Begin"
+                                  MouseFilter="Ignore">
+                                <HBox Name="QuickStorageContainer"
+                                      VerticalAlignment="Center"
+                                      MinHeight="64"
+                                      Align="Begin"
+                                      MouseFilter="Ignore">
+                                    <ui:OxTag Tag="quickStorage"/>
+                                </HBox>
                             </HBox>
                         </HBox>
                     </BoxContainer>
@@ -106,18 +149,18 @@
                                 TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png"
                                 PatchMargin="8"
                                 TextureScaleUniform="2"
-                                MinWidth="256"
-                                MaxWidth="420"
-                                VerticalExpand="True">
+                                HorizontalExpand="False"
+                                VerticalExpand="True"
+                                RectClipContent="True">
             <ui:OxTag Tag="RightRect"/>
-            <VBox HorizontalExpand="True" VerticalExpand="True" SeparationOverride="10" MinWidth="256">
-                <ui:StatPanel HorizontalExpand="True" MinHeight="256" MinWidth="256"/>
+            <VBox HorizontalExpand="True" VerticalExpand="True" SeparationOverride="10">
+                <ui:StatPanel Name="StatPanel" HorizontalExpand="True" MinHeight="128"/>
                 <chat:ChatBox StyleClasses="ChatOutput"
                               VerticalExpand="True"
                               HorizontalExpand="True"
                               Name="Chat"
                               Access="Protected"
-                              MinSize="256 256"/>
+                              MinHeight="128"/>
             </VBox>
         </ui:ContentTexturePanel>
     </HBox>

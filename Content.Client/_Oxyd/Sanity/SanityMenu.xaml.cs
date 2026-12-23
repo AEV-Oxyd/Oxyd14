@@ -23,24 +23,28 @@ public sealed partial class SanityMenu : ContentControl
 
     public void UpdateState(SanityComponent comp)
     {
-        SanityBar.MinValue = comp.MinSanity;
-        SanityBar.MaxValue = comp.MaxSanity;
-        SanityBar.Value = Math.Clamp(comp.Sanity, comp.MinSanity, comp.MaxSanity);
+        var sanityRange = MathF.Max(1f, comp.MaxSanity - comp.MinSanity);
+        var clampedSanity = Math.Clamp(comp.Sanity, comp.MinSanity, comp.MaxSanity);
+        SanityBar.Value = Math.Clamp((clampedSanity - comp.MinSanity) / sanityRange, 0f, 1f);
+        SanityBar.OverlayText = $"{clampedSanity:0} / {comp.MaxSanity:0}";
 
-        InsightBar.MinValue = 0f;
-        InsightBar.MaxValue = SharedSanitySystem.MaxInsight;
-        InsightBar.Value = Math.Clamp(comp.Insight, 0f, SharedSanitySystem.MaxInsight);
+        var clampedInsight = Math.Clamp(comp.Insight, 0f, SharedSanitySystem.MaxInsight);
+        InsightBar.Value = Math.Clamp(clampedInsight / SharedSanitySystem.MaxInsight, 0f, 1f);
+        InsightBar.OverlayText = $"{clampedInsight:0} / {SharedSanitySystem.MaxInsight:0}";
 
         if (!string.IsNullOrEmpty(comp.DesireDescription))
         {
+            var clampedDesire = Math.Clamp(comp.DesireProgress, 0f, 1f);
             DesireText.Text = comp.DesireDescription;
-            DesireBar.Value = Math.Clamp(comp.DesireProgress, 0f, 1f);
+            DesireBar.Value = clampedDesire;
+            DesireBar.OverlayText = $"{clampedDesire * 100f:0}%";
             DesireBar.Visible = true;
         }
         else
         {
             DesireText.Text = Loc.GetString("sanity-menu-desire-none");
             DesireBar.Value = 0f;
+            DesireBar.OverlayText = string.Empty;
             DesireBar.Visible = false;
         }
     }

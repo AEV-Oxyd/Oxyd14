@@ -6,7 +6,10 @@
   },
   "states": [
     {
-      "name": "frame2-2"
+      "name": "frame2-1"
+    },
+    {
+      "name": "frame3-2"
     }
   ]
 }

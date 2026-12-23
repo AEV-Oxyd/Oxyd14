@@ -249,7 +249,14 @@ binds:
   key: I
 - function: ZoneSelectorDrag
   type: State
-  key: Alt
+  key: MouseLeft
+  canFocus: true
+  mod1: Alt
+- function: ZoneSelectorDragSelf
+  type: State
+  key: MouseRight
+  canFocus: true
+  mod1: Alt
 - function: SmartEquipBackpack
   type: State
   key: B
