@@ -215,10 +215,12 @@ binds:
   key: MouseLeft
   canFocus: true
   mod1: Alt
+  priority: 10
 - function: AltActivateItemInWorld # secondary binding
   type: State
   key: E
   mod1: Alt
+  priority: 10
 - function: ThrowItemInHand
   type: State
   key: Q
