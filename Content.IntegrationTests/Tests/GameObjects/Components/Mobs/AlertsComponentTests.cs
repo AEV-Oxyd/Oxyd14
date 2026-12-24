@@ -24,7 +24,6 @@ public sealed class AlertsComponentTests : GameTest
 
     private static readonly ProtoId<AlertPrototype> Debug1 = "Debug1";
     private static readonly ProtoId<AlertPrototype> Debug2 = "Debug2";
-    private static readonly ProtoId<AlertPrototype> HumanHealth = "HumanHealth";
 
     [SidedDependency(Side.Client)] private IUserInterfaceManager _cUIManager = default!;
     [SidedDependency(Side.Server)] private IPlayerManager _sPlayerManager = default!;
@@ -82,11 +81,11 @@ public sealed class AlertsComponentTests : GameTest
                 return null;
             }
 
-            // we should be seeing 3 alerts - our health, and the 2 debug alerts, in a specific order.
-            Assert.That(clientAlertsUI.AlertContainer.ChildCount, Is.GreaterThanOrEqualTo(3));
+            // we should be seeing the 2 debug alerts.
+            Assert.That(clientAlertsUI.AlertContainer.ChildCount, Is.GreaterThanOrEqualTo(2));
             var alertControls = clientAlertsUI.AlertContainer.Children.Select(c => (AlertControl)c);
             var alertIDs = alertControls.Select(ac => ac.Alert.ID).ToArray();
-            var expectedIDs = new[] { HumanHealth, Debug1, Debug2 };
+            var expectedIDs = new[] { Debug1, Debug2 };
             Assert.That(alertIDs, Is.SupersetOf(expectedIDs));
         });
 
@@ -99,11 +98,11 @@ public sealed class AlertsComponentTests : GameTest
 
         await Client.WaitAssertion(() =>
         {
-            // we should be seeing 2 alerts now because one was cleared
-            Assert.That(clientAlertsUI.AlertContainer.ChildCount, Is.GreaterThanOrEqualTo(2));
+            // we should be seeing 1 debug alert now because one was cleared
+            Assert.That(clientAlertsUI.AlertContainer.ChildCount, Is.GreaterThanOrEqualTo(1));
             var alertControls = clientAlertsUI.AlertContainer.Children.Select(c => (AlertControl)c);
             var alertIDs = alertControls.Select(ac => ac.Alert.ID).ToArray();
-            var expectedIDs = new[] { HumanHealth, Debug2 };
+            var expectedIDs = new[] { Debug2 };
             Assert.That(alertIDs, Is.SupersetOf(expectedIDs));
         });
     }

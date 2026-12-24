@@ -1,4 +1,3 @@
-using Content.Shared.Alert;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Body.Components;
@@ -20,7 +19,6 @@ namespace Content.Shared.Body.Systems;
 /// </summary>
 public abstract partial class SharedInternalsSystem : EntitySystem
 {
-    [Dependency] private AlertsSystem _alerts = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedGasTankSystem _gasTank = default!;
@@ -31,11 +29,9 @@ public abstract partial class SharedInternalsSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<InternalsComponent, GetVerbsEvent<InteractionVerb>>(OnGetInteractionVerbs);
 
-        SubscribeLocalEvent<InternalsComponent, ComponentStartup>(OnInternalsStartup);
-        SubscribeLocalEvent<InternalsComponent, ComponentShutdown>(OnInternalsShutdown);
-
         SubscribeLocalEvent<InternalsComponent, InternalsDoAfterEvent>(OnDoAfter);
         SubscribeLocalEvent<InternalsComponent, ToggleInternalsAlertEvent>(OnToggleInternalsAlert);
+        SubscribeAllEvent<ToggleInternalsRequestEvent>(OnToggleInternalsRequest);
     }
 
     private void OnGetInteractionVerbs(
@@ -157,14 +153,12 @@ public abstract partial class SharedInternalsSystem : EntitySystem
         args.Handled |= ToggleInternals(ent, ent, false, internals: ent.Comp);
     }
 
-    private void OnInternalsStartup(Entity<InternalsComponent> ent, ref ComponentStartup args)
+    private void OnToggleInternalsRequest(ToggleInternalsRequestEvent msg, EntitySessionEventArgs args)
     {
-        _alerts.ShowAlert(ent.Owner, ent.Comp.InternalsAlert, GetSeverity(ent));
-    }
+        if (args.SenderSession.AttachedEntity is not { } player)
+            return;
 
-    private void OnInternalsShutdown(Entity<InternalsComponent> ent, ref ComponentShutdown args)
-    {
-        _alerts.ClearAlert(ent.Owner, ent.Comp.InternalsAlert);
+        ToggleInternals(player, player, force: false);
     }
 
     public void ConnectBreathTool(Entity<InternalsComponent> ent, EntityUid toolEntity)
@@ -179,7 +173,6 @@ public abstract partial class SharedInternalsSystem : EntitySystem
         }
 
         Dirty(ent);
-        _alerts.ShowAlert(ent.Owner, ent.Comp.InternalsAlert, GetSeverity(ent));
     }
 
     public void DisconnectBreathTool(Entity<InternalsComponent> ent, EntityUid toolEntity, bool forced = false)
@@ -199,8 +192,6 @@ public abstract partial class SharedInternalsSystem : EntitySystem
         {
             DisconnectTank(ent, forced: forced);
         }
-
-        _alerts.ShowAlert(ent.Owner, ent.Comp.InternalsAlert, GetSeverity(ent));
     }
 
     public void DisconnectTank(Entity<InternalsComponent> ent, bool forced = false)
@@ -210,7 +201,6 @@ public abstract partial class SharedInternalsSystem : EntitySystem
 
         ent.Comp.GasTankEntity = null;
         Dirty(ent);
-        _alerts.ShowAlert(ent.Owner, ent.Comp.InternalsAlert, GetSeverity(ent.Comp));
     }
 
     public bool TryConnectTank(Entity<InternalsComponent> ent, EntityUid tankEntity)
@@ -223,7 +213,6 @@ public abstract partial class SharedInternalsSystem : EntitySystem
 
         ent.Comp.GasTankEntity = tankEntity;
         Dirty(ent);
-        _alerts.ShowAlert(ent.Owner, ent.Comp.InternalsAlert, GetSeverity(ent));
         return true;
     }
 
@@ -238,21 +227,6 @@ public abstract partial class SharedInternalsSystem : EntitySystem
         return TryComp(component.BreathTools.FirstOrNull(), out BreathToolComponent? breathTool)
                && breathTool.IsFunctional
                && HasComp<GasTankComponent>(component.GasTankEntity);
-    }
-
-    protected short GetSeverity(InternalsComponent component)
-    {
-        if (component.BreathTools.Count == 0 || !AreInternalsWorking(component))
-            return 2;
-
-        // If pressure in the tank is below low pressure threshold, flash warning on internals UI
-        if (TryComp<GasTankComponent>(component.GasTankEntity, out var gasTank)
-            && gasTank.IsLowPressure)
-        {
-            return 0;
-        }
-
-        return 1;
     }
 
     public Entity<GasTankComponent>? FindBestGasTank(

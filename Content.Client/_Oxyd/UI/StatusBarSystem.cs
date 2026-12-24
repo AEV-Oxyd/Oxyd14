@@ -4,9 +4,11 @@ using Content.Client.Nutrition.EntitySystems;
 using Content.Client.UserInterface.Systems.Gameplay;
 using Content.Shared._Oxyd.Damage;
 using Content.Shared.Alert;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Body.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Internals;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -36,6 +38,7 @@ public sealed partial class StatusBarSystem : EntitySystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IUserInterfaceManager _uiManager = default!;
 
+    private EntityQuery<BarotraumaComponent> _barotraumaQuery;
     private EntityQuery<DamageableComponent> _damageableQuery;
     private EntityQuery<InternalsComponent> _internalsQuery;
     private EntityQuery<MobStateComponent> _mobStateQuery;
@@ -48,14 +51,7 @@ public sealed partial class StatusBarSystem : EntitySystem
     private static readonly ProtoId<AlertPrototype> FireAlert = "Fire";
     private static readonly ProtoId<AlertPrototype> ColdAlert = "Cold";
     private static readonly ProtoId<AlertPrototype> HotAlert = "Hot";
-    private static readonly ProtoId<AlertPrototype> LowPressureAlert = "LowPressure";
-    private static readonly ProtoId<AlertPrototype> HighPressureAlert = "HighPressure";
-    private static readonly ProtoId<AlertPrototype> InternalsAlert = "Internals";
     private static readonly ProtoId<AlertCategoryPrototype> BreathingCategory = "Breathing";
-    private static readonly ProtoId<AlertCategoryPrototype> HealthCategory = "Health";
-    private static readonly ProtoId<AlertCategoryPrototype> InternalsCategory = "Internals";
-    private static readonly ProtoId<AlertCategoryPrototype> PressureCategory = "Pressure";
-    private static readonly ProtoId<AlertCategoryPrototype> StaminaCategory = "Stamina";
     private static readonly ProtoId<AlertCategoryPrototype> TemperatureCategory = "Temperature";
 
     private const float LocalPlayerPollInterval = 0.1f;
@@ -71,6 +67,7 @@ public sealed partial class StatusBarSystem : EntitySystem
     {
         base.Initialize();
 
+        _barotraumaQuery = GetEntityQuery<BarotraumaComponent>();
         _damageableQuery = GetEntityQuery<DamageableComponent>();
         _internalsQuery = GetEntityQuery<InternalsComponent>();
         _mobStateQuery = GetEntityQuery<MobStateComponent>();
@@ -121,11 +118,11 @@ public sealed partial class StatusBarSystem : EntitySystem
         if (GetStatusBar() is not { } bar)
             return;
 
-        var alerts = _alerts.ActiveAlerts;
-        UpdateHealth(bar, player, alerts);
+        UpdateHealth(bar, player);
         UpdateNutrition(bar, player);
-        UpdateEnergy(bar, player, alerts);
-        UpdateInternals(bar, player, alerts);
+        UpdateEnergy(bar, player);
+        UpdatePressure(bar, player);
+        UpdateInternals(bar, player);
     }
 
     private void OnScreenLoad()
@@ -147,10 +144,10 @@ public sealed partial class StatusBarSystem : EntitySystem
 
         if (_playerManager.LocalEntity is { } player)
         {
-            UpdateHealth(bar, player, alerts);
+            UpdateHealth(bar, player);
             UpdateNutrition(bar, player);
-            UpdateEnergy(bar, player, alerts);
-            UpdateInternals(bar, player, alerts);
+            UpdateEnergy(bar, player);
+            UpdateInternals(bar, player);
         }
     }
 
@@ -190,10 +187,11 @@ public sealed partial class StatusBarSystem : EntitySystem
         else
             ResetAlertOnlyBars(bar);
 
-        UpdateHealth(bar, player, alerts);
+        UpdateHealth(bar, player);
         UpdateNutrition(bar, player);
-        UpdateEnergy(bar, player, alerts);
-        UpdateInternals(bar, player, alerts);
+        UpdateEnergy(bar, player);
+        UpdatePressure(bar, player);
+        UpdateInternals(bar, player);
     }
 
     private StatusBar? GetStatusBar()
@@ -226,11 +224,7 @@ public sealed partial class StatusBarSystem : EntitySystem
 
     private void OnInternalPressed()
     {
-        var alertId = InternalsAlert;
-        if (_playerManager.LocalEntity is { } player && _internalsQuery.TryComp(player, out var internals))
-            alertId = internals.InternalsAlert;
-
-        _alerts.AlertClicked(alertId);
+        RaisePredictiveEvent(new ToggleInternalsRequestEvent());
     }
 
     private static void ResetNonSanityBars(StatusBar bar)
@@ -238,6 +232,7 @@ public sealed partial class StatusBarSystem : EntitySystem
         bar.SetHealthState(0);
         bar.SetNutritionState(0);
         bar.SetEnergyState(StatusBar.MaxEnergyState);
+        bar.SetPressureState(0);
         bar.SetInternalsState(false);
         ResetAlertOnlyBars(bar);
     }
@@ -245,7 +240,6 @@ public sealed partial class StatusBarSystem : EntitySystem
     private static void ResetAlertOnlyBars(StatusBar bar)
     {
         bar.SetTemperatureState(0);
-        bar.SetPressureState(0);
         bar.SetBreathState(false);
     }
 
@@ -253,7 +247,6 @@ public sealed partial class StatusBarSystem : EntitySystem
     {
         var onFire = false;
         var tempState = 0;
-        var pressureState = 0;
         var lowOxygen = false;
 
         foreach (var (key, state) in alerts)
@@ -276,14 +269,6 @@ public sealed partial class StatusBarSystem : EntitySystem
                     tempState = Math.Clamp((int) severity, 1, 3);
                 }
             }
-            else if (key.AlertCategory == PressureCategory)
-            {
-                var severity = Math.Clamp((int) (state.Severity ?? 1), 1, 2);
-                if (key.AlertType == LowPressureAlert)
-                    pressureState = -severity;
-                else if (key.AlertType == HighPressureAlert)
-                    pressureState = severity;
-            }
             else if (key.AlertCategory == BreathingCategory)
             {
                 lowOxygen = true;
@@ -291,11 +276,10 @@ public sealed partial class StatusBarSystem : EntitySystem
         }
 
         bar.SetTemperatureState(onFire ? StatusBar.MaxTemperatureState : tempState);
-        bar.SetPressureState(pressureState);
         bar.SetBreathState(lowOxygen);
     }
 
-    private void UpdateHealth(StatusBar bar, EntityUid player, IReadOnlyDictionary<AlertKey, AlertState>? alerts)
+    private void UpdateHealth(StatusBar bar, EntityUid player)
     {
         if (_mobStateQuery.TryComp(player, out var mobState))
         {
@@ -342,32 +326,6 @@ public sealed partial class StatusBarSystem : EntitySystem
             }
         }
 
-        if (alerts != null)
-        {
-            foreach (var (key, state) in alerts)
-            {
-                if (key.AlertCategory != HealthCategory || key.AlertType is not { } alertType)
-                    continue;
-
-                var id = alertType.Id;
-                if (id.EndsWith("Dead", StringComparison.Ordinal))
-                {
-                    bar.SetHealthState(DeadHealthState);
-                    return;
-                }
-
-                if (id.EndsWith("Crit", StringComparison.Ordinal))
-                {
-                    bar.SetHealthState(CritHealthState);
-                    return;
-                }
-
-                var severity = state.Severity ?? 0;
-                bar.SetHealthState(Math.Clamp((int) MathF.Round(severity * 5f / 4f), 0, AliveHealthLevels - 1));
-                return;
-            }
-        }
-
         bar.SetHealthState(0);
     }
 
@@ -392,7 +350,7 @@ public sealed partial class StatusBarSystem : EntitySystem
         bar.SetNutritionState(StatusBar.MaxNutritionState - filled);
     }
 
-    private void UpdateEnergy(StatusBar bar, EntityUid player, IReadOnlyDictionary<AlertKey, AlertState>? alerts)
+    private void UpdateEnergy(StatusBar bar, EntityUid player)
     {
         if (_staminaQuery.TryComp(player, out var stamina) && stamina.CritThreshold > 0f)
         {
@@ -408,41 +366,26 @@ public sealed partial class StatusBarSystem : EntitySystem
             return;
         }
 
-        if (alerts != null)
-        {
-            foreach (var (key, state) in alerts)
-            {
-                if (key.AlertCategory != StaminaCategory)
-                    continue;
-
-                var severity = Math.Clamp((int) (state.Severity ?? 6), 0, 6);
-                bar.SetEnergyState((int) MathF.Round(severity * StatusBar.MaxEnergyState / 6f));
-                return;
-            }
-        }
-
         bar.SetEnergyState(StatusBar.MaxEnergyState);
     }
 
-    private void UpdateInternals(StatusBar bar, EntityUid player, IReadOnlyDictionary<AlertKey, AlertState>? alerts)
+    private void UpdatePressure(StatusBar bar, EntityUid player)
+    {
+        if (_barotraumaQuery.TryComp(player, out var barotrauma))
+        {
+            bar.SetPressureState(barotrauma.PressureState);
+            return;
+        }
+
+        bar.SetPressureState(0);
+    }
+
+    private void UpdateInternals(StatusBar bar, EntityUid player)
     {
         if (_internalsQuery.TryComp(player, out var internals))
         {
             bar.SetInternalsState(_internals.AreInternalsWorking(internals));
             return;
-        }
-
-        if (alerts != null)
-        {
-            foreach (var (key, state) in alerts)
-            {
-                if (key.AlertCategory != InternalsCategory)
-                    continue;
-
-                // Severity 0 = low pressure warning (still active), 1 = active, 2 = inactive/missing.
-                bar.SetInternalsState((state.Severity ?? 2) < 2);
-                return;
-            }
         }
 
         bar.SetInternalsState(false);

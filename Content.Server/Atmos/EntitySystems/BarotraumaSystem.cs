@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server.Administration.Logs;
 using Content.Server.Atmos.Components;
-using Content.Shared.Alert;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Database;
@@ -17,7 +17,6 @@ namespace Content.Server.Atmos.EntitySystems
     {
         [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
         [Dependency] private DamageableSystem _damageableSystem = default!;
-        [Dependency] private AlertsSystem _alertsSystem = default!;
         [Dependency] private IAdminLogManager _adminLogger = default!;
         [Dependency] private InventorySystem _inventorySystem = default!;
 
@@ -247,7 +246,7 @@ namespace Content.Server.Atmos.EntitySystems
                         _adminLogger.Add(LogType.Barotrauma, $"{ToPrettyString(uid):entity} started taking low pressure damage");
                     }
 
-                    _alertsSystem.ShowAlert(uid, barotrauma.LowPressureAlert, 2);
+                    SetPressureState(uid, barotrauma, -2);
                 }
                 else if (pressure >= Atmospherics.HazardHighPressure)
                 {
@@ -262,7 +261,7 @@ namespace Content.Server.Atmos.EntitySystems
                         _adminLogger.Add(LogType.Barotrauma, $"{ToPrettyString(uid):entity} started taking high pressure damage");
                     }
 
-                    _alertsSystem.ShowAlert(uid, barotrauma.HighPressureAlert, 2);
+                    SetPressureState(uid, barotrauma, 2);
                 }
                 else
                 {
@@ -273,21 +272,30 @@ namespace Content.Server.Atmos.EntitySystems
                         _adminLogger.Add(LogType.Barotrauma, $"{ToPrettyString(uid):entity} stopped taking pressure damage");
                     }
 
-                    // Set correct alert.
+                    // Set pressure indicator state.
                     switch (pressure)
                     {
                         case <= Atmospherics.WarningLowPressure:
-                            _alertsSystem.ShowAlert(uid, barotrauma.LowPressureAlert, 1);
+                            SetPressureState(uid, barotrauma, -1);
                             break;
                         case >= Atmospherics.WarningHighPressure:
-                            _alertsSystem.ShowAlert(uid, barotrauma.HighPressureAlert, 1);
+                            SetPressureState(uid, barotrauma, 1);
                             break;
                         default:
-                            _alertsSystem.ClearAlertCategory(uid, barotrauma.PressureAlertCategory);
+                            SetPressureState(uid, barotrauma, 0);
                             break;
                     }
                 }
             }
+        }
+
+        private void SetPressureState(EntityUid uid, BarotraumaComponent barotrauma, sbyte state)
+        {
+            if (barotrauma.PressureState == state)
+                return;
+
+            barotrauma.PressureState = state;
+            Dirty(uid, barotrauma);
         }
     }
 }

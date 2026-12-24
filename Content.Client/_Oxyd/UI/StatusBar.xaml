@@ -9,12 +9,12 @@
             <client:AnimatedTextureRect Name="Sanity" MouseFilter="Ignore"/>
         </cc:ContentContainerButton>
         <cc:ContentBoxContainer Orientation="Vertical" VerticalAlignment="Center">
-            <controls:ContentTextureRect Mode="Image" Name="NSA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nsa0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-nsa-tooltip'}" TooltipDelay="0"/>
-            <controls:ContentTextureRect Mode="Image" Name="Nutrition" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nutrition0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-nutrition-tooltip'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="NSA" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nsa0.png" TextureScale="2,2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-nsa-tooltip'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="Nutrition" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/nutrition0.png" TextureScale="2,2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-nutrition-tooltip'}" TooltipDelay="0"/>
         </cc:ContentBoxContainer>
         <cc:ContentBoxContainer Orientation="Vertical" VerticalAlignment="Center">
-            <controls:ContentTextureRect Mode="Image" Name="Temperature" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/temp0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-temperature-tooltip'}" TooltipDelay="0"/>
-            <controls:ContentTextureRect Mode="Image" Name="Energy" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/energy0.png" TextureScale="2,2" Margin="0 2 0 2" MouseFilter="Stop" ToolTip="{Loc 'status-bar-energy-tooltip'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="Temperature" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/temp0.png" TextureScale="2,2"  MouseFilter="Stop" ToolTip="{Loc 'status-bar-temperature-tooltip'}" TooltipDelay="0"/>
+            <controls:ContentTextureRect Mode="Image" Name="Energy" TexturePath="/Textures/Oxyd/erisported/_Manual/slicedholostyle/ErisStyleHolo_31x13.rsi/energy0.png" TextureScale="2,2"  MouseFilter="Stop" ToolTip="{Loc 'status-bar-energy-tooltip'}" TooltipDelay="0"/>
         </cc:ContentBoxContainer>
         <cc:ContentBoxContainer Orientation="Vertical" VerticalAlignment="Center">
             <cc:ContentBoxContainer Orientation="Horizontal">
