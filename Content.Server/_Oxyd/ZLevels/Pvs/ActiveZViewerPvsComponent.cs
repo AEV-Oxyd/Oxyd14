@@ -1,3 +1,4 @@
+using System.Numerics;
 using Robust.Shared.Player;
 
 namespace Content.Server._Oxyd.ZLevels.Pvs;
@@ -42,4 +43,6 @@ public sealed class PooledApertureEye
     public TimeSpan LastSeenTime;
     public float LastPvsScale;
     public EntityUid? ParentGridUid;
+    public Vector2 LastLocalPos;
+    public float LastCoveredHalfExtent;
 }

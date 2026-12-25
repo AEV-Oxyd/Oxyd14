@@ -32,6 +32,10 @@ public sealed class MultiZRadarControl : ContentControl
 
     private readonly Font _font;
     private readonly HashSet<NetEntity> _selectedWeapons = new();
+    private readonly List<ShipRadarContact> _sortedContacts = new(16);
+    private readonly Vector2[] _fillQuad = new Vector2[4];
+    private readonly Vector2[] _crossDiamond = new Vector2[5];
+    private Vector2[] _hullVertsBuffer = new Vector2[64];
 
     private ShipWeaponsRadarState? _state;
     private float _worldRange = DefaultRadarRange;
@@ -161,8 +165,11 @@ public sealed class MultiZRadarControl : ContentControl
         var targetDepth = _state.TargetDepth;
 
         // Draw contacts strictly bottom-to-top so upper/target decks overlay lower ghosts cleanly
-        var sortedContacts = new List<ShipRadarContact>(_state.Contacts);
-        sortedContacts.Sort((a, b) =>
+        _sortedContacts.Clear();
+        for (var i = 0; i < _state.Contacts.Count; i++)
+            _sortedContacts.Add(_state.Contacts[i]);
+
+        _sortedContacts.Sort((a, b) =>
         {
             var aIsTarget = a.Depth == targetDepth ? 1 : 0;
             var bIsTarget = b.Depth == targetDepth ? 1 : 0;
@@ -171,9 +178,9 @@ public sealed class MultiZRadarControl : ContentControl
             return a.Depth.CompareTo(b.Depth);
         });
 
-        for (var i = 0; i < sortedContacts.Count; i++)
+        for (var i = 0; i < _sortedContacts.Count; i++)
         {
-            var contact = sortedContacts[i];
+            var contact = _sortedContacts[i];
             var dz = contact.Depth - targetDepth;
             var screenOffset = UseDepthOffset ? new Vector2(0f, -dz * DepthParallaxStepPx * UIScale) : Vector2.Zero;
 
@@ -197,24 +204,26 @@ public sealed class MultiZRadarControl : ContentControl
             var segs = contact.HullSegments;
             if (segs.Length >= 2)
             {
-                var verts = new Vector2[segs.Length];
+                if (_hullVertsBuffer.Length < segs.Length)
+                    _hullVertsBuffer = new Vector2[segs.Length];
+
                 for (var v = 0; v < segs.Length; v++)
                 {
                     var worldPt = contact.WorldPosition + contact.WorldRotation.RotateVec(segs[v]);
-                    verts[v] = WorldToScreen(worldPt, originPos, invOriginRot, center, scale) + screenOffset;
+                    _hullVertsBuffer[v] = WorldToScreen(worldPt, originPos, invOriginRot, center, scale) + screenOffset;
                 }
 
                 // Soft hull fill tint on active target depth
                 if (dz == 0 && contact.LocalBounds.Width > 0f && contact.LocalBounds.Height > 0f)
                 {
-                    var c0 = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.BottomLeft), originPos, invOriginRot, center, scale);
-                    var c1 = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.BottomRight), originPos, invOriginRot, center, scale);
-                    var c2 = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.TopRight), originPos, invOriginRot, center, scale);
-                    var c3 = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.TopLeft), originPos, invOriginRot, center, scale);
-                    handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, new[] { c0, c1, c2, c3 }, edgeColor.WithAlpha(0.12f));
+                    _fillQuad[0] = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.BottomLeft), originPos, invOriginRot, center, scale);
+                    _fillQuad[1] = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.BottomRight), originPos, invOriginRot, center, scale);
+                    _fillQuad[2] = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.TopRight), originPos, invOriginRot, center, scale);
+                    _fillQuad[3] = WorldToScreen(contact.WorldPosition + contact.WorldRotation.RotateVec(contact.LocalBounds.TopLeft), originPos, invOriginRot, center, scale);
+                    handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, _fillQuad, edgeColor.WithAlpha(0.12f));
                 }
 
-                handle.DrawPrimitives(DrawPrimitiveTopology.LineList, verts, edgeColor);
+                handle.DrawPrimitives(DrawPrimitiveTopology.LineList, _hullVertsBuffer.AsSpan(0, segs.Length), edgeColor);
             }
 
             // Draw IFF telemetry & lock brackets on active target depth
@@ -266,14 +275,12 @@ public sealed class MultiZRadarControl : ContentControl
             {
                 var crossScreen = WorldToScreen(crossPos, originPos, invOriginRot, center, scale);
                 const float d = 5f;
-                handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, new[]
-                {
-                    crossScreen + new Vector2(0f, -d),
-                    crossScreen + new Vector2(d, 0f),
-                    crossScreen + new Vector2(0f, d),
-                    crossScreen + new Vector2(-d, 0f),
-                    crossScreen + new Vector2(0f, -d),
-                }, Color.Orange);
+                _crossDiamond[0] = crossScreen + new Vector2(0f, -d);
+                _crossDiamond[1] = crossScreen + new Vector2(d, 0f);
+                _crossDiamond[2] = crossScreen + new Vector2(0f, d);
+                _crossDiamond[3] = crossScreen + new Vector2(-d, 0f);
+                _crossDiamond[4] = crossScreen + new Vector2(0f, -d);
+                handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, _crossDiamond, Color.Orange);
             }
         }
 

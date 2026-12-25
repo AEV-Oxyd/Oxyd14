@@ -15,7 +15,7 @@ public sealed partial class ZLevelHighGroundComponent : Component
     /// Values span [0.0, 1.0]. For example [0.0, 0.5, 1.0] defines a linear full-deck ramp.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public List<float> HeightCurve = [0f, 0.5f, 1f];
+    public List<float> HeightCurve = new() { 0f, 0.5f, 1f };
 
     /// <summary>
     /// When true, entities stepping down the ramp stay stuck to the slope rather than becoming airborne.

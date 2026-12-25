@@ -1,32 +1,22 @@
-// Composites Deck +1 through a softly feathered upward stair portal aperture while honoring
-// Deck 0's preserved FOV occlusion mask so walls on Deck 0 never leak Deck +1 behind them.
+// Composites Deck +1 through a softly feathered upward stair portal aperture.
+// Samples Deck +1 at exact framebuffer coordinates (immune to Y-flip and vertex pixel-snapping)
+// and uses per-vertex UV2 in [-1, 1] x [-1, 1] for analytic aperture feathering.
 light_mode unshaded;
 blend_mode mix;
 
-uniform sampler2D fovTex;
-uniform highp vec2 portalCenterPx;
-uniform highp vec2 portalRightDir;
-uniform highp vec2 portalForwardDir;
-uniform highp vec2 portalHalfExtents;
-uniform highp vec2 viewportSize;
-
 void fragment() {
-    highp vec4 upper = zTexture(UV);
-    highp vec4 fov = zTextureSpec(fovTex, UV);
+    highp vec2 screenUv = FRAGCOORD.xy * SCREEN_PIXEL_SIZE;
+    highp vec4 upper = zTexture(screenUv);
 
-    // Discard pixels hidden behind Deck 0 walls (FOV occlusion has low brightness / alpha masking)
-    highp float fovMask = clamp(max(fov.a, max(fov.r, max(fov.g, fov.b))), 0.0, 1.0);
-
-    // Analytic local portal coordinates for smooth aperture feathering
-    highp vec2 pixelPos = UV * viewportSize;
-    highp vec2 rel = pixelPos - portalCenterPx;
-    highp float localX = abs(dot(rel, portalRightDir)) / max(portalHalfExtents.x, 1.0);
-    highp float localY = dot(rel, portalForwardDir) / max(portalHalfExtents.y, 1.0);
+    // Analytic local portal coordinates from per-vertex UV2:
+    // UV2.x in [-1, 1] across stair width; UV2.y in [-1, 1] from near base to far landing.
+    highp float localX = abs(UV2.x);
+    highp float localY = UV2.y;
 
     highp float sideFeather = 1.0 - smoothstep(0.75, 1.0, localX);
     highp float nearFeather = smoothstep(-1.0, -0.55, localY);
     highp float farFeather = 1.0 - smoothstep(0.55, 1.0, localY);
-    highp float apertureAlpha = sideFeather * nearFeather * farFeather * fovMask;
+    highp float apertureAlpha = sideFeather * nearFeather * farFeather;
 
     // Subtle cool brightness lift to visually distinguish the upper landing from the lower floor
     highp vec3 upperRgb = (upper.rgb / max(upper.a, 0.0001)) * vec3(1.03, 1.05, 1.08);

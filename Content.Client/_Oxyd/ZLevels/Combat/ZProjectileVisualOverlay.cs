@@ -47,6 +47,16 @@ public sealed class ZProjectileVisualOverlay : Overlay
         _hitscanShadows.Add(new ZHitscanShadow(mapId, startPos, endPos, _timing.RealTime));
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        if (args.MapId == MapId.Nullspace)
+            return false;
+
+        return _ripples.Count > 0 ||
+               _hitscanShadows.Count > 0 ||
+               _entMan.Count<OxydProjectileComponent>() > 0;
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (args.MapId == MapId.Nullspace)

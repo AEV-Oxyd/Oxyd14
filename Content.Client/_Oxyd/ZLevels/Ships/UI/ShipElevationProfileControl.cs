@@ -22,6 +22,8 @@ public sealed class ShipElevationProfileControl : ContentControl
 
     private readonly Font _font;
     private readonly HashSet<NetEntity> _selectedWeapons = new();
+    private readonly List<int> _sortedDepths = new(8);
+    private readonly Dictionary<int, float> _depthToY = new(8);
 
     private ShipWeaponsRadarState? _state;
     private Vector2? _cursorWorld;
@@ -68,15 +70,15 @@ public sealed class ShipElevationProfileControl : ContentControl
         }
 
         // Collect unique sorted depths (highest Z at top)
-        var depths = new List<int>(_state.Decks.Count);
+        _sortedDepths.Clear();
         for (var i = 0; i < _state.Decks.Count; i++)
-            depths.Add(_state.Decks[i].Depth);
-        depths.Sort((a, b) => b.CompareTo(a));
+            _sortedDepths.Add(_state.Decks[i].Depth);
+        _sortedDepths.Sort((a, b) => b.CompareTo(a));
 
         var padTop = 18f * UIScale;
         var padBottom = 10f * UIScale;
         var availH = MathF.Max(20f, PixelHeight - padTop - padBottom);
-        var rowStep = availH / Math.Max(1, depths.Count);
+        var rowStep = availH / Math.Max(1, _sortedDepths.Count);
         var leftX = 36f * UIScale;
         var ownBarW = 46f * UIScale;
         var rightX = PixelWidth - 58f * UIScale;
@@ -85,12 +87,12 @@ public sealed class ShipElevationProfileControl : ContentControl
 
         handle.DrawString(_font, new Vector2(6f, 2f), "3D ELEVATION PROFILE", Color.LightSteelBlue);
 
-        var depthToY = new Dictionary<int, float>(depths.Count);
-        for (var i = 0; i < depths.Count; i++)
+        _depthToY.Clear();
+        for (var i = 0; i < _sortedDepths.Count; i++)
         {
-            var d = depths[i];
+            var d = _sortedDepths[i];
             var y = padTop + (i + 0.5f) * rowStep;
-            depthToY[d] = y;
+            _depthToY[d] = y;
 
             handle.DrawString(_font, new Vector2(4f, y - 6f), $"Z{d:+#;-#;0}", d == _state.TargetDepth ? TargetDeckActiveColor : Color.Gray);
 
@@ -133,7 +135,7 @@ public sealed class ShipElevationProfileControl : ContentControl
         }
 
         // Draw live 3D trajectory arcs from active weapon decks to TargetDepth
-        if (depthToY.TryGetValue(_state.TargetDepth, out var targetY))
+        if (_depthToY.TryGetValue(_state.TargetDepth, out var targetY))
         {
             var tgtPoint = new Vector2(rightX, targetY);
             for (var i = 0; i < _state.Weapons.Count; i++)
@@ -142,7 +144,7 @@ public sealed class ShipElevationProfileControl : ContentControl
                 if (_selectedWeapons.Count > 0 && !_selectedWeapons.Contains(w.MountUid))
                     continue;
 
-                if (!depthToY.TryGetValue(w.Depth, out var wY))
+                if (!_depthToY.TryGetValue(w.Depth, out var wY))
                     continue;
 
                 var srcPoint = new Vector2(leftX + ownBarW, wY);

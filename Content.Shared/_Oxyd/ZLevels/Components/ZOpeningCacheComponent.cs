@@ -61,7 +61,7 @@ public sealed partial class ZOpeningCacheComponent : Component
 }
 
 /// <summary>
-/// 16-byte bitmask state for one 8x8 tile chunk plus tight open-tile bounds and chunk revision.
+/// Bitmask state for one 8x8 tile chunk plus tight open-tile bounds and chunk revision.
 /// </summary>
 public struct ZOpeningChunk
 {
@@ -69,6 +69,18 @@ public struct ZOpeningChunk
     /// Bit (ly * 8 + lx) is 1 iff the tile allows downward Z-visibility (empty space, cutout, glass floor, lattice, stairwell).
     /// </summary>
     public ulong OpenTileMask;
+
+    /// <summary>
+    /// Bit (ly * 8 + lx) is 1 iff the tile is non-empty and not flagged as space (<c>!TurfSystem.IsSpace(tile)</c>).
+    /// Used by <c>RoofOverlay</c> for O(chunk) roof shading without per-tile grid queries.
+    /// </summary>
+    public ulong NonSpaceMask;
+
+    /// <summary>
+    /// Bit (ly * 8 + lx) is 1 iff the tile is non-empty (<c>!tile.IsEmpty</c>, including Lattice and OpenSpace).
+    /// Used for fast lower-deck content presence checks.
+    /// </summary>
+    public ulong NonEmptyMask;
 
     /// <summary>
     /// Bit (ly * 8 + lx) is 1 iff the tile has at least one enabled anchored OccluderComponent blocking 2D line of sight.

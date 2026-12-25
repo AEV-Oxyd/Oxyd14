@@ -91,14 +91,14 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
         if (_timing.ApplyingState)
             return;
 
-        if (_containers.IsEntityInContainer(ent.Owner) || _ignoreGravityQuery.HasComp(ent.Owner))
+        var xform = args.Component;
+        if (xform.Anchored || _containers.IsEntityInContainer(ent.Owner) || _ignoreGravityQuery.HasComp(ent.Owner))
             return;
 
         // Already active: Update() handles continuous ground sampling
         if (_activeQuery.HasComp(ent.Owner))
             return;
 
-        var xform = args.Component;
         if (xform.MapUid is not { } mapUid || !_zLevels.TryGetZNetwork(mapUid, out _))
             return;
 
@@ -210,7 +210,7 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
         EntityUid mapUid,
         float frameTime)
     {
-        if (TerminatingOrDeleted(uid) || _containers.IsEntityInContainer(uid) || _ignoreGravityQuery.HasComp(uid))
+        if (TerminatingOrDeleted(uid) || xform.Anchored || _containers.IsEntityInContainer(uid) || _ignoreGravityQuery.HasComp(uid))
         {
             zPhys.Velocity = 0f;
             zPhys.DecksFallen = 0;
@@ -218,6 +218,11 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
             _toDeactivate.Add(uid);
             return;
         }
+        var origLocalPos = zPhys.LocalPosition;
+        var origVel = zPhys.Velocity;
+        var origGroundHeight = zPhys.CachedGroundHeight;
+        var origSticky = zPhys.CachedStickyGround;
+
         var wasSticky = zPhys.CachedStickyGround;
         var wasDescendingStair = zPhys.DescendingStair;
         var prevLocalPos = zPhys.LocalPosition;
@@ -360,15 +365,18 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
             zPhys.DecksFallen = 0;
             UpdateBodyStatus(uid, zPhys, grounded: true);
 
-            // Sleep if on flat non-sticky ground and completely settled
-            if (!sticky &&
-                MathF.Abs(zPhys.Velocity) < SettleVelocityEpsilon &&
-                MathF.Abs(zPhys.LocalPosition - groundHeight) < SettlePositionEpsilon)
+            // Sleep if completely settled on flat ground, OR motionless and settled on a sticky ramp/stair
+            // (OnMove wakes ActiveZPhysicsComponent immediately the moment horizontal motion resumes).
+            var verticallySettled = MathF.Abs(zPhys.Velocity) < SettleVelocityEpsilon &&
+                                    MathF.Abs(zPhys.LocalPosition - groundHeight) < SettlePositionEpsilon &&
+                                    MathF.Abs(zPhys.LocalPosition - origLocalPos) < SettlePositionEpsilon;
+            if (verticallySettled &&
+                (!sticky || !_physicsQuery.TryComp(uid, out var settleBody) || settleBody.LinearVelocity.LengthSquared() < 1e-4f))
             {
                 _toDeactivate.Add(uid);
             }
 
-            Dirty(uid, zPhys);
+            DirtyIfChanged(uid, zPhys, origLocalPos, origVel, origGroundHeight, origSticky);
             return;
         }
 
@@ -411,10 +419,35 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
             zPhys.DecksFallen = 0;
             _toDeactivate.Add(uid);
         }
+        else if (isWeightless &&
+                 (xform.GridUid == null || zPhys.NoGravity) &&
+                 MathF.Abs(zPhys.Velocity) < SettleVelocityEpsilon &&
+                 MathF.Abs(zPhys.LocalPosition - origLocalPos) < SettlePositionEpsilon)
+        {
+            // Weightless entity drifting in space with zero vertical velocity: sleep until MoveEvent or impulse wakes it
+            _toDeactivate.Add(uid);
+        }
 
         var isGrounded = sticky || (hasSupportFloor && zPhys.LocalPosition - groundHeight <= AirborneHeightThreshold);
         UpdateBodyStatus(uid, zPhys, isGrounded);
-        Dirty(uid, zPhys);
+        DirtyIfChanged(uid, zPhys, origLocalPos, origVel, origGroundHeight, origSticky);
+    }
+
+    private void DirtyIfChanged(
+        EntityUid uid,
+        ZPhysicsComponent zPhys,
+        float origLocalPos,
+        float origVel,
+        float origGroundHeight,
+        bool origSticky)
+    {
+        if (MathF.Abs(zPhys.LocalPosition - origLocalPos) > 1e-4f ||
+            MathF.Abs(zPhys.Velocity - origVel) > 1e-4f ||
+            MathF.Abs(zPhys.CachedGroundHeight - origGroundHeight) > 1e-4f ||
+            zPhys.CachedStickyGround != origSticky)
+        {
+            Dirty(uid, zPhys);
+        }
     }
 
     private bool TryTransitionDeck(

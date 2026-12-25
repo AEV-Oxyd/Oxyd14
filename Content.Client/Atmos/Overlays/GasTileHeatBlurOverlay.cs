@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Atmos.EntitySystems;
 using Content.Client.Graphics;
 using Content.Client.Resources;
@@ -84,7 +85,7 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (args.MapId == MapId.Nullspace)
+        if (args.MapId == MapId.Nullspace || args.Viewport.Eye is OxydZEye { IsPrimary: false })
             return false;
 
         var res = _resources.GetForViewport(args.Viewport, static _ => new CachedResources());

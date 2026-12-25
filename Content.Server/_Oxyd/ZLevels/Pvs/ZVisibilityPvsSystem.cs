@@ -34,6 +34,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedEyeSystem _eye = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -49,6 +50,10 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private const float ClusterMergeAreaSlack = 1.35f;
     private const float ClusterMarginTiles = 2.0f;
     private const float PriorityViewSizeDefault = 25.0f;
+    private const float EyeScaleDeadband = 0.12f;
+    private const int EmptyLowerDeckBoundsMarginTiles = 10;
+    private const LookupFlags LowerPvsContentFlags =
+        LookupFlags.Approximate | LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Sundries;
 
     // 8-octant transform matrices (xx, xy, yx, yy)
     private static readonly (int XX, int XY, int YX, int YY)[] Octants =
@@ -76,6 +81,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private readonly bool[] _visitedScratch = new bool[(ShadowcastRadius * 2 + 1) * (ShadowcastRadius * 2 + 1)];
     private readonly HashSet<int> _activeDepthsThisEval = new(8);
     private readonly Dictionary<ICommonSession, EntityUid> _sessionToViewer = new();
+    private List<Entity<MapGridComponent>> _gridsScratch = new(8);
 
     public override void Initialize()
     {
@@ -529,34 +535,72 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             _activeDepthsThisEval.Add(targetDepth);
 
             var pool = GetOrCreatePool(viewer, targetDepth);
+            var usedSlot = 0;
+            var gridWorldMatrix = _transform.GetWorldMatrix(gridUid);
+            var hasValidSibling = hasSiblingGrid && _gridQuery.HasComp(siblingGridUid);
+            ZOpeningCacheComponent? siblingCache = null;
+            if (hasValidSibling && _gridQuery.TryComp(siblingGridUid, out var sibGridComp))
+                siblingCache = _openingCache.EnsureCache(siblingGridUid, sibGridComp);
+
             for (var c = 0; c < _clusters.Count; c++)
             {
                 var box = _clusters[c];
-                var centerLocal = new Vector2(
-                    (box.Left + box.Right) * 0.5f * grid.TileSize,
-                    (box.Bottom + box.Top) * 0.5f * grid.TileSize);
-                var halfW = (box.Right - box.Left) * 0.5f * grid.TileSize;
-                var halfH = (box.Top - box.Bottom) * 0.5f * grid.TileSize;
+                var boxLeft = box.Left * grid.TileSize;
+                var boxBottom = box.Bottom * grid.TileSize;
+                var boxRight = box.Right * grid.TileSize;
+                var boxTop = box.Top * grid.TileSize;
+                var centerLocal = new Vector2((boxLeft + boxRight) * 0.5f, (boxBottom + boxTop) * 0.5f);
+                var halfW = (boxRight - boxLeft) * 0.5f;
+                var halfH = (boxTop - boxBottom) * 0.5f;
                 var pvsScale = ComputeAperturePvsScale(halfW, halfH);
 
-                var eyeEntry = EnsurePoolSlot(pool, c);
-                if (hasSiblingGrid && _gridQuery.HasComp(siblingGridUid))
+                // Avoid streaming useless PVS aperture eyes on empty regions of lower maps (e.g. far from any lower deck grid/entities)
+                if (!HasLowerDeckPvsContent(targetMapUid, targetMapId, gridWorldMatrix, box, centerLocal, pvsScale, hasValidSibling, siblingCache))
+                    continue;
+
+                var eyeEntry = EnsurePoolSlot(pool, usedSlot++);
+                if (hasValidSibling)
                 {
-                    // Moving-ship lockstep fix: parent directly to aligned sibling deck grid!
-                    _transform.SetCoordinates(eyeEntry.EyeUid, new EntityCoordinates(siblingGridUid, centerLocal));
-                    eyeEntry.ParentGridUid = siblingGridUid;
+                    // Deadband: if the already-subscribed eye on this sibling grid still covers the cluster box
+                    // and scale hasn't shifted significantly, skip SetCoordinates / SetPvsScale churn!
+                    var alreadyCovers = eyeEntry.Subscribed &&
+                                        eyeEntry.ParentGridUid == siblingGridUid &&
+                                        MathF.Abs(eyeEntry.LastPvsScale - pvsScale) <= EyeScaleDeadband &&
+                                        boxLeft >= eyeEntry.LastLocalPos.X - eyeEntry.LastCoveredHalfExtent &&
+                                        boxRight <= eyeEntry.LastLocalPos.X + eyeEntry.LastCoveredHalfExtent &&
+                                        boxBottom >= eyeEntry.LastLocalPos.Y - eyeEntry.LastCoveredHalfExtent &&
+                                        boxTop <= eyeEntry.LastLocalPos.Y + eyeEntry.LastCoveredHalfExtent;
+
+                    if (!alreadyCovers)
+                    {
+                        // Moving-ship lockstep fix: parent directly to aligned sibling deck grid!
+                        _transform.SetCoordinates(eyeEntry.EyeUid, new EntityCoordinates(siblingGridUid, centerLocal));
+                        eyeEntry.ParentGridUid = siblingGridUid;
+                        eyeEntry.LastLocalPos = centerLocal;
+
+                        if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
+                        {
+                            _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
+                            eyeEntry.LastPvsScale = pvsScale;
+                        }
+
+                        eyeEntry.LastCoveredHalfExtent = MathF.Max(0f, PriorityViewSizeDefault * eyeEntry.LastPvsScale * 0.5f - ClusterMarginTiles);
+                    }
                 }
                 else
                 {
-                    var worldCenter = Vector2.Transform(centerLocal, _transform.GetWorldMatrix(gridUid));
+                    var worldCenter = Vector2.Transform(centerLocal, gridWorldMatrix);
                     _transform.SetMapCoordinates(eyeEntry.EyeUid, new MapCoordinates(worldCenter, targetMapId));
                     eyeEntry.ParentGridUid = null;
-                }
+                    eyeEntry.LastLocalPos = worldCenter;
 
-                if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
-                {
-                    _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
-                    eyeEntry.LastPvsScale = pvsScale;
+                    if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
+                    {
+                        _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
+                        eyeEntry.LastPvsScale = pvsScale;
+                    }
+
+                    eyeEntry.LastCoveredHalfExtent = MathF.Max(0f, PriorityViewSizeDefault * eyeEntry.LastPvsScale * 0.5f - ClusterMarginTiles);
                 }
 
                 if (!eyeEntry.Subscribed)
@@ -833,6 +877,44 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             Math.Min(a.Bottom, b.Bottom),
             Math.Max(a.Right, b.Right),
             Math.Max(a.Top, b.Top));
+    }
+
+    private bool HasLowerDeckPvsContent(
+        EntityUid targetMapUid,
+        MapId targetMapId,
+        in Matrix3x2 gridWorldMatrix,
+        Box2i clusterTileBox,
+        Vector2 clusterCenterLocal,
+        float pvsScale,
+        bool hasSiblingGrid,
+        ZOpeningCacheComponent? siblingCache)
+    {
+        if (hasSiblingGrid && siblingCache != null && siblingCache.HasAnyTiles)
+        {
+            var sb = siblingCache.GridTileBounds;
+            if (clusterTileBox.Right + EmptyLowerDeckBoundsMarginTiles >= sb.Left &&
+                clusterTileBox.Left - EmptyLowerDeckBoundsMarginTiles <= sb.Right &&
+                clusterTileBox.Top + EmptyLowerDeckBoundsMarginTiles >= sb.Bottom &&
+                clusterTileBox.Bottom - EmptyLowerDeckBoundsMarginTiles <= sb.Top)
+            {
+                return true;
+            }
+        }
+
+        var worldCenter = Vector2.Transform(clusterCenterLocal, gridWorldMatrix);
+        var halfExtent = PriorityViewSizeDefault * pvsScale * 0.5f + ClusterMarginTiles;
+        var worldBox = new Box2(
+            worldCenter.X - halfExtent,
+            worldCenter.Y - halfExtent,
+            worldCenter.X + halfExtent,
+            worldCenter.Y + halfExtent);
+
+        _gridsScratch.Clear();
+        _map.FindGridsIntersecting(targetMapId, worldBox, ref _gridsScratch, approx: true);
+        if (_gridsScratch.Count > 0)
+            return true;
+
+        return _lookup.AnyLocalEntitiesIntersecting(targetMapUid, worldBox, LowerPvsContentFlags);
     }
 
     private float ComputeAperturePvsScale(float halfW, float halfH)

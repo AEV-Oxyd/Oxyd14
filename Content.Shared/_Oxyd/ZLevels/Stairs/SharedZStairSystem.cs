@@ -265,6 +265,16 @@ public sealed partial class SharedZStairSystem : EntitySystem
             if (stair.IsUpper || !xform.Anchored || xform.MapID != cursorPos.MapId)
                 continue;
 
+            var stairWorldPos = _transform.GetWorldPosition(xform);
+            var maxRange = MathF.Max(0.5f, stair.PortalPeekDepth) +
+                           MathF.Abs(stair.PortalStartOffset) +
+                           MathF.Max(0.25f, stair.PortalHalfWidth) + 0.5f;
+            if (MathF.Abs(cursorPos.Position.X - stairWorldPos.X) > maxRange ||
+                MathF.Abs(cursorPos.Position.Y - stairWorldPos.Y) > maxRange)
+            {
+                continue;
+            }
+
             if (!TryGetUpwardStairPortal(
                     (uid, stair),
                     out var origin,

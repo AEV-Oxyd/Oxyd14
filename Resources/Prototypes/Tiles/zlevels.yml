@@ -1,6 +1,7 @@
 - type: tile
   id: OpenSpace
   name: tiles-open-space
+  sprite: /Textures/Tiles/open_space.png
   friction: 0
   isSubfloor: true
   isSpace: false
@@ -14,6 +15,7 @@
 - type: tile
   id: StairwellOpen
   name: tiles-stairwell-open
+  sprite: /Textures/Tiles/open_space.png
   friction: 0
   isSubfloor: true
   isSpace: false
