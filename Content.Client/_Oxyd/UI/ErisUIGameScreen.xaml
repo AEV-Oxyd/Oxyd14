@@ -15,9 +15,6 @@
         <HBox Name="TopRow" VerticalExpand="True" HorizontalExpand="True">
             <ui:ContentTexturePanel Name="LeftRect" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png" PatchMargin="8" TextureScaleUniform="2" HorizontalExpand="False" VerticalExpand="True" RectClipContent="True">
                 <VBox Name="LeftSplit" HorizontalExpand="True" VerticalExpand="True">
-                    <Control Visible="False">
-                        <alerts:AlertsUI Name="Alerts" Access="Protected" Visible="False" />
-                    </Control>
                     <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical"/>
                     <ui:ContentTexturePanel Name="DynPanelBox" TexturePath="/Textures/Oxyd/erisported/UI/ErisStyleDigital.png" PatchMargin="5" TextureScaleUniform="2" HorizontalExpand="True" VerticalExpand="True" MinHeight="64" RectClipContent="True">
                         <BoxContainer VerticalExpand="True" HorizontalExpand="True">
@@ -33,7 +30,8 @@
                             <ui:ZoneSelector Name="OtherZoneSelector" Kind="Other" Scale="4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </BoxContainer>
                     </HBox>
-                    <ui:StatusBar Name="StatusBar" Access="Public" HorizontalAlignment="Center" MinWidth="304" MinHeight="62"/>
+                    <ui:StatusBar Name="StatusBar" Access="Public" HorizontalAlignment="Center" MinWidth="304" MinHeight="62" Margin="0 2 0 0"/>
+                    <alerts:AlertsUI Name="Alerts" Access="Protected" HorizontalAlignment="Center" />
                 </VBox>
             </ui:ContentTexturePanel>
             <PanelContainer Name="ViewportContainer" HorizontalExpand="False" VerticalExpand="True" RectClipContent="True">

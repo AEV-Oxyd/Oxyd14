@@ -1,6 +1,5 @@
 using System.Linq;
 using Content.Shared.Administration.Logs;
-using Content.Shared.Alert;
 using Content.Shared.CCVar;
 using Content.Shared.CombatMode;
 using Content.Shared.Cuffs;
@@ -16,7 +15,6 @@ using Content.Shared.Movement.Systems;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Projectiles;
 using Content.Shared.Rejuvenate;
-using Content.Shared.Rounding;
 using Content.Shared.StatusEffectNew;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
@@ -42,7 +40,6 @@ public abstract partial class SharedStaminaSystem : EntitySystem
     [Dependency] protected IGameTiming Timing = default!;
     [Dependency] private INetManager _net = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
-    [Dependency] private AlertsSystem _alerts = default!;
     [Dependency] private SharedBatterySystem _battery = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private MovementModStatusSystem _movementMod = default!;
@@ -106,7 +103,6 @@ public abstract partial class SharedStaminaSystem : EntitySystem
         {
             RemCompDeferred<ActiveStaminaComponent>(entity);
         }
-        _alerts.ClearAlert(entity.Owner, entity.Comp.StaminaAlert);
     }
 
     [SubscribeLocalEvent]
@@ -310,21 +306,11 @@ public abstract partial class SharedStaminaSystem : EntitySystem
 
     private void UpdateStaminaVisuals(Entity<StaminaComponent> entity)
     {
-        SetStaminaAlert(entity, entity.Comp);
         SetStaminaAnimation(entity);
     }
 
     // Here so server can properly tell all clients in PVS range to start the animation
     protected virtual void SetStaminaAnimation(Entity<StaminaComponent> entity){}
-
-    private void SetStaminaAlert(EntityUid uid, StaminaComponent? component = null)
-    {
-        if (!Resolve(uid, ref component, false) || component.Deleted)
-            return;
-
-        var severity = ContentHelpers.RoundToLevels(MathF.Max(0f, component.CritThreshold - component.StaminaDamage), component.CritThreshold, 7);
-        _alerts.ShowAlert(uid, component.StaminaAlert, (short) severity);
-    }
 
     /// <summary>
     /// Tries to take stamina damage without raising the entity over the crit threshold.

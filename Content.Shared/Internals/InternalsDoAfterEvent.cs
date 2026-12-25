@@ -25,3 +25,6 @@ public sealed partial class InternalsDoAfterEvent : DoAfterEvent
 }
 
 public sealed partial class ToggleInternalsAlertEvent : BaseAlertEvent;
+
+[Serializable, NetSerializable]
+public sealed class ToggleInternalsRequestEvent : EntityEventArgs;
