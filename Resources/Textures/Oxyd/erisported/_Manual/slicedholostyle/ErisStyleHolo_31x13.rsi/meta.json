@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "copyright": "",
+  "license": "CC-BY-SA-3.0",
   "size": {
-    "x": 31,
-    "y": 13
+    "x": 32,
+    "y": 16
   },
   "states": [
     {
@@ -19,6 +20,9 @@
     },
     {
       "name": "nutrition4"
+    },
+    {
+      "name": "nutrition5"
     },
     {
       "name": "temp0"
@@ -116,5 +120,6 @@
     {
       "name": "swap-r"
     }
-  ]
+  ],
+  "version": 1
 }

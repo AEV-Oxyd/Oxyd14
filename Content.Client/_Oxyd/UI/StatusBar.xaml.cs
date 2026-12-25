@@ -31,7 +31,7 @@ public sealed partial class StatusBar : ContentControl
 
     public const int MaxHealthState = 7;
     public const int MaxSanityState = 6;
-    public const int MaxNutritionState = 4;
+    public const int MaxNutritionState = 5;
     public const int MinTemperatureState = -4;
     public const int MaxTemperatureState = 4;
     public const int MaxEnergyState = 5;
