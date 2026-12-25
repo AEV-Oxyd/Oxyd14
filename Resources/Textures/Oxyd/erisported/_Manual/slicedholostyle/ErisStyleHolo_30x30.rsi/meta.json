@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "copyright": "",
+  "license": "CC-BY-SA-3.0",
   "size": {
-    "x": 30,
-    "y": 30
+    "x": 32,
+    "y": 32
   },
   "states": [
     {
@@ -24,13 +25,13 @@
       "name": "health5"
     },
     {
-      "name": "health6",
       "delays": [
         [
           0.5,
           0.5
         ]
-      ]
+      ],
+      "name": "health6"
     },
     {
       "name": "health7"
@@ -54,28 +55,26 @@
       "name": "sanity5"
     },
     {
-      "name": "sanity6",
       "delays": [
         [
           0.1,
           0.1
         ]
-      ]
+      ],
+      "name": "sanity6"
     },
     {
       "name": "block"
     },
     {
-      "name": "reinforce",
-      "directions": 4
-    },
-    {
-      "name": "reinforce1",
-      "directions": 4
-    },
-    {
-      "name": "kill",
       "directions": 4,
+      "name": "reinforce"
+    },
+    {
+      "directions": 4,
+      "name": "reinforce1"
+    },
+    {
       "delays": [
         [
           0.5,
@@ -121,11 +120,11 @@
           0.5,
           0.5
         ]
-      ]
+      ],
+      "directions": 4,
+      "name": "kill"
     },
     {
-      "name": "kill1",
-      "directions": 4,
       "delays": [
         [
           0.3,
@@ -155,7 +154,9 @@
           0.1,
           0.1
         ]
-      ]
+      ],
+      "directions": 4,
+      "name": "kill1"
     },
     {
       "name": "hand-r"
@@ -251,8 +252,8 @@
       "name": "gun0"
     },
     {
-      "name": "gun1",
-      "directions": 4
+      "directions": 4,
+      "name": "gun1"
     },
     {
       "name": "storage"
@@ -266,5 +267,6 @@
     {
       "name": "x3"
     }
-  ]
+  ],
+  "version": 1
 }
