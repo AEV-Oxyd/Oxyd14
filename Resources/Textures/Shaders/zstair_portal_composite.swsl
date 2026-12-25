@@ -1,0 +1,34 @@
+// Composites Deck +1 through a softly feathered upward stair portal aperture while honoring
+// Deck 0's preserved FOV occlusion mask so walls on Deck 0 never leak Deck +1 behind them.
+light_mode unshaded;
+blend_mode mix;
+
+uniform sampler2D fovTex;
+uniform highp vec2 portalCenterPx;
+uniform highp vec2 portalRightDir;
+uniform highp vec2 portalForwardDir;
+uniform highp vec2 portalHalfExtents;
+uniform highp vec2 viewportSize;
+
+void fragment() {
+    highp vec4 upper = zTexture(UV);
+    highp vec4 fov = zTextureSpec(fovTex, UV);
+
+    // Discard pixels hidden behind Deck 0 walls (FOV occlusion has low brightness / alpha masking)
+    highp float fovMask = clamp(max(fov.a, max(fov.r, max(fov.g, fov.b))), 0.0, 1.0);
+
+    // Analytic local portal coordinates for smooth aperture feathering
+    highp vec2 pixelPos = UV * viewportSize;
+    highp vec2 rel = pixelPos - portalCenterPx;
+    highp float localX = abs(dot(rel, portalRightDir)) / max(portalHalfExtents.x, 1.0);
+    highp float localY = dot(rel, portalForwardDir) / max(portalHalfExtents.y, 1.0);
+
+    highp float sideFeather = 1.0 - smoothstep(0.75, 1.0, localX);
+    highp float nearFeather = smoothstep(-1.0, -0.55, localY);
+    highp float farFeather = 1.0 - smoothstep(0.55, 1.0, localY);
+    highp float apertureAlpha = sideFeather * nearFeather * farFeather * fovMask;
+
+    // Subtle cool brightness lift to visually distinguish the upper landing from the lower floor
+    highp vec3 upperRgb = (upper.rgb / max(upper.a, 0.0001)) * vec3(1.03, 1.05, 1.08);
+    COLOR = vec4(upperRgb, upper.a * apertureAlpha);
+}

@@ -101,9 +101,10 @@ public partial class AtmosphereSystem
         foreach (var tile in atmos.MapTiles)
         {
             RemoveMapAtmos(atmos, tile);
-            atmos.InvalidatedCoords.Add(tile.GridIndices);
+            InvalidateTile((grid.Owner, atmos), tile.GridIndices);
         }
         atmos.MapTiles.Clear();
+        RefreshVerticalBoundariesForGrid(grid.Owner, atmos);
     }
 
     /// <summary>

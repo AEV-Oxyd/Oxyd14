@@ -1,3 +1,5 @@
+using System.Numerics;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Disposal.Components;
 using Content.Shared.Disposal.Tube;
@@ -6,6 +8,7 @@ using Content.Shared.Explosion;
 using Content.Shared.Eye;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
@@ -25,9 +28,14 @@ public abstract partial class SharedDisposalHolderSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedEyeSystem _eye = default!;
+    [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
+    [Dependency] private EntityQuery<DisposalVerticalTubeComponent> _verticalTubeQuery = default!;
+    [Dependency] private EntityQuery<DisposalTubeComponent> _tubeQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<TransformComponent> _xformQuery;
 
     /// <summary>
@@ -113,6 +121,46 @@ public abstract partial class SharedDisposalHolderSystem : EntitySystem
 
         if (ent.Comp.CurrentTube == tube)
             return false;
+
+        // Vertical cross-deck chute / shaft handling
+        if (_verticalTubeQuery.TryComp(tube.Owner, out var vTube))
+        {
+            var travelDeltaZ = 0;
+            if (ent.Comp.VerticalTravelDir == 0)
+            {
+                // Entering a vertical chute from a horizontal tube
+                travelDeltaZ = vTube.VerticalOffset;
+            }
+            else if (vTube.PassThrough)
+            {
+                // Middle deck pass-through shaft: continue straight in the same vertical direction
+                travelDeltaZ = ent.Comp.VerticalTravelDir;
+            }
+            else
+            {
+                // Arrived vertically at a top/bottom elbow: clear vertical travel and exit horizontally
+                ent.Comp.VerticalTravelDir = 0;
+                ent.Comp.CurrentDirection = Direction.Invalid;
+            }
+
+            if (travelDeltaZ != 0)
+            {
+                if (!TryBeginVerticalTransit(ent, (tube.Owner, vTube), travelDeltaZ))
+                {
+                    ent.Comp.VerticalTravelDir = 0;
+                    ent.Comp.VerticalTargetTube = null;
+                    ent.Comp.VerticalTransitRemaining = 0f;
+                    Exit(ent);
+                    return false;
+                }
+
+                return true;
+            }
+        }
+        else
+        {
+            ent.Comp.VerticalTravelDir = 0;
+        }
 
         var ev = new GetDisposalsNextDirectionEvent(ent);
         RaiseLocalEvent(tube, ref ev);
@@ -269,16 +317,101 @@ public abstract partial class SharedDisposalHolderSystem : EntitySystem
                 continue;
             }
 
-            UpdateDisposalHolder((uid, holder));
+            UpdateDisposalHolder((uid, holder), frameTime);
         }
+    }
+
+    private bool TryBeginVerticalTransit(
+        Entity<DisposalHolderComponent> ent,
+        Entity<DisposalVerticalTubeComponent> sourceTube,
+        int deltaZ)
+    {
+        if (!_xformQuery.TryComp(sourceTube.Owner, out var srcXform) ||
+            !srcXform.Anchored ||
+            srcXform.GridUid is not { } srcGridUid ||
+            !_gridQuery.TryComp(srcGridUid, out var srcGrid))
+        {
+            return false;
+        }
+
+        var tileIdx = _map.LocalToTile(srcGridUid, srcGrid, srcXform.Coordinates);
+        if (!_zLevels.TryResolveAlignedTile(srcGridUid, tileIdx, deltaZ, out var targetGridUid, out var targetGrid, out var targetTile))
+            return false;
+
+        EntityUid? targetTubeUid = null;
+        foreach (var candidate in _map.GetAnchoredEntities(targetGridUid, targetGrid, targetTile))
+        {
+            if (candidate == sourceTube.Owner || TerminatingOrDeleted(candidate))
+                continue;
+
+            if (_verticalTubeQuery.HasComp(candidate) && _tubeQuery.HasComp(candidate))
+            {
+                targetTubeUid = candidate;
+                break;
+            }
+        }
+
+        if (targetTubeUid == null)
+            return false;
+
+        ent.Comp.CurrentTube = sourceTube.Owner;
+        ent.Comp.NextTube = targetTubeUid.Value;
+        ent.Comp.VerticalTargetTube = targetTubeUid.Value;
+        ent.Comp.VerticalTravelDir = deltaZ;
+        ent.Comp.VerticalTransitRemaining = targetGrid.TileSize / MathF.Max(0.1f, ent.Comp.TraversalSpeed);
+        _physics.SetLinearVelocity(ent.Owner, Vector2.Zero);
+
+        if (_net.IsServer)
+        {
+            _audio.PlayPvs(sourceTube.Comp.VerticalTransitSound, srcXform.Coordinates);
+            if (_xformQuery.TryComp(targetTubeUid.Value, out var dstXform))
+                _audio.PlayPvs(sourceTube.Comp.VerticalTransitSound, dstXform.Coordinates);
+        }
+
+        Dirty(ent);
+        return true;
     }
 
     /// <summary>
     /// Runs an update on the trajectory of a disposal holder.
     /// </summary>
     /// <param name="ent">The disposal holder.</param>
-    private void UpdateDisposalHolder(Entity<DisposalHolderComponent> ent)
+    /// <param name="frameTime">Elapsed tick delta time.</param>
+    private void UpdateDisposalHolder(Entity<DisposalHolderComponent> ent, float frameTime)
     {
+        // Active vertical cross-deck shaft transit
+        if (ent.Comp.VerticalTargetTube is { } verticalTarget)
+        {
+            if (!Exists(verticalTarget) ||
+                !_xformQuery.TryComp(verticalTarget, out var targetXform) ||
+                !targetXform.Anchored)
+            {
+                ent.Comp.VerticalTargetTube = null;
+                ent.Comp.VerticalTransitRemaining = 0f;
+                ent.Comp.VerticalTravelDir = 0;
+                Exit(ent);
+                return;
+            }
+
+            _physics.SetLinearVelocity(ent.Owner, Vector2.Zero);
+            ent.Comp.VerticalTransitRemaining -= frameTime;
+            if (ent.Comp.VerticalTransitRemaining > 0f)
+                return;
+
+            // Atomically reparent holder to destination deck while keeping Container intact
+            _xform.SetCoordinates(ent.Owner, _xformQuery.GetComponent(ent.Owner), targetXform.Coordinates);
+            ent.Comp.VerticalTargetTube = null;
+            ent.Comp.VerticalTransitRemaining = 0f;
+            Dirty(ent);
+
+            if (TryEnterTube(ent, verticalTarget) && ent.Comp.VerticalTargetTube == null)
+            {
+                UpdateDisposalHolder(ent, 0f);
+            }
+
+            return;
+        }
+
         var currentTube = ent.Comp.CurrentTube;
         var nextTube = ent.Comp.NextTube;
 
@@ -319,9 +452,9 @@ public abstract partial class SharedDisposalHolderSystem : EntitySystem
         }
 
         // Attempt to enter the next tube
-        if (TryEnterTube(ent, nextTube.Value))
+        if (TryEnterTube(ent, nextTube.Value) && ent.Comp.VerticalTargetTube == null)
         {
-            UpdateDisposalHolder(ent);
+            UpdateDisposalHolder(ent, 0f);
         }
     }
 

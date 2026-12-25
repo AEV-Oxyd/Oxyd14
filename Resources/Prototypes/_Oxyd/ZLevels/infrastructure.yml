@@ -1,0 +1,178 @@
+# ==============================================================================
+# Multi-Z Infrastructure Prototypes (Power, Fiber Networking, Disposals, Conveyors)
+# ==============================================================================
+
+# --- Vertical Power Cable Risers ---
+
+- type: entity
+  parent: CableHV
+  id: CableHVVertical
+  name: HV vertical power riser
+  description: A high-voltage vertical power conduit bridging adjacent decks.
+  components:
+  - type: NodeContainer
+    nodes:
+      power:
+        !type:VerticalCableNode
+        nodeGroupID: HVPower
+        up: true
+        down: true
+
+- type: entity
+  parent: CableMV
+  id: CableMVVertical
+  name: MV vertical power riser
+  description: A medium-voltage vertical power conduit bridging adjacent decks.
+  components:
+  - type: NodeContainer
+    nodes:
+      power:
+        !type:VerticalCableNode
+        nodeGroupID: MVPower
+        up: true
+        down: true
+
+- type: entity
+  parent: CableApcExtension
+  id: CableLVVertical
+  name: LV vertical power riser
+  description: A low-voltage vertical power conduit bridging adjacent decks.
+  components:
+  - type: NodeContainer
+    nodes:
+      power:
+        !type:VerticalCableNode
+        nodeGroupID: Apc
+        up: true
+        down: true
+
+# --- Physical Cross-Deck Fiber Optic Backbone Riser ---
+
+- type: entity
+  parent: StructureHealthContainerWeak
+  id: NetworkFiberRiser
+  name: vertical fiber optic trunk
+  description: A shielded vertical optical data trunk linking network routers and wired device networks across adjacent decks.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+    noRot: true
+  - type: Anchorable
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Visibility
+    layer: 1
+  - type: SubFloorHide
+  - type: Sprite
+    sprite: Structures/Power/Cables/hv_cable.rsi
+    state: hvcable_4
+    color: "#00D4FF"
+    drawdepth: ThickWire
+  - type: Physics
+    bodyType: Static
+    canCollide: false
+  - type: CollideOnAnchor
+  - type: ZNetworkRiser
+    up: true
+    down: true
+    intact: true
+  - type: Damageable
+    damageModifierSet: RodMetalMod
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 60
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+
+# --- Vertical Disposal Chutes & Shafts ---
+
+- type: entity
+  parent: DisposalPipeBase
+  id: DisposalChuteUp
+  name: upward disposal chute
+  description: A pneumatic disposal elbow directing cargo vertically upward to the deck above.
+  components:
+  - type: Sprite
+    layers:
+    - map: [ "pipe" ]
+      state: conpipe-j1
+  - type: DisposalTube
+    exits:
+    - South
+  - type: DisposalVerticalTube
+    verticalOffset: 1
+    passThrough: false
+
+- type: entity
+  parent: DisposalPipeBase
+  id: DisposalChuteDown
+  name: downward disposal chute
+  description: A pneumatic disposal elbow directing cargo vertically downward to the deck below.
+  components:
+  - type: Sprite
+    layers:
+    - map: [ "pipe" ]
+      state: conpipe-j2
+  - type: DisposalTube
+    exits:
+    - South
+  - type: DisposalVerticalTube
+    verticalOffset: -1
+    passThrough: false
+
+- type: entity
+  parent: DisposalPipeBase
+  id: DisposalChuteShaft
+  name: vertical disposal shaft
+  description: A straight vertical pneumatic disposal shaft passing cargo directly through intermediate decks.
+  components:
+  - type: Sprite
+    layers:
+    - map: [ "pipe" ]
+      state: conpipe-s
+  - type: DisposalTube
+    exits:
+    - South
+    - North
+  - type: DisposalVerticalTube
+    verticalOffset: 0
+    passThrough: true
+
+# --- Multi-Z Conveyors (Inclined Ramp + 1x1 Powered Vertical Elevators) ---
+
+- type: entity
+  parent: ConveyorBelt
+  id: ConveyorRamp
+  name: inclined conveyor ramp
+  description: A sloped conveyor belt transporting items smoothly up to the next deck.
+  components:
+  - type: ZLevelHighGround
+    heightCurve: [ 1.0, 0.5, 0.0 ]
+    stick: true
+
+- type: entity
+  parent: ConveyorBelt
+  id: VerticalConveyorUp
+  name: vertical cargo lift (up)
+  description: A compact powered vertical belt elevating items to the deck above.
+  components:
+  - type: VerticalConveyor
+    verticalOffset: 1
+    liftSpeed: 2.0
+    requirePower: true
+
+- type: entity
+  parent: ConveyorBelt
+  id: VerticalConveyorDown
+  name: vertical cargo lift (down)
+  description: A compact powered vertical belt lowering items to the deck below.
+  components:
+  - type: VerticalConveyor
+    verticalOffset: -1
+    liftSpeed: 2.0
+    requirePower: true

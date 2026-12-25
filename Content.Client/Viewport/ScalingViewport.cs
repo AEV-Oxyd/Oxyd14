@@ -178,6 +178,7 @@ namespace Content.Client.Viewport
             RectClipContent = true;
 
             _cfg.OnValueChanged(CCVars.ViewportSharpnessStrength, OnSharpnessStrengthChanged, true);
+            InitializeZLevels();
         }
 
         private void OnSharpnessStrengthChanged(int value)
@@ -235,7 +236,7 @@ namespace Content.Client.Viewport
             var shouldRender = !DeferRender || _renderRequested || !_hasRenderedOnce || _queuedScreenshots.Count != 0;
             if (shouldRender)
             {
-                _viewport!.Render();
+                RenderViewportWithZLevels(handle);
                 _renderRequested = false;
                 _hasRenderedOnce = true;
             }
@@ -390,6 +391,7 @@ namespace Content.Client.Viewport
 
         private void InvalidateViewport()
         {
+            DisposeZLevelViewports();
             _viewport?.Dispose();
             _viewport = null;
             _hasRenderedOnce = false;
@@ -423,7 +425,14 @@ namespace Content.Client.Viewport
             var ev = new PixelToMapEvent(coords, this, _viewport!);
             _entityManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
 
-            return _viewport!.LocalToWorld(ev.VisiblePosition);
+            var mapCoords = _viewport!.LocalToWorld(ev.VisiblePosition);
+            if (_entityManager.EntitySysManager.TryGetEntitySystem<Content.Shared._Oxyd.ZLevels.Stairs.SharedZStairSystem>(out var stairSys) &&
+                stairSys.TryResolveCursorThroughUpwardStairPortal(mapCoords, out var upperCoords))
+            {
+                return upperCoords;
+            }
+
+            return mapCoords;
         }
 
         public Vector2 WorldToScreen(Vector2 map)

@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
 using Content.Shared.Maps;
@@ -19,9 +21,11 @@ public abstract partial class SharedWeatherSystem : EntitySystem
     [Dependency] private ITileDefinitionManager _tileDefManager = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedRoofSystem _roof = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
     [Dependency] private StatusEffectsSystem _statusEffects = default!;
 
     [Dependency] private EntityQuery<BlockWeatherComponent> _blockQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridDeckComponent> _multiZDeckQuery = default!;
     [Dependency] private EntityQuery<WeatherStatusEffectComponent> _weatherQuery = default!;
 
     public static readonly TimeSpan StartupTime = TimeSpan.FromSeconds(15);
@@ -35,7 +39,12 @@ public abstract partial class SharedWeatherSystem : EntitySystem
         if (!Resolve(ent, ref ent.Comp1))
             return false;
 
-        if (Resolve(ent, ref ent.Comp2, false) && _roof.IsRooved((ent, ent.Comp1, ent.Comp2), tileRef.GridIndices))
+        if (_multiZDeckQuery.HasComp(ent.Owner))
+        {
+            if (_zLevels.HasSolidFloorAbove(ent.Owner, tileRef.GridIndices))
+                return false;
+        }
+        else if (Resolve(ent, ref ent.Comp2, false) && _roof.IsRooved((ent, ent.Comp1, ent.Comp2), tileRef.GridIndices))
             return false;
 
         var tileDef = (ContentTileDefinition)_tileDefManager[tileRef.Tile.TypeId];

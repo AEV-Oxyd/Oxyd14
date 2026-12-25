@@ -36,6 +36,43 @@ public sealed class OxydCvars
     public static readonly CVarDef<bool> AutoResetSelfLimb =
         CVarDef.Create("oxyd.auto_reset_self_limb", true, CVar.CLIENTONLY | CVar.ARCHIVE);
 
+    /// <summary>
+    /// Alpha of the semi-transparent blackening quad stacked per Z-level downward.
+    /// Brightness at depth -n scales as (1 - alpha)^n.
+    /// </summary>
+    public static readonly CVarDef<float> ZDarkenAlphaPerLevel =
+        CVarDef.Create("oxyd.zlevels.darken_alpha_per_level", 0.26f, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
+    /// Maximum number of Z-levels below the player's current deck to render.
+    /// </summary>
+    public static readonly CVarDef<int> ZMaxBelowRender =
+        CVarDef.Create("oxyd.zlevels.max_below_render", 5, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
+    /// Maximum number of Z-levels below a viewer evaluated by visibility-filtered PVS.
+    /// </summary>
+    public static readonly CVarDef<int> ZPvsMaxBelow =
+        CVarDef.Create("oxyd.zlevels.pvs_max_below", 5, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Maximum re-evaluation frequency (Hz) for ZVisibilityPvsSystem per viewer.
+    /// </summary>
+    public static readonly CVarDef<float> ZPvsUpdateHz =
+        CVarDef.Create("oxyd.zlevels.pvs_update_hz", 5f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Seconds to retain an aperture eye after its lower-deck openings leave LOS, preventing thrash.
+    /// </summary>
+    public static readonly CVarDef<float> ZPvsHysteresisSeconds =
+        CVarDef.Create("oxyd.zlevels.pvs_hysteresis_seconds", 1.5f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Minimum PvsScale applied to pooled lower-deck aperture eyes so LOD never drops in-chunk entities.
+    /// </summary>
+    public static readonly CVarDef<float> ZMinAperturePvsScale =
+        CVarDef.Create("oxyd.zlevels.min_aperture_pvs_scale", 0.25f, CVar.SERVERONLY);
+
 #if DEBUG
     public static readonly CVarDef<bool> DebugGunLogging =
         CVarDef.Create("oxydgun.debug_logging", false, CVar.CLIENT | CVar.SERVER);

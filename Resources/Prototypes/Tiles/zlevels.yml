@@ -1,0 +1,25 @@
+- type: tile
+  id: OpenSpace
+  name: tiles-open-space
+  friction: 0
+  isSubfloor: true
+  isSpace: false
+  airtightFloor: false
+  transparentZ: true
+  openFloorZ: true
+  sturdy: false
+  thermalConductivity: 0.4
+  heatCapacity: 10000
+
+- type: tile
+  id: StairwellOpen
+  name: tiles-stairwell-open
+  friction: 0
+  isSubfloor: true
+  isSpace: false
+  airtightFloor: false
+  transparentZ: true
+  openFloorZ: true
+  sturdy: false
+  thermalConductivity: 0.4
+  heatCapacity: 10000

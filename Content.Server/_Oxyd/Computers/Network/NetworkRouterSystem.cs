@@ -13,6 +13,8 @@ using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.Servers;
+using Content.Shared._Oxyd.ZLevels.Events;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
@@ -73,6 +75,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private ServerRemoteScreenSystem _remoteScreen = default!;
     [Dependency] private TerminalSystem _terminal = default!;
     [Dependency] private NetworkCoreOsSystem _networkCoreOs = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
+    [Dependency] private SharedZNetworkRiserSystem _zRisers = default!;
 
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;

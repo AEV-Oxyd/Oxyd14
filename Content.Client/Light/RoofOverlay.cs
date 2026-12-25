@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
 using Content.Shared.Maps;
@@ -20,6 +22,7 @@ public sealed partial class RoofOverlay : Overlay
     private readonly SharedMapSystem _mapSystem;
     private readonly SharedRoofSystem _roof = default!;
     private readonly SharedTransformSystem _xformSystem;
+    private readonly SharedZLevelsSystem _zLevels;
     private readonly TurfSystem _turf;
 
     private List<Entity<MapGridComponent>> _grids = new();
@@ -37,6 +40,7 @@ public sealed partial class RoofOverlay : Overlay
         _mapSystem = _entManager.System<SharedMapSystem>();
         _roof = _entManager.System<SharedRoofSystem>();
         _xformSystem = _entManager.System<SharedTransformSystem>();
+        _zLevels = _entManager.System<SharedZLevelsSystem>();
         _turf = _entManager.System<TurfSystem>();
 
         ZIndex = ContentZIndex;
@@ -69,6 +73,28 @@ public sealed partial class RoofOverlay : Overlay
                 for (var i = 0; i < _grids.Count; i++)
                 {
                     var grid = _grids[i];
+
+                    if (_entManager.HasComponent<MultiZGridDeckComponent>(grid.Owner))
+                    {
+                        var deckMatrix = _xformSystem.GetWorldMatrix(grid.Owner);
+                        var deckMatty = Matrix3x2.Multiply(deckMatrix, invMatrix);
+
+                        worldHandle.SetTransform(deckMatty);
+
+                        var deckTiles = _mapSystem.GetTilesIntersecting(grid.Owner, grid, bounds);
+                        while (deckTiles.MoveNext(out var tileRef))
+                        {
+                            if (_turf.IsSpace(tileRef) || !_zLevels.HasOpaqueFloorAbove(grid.Owner, tileRef.GridIndices))
+                                continue;
+
+                            var local = _lookup.GetLocalBounds(tileRef, grid.Comp.TileSize);
+                            worldHandle.DrawRect(local, Color.Black);
+                        }
+
+                        _grids.RemoveAt(i);
+                        i--;
+                        continue;
+                    }
 
                     if (!_entManager.TryGetComponent(grid.Owner, out ImplicitRoofComponent? roof))
                         continue;

@@ -329,6 +329,17 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
         };
         _explosionQueue.Enqueue(boom);
         _queuedExplosions.Add(boom);
+
+        TryPropagateCrossZExplosion(
+            epicenter,
+            typeId,
+            totalIntensity,
+            slope,
+            maxTileIntensity,
+            cause,
+            tileBreakScale,
+            maxTileBreak,
+            canCreateVacuum);
     }
 
     /// <summary>

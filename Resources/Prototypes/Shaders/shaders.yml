@@ -145,3 +145,13 @@
   id: VacuumDesaturation
   kind: source
   path: "/Textures/Shaders/vacuum_desaturation.swsl"
+
+- type: shader
+  id: ZDeckComposite
+  kind: source
+  path: "/Textures/Shaders/zdeck_composite.swsl"
+
+- type: shader
+  id: ZStairPortalComposite
+  kind: source
+  path: "/Textures/Shaders/zstair_portal_composite.swsl"

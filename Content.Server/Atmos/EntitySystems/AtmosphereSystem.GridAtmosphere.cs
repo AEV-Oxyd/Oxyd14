@@ -160,21 +160,23 @@ public sealed partial class AtmosphereSystem
     }
 
     /// <summary>
-    /// Update array of adjacent tiles and the adjacency flags.
+    /// Update array of adjacent tiles and the adjacency flags (4 horizontal cardinal + 2 vertical Up/Down).
     /// </summary>
     private void UpdateAdjacentTiles(
         Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> ent,
         TileAtmosphere tile,
-        bool activate = false)
+        bool activate = false,
+        GridAtmosphereComponent? schedulerAtmos = null)
     {
         var uid = ent.Owner;
         var atmos = ent.Comp1;
+        var scheduler = schedulerAtmos ?? ResolveSchedulerAtmosphere(atmos);
         var blockedDirs = tile.AirtightData.BlockedDirections;
         if (activate)
-            AddActiveTile(atmos, tile);
+            AddActiveTile(scheduler, tile);
 
-        tile.AdjacentBits = AtmosDirection.Invalid;
-        for (var i = 0; i < Atmospherics.Directions; i++)
+        tile.AdjacentBits &= AtmosDirection.VerticalAll;
+        for (var i = 0; i < Atmospherics.CardinalDirections; i++)
         {
             var direction = (AtmosDirection)(1 << i);
             var adjacentIndices = tile.GridIndices.Offset(direction);
@@ -193,7 +195,7 @@ public sealed partial class AtmosphereSystem
 
             var adjBlockDirs = adjacent.AirtightData.BlockedDirections;
             if (activate)
-                AddActiveTile(atmos, adjacent);
+                AddActiveTile(scheduler, adjacent);
 
             var oppositeIndex = i.ToOppositeIndex();
             var oppositeDirection = (AtmosDirection)(1 << oppositeIndex);
@@ -221,6 +223,9 @@ public sealed partial class AtmosphereSystem
             if (!adjacent.AdjacentBits.IsFlagSet(adjacent.MonstermosInfo.CurrentTransferDirection))
                 adjacent.MonstermosInfo.CurrentTransferDirection = AtmosDirection.Invalid;
         }
+
+        // Update 3D vertical faces (Up = index 4, Down = index 5)
+        UpdateVerticalAdjacency(ent, tile, activate, scheduler);
 
         if (!tile.AdjacentBits.IsFlagSet(tile.MonstermosInfo.CurrentTransferDirection))
             tile.MonstermosInfo.CurrentTransferDirection = AtmosDirection.Invalid;
@@ -281,10 +286,10 @@ public sealed partial class AtmosphereSystem
         for (var i = 0; i < Atmospherics.Directions; i++)
         {
             var direction = (AtmosDirection)(1 << i);
-            var offset = tile.GridIndices.Offset(direction);
-            if (grid.Comp.Tiles.GetValueOrDefault(offset) is not { } adj
-                || adj.Air is not { } air
-                || adj.AirtightData.BlockedDirections.HasFlag(direction.GetOpposite()))
+            if (!tile.AdjacentBits.IsFlagSet(direction))
+                continue;
+
+            if (tile.AdjacentTiles[i] is not { } adj || adj.Air is not { } air || air.Immutable)
                 continue;
 
             adjacent[count] = air;

@@ -328,7 +328,7 @@ public sealed partial class SpreaderSystem : EntitySystem
                 EnsureComp<ActiveEdgeSpreaderComponent>(entity.Value);
         }
 
-        for (var i = 0; i < Atmospherics.Directions; i++)
+        for (var i = 0; i < Atmospherics.CardinalDirections; i++)
         {
             var direction = (AtmosDirection)(1 << i);
             var adjacentTile = SharedMapSystem.GetDirection(tile, direction.ToDirection());

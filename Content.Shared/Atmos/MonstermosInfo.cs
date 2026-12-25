@@ -66,6 +66,18 @@ public struct MonstermosInfo
     public float TransferDirectionSouth;
 
     /// <summary>
+    /// Number of moles that are going to be transferred upward (deck +1) during final equalization.
+    /// </summary>
+    [ViewVariables]
+    public float TransferDirectionUp;
+
+    /// <summary>
+    /// Number of moles that are going to be transferred downward (deck -1) during final equalization.
+    /// </summary>
+    [ViewVariables]
+    public float TransferDirectionDown;
+
+    /// <summary>
     /// <para>Number of moles that are going to be transferred to this tile during final equalization.
     /// You can think of this as molar flow rate, or the amount of air currently flowing through this tile.
     /// Used for space wind and airflow sounds during explosive decompression or big movements.</para>
@@ -109,6 +121,8 @@ public struct MonstermosInfo
                 AtmosDirection.West => TransferDirectionWest,
                 AtmosDirection.North => TransferDirectionNorth,
                 AtmosDirection.South => TransferDirectionSouth,
+                AtmosDirection.Up => TransferDirectionUp,
+                AtmosDirection.Down => TransferDirectionDown,
                 _ => throw new ArgumentOutOfRangeException(nameof(direction))
             };
 
@@ -127,6 +141,12 @@ public struct MonstermosInfo
                     break;
                 case AtmosDirection.South:
                     TransferDirectionSouth = value;
+                    break;
+                case AtmosDirection.Up:
+                    TransferDirectionUp = value;
+                    break;
+                case AtmosDirection.Down:
+                    TransferDirectionDown = value;
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(direction));

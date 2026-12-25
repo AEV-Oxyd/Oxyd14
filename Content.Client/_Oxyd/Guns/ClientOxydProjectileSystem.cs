@@ -1,15 +1,18 @@
 using System.Numerics;
 using Content.Client._Oxyd.Framework;
+using Content.Client._Oxyd.ZLevels.Combat;
 using Content.Client.Effects;
 using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.LagCompensation;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
+using Content.Shared._Oxyd.ZLevels.Combat;
 using Content.Shared.Damage.Components;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Client.Animations;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.Timing;
 using Robust.Shared.Map;
@@ -36,10 +39,17 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
     [Dependency] private AnimationPlayerSystem _animPlayer = default!;
     [Dependency] private IClientGameTiming _clientTiming = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private IOverlayManager _overlayManager = default!;
+    [Dependency] private IEyeManager _eyeManager = default!;
 
     private EntityQuery<OxydLagCompensatedComponent> _lagCompQuery;
     private EntityQuery<OxydDamageableComponent> _damageableQuery;
     private EntityQuery<DamageableComponent> _baseDamageableQuery;
+    private EntityQuery<SpriteComponent> _spriteQuery;
+
+    private ZProjectileVisualOverlay? _zVisualOverlay;
+    private readonly Dictionary<EntityUid, (Vector2 LastPos, MapId MapId)> _clientZTracking = new();
+    private readonly List<EntityUid> _staleTracking = new();
 
     public static readonly EntProtoId HitscanProto = "HitscanEffect";
 
@@ -49,6 +59,107 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
         _lagCompQuery = GetEntityQuery<OxydLagCompensatedComponent>();
         _damageableQuery = GetEntityQuery<OxydDamageableComponent>();
         _baseDamageableQuery = GetEntityQuery<DamageableComponent>();
+        _spriteQuery = GetEntityQuery<SpriteComponent>();
+
+        _zVisualOverlay = new ZProjectileVisualOverlay(EntityManager, _gameTiming, _transform);
+        _overlayManager.AddOverlay(_zVisualOverlay);
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        if (_zVisualOverlay != null)
+        {
+            _overlayManager.RemoveOverlay(_zVisualOverlay);
+            _zVisualOverlay = null;
+        }
+        _clientZTracking.Clear();
+    }
+
+    public override void Update(float deltaTime)
+    {
+        base.Update(deltaTime);
+
+        if (_gameTiming.ApplyingState)
+            return;
+
+        // Post-physics client-side 3D Z deck crossing & crossing ripple visuals
+        var query = EntityQueryEnumerator<OxydProjectileComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var comp, out var xform))
+        {
+            if (TerminatingOrDeleted(uid) || !comp.HasZTrajectory || xform.MapID == MapId.Nullspace)
+                continue;
+
+            var curPos = _transform.GetWorldPosition(xform);
+            if (!_clientZTracking.TryGetValue(uid, out var prev) || prev.MapId != xform.MapID)
+            {
+                _clientZTracking[uid] = (curPos, xform.MapID);
+                continue;
+            }
+
+            var crossing = _zBallistic.StepProjectileZAndDeckCrossing((uid, comp), prev.LastPos, curPos, xform.MapID);
+            if (crossing.Outcome == ZCrossingOutcome.Transitioned)
+            {
+                _zVisualOverlay?.AddCrossingRipple(prev.MapId, crossing.CrossWorldPos, crossing.GoingUp);
+                _zVisualOverlay?.AddCrossingRipple(crossing.NewMapId, crossing.CrossWorldPos, crossing.GoingUp);
+                _clientZTracking[uid] = (crossing.CrossWorldPos, crossing.NewMapId);
+            }
+            else if (crossing.Outcome == ZCrossingOutcome.HitSolidHull)
+            {
+                _zVisualOverlay?.AddCrossingRipple(prev.MapId, crossing.CrossWorldPos, crossing.GoingUp);
+                _clientZTracking.Remove(uid);
+                QueueDel(uid);
+            }
+            else
+            {
+                _clientZTracking[uid] = (curPos, xform.MapID);
+            }
+        }
+
+        if (_clientZTracking.Count > 0)
+        {
+            _staleTracking.Clear();
+            foreach (var uid in _clientZTracking.Keys)
+            {
+                if (TerminatingOrDeleted(uid))
+                    _staleTracking.Add(uid);
+            }
+
+            for (var i = 0; i < _staleTracking.Count; i++)
+                _clientZTracking.Remove(_staleTracking[i]);
+        }
+    }
+
+    public override void FrameUpdate(float frameTime)
+    {
+        base.FrameUpdate(frameTime);
+
+        // Visual bullet Z-level cue: camera-up sprite lift + subtle depth scale (without mutating physics Transform!)
+        var eyeRot = _eyeManager.CurrentEye.Rotation;
+        var screenUpWorld = (-eyeRot).RotateVec(Vector2.UnitY);
+
+        var query = EntityQueryEnumerator<OxydProjectileComponent, SpriteComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var comp, out var sprite, out var xform))
+        {
+            if (!comp.HasZTrajectory || xform.MapID == MapId.Nullspace)
+                continue;
+
+            var curPos = _transform.GetWorldPosition(xform);
+            var dist = Vector2.Distance(comp.OriginWorldPos, curPos);
+            var worldZ = SharedZBallisticSystem.EvaluateProjectileZ(comp, dist);
+            comp.CurrentZ = worldZ;
+
+            var localZ = Math.Clamp(SharedZBallisticSystem.GetLocalZ(worldZ), 0f, 1f);
+            // 16 px / 32 px/m = 0.50 m max offset span; chest (0.52) = 0 offset, prone (0.12) = -0.20m, head/high = +0.08..+0.24m
+            var liftMeters = (localZ - SharedZBallisticSystem.StandingMuzzleLocalZ) * 0.50f;
+            var worldRot = _transform.GetWorldRotation(xform);
+            var localOffset = (-worldRot).RotateVec(screenUpWorld * liftMeters);
+
+            _sprite.SetOffset((uid, sprite), localOffset);
+
+            var scaleFactor = MathHelper.Lerp(0.86f, 1.12f, localZ);
+            _sprite.SetScale((uid, sprite), new Vector2(scaleFactor, scaleFactor));
+        }
     }
 
     [SubscribeNetworkEvent]
@@ -94,6 +205,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
                 ClaimedHitPosition = mapCoords,
                 TargetLimb = obj.Comp.TargetLimb,
                 TargetTick = _clientTiming.LastRealTick,
+                ClaimedMapDepth = _zLevels.GetDepth(mapCoords.MapId),
             });
         }
 
@@ -134,8 +246,17 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
 
         var hitCount = 0;
         var targetTick = _clientTiming.LastRealTick;
+        var depth = _zLevels.GetDepth(comp.initialPosition.MapId);
         foreach (var hit in result.Results)
         {
+            if (comp.HasZTrajectory)
+            {
+                var hitS = hit.Fraction * HitscanTickRange;
+                var hitZ = SharedZBallisticSystem.EvaluateProjectileZ(comp, hitS);
+                if (!_zBallistic.DoesProjectileZIntersectEntity(hitZ, hit.Entity, out _))
+                    continue;
+            }
+
             hitCount++;
             if (_lagCompQuery.HasComp(hit.Entity))
             {
@@ -145,6 +266,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
                     Target = GetNetEntity(hit.Entity),
                     ClaimedHitPosition = new MapCoordinates(hit.Point, comp.initialPosition.MapId),
                     TargetTick = targetTick,
+                    ClaimedMapDepth = depth,
                 });
             }
 
@@ -181,6 +303,24 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
             _sprite.LayerSetRsiState((ent, sprite), EffectLayers.Unshaded, rsi.RsiState);
             _sprite.SetScale((ent, sprite), new Vector2(a.scale, 1f));
             sprite[EffectLayers.Unshaded].Visible = true;
+
+            // Ground-projected hitscan shadow + vertical lift offset
+            var avgLocalZ = Math.Clamp(SharedZBallisticSystem.GetLocalZ((a.StartZ + a.EndZ) * 0.5f), 0f, 1f);
+            var liftMeters = (avgLocalZ - SharedZBallisticSystem.StandingMuzzleLocalZ) * 0.50f;
+            if (MathF.Abs(liftMeters) > 0.01f)
+            {
+                var eyeRot = _eyeManager.CurrentEye.Rotation;
+                var screenUpWorld = (-eyeRot).RotateVec(Vector2.UnitY);
+                _sprite.SetOffset((ent, sprite), (-_transform.GetWorldRotation(xform)).RotateVec(screenUpWorld * liftMeters));
+            }
+
+            if (_zVisualOverlay != null && a.scale > 0.5f)
+            {
+                var worldCenter = _transform.GetWorldPosition(xform);
+                var beamDir = targetWorldRot.ToVec();
+                var halfLen = a.scale * 0.5f;
+                _zVisualOverlay.AddHitscanShadow(xform.MapID, worldCenter - beamDir * halfLen, worldCenter + beamDir * halfLen);
+            }
 
             var anim = new Animation
             {

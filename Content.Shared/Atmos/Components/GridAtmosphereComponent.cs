@@ -152,4 +152,25 @@ public sealed partial class GridAtmosphereComponent : Component
 
     [ViewVariables]
     public AtmosphereProcessingState State { get; set; } = AtmosphereProcessingState.Revalidate;
+
+    /// <summary>
+    /// When set on a non-master deck of a MultiZGrid, points to the MasterDeck grid that owns
+    /// unified scheduling (ActiveTiles, ExcitedGroups, Monstermos, LINDA) while this component
+    /// retains its own <see cref="Tiles"/> for GasTileOverlaySystem and YAML serialization.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? MultiZMasterGrid;
+
+    /// <summary>
+    /// Cross-deck invalidation queue owned by the MasterDeck of a MultiZGrid.
+    /// </summary>
+    [ViewVariables]
+    public readonly HashSet<(EntityUid GridUid, Vector2i Indices)> MultiZInvalidatedCoords = new();
+
+    /// <summary>
+    /// Dedicated symmetric per-tile vertical boundary tiles linking unsealed bottom hulls or unroofed
+    /// top decks to outside-world <see cref="MapAtmosphereComponent"/> air (space vacuum or planetary ambient air).
+    /// </summary>
+    [ViewVariables]
+    public readonly Dictionary<(EntityUid GridUid, Vector2i Indices, bool IsUpper), TileAtmosphere> VerticalBoundaryTiles = new();
 }

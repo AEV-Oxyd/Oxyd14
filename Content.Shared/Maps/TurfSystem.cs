@@ -25,6 +25,9 @@ public sealed partial class TurfSystem : EntitySystem
     [Dependency] private EntityQuery<FixturesComponent> _fixtureQuery = default!;
 
     private bool[] _tileHasMapAtmosphere = [];
+    private bool[] _tileAirtightFloor = [];
+    private bool[] _tileTransparentZ = [];
+    private bool[] _tileOpenFloorZ = [];
 
     public override void Initialize()
     {
@@ -54,6 +57,9 @@ public sealed partial class TurfSystem : EntitySystem
         }
 
         var cache = new bool[maxTileId + 1];
+        var airtightCache = new bool[maxTileId + 1];
+        var transparentCache = new bool[maxTileId + 1];
+        var openFloorCache = new bool[maxTileId + 1];
 
         foreach (var tileDef in _tileDefinitions)
         {
@@ -61,9 +67,15 @@ public sealed partial class TurfSystem : EntitySystem
                 continue;
 
             cache[contentTile.TileId] = contentTile.MapAtmosphere;
+            airtightCache[contentTile.TileId] = contentTile.AirtightFloor;
+            transparentCache[contentTile.TileId] = contentTile.TransparentZ;
+            openFloorCache[contentTile.TileId] = contentTile.OpenFloorZ;
         }
 
         _tileHasMapAtmosphere = cache;
+        _tileAirtightFloor = airtightCache;
+        _tileTransparentZ = transparentCache;
+        _tileOpenFloorZ = openFloorCache;
     }
 
     public override void Shutdown()
@@ -71,6 +83,43 @@ public sealed partial class TurfSystem : EntitySystem
         base.Shutdown();
 
         _tileHasMapAtmosphere = [];
+        _tileAirtightFloor = [];
+        _tileTransparentZ = [];
+        _tileOpenFloorZ = [];
+    }
+
+    /// <summary>
+    /// Fast O(1) lookup of whether a tile seals vertical atmospheric flow to the deck below.
+    /// Empty tiles always return false.
+    /// </summary>
+    public bool IsTileAirtightFloor(Tile tile)
+    {
+        if (tile.IsEmpty)
+            return false;
+
+        return tile.TypeId < _tileAirtightFloor.Length && _tileAirtightFloor[tile.TypeId];
+    }
+
+    /// <summary>
+    /// Fast O(1) lookup of whether a tile permits downward Z-level visibility (empty tiles, cutouts, glass, lattices).
+    /// </summary>
+    public bool IsTileTransparentZ(Tile tile)
+    {
+        if (tile.IsEmpty)
+            return true;
+
+        return tile.TypeId < _tileTransparentZ.Length && _tileTransparentZ[tile.TypeId];
+    }
+
+    /// <summary>
+    /// Fast O(1) lookup of whether entities fall through this tile to the deck below.
+    /// </summary>
+    public bool IsTileOpenFloorZ(Tile tile)
+    {
+        if (tile.IsEmpty)
+            return true;
+
+        return tile.TypeId < _tileOpenFloorZ.Length && _tileOpenFloorZ[tile.TypeId];
     }
 
     /// <summary>
