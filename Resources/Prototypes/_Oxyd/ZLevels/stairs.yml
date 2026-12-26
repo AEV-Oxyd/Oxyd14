@@ -1,0 +1,85 @@
+# ==============================================================================
+# Multi-Z Continuous Staircase Prototypes
+# ==============================================================================
+
+- type: entity
+  parent: BaseStructure
+  id: ZStairLower
+  name: stairs (up)
+  description: A heavy deck staircase ascending smoothly to the deck above.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: Rotatable
+    increment: 90
+  - type: Sprite
+    sprite: Structures/stairs.rsi
+    state: stairs_steel
+    drawdepth: FloorTiles
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.48,0.44,0.48,0.50"
+        density: 1500
+        mask:
+        - FullTileMask
+        layer:
+        - Impassable
+        - MidImpassable
+        - HighImpassable
+        - LowImpassable
+  - type: ZLevelHighGround
+    heightCurve: [ 0.0, 0.5, 1.0 ]
+    stick: true
+  - type: ZStair
+    isUpper: false
+    portalPeekDepth: 7.0
+    portalHalfWidth: 0.52
+    portalStartOffset: 0.0
+
+- type: entity
+  parent: BaseStructure
+  id: ZStairUpper
+  name: stairwell landing (down)
+  description: The upper opening and safety frame of a deck staircase descending to the deck below.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: Rotatable
+    increment: 90
+  - type: Sprite
+    sprite: Structures/catwalk.rsi
+    state: catwalk_0
+    color: "#FFFFFF88"
+    drawdepth: OverMobs
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.48,-0.50,0.48,-0.44"
+        density: 1500
+        mask:
+        - FullTileMask
+        layer:
+        - Impassable
+        - MidImpassable
+        - HighImpassable
+        - LowImpassable
+  - type: ZStair
+    isUpper: true
+    portalPeekDepth: 7.0
+    portalHalfWidth: 0.52
+    portalStartOffset: 0.0

@@ -1,6 +1,7 @@
 using Content.Client.Atmos.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Species;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -145,6 +146,14 @@ public sealed partial class GasTileFireOverlay : Overlay
                 state.drawHandle.UseShader(state.shader);
                 foreach (var chunk in comp.Chunks.Values)
                 {
+                    if (chunk.Origin.X + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Left ||
+                        chunk.Origin.X > localBounds.Right ||
+                        chunk.Origin.Y + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Bottom ||
+                        chunk.Origin.Y > localBounds.Top)
+                    {
+                        continue;
+                    }
+
                     var enumerator = new GasChunkEnumerator(chunk);
 
                     while (enumerator.MoveNext(out var gas))

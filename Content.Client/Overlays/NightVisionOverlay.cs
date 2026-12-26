@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared.CCVar;
 using Robust.Client.Graphics;
 using Robust.Shared.Configuration;
@@ -45,6 +46,11 @@ public sealed partial class NightVisionOverlay : Overlay
         LightingColor = lightingColor;
         NoiseAmount = noiseAmount;
         NoiseMultiplier = noiseMultiplier;
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye is not OxydZEye { IsPrimary: false };
     }
 
     protected override void Draw(in OverlayDrawArgs args)

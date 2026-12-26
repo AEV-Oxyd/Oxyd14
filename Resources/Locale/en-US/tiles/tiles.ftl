@@ -1,4 +1,6 @@
 tiles-space = space
+tiles-open-space = open space
+tiles-stairwell-open = open stairwell
 tiles-plating = plating
 tiles-rcd-plating = RCD plating
 tiles-lattice = lattice

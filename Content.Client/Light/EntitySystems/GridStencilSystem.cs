@@ -37,7 +37,7 @@ public sealed partial class GridStencilSystem : EntitySystem
         return GetTileBoundsStencil(args,
             "non-space",
             "non-space-grid-stencil",
-            tile => !_turf.IsSpace(tile));
+            tile => !_turf.IsSpace(tile) && !_turf.IsTileOpenFloorZ(tile));
     }
 
     private IRenderTexture GetTileBoundsStencil(

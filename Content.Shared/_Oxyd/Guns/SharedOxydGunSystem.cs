@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
 using Content.Shared._Oxyd.Limbs;
+using Content.Shared._Oxyd.ZLevels.Combat;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.EntitySystems;
@@ -70,6 +71,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     [Dependency] protected  SharedHandsSystem _hands = default!;
     [Dependency] protected OxydPredContainerSystem conts = default!;
     [Dependency] protected IConfigurationManager _cfg = default!;
+    [Dependency] protected SharedZBallisticSystem _zBallistic = default!;
 
     private const string chamberStoreKey = "Chamber";
     private const string magazineStoreKey = "Magazine";
@@ -409,7 +411,8 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         MapCoordinates targetPos,
         int shots,
         uint baseProjectileId = 0,
-        OxydLimb targetLimb = OxydLimb.Chest)
+        OxydLimb targetLimb = OxydLimb.Chest,
+        EntityUid? aimedEntity = null)
     {
         GunFiremodePrototype gunFiremodePrototype = gun.Comp.selectedFiremodePrototype;
         var mods = _mods.getModifiers(gun.Owner);
@@ -427,6 +430,19 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         {
             simTick = gun.Comp.simulateAsTick
         };
+
+        // Resolve automatic UI-free dynamic 3D aim trajectory (selected limb default, prone ground-snap, cross-Z descent)
+        _zBallistic.ResolveDynamicAimZ(
+            shooter,
+            shootingFrom,
+            targetPos,
+            targetLimb,
+            aimedEntity,
+            out var originZ,
+            out _,
+            out var zDeltaPerMeter,
+            out var resolvedTargetPos);
+
         while (shots-- > 0)
         {
 #if DEBUG
@@ -447,10 +463,17 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
             projectile.Comp.ClientProjectileId = shotId;
             projectile.Comp.TargetLimb = targetLimb;
             projectile.Comp.initialMovement *= gunFiremodePrototype.SpeedMultiplier;
-            projectile.Comp.initialMovement *= GetBulletInitialMovementDirection(projectile, gun, mods, shootingFrom, targetPos, shooter);
+            projectile.Comp.initialMovement *= GetBulletInitialMovementDirection(projectile, gun, mods, shootingFrom, resolvedTargetPos, shooter);
             projectile.Comp.initialPosition = shootingFrom.Offset(projectile.Comp.initialMovement * sameTickCounter * (float)gunFiremodePrototype.spentBudget.TotalSeconds);
+            projectile.Comp.OriginZ = originZ;
+            projectile.Comp.ZDeltaPerMeter = zDeltaPerMeter;
+            projectile.Comp.OriginWorldPos = projectile.Comp.initialPosition.Position;
+            projectile.Comp.CurrentZ = originZ;
+            projectile.Comp.DistanceTraveled = 0f;
+            projectile.Comp.HasZTrajectory = true;
             _transformSystem.SetWorldRotationNoLerp(projectile.Owner, projectile.Comp.initialMovement.ToAngle());
-            projectile.Comp.aimedPosition = targetPos;
+            projectile.Comp.aimedPosition = resolvedTargetPos;
+            Dirty(projectile);
             projectiles.Add(projectile);
             _projectileSystem.queueProjectile(projectile);
             gun.Comp.timesFired++;
@@ -567,9 +590,9 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
 
     public virtual List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
         MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shotCount,
-        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest)
+        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest, EntityUid? aimedEntity = null)
     {
-        return fireGun(shooter, gun, firingCoordinates, targetCoordinates, shotCount, baseProjectileId, targetLimb);
+        return fireGun(shooter, gun, firingCoordinates, targetCoordinates, shotCount, baseProjectileId, targetLimb, aimedEntity);
     }
 
     public void EnsureActiveUpdating(GunFiremodePrototype fireProto,

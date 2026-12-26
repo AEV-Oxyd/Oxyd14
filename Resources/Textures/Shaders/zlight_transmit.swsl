@@ -1,0 +1,25 @@
+// Samples an adjacent Z-level's LightRenderTarget across open floor tiles into a light-transmission
+// scratch buffer, subtracting any light previously injected from the receiving deck to prevent feedback loops.
+light_mode unshaded;
+blend_mode add;
+
+uniform sampler2D sourceLightMap;
+uniform sampler2D subtractLightMap;
+uniform highp float hasSubtractMap;
+uniform highp float transmitScale;
+uniform highp float maxSourceLuminance;
+
+void fragment() {
+    if (UV.x < 0.0 || UV.x > 1.0 || UV.y < 0.0 || UV.y > 1.0) {
+        discard;
+    }
+
+    highp vec3 src = texture2D(sourceLightMap, UV).rgb;
+    if (hasSubtractMap > 0.5) {
+        highp vec3 sub = texture2D(subtractLightMap, UV).rgb;
+        src = max(vec3(0.0), src - sub);
+    }
+
+    src = min(src, vec3(maxSourceLuminance));
+    COLOR = vec4(src * transmitScale, 1.0);
+}

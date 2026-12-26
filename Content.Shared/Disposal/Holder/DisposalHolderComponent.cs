@@ -64,6 +64,24 @@ public sealed partial class DisposalHolderComponent : Component
     public bool IsExiting { get; set; } = false;
 
     /// <summary>
+    /// Remaining time (in seconds) while traversing a vertical cross-deck disposal shaft.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float VerticalTransitRemaining;
+
+    /// <summary>
+    /// Paired destination vertical tube on the adjacent deck during vertical shaft transit.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public EntityUid? VerticalTargetTube;
+
+    /// <summary>
+    /// Active vertical travel direction (<c>+1</c> up, <c>-1</c> down, <c>0</c> horizontal).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int VerticalTravelDir;
+
+    /// <summary>
     /// A list of tags attached to the holder, used for routing.
     /// </summary>
     [DataField, AutoNetworkedField]

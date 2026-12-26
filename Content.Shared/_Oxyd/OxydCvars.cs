@@ -36,6 +36,37 @@ public sealed class OxydCvars
     public static readonly CVarDef<bool> AutoResetSelfLimb =
         CVarDef.Create("oxyd.auto_reset_self_limb", true, CVar.CLIENTONLY | CVar.ARCHIVE);
 
+    /// <summary>
+    /// Perceptual (sRGB) blackening strength stacked per Z-level downward.
+    /// Perceived brightness at depth -n scales as (1 - alpha)^n (converted to linear space for sRGB targets).
+    /// </summary>
+    public static readonly CVarDef<float> ZDarkenAlphaPerLevel =
+        CVarDef.Create("oxyd.zlevels.darken_alpha_per_level", 0.38f, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
+    /// Maximum number of Z-levels below the player's current deck to render.
+    /// </summary>
+    public static readonly CVarDef<int> ZMaxBelowRender =
+        CVarDef.Create("oxyd.zlevels.max_below_render", 5, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
+    /// Maximum number of Z-levels below a viewer evaluated by chunk-verified multi-Z PVS.
+    /// </summary>
+    public static readonly CVarDef<int> ZPvsMaxBelow =
+        CVarDef.Create("oxyd.zlevels.pvs_max_below", 5, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Maximum re-evaluation frequency (Hz) for ZVisibilityPvsSystem per viewer.
+    /// </summary>
+    public static readonly CVarDef<float> ZPvsUpdateHz =
+        CVarDef.Create("oxyd.zlevels.pvs_update_hz", 5f, CVar.SERVERONLY);
+
+    /// <summary>
+    /// Seconds to retain a deck PVS eye after nearby openings leave view range, preventing enter/exit thrash.
+    /// </summary>
+    public static readonly CVarDef<float> ZPvsHysteresisSeconds =
+        CVarDef.Create("oxyd.zlevels.pvs_hysteresis_seconds", 4.0f, CVar.SERVERONLY);
+
 #if DEBUG
     public static readonly CVarDef<bool> DebugGunLogging =
         CVarDef.Create("oxydgun.debug_logging", false, CVar.CLIENT | CVar.SERVER);

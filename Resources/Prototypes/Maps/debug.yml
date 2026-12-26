@@ -18,6 +18,12 @@
   mapName: Dev
   mapPath: /Maps/Test/dev_map.yml
   minPlayers: 0
+  multiZDebugShowcase: true
+  multiZDeckNames:
+    -1: "Dev Sublevel (Deck -1)"
+    0: "Dev Main Deck (Deck 0)"
+    1: "Dev Upper Deck (Deck +1)"
+    2: "Dev Roof Deck (Deck +2)"
   stations:
     Dev:
       stationProto: StandardNanotrasenStation

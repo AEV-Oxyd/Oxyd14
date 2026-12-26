@@ -31,7 +31,7 @@ public sealed partial class AtmosphereSystem
     /// (e.g. North vs South, East vs West, etc.).
     /// Used to determine the size of the opposing groups when processing delta pressure entities.
     /// </summary>
-    private const int DeltaPressurePairCount = Atmospherics.Directions / 2;
+    private const int DeltaPressurePairCount = Atmospherics.CardinalDirections / 2;
 
     /// <summary>
     /// Bulk processes a range of <see cref="DeltaPressureComponent"/> entities on a <see cref="GridAtmosphereComponent"/>
@@ -54,7 +54,7 @@ public sealed partial class AtmosphereSystem
         var entList = gridAtmosComp.DeltaPressureEntities;
         var len = end - start;
 
-        const int dirs = Atmospherics.Directions;
+        const int dirs = Atmospherics.CardinalDirections;
         // Total number of tiles to gather = number of entities * number of directions.
         var lenDirs = len * dirs;
         // Total number of opposing direction pairs to process = number of entities * number of opposing direction pairs.

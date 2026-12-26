@@ -244,6 +244,16 @@ public sealed partial class AtmosphereSystem
                 var maxSafeForceForObject = SpaceWindMaxVelocity * physics.Mass;
                 moveForce = MathF.Min(moveForce, maxSafeForceForObject);
 
+                // Vertical space wind pulls unsecured items/mobs up or down through open hatches/breaches.
+                if (direction is AtmosDirection.Up or AtmosDirection.Down)
+                {
+                    var verticalSpeed = MathF.Min(moveForce / MathF.Max(physics.Mass, 1f) * 0.25f, 4.0f);
+                    var sign = direction == AtmosDirection.Up ? 1f : -1f;
+                    _zPhysics.AddZVelocity(uid, sign * verticalSpeed);
+                    component.LastHighPressureMovementAirCycle = cycle;
+                    return;
+                }
+
                 // Grid-rotation adjusted direction
                 var dirVec = (direction.ToAngle() + gridWorldRotation).ToWorldVec();
 

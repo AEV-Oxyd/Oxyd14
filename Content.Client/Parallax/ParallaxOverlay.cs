@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Parallax.Managers;
 using Content.Shared.CCVar;
 using Content.Shared.Parallax.Biomes;
@@ -34,7 +35,21 @@ public sealed partial class ParallaxOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
+        if (ZLevelRenderContext.SuppressParallax || args.Viewport.Eye is OxydZEye { DrawParallax: false })
+            return false;
+
         if (args.MapId == MapId.Nullspace || _entManager.HasComponent<BiomeComponent>(_mapSystem.GetMapOrInvalid(args.MapId)))
+            return false;
+
+        return true;
+    }
+
+    public bool CanDrawForMap(EntityUid mapUid, MapId mapId)
+    {
+        if (mapId == MapId.Nullspace || !_configurationManager.GetCVar(CCVars.ParallaxEnabled))
+            return false;
+
+        if (mapUid.IsValid() && _entManager.HasComponent<BiomeComponent>(mapUid))
             return false;
 
         return true;
@@ -49,9 +64,20 @@ public sealed partial class ParallaxOverlay : Overlay
             return;
 
         var position = args.Viewport.Eye?.Position.Position ?? Vector2.Zero;
-        var worldHandle = args.WorldHandle;
+        DrawBackground(args.WorldHandle, args.MapId, position, args.WorldAABB);
+    }
 
-        var layers = _parallax.GetParallaxLayers(args.MapId);
+    /// <summary>
+    /// Draws space parallax layers for <paramref name="mapId"/> using <paramref name="worldHandle"/>.
+    /// Used both by the normal world-space overlay pass and by multi-Z compositing to draw unshaded
+    /// background space behind darkened lower decks.
+    /// </summary>
+    public void DrawBackground(DrawingHandleWorld worldHandle, MapId mapId, Vector2 eyePosition, Box2 worldAabb)
+    {
+        if (mapId == MapId.Nullspace || !_configurationManager.GetCVar(CCVars.ParallaxEnabled))
+            return;
+
+        var layers = _parallax.GetParallaxLayers(mapId);
         var realTime = (float) _timing.RealTime.TotalSeconds;
 
         foreach (var layer in layers)
@@ -78,7 +104,7 @@ public sealed partial class ParallaxOverlay : Overlay
             var scrolled = layer.Config.Scrolling * realTime;
 
             // Origin - start with the parallax shift itself.
-            var originBL = (position - home) * layer.Config.Slowness + scrolled;
+            var originBL = (eyePosition - home) * layer.Config.Slowness + scrolled;
 
             // Place at the home.
             originBL += home;
@@ -92,7 +118,7 @@ public sealed partial class ParallaxOverlay : Overlay
             if (layer.Config.Tiled)
             {
                 // Remove offset so we can floor.
-                var flooredBL = args.WorldAABB.BottomLeft - originBL;
+                var flooredBL = worldAabb.BottomLeft - originBL;
 
                 // Floor to background size.
                 flooredBL = (flooredBL / size).Floored() * size;
@@ -100,9 +126,9 @@ public sealed partial class ParallaxOverlay : Overlay
                 // Re-offset.
                 flooredBL += originBL;
 
-                for (var x = flooredBL.X; x < args.WorldAABB.Right; x += size.X)
+                for (var x = flooredBL.X; x < worldAabb.Right; x += size.X)
                 {
-                    for (var y = flooredBL.Y; y < args.WorldAABB.Top; y += size.Y)
+                    for (var y = flooredBL.Y; y < worldAabb.Top; y += size.Y)
                     {
                         worldHandle.DrawTextureRect(tex, Box2.FromDimensions(new Vector2(x, y), size));
                     }

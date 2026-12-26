@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Graphics;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
@@ -68,7 +69,7 @@ public sealed partial class GasTileVacuumOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (args.MapId == MapId.Nullspace)
+        if (args.MapId == MapId.Nullspace || args.Viewport.Eye is OxydZEye { IsPrimary: false })
             return false;
 
         var res = _resources.GetForViewport(args.Viewport, static _ => new CachedResources());
@@ -127,6 +128,14 @@ public sealed partial class GasTileVacuumOverlay : Overlay
                     // for each tile and its gas --->
                     foreach (var chunk in comp.Chunks.Values)
                     {
+                        if (chunk.Origin.X + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Left ||
+                            chunk.Origin.X > localBounds.Right ||
+                            chunk.Origin.Y + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Bottom ||
+                            chunk.Origin.Y > localBounds.Top)
+                        {
+                            continue;
+                        }
+
                         var enumerator = new GasChunkEnumerator(chunk);
 
                         while (enumerator.MoveNext(out var tileGas))

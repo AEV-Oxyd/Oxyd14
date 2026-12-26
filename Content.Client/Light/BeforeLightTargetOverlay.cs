@@ -1,6 +1,8 @@
 using Content.Client.Graphics;
+using Content.Shared.Light.Components;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
+using Robust.Shared.Map.Components;
 
 namespace Content.Client.Light;
 
@@ -12,10 +14,18 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
 
     [Dependency] private IClyde _clyde = default!;
+    [Dependency] private IEntityManager _entManager = default!;
 
     private readonly OverlayResourceCache<CachedResources> _resources = new();
 
     public Box2Rotated EnlargedBounds;
+
+    /// <summary>
+    /// True when the enlarged light target pipeline (roof shadows / tile emission / blur / blit) is active
+    /// for the current viewport pass. False on space maps with no <see cref="MapLightComponent"/> and no
+    /// <see cref="TileEmissionComponent"/> entities, eliminating redundant FBO binds and 70px blur passes.
+    /// </summary>
+    public bool IsActiveForCurrentPass { get; private set; }
 
     /// <summary>
     /// In metres
@@ -28,6 +38,14 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
     {
         IoCManager.InjectDependencies(this);
         ZIndex = ContentZIndex;
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        IsActiveForCurrentPass = args.Viewport.Eye != null &&
+                                 (_entManager.HasComponent<MapLightComponent>(args.MapUid) ||
+                                  _entManager.Count<TileEmissionComponent>() > 0);
+        return IsActiveForCurrentPass;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

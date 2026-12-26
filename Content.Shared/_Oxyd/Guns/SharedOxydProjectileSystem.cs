@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
+using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Weapons.Hitscan.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
@@ -27,12 +29,20 @@ public sealed class OxydProjectileFiredEvent : EntityEventArgs
 }
 
 [Serializable, NetSerializable]
-public class HitscanVisualsData(NetCoordinates coordinates, Angle angle, SpriteSpecifier sprite, float scale)
+public class HitscanVisualsData(
+    NetCoordinates coordinates,
+    Angle angle,
+    SpriteSpecifier sprite,
+    float scale,
+    float startZ = 0.52f,
+    float endZ = 0.52f)
 {
     public NetCoordinates coordinates = coordinates;
     public Angle angle = angle;
     public SpriteSpecifier sprite = sprite;
     public float scale = scale;
+    public float StartZ = startZ;
+    public float EndZ = endZ;
 }
 
 [Serializable, NetSerializable]
@@ -57,6 +67,8 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
     [Dependency] protected OxydDamageSystem _oxydDamage = default!;
     [Dependency] protected IPrototypeManager _protoMan = default!;
     [Dependency] protected SharedOxydHelpers _help = default!;
+    [Dependency] protected SharedZLevelsSystem _zLevels = default!;
+    [Dependency] protected SharedZBallisticSystem _zBallistic = default!;
 
     private EntityQuery<HitscanBasicVisualsComponent> _visualsQuery;
     private EntityQuery<FixturesComponent> _fixturesQuery;
@@ -104,37 +116,109 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
             return false;
 
         var dir = ent.Comp.initialMovement / MathF.Sqrt(dirSq);
-        var finalTranslation = dir * range;
         var projUid = ent.Owner;
         var comp = ent.Comp;
 
-        var filter = new QueryFilter
-        {
-            MaskBits = phys.CollisionMask,
-            LayerBits = 0,
-            IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e) || comp.hits.Contains(e),
-        };
+        var curMapId = comp.initialPosition.MapId;
+        var curDepth = _zLevels.GetDepth(curMapId);
+        var sCur = 0f;
+        var originPos = comp.initialPosition.Position;
+        var zSlope = comp.HasZTrajectory ? comp.ZDeltaPerMeter : 0f;
+        var originZ = comp.HasZTrajectory ? comp.OriginZ : curDepth + SharedZBallisticSystem.StandingMuzzleLocalZ;
 
-        var result = _rayCastSystem.CastRay(comp.initialPosition.MapId, comp.initialPosition.Position, finalTranslation, filter);
-        if (result.Hit)
+        // Slice ray across integer Z-plane crossings for multi-Z 3D hitscan + Z-filtered cover checks
+        for (var slice = 0; slice < 12 && sCur < range; slice++)
         {
-            foreach (var hit in result.Results)
+            var sEnd = range;
+            var crossesBoundary = false;
+            var goingUp = false;
+
+            if (comp.HasZTrajectory && MathF.Abs(zSlope) > 1e-5f)
             {
-                if (TerminatingOrDeleted(projUid))
-                    return false;
+                goingUp = zSlope > 0f;
+                var zNow = originZ + zSlope * sCur;
+                var nextPlane = goingUp ? MathF.Floor(zNow) + 1f : MathF.Floor(zNow);
+                if (!goingUp && MathF.Abs(zNow - nextPlane) < 1e-4f)
+                    nextPlane -= 1f;
 
-                onCollide(ent, hit.Entity, hit.Point);
-                if (TerminatingOrDeleted(projUid) || comp.hits.Count > comp.maxHits)
+                var sBoundary = (nextPlane - originZ) / zSlope;
+                if (sBoundary > sCur + 1e-4f && sBoundary < sEnd)
                 {
-                    traveled = hit.Fraction * range;
-                    return false;
+                    sEnd = sBoundary;
+                    crossesBoundary = true;
                 }
+            }
+
+            var segStart = originPos + dir * sCur;
+            var segDelta = dir * (sEnd - sCur);
+
+            var filter = new QueryFilter
+            {
+                MaskBits = phys.CollisionMask,
+                LayerBits = 0,
+                IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e) || comp.hits.Contains(e),
+            };
+
+            var result = _rayCastSystem.CastRay(curMapId, segStart, segDelta, filter);
+            if (result.Hit)
+            {
+                var segLen = sEnd - sCur;
+                foreach (var hit in result.Results)
+                {
+                    if (TerminatingOrDeleted(projUid))
+                        return false;
+
+                    var hitS = sCur + hit.Fraction * segLen;
+                    var hitZ = originZ + zSlope * hitS;
+                    if (comp.HasZTrajectory && !_zBallistic.DoesProjectileZIntersectEntity(hitZ, hit.Entity, out _))
+                        continue;
+
+                    comp.DistanceTraveled = hitS;
+                    comp.CurrentZ = hitZ;
+                    onCollide(ent, hit.Entity, hit.Point);
+                    if (TerminatingOrDeleted(projUid) || comp.hits.Count > comp.maxHits)
+                    {
+                        traveled = hitS;
+                        return false;
+                    }
+                }
+            }
+
+            sCur = sEnd;
+            traveled = sCur;
+            if (!crossesBoundary)
+                break;
+
+            var crossWorld = originPos + dir * sCur;
+            if (_zBallistic.IsDeckBoundaryOpen(curMapId, curDepth, crossWorld, goingUp, out var nextMapId, out var hullGrid, out var hullTile))
+            {
+                curMapId = nextMapId;
+                curDepth = _zLevels.GetDepth(curMapId);
+                if (!TerminatingOrDeleted(projUid))
+                    _transform.SetMapCoordinates(projUid, new MapCoordinates(crossWorld, curMapId));
+            }
+            else
+            {
+                // Stopped on first solid floor/ceiling hull
+                if (_netmanager.IsServer && hullGrid.IsValid())
+                {
+                    var hullEv = new ZDeckHullImpactEvent(projUid, hullGrid, hullTile, crossWorld, goingUp ? curDepth + 1 : curDepth, goingUp);
+                    RaiseLocalEvent(hullGrid, ref hullEv, broadcast: true);
+                }
+
+                comp.DistanceTraveled = sCur;
+                comp.CurrentZ = originZ + zSlope * sCur;
+                return false;
             }
         }
 
-        traveled = range;
         if (!TerminatingOrDeleted(projUid))
-            _transform.SetMapCoordinates(projUid, comp.initialPosition.Offset(finalTranslation));
+        {
+            comp.DistanceTraveled = traveled;
+            comp.CurrentZ = originZ + zSlope * traveled;
+            _transform.SetMapCoordinates(projUid, new MapCoordinates(originPos + dir * traveled, curMapId));
+        }
+
         return true;
     }
 
@@ -166,6 +250,14 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
             return false;
         if (obj.Comp.ignoring.Contains(hitting) || obj.Comp.hits.Contains(hitting))
             return false;
+        if (obj.Comp.HasZTrajectory)
+        {
+            var bulletPos = _transform.GetWorldPosition(obj.Owner);
+            var dist = Vector2.Distance(obj.Comp.OriginWorldPos, bulletPos);
+            var bulletZ = SharedZBallisticSystem.EvaluateProjectileZ(obj.Comp, dist);
+            if (!_zBallistic.DoesProjectileZIntersectEntity(bulletZ, hitting, out _))
+                return false;
+        }
         return true;
     }
 

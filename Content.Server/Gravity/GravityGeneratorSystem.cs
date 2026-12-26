@@ -1,4 +1,5 @@
 using Content.Server.Power.EntitySystems;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Power.Components;
 
@@ -8,6 +9,7 @@ public sealed partial class GravityGeneratorSystem : SharedGravityGeneratorSyste
 {
     [Dependency] private GravitySystem _gravitySystem = default!;
     [Dependency] private SharedPointLightSystem _lights = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
     public override void Initialize()
     {
@@ -40,6 +42,17 @@ public sealed partial class GravityGeneratorSystem : SharedGravityGeneratorSyste
 
         var xform = Transform(ent);
 
+        if (ent.Comp.AssemblyWide && xform.GridUid is { Valid: true } gridUid &&
+            _zLevels.TryGetMultiZAssembly(gridUid, out var assembly))
+        {
+            foreach (var (_, deckUid) in assembly.Comp.Decks)
+            {
+                if (TryComp(deckUid, out GravityComponent? deckGrav))
+                    _gravitySystem.EnableGravity(deckUid, deckGrav);
+            }
+            return;
+        }
+
         if (TryComp(xform.ParentUid, out GravityComponent? gravity))
         {
             _gravitySystem.EnableGravity(xform.ParentUid, gravity);
@@ -53,6 +66,17 @@ public sealed partial class GravityGeneratorSystem : SharedGravityGeneratorSyste
 
         var xform = Transform(ent);
 
+        if (ent.Comp.AssemblyWide && xform.GridUid is { Valid: true } gridUid &&
+            _zLevels.TryGetMultiZAssembly(gridUid, out var assembly))
+        {
+            foreach (var (_, deckUid) in assembly.Comp.Decks)
+            {
+                if (TryComp(deckUid, out GravityComponent? deckGrav))
+                    _gravitySystem.RefreshGravity(deckUid, deckGrav);
+            }
+            return;
+        }
+
         if (TryComp(xform.ParentUid, out GravityComponent? gravity))
         {
             _gravitySystem.RefreshGravity(xform.ParentUid, gravity);
@@ -61,9 +85,22 @@ public sealed partial class GravityGeneratorSystem : SharedGravityGeneratorSyste
 
     private void OnParentChanged(EntityUid uid, GravityGeneratorComponent component, ref EntParentChangedMessage args)
     {
-        if (component.GravityActive && TryComp(args.OldParent, out GravityComponent? gravity))
+        if (!component.GravityActive || args.OldParent is not { Valid: true } oldParent)
+            return;
+
+        if (component.AssemblyWide && _zLevels.TryGetMultiZAssembly(oldParent, out var assembly))
         {
-            _gravitySystem.RefreshGravity(args.OldParent.Value, gravity);
+            foreach (var (_, deckUid) in assembly.Comp.Decks)
+            {
+                if (TryComp(deckUid, out GravityComponent? deckGrav))
+                    _gravitySystem.RefreshGravity(deckUid, deckGrav);
+            }
+            return;
+        }
+
+        if (TryComp(oldParent, out GravityComponent? gravity))
+        {
+            _gravitySystem.RefreshGravity(oldParent, gravity);
         }
     }
 }

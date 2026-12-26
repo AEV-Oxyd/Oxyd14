@@ -3,6 +3,7 @@ using Content.Server.Audio;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Server.Shuttles.Components;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
@@ -35,6 +36,8 @@ public sealed partial class ThrusterSystem : EntitySystem
 
     [Dependency] private EntityQuery<ThrusterComponent> _thrusterQuery = default!;
     [Dependency] private EntityQuery<AppearanceComponent> _appearanceQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridDeckComponent> _multiZDeckQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridComponent> _multiZGridQuery = default!;
 
     // Essentially whenever thruster enables we update the shuttle's available impulses which are used for movement.
     // This is done for each direction available.
@@ -626,8 +629,16 @@ public sealed partial class ThrusterSystem : EntitySystem
             !Resolve(xform.GridUid.Value, ref physComp))
             return 1f;
 
+        var inertia = physComp.Inertia;
+        if (_multiZDeckQuery.TryComp(xform.GridUid.Value, out var deck) &&
+            _multiZGridQuery.TryComp(deck.AssemblyUid, out var assembly) &&
+            assembly.TotalInertia > 0f)
+        {
+            inertia = assembly.TotalInertia;
+        }
+
         // Throttles linearly up to the threshold
-        return physComp.Inertia / MathF.Max(physComp.Inertia, ent.Comp.InertiaThreshold);
+        return inertia / MathF.Max(inertia, ent.Comp.InertiaThreshold);
     }
 
     private int GetFlagIndex(DirectionFlag flag)

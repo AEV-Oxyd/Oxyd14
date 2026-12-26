@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Graphics;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -22,6 +23,12 @@ public sealed partial class LightBlurOverlay : Overlay
     {
         IoCManager.InjectDependencies(this);
         ZIndex = ContentZIndex;
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye is not OxydZEye { IsPrimary: false } &&
+               _overlay.GetOverlay<BeforeLightTargetOverlay>().IsActiveForCurrentPass;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

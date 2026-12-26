@@ -35,4 +35,20 @@ public sealed partial class OxydProjectileComponent : Component
     public uint ClientProjectileId;
     // Single targeted limb bit (multi-limb bullets are rejected as invalid)
     public OxydLimb TargetLimb = OxydLimb.Chest;
+
+    // Continuous distance-parameterized 3D ballistic trajectory: Z(s) = OriginZ + ZDeltaPerMeter * s
+    [AutoNetworkedField]
+    public float OriginZ = 0.52f;
+
+    [AutoNetworkedField]
+    public float ZDeltaPerMeter;
+
+    [AutoNetworkedField]
+    public Vector2 OriginWorldPos;
+
+    [AutoNetworkedField]
+    public bool HasZTrajectory;
+
+    public float DistanceTraveled;
+    public float CurrentZ = 0.52f;
 }

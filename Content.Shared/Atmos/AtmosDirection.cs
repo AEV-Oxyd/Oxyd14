@@ -20,15 +20,19 @@ public enum AtmosDirection
     South   = 1 << 1,                   // 2
     East    = 1 << 2,                   // 4
     West    = 1 << 3,                   // 8
+    Up      = 1 << 4,                   // 16
+    Down    = 1 << 5,                   // 32
     // If more directions are added, note that AtmosDirectionHelpers.ToOppositeIndex() expects opposite directions
-    // to come in pairs
+    // to come in pairs (0^1=1, 2^1=3, 4^1=5)
 
     NorthEast = North | East,           // 5
     SouthEast = South | East,           // 6
     NorthWest = North | West,           // 9
     SouthWest = South | West,           // 10
 
-    All = North | South | East | West,  // 15
+    All = North | South | East | West,  // 15 (horizontal cardinal walls/doors)
+    VerticalAll = Up | Down,            // 48
+    All3D = All | VerticalAll,          // 63
 }
 
 public static class AtmosDirectionHelpers
@@ -41,6 +45,8 @@ public static class AtmosDirectionHelpers
             AtmosDirection.South => AtmosDirection.North,
             AtmosDirection.East => AtmosDirection.West,
             AtmosDirection.West => AtmosDirection.East,
+            AtmosDirection.Up => AtmosDirection.Down,
+            AtmosDirection.Down => AtmosDirection.Up,
             AtmosDirection.NorthEast => AtmosDirection.SouthWest,
             AtmosDirection.NorthWest => AtmosDirection.SouthEast,
             AtmosDirection.SouthEast => AtmosDirection.NorthWest,

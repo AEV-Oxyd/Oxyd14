@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Gravity;
 using JetBrains.Annotations;
 using Robust.Shared.Map.Components;
@@ -7,6 +8,8 @@ namespace Content.Server.Gravity
     [UsedImplicitly]
     public sealed partial class GravitySystem : SharedGravitySystem
     {
+        [Dependency] private SharedZLevelsSystem _zLevels = default!;
+
         public override void Initialize()
         {
             base.Initialize();
@@ -15,6 +18,8 @@ namespace Content.Server.Gravity
 
         /// <summary>
         /// Iterates gravity components and checks if this entity can have gravity applied.
+        /// Supports assembly-wide <see cref="GravityGeneratorComponent.AssemblyWide"/> generators across
+        /// all member decks of a <c>MultiZGridComponent</c>.
         /// </summary>
         public void RefreshGravity(EntityUid uid, GravityComponent? gravity = null)
         {
@@ -25,14 +30,25 @@ namespace Content.Server.Gravity
                 return;
 
             var enabled = false;
+            var hasAssembly = _zLevels.TryGetMultiZAssembly(uid, out var assembly);
 
             foreach (var (comp, xform) in EntityQuery<GravityGeneratorComponent, TransformComponent>(true))
             {
-                if (!comp.GravityActive || xform.ParentUid != uid)
+                if (!comp.GravityActive)
                     continue;
 
-                enabled = true;
-                break;
+                if (xform.ParentUid == uid)
+                {
+                    enabled = true;
+                    break;
+                }
+
+                if (hasAssembly && comp.AssemblyWide && xform.GridUid is { Valid: true } genGrid &&
+                    assembly.Comp.Decks.ContainsValue(genGrid))
+                {
+                    enabled = true;
+                    break;
+                }
             }
 
             if (enabled != gravity.Enabled)

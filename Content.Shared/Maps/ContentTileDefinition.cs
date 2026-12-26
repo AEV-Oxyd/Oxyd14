@@ -123,6 +123,23 @@ public sealed partial class ContentTileDefinition : IPrototype, IInheritingProto
     [DataField("isSpace")] public bool MapAtmosphere { get; private set; }
 
     /// <summary>
+    /// Whether this floor tile seals vertical atmospheric flow to the Z-level below.
+    /// False for open cutouts, lattices, catwalks, and stairwells.
+    /// </summary>
+    [DataField] public bool AirtightFloor = true;
+
+    /// <summary>
+    /// Whether this tile allows seeing down into the Z-level below (open cutouts, glass floors, lattices).
+    /// </summary>
+    [DataField] public bool TransparentZ = false;
+
+    /// <summary>
+    /// Whether entities physically fall through this tile to the Z-level below (open space / stairwell cutout).
+    /// Unlike <see cref="TransparentZ"/>, solid glass floors and lattices support standing entities.
+    /// </summary>
+    [DataField] public bool OpenFloorZ = false;
+
+    /// <summary>
     /// Friction override for mob mover in <see cref="SharedMoverController"/>
     /// </summary>
     [DataField]

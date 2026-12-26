@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Client._Oxyd.Framework;
 using Content.Client._Oxyd.Limbs;
 using Content.Shared._Oxyd.Limbs;
@@ -119,9 +120,20 @@ public sealed partial class ClientOxydGunSystem
             return false;
         }
 
+        // Resolve optional directly clicked entity (only if close to the clicked coordinates so stale clicks don't trigger prone-snap)
+        EntityUid? aimedEntity = null;
+        if (mouseData.lastClicked.Valid &&
+            !TerminatingOrDeleted(mouseData.lastClicked) &&
+            TryComp(mouseData.lastClicked, out TransformComponent? clickedXform) &&
+            clickedXform.MapID == mouseData.mouseMap.MapId &&
+            Vector2.Distance(_transformSystem.GetWorldPosition(clickedXform), mouseData.mouseMap.Position) <= 0.85f)
+        {
+            aimedEntity = mouseData.lastClicked;
+        }
+
         // Allocate per-client monotonic projectile IDs BEFORE firing so container opIds and projectile IDs align.
         var firstProjId = AllocateClientProjectileIds(gun.Owner, effect.shots);
-        var returnedList = TryFireGunAt(gun, shooter.Value, mouseData.mouseMap, shootingPos, effect.shots, firstProjId, targetLimb);
+        var returnedList = TryFireGunAt(gun, shooter.Value, mouseData.mouseMap, shootingPos, effect.shots, firstProjId, targetLimb, aimedEntity);
         if (returnedList is null || returnedList.Count == 0)
         {
 #if DEBUG
@@ -154,6 +166,7 @@ public sealed partial class ClientOxydGunSystem
             clientTick = _gameTiming.CurTick,
             firstProjectileId = firstProjId,
             targetLimb = targetLimb,
+            AimedEntity = aimedEntity is { } ae ? GetNetEntity(ae) : null,
             ImmediateHitscanClaims = immediateClaims,
         });
 

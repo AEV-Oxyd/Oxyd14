@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared.CCVar;
 using Robust.Client.Graphics;
 using Robust.Shared.Configuration;
@@ -50,6 +51,7 @@ public sealed partial class PlanetLightSystem : EntitySystem
         _overlayMan.AddOverlay(new LightBlurOverlay());
         _overlayMan.AddOverlay(new SunShadowOverlay());
         _overlayMan.AddOverlay(new AfterLightTargetOverlay());
+        _overlayMan.AddOverlay(new ZLightTransmissionOverlay(EntityManager));
     }
 
     public override void Shutdown()
@@ -61,12 +63,13 @@ public sealed partial class PlanetLightSystem : EntitySystem
         _overlayMan.RemoveOverlay<LightBlurOverlay>();
         _overlayMan.RemoveOverlay<SunShadowOverlay>();
         _overlayMan.RemoveOverlay<AfterLightTargetOverlay>();
+        _overlayMan.RemoveOverlay<ZLightTransmissionOverlay>();
         _overlayMan.RemoveOverlay<AmbientOcclusionOverlay>();
     }
 
     [SubscribeLocalEvent]
     private void OnClearColor(ref GetClearColorEvent ev)
     {
-        ev.Color = Color.Transparent;
+        ev.Color = Color.Black;
     }
 }

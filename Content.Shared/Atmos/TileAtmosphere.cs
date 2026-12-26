@@ -119,6 +119,12 @@ public sealed partial class TileAtmosphere : IGasMixtureHolder
     public AtmosDirection LastPressureDirection;
 
     /// <summary>
+    /// Z-depth of the deck this tile belongs to (0 for standard single-level grids).
+    /// </summary>
+    [ViewVariables]
+    public int DeckZ;
+
+    /// <summary>
     /// Grid entity this tile belongs to.
     /// </summary>
     [ViewVariables]

@@ -184,11 +184,11 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
 
     public override List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
         MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots,
-        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest)
+        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest, EntityUid? aimedEntity = null)
     {
         if (!preFireChecks(gun))
             return null;
-        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots, baseProjectileId, targetLimb);
+        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots, baseProjectileId, targetLimb, aimedEntity);
     }
 
 
