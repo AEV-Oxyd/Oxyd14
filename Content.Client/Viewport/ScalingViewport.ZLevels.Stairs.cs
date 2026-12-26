@@ -15,17 +15,36 @@ namespace Content.Client.Viewport;
 public sealed partial class ScalingViewport
 {
     private const string ZStairPortalShaderId = "ZStairPortalComposite";
-    private const int ZStairPortalSlices = 64;
+    private const int ZStairPortalSlices = 128;
+    private const float ZStairPortalWorldBoxMargin = 1.0f;
+    private const float ZStairRayOriginHalfTileMargin = 0.495f;
+    private const float ZStairHighlightNearRampDist = 0.28f;
+    private const float ZStairHighlightOuterShadowZero = -0.075f;
+    private const float ZStairHighlightOuterShadowPeak = -0.020f;
+    private const float ZStairHighlightCoreInward = 0.015f;
+    private const float ZStairHighlightInnerGlowZero = 0.115f;
+    private const float ZStairHighlightMaxMiterScale = 1.5f;
+    private const float ZStairHighlightMinPointDistSq = 1e-4f;
 
     private static readonly Vector3 UpwardPortalColorScale = new(1.03f, 1.05f, 1.08f);
+    private static readonly Color UpwardPortalRimCoreColor =
+        Color.FromSrgb(new Color(0.84f, 0.93f, 1.00f, 1f)).WithAlpha(0.52f);
+    private static readonly Color UpwardPortalRimOuterColor =
+        Color.FromSrgb(new Color(0.06f, 0.10f, 0.16f, 1f)).WithAlpha(0.36f);
+    private static readonly Color DownwardPortalRimCoreColor =
+        Color.FromSrgb(new Color(0.72f, 0.80f, 0.90f, 1f)).WithAlpha(0.42f);
+    private static readonly Color DownwardPortalRimOuterColor =
+        Color.FromSrgb(new Color(0.04f, 0.06f, 0.10f, 1f)).WithAlpha(0.38f);
 
     private ShaderInstance? _zUpwardPortalShader;
     private ShaderInstance? _zDownwardPortalShader;
     private SharedZStairSystem? _zStairSys;
     private readonly List<StairPortalDraw> _visibleUpwardPortals = new();
     private readonly List<StairPortalDraw> _visibleDownwardPortals = new();
-    private readonly List<StairPortalRaySample> _zStairRaySamples = new(256);
+    private readonly List<StairPortalRaySample> _zStairRaySamples = new(512);
+    private readonly List<StairHighlightPoint> _zStairHighlightPolyline = new(160);
     private DrawVertexUV2DColor[] _zStairPortalVertices = Array.Empty<DrawVertexUV2DColor>();
+    private DrawVertexUV2DColor[] _zStairHighlightVertices = Array.Empty<DrawVertexUV2DColor>();
     private EntityUid _cachedUpperStairMapUid;
     private MapId _cachedUpperStairMapId;
     private EntityUid _cachedLowerStairMapUid;
@@ -35,8 +54,13 @@ public sealed partial class ScalingViewport
         Vector2 NearWorld,
         Vector2 FarWorld,
         float RayLength,
-        float SideParam,
+        float NearDistToSide,
+        float FarDistToSide,
         float OpenAirEnd);
+
+    private readonly record struct StairHighlightPoint(
+        Vector2 WorldPos,
+        float Strength);
 
     private readonly record struct StairPortalDraw(
         int SampleOffset,
@@ -56,6 +80,7 @@ public sealed partial class ScalingViewport
         _visibleUpwardPortals.Clear();
         _visibleDownwardPortals.Clear();
         _zStairRaySamples.Clear();
+        _zStairHighlightPolyline.Clear();
     }
 
     /// <summary>
@@ -175,6 +200,20 @@ public sealed partial class ScalingViewport
         var targetCache = hasTargetGrid ? openingCache.EnsureCache(frustum.TargetGridUid, targetGrid!) : null;
         var targetInvMatrix = hasTargetGrid ? xformSys.GetInvWorldMatrix(frustum.TargetGridUid) : Matrix3x2.Identity;
         var tileSize = hasTargetGrid ? targetGrid!.TileSize : 1f;
+        var effectiveHalfWidth = hasTargetGrid
+            ? MathF.Min(frustum.HalfWidth, ZStairRayOriginHalfTileMargin * tileSize)
+            : frustum.HalfWidth;
+
+        // Exact inward unit normals of the left and right cone edges in world space so the shader
+        // applies uniform world-space side feathering regardless of distance from the staircase.
+        var nearLeftWorld = frustum.OriginWorld - frustum.RightWorld * effectiveHalfWidth;
+        var nearRightWorld = frustum.OriginWorld + frustum.RightWorld * effectiveHalfWidth;
+        var leftEdgeDir = frustum.ForwardWorld * MathF.Cos(frustum.LeftAngle) +
+                          frustum.RightWorld * MathF.Sin(frustum.LeftAngle);
+        var rightEdgeDir = frustum.ForwardWorld * MathF.Cos(frustum.RightAngle) +
+                           frustum.RightWorld * MathF.Sin(frustum.RightAngle);
+        var leftInwardNormal = new Vector2(leftEdgeDir.Y, -leftEdgeDir.X);
+        var rightInwardNormal = new Vector2(-rightEdgeDir.Y, rightEdgeDir.X);
 
         var minX = float.PositiveInfinity;
         var minY = float.PositiveInfinity;
@@ -190,7 +229,7 @@ public sealed partial class ScalingViewport
             var cosA = MathF.Cos(angle);
             var sinA = MathF.Sin(angle);
 
-            var nearWorld = frustum.OriginWorld + frustum.RightWorld * (sideParam * frustum.HalfWidth);
+            var nearWorld = frustum.OriginWorld + frustum.RightWorld * (sideParam * effectiveHalfWidth);
             var rayDirWorld = frustum.ForwardWorld * cosA + frustum.RightWorld * sinA;
 
             var rayDist = frustum.MaxRange;
@@ -215,6 +254,18 @@ public sealed partial class ScalingViewport
 
             var farWorld = nearWorld + rayDirWorld * rayDist;
 
+            var nearDistToSide = MathF.Max(0f, MathF.Min(
+                Vector2.Dot(nearWorld - nearLeftWorld, leftInwardNormal),
+                Vector2.Dot(nearWorld - nearRightWorld, rightInwardNormal)));
+            var farDistToSide = MathF.Max(0f, MathF.Min(
+                Vector2.Dot(farWorld - nearLeftWorld, leftInwardNormal),
+                Vector2.Dot(farWorld - nearRightWorld, rightInwardNormal)));
+            if (i == 0 || i == ZStairPortalSlices)
+            {
+                nearDistToSide = 0f;
+                farDistToSide = 0f;
+            }
+
             AccumulatePoint(nearWorld, ref minX, ref minY, ref maxX, ref maxY);
             AccumulatePoint(farWorld, ref minX, ref minY, ref maxX, ref maxY);
 
@@ -222,7 +273,8 @@ public sealed partial class ScalingViewport
                 nearWorld,
                 farWorld,
                 rayDist,
-                sideParam,
+                nearDistToSide,
+                farDistToSide,
                 hitWall ? 0f : 1f));
         }
 
@@ -298,7 +350,9 @@ public sealed partial class ScalingViewport
                     _zAuxViewport.RenderTarget.Texture,
                     reusableDeckNeg1Crop,
                     ref _zDownwardPortalShader,
-                    downwardColorScale);
+                    downwardColorScale,
+                    DownwardPortalRimCoreColor,
+                    DownwardPortalRimOuterColor);
             }
             else if (TryComputeStairPortalsWorldBox(_visibleDownwardPortals, out var downWorldBox) &&
                      TryComputeZCropRegion(downWorldBox, downscale, _zStairAuxViewport?.Size ?? Vector2i.Zero, out var downCrop))
@@ -341,7 +395,9 @@ public sealed partial class ScalingViewport
                     stairAux.RenderTarget.Texture,
                     downCrop,
                     ref _zDownwardPortalShader,
-                    downwardColorScale);
+                    downwardColorScale,
+                    DownwardPortalRimCoreColor,
+                    DownwardPortalRimOuterColor);
             }
         }
 
@@ -389,7 +445,9 @@ public sealed partial class ScalingViewport
                 stairAux.RenderTarget.Texture,
                 upCrop,
                 ref _zUpwardPortalShader,
-                UpwardPortalColorScale);
+                UpwardPortalColorScale,
+                UpwardPortalRimCoreColor,
+                UpwardPortalRimOuterColor);
         }
     }
 
@@ -399,7 +457,9 @@ public sealed partial class ScalingViewport
         Texture auxTexture,
         in ZCropRegion crop,
         ref ShaderInstance? shaderSlot,
-        Vector3 colorScale)
+        Vector3 colorScale,
+        Color rimCoreColor,
+        Color rimOuterColor)
     {
         if (_viewport == null || crop.CoverWidthPx <= 0 || crop.CoverHeightPx <= 0)
             return;
@@ -440,24 +500,21 @@ public sealed partial class ScalingViewport
                 var sFar0 = _viewport.WorldToLocal(r0.FarWorld);
                 var sFar1 = _viewport.WorldToLocal(r1.FarWorld);
 
-                var uv0 = new Vector2(r0.RayLength, r0.OpenAirEnd);
-                var uv1 = new Vector2(r1.RayLength, r1.OpenAirEnd);
-
-                var vNear0 = new DrawVertexUV2DColor(sNear0, uv0, portalColor)
+                var vNear0 = new DrawVertexUV2DColor(sNear0, new Vector2(r0.NearDistToSide, r0.OpenAirEnd), portalColor)
                 {
-                    UV2 = new Vector2(r0.SideParam, 0f),
+                    UV2 = new Vector2(0f, r0.RayLength),
                 };
-                var vNear1 = new DrawVertexUV2DColor(sNear1, uv1, portalColor)
+                var vNear1 = new DrawVertexUV2DColor(sNear1, new Vector2(r1.NearDistToSide, r1.OpenAirEnd), portalColor)
                 {
-                    UV2 = new Vector2(r1.SideParam, 0f),
+                    UV2 = new Vector2(0f, r1.RayLength),
                 };
-                var vFar1 = new DrawVertexUV2DColor(sFar1, uv1, portalColor)
+                var vFar1 = new DrawVertexUV2DColor(sFar1, new Vector2(r1.FarDistToSide, r1.OpenAirEnd), portalColor)
                 {
-                    UV2 = new Vector2(r1.SideParam, 1f),
+                    UV2 = new Vector2(r1.RayLength, 0f),
                 };
-                var vFar0 = new DrawVertexUV2DColor(sFar0, uv0, portalColor)
+                var vFar0 = new DrawVertexUV2DColor(sFar0, new Vector2(r0.FarDistToSide, r0.OpenAirEnd), portalColor)
                 {
-                    UV2 = new Vector2(r0.SideParam, 1f),
+                    UV2 = new Vector2(r0.RayLength, 0f),
                 };
 
                 // Choose diagonal toward the longer ray so depth discontinuities at wall corners
@@ -486,6 +543,8 @@ public sealed partial class ScalingViewport
         if (vertCount == 0)
             return;
 
+        var highlightVertCount = BuildStairPortalHighlightVertices(portals, rimCoreColor, rimOuterColor);
+
         shaderSlot ??= _prototypeManager.Index<ShaderPrototype>(ZStairPortalShaderId).InstanceUnique();
 
         var glOriginX = (float) crop.LeftPx;
@@ -504,7 +563,212 @@ public sealed partial class ScalingViewport
                 auxTexture,
                 _zStairPortalVertices.AsSpan(0, vertCount));
             screenHandle.UseShader(null);
+
+            if (highlightVertCount > 0)
+            {
+                screenHandle.DrawPrimitives(
+                    DrawPrimitiveTopology.TriangleList,
+                    Texture.White,
+                    _zStairHighlightVertices.AsSpan(0, highlightVertCount));
+            }
         }, clearColor: null);
+    }
+
+    /// <summary>
+    /// Builds a continuous anti-aliased world-space perimeter highlight ribbon tracing each stair portal's
+    /// left edge, wall-clipped far contour, and right edge (emerging smoothly from the stair mouth with no bar
+    /// across the steps). Uses a subtle dark outer contrast edge paired with a luminous inner rim and soft glow.
+    /// </summary>
+    private int BuildStairPortalHighlightVertices(
+        List<StairPortalDraw> portals,
+        Color rimCoreColor,
+        Color rimOuterColor)
+    {
+        if (_viewport == null || portals.Count == 0)
+            return 0;
+
+        var vertCount = 0;
+        var rimCoreZero = rimCoreColor.WithAlpha(0f);
+        var rimOuterZero = rimOuterColor.WithAlpha(0f);
+
+        for (var p = 0; p < portals.Count; p++)
+        {
+            var portal = portals[p];
+            if (portal.SampleCount < 2 || portal.VisibilityAlpha <= 0.001f)
+                continue;
+
+            _zStairHighlightPolyline.Clear();
+
+            var first = _zStairRaySamples[portal.SampleOffset];
+            var last = _zStairRaySamples[portal.SampleOffset + portal.SampleCount - 1];
+
+            // Left cone edge emerging smoothly from stair mouth (fade 0 -> 1 over ZStairHighlightNearRampDist).
+            _zStairHighlightPolyline.Add(new StairHighlightPoint(first.NearWorld, 0f));
+            if (first.RayLength > ZStairHighlightNearRampDist + 0.02f)
+            {
+                var leftDir = (first.FarWorld - first.NearWorld) / first.RayLength;
+                var rampPt = first.NearWorld + leftDir * ZStairHighlightNearRampDist;
+                AppendHighlightPolylinePoint(rampPt, 1f);
+            }
+
+            // Continuous far perimeter across all clipped wall edges, corner shadows, and open-air arc.
+            for (var i = 0; i < portal.SampleCount; i++)
+            {
+                var sample = _zStairRaySamples[portal.SampleOffset + i];
+                var nearFade = SmoothStep01(sample.RayLength / ZStairHighlightNearRampDist);
+                var edgeStrength = MathHelper.Lerp(1.0f, 0.72f, sample.OpenAirEnd) * nearFade;
+                AppendHighlightPolylinePoint(sample.FarWorld, edgeStrength);
+            }
+
+            // Right cone edge tapering smoothly back into the right stair edge.
+            if (last.RayLength > ZStairHighlightNearRampDist + 0.02f)
+            {
+                var rightDir = (last.FarWorld - last.NearWorld) / last.RayLength;
+                var rampPt = last.NearWorld + rightDir * ZStairHighlightNearRampDist;
+                AppendHighlightPolylinePoint(rampPt, 1f);
+            }
+
+            AppendHighlightPolylinePoint(last.NearWorld, 0f);
+
+            var ptCount = _zStairHighlightPolyline.Count;
+            if (ptCount < 2)
+                continue;
+
+            // 3 quad bands (outer AA shadow, boundary contrast-to-core, inner soft glow) = 18 vertices per segment.
+            var needed = vertCount + (ptCount - 1) * 18;
+            if (_zStairHighlightVertices.Length < needed)
+                Array.Resize(ref _zStairHighlightVertices, Math.Max(needed, _zStairHighlightVertices.Length * 2));
+
+            var prevR0 = default(Vector2);
+            var prevR1 = default(Vector2);
+            var prevR2 = default(Vector2);
+            var prevR3 = default(Vector2);
+            var prevOuterCol = default(Color);
+            var prevCoreCol = default(Color);
+
+            for (var k = 0; k < ptCount; k++)
+            {
+                var cur = _zStairHighlightPolyline[k];
+                var inwardMiter = ComputeInwardMiter(k, ptCount);
+
+                var r0 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightOuterShadowZero);
+                var r1 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightOuterShadowPeak);
+                var r2 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightCoreInward);
+                var r3 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightInnerGlowZero);
+
+                var alphaMul = cur.Strength * portal.VisibilityAlpha;
+                var outerCol = rimOuterColor.WithAlpha(rimOuterColor.A * alphaMul);
+                var coreCol = rimCoreColor.WithAlpha(rimCoreColor.A * alphaMul);
+
+                if (k > 0)
+                {
+                    EmitHighlightQuad(ref vertCount, prevR0, r0, r1, prevR1, rimOuterZero, rimOuterZero, outerCol, prevOuterCol);
+                    EmitHighlightQuad(ref vertCount, prevR1, r1, r2, prevR2, prevOuterCol, outerCol, coreCol, prevCoreCol);
+                    EmitHighlightQuad(ref vertCount, prevR2, r2, r3, prevR3, prevCoreCol, coreCol, rimCoreZero, rimCoreZero);
+                }
+
+                prevR0 = r0;
+                prevR1 = r1;
+                prevR2 = r2;
+                prevR3 = r3;
+                prevOuterCol = outerCol;
+                prevCoreCol = coreCol;
+            }
+        }
+
+        return vertCount;
+    }
+
+    private void AppendHighlightPolylinePoint(Vector2 worldPos, float strength)
+    {
+        var count = _zStairHighlightPolyline.Count;
+        if (count > 0)
+        {
+            var prev = _zStairHighlightPolyline[count - 1];
+            if (Vector2.DistanceSquared(prev.WorldPos, worldPos) < ZStairHighlightMinPointDistSq)
+            {
+                _zStairHighlightPolyline[count - 1] = new StairHighlightPoint(prev.WorldPos, MathF.Max(prev.Strength, strength));
+                return;
+            }
+        }
+
+        _zStairHighlightPolyline.Add(new StairHighlightPoint(worldPos, strength));
+    }
+
+    private Vector2 ComputeInwardMiter(int index, int count)
+    {
+        // Because the polyline winds clockwise in world space (NearLeft -> Far[0..N] -> NearRight),
+        // rotating any segment tangent T clockwise by 90 degrees ((T.Y, -T.X)) always points inward.
+        var hasPrev = index > 0;
+        var hasNext = index < count - 1;
+        var nPrev = Vector2.Zero;
+        var nNext = Vector2.Zero;
+
+        if (hasPrev)
+        {
+            var d = _zStairHighlightPolyline[index].WorldPos - _zStairHighlightPolyline[index - 1].WorldPos;
+            var len = d.Length();
+            if (len > 1e-5f)
+                nPrev = new Vector2(d.Y / len, -d.X / len);
+            else
+                hasPrev = false;
+        }
+
+        if (hasNext)
+        {
+            var d = _zStairHighlightPolyline[index + 1].WorldPos - _zStairHighlightPolyline[index].WorldPos;
+            var len = d.Length();
+            if (len > 1e-5f)
+                nNext = new Vector2(d.Y / len, -d.X / len);
+            else
+                hasNext = false;
+        }
+
+        if (!hasPrev)
+            return hasNext ? nNext : Vector2.UnitY;
+
+        if (!hasNext)
+            return nPrev;
+
+        var sum = nPrev + nNext;
+        var sumLenSq = sum.LengthSquared();
+        if (sumLenSq <= 1e-4f)
+            return nPrev;
+
+        var avg = sum / MathF.Sqrt(sumLenSq);
+        var denom = Vector2.Dot(avg, nPrev);
+        var scale = denom > 0.25f ? MathF.Min(ZStairHighlightMaxMiterScale, 1f / denom) : ZStairHighlightMaxMiterScale;
+        return avg * scale;
+    }
+
+    private void EmitHighlightQuad(
+        ref int vertCount,
+        Vector2 p0,
+        Vector2 p1,
+        Vector2 p2,
+        Vector2 p3,
+        Color c0,
+        Color c1,
+        Color c2,
+        Color c3)
+    {
+        var v0 = new DrawVertexUV2DColor(p0, Vector2.Zero, c0);
+        var v1 = new DrawVertexUV2DColor(p1, Vector2.Zero, c1);
+        var v2 = new DrawVertexUV2DColor(p2, Vector2.Zero, c2);
+        var v3 = new DrawVertexUV2DColor(p3, Vector2.Zero, c3);
+
+        _zStairHighlightVertices[vertCount++] = v0;
+        _zStairHighlightVertices[vertCount++] = v1;
+        _zStairHighlightVertices[vertCount++] = v2;
+        _zStairHighlightVertices[vertCount++] = v0;
+        _zStairHighlightVertices[vertCount++] = v2;
+        _zStairHighlightVertices[vertCount++] = v3;
+    }
+
+    private static float SmoothStep01(float x)
+    {
+        var t = Math.Clamp(x, 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 
     private static bool TryComputeStairPortalsWorldBox(List<StairPortalDraw> portals, out Box2 box)
@@ -519,7 +783,13 @@ public sealed partial class ScalingViewport
             box = box.Union(portals[i].WorldBounds);
         }
 
-        return !box.IsEmpty();
+        if (box.IsEmpty())
+            return false;
+
+        // Provide a full 1-tile world margin around the portal bounds so aux LightBlur and BlurOntoWalls
+        // illuminate walls on the portal perimeter evenly without crop-border clamping.
+        box = box.Enlarged(ZStairPortalWorldBoxMargin);
+        return true;
     }
 
     private static void AccumulatePoint(Vector2 pt, ref float minX, ref float minY, ref float maxX, ref float maxY)

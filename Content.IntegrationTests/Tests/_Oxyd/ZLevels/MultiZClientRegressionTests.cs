@@ -596,6 +596,30 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                     new Vector2(10.5f, 9.0f),
                     out _), Is.False, "Standing behind ZStairUpper (South) must close the downward portal.");
             });
+
+            // 4) Spawn an adjacent row of WallSolid tiles at (9, 12), (10, 12), (11, 12) on Deck 0 and verify
+            //    angled rays sweeping across the shared seams (x=10, x=11) reach the full wall back face (y≈13.0)
+            //    without collapsing into triangular spikes at tile boundaries.
+            entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid0.Owner, new Vector2(9.5f, 12.5f)));
+            entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid0.Owner, new Vector2(11.5f, 12.5f)));
+
+            for (var i = 0; i <= 24; i++)
+            {
+                var rayAngle = MathHelper.Lerp(-0.45f, 0.45f, i / 24f);
+                var rayDir = straightUpFrustum.ForwardWorld * MathF.Cos(rayAngle) +
+                             straightUpFrustum.RightWorld * MathF.Sin(rayAngle);
+                var dist = stairSys.RayCastTargetDeckWall(
+                    straightUpFrustum.TargetGridUid,
+                    straightUpFrustum.OriginWorld,
+                    rayDir,
+                    straightUpFrustum.MaxRange,
+                    out var hitWall);
+                var endPos = straightUpFrustum.OriginWorld + rayDir * dist;
+
+                Assert.That(hitWall, Is.True, $"Ray {i} must hit the continuous 3-tile WallSolid row.");
+                Assert.That(endPos.Y, Is.InRange(12.98f, 13.00f),
+                    $"Ray {i} across shared wall seam collapsed early at y={endPos.Y:F3} instead of full wall back face.");
+            }
         });
     }
 }

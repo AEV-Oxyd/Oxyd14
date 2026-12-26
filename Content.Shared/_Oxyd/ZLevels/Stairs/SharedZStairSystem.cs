@@ -50,6 +50,9 @@ public sealed partial class SharedZStairSystem : EntitySystem
 
     private const float BackWallPassThreshold = 0.47f;
     private const float BackPortalCutoff = -0.62f;
+    private const float WallBackFaceEpsilon = 0.005f;
+    private const float RayOriginTileHalfMargin = 0.495f;
+    private const float CornerEpsilon = 1e-5f;
 
     public override void Initialize()
     {
@@ -394,8 +397,9 @@ public sealed partial class SharedZStairSystem : EntitySystem
 
     /// <summary>
     /// Performs exact Amanatides-Woo DDA raycasting on the target deck's <see cref="ZOpeningCacheComponent"/>
-    /// in grid-local coordinates, stopping cleanly after revealing the blocking wall's visible face so
-    /// nothing behind walls, closed airlocks, or tinted windows is exposed.
+    /// in grid-local coordinates, traversing continuously through adjacent wall tiles along the front wall layer
+    /// (suppressing internal shared edges between neighboring occluder boxes) so entire walls render cleanly
+    /// without tile-seam spikes while stopping at the wall's exact back face or doorway side edge.
     /// </summary>
     public static float RayCastTargetDeckWallLocal(
         ZOpeningCacheComponent cache,
@@ -428,49 +432,226 @@ public sealed partial class SharedZStairSystem : EntitySystem
             : (stepY < 0 ? (gy - ty) * tileSize / (-dirLocal.Y) : float.PositiveInfinity);
 
         var t = 0f;
+        var backEps = tileSize * WallBackFaceEpsilon;
         const int maxSteps = 96;
 
         for (var step = 0; step < maxSteps; step++)
         {
             var tNext = MathF.Min(tMaxX, tMaxY);
-
-            // Skip checking the starting stairwell tile at step 0; any subsequent occluded tile stops the ray.
-            if (step > 0 && ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty)))
-            {
-                hitWall = true;
-                var wallReveal = MathF.Min(tNext, t + tileSize * 0.90f);
-                return MathF.Min(maxRange, wallReveal);
-            }
-
             if (tNext >= maxRange)
                 return maxRange;
 
             t = tNext;
-            if (tMaxX < tMaxY)
+
+            if (MathF.Abs(tMaxX - tMaxY) <= CornerEpsilon)
             {
-                tx += stepX;
+                // Exact corner crossing between (tx, ty) and (tx + stepX, ty + stepY).
+                var nextX = tx + stepX;
+                var nextY = ty + stepY;
+                var occSideX = ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, ty));
+                var occSideY = ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, nextY));
+                var occDiag = ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, nextY));
+
+                tx = nextX;
+                ty = nextY;
                 tMaxX += tDeltaX;
+                tMaxY += tDeltaY;
+
+                if (occSideX && occSideY)
+                {
+                    if (!occDiag)
+                    {
+                        // Diagonal pinch between two corner-touching walls with open space behind: stop at the corner.
+                        hitWall = true;
+                        return MathF.Min(maxRange, t);
+                    }
+
+                    // Inside L-corner: reveal the corner wall tile up to its exact outer back face.
+                    var cornerExit = MathF.Max(t, MathF.Min(tMaxX, tMaxY) - backEps);
+                    if (cornerExit <= maxRange)
+                    {
+                        hitWall = true;
+                        return cornerExit;
+                    }
+
+                    return maxRange;
+                }
+
+                if (occDiag)
+                {
+                    return TraverseWallSkin(
+                        cache,
+                        tx,
+                        ty,
+                        stepX,
+                        stepY,
+                        t,
+                        tMaxX,
+                        tMaxY,
+                        tDeltaX,
+                        tDeltaY,
+                        maxRange,
+                        backEps,
+                        out hitWall);
+                }
             }
             else if (tMaxY < tMaxX)
             {
                 ty += stepY;
                 tMaxY += tDeltaY;
+
+                if (ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty)))
+                {
+                    return TraverseWallSkin(
+                        cache,
+                        tx,
+                        ty,
+                        stepX,
+                        stepY,
+                        t,
+                        tMaxX,
+                        tMaxY,
+                        tDeltaX,
+                        tDeltaY,
+                        maxRange,
+                        backEps,
+                        out hitWall);
+                }
             }
             else
             {
-                // Exact corner crossing: block rays from leaking diagonally between two corner-touching walls.
-                if (ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx + stepX, ty)) &&
-                    ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty + stepY)))
+                tx += stepX;
+                tMaxX += tDeltaX;
+
+                if (ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty)))
                 {
+                    return TraverseWallSkin(
+                        cache,
+                        tx,
+                        ty,
+                        stepX,
+                        stepY,
+                        t,
+                        tMaxX,
+                        tMaxY,
+                        tDeltaX,
+                        tDeltaY,
+                        maxRange,
+                        backEps,
+                        out hitWall);
+                }
+            }
+        }
+
+        return maxRange;
+    }
+
+    /// <summary>
+    /// Walks along the visible 1-tile-thick front skin of connected occluder tiles (suppressing internal shared edges
+    /// between neighboring wall tiles) until hitting either an open doorway/room edge, a buried 2nd wall layer,
+    /// or the outer back face of an inside L-corner.
+    /// </summary>
+    private static float TraverseWallSkin(
+        ZOpeningCacheComponent cache,
+        int tx,
+        int ty,
+        int stepX,
+        int stepY,
+        float tEnter,
+        float tMaxX,
+        float tMaxY,
+        float tDeltaX,
+        float tDeltaY,
+        float maxRange,
+        float backEps,
+        out bool hitWall)
+    {
+        hitWall = false;
+        var inCorner = false;
+        const int maxWallSteps = 96;
+
+        for (var wallStep = 0; wallStep < maxWallSteps; wallStep++)
+        {
+            var tNext = MathF.Min(tMaxX, tMaxY);
+            if (tNext >= maxRange)
+                return maxRange;
+
+            if (inCorner || MathF.Abs(tMaxX - tMaxY) <= CornerEpsilon)
+            {
+                var cornerStop = MathF.Max(tEnter, tNext - backEps);
+                hitWall = true;
+                return MathF.Min(maxRange, cornerStop);
+            }
+
+            if (tMaxX < tMaxY)
+            {
+                var nextX = tx + stepX;
+                if (stepX == 0 || !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, ty)))
+                {
+                    var exitX = MathF.Max(tEnter, tMaxX - backEps);
                     hitWall = true;
-                    return MathF.Min(maxRange, t + tileSize * 0.25f);
+                    return MathF.Min(maxRange, exitX);
                 }
 
-                tx += stepX;
-                ty += stepY;
-                tMaxX += tDeltaX;
-                tMaxY += tDeltaY;
+                if (stepY != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, ty - stepY)))
+                {
+                    // Next wall tile along X has an exposed front face facing the viewer: continue along wall skin.
+                    tx = nextX;
+                    tMaxX += tDeltaX;
+                }
+                else if (stepY != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty - stepY)))
+                {
+                    // Entering an inside L-corner tile: finish revealing this corner tile, then stop on its outer face.
+                    tx = nextX;
+                    tMaxX += tDeltaX;
+                    inCorner = true;
+                }
+                else
+                {
+                    // Next tile is a buried 2nd-layer wall behind the front wall skin: stop at the back face.
+                    var exitX = MathF.Max(tEnter, tMaxX - backEps);
+                    hitWall = true;
+                    return MathF.Min(maxRange, exitX);
+                }
             }
+            else
+            {
+                var nextY = ty + stepY;
+                if (stepY == 0 || !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, nextY)))
+                {
+                    var exitY = MathF.Max(tEnter, tMaxY - backEps);
+                    hitWall = true;
+                    return MathF.Min(maxRange, exitY);
+                }
+
+                if (stepX != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx - stepX, nextY)))
+                {
+                    // Next wall tile along Y has an exposed front face facing the viewer: continue along wall skin.
+                    ty = nextY;
+                    tMaxY += tDeltaY;
+                }
+                else if (stepX != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx - stepX, ty)))
+                {
+                    // Entering an inside L-corner tile: finish revealing this corner tile, then stop on its outer face.
+                    ty = nextY;
+                    tMaxY += tDeltaY;
+                    inCorner = true;
+                }
+                else
+                {
+                    // Next tile is a buried 2nd-layer wall behind the front wall skin: stop at the back face.
+                    var exitY = MathF.Max(tEnter, tMaxY - backEps);
+                    hitWall = true;
+                    return MathF.Min(maxRange, exitY);
+                }
+            }
+        }
+
+        var fallbackStop = MathF.Max(tEnter, MathF.Min(tMaxX, tMaxY) - backEps);
+        if (fallbackStop <= maxRange)
+        {
+            hitWall = true;
+            return fallbackStop;
         }
 
         return maxRange;
@@ -707,14 +888,22 @@ public sealed partial class SharedZStairSystem : EntitySystem
             if (along < 0.45f)
                 continue;
 
+            var effectiveHalfWidth = frustum.HalfWidth;
+            if (frustum.TargetGridUid.IsValid() &&
+                _gridQuery.TryComp(frustum.TargetGridUid, out var targetGrid) &&
+                targetGrid.TileSize > 0f)
+            {
+                effectiveHalfWidth = MathF.Min(effectiveHalfWidth, RayOriginTileHalfMargin * targetGrid.TileSize);
+            }
+
             // Check cursor against the exact perspective cone/trapezoid bounded by [L, R] and [LeftAngle, RightAngle]
-            var leftEdgeAcross = -frustum.HalfWidth + along * MathF.Tan(frustum.LeftAngle);
-            var rightEdgeAcross = frustum.HalfWidth + along * MathF.Tan(frustum.RightAngle);
+            var leftEdgeAcross = -effectiveHalfWidth + along * MathF.Tan(frustum.LeftAngle);
+            var rightEdgeAcross = effectiveHalfWidth + along * MathF.Tan(frustum.RightAngle);
             if (across < leftEdgeAcross || across > rightEdgeAcross)
                 continue;
 
             var tWidth = Math.Clamp((across - leftEdgeAcross) / MathF.Max(rightEdgeAcross - leftEdgeAcross, 1e-4f), 0f, 1f);
-            var nearAnchor = frustum.OriginWorld + frustum.RightWorld * ((2f * tWidth - 1f) * frustum.HalfWidth);
+            var nearAnchor = frustum.OriginWorld + frustum.RightWorld * ((2f * tWidth - 1f) * effectiveHalfWidth);
             var rayVec = cursorPos.Position - nearAnchor;
             var rayDist = rayVec.Length();
             if (rayDist > frustum.MaxRange || rayDist <= 1e-4f)

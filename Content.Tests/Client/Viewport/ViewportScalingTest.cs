@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Reflection;
 using Content.Client.UserInterface.Controls;
 using Content.Client.Viewport;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Stairs;
 using NUnit.Framework;
 using Robust.Client.UserInterface;
@@ -271,5 +272,152 @@ public sealed class ViewportScalingTest : RobustUnitTest
             out _,
             out _,
             out _), Is.False, "Standing behind stairs must close the portal.");
+    }
+
+    [Test]
+    public void StairPortal_WallRaycastSuppressesSharedOccluderSeamsAndHandlesCorners()
+    {
+        static ZOpeningCacheComponent MakeCache(params Vector2i[] occludedTiles)
+        {
+            var cache = new ZOpeningCacheComponent();
+            foreach (var tile in occludedTiles)
+            {
+                var chunkCoord = ZOpeningCacheComponent.TileToChunk(tile);
+                var local = ZOpeningCacheComponent.TileToLocal(tile, chunkCoord);
+                var bit = 1UL << ZOpeningCacheComponent.LocalToBitIndex(local.X, local.Y);
+                cache.Chunks.TryGetValue(chunkCoord, out var chunk);
+                chunk.OccluderMask |= bit;
+                cache.Chunks[chunkCoord] = chunk;
+            }
+
+            return cache;
+        }
+
+        // 1) Continuous horizontal wall row (6..15, 13): sweep 64 angled rays across ALL internal vertical seams.
+        //    Every single ray must reach the exact back face y = 14.0 (minus 0.005 epsilon) with ZERO seam spikes!
+        var horizCache = MakeCache(
+            new Vector2i(6, 13), new Vector2i(7, 13), new Vector2i(8, 13), new Vector2i(9, 13), new Vector2i(10, 13),
+            new Vector2i(11, 13), new Vector2i(12, 13), new Vector2i(13, 13), new Vector2i(14, 13), new Vector2i(15, 13));
+        var origin = new Vector2(10.5f, 10.5f);
+        for (var i = 0; i <= 64; i++)
+        {
+            var angle = MathHelper.Lerp(-0.72f, 0.72f, i / 64f);
+            var dir = new Vector2(MathF.Sin(angle), MathF.Cos(angle));
+            var dist = SharedZStairSystem.RayCastTargetDeckWallLocal(horizCache, 1f, origin, dir, 9f, out var hitWall);
+            var end = origin + dir * dist;
+
+            Assert.That(hitWall, Is.True, $"Ray {i} (angle={angle:F3}) must hit horizontal wall row.");
+            Assert.That(end.Y, Is.InRange(13.98f, 14.00f),
+                $"Ray {i} (angle={angle:F3}) collapsed early at y={end.Y:F3} (seam spike between adjacent walls).");
+        }
+
+        // 2) Continuous vertical wall column (13, 6..15): sweep angled rays across ALL internal horizontal seams.
+        var vertCache = MakeCache(
+            new Vector2i(13, 6), new Vector2i(13, 7), new Vector2i(13, 8), new Vector2i(13, 9), new Vector2i(13, 10),
+            new Vector2i(13, 11), new Vector2i(13, 12), new Vector2i(13, 13), new Vector2i(13, 14), new Vector2i(13, 15));
+        for (var i = 0; i <= 64; i++)
+        {
+            var angle = MathHelper.Lerp(-0.72f, 0.72f, i / 64f);
+            var dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            var dist = SharedZStairSystem.RayCastTargetDeckWallLocal(vertCache, 1f, origin, dir, 9f, out var hitWall);
+            var end = origin + dir * dist;
+
+            Assert.That(hitWall, Is.True, $"Ray {i} must hit vertical wall column.");
+            Assert.That(end.X, Is.InRange(13.98f, 14.00f),
+                $"Ray {i} collapsed early at x={end.X:F3} (seam spike between adjacent vertical walls).");
+        }
+
+        // 3) Inside L-corner at (8, 13) with a continuing partition wall (7, 13) into another room behind west wall (8, 12):
+        //    Rays sweeping across the corner must reveal corner tile (8, 13) cleanly with NO diagonal notch
+        //    and MUST NOT overshoot past x = 8.0 into room-2 partition wall (7, 13).
+        var cornerCache = MakeCache(
+            new Vector2i(7, 13), new Vector2i(8, 13), new Vector2i(9, 13), new Vector2i(10, 13),
+            new Vector2i(8, 12), new Vector2i(8, 11), new Vector2i(8, 10));
+        var cornerOrigin = new Vector2(10.5f, 11.5f);
+        // Aim squarely through exact inside corner (9.0, 13.0) and neighboring angles on both sides
+        var exactCornerDir = Vector2.Normalize(new Vector2(9.0f, 13.0f) - cornerOrigin);
+        var exactCornerDist = SharedZStairSystem.RayCastTargetDeckWallLocal(cornerCache, 1f, cornerOrigin, exactCornerDir, 9f, out var exactCornerHit);
+        var exactCornerEnd = cornerOrigin + exactCornerDir * exactCornerDist;
+        Assert.Multiple(() =>
+        {
+            Assert.That(exactCornerHit, Is.True);
+            Assert.That(exactCornerEnd.X, Is.InRange(7.99f, 8.02f),
+                "Exact inside-corner ray must traverse through corner tile (8, 13) to its outer west face x=8.0.");
+            Assert.That(exactCornerEnd.Y, Is.InRange(13.95f, 14.00f),
+                "Exact inside-corner ray must reach outer boundary of corner tile (8, 13) with no notch.");
+        });
+
+        for (var i = 0; i <= 40; i++)
+        {
+            var targetX = MathHelper.Lerp(8.0f, 10.5f, i / 40f);
+            var targetY = targetX < 9.0f ? MathHelper.Lerp(11.5f, 13.0f, (targetX - 8.0f)) : 13.0f;
+            var dir = Vector2.Normalize(new Vector2(targetX, targetY) - cornerOrigin);
+            var dist = SharedZStairSystem.RayCastTargetDeckWallLocal(cornerCache, 1f, cornerOrigin, dir, 9f, out var hitWall);
+            var end = cornerOrigin + dir * dist;
+
+            Assert.That(hitWall, Is.True);
+            Assert.That(end.X, Is.GreaterThanOrEqualTo(7.99f),
+                $"Ray {i} overshot behind inside L-corner into adjacent room partition wall (x={end.X:F3}).");
+            Assert.That(end.Y, Is.LessThanOrEqualTo(14.00f));
+        }
+
+        // 4) Exposed corner of horizontal wall (9..11, 13) viewed from a shallow angle:
+        //    Ray hitting west face of (9, 13) just above (9, 13) must continue across seam into (10, 13) to y=14.0.
+        var exposedCache = MakeCache(new Vector2i(9, 13), new Vector2i(10, 13), new Vector2i(11, 13));
+        var exposedOrigin = new Vector2(6.5f, 11.5f);
+        var exposedDir = Vector2.Normalize(new Vector2(9.0f, 13.05f) - exposedOrigin);
+        var exposedDist = SharedZStairSystem.RayCastTargetDeckWallLocal(exposedCache, 1f, exposedOrigin, exposedDir, 10f, out var exposedHit);
+        var exposedEnd = exposedOrigin + exposedDir * exposedDist;
+        Assert.Multiple(() =>
+        {
+            Assert.That(exposedHit, Is.True);
+            Assert.That(exposedEnd.Y, Is.InRange(13.98f, 14.00f),
+                $"Shallow ray grazing exposed corner must traverse to wall back face y=14.0, got y={exposedEnd.Y:F3}.");
+        });
+
+        // 5) Open doorway next to wall: wall (9, 13), open (10, 13), wall (11, 13).
+        //    Wall-grazing ray stops at x = 10.0; open doorway ray clears both jambs and passes freely to maxRange.
+        var doorwayCache = MakeCache(new Vector2i(8, 13), new Vector2i(9, 13), new Vector2i(11, 13));
+        var doorOrigin = new Vector2(9.6f, 11.5f);
+        var wallJambDir = Vector2.Normalize(new Vector2(9.85f, 13.0f) - doorOrigin);
+        var wallJambDist = SharedZStairSystem.RayCastTargetDeckWallLocal(doorwayCache, 1f, doorOrigin, wallJambDir, 8f, out var wallJambHit);
+        var wallJambEnd = doorOrigin + wallJambDir * wallJambDist;
+
+        var openDoorDir = Vector2.Normalize(new Vector2(10.15f, 13.0f) - doorOrigin);
+        var openDoorDist = SharedZStairSystem.RayCastTargetDeckWallLocal(doorwayCache, 1f, doorOrigin, openDoorDir, 8f, out var openDoorHit);
+        Assert.Multiple(() =>
+        {
+            Assert.That(wallJambHit, Is.True);
+            Assert.That(wallJambEnd.X, Is.LessThanOrEqualTo(10.00f), "Ray entering wall must stop on doorway jamb x=10.0.");
+            Assert.That(openDoorHit, Is.False, "Ray through open doorway tile (10, 13) must pass unblocked.");
+            Assert.That(openDoorDist, Is.EqualTo(8f).Within(0.01f));
+        });
+
+        // 6) Diagonal pinch corner ((8, 12) and (9, 13) occluded, (8, 13) open): must NOT leak through pinch.
+        var pinchCache = MakeCache(new Vector2i(8, 12), new Vector2i(9, 13));
+        var pinchOrigin = new Vector2(10.0f, 12.0f);
+        var pinchDir = Vector2.Normalize(new Vector2(-1f, 1f));
+        var pinchDist = SharedZStairSystem.RayCastTargetDeckWallLocal(pinchCache, 1f, pinchOrigin, pinchDir, 8f, out var pinchHit);
+        var pinchEnd = pinchOrigin + pinchDir * pinchDist;
+        Assert.Multiple(() =>
+        {
+            Assert.That(pinchHit, Is.True, "Diagonal pinch between two corner-touching walls must block rays.");
+            Assert.That(pinchEnd.X, Is.GreaterThanOrEqualTo(8.99f));
+            Assert.That(pinchEnd.Y, Is.LessThanOrEqualTo(13.01f));
+        });
+
+        // 7) 2-tile-thick solid wall block (rows 13 and 14 both occluded): must stop at back of front layer (y=14.0).
+        var thickCache = MakeCache(
+            new Vector2i(9, 13), new Vector2i(10, 13), new Vector2i(11, 13),
+            new Vector2i(9, 14), new Vector2i(10, 14), new Vector2i(11, 14));
+        var thickDir = Vector2.Normalize(new Vector2(0.35f, 1f));
+        var thickDist = SharedZStairSystem.RayCastTargetDeckWallLocal(thickCache, 1f, origin, thickDir, 9f, out var thickHit);
+        var thickEnd = origin + thickDir * thickDist;
+        Assert.Multiple(() =>
+        {
+            Assert.That(thickHit, Is.True);
+            Assert.That(thickEnd.Y, Is.InRange(13.98f, 14.00f),
+                $"Ray hitting 2-tile-thick wall must stop at back of front layer y=14.0, got y={thickEnd.Y:F3}.");
+        });
     }
 }
