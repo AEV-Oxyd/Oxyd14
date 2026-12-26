@@ -2,9 +2,11 @@ using System.Numerics;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared.Doors;
+using Content.Shared.Doors.Components;
 using Content.Shared.Maps;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Network;
 
 namespace Content.Shared._Oxyd.ZLevels.Systems;
 
@@ -17,6 +19,7 @@ namespace Content.Shared._Oxyd.ZLevels.Systems;
 /// </summary>
 public sealed partial class ZOpeningCacheSystem : EntitySystem
 {
+    [Dependency] private INetManager _net = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedZLevelsSystem _zLevels = default!;
@@ -28,12 +31,13 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     private EntityQuery<MapComponent> _mapQuery;
     private EntityQuery<ZMapComponent> _zMapQuery;
     private EntityQuery<OccluderComponent> _occluderQuery;
+    private EntityQuery<DoorComponent> _doorQuery;
     private EntityQuery<TransformComponent> _xformQuery;
 
     private const int MaxClientShadowcastRadius = 36;
     private const int ScratchGridSide = (MaxClientShadowcastRadius + 1) * 2 + 1;
     private const float EdgePeekMargin = 0.28f;
-    private const float LowerContentBoxPadding = 2.0f;
+    private const float LowerContentBoxPadding = 3.0f;
     private const LookupFlags LowerContentLookupFlags =
         LookupFlags.Approximate | LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Sundries;
 
@@ -57,6 +61,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     private readonly bool[] _visitedScratch = new bool[ScratchGridSide * ScratchGridSide];
     private readonly List<Vector2i> _cascadeTilesA = new(128);
     private readonly List<Vector2i> _cascadeTilesB = new(128);
+    private readonly List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> _visibleDecksScratch = new(8);
     private List<Entity<MapGridComponent>> _gridsScratch = new(8);
 
     // Client per-frame Deck 0 visible-opening cache (invalidated on eye tile / edge-peek / viewport / cache revision change)
@@ -77,6 +82,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         _mapQuery = GetEntityQuery<MapComponent>();
         _zMapQuery = GetEntityQuery<ZMapComponent>();
         _occluderQuery = GetEntityQuery<OccluderComponent>();
+        _doorQuery = GetEntityQuery<DoorComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
     }
 
@@ -90,6 +96,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         _shadowStack.Clear();
         _cascadeTilesA.Clear();
         _cascadeTilesB.Clear();
+        _visibleDecksScratch.Clear();
         _gridsScratch.Clear();
     }
 
@@ -391,6 +398,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         var bit = 1UL << ZOpeningCacheComponent.LocalToBitIndex(local.X, local.Y);
 
         var hasEnabledOccluder = false;
+        var isClient = _net.IsClient;
         var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tileIndices);
         while (anchored.MoveNext(out var anchoredUid))
         {
@@ -399,6 +407,12 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
 
             if (_occluderQuery.TryComp(anchoredUid.Value, out var occ) && occ.Enabled)
             {
+                // On client, SharedDoorSystem disables OccluderComponent mid-open without raising another
+                // DoorStateChangedEvent until DoorState.Open; treat actively opening doors as non-occluding
+                // so lower decks behind opening airlocks never flicker black during the open animation.
+                if (isClient && _doorQuery.TryComp(anchoredUid.Value, out var door) && door.State == DoorState.Opening)
+                    continue;
+
                 hasEnabledOccluder = true;
                 break;
             }
@@ -471,7 +485,6 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     /// with only lower Z-levels that are actually visible through 2D line-of-sight downward openings
     /// (respecting <c>OccluderMask</c> when <paramref name="drawFov"/> is true) and contain at least one
     /// populated grid chunk or entity intersecting the visible opening aperture.
-    /// Caches Deck 0 shadowcast results across frames when the viewer stays on the same tile and cache revisions are unchanged.
     /// </summary>
     public void CollectVisibleLowerDecks(
         EntityUid currentMapUid,
@@ -481,6 +494,41 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         bool drawFov,
         int maxBelowRender,
         List<(EntityUid MapUid, MapId MapId, int Depth)> visibleLowerDecks)
+    {
+        visibleLowerDecks.Clear();
+        _visibleDecksScratch.Clear();
+        CollectVisibleLowerDecks(
+            currentMapUid,
+            currentMapId,
+            eyeWorldPos,
+            viewportWorldBounds,
+            drawFov,
+            maxBelowRender,
+            _visibleDecksScratch);
+
+        for (var i = 0; i < _visibleDecksScratch.Count; i++)
+        {
+            var entry = _visibleDecksScratch[i];
+            visibleLowerDecks.Add((entry.MapUid, entry.MapId, entry.Depth));
+        }
+
+        _visibleDecksScratch.Clear();
+    }
+
+    /// <summary>
+    /// Populates <paramref name="visibleLowerDecks"/> (ordered Deck -1, Deck -2, ..., up to <paramref name="maxBelowRender"/>)
+    /// along with each deck's tight visible <c>WorldApertureBounds</c> (clamped to <paramref name="viewportWorldBounds"/>)
+    /// so <c>ScalingViewport</c> can crop auxiliary renders to only the visible opening footprint.
+    /// Caches Deck 0 shadowcast results across frames when the viewer stays on the same tile and cache revisions are unchanged.
+    /// </summary>
+    public void CollectVisibleLowerDecks(
+        EntityUid currentMapUid,
+        MapId currentMapId,
+        Vector2 eyeWorldPos,
+        Box2 viewportWorldBounds,
+        bool drawFov,
+        int maxBelowRender,
+        List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> visibleLowerDecks)
     {
         visibleLowerDecks.Clear();
         if (maxBelowRender <= 0 ||
@@ -587,10 +635,14 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
             }
 
             var lowerDepth = probeDepth - 1;
-            var apertureWorldBox = TransformBox(activeLocalBox, worldMatrix0).Enlarged(LowerContentBoxPadding);
+            var rawApertureWorld = TransformBox(activeLocalBox, worldMatrix0);
+            var clampedApertureWorld = rawApertureWorld.Intersect(viewportWorldBounds);
+            if (clampedApertureWorld.IsEmpty())
+                clampedApertureWorld = viewportWorldBounds;
 
-            if (HasLowerMapContentInWorldBox(lowerMapUid, lowerMapComp.MapId, apertureWorldBox))
-                visibleLowerDecks.Add((lowerMapUid, lowerMapComp.MapId, lowerDepth));
+            var contentQueryBox = rawApertureWorld.Enlarged(LowerContentBoxPadding);
+            if (HasLowerMapContentInWorldBox(lowerMapUid, lowerMapComp.MapId, contentQueryBox))
+                visibleLowerDecks.Add((lowerMapUid, lowerMapComp.MapId, lowerDepth, clampedApertureWorld));
 
             if (step < maxBelowRender)
             {
@@ -688,7 +740,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         int currentDepth,
         Box2 viewportWorldBounds,
         int maxBelowRender,
-        List<(EntityUid MapUid, MapId MapId, int Depth)> visibleLowerDecks)
+        List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> visibleLowerDecks)
     {
         var paddedWorldBox = viewportWorldBounds.Enlarged(LowerContentBoxPadding);
         var probeMapUid = currentMapUid;
@@ -704,7 +756,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
 
             var lowerDepth = probeDepth - 1;
             if (HasLowerMapContentInWorldBox(lowerMapUid, lowerMapComp.MapId, paddedWorldBox))
-                visibleLowerDecks.Add((lowerMapUid, lowerMapComp.MapId, lowerDepth));
+                visibleLowerDecks.Add((lowerMapUid, lowerMapComp.MapId, lowerDepth, viewportWorldBounds));
 
             if (step < maxBelowRender && IsWorldBoxFullyCoveredOpaque(lowerMapComp.MapId, viewportWorldBounds))
                 break;
@@ -878,15 +930,20 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
                         var blocked = IsTileOccluded(cache, tile);
                         if (blocked)
                         {
+                            // Tight-shadow (permissive) wall slopes for client rendering: contiguous solid room
+                            // barriers remain 100% blocked, while single pillars/doorframe corners never over-occlude
+                            // openings that are still visible in Clyde's continuous FOV.
+                            var blockLeft = (col - 0.5f) / MathF.Max(0.5f, row - 0.5f);
+                            var blockRight = (col + 0.5f) / (row + 0.5f);
                             if (!prevBlocked)
                             {
-                                var gapMax = MathF.Min(maxSlope, leftSlope);
+                                var gapMax = MathF.Min(maxSlope, blockLeft);
                                 if (gapMax >= nextMinSlope)
                                     _shadowStack.Push((row + 1, nextMinSlope, gapMax));
                             }
 
                             prevBlocked = true;
-                            nextMinSlope = MathF.Max(nextMinSlope, rightSlope);
+                            nextMinSlope = MathF.Max(nextMinSlope, blockRight);
                         }
                         else
                         {

@@ -145,6 +145,14 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
                     // for each tile and its gas --->
                     foreach (var chunk in comp.Chunks.Values)
                     {
+                        if (chunk.Origin.X + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Left ||
+                            chunk.Origin.X > localBounds.Right ||
+                            chunk.Origin.Y + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Bottom ||
+                            chunk.Origin.Y > localBounds.Top)
+                        {
+                            continue;
+                        }
+
                         var enumerator = new GasChunkEnumerator(chunk);
 
                         while (enumerator.MoveNext(out var tileGas))

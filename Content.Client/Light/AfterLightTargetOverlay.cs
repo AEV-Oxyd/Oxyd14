@@ -21,6 +21,12 @@ public sealed partial class AfterLightTargetOverlay : Overlay
         ZIndex = ContentZIndex;
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye != null &&
+               _overlay.GetOverlay<BeforeLightTargetOverlay>().IsActiveForCurrentPass;
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         var viewport = args.Viewport;

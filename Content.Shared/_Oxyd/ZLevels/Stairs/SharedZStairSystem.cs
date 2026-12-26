@@ -2,15 +2,34 @@ using System.Numerics;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared._Oxyd.ZLevels.Systems;
+using Content.Shared.Movement.Pulling.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Events;
 
 namespace Content.Shared._Oxyd.ZLevels.Stairs;
 
 /// <summary>
+/// Viewer-oriented perspective cone / convex-trapezoid frustum for looking through a staircase
+/// onto the adjacent Z-level (before per-ray target-deck wall clipping).
+/// </summary>
+public readonly record struct StairPortalFrustum(
+    Vector2 OriginWorld,
+    Vector2 RightWorld,
+    Vector2 ForwardWorld,
+    float HalfWidth,
+    float LeftAngle,
+    float RightAngle,
+    float MaxRange,
+    float VisibilityAlpha,
+    MapId TargetMapId,
+    EntityUid TargetGridUid);
+
+/// <summary>
 /// Auto-links complementary lower/upper <see cref="ZStairComponent"/> pairs across Z-levels,
-/// computes wall-clamped upward stair portal apertures for continuous rendering, and resolves
-/// cross-stair cursor picking onto Deck <c>+1</c>.
+/// enforces directional back-wall collision blocking (keeping entrance and sides open),
+/// computes viewer-oriented wall-clipped stair portal cones, and resolves cross-stair cursor picking onto Deck <c>+1</c>.
 /// </summary>
 public sealed partial class SharedZStairSystem : EntitySystem
 {
@@ -18,11 +37,19 @@ public sealed partial class SharedZStairSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedZLevelsSystem _zLevels = default!;
     [Dependency] private ZOpeningCacheSystem _openingCache = default!;
+    [Dependency] private PullingSystem _pulling = default!;
 
     private EntityQuery<ZStairComponent> _stairQuery;
     private EntityQuery<ZLevelHighGroundComponent> _highGroundQuery;
+    private EntityQuery<ZPhysicsComponent> _zPhysQuery;
     private EntityQuery<MapGridComponent> _gridQuery;
     private EntityQuery<TransformComponent> _xformQuery;
+
+    public const float MaxPortalHalfFovRad = 44f * MathF.PI / 180f;
+    public const float MaxPortalEdgeAngleRad = 80f * MathF.PI / 180f;
+
+    private const float BackWallPassThreshold = 0.47f;
+    private const float BackPortalCutoff = -0.62f;
 
     public override void Initialize()
     {
@@ -30,20 +57,73 @@ public sealed partial class SharedZStairSystem : EntitySystem
 
         _stairQuery = GetEntityQuery<ZStairComponent>();
         _highGroundQuery = GetEntityQuery<ZLevelHighGroundComponent>();
+        _zPhysQuery = GetEntityQuery<ZPhysicsComponent>();
         _gridQuery = GetEntityQuery<MapGridComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStairPreventCollide(Entity<ZStairComponent> ent, ref PreventCollideEvent args)
+    {
+        if (args.Cancelled || !args.OurFixture.Hard || !args.OtherFixture.Hard)
+            return;
+
+        if (!_xformQuery.TryComp(ent.Owner, out var stairXform) || !stairXform.Anchored ||
+            !_xformQuery.TryComp(args.OtherEntity, out var otherXform))
+        {
+            return;
+        }
+
+        // Entities already on the stair ramp / transitioning decks (or pulled by one) pass freely.
+        if (_zPhysQuery.TryComp(args.OtherEntity, out var zPhys) &&
+            (zPhys.DescendingStair || zPhys.CachedStickyGround || zPhys.LocalPosition > 0.25f))
+        {
+            args.Cancelled = true;
+            return;
+        }
+
+        if (_pulling.GetPuller(args.OtherEntity) is { } puller &&
+            _zPhysQuery.TryComp(puller, out var pullerZPhys) &&
+            (pullerZPhys.DescendingStair || pullerZPhys.CachedStickyGround || pullerZPhys.LocalPosition > 0.25f))
+        {
+            args.Cancelled = true;
+            return;
+        }
+
+        // The directional back-wall fixture sits on the edge in the direction the stairs point
+        // (+Y on ZStairLower, -Y on ZStairUpper). Approaching from the entrance or either open side
+        // puts the entity center at along < BackWallPassThreshold -> cancel collision so sides & front stay open;
+        // approaching from behind (along >= BackWallPassThreshold) collides solidly like a wall.
+        var stairWorldPos = _transform.GetWorldPosition(stairXform);
+        var otherWorldPos = _transform.GetWorldPosition(otherXform);
+        var blockDir = GetStairPointingWorldDir(ent);
+        var along = Vector2.Dot(otherWorldPos - stairWorldPos, blockDir);
+
+        if (along < BackWallPassThreshold)
+            args.Cancelled = true;
     }
 
     [SubscribeLocalEvent]
     private void OnStairStartup(Entity<ZStairComponent> ent, ref ComponentStartup args)
     {
         TryAutoLink(ent);
+        var ev = new ZStairStateChangedEvent(ent.Owner, Removed: false);
+        RaiseLocalEvent(ref ev);
     }
 
     [SubscribeLocalEvent]
     private void OnStairShutdown(Entity<ZStairComponent> ent, ref ComponentShutdown args)
     {
         Unlink(ent);
+        var ev = new ZStairStateChangedEvent(ent.Owner, Removed: true);
+        RaiseLocalEvent(ref ev);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStairTerminating(Entity<ZStairComponent> ent, ref EntityTerminatingEvent args)
+    {
+        var ev = new ZStairStateChangedEvent(ent.Owner, Removed: true);
+        RaiseLocalEvent(ref ev);
     }
 
     [SubscribeLocalEvent]
@@ -53,6 +133,16 @@ public sealed partial class SharedZStairSystem : EntitySystem
             TryAutoLink(ent);
         else
             Unlink(ent);
+
+        var ev = new ZStairStateChangedEvent(ent.Owner, Removed: !args.Anchored);
+        RaiseLocalEvent(ref ev);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStairParentChanged(Entity<ZStairComponent> ent, ref EntParentChangedMessage args)
+    {
+        var ev = new ZStairStateChangedEvent(ent.Owner, Removed: false);
+        RaiseLocalEvent(ref ev);
     }
 
     [SubscribeLocalEvent]
@@ -154,7 +244,266 @@ public sealed partial class SharedZStairSystem : EntitySystem
     }
 
     /// <summary>
-    /// Computes the world-space upward stair portal rectangle for a lower stair, clamping its peek depth
+    /// Computes the world-space direction the stair points toward its destination deck:
+    /// <c>+ascentDir</c> for <c>ZStairLower</c> (upward) and <c>-ascentDir</c> for <c>ZStairUpper</c> (downward).
+    /// Also corresponds to the edge where the stair's directional back-wall blocks entry from behind.
+    /// </summary>
+    public Vector2 GetStairPointingWorldDir(Entity<ZStairComponent> stair)
+    {
+        if (!stair.Comp.IsUpper)
+            return GetStairAscentWorldDir(stair.Owner);
+
+        var ascentRefUid = stair.Comp.PairedStair is { } paired &&
+                           !TerminatingOrDeleted(paired) &&
+                           _xformQuery.HasComp(paired)
+            ? paired
+            : stair.Owner;
+        return -GetStairAscentWorldDir(ascentRefUid);
+    }
+
+    /// <summary>
+    /// Pure viewer-angle optical frustum computation for looking through a staircase mouth onto the adjacent deck.
+    /// Standing straight in front yields a wide symmetric cone; moving to either side narrows the cone and shifts
+    /// it toward the opposite side of the stairs; moving behind the stairs closes the portal cleanly.
+    /// </summary>
+    public static bool TryComputeViewerPortalAngles(
+        Vector2 eyeWorldPos,
+        Vector2 apertureCenterWorld,
+        Vector2 forwardDirWorld,
+        Vector2 rightDirWorld,
+        float maxPeekDepth,
+        out float leftAngle,
+        out float rightAngle,
+        out float effectiveReach,
+        out float visibilityAlpha)
+    {
+        leftAngle = 0f;
+        rightAngle = 0f;
+        effectiveReach = 0f;
+        visibilityAlpha = 0f;
+
+        var toEye = eyeWorldPos - apertureCenterWorld;
+        var frontDist = -Vector2.Dot(toEye, forwardDirWorld);
+        var sideOffset = Vector2.Dot(toEye, rightDirWorld);
+
+        // Viewer is behind the stair's back wall -> cannot see through the solid back of the staircase.
+        if (frontDist <= BackPortalCutoff)
+            return false;
+
+        // Smooth blend = 1 while standing on the stair tile itself (all the way up to the back-wall rim
+        // before deck transition) so crossing apertureCenter never snaps or narrows prematurely.
+        var sideProx = 1f - SmoothStep(0.45f, 0.85f, MathF.Abs(sideOffset));
+        var frontProx = SmoothStep(BackPortalCutoff, -0.46f, frontDist) * (1f - SmoothStep(0.35f, 0.95f, frontDist));
+        var onStairBlend = sideProx * frontProx;
+
+        float rawCosTheta;
+        float rawCenterAngle;
+        float eyeDist;
+
+        if (frontDist <= 0.01f)
+        {
+            rawCosTheta = 0f;
+            rawCenterAngle = sideOffset >= 0f ? -MaxPortalEdgeAngleRad : MaxPortalEdgeAngleRad;
+            eyeDist = MathF.Abs(sideOffset);
+        }
+        else
+        {
+            eyeDist = MathF.Sqrt(frontDist * frontDist + sideOffset * sideOffset);
+            rawCosTheta = Math.Clamp(frontDist / MathF.Max(eyeDist, 1e-4f), 0f, 1f);
+            // Moving toward +right (sideOffset > 0) aims the cone toward -right (opposite/left side).
+            rawCenterAngle = MathF.Atan2(-sideOffset, frontDist);
+        }
+
+        var alignment = MathHelper.Lerp(rawCosTheta, 1f, onStairBlend);
+        visibilityAlpha = SmoothStep(0.08f, 0.28f, alignment);
+        if (visibilityAlpha <= 0.001f)
+            return false;
+
+        var centerAngle = MathHelper.Lerp(rawCenterAngle, 0f, onStairBlend);
+        var distFactor = MathHelper.Lerp(1.0f, 0.62f, SmoothStep(1.5f, 8.0f, eyeDist));
+        var halfFov = MaxPortalHalfFovRad * MathF.Pow(alignment, 0.85f) * distFactor;
+
+        leftAngle = Math.Clamp(centerAngle - halfFov, -MaxPortalEdgeAngleRad, MaxPortalEdgeAngleRad);
+        rightAngle = Math.Clamp(centerAngle + halfFov, -MaxPortalEdgeAngleRad, MaxPortalEdgeAngleRad);
+        if (rightAngle - leftAngle < 0.02f)
+            return false;
+
+        var baseDepth = MathF.Max(0.5f, maxPeekDepth);
+        effectiveReach = baseDepth * (0.35f + 0.65f * alignment);
+        return effectiveReach > 0.25f;
+    }
+
+    /// <summary>
+    /// Computes the viewer-oriented perspective cone / convex-trapezoid frustum for either an upward
+    /// (<c>!IsUpper</c> -> Deck <c>+1</c>) or downward (<c>IsUpper</c> -> Deck <c>-1</c>) stair entity.
+    /// </summary>
+    public bool TryComputeStairPortalFrustum(
+        Entity<ZStairComponent> stair,
+        Vector2 eyeWorldPos,
+        out StairPortalFrustum frustum)
+    {
+        frustum = default;
+        if (!_xformQuery.TryComp(stair.Owner, out var xform) || !xform.Anchored)
+            return false;
+
+        var deltaZ = stair.Comp.IsUpper ? -1 : 1;
+        if (xform.MapUid is not { } sourceMapUid ||
+            !_zLevels.TryGetMapOffset(sourceMapUid, deltaZ, out var targetMapUid) ||
+            !TryComp<MapComponent>(targetMapUid, out var targetMapComp))
+        {
+            return false;
+        }
+
+        var stairWorldPos = _transform.GetWorldPosition(xform);
+        var forwardDir = GetStairPointingWorldDir(stair);
+        var rightDir = new Vector2(forwardDir.Y, -forwardDir.X);
+        var halfWidth = MathF.Max(0.25f, stair.Comp.PortalHalfWidth);
+        var startOffset = stair.Comp.IsUpper
+            ? MathF.Max(0f, stair.Comp.PortalStartOffset)
+            : stair.Comp.PortalStartOffset;
+        var originWorld = stairWorldPos + forwardDir * startOffset;
+
+        if (!TryComputeViewerPortalAngles(
+                eyeWorldPos,
+                originWorld,
+                forwardDir,
+                rightDir,
+                stair.Comp.PortalPeekDepth,
+                out var leftAngle,
+                out var rightAngle,
+                out var effectiveReach,
+                out var visibilityAlpha))
+        {
+            return false;
+        }
+
+        var targetGridUid = ResolveTargetDeckGrid(xform, stairWorldPos, deltaZ, targetMapComp.MapId);
+        frustum = new StairPortalFrustum(
+            originWorld,
+            rightDir,
+            forwardDir,
+            halfWidth,
+            leftAngle,
+            rightAngle,
+            effectiveReach,
+            visibilityAlpha,
+            targetMapComp.MapId,
+            targetGridUid);
+        return true;
+    }
+
+    /// <summary>
+    /// Performs exact Amanatides-Woo DDA raycasting on the target deck's <see cref="ZOpeningCacheComponent"/>
+    /// in grid-local coordinates, stopping cleanly after revealing the blocking wall's visible face so
+    /// nothing behind walls, closed airlocks, or tinted windows is exposed.
+    /// </summary>
+    public static float RayCastTargetDeckWallLocal(
+        ZOpeningCacheComponent cache,
+        float tileSize,
+        Vector2 originLocal,
+        Vector2 dirLocal,
+        float maxRange,
+        out bool hitWall)
+    {
+        hitWall = false;
+        if (tileSize <= 0f || maxRange <= 0f)
+            return maxRange;
+
+        var gx = originLocal.X / tileSize;
+        var gy = originLocal.Y / tileSize;
+        var tx = (int) MathF.Floor(gx);
+        var ty = (int) MathF.Floor(gy);
+
+        var stepX = dirLocal.X > 1e-6f ? 1 : (dirLocal.X < -1e-6f ? -1 : 0);
+        var stepY = dirLocal.Y > 1e-6f ? 1 : (dirLocal.Y < -1e-6f ? -1 : 0);
+
+        var tDeltaX = stepX != 0 ? MathF.Abs(tileSize / dirLocal.X) : float.PositiveInfinity;
+        var tDeltaY = stepY != 0 ? MathF.Abs(tileSize / dirLocal.Y) : float.PositiveInfinity;
+
+        var tMaxX = stepX > 0
+            ? ((tx + 1) - gx) * tileSize / dirLocal.X
+            : (stepX < 0 ? (gx - tx) * tileSize / (-dirLocal.X) : float.PositiveInfinity);
+        var tMaxY = stepY > 0
+            ? ((ty + 1) - gy) * tileSize / dirLocal.Y
+            : (stepY < 0 ? (gy - ty) * tileSize / (-dirLocal.Y) : float.PositiveInfinity);
+
+        var t = 0f;
+        const int maxSteps = 96;
+
+        for (var step = 0; step < maxSteps; step++)
+        {
+            var tNext = MathF.Min(tMaxX, tMaxY);
+
+            // Skip checking the starting stairwell tile at step 0; any subsequent occluded tile stops the ray.
+            if (step > 0 && ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty)))
+            {
+                hitWall = true;
+                var wallReveal = MathF.Min(tNext, t + tileSize * 0.90f);
+                return MathF.Min(maxRange, wallReveal);
+            }
+
+            if (tNext >= maxRange)
+                return maxRange;
+
+            t = tNext;
+            if (tMaxX < tMaxY)
+            {
+                tx += stepX;
+                tMaxX += tDeltaX;
+            }
+            else if (tMaxY < tMaxX)
+            {
+                ty += stepY;
+                tMaxY += tDeltaY;
+            }
+            else
+            {
+                // Exact corner crossing: block rays from leaking diagonally between two corner-touching walls.
+                if (ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx + stepX, ty)) &&
+                    ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty + stepY)))
+                {
+                    hitWall = true;
+                    return MathF.Min(maxRange, t + tileSize * 0.25f);
+                }
+
+                tx += stepX;
+                ty += stepY;
+                tMaxX += tDeltaX;
+                tMaxY += tDeltaY;
+            }
+        }
+
+        return maxRange;
+    }
+
+    /// <summary>
+    /// World-space convenience wrapper around <see cref="RayCastTargetDeckWallLocal"/>.
+    /// </summary>
+    public float RayCastTargetDeckWall(
+        EntityUid targetGridUid,
+        Vector2 rayOriginWorld,
+        Vector2 rayDirWorld,
+        float maxRange,
+        out bool hitWall)
+    {
+        hitWall = false;
+        if (!targetGridUid.IsValid() || !_gridQuery.TryComp(targetGridUid, out var targetGrid) || targetGrid.TileSize <= 0f)
+            return maxRange;
+
+        var invMatrix = _transform.GetInvWorldMatrix(targetGridUid);
+        var originLocal = Vector2.Transform(rayOriginWorld, invMatrix);
+        var dirLocal = Vector2.TransformNormal(rayDirWorld, invMatrix);
+        var len = dirLocal.Length();
+        if (len <= 1e-6f)
+            return maxRange;
+
+        dirLocal /= len;
+        var cache = _openingCache.EnsureCache(targetGridUid, targetGrid);
+        return RayCastTargetDeckWallLocal(cache, targetGrid.TileSize, originLocal, dirLocal, maxRange, out hitWall);
+    }
+
+    /// <summary>
+    /// Computes the world-space upward stair portal center-axis parameters for a lower stair, clamping its peek depth
     /// against solid occluders (walls) on Deck <c>+1</c> so the portal never floats past an upper wall.
     /// </summary>
     public bool TryGetUpwardStairPortal(
@@ -190,48 +539,104 @@ public sealed partial class SharedZStairSystem : EntitySystem
         halfWidth = MathF.Max(0.25f, lowerStair.Comp.PortalHalfWidth);
 
         var maxDepth = MathF.Max(0.5f, lowerStair.Comp.PortalPeekDepth);
-        effectiveDepth = ClampPeekDepthAgainstUpperWalls(
-            lowerStair.Owner,
+        effectiveDepth = ClampPeekDepthAgainstTargetWalls(
             xform,
             stairWorldPos,
             forwardDirWorld,
             lowerStair.Comp.PortalStartOffset,
             maxDepth,
+            deltaZ: 1,
             upperMapId);
 
         portalOriginWorld = stairWorldPos + forwardDirWorld * lowerStair.Comp.PortalStartOffset;
         return effectiveDepth > 0.25f;
     }
 
-    private float ClampPeekDepthAgainstUpperWalls(
-        EntityUid lowerStairUid,
-        TransformComponent lowerXform,
+    /// <summary>
+    /// Computes the world-space downward stair portal center-axis parameters for an upper stairwell entry
+    /// (<see cref="ZStairComponent.IsUpper"/>), extending in the descent direction (<c>-ascentDir</c>)
+    /// and clamping its peek depth against solid occluders (walls) on Deck <c>-1</c>.
+    /// </summary>
+    public bool TryGetDownwardStairPortal(
+        Entity<ZStairComponent> upperStair,
+        out Vector2 portalOriginWorld,
+        out Vector2 rightDirWorld,
+        out Vector2 forwardDirWorld,
+        out float halfWidth,
+        out float effectiveDepth,
+        out MapId lowerMapId)
+    {
+        portalOriginWorld = default;
+        rightDirWorld = default;
+        forwardDirWorld = default;
+        halfWidth = 0f;
+        effectiveDepth = 0f;
+        lowerMapId = MapId.Nullspace;
+
+        if (!upperStair.Comp.IsUpper || !_xformQuery.TryComp(upperStair.Owner, out var xform) || !xform.Anchored)
+            return false;
+
+        if (xform.MapUid is not { } upperMapUid ||
+            !_zLevels.TryGetMapOffset(upperMapUid, -1, out var lowerMapUid) ||
+            !TryComp<MapComponent>(lowerMapUid, out var lowerMapComp))
+        {
+            return false;
+        }
+
+        lowerMapId = lowerMapComp.MapId;
+        var stairWorldPos = _transform.GetWorldPosition(xform);
+        forwardDirWorld = GetStairPointingWorldDir(upperStair);
+        rightDirWorld = new Vector2(forwardDirWorld.Y, -forwardDirWorld.X);
+        halfWidth = MathF.Max(0.25f, upperStair.Comp.PortalHalfWidth);
+
+        var startOffset = MathF.Max(0f, upperStair.Comp.PortalStartOffset);
+        var maxDepth = MathF.Max(0.5f, upperStair.Comp.PortalPeekDepth);
+        effectiveDepth = ClampPeekDepthAgainstTargetWalls(
+            xform,
+            stairWorldPos,
+            forwardDirWorld,
+            startOffset,
+            maxDepth,
+            deltaZ: -1,
+            lowerMapId);
+
+        portalOriginWorld = stairWorldPos + forwardDirWorld * startOffset;
+        return effectiveDepth > 0.25f;
+    }
+
+    private EntityUid ResolveTargetDeckGrid(
+        TransformComponent sourceXform,
+        Vector2 stairWorldPos,
+        int deltaZ,
+        MapId targetMapId)
+    {
+        if (sourceXform.GridUid is { } sourceGrid &&
+            _zLevels.TryGetDeckGridOffset(sourceGrid, deltaZ, out var siblingTarget) &&
+            _gridQuery.HasComp(siblingTarget))
+        {
+            return siblingTarget;
+        }
+
+        if (_map.TryFindGridAt(targetMapId, stairWorldPos, out var foundUid, out _))
+            return foundUid;
+
+        return EntityUid.Invalid;
+    }
+
+    private float ClampPeekDepthAgainstTargetWalls(
+        TransformComponent sourceXform,
         Vector2 stairWorldPos,
         Vector2 forwardDirWorld,
         float startOffset,
         float maxDepth,
-        MapId upperMapId)
+        int deltaZ,
+        MapId targetMapId)
     {
-        EntityUid upperGridUid = EntityUid.Invalid;
-        MapGridComponent? upperGrid = null;
-
-        if (lowerXform.GridUid is { } lowerGrid &&
-            _zLevels.TryGetDeckGridOffset(lowerGrid, 1, out var siblingUpper) &&
-            _gridQuery.TryComp(siblingUpper, out var sibGrid))
-        {
-            upperGridUid = siblingUpper;
-            upperGrid = sibGrid;
-        }
-        else if (_map.TryFindGridAt(upperMapId, stairWorldPos, out var foundUid, out var foundGrid))
-        {
-            upperGridUid = foundUid;
-            upperGrid = foundGrid;
-        }
-
-        if (!upperGridUid.IsValid() || upperGrid == null)
+        var targetGridUid = ResolveTargetDeckGrid(sourceXform, stairWorldPos, deltaZ, targetMapId);
+        if (!targetGridUid.IsValid() || !_gridQuery.TryComp(targetGridUid, out var targetGrid))
             return maxDepth;
 
-        // Walk in 0.35m steps along forwardDirWorld onto Deck +1 and clamp right before the first wall occluder
+        // Walk in 0.35m steps along forwardDirWorld onto the target deck and clamp right before the first wall occluder
         const float step = 0.35f;
         var startPos = stairWorldPos + forwardDirWorld * startOffset;
         var lastClear = 0.6f;
@@ -239,8 +644,8 @@ public sealed partial class SharedZStairSystem : EntitySystem
         for (var d = 0.6f; d <= maxDepth; d += step)
         {
             var probeWorld = startPos + forwardDirWorld * d;
-            var upperTile = _map.WorldToTile(upperGridUid, upperGrid, probeWorld);
-            if (_openingCache.IsTileOccluded(upperGridUid, upperTile))
+            var targetTile = _map.WorldToTile(targetGridUid, targetGrid, probeWorld);
+            if (_openingCache.IsTileOccluded(targetGridUid, targetTile))
                 return lastClear;
 
             lastClear = d;
@@ -251,9 +656,22 @@ public sealed partial class SharedZStairSystem : EntitySystem
 
     /// <summary>
     /// Resolves a world-space cursor click on Deck <c>0</c> onto Deck <c>+1</c> if it falls inside an
-    /// active upward <see cref="ZStairComponent"/> portal aperture, enabling seamless cross-stair aiming.
+    /// active upward <see cref="ZStairComponent"/> portal cone (assuming a straight-on viewer if no eye is supplied).
     /// </summary>
     public bool TryResolveCursorThroughUpwardStairPortal(MapCoordinates cursorPos, out MapCoordinates upperCursorPos)
+    {
+        return TryResolveCursorThroughUpwardStairPortal(cursorPos, viewerEyeWorldPos: null, out upperCursorPos);
+    }
+
+    /// <summary>
+    /// Resolves a world-space cursor click on Deck <c>0</c> onto Deck <c>+1</c> if it falls inside an
+    /// active viewer-oriented upward <see cref="ZStairComponent"/> portal cone (respecting target-deck walls),
+    /// enabling seamless cross-stair aiming matching the rendered perspective portal.
+    /// </summary>
+    public bool TryResolveCursorThroughUpwardStairPortal(
+        MapCoordinates cursorPos,
+        Vector2? viewerEyeWorldPos,
+        out MapCoordinates upperCursorPos)
     {
         upperCursorPos = cursorPos;
         if (cursorPos.MapId == MapId.Nullspace)
@@ -275,30 +693,51 @@ public sealed partial class SharedZStairSystem : EntitySystem
                 continue;
             }
 
-            if (!TryGetUpwardStairPortal(
-                    (uid, stair),
-                    out var origin,
-                    out var right,
-                    out var forward,
-                    out var halfW,
-                    out var depth,
-                    out var upperMapId))
-            {
+            var forwardGuess = GetStairAscentWorldDir(uid);
+            var eyePos = viewerEyeWorldPos ?? (stairWorldPos - forwardGuess * 1.5f);
+
+            if (!TryComputeStairPortalFrustum((uid, stair), eyePos, out var frustum))
                 continue;
-            }
 
-            var rel = cursorPos.Position - origin;
-            var along = Vector2.Dot(rel, forward);
-            var across = Vector2.Dot(rel, right);
+            var rel = cursorPos.Position - frustum.OriginWorld;
+            var along = Vector2.Dot(rel, frustum.ForwardWorld);
+            var across = Vector2.Dot(rel, frustum.RightWorld);
 
-            // Only remap onto Deck +1 past the upper half of the stair ramp (along >= 0.45m)
-            if (along >= 0.45f && along <= depth && MathF.Abs(across) <= halfW)
+            // Only remap onto Deck +1 past the near half of the stair ramp (along >= 0.45m)
+            if (along < 0.45f)
+                continue;
+
+            // Check cursor against the exact perspective cone/trapezoid bounded by [L, R] and [LeftAngle, RightAngle]
+            var leftEdgeAcross = -frustum.HalfWidth + along * MathF.Tan(frustum.LeftAngle);
+            var rightEdgeAcross = frustum.HalfWidth + along * MathF.Tan(frustum.RightAngle);
+            if (across < leftEdgeAcross || across > rightEdgeAcross)
+                continue;
+
+            var tWidth = Math.Clamp((across - leftEdgeAcross) / MathF.Max(rightEdgeAcross - leftEdgeAcross, 1e-4f), 0f, 1f);
+            var nearAnchor = frustum.OriginWorld + frustum.RightWorld * ((2f * tWidth - 1f) * frustum.HalfWidth);
+            var rayVec = cursorPos.Position - nearAnchor;
+            var rayDist = rayVec.Length();
+            if (rayDist > frustum.MaxRange || rayDist <= 1e-4f)
+                continue;
+
+            var rayDir = rayVec / rayDist;
+            var wallDist = RayCastTargetDeckWall(frustum.TargetGridUid, nearAnchor, rayDir, frustum.MaxRange, out _);
+            if (rayDist <= wallDist)
             {
-                upperCursorPos = new MapCoordinates(cursorPos.Position, upperMapId);
+                upperCursorPos = new MapCoordinates(cursorPos.Position, frustum.TargetMapId);
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static float SmoothStep(float edge0, float edge1, float x)
+    {
+        if (MathF.Abs(edge1 - edge0) <= 1e-6f)
+            return x >= edge1 ? 1f : 0f;
+
+        var t = Math.Clamp((x - edge0) / (edge1 - edge0), 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 }

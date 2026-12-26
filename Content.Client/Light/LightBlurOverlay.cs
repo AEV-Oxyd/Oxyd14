@@ -27,7 +27,8 @@ public sealed partial class LightBlurOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        return args.Viewport.Eye is not OxydZEye { IsPrimary: false };
+        return args.Viewport.Eye is not OxydZEye { IsPrimary: false } &&
+               _overlay.GetOverlay<BeforeLightTargetOverlay>().IsActiveForCurrentPass;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

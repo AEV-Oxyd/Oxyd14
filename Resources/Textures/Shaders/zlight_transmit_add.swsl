@@ -1,0 +1,9 @@
+// Additively blits a blurred cross-Z light transmission buffer into LightRenderTarget.
+// Outputs alpha=1.0 so Clyde's ShaderBlendMode.Add (GL_SRC_ALPHA, GL_DST_ALPHA) adds full RGB cleanly.
+light_mode unshaded;
+blend_mode add;
+
+void fragment() {
+    highp vec3 light = zTexture(UV).rgb;
+    COLOR = vec4(light, 1.0);
+}

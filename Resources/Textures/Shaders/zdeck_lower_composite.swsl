@@ -1,0 +1,18 @@
+// Composites a lower Z-level rendered onto a transparent aux viewport over the primary viewport.
+// Un-premultiplies aux pixels and applies the sRGB-linearized depth-blackening factor corresponding
+// to perceptual (1 - alpha)^depth without crushing the lower deck's own illumination when the upper
+// deck is dark.
+light_mode unshaded;
+blend_mode mix;
+
+uniform highp vec3 darkenScale;
+
+void fragment() {
+    highp vec4 deck = zTexture(UV);
+    if (deck.a <= 0.0001) {
+        discard;
+    }
+
+    highp vec3 rgb = deck.rgb / deck.a;
+    COLOR = vec4(rgb * darkenScale, deck.a);
+}

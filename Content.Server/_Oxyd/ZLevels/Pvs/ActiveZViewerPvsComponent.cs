@@ -5,8 +5,8 @@ namespace Content.Server._Oxyd.ZLevels.Pvs;
 
 /// <summary>
 /// Server-only active component attached to a player-controlled entity tracked by <see cref="ZVisibilityPvsSystem"/>.
-/// Maintains pooled <c>ZApertureEye</c> view subscribers per Z-depth (zero entity spawn/delete churn),
-/// movement/revision dirty tracking, hysteresis timers, and surgical <c>ExpandPvsEvent</c> entities.
+/// Maintains at most one pooled full-PVS <see cref="PooledDeckEye"/> per visible Z-depth
+/// (zero entity spawn/delete churn), chunk-proximity dirty tracking, movement deadbands, and hysteresis timers.
 /// </summary>
 [RegisterComponent]
 public sealed partial class ActiveZViewerPvsComponent : Component
@@ -17,32 +17,33 @@ public sealed partial class ActiveZViewerPvsComponent : Component
     public EntityUid? LastMapUid;
     public EntityUid? LastGridUid;
     public Vector2i LastAnchorTile;
-    public int LastCacheRevision = -1;
+    public Vector2i LastChunkIndices;
+    public int LastChunkViewRadius = 2;
+    public float LastAnchorPvsScale = 1f;
     public TimeSpan NextEvalTime;
     public bool ForceDirty = true;
     public bool LookUpActive;
+    public bool LastLookUpActive;
 
     /// <summary>
-    /// Pooled aperture eyes keyed by integer Z-depth.
+    /// At most one pooled full-PVS deck eye keyed by integer Z-depth.
     /// </summary>
-    public readonly Dictionary<int, List<PooledApertureEye>> EyesByDepth = new();
-
-    /// <summary>
-    /// Surgical entity list injected via <c>ExpandPvsEvent</c> (e.g., entities at an upward stair landing).
-    /// </summary>
-    public readonly List<EntityUid> ExpandPvsEntities = new();
+    public readonly Dictionary<int, PooledDeckEye> EyesByDepth = new();
 }
 
 /// <summary>
-/// One pooled server-side aperture eye entity for visibility-filtered multi-Z PVS streaming.
+/// One pooled server-side full-PVS view-subscriber eye entity for a visible Z-level deck.
 /// </summary>
-public sealed class PooledApertureEye
+public sealed class PooledDeckEye
 {
     public EntityUid EyeUid;
     public bool Subscribed;
+    public bool Active;
+    public bool SeenInCurrentEval;
     public TimeSpan LastSeenTime;
-    public float LastPvsScale;
+    public TimeSpan InactiveSince;
+    public float LastPvsScale = 1f;
     public EntityUid? ParentGridUid;
+    public EntityUid? LastMapUid;
     public Vector2 LastLocalPos;
-    public float LastCoveredHalfExtent;
 }

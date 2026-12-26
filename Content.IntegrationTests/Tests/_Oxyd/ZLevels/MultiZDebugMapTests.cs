@@ -8,6 +8,7 @@ using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Doors.Systems;
 using Content.Server.GameTicking;
+using Content.Shared._Oxyd;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Servers;
 using Content.Shared._Oxyd.ZLevels.Components;
@@ -305,11 +306,14 @@ public sealed partial class MultiZDebugMapTests : GameTest
             Assert.That(entMan.GetComponent<TransformComponent>(climber).MapUid, Is.EqualTo(map0Uid),
                 "Stepping onto Deck +1 ZStairUpper stairwell must descend smoothly onto Deck 0 without bouncing back up!");
 
-            // 5) Verify PVS visibility filtering: sealed indoor East room on Deck +1 gets 0 lower-deck eyes,
-            //    while stepping onto the Roofed Atrium balcony streams Deck 0 aperture eyes!
+            // 5) Verify chunk-verified full-PVS gating on the 4-deck Dev showcase:
+            //    - Far north of the showcase on Deck 0 (solid floor, >20 tiles from stairs/sublevel): 0 extra deck eyes
+            //    - Inside Deck 0 South Test Hall (near ZStairLower & openings): 1 full-PVS eye on Deck +1 and Deck -1
+            //    - On Deck +1 Roofed Atrium overlooking Deck 0 OpenSpace & stacked glass floor: 1 full-PVS eye on Deck 0 & Deck -1
+            server.CfgMan.SetCVar(OxydCvars.ZPvsHysteresisSeconds, 1.5f);
             var session = Pair.Player ?? playerMan.Sessions.First();
             playerMan.SetAttachedEntity(session, climber);
-            xformSys.SetCoordinates(climber, new EntityCoordinates(gridPos1Uid, new Vector2(41.5f, 10.5f)));
+            xformSys.SetCoordinates(climber, new EntityCoordinates(grid0Uid, new Vector2(33.5f, 35.5f)));
         });
 
         await Pair.RunTicksSync(55); // exceed PVS hysteresis (1.5s)
@@ -318,10 +322,33 @@ public sealed partial class MultiZDebugMapTests : GameTest
         {
             var session = Pair.Player ?? playerMan.Sessions.First();
             pvsSys.ForceEvaluateSession(session);
-            Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: 0), Is.EqualTo(0),
-                "Viewer inside Deck +1 Sealed East Room must receive ZERO Deck 0 PVS apertures.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: -1), Is.EqualTo(0),
+                    "Viewer on Deck 0 far north of the sublevel showcase must receive ZERO Deck -1 PVS eyes.");
+                Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: 1), Is.EqualTo(0),
+                    "Viewer on Deck 0 far from upward stairs must receive ZERO Deck +1 PVS eyes.");
+            });
 
-            // Move viewer onto Deck +1 Roofed Atrium overlooking Deck 0 OpenSpace (31..35, 5..7)
+            // Move viewer into Deck 0 South Test Hall near upward stair (30, 11) and openings/glass
+            xformSys.SetCoordinates(climber, new EntityCoordinates(grid0Uid, new Vector2(31.5f, 11.5f)));
+        });
+
+        await Pair.RunTicksSync(3);
+
+        await server.WaitAssertion(() =>
+        {
+            var session = Pair.Player ?? playerMan.Sessions.First();
+            pvsSys.ForceEvaluateSession(session);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: 1), Is.EqualTo(1),
+                    "Viewer near Deck 0 ZStairLower must receive 1 full-PVS Deck +1 eye via stair chunk storage.");
+                Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: -1), Is.EqualTo(1),
+                    "Viewer in Deck 0 South Test Hall must receive 1 full-PVS Deck -1 eye via opening chunk storage.");
+            });
+
+            // Move viewer onto Deck +1 Roofed Atrium overlooking Deck 0 OpenSpace (31..35, 5..7) & stacked glass (33..35, 2..3)
             xformSys.SetCoordinates(climber, new EntityCoordinates(gridPos1Uid, new Vector2(33.5f, 8.5f)));
         });
 
@@ -331,8 +358,13 @@ public sealed partial class MultiZDebugMapTests : GameTest
         {
             var session = Pair.Player ?? playerMan.Sessions.First();
             pvsSys.ForceEvaluateSession(session);
-            Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: 0), Is.GreaterThanOrEqualTo(1),
-                "Viewer on Deck +1 Atrium balcony overlooking OpenSpace must receive Deck 0 PVS aperture eyes.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: 0), Is.EqualTo(1),
+                    "Viewer on Deck +1 Atrium balcony overlooking OpenSpace must receive 1 full-PVS Deck 0 eye.");
+                Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: -1), Is.EqualTo(1),
+                    "Viewer on Deck +1 Atrium overlooking stacked glass floors must cascade 1 full-PVS Deck -1 eye.");
+            });
 
             // 6) Live airlock breach AND live roof-floor breach proofs:
             //    a) Open Deck +1 (28, 3) airlock connecting pressurized Atrium to open-sky SW room

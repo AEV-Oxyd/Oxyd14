@@ -21,6 +21,8 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
 
 namespace Content.IntegrationTests.Tests._Oxyd.ZLevels;
@@ -248,6 +250,188 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
             Assert.That(pvsSys.GetActiveApertureEyeCount(session, depthFilter: 1), Is.EqualTo(0),
                 "Solid wall blocking LOS to ZStairLower must stop streaming Deck +1 upward stair PVS aperture.");
             Assert.That(entMan.EntityExists(blockerWall), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task TestStairDirectionalBackWallBlockingAndOpenSides()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var xformSys = server.System<SharedTransformSystem>();
+        var physSys = server.System<SharedPhysicsSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        EntityUid map0Uid = default;
+        EntityUid map1Uid = default;
+        EntityUid grid0Uid = default;
+        EntityUid grid1Uid = default;
+        EntityUid mob = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+            var stairwellId = tileDefMan["StairwellOpen"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            map0Uid = zLevels.EnsureMapAtDepth(net.Owner, 0, "Deck 0").Owner;
+            map1Uid = zLevels.EnsureMapAtDepth(net.Owner, 1, "Deck +1").Owner;
+            var map0Id = entMan.GetComponent<MapComponent>(map0Uid).MapId;
+            var map1Id = entMan.GetComponent<MapComponent>(map1Uid).MapId;
+
+            var grid0 = mapSys.CreateGridEntity(map0Id);
+            var grid1 = mapSys.CreateGridEntity(map1Id);
+            grid0Uid = grid0.Owner;
+            grid1Uid = grid1.Owner;
+
+            foreach (var g in new[] { grid0, grid1 })
+            {
+                var grav = entMan.EnsureComponent<GravityComponent>(g.Owner);
+                grav.Enabled = true;
+                grav.Inherent = true;
+
+                for (var x = 0; x < 14; x++)
+                {
+                    for (var y = 0; y < 14; y++)
+                    {
+                        mapSys.SetTile(g.Owner, g.Comp, new Vector2i(x, y), new Tile(platingId));
+                    }
+                }
+            }
+
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(6, 6), new Tile(stairwellId));
+
+            var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "StairWallTest");
+            zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(assembly.Owner, grid1Uid, 1);
+
+            // Ascending North (+Y) at (6, 6)
+            entMan.SpawnEntity("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 6.5f)));
+            entMan.SpawnEntity("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 6.5f)));
+
+            // 1) Try entering ZStairLower from BEHIND (North, Y > 7.0) heading South -> must be blocked!
+            mob = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 7.45f)));
+            entMan.EnsureComponent<ZPhysicsComponent>(mob);
+        });
+
+        // Push steadily southward from behind ZStairLower (simulating holding S against the back wall)
+        for (var i = 0; i < 6; i++)
+        {
+            await server.WaitAssertion(() => physSys.SetLinearVelocity(mob, new Vector2(0f, -4.0f)));
+            await Pair.RunTicksSync(4);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(mob);
+            Assert.Multiple(() =>
+            {
+                Assert.That(xform.MapUid, Is.EqualTo(map0Uid),
+                    "Approaching ZStairLower from behind must not transition onto Deck +1.");
+                Assert.That(xform.LocalPosition.Y, Is.GreaterThan(7.15f),
+                    "ZStairLower directional back wall must block entry from behind (North).");
+            });
+
+            // 2) Entering ZStairLower from the WEST side -> open!
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid0Uid, new Vector2(5.4f, 6.5f)));
+        });
+
+        for (var i = 0; i < 4; i++)
+        {
+            await server.WaitAssertion(() => physSys.SetLinearVelocity(mob, new Vector2(3.5f, 0f)));
+            await Pair.RunTicksSync(4);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(mob);
+            Assert.That(xform.LocalPosition.X, Is.GreaterThan(6.15f),
+                "ZStairLower West side must remain open for entering the stairs.");
+
+            // 3) Entering ZStairLower from the EAST side -> open!
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid0Uid, new Vector2(7.6f, 6.5f)));
+        });
+
+        for (var i = 0; i < 4; i++)
+        {
+            await server.WaitAssertion(() => physSys.SetLinearVelocity(mob, new Vector2(-3.5f, 0f)));
+            await Pair.RunTicksSync(4);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(mob);
+            Assert.That(xform.LocalPosition.X, Is.LessThan(6.85f),
+                "ZStairLower East side must remain open for entering the stairs.");
+
+            // 4) Walking UP ZStairLower from the South entrance -> smoothly ascends onto Deck +1!
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid0Uid, new Vector2(6.5f, 5.55f)));
+        });
+
+        for (var i = 0; i < 8; i++)
+        {
+            await server.WaitAssertion(() =>
+            {
+                if (entMan.GetComponent<TransformComponent>(mob).MapUid == map0Uid)
+                    physSys.SetLinearVelocity(mob, new Vector2(0f, 3.5f));
+            });
+            await Pair.RunTicksSync(4);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(mob);
+            Assert.That(xform.MapUid, Is.EqualTo(map1Uid),
+                $"Walking up ZStairLower from its South entrance must smoothly ascend onto Deck +1 without snagging on the back wall (pos={xform.LocalPosition}).");
+
+            // 5) On Deck +1, try entering ZStairUpper from BEHIND (South, Y < 6.0) heading North -> must be blocked!
+            var zPhys = entMan.GetComponent<ZPhysicsComponent>(mob);
+            zPhys.LocalPosition = 0f;
+            zPhys.Velocity = 0f;
+            zPhys.CachedStickyGround = false;
+            zPhys.DescendingStair = false;
+
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 5.55f)));
+        });
+
+        for (var i = 0; i < 6; i++)
+        {
+            await server.WaitAssertion(() => physSys.SetLinearVelocity(mob, new Vector2(0f, 4.0f)));
+            await Pair.RunTicksSync(4);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(mob);
+            Assert.Multiple(() =>
+            {
+                Assert.That(xform.MapUid, Is.EqualTo(map1Uid),
+                    "Approaching ZStairUpper from behind (South) must not fall into the stairwell.");
+                Assert.That(xform.LocalPosition.Y, Is.LessThan(5.85f),
+                    "ZStairUpper directional back wall must block entry from behind (South).");
+            });
+
+            // 6) Entering ZStairUpper from the North top landing -> descends smoothly back onto Deck 0!
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 7.35f)));
+        });
+
+        for (var i = 0; i < 8; i++)
+        {
+            await server.WaitAssertion(() =>
+            {
+                if (entMan.GetComponent<TransformComponent>(mob).MapUid == map1Uid)
+                    physSys.SetLinearVelocity(mob, new Vector2(0f, -3.5f));
+            });
+            await Pair.RunTicksSync(4);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var xform = entMan.GetComponent<TransformComponent>(mob);
+            Assert.That(xform.MapUid, Is.EqualTo(map0Uid),
+                $"Walking onto ZStairUpper from its North landing must smoothly descend onto Deck 0 (pos={xform.LocalPosition}).");
         });
     }
 }

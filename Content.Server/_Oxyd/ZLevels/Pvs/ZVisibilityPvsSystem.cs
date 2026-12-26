@@ -3,10 +3,7 @@ using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Shared._Oxyd;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
-using Content.Shared._Oxyd.ZLevels.Stairs;
-using Content.Shared._Oxyd.ZLevels.Systems;
 using Robust.Server.GameObjects;
-using Robust.Server.GameStates;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
@@ -18,22 +15,24 @@ using Robust.Shared.Timing;
 namespace Content.Server._Oxyd.ZLevels.Pvs;
 
 /// <summary>
-/// Four-stage visibility-filtered multi-Z PVS controller (zero <c>RobustToolbox/</c> modifications):
-/// 1. Consumes event-driven 8x8 <see cref="ZOpeningCacheComponent"/> (<c>OpenTileMask</c> &amp; <c>OccluderMask</c>).
-/// 2. Movement- &amp; revision-triggered bounded 8-octant shadowcasting (5 Hz cap) anchored at <c>EyeComponent.Target ?? AttachedEntity</c>.
-/// 3. Recursive multi-level opening cascade (stops immediately below solid decks).
-/// 4. Clusters visible openings into &lt;= 4 tight boxes backed by grid-parented pooled <c>ZApertureEye</c>s
-///    (<c>PvsScale &gt;= 0.25f</c> preventing LOD drop) plus <c>ExpandPvsEvent</c> for pinpoint stair peeking.
+/// Chunk-verified, visibility-gated multi-Z PVS controller (zero <c>RobustToolbox/</c> modifications):
+/// 1. Consumes sparse 16x16 <see cref="ZLevelChunkComponent"/> bitmasks and stair sets stored on
+///    <c>ChunkEntitySystem</c> chunks (1:1 with <c>PvsSystem.ChunkSize = 16</c>).
+/// 2. Verifies downward deck visibility via O(chunk) 256-bit bitwise cascades across aligned decks
+///    (and stair chunks for Deck +1 / -1), with zero per-tile shadowcasting and zero airlock dirty storms.
+/// 3. Streams at most ONE full-PVS (<c>PvsScale &gt;= 1.0f</c>) grid-parented pooled eye per visible Z-level,
+///    eliminating 16x16 chunk-edge LOD drops, multi-eye <c>GasTileOverlay</c>/<c>PvsSystem</c> amplification,
+///    and moving-ship drift, with a movement deadband, hysteresis timer, and hidden visibility layer.
 /// </summary>
 public sealed partial class ZVisibilityPvsSystem : EntitySystem
 {
     [Dependency] private ServerZLevelsSystem _zLevels = default!;
-    [Dependency] private ZOpeningCacheSystem _openingCache = default!;
-    [Dependency] private SharedZStairSystem _stairs = default!;
+    [Dependency] private ServerZLevelChunkSystem _zChunks = default!;
     [Dependency] private ViewSubscriberSystem _viewSubscriber = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedEyeSystem _eye = default!;
+    [Dependency] private VisibilitySystem _visibility = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
@@ -43,45 +42,36 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private EntityQuery<EyeComponent> _eyeQuery;
     private EntityQuery<TransformComponent> _xformQuery;
     private EntityQuery<MapGridComponent> _gridQuery;
-    private EntityQuery<ZOpeningCacheComponent> _cacheQuery;
+    private EntityQuery<MapComponent> _mapQuery;
+    private EntityQuery<MultiZGridDeckComponent> _deckQuery;
 
-    public const int ShadowcastRadius = 15;
-    public const int MaxClustersPerDepth = 4;
-    private const float ClusterMergeAreaSlack = 1.35f;
-    private const float ClusterMarginTiles = 2.0f;
-    private const float PriorityViewSizeDefault = 25.0f;
-    private const float EyeScaleDeadband = 0.12f;
-    private const int EmptyLowerDeckBoundsMarginTiles = 10;
+    public const int ViewRadiusTiles = 15;
+    public const ushort ReservedDeckEyeVisibilityLayer = 1 << 15;
+
+    private const int MaxViewRadiusTiles = 36;
+    private const int MaxSupportedDepthOffset = 10;
+    private const float EyeMoveDeadbandTiles = 2.5f;
+    private const float EyeMoveDeadbandSq = EyeMoveDeadbandTiles * EyeMoveDeadbandTiles;
+    private const float EyeScaleDeadband = 0.05f;
+    private const float PriorityViewSizeDefault = 32.5f;
+    private const float WorldContentQueryMargin = 2.0f;
     private const LookupFlags LowerPvsContentFlags =
         LookupFlags.Approximate | LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Sundries;
-
-    // 8-octant transform matrices (xx, xy, yx, yy)
-    private static readonly (int XX, int XY, int YX, int YY)[] Octants =
-    [
-        (1, 0, 0, 1),
-        (0, 1, 1, 0),
-        (0, -1, 1, 0),
-        (-1, 0, 0, 1),
-        (-1, 0, 0, -1),
-        (0, -1, -1, 0),
-        (0, 1, -1, 0),
-        (1, 0, 0, -1),
-    ];
 
     private int _maxBelow = OxydCvars.ZPvsMaxBelow.DefaultValue;
     private float _updateInterval = 1f / OxydCvars.ZPvsUpdateHz.DefaultValue;
     private TimeSpan _hysteresis = TimeSpan.FromSeconds(OxydCvars.ZPvsHysteresisSeconds.DefaultValue);
-    private float _minPvsScale = OxydCvars.ZMinAperturePvsScale.DefaultValue;
 
-    // Reusable scratch buffers (zero per-evaluation GC churn)
-    private readonly List<Vector2i> _currentOpenTiles = new(128);
-    private readonly List<Vector2i> _nextOpenTiles = new(128);
-    private readonly List<Box2i> _clusters = new(8);
-    private readonly Stack<(int Row, float MinSlope, float MaxSlope)> _shadowStack = new(64);
-    private readonly bool[] _visitedScratch = new bool[(ShadowcastRadius * 2 + 1) * (ShadowcastRadius * 2 + 1)];
-    private readonly HashSet<int> _activeDepthsThisEval = new(8);
     private readonly Dictionary<ICommonSession, EntityUid> _sessionToViewer = new();
     private List<Entity<MapGridComponent>> _gridsScratch = new(8);
+
+    // Reusable per-evaluation depth scratch arrays (zero GC churn)
+    private readonly EntityUid[] _lowerMapScratch = new EntityUid[MaxSupportedDepthOffset + 1];
+    private readonly MapId[] _lowerMapIdScratch = new MapId[MaxSupportedDepthOffset + 1];
+    private readonly EntityUid[] _lowerSiblingGridScratch = new EntityUid[MaxSupportedDepthOffset + 1];
+    private readonly MapGridComponent?[] _lowerSiblingGridCompScratch = new MapGridComponent?[MaxSupportedDepthOffset + 1];
+    private readonly bool[] _lowerVisibleScratch = new bool[MaxSupportedDepthOffset + 1];
+    private readonly bool[] _lowerNeedsFallbackScratch = new bool[MaxSupportedDepthOffset + 1];
 
     public override void Initialize()
     {
@@ -91,12 +81,12 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         _eyeQuery = GetEntityQuery<EyeComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
         _gridQuery = GetEntityQuery<MapGridComponent>();
-        _cacheQuery = GetEntityQuery<ZOpeningCacheComponent>();
+        _mapQuery = GetEntityQuery<MapComponent>();
+        _deckQuery = GetEntityQuery<MultiZGridDeckComponent>();
 
-        Subs.CVar(_cfg, OxydCvars.ZPvsMaxBelow, v => _maxBelow = Math.Clamp(v, 0, 10), true);
+        Subs.CVar(_cfg, OxydCvars.ZPvsMaxBelow, v => _maxBelow = Math.Clamp(v, 0, MaxSupportedDepthOffset), true);
         Subs.CVar(_cfg, OxydCvars.ZPvsUpdateHz, v => _updateInterval = 1f / Math.Clamp(v, 0.5f, 30f), true);
-        Subs.CVar(_cfg, OxydCvars.ZPvsHysteresisSeconds, v => _hysteresis = TimeSpan.FromSeconds(Math.Clamp(v, 0f, 10f)), true);
-        Subs.CVar(_cfg, OxydCvars.ZMinAperturePvsScale, v => _minPvsScale = Math.Clamp(v, 0.2f, 1f), true);
+        Subs.CVar(_cfg, OxydCvars.ZPvsHysteresisSeconds, v => _hysteresis = TimeSpan.FromSeconds(Math.Clamp(v, 0f, 30f)), true);
 
         _player.PlayerStatusChanged += OnPlayerStatusChanged;
     }
@@ -106,6 +96,23 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         base.Shutdown();
         _player.PlayerStatusChanged -= OnPlayerStatusChanged;
         _sessionToViewer.Clear();
+        _gridsScratch.Clear();
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var curTime = _timing.CurTime;
+        var query = EntityQueryEnumerator<ActiveZViewerPvsComponent>();
+        while (query.MoveNext(out var viewerUid, out var viewer))
+        {
+            if (viewer.Session == null || viewer.Session.Status != SessionStatus.InGame)
+                continue;
+
+            EvaluateViewer(viewerUid, viewer, curTime);
+            PruneExpiredHysteresisEyes(viewer, curTime, immediate: false);
+        }
     }
 
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
@@ -166,49 +173,48 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnOpeningCacheChanged(ref ZOpeningCacheChangedEvent args)
+    private void OnZLevelChunkChanged(ref ZLevelChunkChangedEvent args)
     {
-        // Mark any viewer standing on the modified grid dirty so changes take effect promptly
+        var changedHasDeck = _deckQuery.TryComp(args.GridUid, out var changedDeck);
+
         var query = EntityQueryEnumerator<ActiveZViewerPvsComponent>();
         while (query.MoveNext(out _, out var viewer))
         {
-            if (viewer.LastGridUid == args.GridUid)
+            if (viewer.LastGridUid is not { } viewerGridUid)
+                continue;
+
+            var relevantGrid = viewerGridUid == args.GridUid;
+            if (!relevantGrid &&
+                changedHasDeck &&
+                _deckQuery.TryComp(viewerGridUid, out var viewerDeck) &&
+                viewerDeck.AssemblyUid == changedDeck!.AssemblyUid)
+            {
+                var delta = changedDeck.Depth - viewerDeck.Depth;
+                relevantGrid = delta <= 1 && delta >= -_maxBelow;
+            }
+
+            if (!relevantGrid)
+                continue;
+
+            var dx = Math.Abs(args.ChunkIndices.X - viewer.LastChunkIndices.X);
+            var dy = Math.Abs(args.ChunkIndices.Y - viewer.LastChunkIndices.Y);
+            if (dx <= viewer.LastChunkViewRadius && dy <= viewer.LastChunkViewRadius)
                 viewer.ForceDirty = true;
         }
     }
 
     [SubscribeLocalEvent]
-    private void OnExpandPvs(Entity<ActiveZViewerPvsComponent> ent, ref ExpandPvsEvent args)
+    private void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
     {
-        if (ent.Comp.ExpandPvsEntities.Count == 0)
-            return;
-
-        args.Entities ??= new List<EntityUid>(ent.Comp.ExpandPvsEntities.Count);
-        for (var i = 0; i < ent.Comp.ExpandPvsEntities.Count; i++)
+        var query = EntityQueryEnumerator<ActiveZViewerPvsComponent>();
+        while (query.MoveNext(out _, out var viewer))
         {
-            var target = ent.Comp.ExpandPvsEntities[i];
-            if (!TerminatingOrDeleted(target))
-                args.Entities.Add(target);
-        }
-    }
-
-    /// <summary>
-    /// Updates pinpoint entities injected into <see cref="ExpandPvsEvent"/> for a session
-    /// (used by Phase 7 continuous upward stairs to stream landing entities without spawning full eyes).
-    /// </summary>
-    public void SetExpandPvsEntities(ICommonSession session, IReadOnlyList<EntityUid> entities)
-    {
-        if (!_sessionToViewer.TryGetValue(session, out var viewerUid) ||
-            !_viewerQuery.TryComp(viewerUid, out var viewer))
-        {
-            return;
-        }
-
-        viewer.ExpandPvsEntities.Clear();
-        for (var i = 0; i < entities.Count; i++)
-        {
-            if (!TerminatingOrDeleted(entities[i]))
-                viewer.ExpandPvsEntities.Add(entities[i]);
+            if (viewer.LastGridUid is { } viewerGridUid &&
+                _deckQuery.TryComp(viewerGridUid, out var viewerDeck) &&
+                viewerDeck.AssemblyUid == args.AssemblyUid)
+            {
+                viewer.ForceDirty = true;
+            }
         }
     }
 
@@ -229,7 +235,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     }
 
     /// <summary>
-    /// Returns the number of currently subscribed lower/upper aperture eyes for <paramref name="session"/>.
+    /// Returns the number of currently subscribed Z-deck eyes for <paramref name="session"/>.
     /// </summary>
     public int GetActiveApertureEyeCount(ICommonSession session, int? depthFilter = null)
     {
@@ -240,23 +246,20 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         }
 
         var count = 0;
-        foreach (var (depth, eyes) in viewer.EyesByDepth)
+        foreach (var (depth, eye) in viewer.EyesByDepth)
         {
             if (depthFilter != null && depth != depthFilter.Value)
                 continue;
 
-            for (var i = 0; i < eyes.Count; i++)
-            {
-                if (eyes[i].Subscribed)
-                    count++;
-            }
+            if (eye.Subscribed)
+                count++;
         }
 
         return count;
     }
 
     /// <summary>
-    /// Returns a snapshot of currently subscribed aperture eye metadata for inspection/testing.
+    /// Returns a snapshot of currently subscribed Z-deck eye metadata for inspection/testing.
     /// </summary>
     public List<(int Depth, EntityUid EyeUid, EntityUid? ParentUid, float PvsScale)> GetActiveApertureEyes(ICommonSession session)
     {
@@ -267,35 +270,16 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             return list;
         }
 
-        foreach (var (depth, eyes) in viewer.EyesByDepth)
+        foreach (var (depth, eye) in viewer.EyesByDepth)
         {
-            for (var i = 0; i < eyes.Count; i++)
-            {
-                if (!eyes[i].Subscribed || TerminatingOrDeleted(eyes[i].EyeUid))
-                    continue;
+            if (!eye.Subscribed || TerminatingOrDeleted(eye.EyeUid))
+                continue;
 
-                var parent = _xformQuery.TryComp(eyes[i].EyeUid, out var xform) ? xform.ParentUid : (EntityUid?) null;
-                list.Add((depth, eyes[i].EyeUid, parent, eyes[i].LastPvsScale));
-            }
+            var parent = _xformQuery.TryComp(eye.EyeUid, out var xform) ? xform.ParentUid : (EntityUid?) null;
+            list.Add((depth, eye.EyeUid, parent, eye.LastPvsScale));
         }
 
         return list;
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        var curTime = _timing.CurTime;
-        var query = EntityQueryEnumerator<ActiveZViewerPvsComponent>();
-        while (query.MoveNext(out var viewerUid, out var viewer))
-        {
-            if (viewer.Session == null || viewer.Session.Status != SessionStatus.InGame)
-                continue;
-
-            EvaluateViewer(viewerUid, viewer, curTime);
-            PruneExpiredHysteresisEyes(viewer, curTime, immediate: false);
-        }
     }
 
     private void EvaluateViewer(EntityUid viewerUid, ActiveZViewerPvsComponent viewer, TimeSpan curTime)
@@ -303,8 +287,8 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         var session = viewer.Session!;
 
         // Remote-eye safe spatial anchor: honors SurveillanceCameraProgram, drones, admin spectating!
-        var anchorUid = _eyeQuery.TryComp(viewerUid, out var eyeComp) &&
-                        eyeComp.Target is { } eyeTarget &&
+        var anchorUid = _eyeQuery.TryComp(viewerUid, out var viewerEyeComp) &&
+                        viewerEyeComp.Target is { } eyeTarget &&
                         !TerminatingOrDeleted(eyeTarget)
             ? eyeTarget
             : viewerUid;
@@ -313,40 +297,49 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         {
             PruneExpiredHysteresisEyes(viewer, curTime, immediate: true);
             viewer.LastMapUid = null;
+            viewer.LastGridUid = null;
             return;
         }
+
+        var anchorEyeScale = _eyeQuery.TryComp(anchorUid, out var anchorEye)
+            ? MathF.Max(1f, anchorEye.PvsScale)
+            : (viewerEyeComp != null ? MathF.Max(1f, viewerEyeComp.PvsScale) : 1f);
 
         var mapChanged = mapUid != viewer.LastMapUid || anchorUid != viewer.LastAnchorUid;
         var gridUid = anchorXform.GridUid;
         var gridChanged = gridUid != viewer.LastGridUid;
+        var scaleChanged = MathF.Abs(anchorEyeScale - viewer.LastAnchorPvsScale) > EyeScaleDeadband;
+        var lookUpChanged = viewer.LookUpActive != viewer.LastLookUpActive;
 
         Vector2i anchorTile = default;
-        var cacheRevision = -1;
+        Vector2i anchorChunk = default;
         MapGridComponent? grid = null;
 
         if (gridUid is { } gUid && _gridQuery.TryComp(gUid, out grid))
         {
             anchorTile = _map.LocalToTile(gUid, grid, anchorXform.Coordinates);
-            if (_cacheQuery.TryComp(gUid, out var cache))
-                cacheRevision = cache.Revision;
+            anchorChunk = SharedMapSystem.GetChunkIndices(anchorTile, ZChunkBitMask256.ChunkSize);
         }
 
         var movedTile = anchorTile != viewer.LastAnchorTile;
-        var cacheChanged = cacheRevision != viewer.LastCacheRevision;
 
         // Skip evaluation if nothing changed (and rate-limit to ZPvsUpdateHz unless map/anchor changed)
-        if (!viewer.ForceDirty && !mapChanged && !gridChanged && !movedTile && !cacheChanged)
+        if (!viewer.ForceDirty && !mapChanged && !gridChanged && !movedTile && !scaleChanged && !lookUpChanged)
             return;
 
         if (!mapChanged && curTime < viewer.NextEvalTime)
             return;
 
+        var viewRadius = Math.Clamp((int) MathF.Ceiling(ViewRadiusTiles * anchorEyeScale), ViewRadiusTiles, MaxViewRadiusTiles);
         viewer.ForceDirty = false;
         viewer.LastAnchorUid = anchorUid;
         viewer.LastMapUid = mapUid;
         viewer.LastGridUid = gridUid;
         viewer.LastAnchorTile = anchorTile;
-        viewer.LastCacheRevision = cacheRevision;
+        viewer.LastChunkIndices = anchorChunk;
+        viewer.LastChunkViewRadius = (viewRadius + ZChunkBitMask256.ChunkSize - 1) / ZChunkBitMask256.ChunkSize + 1;
+        viewer.LastAnchorPvsScale = anchorEyeScale;
+        viewer.LastLookUpActive = viewer.LookUpActive;
         viewer.NextEvalTime = curTime + TimeSpan.FromSeconds(_updateInterval);
 
         if (mapChanged)
@@ -355,141 +348,33 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             PruneExpiredHysteresisEyes(viewer, curTime, immediate: true);
         }
 
-        if (_maxBelow <= 0 || !_zLevels.TryGetZNetwork(mapUid, out _))
+        if (!_zLevels.TryGetZNetwork(mapUid, out _))
             return;
 
         var currentDepth = _zLevels.GetDepth(mapUid);
-        _activeDepthsThisEval.Clear();
+        ResetSeenFlagsForEval(viewer);
 
         if (gridUid is { } activeGridUid && grid != null)
         {
-            EvaluateGridViewer(session, viewer, activeGridUid, grid, mapUid, currentDepth, anchorTile, curTime);
-            EvaluateUpwardStairPeek(session, viewer, activeGridUid, grid, mapUid, currentDepth, anchorTile, curTime);
+            EvaluateGridViewer(
+                session,
+                viewer,
+                activeGridUid,
+                grid,
+                anchorXform,
+                mapUid,
+                currentDepth,
+                anchorTile,
+                viewRadius,
+                anchorEyeScale,
+                curTime);
         }
         else
         {
-            // Off-grid in open space on a Z-map: stream a single aperture eye directly below
-            EvaluateOffGridViewer(session, viewer, anchorXform, mapUid, currentDepth, curTime);
-        }
-    }
-
-    /// <summary>
-    /// Streams a tight 3.5m aperture on Deck +1 around any visible upward <see cref="ZStairComponent"/>
-    /// within the viewer's 2D view range so entities at the top of continuous stairs render before ascending.
-    /// </summary>
-    private void EvaluateUpwardStairPeek(
-        ICommonSession session,
-        ActiveZViewerPvsComponent viewer,
-        EntityUid gridUid,
-        MapGridComponent grid,
-        EntityUid currentMapUid,
-        int currentDepth,
-        Vector2i anchorTile,
-        TimeSpan curTime)
-    {
-        if (!_zLevels.TryGetMapOffset(currentMapUid, 1, out var upperMapUid) ||
-            !TryComp<MapComponent>(upperMapUid, out var upperMapComp))
-        {
-            return;
+            EvaluateOffGridViewer(session, viewer, anchorXform, mapUid, currentDepth, anchorEyeScale, curTime);
         }
 
-        var hasSiblingUpper = _zLevels.TryGetDeckGridOffset(gridUid, 1, out var siblingUpperGrid) &&
-                              _gridQuery.HasComp(siblingUpperGrid);
-        var upperDepth = currentDepth + 1;
-        var slot = 0;
-
-        var stairQuery = EntityQueryEnumerator<ZStairComponent, TransformComponent>();
-        while (stairQuery.MoveNext(out var stairUid, out var stair, out var stairXform))
-        {
-            if (slot >= MaxClustersPerDepth)
-                break;
-
-            if (stair.IsUpper || !stairXform.Anchored || stairXform.GridUid != gridUid)
-                continue;
-
-            var stairTile = _map.LocalToTile(gridUid, grid, stairXform.Coordinates);
-            var dx = Math.Abs(stairTile.X - anchorTile.X);
-            var dy = Math.Abs(stairTile.Y - anchorTile.Y);
-            if (dx > ShadowcastRadius || dy > ShadowcastRadius)
-                continue;
-
-            // Skip upward stairs hidden behind a wall on Deck 0
-            if (!IsTileInDirectLineOfSight(gridUid, anchorTile, stairTile))
-                continue;
-
-            _activeDepthsThisEval.Add(upperDepth);
-            var pool = GetOrCreatePool(viewer, upperDepth);
-            var eyeEntry = EnsurePoolSlot(pool, slot++);
-
-            var ascentDir = _stairs.GetStairAscentWorldDir(stairUid);
-            var peekOffsetMeters = MathF.Min(stair.PortalPeekDepth * 0.5f, 1.75f);
-
-            if (hasSiblingUpper)
-            {
-                var localAscent = (-_transform.GetWorldRotation(gridUid)).RotateVec(ascentDir);
-                var peekLocal = stairXform.LocalPosition + localAscent * peekOffsetMeters;
-                _transform.SetCoordinates(eyeEntry.EyeUid, new EntityCoordinates(siblingUpperGrid, peekLocal));
-                eyeEntry.ParentGridUid = siblingUpperGrid;
-            }
-            else
-            {
-                var peekWorld = _transform.GetWorldPosition(stairXform) + ascentDir * peekOffsetMeters;
-                _transform.SetMapCoordinates(eyeEntry.EyeUid, new MapCoordinates(peekWorld, upperMapComp.MapId));
-                eyeEntry.ParentGridUid = null;
-            }
-
-            var pvsScale = ComputeAperturePvsScale(1.75f, 1.75f);
-            if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
-            {
-                _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
-                eyeEntry.LastPvsScale = pvsScale;
-            }
-
-            if (!eyeEntry.Subscribed)
-            {
-                _viewSubscriber.AddViewSubscriber(eyeEntry.EyeUid, session);
-                eyeEntry.Subscribed = true;
-            }
-
-            eyeEntry.LastSeenTime = curTime;
-        }
-    }
-
-    private bool IsTileInDirectLineOfSight(EntityUid gridUid, Vector2i fromTile, Vector2i toTile)
-    {
-        var x0 = fromTile.X;
-        var y0 = fromTile.Y;
-        var x1 = toTile.X;
-        var y1 = toTile.Y;
-
-        var dx = Math.Abs(x1 - x0);
-        var dy = Math.Abs(y1 - y0);
-        var sx = x0 < x1 ? 1 : -1;
-        var sy = y0 < y1 ? 1 : -1;
-        var err = dx - dy;
-
-        while (x0 != x1 || y0 != y1)
-        {
-            if ((x0 != fromTile.X || y0 != fromTile.Y) &&
-                _openingCache.IsTileOccluded(gridUid, new Vector2i(x0, y0)))
-            {
-                return false;
-            }
-
-            var e2 = 2 * err;
-            if (e2 > -dy)
-            {
-                err -= dy;
-                x0 += sx;
-            }
-            if (e2 < dx)
-            {
-                err += dx;
-                y0 += sy;
-            }
-        }
-
-        return true;
+        MarkUnseenEyesInactive(viewer, curTime);
     }
 
     private void EvaluateGridViewer(
@@ -497,160 +382,227 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         ActiveZViewerPvsComponent viewer,
         EntityUid gridUid,
         MapGridComponent grid,
+        TransformComponent anchorXform,
         EntityUid currentMapUid,
         int currentDepth,
         Vector2i anchorTile,
+        int viewRadius,
+        float deckPvsScale,
         TimeSpan curTime)
     {
-        // Stage 2 Fast-Path: O(1) 8x8 chunk bitmask check over 2D view bounds!
-        var localViewBox = new Box2(
-            (anchorTile.X - ShadowcastRadius) * grid.TileSize,
-            (anchorTile.Y - ShadowcastRadius) * grid.TileSize,
-            (anchorTile.X + ShadowcastRadius + 1) * grid.TileSize,
-            (anchorTile.Y + ShadowcastRadius + 1) * grid.TileSize);
-
-        if (!_openingCache.HasAnyOpeningInLocalBounds(gridUid, localViewBox))
-            return; // 100% enclosed solid floor -> ZERO lower-deck chunks streamed!
-
-        // Stage 2 Shadowcast: bounded 8-octant symmetric shadowcasting over OccluderMask
-        ComputeVisibleOpenTiles(gridUid, anchorTile, ShadowcastRadius, _currentOpenTiles);
-        if (_currentOpenTiles.Count == 0)
-            return; // Openings exist in AABB but all are hidden behind walls -> ZERO lower-deck chunks streamed!
-
-        // Stage 3 & 4: Recursive downward cascade with tight clustering & grid-parented pooled eyes
-        var currentGridOnDepth = gridUid;
-        for (var step = 1; step <= _maxBelow; step++)
+        // Resolve upper deck (+1) metadata once
+        MapComponent? upperMapComp = null;
+        var hasUpperMap = _zLevels.TryGetMapOffset(currentMapUid, 1, out var upperMapUid) &&
+                          _mapQuery.TryComp(upperMapUid, out upperMapComp);
+        var upperMapId = hasUpperMap ? upperMapComp!.MapId : MapId.Nullspace;
+        EntityUid? upperSiblingGrid = null;
+        if (hasUpperMap &&
+            _zLevels.TryGetDeckGridOffset(gridUid, 1, out var resolvedUpperGrid) &&
+            _gridQuery.HasComp(resolvedUpperGrid))
         {
-            if (_currentOpenTiles.Count == 0)
-                break;
+            upperSiblingGrid = resolvedUpperGrid;
+        }
 
-            if (!_zLevels.TryGetMapOffset(currentMapUid, -step, out var targetMapUid))
-                break;
-
-            var targetDepth = currentDepth - step;
-            var hasSiblingGrid = _zLevels.TryGetDeckGridOffset(gridUid, -step, out var siblingGridUid);
-            var targetMapId = Comp<MapComponent>(targetMapUid).MapId;
-
-            ClusterOpenTiles(_currentOpenTiles, _clusters);
-            _activeDepthsThisEval.Add(targetDepth);
-
-            var pool = GetOrCreatePool(viewer, targetDepth);
-            var usedSlot = 0;
-            var gridWorldMatrix = _transform.GetWorldMatrix(gridUid);
-            var hasValidSibling = hasSiblingGrid && _gridQuery.HasComp(siblingGridUid);
-            ZOpeningCacheComponent? siblingCache = null;
-            if (hasValidSibling && _gridQuery.TryComp(siblingGridUid, out var sibGridComp))
-                siblingCache = _openingCache.EnsureCache(siblingGridUid, sibGridComp);
-
-            for (var c = 0; c < _clusters.Count; c++)
+        // Resolve lower decks (-1 .. -_maxBelow) metadata once
+        var maxSteps = 0;
+        var limit = Math.Min(_maxBelow, MaxSupportedDepthOffset);
+        for (var step = 1; step <= limit; step++)
+        {
+            if (!_zLevels.TryGetMapOffset(currentMapUid, -step, out var lowerMapUid) ||
+                !_mapQuery.TryComp(lowerMapUid, out var lowerMapComp))
             {
-                var box = _clusters[c];
-                var boxLeft = box.Left * grid.TileSize;
-                var boxBottom = box.Bottom * grid.TileSize;
-                var boxRight = box.Right * grid.TileSize;
-                var boxTop = box.Top * grid.TileSize;
-                var centerLocal = new Vector2((boxLeft + boxRight) * 0.5f, (boxBottom + boxTop) * 0.5f);
-                var halfW = (boxRight - boxLeft) * 0.5f;
-                var halfH = (boxTop - boxBottom) * 0.5f;
-                var pvsScale = ComputeAperturePvsScale(halfW, halfH);
+                break;
+            }
 
-                // Avoid streaming useless PVS aperture eyes on empty regions of lower maps (e.g. far from any lower deck grid/entities)
-                if (!HasLowerDeckPvsContent(targetMapUid, targetMapId, gridWorldMatrix, box, centerLocal, pvsScale, hasValidSibling, siblingCache))
+            maxSteps = step;
+            _lowerMapScratch[step] = lowerMapUid;
+            _lowerMapIdScratch[step] = lowerMapComp.MapId;
+            _lowerVisibleScratch[step] = false;
+            _lowerNeedsFallbackScratch[step] = false;
+
+            if (_zLevels.TryGetDeckGridOffset(gridUid, -step, out var siblingGridUid) &&
+                _gridQuery.TryComp(siblingGridUid, out var siblingGrid))
+            {
+                _lowerSiblingGridScratch[step] = siblingGridUid;
+                _lowerSiblingGridCompScratch[step] = siblingGrid;
+            }
+            else
+            {
+                _lowerSiblingGridScratch[step] = EntityUid.Invalid;
+                _lowerSiblingGridCompScratch[step] = null;
+            }
+        }
+
+        if (!hasUpperMap && maxSteps == 0)
+            return;
+
+        var minTileX = anchorTile.X - viewRadius;
+        var minTileY = anchorTile.Y - viewRadius;
+        var maxTileX = anchorTile.X + viewRadius;
+        var maxTileY = anchorTile.Y + viewRadius;
+
+        var minChunk = SharedMapSystem.GetChunkIndices(new Vector2i(minTileX, minTileY), ZChunkBitMask256.ChunkSize);
+        var maxChunk = SharedMapSystem.GetChunkIndices(new Vector2i(maxTileX, maxTileY), ZChunkBitMask256.ChunkSize);
+
+        var seesUpperDeck = viewer.LookUpActive && hasUpperMap;
+
+        // Single pass over the 4..9 16x16 chunks intersecting the player's view range
+        for (var cy = minChunk.Y; cy <= maxChunk.Y; cy++)
+        {
+            var baseY = cy * ZChunkBitMask256.ChunkSize;
+            var ly0 = Math.Max(0, minTileY - baseY);
+            var ly1 = Math.Min(ZChunkBitMask256.ChunkSize - 1, maxTileY - baseY);
+
+            for (var cx = minChunk.X; cx <= maxChunk.X; cx++)
+            {
+                var chunkIdx = new Vector2i(cx, cy);
+
+                // 1) Check ChunkEntity-indexed stairs in this 16x16 chunk (O(1) sparse skip!)
+                if ((!seesUpperDeck && hasUpperMap) || (maxSteps >= 1 && !_lowerVisibleScratch[1]))
+                {
+                    if (_zChunks.TryGetZChunk(gridUid, chunkIdx, out var zChunk0) && zChunk0 != null)
+                    {
+                        if (hasUpperMap && !seesUpperDeck && zChunk0.HasLowerStairs &&
+                            HasAnyStairInTileBox(gridUid, grid, zChunk0.LowerStairs, minTileX, minTileY, maxTileX, maxTileY))
+                        {
+                            seesUpperDeck = true;
+                        }
+
+                        if (maxSteps >= 1 && !_lowerVisibleScratch[1] && zChunk0.HasUpperStairs &&
+                            HasAnyStairInTileBox(gridUid, grid, zChunk0.UpperStairs, minTileX, minTileY, maxTileX, maxTileY))
+                        {
+                            _lowerVisibleScratch[1] = true;
+                        }
+                    }
+                }
+
+                // 2) Bitwise 256-bit downward opening cascade through aligned lower decks
+                if (maxSteps == 0)
                     continue;
 
-                var eyeEntry = EnsurePoolSlot(pool, usedSlot++);
-                if (hasValidSibling)
+                _zChunks.GetChunkMasks(gridUid, grid, chunkIdx, out var openMask0, out _);
+                if (openMask0.IsZero)
+                    continue;
+
+                var baseX = cx * ZChunkBitMask256.ChunkSize;
+                var lx0 = Math.Max(0, minTileX - baseX);
+                var lx1 = Math.Min(ZChunkBitMask256.ChunkSize - 1, maxTileX - baseX);
+
+                var viewMask = ZChunkBitMask256.CreateRectMask(lx0, ly0, lx1, ly1);
+                var activeOpen = openMask0 & viewMask;
+                if (activeOpen.IsZero)
+                    continue;
+
+                for (var step = 1; step <= maxSteps; step++)
                 {
-                    // Deadband: if the already-subscribed eye on this sibling grid still covers the cluster box
-                    // and scale hasn't shifted significantly, skip SetCoordinates / SetPvsScale churn!
-                    var alreadyCovers = eyeEntry.Subscribed &&
-                                        eyeEntry.ParentGridUid == siblingGridUid &&
-                                        MathF.Abs(eyeEntry.LastPvsScale - pvsScale) <= EyeScaleDeadband &&
-                                        boxLeft >= eyeEntry.LastLocalPos.X - eyeEntry.LastCoveredHalfExtent &&
-                                        boxRight <= eyeEntry.LastLocalPos.X + eyeEntry.LastCoveredHalfExtent &&
-                                        boxBottom >= eyeEntry.LastLocalPos.Y - eyeEntry.LastCoveredHalfExtent &&
-                                        boxTop <= eyeEntry.LastLocalPos.Y + eyeEntry.LastCoveredHalfExtent;
-
-                    if (!alreadyCovers)
+                    if (_lowerSiblingGridCompScratch[step] is { } sibGrid)
                     {
-                        // Moving-ship lockstep fix: parent directly to aligned sibling deck grid!
-                        _transform.SetCoordinates(eyeEntry.EyeUid, new EntityCoordinates(siblingGridUid, centerLocal));
-                        eyeEntry.ParentGridUid = siblingGridUid;
-                        eyeEntry.LastLocalPos = centerLocal;
+                        var sibGridUid = _lowerSiblingGridScratch[step];
+                        _zChunks.GetChunkMasks(sibGridUid, sibGrid, chunkIdx, out var sibOpen, out var sibNonEmpty);
 
-                        if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
+                        if (!_lowerVisibleScratch[step])
                         {
-                            _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
-                            eyeEntry.LastPvsScale = pvsScale;
+                            if (!(activeOpen & sibNonEmpty).IsZero)
+                                _lowerVisibleScratch[step] = true;
+                            else
+                                _lowerNeedsFallbackScratch[step] = true;
                         }
 
-                        eyeEntry.LastCoveredHalfExtent = MathF.Max(0f, PriorityViewSizeDefault * eyeEntry.LastPvsScale * 0.5f - ClusterMarginTiles);
+                        activeOpen &= sibOpen;
+                        if (activeOpen.IsZero)
+                            break; // Solid floor on Deck -step covers 100% of visible openings in this chunk
                     }
-                }
-                else
-                {
-                    var worldCenter = Vector2.Transform(centerLocal, gridWorldMatrix);
-                    _transform.SetMapCoordinates(eyeEntry.EyeUid, new MapCoordinates(worldCenter, targetMapId));
-                    eyeEntry.ParentGridUid = null;
-                    eyeEntry.LastLocalPos = worldCenter;
-
-                    if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
+                    else
                     {
-                        _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
-                        eyeEntry.LastPvsScale = pvsScale;
+                        _lowerNeedsFallbackScratch[step] = true;
                     }
-
-                    eyeEntry.LastCoveredHalfExtent = MathF.Max(0f, PriorityViewSizeDefault * eyeEntry.LastPvsScale * 0.5f - ClusterMarginTiles);
                 }
-
-                if (!eyeEntry.Subscribed)
-                {
-                    _viewSubscriber.AddViewSubscriber(eyeEntry.EyeUid, session);
-                    eyeEntry.Subscribed = true;
-                }
-
-                eyeEntry.LastSeenTime = curTime;
             }
+        }
 
-            // Stage 3 cascade filter: intersect visible openings with Deck(-step)'s OpenTileMask
-            if (step < _maxBelow)
+        // 3) Rare spatial fallback ONLY for depths where openings looked over empty space relative to sibling grids
+        //    (e.g. a ship flying underneath a station hull, or a standalone non-sibling grid on a lower Z-map)
+        var computedViewWorldBox = false;
+        Box2 viewWorldBox = default;
+
+        for (var step = 1; step <= maxSteps; step++)
+        {
+            if (_lowerVisibleScratch[step] || !_lowerNeedsFallbackScratch[step])
+                continue;
+
+            if (!computedViewWorldBox)
             {
-                if (hasSiblingGrid && _gridQuery.HasComp(siblingGridUid))
-                {
-                    _nextOpenTiles.Clear();
-                    for (var i = 0; i < _currentOpenTiles.Count; i++)
-                    {
-                        var tile = _currentOpenTiles[i];
-                        if (_openingCache.IsTileOpenDownward(siblingGridUid, tile))
-                            _nextOpenTiles.Add(tile);
-                    }
-
-                    _currentOpenTiles.Clear();
-                    _currentOpenTiles.AddRange(_nextOpenTiles);
-                    currentGridOnDepth = siblingGridUid;
-                }
-                else
-                {
-                    // Check if lower map has any grid covering these tiles; if not, open space continues down
-                    var worldCenter = Vector2.Transform(
-                        new Vector2((anchorTile.X + 0.5f) * grid.TileSize, (anchorTile.Y + 0.5f) * grid.TileSize),
-                        _transform.GetWorldMatrix(gridUid));
-                    if (_map.TryFindGridAt(targetMapId, worldCenter, out var foundGridUid, out var foundGrid))
-                    {
-                        _nextOpenTiles.Clear();
-                        for (var i = 0; i < _currentOpenTiles.Count; i++)
-                        {
-                            var worldPt = _map.GridTileToWorldPos(gridUid, grid, _currentOpenTiles[i]);
-                            var lowerTile = _map.WorldToTile(foundGridUid, foundGrid, worldPt);
-                            if (_openingCache.IsTileOpenDownward(foundGridUid, lowerTile))
-                                _nextOpenTiles.Add(_currentOpenTiles[i]);
-                        }
-
-                        _currentOpenTiles.Clear();
-                        _currentOpenTiles.AddRange(_nextOpenTiles);
-                    }
-                }
+                var worldCenter = _transform.GetWorldPosition(anchorXform);
+                var halfExtent = PriorityViewSizeDefault * deckPvsScale * 0.5f + WorldContentQueryMargin;
+                viewWorldBox = new Box2(
+                    worldCenter.X - halfExtent,
+                    worldCenter.Y - halfExtent,
+                    worldCenter.X + halfExtent,
+                    worldCenter.Y + halfExtent);
+                computedViewWorldBox = true;
             }
+
+            var ignoreSibling = _lowerSiblingGridCompScratch[step] != null
+                ? _lowerSiblingGridScratch[step]
+                : (EntityUid?) null;
+
+            if (HasLowerDeckWorldContent(
+                    _lowerMapScratch[step],
+                    _lowerMapIdScratch[step],
+                    viewWorldBox,
+                    ignoreSibling,
+                    out var blockedFurtherCascade))
+            {
+                _lowerVisibleScratch[step] = true;
+            }
+
+            if (ignoreSibling == null && blockedFurtherCascade)
+            {
+                // A non-sibling solid grid on Deck -step covers the entire view box -> stop cascading further
+                for (var deeper = step + 1; deeper <= maxSteps; deeper++)
+                {
+                    _lowerVisibleScratch[deeper] = false;
+                    _lowerNeedsFallbackScratch[deeper] = false;
+                }
+
+                break;
+            }
+        }
+
+        // 4) Activate at most ONE full-PVS eye per visible deck (above +1 and below -1..-maxSteps)
+        if (seesUpperDeck)
+        {
+            ActivateDeckEye(
+                session,
+                viewer,
+                currentDepth + 1,
+                upperMapUid,
+                upperMapId,
+                upperSiblingGrid,
+                anchorXform,
+                deckPvsScale,
+                curTime);
+        }
+
+        for (var step = 1; step <= maxSteps; step++)
+        {
+            if (!_lowerVisibleScratch[step])
+                continue;
+
+            EntityUid? siblingGrid = _lowerSiblingGridCompScratch[step] != null
+                ? _lowerSiblingGridScratch[step]
+                : null;
+
+            ActivateDeckEye(
+                session,
+                viewer,
+                currentDepth - step,
+                _lowerMapScratch[step],
+                _lowerMapIdScratch[step],
+                siblingGrid,
+                anchorXform,
+                deckPvsScale,
+                curTime);
         }
     }
 
@@ -660,307 +612,254 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         TransformComponent anchorXform,
         EntityUid currentMapUid,
         int currentDepth,
+        float deckPvsScale,
         TimeSpan curTime)
     {
         var worldPos = _transform.GetWorldPosition(anchorXform);
-        for (var step = 1; step <= _maxBelow; step++)
+        var halfExtent = PriorityViewSizeDefault * deckPvsScale * 0.5f + WorldContentQueryMargin;
+        var worldBox = new Box2(
+            worldPos.X - halfExtent,
+            worldPos.Y - halfExtent,
+            worldPos.X + halfExtent,
+            worldPos.Y + halfExtent);
+
+        if (viewer.LookUpActive &&
+            _zLevels.TryGetMapOffset(currentMapUid, 1, out var upperMapUid) &&
+            _mapQuery.TryComp(upperMapUid, out var upperMapComp) &&
+            HasLowerDeckWorldContent(upperMapUid, upperMapComp.MapId, worldBox, ignoreGridUid: null, out _))
         {
-            if (!_zLevels.TryGetMapOffset(currentMapUid, -step, out var targetMapUid))
+            ActivateDeckEye(
+                session,
+                viewer,
+                currentDepth + 1,
+                upperMapUid,
+                upperMapComp.MapId,
+                siblingGridUid: null,
+                anchorXform,
+                deckPvsScale,
+                curTime);
+        }
+
+        var limit = Math.Min(_maxBelow, MaxSupportedDepthOffset);
+        for (var step = 1; step <= limit; step++)
+        {
+            if (!_zLevels.TryGetMapOffset(currentMapUid, -step, out var targetMapUid) ||
+                !_mapQuery.TryComp(targetMapUid, out var targetMapComp))
+            {
                 break;
-
-            var targetDepth = currentDepth - step;
-            var targetMapId = Comp<MapComponent>(targetMapUid).MapId;
-
-            var pool = GetOrCreatePool(viewer, targetDepth);
-            var eyeEntry = EnsurePoolSlot(pool, 0);
-            _transform.SetMapCoordinates(eyeEntry.EyeUid, new MapCoordinates(worldPos, targetMapId));
-            eyeEntry.ParentGridUid = null;
-
-            if (MathF.Abs(eyeEntry.LastPvsScale - 1f) > 0.01f)
-            {
-                _eye.SetPvsScale(eyeEntry.EyeUid, 1f);
-                eyeEntry.LastPvsScale = 1f;
             }
 
-            if (!eyeEntry.Subscribed)
+            if (HasLowerDeckWorldContent(targetMapUid, targetMapComp.MapId, worldBox, ignoreGridUid: null, out var blockedFurther))
             {
-                _viewSubscriber.AddViewSubscriber(eyeEntry.EyeUid, session);
-                eyeEntry.Subscribed = true;
+                ActivateDeckEye(
+                    session,
+                    viewer,
+                    currentDepth - step,
+                    targetMapUid,
+                    targetMapComp.MapId,
+                    siblingGridUid: null,
+                    anchorXform,
+                    deckPvsScale,
+                    curTime);
             }
 
-            eyeEntry.LastSeenTime = curTime;
-            _activeDepthsThisEval.Add(targetDepth);
-
-            // Stop cascading if a solid grid covers the viewer's position on this lower deck
-            if (_map.TryFindGridAt(targetMapId, worldPos, out var lowerGridUid, out var lowerGrid))
-            {
-                var localBox = new Box2(worldPos - new Vector2(ShadowcastRadius), worldPos + new Vector2(ShadowcastRadius));
-                var inv = _transform.GetInvWorldMatrix(lowerGridUid);
-                var c0 = Vector2.Transform(localBox.BottomLeft, inv);
-                var c1 = Vector2.Transform(localBox.TopRight, inv);
-                var min = Vector2.Min(c0, c1);
-                var max = Vector2.Max(c0, c1);
-                if (!_openingCache.HasAnyOpeningInLocalBounds(lowerGridUid, new Box2(min, max)))
-                    break;
-            }
+            if (blockedFurther)
+                break;
         }
     }
 
-    /// <summary>
-    /// Bounded 8-octant shadowcasting over <see cref="ZOpeningCacheComponent"/> (<c>OccluderMask</c>),
-    /// collecting only open tiles reachable by 2D line of sight from <paramref name="origin"/>.
-    /// </summary>
-    private void ComputeVisibleOpenTiles(EntityUid gridUid, Vector2i origin, int radius, List<Vector2i> results)
-    {
-        results.Clear();
-        Array.Clear(_visitedScratch, 0, _visitedScratch.Length);
-
-        var side = radius * 2 + 1;
-        var radiusSq = radius * radius;
-
-        void VisitTile(Vector2i tile)
-        {
-            var dx = tile.X - origin.X;
-            var dy = tile.Y - origin.Y;
-            if (dx * dx + dy * dy > radiusSq)
-                return;
-
-            var idx = (dy + radius) * side + (dx + radius);
-            if (_visitedScratch[idx])
-                return;
-
-            _visitedScratch[idx] = true;
-            if (_openingCache.IsTileOpenDownward(gridUid, tile))
-                results.Add(tile);
-        }
-
-        VisitTile(origin);
-
-        for (var oct = 0; oct < Octants.Length; oct++)
-        {
-            var (xx, xy, yx, yy) = Octants[oct];
-            _shadowStack.Clear();
-            _shadowStack.Push((1, 0f, 1f));
-
-            while (_shadowStack.Count > 0)
-            {
-                var (row, minSlope, maxSlope) = _shadowStack.Pop();
-                if (row > radius || minSlope > maxSlope)
-                    continue;
-
-                var prevBlocked = false;
-                var nextMinSlope = minSlope;
-
-                for (var col = (int) MathF.Floor(row * minSlope + 0.5f); col <= (int) MathF.Ceiling(row * maxSlope - 0.5f); col++)
-                {
-                    if (col > row)
-                        break;
-
-                    var tile = new Vector2i(
-                        origin.X + col * xx + row * xy,
-                        origin.Y + col * yx + row * yy);
-
-                    var leftSlope = (col - 0.5f) / (row + 0.5f);
-                    var rightSlope = (col + 0.5f) / (row - 0.5f);
-
-                    if (rightSlope < minSlope)
-                        continue;
-                    if (leftSlope > maxSlope)
-                        break;
-
-                    VisitTile(tile);
-
-                    var blocked = _openingCache.IsTileOccluded(gridUid, tile);
-                    if (blocked)
-                    {
-                        if (!prevBlocked)
-                        {
-                            // Push visible gap before this occluder to next row using its far-left corner slope
-                            // so diagonally touching room walls never leak visibility around corners.
-                            var gapMax = MathF.Min(maxSlope, leftSlope);
-                            if (gapMax >= nextMinSlope)
-                                _shadowStack.Push((row + 1, nextMinSlope, gapMax));
-                        }
-
-                        prevBlocked = true;
-                        nextMinSlope = MathF.Max(nextMinSlope, rightSlope);
-                    }
-                    else
-                    {
-                        prevBlocked = false;
-                    }
-                }
-
-                if (!prevBlocked && nextMinSlope <= maxSlope)
-                    _shadowStack.Push((row + 1, nextMinSlope, maxSlope));
-            }
-        }
-    }
-
-    /// <summary>
-    /// Greedily clusters open tiles into &lt;= <see cref="MaxClustersPerDepth"/> tight axis-aligned boxes
-    /// so separated windows do not inflate into a single huge full-screen aperture box.
-    /// </summary>
-    private static void ClusterOpenTiles(List<Vector2i> tiles, List<Box2i> clusters)
-    {
-        clusters.Clear();
-        for (var i = 0; i < tiles.Count; i++)
-        {
-            var t = tiles[i];
-            var tileBox = new Box2i(t.X, t.Y, t.X + 1, t.Y + 1);
-
-            var bestIdx = -1;
-            var bestAddedArea = int.MaxValue;
-
-            for (var c = 0; c < clusters.Count; c++)
-            {
-                var cur = clusters[c];
-                var merged = UnionBox(cur, tileBox);
-                var curArea = Math.Max(1, cur.Width * cur.Height);
-                var mergedArea = merged.Width * merged.Height;
-
-                // Accept if touching/within 2 tiles OR combined area overhead stays within slack
-                var distX = Math.Max(0, Math.Max(cur.Left - tileBox.Right, tileBox.Left - cur.Right));
-                var distY = Math.Max(0, Math.Max(cur.Bottom - tileBox.Top, tileBox.Bottom - cur.Top));
-                if ((distX <= 2 && distY <= 2) || mergedArea <= curArea * ClusterMergeAreaSlack + 4)
-                {
-                    var added = mergedArea - curArea;
-                    if (added < bestAddedArea)
-                    {
-                        bestAddedArea = added;
-                        bestIdx = c;
-                    }
-                }
-            }
-
-            if (bestIdx >= 0)
-            {
-                clusters[bestIdx] = UnionBox(clusters[bestIdx], tileBox);
-            }
-            else
-            {
-                clusters.Add(tileBox);
-            }
-        }
-
-        // Collapse closest pair if count exceeds MaxClustersPerDepth
-        while (clusters.Count > MaxClustersPerDepth)
-        {
-            var bestA = 0;
-            var bestB = 1;
-            var bestCost = int.MaxValue;
-
-            for (var a = 0; a < clusters.Count; a++)
-            {
-                for (var b = a + 1; b < clusters.Count; b++)
-                {
-                    var merged = UnionBox(clusters[a], clusters[b]);
-                    var cost = merged.Width * merged.Height - clusters[a].Width * clusters[a].Height - clusters[b].Width * clusters[b].Height;
-                    if (cost < bestCost)
-                    {
-                        bestCost = cost;
-                        bestA = a;
-                        bestB = b;
-                    }
-                }
-            }
-
-            clusters[bestA] = UnionBox(clusters[bestA], clusters[bestB]);
-            clusters.RemoveAt(bestB);
-        }
-    }
-
-    private static Box2i UnionBox(Box2i a, Box2i b)
-    {
-        return new Box2i(
-            Math.Min(a.Left, b.Left),
-            Math.Min(a.Bottom, b.Bottom),
-            Math.Max(a.Right, b.Right),
-            Math.Max(a.Top, b.Top));
-    }
-
-    private bool HasLowerDeckPvsContent(
+    private void ActivateDeckEye(
+        ICommonSession session,
+        ActiveZViewerPvsComponent viewer,
+        int targetDepth,
         EntityUid targetMapUid,
         MapId targetMapId,
-        in Matrix3x2 gridWorldMatrix,
-        Box2i clusterTileBox,
-        Vector2 clusterCenterLocal,
+        EntityUid? siblingGridUid,
+        TransformComponent anchorXform,
         float pvsScale,
-        bool hasSiblingGrid,
-        ZOpeningCacheComponent? siblingCache)
+        TimeSpan curTime)
     {
-        if (hasSiblingGrid && siblingCache != null && siblingCache.HasAnyTiles)
+        var eyeEntry = EnsureDeckEye(viewer, targetDepth);
+
+        if (siblingGridUid is { } sibUid)
         {
-            var sb = siblingCache.GridTileBounds;
-            if (clusterTileBox.Right + EmptyLowerDeckBoundsMarginTiles >= sb.Left &&
-                clusterTileBox.Left - EmptyLowerDeckBoundsMarginTiles <= sb.Right &&
-                clusterTileBox.Top + EmptyLowerDeckBoundsMarginTiles >= sb.Bottom &&
-                clusterTileBox.Bottom - EmptyLowerDeckBoundsMarginTiles <= sb.Top)
+            var desiredLocal = anchorXform.LocalPosition;
+            var withinDeadband = eyeEntry.Subscribed &&
+                                 eyeEntry.ParentGridUid == sibUid &&
+                                 MathF.Abs(eyeEntry.LastPvsScale - pvsScale) <= EyeScaleDeadband &&
+                                 Vector2.DistanceSquared(eyeEntry.LastLocalPos, desiredLocal) <= EyeMoveDeadbandSq;
+
+            if (!withinDeadband)
+            {
+                // Moving-ship lockstep: parent directly to aligned sibling deck grid!
+                _transform.SetCoordinates(eyeEntry.EyeUid, new EntityCoordinates(sibUid, desiredLocal));
+                eyeEntry.ParentGridUid = sibUid;
+                eyeEntry.LastMapUid = targetMapUid;
+                eyeEntry.LastLocalPos = desiredLocal;
+
+                if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
+                {
+                    _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
+                    eyeEntry.LastPvsScale = pvsScale;
+                }
+            }
+        }
+        else
+        {
+            var desiredWorld = _transform.GetWorldPosition(anchorXform);
+            var withinDeadband = eyeEntry.Subscribed &&
+                                 eyeEntry.ParentGridUid == null &&
+                                 eyeEntry.LastMapUid == targetMapUid &&
+                                 MathF.Abs(eyeEntry.LastPvsScale - pvsScale) <= EyeScaleDeadband &&
+                                 Vector2.DistanceSquared(eyeEntry.LastLocalPos, desiredWorld) <= EyeMoveDeadbandSq;
+
+            if (!withinDeadband)
+            {
+                _transform.SetMapCoordinates(eyeEntry.EyeUid, new MapCoordinates(desiredWorld, targetMapId));
+                eyeEntry.ParentGridUid = null;
+                eyeEntry.LastMapUid = targetMapUid;
+                eyeEntry.LastLocalPos = desiredWorld;
+
+                if (MathF.Abs(eyeEntry.LastPvsScale - pvsScale) > 0.01f)
+                {
+                    _eye.SetPvsScale(eyeEntry.EyeUid, pvsScale);
+                    eyeEntry.LastPvsScale = pvsScale;
+                }
+            }
+        }
+
+        if (!eyeEntry.Subscribed)
+        {
+            _viewSubscriber.AddViewSubscriber(eyeEntry.EyeUid, session);
+            eyeEntry.Subscribed = true;
+        }
+
+        eyeEntry.SeenInCurrentEval = true;
+        eyeEntry.Active = true;
+        eyeEntry.LastSeenTime = curTime;
+    }
+
+    private bool HasAnyStairInTileBox(
+        EntityUid gridUid,
+        MapGridComponent grid,
+        HashSet<EntityUid> stairs,
+        int minTileX,
+        int minTileY,
+        int maxTileX,
+        int maxTileY)
+    {
+        foreach (var stairUid in stairs)
+        {
+            if (TerminatingOrDeleted(stairUid) || !_xformQuery.TryComp(stairUid, out var stairXform))
+                continue;
+
+            var tile = _map.LocalToTile(gridUid, grid, stairXform.Coordinates);
+            if (tile.X >= minTileX && tile.X <= maxTileX &&
+                tile.Y >= minTileY && tile.Y <= maxTileY)
             {
                 return true;
             }
         }
 
-        var worldCenter = Vector2.Transform(clusterCenterLocal, gridWorldMatrix);
-        var halfExtent = PriorityViewSizeDefault * pvsScale * 0.5f + ClusterMarginTiles;
-        var worldBox = new Box2(
-            worldCenter.X - halfExtent,
-            worldCenter.Y - halfExtent,
-            worldCenter.X + halfExtent,
-            worldCenter.Y + halfExtent);
+        return false;
+    }
+
+    private bool HasLowerDeckWorldContent(
+        EntityUid targetMapUid,
+        MapId targetMapId,
+        Box2 worldBox,
+        EntityUid? ignoreGridUid,
+        out bool blockedFurtherCascade)
+    {
+        blockedFurtherCascade = false;
 
         _gridsScratch.Clear();
         _map.FindGridsIntersecting(targetMapId, worldBox, ref _gridsScratch, approx: true);
-        if (_gridsScratch.Count > 0)
+
+        var hasAnyGrid = false;
+        for (var i = 0; i < _gridsScratch.Count; i++)
+        {
+            var gridEnt = _gridsScratch[i];
+            if (ignoreGridUid != null && gridEnt.Owner == ignoreGridUid.Value)
+                continue;
+
+            hasAnyGrid = true;
+
+            if (!blockedFurtherCascade)
+            {
+                var inv = _transform.GetInvWorldMatrix(gridEnt.Owner);
+                var localBox = TransformBox(worldBox, inv);
+                if (!_zChunks.HasAnyOpeningInLocalBounds(gridEnt.Owner, gridEnt.Comp, localBox))
+                    blockedFurtherCascade = true;
+            }
+        }
+
+        if (hasAnyGrid)
             return true;
 
         return _lookup.AnyLocalEntitiesIntersecting(targetMapUid, worldBox, LowerPvsContentFlags);
     }
 
-    private float ComputeAperturePvsScale(float halfW, float halfH)
+    private PooledDeckEye EnsureDeckEye(ActiveZViewerPvsComponent viewer, int depth)
     {
-        var desiredScale = 2f * (MathF.Max(halfW, halfH) + ClusterMarginTiles) / PriorityViewSizeDefault;
-        return Math.Clamp(desiredScale, _minPvsScale, 1.0f);
-    }
+        if (viewer.EyesByDepth.TryGetValue(depth, out var entry) && !TerminatingOrDeleted(entry.EyeUid))
+            return entry;
 
-    private static List<PooledApertureEye> GetOrCreatePool(ActiveZViewerPvsComponent viewer, int depth)
-    {
-        if (!viewer.EyesByDepth.TryGetValue(depth, out var list))
+        var eyeUid = SpawnDeckEyeEntity();
+        if (entry == null)
         {
-            list = new List<PooledApertureEye>(2);
-            viewer.EyesByDepth[depth] = list;
-        }
-
-        return list;
-    }
-
-    private PooledApertureEye EnsurePoolSlot(List<PooledApertureEye> pool, int index)
-    {
-        while (pool.Count <= index)
-        {
-            var eyeUid = Spawn(null, MapCoordinates.Nullspace);
-            EnsureComp<EyeComponent>(eyeUid);
-            _eye.SetDrawFov(eyeUid, false);
-            pool.Add(new PooledApertureEye
+            entry = new PooledDeckEye
             {
                 EyeUid = eyeUid,
                 Subscribed = false,
                 LastPvsScale = 1f,
-            });
+            };
+            viewer.EyesByDepth[depth] = entry;
         }
-
-        var entry = pool[index];
-        if (TerminatingOrDeleted(entry.EyeUid))
+        else
         {
-            var eyeUid = Spawn(null, MapCoordinates.Nullspace);
-            EnsureComp<EyeComponent>(eyeUid);
-            _eye.SetDrawFov(eyeUid, false);
             entry.EyeUid = eyeUid;
             entry.Subscribed = false;
+            entry.Active = false;
+            entry.ParentGridUid = null;
+            entry.LastMapUid = null;
             entry.LastPvsScale = 1f;
         }
 
         return entry;
+    }
+
+    private EntityUid SpawnDeckEyeEntity()
+    {
+        var eyeUid = Spawn(null, MapCoordinates.Nullspace);
+        EnsureComp<EyeComponent>(eyeUid);
+        _eye.SetDrawFov(eyeUid, false);
+        _eye.SetPvsScale(eyeUid, 1f);
+        // Hide pooled deck eyes from all other sessions via a reserved PVS visibility layer bit
+        // while AddForcedEntities still sends them to the owning subscriber.
+        _visibility.SetLayer(eyeUid, ReservedDeckEyeVisibilityLayer);
+        return eyeUid;
+    }
+
+    private static void ResetSeenFlagsForEval(ActiveZViewerPvsComponent viewer)
+    {
+        foreach (var (_, entry) in viewer.EyesByDepth)
+            entry.SeenInCurrentEval = false;
+    }
+
+    private static void MarkUnseenEyesInactive(ActiveZViewerPvsComponent viewer, TimeSpan curTime)
+    {
+        foreach (var (_, entry) in viewer.EyesByDepth)
+        {
+            if (!entry.Subscribed || entry.SeenInCurrentEval)
+                continue;
+
+            if (entry.Active)
+            {
+                entry.Active = false;
+                entry.InactiveSince = curTime;
+            }
+        }
     }
 
     private void PruneExpiredHysteresisEyes(ActiveZViewerPvsComponent viewer, TimeSpan curTime, bool immediate)
@@ -968,56 +867,60 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         if (viewer.Session == null)
             return;
 
-        foreach (var (_, pool) in viewer.EyesByDepth)
+        foreach (var (_, entry) in viewer.EyesByDepth)
         {
-            for (var i = 0; i < pool.Count; i++)
+            if (!entry.Subscribed)
+                continue;
+
+            if (!immediate && (entry.Active || curTime - entry.InactiveSince < _hysteresis))
+                continue;
+
+            if (!TerminatingOrDeleted(entry.EyeUid))
             {
-                var entry = pool[i];
-                if (!entry.Subscribed)
-                    continue;
-
-                if (!immediate && curTime - entry.LastSeenTime < _hysteresis)
-                    continue;
-
-                if (!TerminatingOrDeleted(entry.EyeUid))
-                {
-                    _viewSubscriber.RemoveViewSubscriber(entry.EyeUid, viewer.Session);
-                    _transform.DetachEntity(entry.EyeUid, Transform(entry.EyeUid));
-                }
-
-                entry.Subscribed = false;
-                entry.ParentGridUid = null;
+                _viewSubscriber.RemoveViewSubscriber(entry.EyeUid, viewer.Session);
+                _transform.DetachEntity(entry.EyeUid, Transform(entry.EyeUid));
             }
+
+            entry.Subscribed = false;
+            entry.Active = false;
+            entry.SeenInCurrentEval = false;
+            entry.ParentGridUid = null;
+            entry.LastMapUid = null;
         }
     }
 
     private void CleanupViewerEyes(ActiveZViewerPvsComponent viewer, bool deleteEntities)
     {
-        foreach (var (_, pool) in viewer.EyesByDepth)
+        foreach (var (_, entry) in viewer.EyesByDepth)
         {
-            for (var i = 0; i < pool.Count; i++)
+            if (TerminatingOrDeleted(entry.EyeUid))
+                continue;
+
+            if (entry.Subscribed && viewer.Session != null)
             {
-                var entry = pool[i];
-                if (TerminatingOrDeleted(entry.EyeUid))
-                    continue;
-
-                if (entry.Subscribed && viewer.Session != null)
-                {
-                    _viewSubscriber.RemoveViewSubscriber(entry.EyeUid, viewer.Session);
-                    entry.Subscribed = false;
-                }
-
-                if (deleteEntities)
-                    QueueDel(entry.EyeUid);
+                _viewSubscriber.RemoveViewSubscriber(entry.EyeUid, viewer.Session);
+                entry.Subscribed = false;
             }
 
             if (deleteEntities)
-                pool.Clear();
+                QueueDel(entry.EyeUid);
         }
 
         if (deleteEntities)
             viewer.EyesByDepth.Clear();
+    }
 
-        viewer.ExpandPvsEntities.Clear();
+    private static Box2 TransformBox(Box2 box, in Matrix3x2 matrix)
+    {
+        var c0 = Vector2.Transform(box.BottomLeft, matrix);
+        var c1 = Vector2.Transform(box.BottomRight, matrix);
+        var c2 = Vector2.Transform(box.TopLeft, matrix);
+        var c3 = Vector2.Transform(box.TopRight, matrix);
+
+        var minX = MathF.Min(MathF.Min(c0.X, c1.X), MathF.Min(c2.X, c3.X));
+        var minY = MathF.Min(MathF.Min(c0.Y, c1.Y), MathF.Min(c2.Y, c3.Y));
+        var maxX = MathF.Max(MathF.Max(c0.X, c1.X), MathF.Max(c2.X, c3.X));
+        var maxY = MathF.Max(MathF.Max(c0.Y, c1.Y), MathF.Max(c2.Y, c3.Y));
+        return new Box2(minX, minY, maxX, maxY);
     }
 }

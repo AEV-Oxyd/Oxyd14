@@ -21,15 +21,28 @@
     drawdepth: FloorTiles
   - type: Physics
     bodyType: Static
-    canCollide: false
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.48,0.44,0.48,0.50"
+        density: 1500
+        mask:
+        - FullTileMask
+        layer:
+        - Impassable
+        - MidImpassable
+        - HighImpassable
+        - LowImpassable
   - type: ZLevelHighGround
     heightCurve: [ 0.0, 0.5, 1.0 ]
     stick: true
   - type: ZStair
     isUpper: false
-    portalPeekDepth: 3.0
+    portalPeekDepth: 7.0
     portalHalfWidth: 0.52
-    portalStartOffset: -0.10
+    portalStartOffset: 0.0
 
 - type: entity
   parent: BaseStructure
@@ -51,6 +64,22 @@
     drawdepth: OverMobs
   - type: Physics
     bodyType: Static
-    canCollide: false
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.48,-0.50,0.48,-0.44"
+        density: 1500
+        mask:
+        - FullTileMask
+        layer:
+        - Impassable
+        - MidImpassable
+        - HighImpassable
+        - LowImpassable
   - type: ZStair
     isUpper: true
+    portalPeekDepth: 7.0
+    portalHalfWidth: 0.52
+    portalStartOffset: 0.0

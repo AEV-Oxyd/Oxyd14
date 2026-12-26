@@ -13,6 +13,7 @@ public sealed partial class TileEmissionOverlay : Overlay
 
     [Dependency] private IOverlayManager _overlay = default!;
 
+    private readonly IEntityManager _entManager;
     private SharedMapSystem _mapSystem;
     private SharedTransformSystem _xformSystem;
 
@@ -29,12 +30,20 @@ public sealed partial class TileEmissionOverlay : Overlay
     {
         IoCManager.InjectDependencies(this);
 
+        _entManager = entManager;
         _lookup = entManager.System<EntityLookupSystem>();
         _mapSystem = entManager.System<SharedMapSystem>();
         _xformSystem = entManager.System<SharedTransformSystem>();
 
         _xformQuery = entManager.GetEntityQuery<TransformComponent>();
         ZIndex = ContentZIndex;
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye != null &&
+               _overlay.GetOverlay<BeforeLightTargetOverlay>().IsActiveForCurrentPass &&
+               _entManager.Count<TileEmissionComponent>() > 0;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

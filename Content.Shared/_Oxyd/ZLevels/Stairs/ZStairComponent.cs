@@ -23,23 +23,23 @@ public sealed partial class ZStairComponent : Component
     public EntityUid? PairedStair;
 
     /// <summary>
-    /// Maximum distance (in meters) the upward stair portal inset extends onto Deck <c>+1</c>'s landing
-    /// in the stair's ascent direction (dynamically clamped against solid walls on Deck <c>+1</c>).
+    /// Maximum distance (in meters) the stair portal cone extends onto the adjacent deck
+    /// when viewed straight-on (dynamically narrowed by viewing angle and clipped against target walls).
     /// </summary>
     [DataField, AutoNetworkedField]
-    public float PortalPeekDepth = 3.0f;
+    public float PortalPeekDepth = 7.0f;
 
     /// <summary>
-    /// Half-width (in meters) of the upward stair portal aperture.
+    /// Half-width (in meters) of the stair portal mouth aperture.
     /// </summary>
     [DataField, AutoNetworkedField]
     public float PortalHalfWidth = 0.52f;
 
     /// <summary>
-    /// Start offset along the ascent direction from stair center where the upward portal inset begins.
+    /// Start offset along the stair pointing direction from stair center where the portal mouth begins.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public float PortalStartOffset = -0.10f;
+    public float PortalStartOffset = 0.0f;
 
     /// <summary>
     /// Server-only handle to the registered bidirectional NPC <c>PathPortal</c> (-1 when unregistered).

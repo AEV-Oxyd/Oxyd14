@@ -48,3 +48,12 @@ public readonly record struct MultiZGridDeckChangedEvent(
 public readonly record struct ZOpeningCacheChangedEvent(
     EntityUid GridUid,
     Vector2i ChunkCoords);
+
+/// <summary>
+/// Broadcast event raised whenever a <c>ZStairComponent</c> starts up, shuts down, terminates,
+/// changes anchor state, or changes parent so server chunk indices stay synchronized.
+/// </summary>
+[ByRefEvent]
+public readonly record struct ZStairStateChangedEvent(
+    EntityUid StairUid,
+    bool Removed);

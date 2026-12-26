@@ -152,6 +152,31 @@
   path: "/Textures/Shaders/zdeck_composite.swsl"
 
 - type: shader
+  id: ZDeckLowerComposite
+  kind: source
+  path: "/Textures/Shaders/zdeck_lower_composite.swsl"
+
+- type: shader
+  id: ZDeckCopy
+  kind: source
+  path: "/Textures/Shaders/zdeck_copy.swsl"
+
+- type: shader
   id: ZStairPortalComposite
   kind: source
   path: "/Textures/Shaders/zstair_portal_composite.swsl"
+
+- type: shader
+  id: ZLightTransmit
+  kind: source
+  path: "/Textures/Shaders/zlight_transmit.swsl"
+
+- type: shader
+  id: ZLightTransmitPoint
+  kind: source
+  path: "/Textures/Shaders/zlight_transmit_point.swsl"
+
+- type: shader
+  id: ZLightTransmitAdd
+  kind: source
+  path: "/Textures/Shaders/zlight_transmit_add.swsl"

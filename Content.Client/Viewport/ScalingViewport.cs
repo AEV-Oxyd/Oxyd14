@@ -30,6 +30,8 @@ namespace Content.Client.Viewport
         [Dependency] private IInputManager _inputManager = default!;
         [Dependency] private IPrototypeManager _prototypeManager = default!;
         [Dependency] private IConfigurationManager _cfg = default!;
+        [Dependency] private ILightManager _lightManager = default!;
+        [Dependency] private IOverlayManager _overlayManager = default!;
 
         // Internal viewport creation is deferred.
         private IClydeViewport? _viewport;
@@ -69,7 +71,7 @@ namespace Content.Client.Viewport
         ///     When true, bypasses the post-process sharpness shader when drawing this viewport.
         /// </summary>
         [ViewVariables(VVAccess.ReadWrite)]
-        public bool SkipSharpness { get; set; }
+        public bool SkipSharpness { get; set; } = true;
 
         /// <summary>
         ///     When true, stretches the rendered viewport texture to fill the control's full pixel bounds.
@@ -119,6 +121,9 @@ namespace Content.Client.Viewport
             get => _viewportSize;
             set
             {
+                if (_viewportSize == value)
+                    return;
+
                 _viewportSize = value;
                 InvalidateViewport();
             }
@@ -134,6 +139,9 @@ namespace Content.Client.Viewport
             get => _stretchMode;
             set
             {
+                if (_stretchMode == value)
+                    return;
+
                 _stretchMode = value;
                 InvalidateViewport();
             }
@@ -145,6 +153,9 @@ namespace Content.Client.Viewport
             get => _renderScaleMode;
             set
             {
+                if (_renderScaleMode == value)
+                    return;
+
                 _renderScaleMode = value;
                 InvalidateViewport();
             }
@@ -156,6 +167,9 @@ namespace Content.Client.Viewport
             get => _fixedRenderScale;
             set
             {
+                if (_fixedRenderScale == value)
+                    return;
+
                 _fixedRenderScale = value;
                 InvalidateViewport();
             }
@@ -167,6 +181,9 @@ namespace Content.Client.Viewport
             get => _ignoreDimension;
             set
             {
+                if (_ignoreDimension == value)
+                    return;
+
                 _ignoreDimension = value;
                 InvalidateViewport();
             }
@@ -341,7 +358,12 @@ namespace Content.Client.Viewport
             var vpSizeBase = ViewportSize;
             var ourSize = PixelSize;
             var (ratioX, ratioY) = ourSize / (Vector2) vpSizeBase;
-            var ratio = Math.Min(ratioX, ratioY);
+            var ratio = _ignoreDimension switch
+            {
+                ScalingViewportIgnoreDimension.Vertical => ratioX,
+                ScalingViewportIgnoreDimension.Horizontal => ratioY,
+                _ => Math.Min(ratioX, ratioY),
+            };
             var renderScale = 1;
             switch (_renderScaleMode)
             {
@@ -427,7 +449,7 @@ namespace Content.Client.Viewport
 
             var mapCoords = _viewport!.LocalToWorld(ev.VisiblePosition);
             if (_entityManager.EntitySysManager.TryGetEntitySystem<Content.Shared._Oxyd.ZLevels.Stairs.SharedZStairSystem>(out var stairSys) &&
-                stairSys.TryResolveCursorThroughUpwardStairPortal(mapCoords, out var upperCoords))
+                stairSys.TryResolveCursorThroughUpwardStairPortal(mapCoords, _eye.Position.Position, out var upperCoords))
             {
                 return upperCoords;
             }
