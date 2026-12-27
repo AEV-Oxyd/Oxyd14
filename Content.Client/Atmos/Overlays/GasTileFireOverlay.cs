@@ -25,7 +25,7 @@ public sealed partial class GasTileFireOverlay : Overlay
     [Dependency] private IResourceCache _resourceCache = default!;
     [Dependency] private IEntityManager _entManager = default!;
 
-    public override OverlaySpace Space => OverlaySpace.WorldSpaceEntities | OverlaySpace.WorldSpaceBelowWorld;
+    public override OverlaySpace Space => OverlaySpace.WorldSpaceEntities;
     private static readonly ProtoId<ShaderPrototype> UnshadedShader = "unshaded";
 
     private readonly SharedTransformSystem _xformSys;
@@ -88,6 +88,11 @@ public sealed partial class GasTileFireOverlay : Overlay
             _timer[i] -= time;
             _frameCounter[i] = (frameCount + 1) % _frames[i].Length;
         }
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.MapId != MapId.Nullspace && _entManager.Count<GasTileOverlayComponent>() > 0;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

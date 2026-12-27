@@ -80,6 +80,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
     private readonly List<ZOpeningCacheComponent> _intermediateCachesScratch = new(4);
     private readonly List<OverheadLightEntry> _overheadLightsScratch = new(32);
     private readonly List<Vector2i> _overheadOpenTilesScratch = new(128);
+    private readonly List<(int LightIndex, int VertOffset, int VertCount)> _overheadBatchesScratch = new(32);
     private DrawVertexUV2DColor[] _quadVertices = new DrawVertexUV2DColor[512];
     private int _quadVertexCount;
 
@@ -120,8 +121,19 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         if (args.MapId == MapId.Nullspace || !args.MapUid.IsValid())
             return false;
 
-        if (!_zMapQuery.HasComp(args.MapUid))
+        if (!_zMapQuery.TryComp(args.MapUid, out var zMap))
             return false;
+
+        // Early-out when there is neither an active cross-Z light source nor a deck above to transmit overhead lights.
+        if (ZLevelRenderContext.ActiveLightSource == null &&
+            (args.Viewport.Eye is OxydZEye { IsPrimary: false } || zMap.MapAbove == null))
+        {
+            var res = _resources.GetForViewport(args.Viewport, static _ => new CachedResources());
+            res.HasTransmittedThisFrame = false;
+            res.HasUpwardTransmittedThisFrame = false;
+            res.LastRenderedMapId = args.MapId;
+            return false;
+        }
 
         return true;
     }
@@ -747,15 +759,11 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                 continue;
 
             var aboveInvMatrix = _xformSystem.GetInvWorldMatrix(aboveGridUid);
-            EnsureScratchTargets(res, lightSize);
-            _transmitPointShader ??= _proto.Index(TransmitPointShaderId).InstanceUnique();
-            var pointShader = _transmitPointShader;
 
-            if (!clearedTarget)
-            {
-                args.WorldHandle.RenderInRenderTarget(res.TransmittedTarget!, static () => { }, Color.Black);
-                clearedTarget = true;
-            }
+            // Build all qualifying lights' vertex slices into one contiguous buffer first, then submit all
+            // overhead lights inside a SINGLE RenderInRenderTarget pass (1 FBO switch instead of up to 24).
+            _quadVertexCount = 0;
+            _overheadBatchesScratch.Clear();
 
             for (var l = 0; l < _overheadLightsScratch.Count; l++)
             {
@@ -766,7 +774,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                     (int) MathF.Floor(lightLocal.Y / tileSize));
                 var radiusPlusTileSq = (light.Radius + tileSize) * (light.Radius + tileSize);
 
-                _quadVertexCount = 0;
+                var batchStart = _quadVertexCount;
 
                 for (var t = 0; t < _overheadOpenTilesScratch.Count; t++)
                 {
@@ -793,37 +801,53 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                     EmitWorldPositionUvQuad(w0, w1, w2, w3, targetWorldToLocal);
                 }
 
-                if (_quadVertexCount == 0)
-                    continue;
+                var batchCount = _quadVertexCount - batchStart;
+                if (batchCount > 0)
+                    _overheadBatchesScratch.Add((l, batchStart, batchCount));
+            }
 
-                var linearColor = Color.FromSrgb(light.Color);
-                pointShader.SetParameter("lightColor", new Vector3(linearColor.R, linearColor.G, linearColor.B));
-                pointShader.SetParameter("lightCenter", light.Position);
-                pointShader.SetParameter("lightRange", light.Radius);
-                pointShader.SetParameter("lightPower", light.Energy * OverheadPointTransmitFactor);
-                pointShader.SetParameter("lightFalloff", light.Falloff);
-                pointShader.SetParameter("lightCurveFactor", light.CurveFactor);
-                pointShader.SetParameter("verticalHeightSq", OverheadVerticalHeightSq);
+            if (_overheadBatchesScratch.Count == 0)
+                continue;
 
-                var vertCount = _quadVertexCount;
-                var screen = args.RenderHandle.DrawingHandleScreen;
-                args.WorldHandle.RenderInRenderTarget(res.TransmittedTarget!, () =>
+            EnsureScratchTargets(res, lightSize);
+            _transmitPointShader ??= _proto.Index(TransmitPointShaderId).InstanceUnique();
+            var pointShader = _transmitPointShader;
+            var screen = args.RenderHandle.DrawingHandleScreen;
+            Color? clearCol = clearedTarget ? null : Color.Black;
+            clearedTarget = true;
+
+            args.WorldHandle.RenderInRenderTarget(res.TransmittedTarget!, () =>
+            {
+                for (var b = 0; b < _overheadBatchesScratch.Count; b++)
                 {
+                    var (lightIdx, vertOffset, vertCount) = _overheadBatchesScratch[b];
+                    var light = _overheadLightsScratch[lightIdx];
+                    var linearColor = Color.FromSrgb(light.Color);
+                    pointShader.SetParameter("lightColor", new Vector3(linearColor.R, linearColor.G, linearColor.B));
+                    pointShader.SetParameter("lightCenter", light.Position);
+                    pointShader.SetParameter("lightRange", light.Radius);
+                    pointShader.SetParameter("lightPower", light.Energy * OverheadPointTransmitFactor);
+                    pointShader.SetParameter("lightFalloff", light.Falloff);
+                    pointShader.SetParameter("lightCurveFactor", light.CurveFactor);
+                    pointShader.SetParameter("verticalHeightSq", OverheadVerticalHeightSq);
+
                     screen.UseShader(pointShader);
                     screen.DrawPrimitives(
                         DrawPrimitiveTopology.TriangleList,
                         Texture.White,
-                        _quadVertices.AsSpan(0, vertCount));
-                    screen.UseShader(null);
-                }, clearColor: null);
+                        _quadVertices.AsSpan(vertOffset, vertCount));
+                }
 
-                wroteAny = true;
-            }
+                screen.UseShader(null);
+            }, clearColor: clearCol);
+
+            wroteAny = true;
         }
 
         _gridsScratch.Clear();
         _overheadLightsScratch.Clear();
         _overheadOpenTilesScratch.Clear();
+        _overheadBatchesScratch.Clear();
         return wroteAny;
     }
 

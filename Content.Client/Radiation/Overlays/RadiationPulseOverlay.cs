@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared.Radiation.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -36,6 +37,21 @@ namespace Content.Client.Radiation.Overlays
 
         protected override bool BeforeDraw(in OverlayDrawArgs args)
         {
+            if (args.Viewport.Eye is OxydZEye { IsPrimary: false })
+                return false;
+
+            if (_entityManager.Count<RadiationPulseComponent>() == 0)
+            {
+                if (_pulses.Count > 0)
+                {
+                    foreach (var entry in _pulses.Values)
+                        entry.shd.Dispose();
+                    _pulses.Clear();
+                }
+
+                return false;
+            }
+
             RadiationQuery(args.Viewport.Eye);
             return _pulses.Count > 0;
         }

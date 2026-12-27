@@ -48,11 +48,31 @@ public sealed partial class ScalingViewport
     private DrawVertexUV2DColor[] _zLadderRimVertices = new DrawVertexUV2DColor[ZLadderPreviewRays * 18];
     private DrawVertexUV2DColor[] _zLadderShootRingVertices = new DrawVertexUV2DColor[ZLadderPreviewRays * 18];
 
+    // Cached ladder raycast + vertex buffers to avoid 96 raycasts + ~1200 WorldToLocal calls every frame
+    private bool _zLadderRayCacheValid;
+    private Vector2 _zLadderRayCacheWorldPos;
+    private EntityUid _zLadderRayCacheTargetGrid;
+    private float _zLadderRayCacheRadius;
+    private float _zLadderRayCacheTileSize;
+    private int _zLadderRayCacheGridRev;
+    private Matrix3x2 _zLadderRayCacheInvMatrix;
+    private Box2 _zLadderCachedPreviewBox;
+    private int _zLadderRayVersion;
+
+    private int _zLadderVertCacheVersion = -1;
+    private int _zLadderVertCacheDeltaZ;
+    private Matrix3x2 _zLadderVertCacheMatrix;
+    private int _zLadderCachedFanVerts;
+    private int _zLadderCachedRimVerts;
+    private int _zLadderCachedShootRingVerts;
+
     partial void DisposeZLadderResources()
     {
         _zLadderPreviewShader?.Dispose();
         _zLadderPreviewShader = null;
         _zLadderSys = null;
+        _zLadderRayCacheValid = false;
+        _zLadderVertCacheVersion = -1;
     }
 
     /// <summary>
@@ -96,63 +116,85 @@ public sealed partial class ScalingViewport
         var targetCache = hasTargetGrid ? openingCache.EnsureCache(info.TargetGridUid, targetGrid!) : null;
         var targetInvMatrix = hasTargetGrid ? xformSys.GetInvWorldMatrix(info.TargetGridUid) : Matrix3x2.Identity;
         var tileSize = hasTargetGrid ? targetGrid!.TileSize : 1f;
+        var targetRev = targetCache?.Revision ?? 0;
 
-        var minX = info.LadderWorldPos.X;
-        var minY = info.LadderWorldPos.Y;
-        var maxX = info.LadderWorldPos.X;
-        var maxY = info.LadderWorldPos.Y;
-
-        var shootRadiusWorld = SharedZLadderSystem.LadderShootRadius * tileSize;
-
-        const float angleStep = MathF.Tau / ZLadderPreviewRays;
-        for (var i = 0; i < ZLadderPreviewRays; i++)
+        if (!_zLadderRayCacheValid ||
+            _zLadderRayCacheTargetGrid != info.TargetGridUid ||
+            _zLadderRayCacheGridRev != targetRev ||
+            MathF.Abs(_zLadderRayCacheRadius - info.Radius) > 1e-4f ||
+            MathF.Abs(_zLadderRayCacheTileSize - tileSize) > 1e-4f ||
+            Vector2.DistanceSquared(_zLadderRayCacheWorldPos, info.LadderWorldPos) > 1e-6f ||
+            _zLadderRayCacheInvMatrix != targetInvMatrix)
         {
-            var angle = i * angleStep;
-            var dirWorld = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            var minX = info.LadderWorldPos.X;
+            var minY = info.LadderWorldPos.Y;
+            var maxX = info.LadderWorldPos.X;
+            var maxY = info.LadderWorldPos.Y;
 
-            var rayDist = info.Radius;
-            var hitWall = false;
-            if (targetCache != null)
+            var shootRadiusWorld = SharedZLadderSystem.LadderShootRadius * tileSize;
+
+            const float angleStep = MathF.Tau / ZLadderPreviewRays;
+            for (var i = 0; i < ZLadderPreviewRays; i++)
             {
-                var originLocal = Vector2.Transform(info.LadderWorldPos, targetInvMatrix);
-                var dirLocal = Vector2.TransformNormal(dirWorld, targetInvMatrix);
-                var len = dirLocal.Length();
-                if (len > 1e-6f)
+                var angle = i * angleStep;
+                var dirWorld = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+
+                var rayDist = info.Radius;
+                var hitWall = false;
+                if (targetCache != null)
                 {
-                    dirLocal /= len;
-                    rayDist = SharedZStairSystem.RayCastTargetDeckWallLocal(
-                        targetCache,
-                        tileSize,
-                        originLocal,
-                        dirLocal,
-                        info.Radius,
-                        out hitWall);
+                    var originLocal = Vector2.Transform(info.LadderWorldPos, targetInvMatrix);
+                    var dirLocal = Vector2.TransformNormal(dirWorld, targetInvMatrix);
+                    var len = dirLocal.Length();
+                    if (len > 1e-6f)
+                    {
+                        dirLocal /= len;
+                        rayDist = SharedZStairSystem.RayCastTargetDeckWallLocal(
+                            targetCache,
+                            tileSize,
+                            originLocal,
+                            dirLocal,
+                            info.Radius,
+                            out hitWall);
+                    }
                 }
+
+                var farWorld = info.LadderWorldPos + dirWorld * rayDist;
+                _zLadderFarWorld[i] = farWorld;
+                _zLadderShootWorld[i] = info.LadderWorldPos + dirWorld * MathF.Min(rayDist, shootRadiusWorld);
+                _zLadderRayDist[i] = rayDist;
+                _zLadderOpenAir[i] = hitWall ? 0f : 1f;
+
+                if (farWorld.X < minX) minX = farWorld.X;
+                if (farWorld.Y < minY) minY = farWorld.Y;
+                if (farWorld.X > maxX) maxX = farWorld.X;
+                if (farWorld.Y > maxY) maxY = farWorld.Y;
             }
 
-            var farWorld = info.LadderWorldPos + dirWorld * rayDist;
-            _zLadderFarWorld[i] = farWorld;
-            _zLadderShootWorld[i] = info.LadderWorldPos + dirWorld * MathF.Min(rayDist, shootRadiusWorld);
-            _zLadderRayDist[i] = rayDist;
-            _zLadderOpenAir[i] = hitWall ? 0f : 1f;
-
-            if (farWorld.X < minX) minX = farWorld.X;
-            if (farWorld.Y < minY) minY = farWorld.Y;
-            if (farWorld.X > maxX) maxX = farWorld.X;
-            if (farWorld.Y > maxY) maxY = farWorld.Y;
+            _zLadderCachedPreviewBox = new Box2(minX, minY, maxX, maxY).Enlarged(0.35f);
+            _zLadderRayCacheValid = true;
+            _zLadderRayCacheWorldPos = info.LadderWorldPos;
+            _zLadderRayCacheTargetGrid = info.TargetGridUid;
+            _zLadderRayCacheRadius = info.Radius;
+            _zLadderRayCacheTileSize = tileSize;
+            _zLadderRayCacheGridRev = targetRev;
+            _zLadderRayCacheInvMatrix = targetInvMatrix;
+            _zLadderRayVersion++;
         }
 
-        var previewWorldBox = new Box2(minX, minY, maxX, maxY).Enlarged(0.35f);
+        var previewWorldBox = _zLadderCachedPreviewBox;
 
         Texture auxTexture;
         ZCropRegion crop;
+
+        var worldToLocal = _viewport.GetWorldToLocalMatrix();
 
         // Reuse Deck -1's aux target if it already covers the full ladder preview box!
         var canReuseNeg1 = false;
         if (info.DeltaZ == -1 && hasReusableDeckNeg1 && _zAuxViewport != null)
         {
-            var p0 = _viewport.WorldToLocal(previewWorldBox.BottomLeft);
-            var p1 = _viewport.WorldToLocal(previewWorldBox.TopRight);
+            var p0 = Vector2.Transform(previewWorldBox.BottomLeft, worldToLocal);
+            var p1 = Vector2.Transform(previewWorldBox.TopRight, worldToLocal);
             var bx0 = MathF.Min(p0.X, p1.X);
             var by0 = MathF.Min(p0.Y, p1.Y);
             var bx1 = MathF.Max(p0.X, p1.X);
@@ -171,10 +213,14 @@ public sealed partial class ScalingViewport
             auxTexture = _zAuxViewport!.RenderTarget.Texture;
             crop = reusableDeckNeg1Crop;
         }
+        else if (TryReuseCachedStairAux(ZStairAuxCacheKind.Ladder, info.TargetMapId, previewWorldBox, out crop))
+        {
+            auxTexture = _zStairAuxViewport!.RenderTarget.Texture;
+        }
         else
         {
             var downscale = ComputeAuxDownscaleFactor();
-            if (!TryComputeZCropRegion(previewWorldBox, downscale, _zStairAuxViewport?.Size ?? Vector2i.Zero, out crop))
+            if (!TryComputeZCropRegion(previewWorldBox, downscale, _zStairAuxViewport?.Size ?? Vector2i.Zero, ref _zStairShrinkStartTime, out crop))
                 return;
 
             var auxVp = EnsureZAuxViewport(ref _zStairAuxViewport, crop.AuxSize, crop.AuxRenderScale, "zlevels-stair-aux");
@@ -189,113 +235,130 @@ public sealed partial class ScalingViewport
             auxVp.Eye = _zAuxEye;
             ZLevelRenderContext.ActiveLightSource = null;
             auxVp.Render();
+            StoreStairAuxCache(ZStairAuxCacheKind.Ladder, info.TargetMapId, crop);
             auxTexture = auxVp.RenderTarget.Texture;
         }
 
         if (crop.CoverWidthPx <= 0 || crop.CoverHeightPx <= 0)
             return;
 
-        // Build radial triangle fan centered at the ladder
-        var centerScreen = _viewport.WorldToLocal(info.LadderWorldPos);
-        var fanColor = new Color(1f, 1f, 1f, 0.94f);
-        var fanVerts = 0;
-
-        for (var i = 0; i < ZLadderPreviewRays; i++)
+        if (_zLadderVertCacheVersion != _zLadderRayVersion ||
+            _zLadderVertCacheDeltaZ != info.DeltaZ ||
+            _zLadderVertCacheMatrix != worldToLocal)
         {
-            var next = (i + 1) % ZLadderPreviewRays;
-            var s0 = _viewport.WorldToLocal(_zLadderFarWorld[i]);
-            var s1 = _viewport.WorldToLocal(_zLadderFarWorld[next]);
+            // Build radial triangle fan centered at the ladder
+            var centerScreen = Vector2.Transform(info.LadderWorldPos, worldToLocal);
+            var fanColor = new Color(1f, 1f, 1f, 0.94f);
+            var fanVerts = 0;
 
-            // UV.x = 1.0 (full interior), UV.y = openAirEnd, UV2.x = 1.0 (no center fade), UV2.y = dist inward from outer edge
-            var vCenter = new DrawVertexUV2DColor(centerScreen, new Vector2(1f, (_zLadderOpenAir[i] + _zLadderOpenAir[next]) * 0.5f), fanColor)
+            for (var i = 0; i < ZLadderPreviewRays; i++)
             {
-                UV2 = new Vector2(1f, (_zLadderRayDist[i] + _zLadderRayDist[next]) * 0.5f),
-            };
-            var v0 = new DrawVertexUV2DColor(s0, new Vector2(1f, _zLadderOpenAir[i]), fanColor)
-            {
-                UV2 = new Vector2(1f, 0f),
-            };
-            var v1 = new DrawVertexUV2DColor(s1, new Vector2(1f, _zLadderOpenAir[next]), fanColor)
-            {
-                UV2 = new Vector2(1f, 0f),
-            };
+                var next = (i + 1) % ZLadderPreviewRays;
+                var s0 = Vector2.Transform(_zLadderFarWorld[i], worldToLocal);
+                var s1 = Vector2.Transform(_zLadderFarWorld[next], worldToLocal);
 
-            _zLadderFanVertices[fanVerts++] = vCenter;
-            _zLadderFanVertices[fanVerts++] = v0;
-            _zLadderFanVertices[fanVerts++] = v1;
+                // UV.x = 1.0 (full interior), UV.y = openAirEnd, UV2.x = 1.0 (no center fade), UV2.y = dist inward from outer edge
+                var vCenter = new DrawVertexUV2DColor(centerScreen, new Vector2(1f, (_zLadderOpenAir[i] + _zLadderOpenAir[next]) * 0.5f), fanColor)
+                {
+                    UV2 = new Vector2(1f, (_zLadderRayDist[i] + _zLadderRayDist[next]) * 0.5f),
+                };
+                var v0 = new DrawVertexUV2DColor(s0, new Vector2(1f, _zLadderOpenAir[i]), fanColor)
+                {
+                    UV2 = new Vector2(1f, 0f),
+                };
+                var v1 = new DrawVertexUV2DColor(s1, new Vector2(1f, _zLadderOpenAir[next]), fanColor)
+                {
+                    UV2 = new Vector2(1f, 0f),
+                };
+
+                _zLadderFanVertices[fanVerts++] = vCenter;
+                _zLadderFanVertices[fanVerts++] = v0;
+                _zLadderFanVertices[fanVerts++] = v1;
+            }
+
+            // Build outer perimeter highlight ribbon
+            var rimCore = info.DeltaZ > 0 ? LadderUpRimCoreColor : LadderDownRimCoreColor;
+            var rimOuter = info.DeltaZ > 0 ? LadderUpRimOuterColor : LadderDownRimOuterColor;
+            var rimCoreZero = rimCore.WithAlpha(0f);
+            var rimOuterZero = rimOuter.WithAlpha(0f);
+            var rimVerts = 0;
+
+            for (var i = 0; i < ZLadderPreviewRays; i++)
+            {
+                var next = (i + 1) % ZLadderPreviewRays;
+                var p0 = _zLadderFarWorld[i];
+                var p1 = _zLadderFarWorld[next];
+
+                var in0 = info.LadderWorldPos - p0;
+                var in0Len = in0.Length();
+                in0 = in0Len > 1e-5f ? in0 / in0Len : Vector2.UnitY;
+
+                var in1 = info.LadderWorldPos - p1;
+                var in1Len = in1.Length();
+                in1 = in1Len > 1e-5f ? in1 / in1Len : Vector2.UnitY;
+
+                var a0 = Vector2.Transform(p0 + in0 * ZLadderRimOuterZero, worldToLocal);
+                var a1 = Vector2.Transform(p0 + in0 * ZLadderRimOuterPeak, worldToLocal);
+                var a2 = Vector2.Transform(p0 + in0 * ZLadderRimCoreInward, worldToLocal);
+                var a3 = Vector2.Transform(p0 + in0 * ZLadderRimInnerZero, worldToLocal);
+
+                var b0 = Vector2.Transform(p1 + in1 * ZLadderRimOuterZero, worldToLocal);
+                var b1 = Vector2.Transform(p1 + in1 * ZLadderRimOuterPeak, worldToLocal);
+                var b2 = Vector2.Transform(p1 + in1 * ZLadderRimCoreInward, worldToLocal);
+                var b3 = Vector2.Transform(p1 + in1 * ZLadderRimInnerZero, worldToLocal);
+
+                EmitLadderQuad(_zLadderRimVertices, ref rimVerts, a0, b0, b1, a1, rimOuterZero, rimOuterZero, rimOuter, rimOuter);
+                EmitLadderQuad(_zLadderRimVertices, ref rimVerts, a1, b1, b2, a2, rimOuter, rimOuter, rimCore, rimCore);
+                EmitLadderQuad(_zLadderRimVertices, ref rimVerts, a2, b2, b3, a3, rimCore, rimCore, rimCoreZero, rimCoreZero);
+            }
+
+            // Build inner red 3x3 shooting-zone ring (radius 1.5 tiles, wall-clipped on the target deck)
+            var shootCore = LadderShootRingCoreColor;
+            var shootOuter = LadderShootRingOuterColor;
+            var shootCoreZero = shootCore.WithAlpha(0f);
+            var shootOuterZero = shootOuter.WithAlpha(0f);
+            var shootRingVerts = 0;
+
+            for (var i = 0; i < ZLadderPreviewRays; i++)
+            {
+                var next = (i + 1) % ZLadderPreviewRays;
+                var p0 = _zLadderShootWorld[i];
+                var p1 = _zLadderShootWorld[next];
+
+                var in0 = info.LadderWorldPos - p0;
+                var in0Len = in0.Length();
+                in0 = in0Len > 1e-5f ? in0 / in0Len : Vector2.UnitY;
+
+                var in1 = info.LadderWorldPos - p1;
+                var in1Len = in1.Length();
+                in1 = in1Len > 1e-5f ? in1 / in1Len : Vector2.UnitY;
+
+                var a0 = Vector2.Transform(p0 + in0 * ZLadderShootRingOuterZero, worldToLocal);
+                var a1 = Vector2.Transform(p0 + in0 * ZLadderShootRingOuterPeak, worldToLocal);
+                var a2 = Vector2.Transform(p0 + in0 * ZLadderShootRingCoreInward, worldToLocal);
+                var a3 = Vector2.Transform(p0 + in0 * ZLadderShootRingInnerZero, worldToLocal);
+
+                var b0 = Vector2.Transform(p1 + in1 * ZLadderShootRingOuterZero, worldToLocal);
+                var b1 = Vector2.Transform(p1 + in1 * ZLadderShootRingOuterPeak, worldToLocal);
+                var b2 = Vector2.Transform(p1 + in1 * ZLadderShootRingCoreInward, worldToLocal);
+                var b3 = Vector2.Transform(p1 + in1 * ZLadderShootRingInnerZero, worldToLocal);
+
+                EmitLadderQuad(_zLadderShootRingVertices, ref shootRingVerts, a0, b0, b1, a1, shootOuterZero, shootOuterZero, shootOuter, shootOuter);
+                EmitLadderQuad(_zLadderShootRingVertices, ref shootRingVerts, a1, b1, b2, a2, shootOuter, shootOuter, shootCore, shootCore);
+                EmitLadderQuad(_zLadderShootRingVertices, ref shootRingVerts, a2, b2, b3, a3, shootCore, shootCore, shootCoreZero, shootCoreZero);
+            }
+
+            _zLadderCachedFanVerts = fanVerts;
+            _zLadderCachedRimVerts = rimVerts;
+            _zLadderCachedShootRingVerts = shootRingVerts;
+            _zLadderVertCacheVersion = _zLadderRayVersion;
+            _zLadderVertCacheDeltaZ = info.DeltaZ;
+            _zLadderVertCacheMatrix = worldToLocal;
         }
 
-        // Build outer perimeter highlight ribbon
-        var rimCore = info.DeltaZ > 0 ? LadderUpRimCoreColor : LadderDownRimCoreColor;
-        var rimOuter = info.DeltaZ > 0 ? LadderUpRimOuterColor : LadderDownRimOuterColor;
-        var rimCoreZero = rimCore.WithAlpha(0f);
-        var rimOuterZero = rimOuter.WithAlpha(0f);
-        var rimVerts = 0;
-
-        for (var i = 0; i < ZLadderPreviewRays; i++)
-        {
-            var next = (i + 1) % ZLadderPreviewRays;
-            var p0 = _zLadderFarWorld[i];
-            var p1 = _zLadderFarWorld[next];
-
-            var in0 = info.LadderWorldPos - p0;
-            var in0Len = in0.Length();
-            in0 = in0Len > 1e-5f ? in0 / in0Len : Vector2.UnitY;
-
-            var in1 = info.LadderWorldPos - p1;
-            var in1Len = in1.Length();
-            in1 = in1Len > 1e-5f ? in1 / in1Len : Vector2.UnitY;
-
-            var a0 = _viewport.WorldToLocal(p0 + in0 * ZLadderRimOuterZero);
-            var a1 = _viewport.WorldToLocal(p0 + in0 * ZLadderRimOuterPeak);
-            var a2 = _viewport.WorldToLocal(p0 + in0 * ZLadderRimCoreInward);
-            var a3 = _viewport.WorldToLocal(p0 + in0 * ZLadderRimInnerZero);
-
-            var b0 = _viewport.WorldToLocal(p1 + in1 * ZLadderRimOuterZero);
-            var b1 = _viewport.WorldToLocal(p1 + in1 * ZLadderRimOuterPeak);
-            var b2 = _viewport.WorldToLocal(p1 + in1 * ZLadderRimCoreInward);
-            var b3 = _viewport.WorldToLocal(p1 + in1 * ZLadderRimInnerZero);
-
-            EmitLadderQuad(_zLadderRimVertices, ref rimVerts, a0, b0, b1, a1, rimOuterZero, rimOuterZero, rimOuter, rimOuter);
-            EmitLadderQuad(_zLadderRimVertices, ref rimVerts, a1, b1, b2, a2, rimOuter, rimOuter, rimCore, rimCore);
-            EmitLadderQuad(_zLadderRimVertices, ref rimVerts, a2, b2, b3, a3, rimCore, rimCore, rimCoreZero, rimCoreZero);
-        }
-
-        // Build inner red 3x3 shooting-zone ring (radius 1.5 tiles, wall-clipped on the target deck)
-        var shootCore = LadderShootRingCoreColor;
-        var shootOuter = LadderShootRingOuterColor;
-        var shootCoreZero = shootCore.WithAlpha(0f);
-        var shootOuterZero = shootOuter.WithAlpha(0f);
-        var shootRingVerts = 0;
-
-        for (var i = 0; i < ZLadderPreviewRays; i++)
-        {
-            var next = (i + 1) % ZLadderPreviewRays;
-            var p0 = _zLadderShootWorld[i];
-            var p1 = _zLadderShootWorld[next];
-
-            var in0 = info.LadderWorldPos - p0;
-            var in0Len = in0.Length();
-            in0 = in0Len > 1e-5f ? in0 / in0Len : Vector2.UnitY;
-
-            var in1 = info.LadderWorldPos - p1;
-            var in1Len = in1.Length();
-            in1 = in1Len > 1e-5f ? in1 / in1Len : Vector2.UnitY;
-
-            var a0 = _viewport.WorldToLocal(p0 + in0 * ZLadderShootRingOuterZero);
-            var a1 = _viewport.WorldToLocal(p0 + in0 * ZLadderShootRingOuterPeak);
-            var a2 = _viewport.WorldToLocal(p0 + in0 * ZLadderShootRingCoreInward);
-            var a3 = _viewport.WorldToLocal(p0 + in0 * ZLadderShootRingInnerZero);
-
-            var b0 = _viewport.WorldToLocal(p1 + in1 * ZLadderShootRingOuterZero);
-            var b1 = _viewport.WorldToLocal(p1 + in1 * ZLadderShootRingOuterPeak);
-            var b2 = _viewport.WorldToLocal(p1 + in1 * ZLadderShootRingCoreInward);
-            var b3 = _viewport.WorldToLocal(p1 + in1 * ZLadderShootRingInnerZero);
-
-            EmitLadderQuad(_zLadderShootRingVertices, ref shootRingVerts, a0, b0, b1, a1, shootOuterZero, shootOuterZero, shootOuter, shootOuter);
-            EmitLadderQuad(_zLadderShootRingVertices, ref shootRingVerts, a1, b1, b2, a2, shootOuter, shootOuter, shootCore, shootCore);
-            EmitLadderQuad(_zLadderShootRingVertices, ref shootRingVerts, a2, b2, b3, a3, shootCore, shootCore, shootCoreZero, shootCoreZero);
-        }
+        var drawFanVerts = _zLadderCachedFanVerts;
+        var drawRimVerts = _zLadderCachedRimVerts;
+        var drawShootRingVerts = _zLadderCachedShootRingVerts;
 
         var colorScale = info.DeltaZ > 0
             ? LadderUpColorScale
@@ -316,18 +379,18 @@ public sealed partial class ScalingViewport
             screen.DrawPrimitives(
                 DrawPrimitiveTopology.TriangleList,
                 auxTexture,
-                _zLadderFanVertices.AsSpan(0, fanVerts));
+                _zLadderFanVertices.AsSpan(0, drawFanVerts));
             screen.UseShader(null);
 
             screen.DrawPrimitives(
                 DrawPrimitiveTopology.TriangleList,
                 Texture.White,
-                _zLadderRimVertices.AsSpan(0, rimVerts));
+                _zLadderRimVertices.AsSpan(0, drawRimVerts));
 
             screen.DrawPrimitives(
                 DrawPrimitiveTopology.TriangleList,
                 Texture.White,
-                _zLadderShootRingVertices.AsSpan(0, shootRingVerts));
+                _zLadderShootRingVertices.AsSpan(0, drawShootRingVerts));
         }, clearColor: null);
     }
 

@@ -257,6 +257,43 @@ public sealed partial class OxydBulletComponent : Component
     public EntProtoId projectileEntity = default!;
     [DataField]
     public EntProtoId? casingEntity;
+
+    /// <summary>
+    /// Optional wall/window penetration override applied to the spawned projectile's
+    /// <see cref="OxydProjectilePenetrationComponent"/>. Negative = unlimited wall penetration.
+    /// </summary>
+    [DataField]
+    public int? MaxWallPenetrations;
+
+    /// <summary>
+    /// Optional override allowing the spawned projectile to penetrate anything.
+    /// </summary>
+    [DataField]
+    public bool? PenetrateAnything;
+
+    /// <summary>
+    /// Optional maximum travel distance override in meters.
+    /// </summary>
+    [DataField]
+    public float? MaxRange;
+
+    /// <summary>
+    /// Optional split-on-penetration overrides for the spawned projectile.
+    /// </summary>
+    [DataField]
+    public bool? SplitOnPenetration;
+
+    [DataField]
+    public EntProtoId? SplitProjectile;
+
+    [DataField]
+    public int? SplitCount;
+
+    [DataField]
+    public float? SplitSpreadDegrees;
+
+    [DataField]
+    public float? SplitMaxRange;
 }
 
 [RegisterComponent]

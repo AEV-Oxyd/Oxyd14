@@ -7,6 +7,7 @@ using Content.Shared.Maps;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
+using Robust.Shared.Timing;
 
 namespace Content.Shared._Oxyd.ZLevels.Systems;
 
@@ -20,6 +21,7 @@ namespace Content.Shared._Oxyd.ZLevels.Systems;
 public sealed partial class ZOpeningCacheSystem : EntitySystem
 {
     [Dependency] private INetManager _net = default!;
+    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedZLevelsSystem _zLevels = default!;
@@ -73,6 +75,20 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     private readonly List<Vector2i> _cachedDeck0OpenTiles = new(128);
     private Box2 _cachedDeck0ApertureLocalBox;
 
+    // Same-tick lower-deck cascade cache (eliminates redundant 3-deck cascade work on intermediate 120+ FPS frames)
+    private bool _cachedCascadeValid;
+    private GameTick _cachedCascadeTick;
+    private EntityUid _cachedCascadeMapUid;
+    private EntityUid _cachedCascadeGridUid;
+    private Vector2i _cachedCascadeEyeTile;
+    private int _cachedCascadeNearEdgeMask;
+    private Box2i _cachedCascadeClamp;
+    private int _cachedCascadeMaxBelow;
+    private int _cachedCascadeRevision;
+    private Matrix3x2 _cachedCascadeWorldMatrix0;
+    private Box2 _cachedCascadeViewportBounds;
+    private readonly List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> _cachedCascadeDecks = new(8);
+
     public override void Initialize()
     {
         base.Initialize();
@@ -106,6 +122,8 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         _cachedDeck0Revision = -1;
         _cachedDeck0OpenTiles.Clear();
         _cachedDeck0ApertureLocalBox = default;
+        _cachedCascadeValid = false;
+        _cachedCascadeDecks.Clear();
     }
 
     [SubscribeLocalEvent]
@@ -619,6 +637,27 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
             return;
 
         var worldMatrix0 = _transform.GetWorldMatrix(grid0Uid);
+        var curTick = _timing.CurTick;
+        if (_cachedCascadeValid &&
+            _cachedCascadeTick == curTick &&
+            _cachedCascadeMapUid == currentMapUid &&
+            _cachedCascadeGridUid == grid0Uid &&
+            _cachedCascadeEyeTile == eyeTile &&
+            _cachedCascadeNearEdgeMask == nearEdgeMask &&
+            _cachedCascadeClamp == localTileClamp &&
+            _cachedCascadeMaxBelow == maxBelowRender &&
+            _cachedCascadeRevision == cache0.Revision &&
+            _cachedCascadeWorldMatrix0 == worldMatrix0 &&
+            _cachedCascadeViewportBounds == viewportWorldBounds)
+        {
+            for (var i = 0; i < _cachedCascadeDecks.Count; i++)
+            {
+                visibleLowerDecks.Add(_cachedCascadeDecks[i]);
+            }
+
+            return;
+        }
+
         var activeTiles = _cachedDeck0OpenTiles;
         var activeLocalBox = _cachedDeck0ApertureLocalBox;
         var useBufferAForNext = true;
@@ -745,6 +784,23 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
 
             probeMapUid = lowerMapUid;
             probeDepth = lowerDepth;
+        }
+
+        _cachedCascadeValid = true;
+        _cachedCascadeTick = curTick;
+        _cachedCascadeMapUid = currentMapUid;
+        _cachedCascadeGridUid = grid0Uid;
+        _cachedCascadeEyeTile = eyeTile;
+        _cachedCascadeNearEdgeMask = nearEdgeMask;
+        _cachedCascadeClamp = localTileClamp;
+        _cachedCascadeMaxBelow = maxBelowRender;
+        _cachedCascadeRevision = cache0.Revision;
+        _cachedCascadeWorldMatrix0 = worldMatrix0;
+        _cachedCascadeViewportBounds = viewportWorldBounds;
+        _cachedCascadeDecks.Clear();
+        for (var i = 0; i < visibleLowerDecks.Count; i++)
+        {
+            _cachedCascadeDecks.Add(visibleLowerDecks[i]);
         }
     }
 
@@ -885,12 +941,51 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
 
     private static bool HasPopulatedTileNear(ZOpeningCacheComponent cache, Vector2i tile)
     {
+        var centerChunkCoord = ZOpeningCacheComponent.TileToChunk(tile);
+        var centerLocal = ZOpeningCacheComponent.TileToLocal(tile, centerChunkCoord);
+
+        // Fast interior path: entire 3x3 neighborhood lies inside one 8x8 chunk (1 dictionary lookup instead of 9)
+        if (centerLocal.X is >= 1 and <= 6 && centerLocal.Y is >= 1 and <= 6)
+        {
+            if (!cache.Chunks.TryGetValue(centerChunkCoord, out var chunk))
+                return false;
+
+            var populated = chunk.NonEmptyMask | chunk.OccluderMask;
+            if (populated == 0UL)
+                return false;
+
+            var shift = ((centerLocal.Y - 1) << 3) + (centerLocal.X - 1);
+            return (populated & (0x00070707UL << shift)) != 0UL;
+        }
+
+        // Check center chunk first to short-circuit common border hits
+        if (cache.Chunks.TryGetValue(centerChunkCoord, out var cChunk))
+        {
+            var populated = cChunk.NonEmptyMask | cChunk.OccluderMask;
+            if (populated != 0UL)
+            {
+                var x0 = Math.Max(0, centerLocal.X - 1);
+                var x1 = Math.Min(7, centerLocal.X + 1);
+                var y0 = Math.Max(0, centerLocal.Y - 1);
+                var y1 = Math.Min(7, centerLocal.Y + 1);
+                var rowMask = (ulong) (((1u << (x1 - x0 + 1)) - 1u) << x0);
+                for (var ly = y0; ly <= y1; ly++)
+                {
+                    if ((populated & (rowMask << (ly << 3))) != 0UL)
+                        return true;
+                }
+            }
+        }
+
         for (var dy = -1; dy <= 1; dy++)
         {
             for (var dx = -1; dx <= 1; dx++)
             {
                 var probe = new Vector2i(tile.X + dx, tile.Y + dy);
                 var cc = ZOpeningCacheComponent.TileToChunk(probe);
+                if (cc == centerChunkCoord)
+                    continue;
+
                 if (!cache.Chunks.TryGetValue(cc, out var chunk))
                     continue;
 
@@ -902,6 +997,69 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Returns true if every tile intersecting <paramref name="localBounds"/> on <paramref name="gridUid"/>
+    /// is non-space (<see cref="ZOpeningChunk.NonSpaceMask"/> bit = 1). Used by <c>BeforeLightTargetOverlay</c>
+    /// to skip the 10-pass starlight blur/clamp pipeline when an indoor region has zero exposed space tiles.
+    /// </summary>
+    public bool IsLocalBoundsCoveredByNonSpace(EntityUid gridUid, MapGridComponent grid, Box2 localBounds)
+    {
+        var tileSize = grid.TileSize;
+        if (tileSize <= 0f)
+            return false;
+
+        var cache = EnsureCache(gridUid, grid);
+        if (!cache.HasAnyTiles || cache.Chunks.Count == 0)
+            return false;
+
+        var minTileX = (int) MathF.Floor(localBounds.Left / tileSize);
+        var minTileY = (int) MathF.Floor(localBounds.Bottom / tileSize);
+        var maxTileX = (int) MathF.Floor(localBounds.Right / tileSize);
+        var maxTileY = (int) MathF.Floor(localBounds.Top / tileSize);
+
+        var bounds = cache.GridTileBounds;
+        if (minTileX < bounds.Left || maxTileX >= bounds.Right ||
+            minTileY < bounds.Bottom || maxTileY >= bounds.Top)
+        {
+            return false;
+        }
+
+        var minChunkX = ZOpeningCacheComponent.FloorDiv(minTileX, ZOpeningCacheComponent.ChunkSize);
+        var minChunkY = ZOpeningCacheComponent.FloorDiv(minTileY, ZOpeningCacheComponent.ChunkSize);
+        var maxChunkX = ZOpeningCacheComponent.FloorDiv(maxTileX, ZOpeningCacheComponent.ChunkSize);
+        var maxChunkY = ZOpeningCacheComponent.FloorDiv(maxTileY, ZOpeningCacheComponent.ChunkSize);
+
+        for (var cy = minChunkY; cy <= maxChunkY; cy++)
+        {
+            var chunkBaseY = cy * ZOpeningCacheComponent.ChunkSize;
+            var ly0 = Math.Max(0, minTileY - chunkBaseY);
+            var ly1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileY - chunkBaseY);
+
+            for (var cx = minChunkX; cx <= maxChunkX; cx++)
+            {
+                if (!cache.Chunks.TryGetValue(new Vector2i(cx, cy), out var chunk))
+                    return false;
+
+                if (chunk.NonSpaceMask == ulong.MaxValue)
+                    continue;
+
+                var chunkBaseX = cx * ZOpeningCacheComponent.ChunkSize;
+                var lx0 = Math.Max(0, minTileX - chunkBaseX);
+                var lx1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileX - chunkBaseX);
+
+                var rowMask = (ulong) (((1u << (lx1 - lx0 + 1)) - 1u) << lx0);
+                for (var ly = ly0; ly <= ly1; ly++)
+                {
+                    var expected = rowMask << (ly << 3);
+                    if ((chunk.NonSpaceMask & expected) != expected)
+                        return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private bool HasLowerMapContentInWorldBox(EntityUid lowerMapUid, MapId lowerMapId, Box2 worldBox)

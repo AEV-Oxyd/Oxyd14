@@ -387,6 +387,35 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         if (TryComp<OxydBulletComponent>(ammoEnt, out var ammoBullet))
         {
             projectileComp.initialMovement = new Vector2(ammoBullet.Speed, ammoBullet.Speed);
+
+            if (ammoBullet.MaxWallPenetrations != null ||
+                ammoBullet.PenetrateAnything != null ||
+                ammoBullet.MaxRange != null ||
+                ammoBullet.SplitOnPenetration != null ||
+                ammoBullet.SplitProjectile != null ||
+                ammoBullet.SplitCount != null ||
+                ammoBullet.SplitSpreadDegrees != null ||
+                ammoBullet.SplitMaxRange != null)
+            {
+                var pen = EnsureComp<OxydProjectilePenetrationComponent>(projectile);
+                if (ammoBullet.MaxWallPenetrations is { } maxWallPen)
+                    pen.MaxWallPenetrations = maxWallPen;
+                if (ammoBullet.PenetrateAnything is { } penAnything)
+                    pen.PenetrateAnything = penAnything;
+                if (ammoBullet.MaxRange is { } maxRange)
+                    pen.MaxRange = maxRange;
+                if (ammoBullet.SplitOnPenetration is { } splitOnPen)
+                    pen.SplitOnPenetration = splitOnPen;
+                if (ammoBullet.SplitProjectile is { } splitProj)
+                    pen.SplitProjectile = splitProj;
+                if (ammoBullet.SplitCount is { } splitCount)
+                    pen.SplitCount = splitCount;
+                if (ammoBullet.SplitSpreadDegrees is { } splitSpread)
+                    pen.SplitSpreadDegrees = splitSpread;
+                if (ammoBullet.SplitMaxRange is { } splitMaxRange)
+                    pen.SplitMaxRange = splitMaxRange;
+                Dirty(projectile, pen);
+            }
         }
         outputComp = (projectile, projectileComp);
         used = ammoEnt;

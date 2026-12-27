@@ -125,7 +125,7 @@ public sealed partial class DecalSystem : SharedDecalSystem
 
         foreach (var change in args.Changes)
         {
-            if (!_turf.IsSpace(change.NewTile))
+            if (!_turf.IsSpace(change.NewTile) && !_turf.IsTileOpenFloorZ(change.NewTile))
                 continue;
 
             var tilePos = (Vector2)change.GridIndices;
@@ -233,8 +233,9 @@ public sealed partial class DecalSystem : SharedDecalSystem
             return false;
 
         // Allow server-authored TileBorder frames on isSpace tiles (e.g. Lattice).
-        // Ordinary crayon/map decals stay blocked on space.
-        if (_turf.IsSpace(_mapSystem.GetTileRef(gridId.Value, grid, coordinates))
+        // Ordinary crayon/fire/map decals stay blocked on space and open multi-Z floor tiles.
+        var tileRef = _mapSystem.GetTileRef(gridId.Value, grid, coordinates);
+        if ((_turf.IsSpace(tileRef) || _turf.IsTileOpenFloorZ(tileRef.Tile))
             && !TileBorderDecals.IsGenerated(decal.Id))
             return false;
 

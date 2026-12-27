@@ -208,7 +208,8 @@ namespace Content.Client.Decals
             if (gridUid == null || !_gridQuery.TryComp(gridUid.Value, out var grid))
                 return false;
 
-            if (_turf.IsSpace(_mapSystem.GetTileRef(gridUid.Value, grid, coordinates))
+            var tileRef = _mapSystem.GetTileRef(gridUid.Value, grid, coordinates);
+            if ((_turf.IsSpace(tileRef) || _turf.IsTileOpenFloorZ(tileRef.Tile))
                 && !TileBorderDecals.IsGenerated(decal.Id))
                 return false;
 

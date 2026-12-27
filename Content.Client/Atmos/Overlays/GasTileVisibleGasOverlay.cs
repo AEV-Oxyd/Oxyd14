@@ -114,6 +114,18 @@ public sealed partial class GasTileVisibleGasOverlay : Overlay
         }
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        if (args.MapId == MapId.Nullspace)
+            return false;
+
+        if (_entManager.HasComponent<MapAtmosphereComponent>(args.MapUid))
+            return true;
+
+        return args.Space == OverlaySpace.WorldSpaceEntities &&
+               _entManager.Count<GasTileOverlayComponent>() > 0;
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (args.MapId == MapId.Nullspace)

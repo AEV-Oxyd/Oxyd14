@@ -25,16 +25,29 @@ public sealed partial class ScalingViewport
     private const string ZDeckLowerCompositeShaderId = "ZDeckLowerComposite";
     private const string ZDeckCopyShaderId = "ZDeckCopy";
     private const string ZLookUpOverlayShaderId = "ZLookUpOverlayComposite";
-    private const float ZCropPaddingPx = 8f;
+    private const float ZCropPaddingPx = 16f;
     private const int ZAuxBucketPx = 64;
     private const int ZCopyTargetBucketPx = 128;
+    private const double ZAuxMaxFps = 60.0;
+    private const double ZAuxMinRenderIntervalSeconds = 1.0 / ZAuxMaxFps;
+    private const double ZCropShrinkHysteresisSeconds = 1.5;
+
+    private enum ZStairAuxCacheKind : byte
+    {
+        None = 0,
+        UpwardStair = 1,
+        DownwardStair = 2,
+        Ladder = 3,
+    }
 
     private static readonly Vector3 ZLookUpOverlayTint = new(0.94f, 0.98f, 1.06f);
 
+    private readonly Robust.Shared.Timing.Stopwatch _zAuxThrottleWatch = new();
     private IClydeViewport? _zAuxViewport;
     private IClydeViewport? _zStairAuxViewport;
     private IClydeViewport? _zUpperAuxViewport;
     private IRenderTexture? _zDeck0CopyTarget;
+    private IRenderTexture? _zLowerStackCache;
     private ShaderInstance? _zDeckCompositeShader;
     private ShaderInstance? _zDeckLowerCompositeShader;
     private ShaderInstance? _zDeckCopyShader;
@@ -57,6 +70,55 @@ public sealed partial class ScalingViewport
     private Matrix3x2 _zPrevLowerLightWorldToLocal;
     private Vector2i _zPrevLowerLightSize;
 
+    // 60 Hz lower-deck render cache (world-space reprojected on intermediate 120+ FPS frames)
+    private bool _zLowerCacheValid;
+    private bool _zLowerCacheUsesStackTarget;
+    private double _zLowerCacheTime;
+    private EntityUid _zLowerCacheCurrentMapUid = EntityUid.Invalid;
+    private int _zLowerCacheDeckCount;
+    private int _zLowerCacheDeckHash;
+    private Angle _zLowerCacheEyeRot;
+    private Vector2 _zLowerCacheEyeZoom;
+    private Vector2i _zLowerCacheVpSize;
+    private Vector2 _zLowerCacheVpScale;
+    private float _zLowerCacheDarkenAlpha;
+    private int _zLowerCacheSingleDepthBelow;
+    private Vector2 _zLowerCacheCenterWorld;
+    private int _zLowerCacheCoverW;
+    private int _zLowerCacheCoverH;
+    private Vector2i _zLowerCacheAuxSize;
+    private Vector2 _zLowerCacheAuxRenderScale;
+    private bool _zLowerCacheDeckNeg1Rendered;
+
+    // 60 Hz shared stair/ladder aux viewport render cache
+    private ZStairAuxCacheKind _zStairAuxCacheKind;
+    private double _zStairAuxCacheTime;
+    private MapId _zStairAuxCacheMapId = MapId.Nullspace;
+    private Angle _zStairAuxCacheEyeRot;
+    private Vector2 _zStairAuxCacheEyeZoom;
+    private Vector2i _zStairAuxCacheVpSize;
+    private Vector2 _zStairAuxCacheVpScale;
+    private Vector2 _zStairAuxCacheCenterWorld;
+    private int _zStairAuxCacheCoverW;
+    private int _zStairAuxCacheCoverH;
+    private Vector2i _zStairAuxCacheAuxSize;
+    private Vector2 _zStairAuxCacheAuxRenderScale;
+
+    // 60 Hz look-up overlay aux viewport cache
+    private bool _zLookUpCacheValid;
+    private double _zLookUpCacheTime;
+    private MapId _zLookUpCacheMapId = MapId.Nullspace;
+    private Vector2 _zLookUpCacheEyePos;
+    private Angle _zLookUpCacheEyeRot;
+    private Vector2 _zLookUpCacheEyeZoom;
+    private Vector2i _zLookUpCacheVpSize;
+    private Vector2 _zLookUpCacheVpScale;
+
+    // Crop shrink hysteresis timers (prevents permanent high-water-mark full-screen lock)
+    private double _zLowerShrinkStartTime = -1.0;
+    private double _zStairShrinkStartTime = -1.0;
+    private double _zCopyShrinkStartTime = -1.0;
+
     private readonly record struct ZCropRegion(
         int LeftPx,
         int TopPx,
@@ -76,6 +138,7 @@ public sealed partial class ScalingViewport
 
     private void InitializeZLevels()
     {
+        _zAuxThrottleWatch.Start();
         _cfg.OnValueChanged(OxydCvars.ZDarkenAlphaPerLevel, v => _zDarkenAlpha = Math.Clamp(v, 0.05f, 0.85f), true);
         _cfg.OnValueChanged(OxydCvars.ZMaxBelowRender, v => _zMaxBelowRender = Math.Clamp(v, 0, 10), true);
         _cfg.OnValueChanged(OxydCvars.ZLookUpOverlayAlpha, v => _zLookUpOverlayAlpha = Math.Clamp(v, 0.15f, 1.0f), true);
@@ -95,6 +158,9 @@ public sealed partial class ScalingViewport
         _zDeck0CopyTarget?.Dispose();
         _zDeck0CopyTarget = null;
 
+        _zLowerStackCache?.Dispose();
+        _zLowerStackCache = null;
+
         _zDeckLowerCompositeShader?.Dispose();
         _zDeckLowerCompositeShader = null;
 
@@ -106,6 +172,13 @@ public sealed partial class ScalingViewport
         _zOpeningCacheSys = null;
         _zTransformSys = null;
         _zLookUpSys = null;
+
+        _zLowerCacheValid = false;
+        _zStairAuxCacheKind = ZStairAuxCacheKind.None;
+        _zLookUpCacheValid = false;
+        _zLowerShrinkStartTime = -1.0;
+        _zStairShrinkStartTime = -1.0;
+        _zCopyShrinkStartTime = -1.0;
 
         ResetPrevLowerLightCache();
         DisposeZStairResources();
@@ -126,7 +199,18 @@ public sealed partial class ScalingViewport
         if (slot != null && slot.Size != desiredSize)
         {
             if (ReferenceEquals(slot, _zAuxViewport))
+            {
                 ResetPrevLowerLightCache();
+                _zLowerCacheValid = false;
+            }
+            else if (ReferenceEquals(slot, _zStairAuxViewport))
+            {
+                _zStairAuxCacheKind = ZStairAuxCacheKind.None;
+            }
+            else if (ReferenceEquals(slot, _zUpperAuxViewport))
+            {
+                _zLookUpCacheValid = false;
+            }
 
             slot.Dispose();
             slot = null;
@@ -158,8 +242,35 @@ public sealed partial class ScalingViewport
         var baseW = existingSize.X <= vpSize.X ? existingSize.X : 0;
         var baseH = existingSize.Y <= vpSize.Y ? existingSize.Y : 0;
 
-        var targetW = Math.Min(vpSize.X, Math.Max(baseW, RoundUpBucket(reqWidth, ZCopyTargetBucketPx)));
-        var targetH = Math.Min(vpSize.Y, Math.Max(baseH, RoundUpBucket(reqHeight, ZCopyTargetBucketPx)));
+        var reqBucketW = Math.Min(vpSize.X, RoundUpBucket(reqWidth, ZCopyTargetBucketPx));
+        var reqBucketH = Math.Min(vpSize.Y, RoundUpBucket(reqHeight, ZCopyTargetBucketPx));
+
+        var now = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        int targetW;
+        int targetH;
+        if (baseW > 0 && baseH > 0 && (reqBucketW < baseW || reqBucketH < baseH))
+        {
+            if (_zCopyShrinkStartTime < 0.0)
+                _zCopyShrinkStartTime = now;
+
+            if (now - _zCopyShrinkStartTime >= ZCropShrinkHysteresisSeconds)
+            {
+                targetW = reqBucketW;
+                targetH = reqBucketH;
+                _zCopyShrinkStartTime = -1.0;
+            }
+            else
+            {
+                targetW = Math.Min(vpSize.X, Math.Max(baseW, reqBucketW));
+                targetH = Math.Min(vpSize.Y, Math.Max(baseH, reqBucketH));
+            }
+        }
+        else
+        {
+            _zCopyShrinkStartTime = -1.0;
+            targetW = Math.Min(vpSize.X, Math.Max(baseW, reqBucketW));
+            targetH = Math.Min(vpSize.Y, Math.Max(baseH, reqBucketH));
+        }
 
         if (_zDeck0CopyTarget != null && (_zDeck0CopyTarget.Size.X != targetW || _zDeck0CopyTarget.Size.Y != targetH))
         {
@@ -174,6 +285,24 @@ public sealed partial class ScalingViewport
             name: "zlevels-deck0-copy");
 
         return _zDeck0CopyTarget;
+    }
+
+    private IRenderTexture EnsureZLowerStackCache(Vector2i auxSize)
+    {
+        if (_zLowerStackCache != null && _zLowerStackCache.Size != auxSize)
+        {
+            _zLowerStackCache.Dispose();
+            _zLowerStackCache = null;
+            _zLowerCacheValid = false;
+        }
+
+        _zLowerStackCache ??= _clyde.CreateRenderTarget(
+            auxSize,
+            new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb, hasDepthStencil: false),
+            new TextureSampleParameters { Filter = false },
+            name: "zlevels-lower-stack-cache");
+
+        return _zLowerStackCache;
     }
 
     private void RenderViewportWithZLevels(IRenderHandle handle)
@@ -232,6 +361,7 @@ public sealed partial class ScalingViewport
         // Fast-path early-out: zero lower decks visible -> vanilla single pass on _viewport with 0 extra GPU cost!
         if (_visibleLowerDecks.Count == 0)
         {
+            _zLowerCacheValid = false;
             ResetPrevLowerLightCache();
             _viewport.Eye = _eye;
             _viewport.ClearColor = Color.Black;
@@ -279,18 +409,31 @@ public sealed partial class ScalingViewport
             ExtendWorldBoxWithDownwardStairPortals(ref lowerApertureWorld);
         }
 
-        var downscale = ComputeAuxDownscaleFactor();
-        var existingLowerAuxSize = _zAuxViewport?.Size ?? Vector2i.Zero;
-        if (!TryComputeZCropRegion(lowerApertureWorld, downscale, existingLowerAuxSize, out var lowerCrop))
+        var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        var deckHash = ComputeVisibleLowerDecksHash();
+        var canReuseLowerCache = TryReuseCachedLowerStack(
+            nowSec,
+            currentMapUid,
+            lowerApertureWorld,
+            deckHash,
+            out var lowerCrop);
+
+        if (!canReuseLowerCache)
         {
-            ResetPrevLowerLightCache();
-            _viewport.ClearColor = Color.Black;
-            ZLevelRenderContext.ActiveLightSource = null;
-            _viewport.Render();
-            RenderStairPortals(handle, currentMapUid, hasReusableDeckNeg1: false, default);
-            RenderLadderPreview(handle, currentMapUid, hasReusableDeckNeg1: false, default);
-            RenderLookUpOverlayIfActive(handle, currentMapUid);
-            return;
+            var downscale = ComputeAuxDownscaleFactor();
+            var existingLowerAuxSize = _zAuxViewport?.Size ?? Vector2i.Zero;
+            if (!TryComputeZCropRegion(lowerApertureWorld, downscale, existingLowerAuxSize, ref _zLowerShrinkStartTime, out lowerCrop))
+            {
+                _zLowerCacheValid = false;
+                ResetPrevLowerLightCache();
+                _viewport.ClearColor = Color.Black;
+                ZLevelRenderContext.ActiveLightSource = null;
+                _viewport.Render();
+                RenderStairPortals(handle, currentMapUid, hasReusableDeckNeg1: false, default);
+                RenderLadderPreview(handle, currentMapUid, hasReusableDeckNeg1: false, default);
+                RenderLookUpOverlayIfActive(handle, currentMapUid);
+                return;
+            }
         }
 
         _overlayManager.TryGetOverlay<ZLightTransmissionOverlay>(out var zLightOverlay);
@@ -363,7 +506,6 @@ public sealed partial class ScalingViewport
         _zDeckLowerCompositeShader ??= _prototypeManager.Index<ShaderPrototype>(ZDeckLowerCompositeShaderId).InstanceUnique();
         _zDeckCopyShader ??= _prototypeManager.Index<ShaderPrototype>(ZDeckCopyShaderId).Instance();
 
-        var auxViewport = EnsureZAuxViewport(ref _zAuxViewport, lowerCrop.AuxSize, lowerCrop.AuxRenderScale, "zlevels-lower-aux");
         var deck0Copy = EnsureZDeck0CopyTarget(lowerCrop.CopyWidthPx, lowerCrop.CopyHeightPx);
         var copyLocalRect = UIBox2.FromDimensions(Vector2.Zero, new Vector2(lowerCrop.CopyWidthPx, lowerCrop.CopyHeightPx));
         var copyRect = lowerCrop.CopyRect;
@@ -407,124 +549,213 @@ public sealed partial class ScalingViewport
             }
         }, clearColor: null);
 
-        // Multi-pass painter's algorithm inside ONLY the cropped 1x-scale aux viewport:
-        // bottom-most deck (-K) -> ... -> Deck -1. Each lower deck renders onto a transparent aux target
-        // (drawParallax: false), receives downward transmitted light from Deck 0's LightRenderTarget through
-        // open tiles (preserving Deck 0 shadows/flashlights while never overriding Deck -n's own lights),
-        // and composites with sRGB-linearized depth darkening so perceived brightness scales as (1 - alpha)^depthBelow.
-        // When deckNeg1Rendered is true, Deck -1 is rendered LAST so _zAuxViewport's color & light targets
-        // remain directly reusable by downward stair portals and next-frame upward light transmission!
-        var upperLightingActive = IsDeckLightingActive(currentMapUid, savedEye);
-        var upperLightSize = _viewport.LightRenderTarget.Size;
-        var canTransmitDownward = upperLightingActive && upperLightSize.X > 0 && upperLightSize.Y > 0;
-        var upperWorldToLocal = Matrix3x2.Identity;
-        Texture? upperSubtractTex = null;
-        Texture? upperAmbientTex = null;
-        var upperAmbOffset = Vector2.Zero;
-        var upperAmbScale = Vector2.One;
-        if (canTransmitDownward)
-        {
-            var upperLightScale = upperLightSize / (Vector2) _viewport.Size;
-            upperWorldToLocal = _viewport.LightRenderTarget.GetWorldToLocalMatrix(
-                savedEye,
-                _viewport.RenderScale * upperLightScale);
-            zLightOverlay?.TryGetTransmittedTexture(
-                _viewport,
-                savedEye.Position.MapId,
-                requireUpwardOnly: true,
-                out upperSubtractTex);
-            beforeLightOverlay?.TryGetAmbientTexture(
-                _viewport,
-                savedEye.Position.MapId,
-                upperLightSize,
-                out upperAmbientTex,
-                out upperAmbOffset,
-                out upperAmbScale);
-        }
-
         var lowerCompositeShader = _zDeckLowerCompositeShader;
-        if (!deckNeg1Rendered)
-            ResetPrevLowerLightCache();
-
-        for (var i = bottomIndex; i >= 0; i--)
+        if (canReuseLowerCache)
         {
-            var deck = _visibleLowerDecks[i];
-            var depthBelow = Math.Max(1, currentZMap.Depth - deck.Depth);
+            // 60 Hz cache hit: composite the world-space reprojected lower-deck texture + saved Deck 0 aperture
+            // in a single pass with zero auxiliary viewport renders.
+            var useStackTex = _zLowerCacheUsesStackTarget;
+            var cachedLowerTex = useStackTex
+                ? _zLowerStackCache!.Texture
+                : _zAuxViewport!.RenderTarget.Texture;
+            if (!useStackTex)
+            {
+                var darkenLinear = ComputeLinearDarkenScale(_zDarkenAlpha, _zLowerCacheSingleDepthBelow);
+                lowerCompositeShader.SetParameter("darkenScale", new Vector3(darkenLinear, darkenLinear, darkenLinear));
+            }
 
-            _zAuxEye.CopyAlignedCroppedFrom(
-                savedEye,
-                deck.MapId,
-                deck.Depth,
-                lowerCrop.CropCenterWorld,
-                isPrimary: false,
-                drawParallax: false);
+            handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
+            {
+                handle.SetScissor(copyScissor);
+                var screen = handle.DrawingHandleScreen;
+                screen.UseShader(useStackTex ? _zDeckCompositeShader : lowerCompositeShader);
+                screen.DrawTextureRect(cachedLowerTex, destRect);
+                handle.SetScissor(null);
 
-            auxViewport.ClearColor = new Color(0f, 0f, 0f, 0f);
-            auxViewport.Eye = _zAuxEye;
+                screen.UseShader(_zDeckCompositeShader);
+                screen.DrawTextureRectRegion(deck0Copy.Texture, copyRect, subRegion: copyLocalRect);
+                screen.UseShader(null);
+            }, clearColor: null);
+        }
+        else
+        {
+            var auxViewport = EnsureZAuxViewport(ref _zAuxViewport, lowerCrop.AuxSize, lowerCrop.AuxRenderScale, "zlevels-lower-aux");
 
-            ZLevelRenderContext.ActiveLightSource = canTransmitDownward
-                ? new ZLightTransmissionSource(
-                    currentMapUid,
+            // Multi-pass painter's algorithm inside ONLY the cropped 1x-scale aux viewport:
+            // bottom-most deck (-K) -> ... -> Deck -1. Each lower deck renders onto a transparent aux target
+            // (drawParallax: false), receives downward transmitted light from Deck 0's LightRenderTarget through
+            // open tiles (preserving Deck 0 shadows/flashlights while never overriding Deck -n's own lights),
+            // and composites with sRGB-linearized depth darkening so perceived brightness scales as (1 - alpha)^depthBelow.
+            // When deckNeg1Rendered is true, Deck -1 is rendered LAST so _zAuxViewport's color & light targets
+            // remain directly reusable by downward stair portals and next-frame upward light transmission!
+            var upperLightingActive = IsDeckLightingActive(currentMapUid, savedEye);
+            var upperLightSize = _viewport.LightRenderTarget.Size;
+            var canTransmitDownward = upperLightingActive && upperLightSize.X > 0 && upperLightSize.Y > 0;
+            var upperWorldToLocal = Matrix3x2.Identity;
+            Texture? upperSubtractTex = null;
+            Texture? upperAmbientTex = null;
+            var upperAmbOffset = Vector2.Zero;
+            var upperAmbScale = Vector2.One;
+            if (canTransmitDownward)
+            {
+                var upperLightScale = upperLightSize / (Vector2) _viewport.Size;
+                upperWorldToLocal = _viewport.LightRenderTarget.GetWorldToLocalMatrix(
+                    savedEye,
+                    _viewport.RenderScale * upperLightScale);
+                zLightOverlay?.TryGetTransmittedTexture(
+                    _viewport,
                     savedEye.Position.MapId,
-                    _viewport.LightRenderTarget.Texture,
-                    upperSubtractTex,
-                    upperAmbientTex,
-                    upperAmbOffset,
-                    upperAmbScale,
-                    upperWorldToLocal,
+                    requireUpwardOnly: true,
+                    out upperSubtractTex);
+                beforeLightOverlay?.TryGetAmbientTexture(
+                    _viewport,
+                    savedEye.Position.MapId,
                     upperLightSize,
-                    depthBelow,
-                    IsDownwardFromAbove: true)
-                : null;
-            try
-            {
-                auxViewport.Render();
-            }
-            finally
-            {
-                ZLevelRenderContext.ActiveLightSource = null;
+                    out upperAmbientTex,
+                    out upperAmbOffset,
+                    out upperAmbScale);
             }
 
-            if (i == 0 && deckNeg1Rendered)
+            if (!deckNeg1Rendered)
+                ResetPrevLowerLightCache();
+
+            var multiDeckStack = _visibleLowerDecks.Count > 1;
+            var stackTarget = multiDeckStack ? EnsureZLowerStackCache(lowerCrop.AuxSize) : null;
+            var stackLocalRect = multiDeckStack
+                ? UIBox2.FromDimensions(Vector2.Zero, lowerCrop.AuxSize)
+                : default;
+            var singleDepthBelow = 1;
+
+            for (var i = bottomIndex; i >= 0; i--)
             {
-                var auxLightSize = auxViewport.LightRenderTarget.Size;
-                if (auxLightSize.X > 0 && auxLightSize.Y > 0)
+                var deck = _visibleLowerDecks[i];
+                var depthBelow = Math.Max(1, currentZMap.Depth - deck.Depth);
+                if (i == 0)
+                    singleDepthBelow = depthBelow;
+
+                _zAuxEye.CopyAlignedCroppedFrom(
+                    savedEye,
+                    deck.MapId,
+                    deck.Depth,
+                    lowerCrop.CropCenterWorld,
+                    isPrimary: false,
+                    drawParallax: false);
+
+                auxViewport.ClearColor = new Color(0f, 0f, 0f, 0f);
+                auxViewport.Eye = _zAuxEye;
+
+                ZLevelRenderContext.ActiveLightSource = canTransmitDownward
+                    ? new ZLightTransmissionSource(
+                        currentMapUid,
+                        savedEye.Position.MapId,
+                        _viewport.LightRenderTarget.Texture,
+                        upperSubtractTex,
+                        upperAmbientTex,
+                        upperAmbOffset,
+                        upperAmbScale,
+                        upperWorldToLocal,
+                        upperLightSize,
+                        depthBelow,
+                        IsDownwardFromAbove: true)
+                    : null;
+                try
                 {
-                    var auxLightScale = auxLightSize / (Vector2) auxViewport.Size;
-                    _zPrevLowerLightMapUid = deck.MapUid;
-                    _zPrevLowerLightMapId = deck.MapId;
-                    _zPrevLowerLightSize = auxLightSize;
-                    _zPrevLowerLightWorldToLocal = auxViewport.LightRenderTarget.GetWorldToLocalMatrix(
-                        _zAuxEye,
-                        auxViewport.RenderScale * auxLightScale);
-                    _zHasPrevLowerLight = true;
+                    auxViewport.Render();
+                }
+                finally
+                {
+                    ZLevelRenderContext.ActiveLightSource = null;
+                }
+
+                if (i == 0 && deckNeg1Rendered)
+                {
+                    var auxLightSize = auxViewport.LightRenderTarget.Size;
+                    if (auxLightSize.X > 0 && auxLightSize.Y > 0)
+                    {
+                        var auxLightScale = auxLightSize / (Vector2) auxViewport.Size;
+                        _zPrevLowerLightMapUid = deck.MapUid;
+                        _zPrevLowerLightMapId = deck.MapId;
+                        _zPrevLowerLightSize = auxLightSize;
+                        _zPrevLowerLightWorldToLocal = auxViewport.LightRenderTarget.GetWorldToLocalMatrix(
+                            _zAuxEye,
+                            auxViewport.RenderScale * auxLightScale);
+                        _zHasPrevLowerLight = true;
+                    }
+                    else
+                    {
+                        ResetPrevLowerLightCache();
+                    }
+                }
+
+                var darkenLinear = ComputeLinearDarkenScale(_zDarkenAlpha, depthBelow);
+                lowerCompositeShader.SetParameter("darkenScale", new Vector3(darkenLinear, darkenLinear, darkenLinear));
+
+                var isFinalLowerPass = i == 0;
+                if (multiDeckStack)
+                {
+                    // Accumulate darkened lower decks into the cached stack FBO (premultiplied-alpha mix),
+                    // then blit the full stack + Deck 0 aperture onto _viewport in a single pass.
+                    // Clear to transparent black (0,0,0,0), NOT Color.Transparent (1,1,1,0), so premultiplied-alpha
+                    // accumulation never blends white into semi-transparent pixels before ZDeckComposite un-premultiplies.
+                    handle.RenderInRenderTarget(stackTarget!, () =>
+                    {
+                        var screen = handle.DrawingHandleScreen;
+                        screen.UseShader(lowerCompositeShader);
+                        screen.DrawTextureRect(auxViewport.RenderTarget.Texture, stackLocalRect);
+                        screen.UseShader(null);
+                    }, clearColor: i == bottomIndex ? new Color(0f, 0f, 0f, 0f) : null);
+
+                    if (isFinalLowerPass)
+                    {
+                        handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
+                        {
+                            var screen = handle.DrawingHandleScreen;
+                            screen.UseShader(_zDeckCompositeShader);
+                            screen.DrawTextureRect(stackTarget!.Texture, destRect);
+                            screen.DrawTextureRectRegion(deck0Copy.Texture, copyRect, subRegion: copyLocalRect);
+                            screen.UseShader(null);
+                        }, clearColor: null);
+                    }
                 }
                 else
                 {
-                    ResetPrevLowerLightCache();
+                    // Single lower deck: composite directly onto _viewport with Deck 0 in one pass (no extra FBO).
+                    handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
+                    {
+                        var screen = handle.DrawingHandleScreen;
+                        screen.UseShader(lowerCompositeShader);
+                        screen.DrawTextureRect(auxViewport.RenderTarget.Texture, destRect);
+
+                        if (isFinalLowerPass)
+                        {
+                            screen.UseShader(_zDeckCompositeShader);
+                            screen.DrawTextureRectRegion(deck0Copy.Texture, copyRect, subRegion: copyLocalRect);
+                        }
+
+                        screen.UseShader(null);
+                    }, clearColor: null);
                 }
             }
 
-            var darkenLinear = ComputeLinearDarkenScale(_zDarkenAlpha, depthBelow);
-            lowerCompositeShader.SetParameter("darkenScale", new Vector3(darkenLinear, darkenLinear, darkenLinear));
-
-            // On the final (topmost) lower deck pass, composite Deck 0's saved aperture back over the
-            // darkened lower stack in the exact same RenderInRenderTarget pass to eliminate an extra FBO switch.
-            var isFinalLowerPass = i == 0;
-            handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
-            {
-                var screen = handle.DrawingHandleScreen;
-                screen.UseShader(lowerCompositeShader);
-                screen.DrawTextureRect(auxViewport.RenderTarget.Texture, destRect);
-
-                if (isFinalLowerPass)
-                {
-                    screen.UseShader(_zDeckCompositeShader);
-                    screen.DrawTextureRectRegion(deck0Copy.Texture, copyRect, subRegion: copyLocalRect);
-                }
-
-                screen.UseShader(null);
-            }, clearColor: null);
+            // Record 60 Hz cache metadata for intermediate frames
+            _zLowerCacheValid = true;
+            _zLowerCacheUsesStackTarget = multiDeckStack;
+            _zLowerCacheTime = nowSec;
+            _zLowerCacheCurrentMapUid = currentMapUid;
+            _zLowerCacheDeckCount = _visibleLowerDecks.Count;
+            _zLowerCacheDeckHash = deckHash;
+            _zLowerCacheEyeRot = savedEye.Rotation;
+            _zLowerCacheEyeZoom = savedEye.Zoom;
+            _zLowerCacheVpSize = _viewport.Size;
+            _zLowerCacheVpScale = _viewport.RenderScale;
+            _zLowerCacheDarkenAlpha = _zDarkenAlpha;
+            _zLowerCacheSingleDepthBelow = singleDepthBelow;
+            _zLowerCacheCenterWorld = lowerCrop.CropCenterWorld;
+            _zLowerCacheCoverW = lowerCrop.CoverWidthPx;
+            _zLowerCacheCoverH = lowerCrop.CoverHeightPx;
+            _zLowerCacheAuxSize = lowerCrop.AuxSize;
+            _zLowerCacheAuxRenderScale = lowerCrop.AuxRenderScale;
+            _zLowerCacheDeckNeg1Rendered = deckNeg1Rendered;
         }
 
         // Phase 7 hook: composite bidirectional stair portals (reuses Deck -1 in _zAuxViewport with 0 extra render pass!)
@@ -561,12 +792,34 @@ public sealed partial class ScalingViewport
         var auxScale = _viewport.RenderScale / downscale;
         var upperAux = EnsureZAuxViewport(ref _zUpperAuxViewport, new Vector2i(auxW, auxH), auxScale, "zlevels-lookup-upper-aux");
 
-        _zAuxEye.CopyAlignedFrom(_eye, upperMapId, upperDepth, isPrimary: false, drawParallax: false);
-        upperAux.ClearColor = new Color(0f, 0f, 0f, 0f);
-        upperAux.Eye = _zAuxEye;
+        var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        var canReuseLookUp = _zLookUpCacheValid &&
+                             nowSec - _zLookUpCacheTime < ZAuxMinRenderIntervalSeconds &&
+                             _zLookUpCacheMapId == upperMapId &&
+                             Vector2.DistanceSquared(_eye.Position.Position, _zLookUpCacheEyePos) < 1e-6f &&
+                             MathF.Abs((float) (_eye.Rotation - _zLookUpCacheEyeRot)) < 1e-4f &&
+                             Vector2.DistanceSquared(_eye.Zoom, _zLookUpCacheEyeZoom) < 1e-6f &&
+                             _zLookUpCacheVpSize == _viewport.Size &&
+                             _zLookUpCacheVpScale == _viewport.RenderScale;
 
-        ZLevelRenderContext.ActiveLightSource = null;
-        upperAux.Render();
+        if (!canReuseLookUp)
+        {
+            _zAuxEye.CopyAlignedFrom(_eye, upperMapId, upperDepth, isPrimary: false, drawParallax: false);
+            upperAux.ClearColor = new Color(0f, 0f, 0f, 0f);
+            upperAux.Eye = _zAuxEye;
+
+            ZLevelRenderContext.ActiveLightSource = null;
+            upperAux.Render();
+
+            _zLookUpCacheValid = true;
+            _zLookUpCacheTime = nowSec;
+            _zLookUpCacheMapId = upperMapId;
+            _zLookUpCacheEyePos = _eye.Position.Position;
+            _zLookUpCacheEyeRot = _eye.Rotation;
+            _zLookUpCacheEyeZoom = _eye.Zoom;
+            _zLookUpCacheVpSize = _viewport.Size;
+            _zLookUpCacheVpScale = _viewport.RenderScale;
+        }
 
         _zLookUpOverlayShader ??= _prototypeManager.Index<ShaderPrototype>(ZLookUpOverlayShaderId).InstanceUnique();
         _zLookUpOverlayShader.SetParameter("overlayAlpha", _zLookUpOverlayAlpha);
@@ -613,10 +866,196 @@ public sealed partial class ScalingViewport
         return Math.Max(1, (int) MathF.Floor(minScale));
     }
 
+    private int ComputeVisibleLowerDecksHash()
+    {
+        var hash = new HashCode();
+        hash.Add(_visibleLowerDecks.Count);
+        for (var i = 0; i < _visibleLowerDecks.Count; i++)
+        {
+            hash.Add(_visibleLowerDecks[i].MapUid);
+            hash.Add(_visibleLowerDecks[i].Depth);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool TryComputeRequiredScreenBounds(Box2 worldAperture, float paddingPx, out float minX, out float minY, out float maxX, out float maxY)
+    {
+        minX = minY = maxX = maxY = 0f;
+        if (_viewport == null || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
+            return false;
+
+        var worldToLocal = _viewport.GetWorldToLocalMatrix();
+        var c0 = Vector2.Transform(worldAperture.BottomLeft, worldToLocal);
+        var c1 = Vector2.Transform(worldAperture.BottomRight, worldToLocal);
+        var c2 = Vector2.Transform(worldAperture.TopLeft, worldToLocal);
+        var c3 = Vector2.Transform(worldAperture.TopRight, worldToLocal);
+
+        minX = MathF.Max(0f, MathF.Min(MathF.Min(c0.X, c1.X), MathF.Min(c2.X, c3.X)) - paddingPx);
+        minY = MathF.Max(0f, MathF.Min(MathF.Min(c0.Y, c1.Y), MathF.Min(c2.Y, c3.Y)) - paddingPx);
+        maxX = MathF.Min(_viewport.Size.X, MathF.Max(MathF.Max(c0.X, c1.X), MathF.Max(c2.X, c3.X)) + paddingPx);
+        maxY = MathF.Min(_viewport.Size.Y, MathF.Max(MathF.Max(c0.Y, c1.Y), MathF.Max(c2.Y, c3.Y)) + paddingPx);
+        return maxX > minX && maxY > minY;
+    }
+
+    private bool TryReuseCachedLowerStack(
+        double nowSec,
+        EntityUid currentMapUid,
+        Box2 lowerApertureWorld,
+        int deckHash,
+        out ZCropRegion reprojCrop)
+    {
+        reprojCrop = default;
+        if (!_zLowerCacheValid || _viewport == null || _eye == null || _zAuxViewport == null)
+            return false;
+
+        if (_zLowerCacheUsesStackTarget && _zLowerStackCache == null)
+            return false;
+
+        if (nowSec - _zLowerCacheTime >= ZAuxMinRenderIntervalSeconds)
+            return false;
+
+        if (_zLowerCacheCurrentMapUid != currentMapUid ||
+            _zLowerCacheDeckCount != _visibleLowerDecks.Count ||
+            _zLowerCacheDeckHash != deckHash ||
+            MathF.Abs((float) (_eye.Rotation - _zLowerCacheEyeRot)) >= 1e-4f ||
+            Vector2.DistanceSquared(_eye.Zoom, _zLowerCacheEyeZoom) >= 1e-6f ||
+            _zLowerCacheVpSize != _viewport.Size ||
+            _zLowerCacheVpScale != _viewport.RenderScale ||
+            MathF.Abs(_zLowerCacheDarkenAlpha - _zDarkenAlpha) >= 1e-5f)
+        {
+            return false;
+        }
+
+        if (!TryComputeRequiredScreenBounds(lowerApertureWorld, 2f, out var reqMinX, out var reqMinY, out var reqMaxX, out var reqMaxY))
+            return false;
+
+        var curCenterPx = _viewport.WorldToLocal(_zLowerCacheCenterWorld);
+        var leftPx = (int) MathF.Round(curCenterPx.X - _zLowerCacheCoverW * 0.5f);
+        var topPx = (int) MathF.Round(curCenterPx.Y - _zLowerCacheCoverH * 0.5f);
+
+        if (leftPx > reqMinX ||
+            topPx > reqMinY ||
+            leftPx + _zLowerCacheCoverW < reqMaxX ||
+            topPx + _zLowerCacheCoverH < reqMaxY)
+        {
+            return false;
+        }
+
+        var vpW = _viewport.Size.X;
+        var vpH = _viewport.Size.Y;
+        var copyLeft = Math.Max(0, leftPx);
+        var copyTop = Math.Max(0, topPx);
+        var copyRight = Math.Min(vpW, leftPx + _zLowerCacheCoverW);
+        var copyBottom = Math.Min(vpH, topPx + _zLowerCacheCoverH);
+        var copyW = copyRight - copyLeft;
+        var copyH = copyBottom - copyTop;
+        if (copyW <= 0 || copyH <= 0)
+            return false;
+
+        reprojCrop = new ZCropRegion(
+            leftPx,
+            topPx,
+            _zLowerCacheCoverW,
+            _zLowerCacheCoverH,
+            copyLeft,
+            copyTop,
+            copyW,
+            copyH,
+            _zLowerCacheAuxSize,
+            _zLowerCacheAuxRenderScale,
+            _zLowerCacheCenterWorld);
+        return true;
+    }
+
+    private bool TryReuseCachedStairAux(
+        ZStairAuxCacheKind kind,
+        MapId targetMapId,
+        Box2 requiredWorldBox,
+        out ZCropRegion reprojCrop)
+    {
+        reprojCrop = default;
+        if (_zStairAuxCacheKind != kind || _viewport == null || _eye == null || _zStairAuxViewport == null)
+            return false;
+
+        var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        if (nowSec - _zStairAuxCacheTime >= ZAuxMinRenderIntervalSeconds)
+            return false;
+
+        if (_zStairAuxCacheMapId != targetMapId ||
+            MathF.Abs((float) (_eye.Rotation - _zStairAuxCacheEyeRot)) >= 1e-4f ||
+            Vector2.DistanceSquared(_eye.Zoom, _zStairAuxCacheEyeZoom) >= 1e-6f ||
+            _zStairAuxCacheVpSize != _viewport.Size ||
+            _zStairAuxCacheVpScale != _viewport.RenderScale)
+        {
+            return false;
+        }
+
+        if (!TryComputeRequiredScreenBounds(requiredWorldBox, 2f, out var reqMinX, out var reqMinY, out var reqMaxX, out var reqMaxY))
+            return false;
+
+        var curCenterPx = _viewport.WorldToLocal(_zStairAuxCacheCenterWorld);
+        var leftPx = (int) MathF.Round(curCenterPx.X - _zStairAuxCacheCoverW * 0.5f);
+        var topPx = (int) MathF.Round(curCenterPx.Y - _zStairAuxCacheCoverH * 0.5f);
+
+        if (leftPx > reqMinX ||
+            topPx > reqMinY ||
+            leftPx + _zStairAuxCacheCoverW < reqMaxX ||
+            topPx + _zStairAuxCacheCoverH < reqMaxY)
+        {
+            return false;
+        }
+
+        var vpW = _viewport.Size.X;
+        var vpH = _viewport.Size.Y;
+        var copyLeft = Math.Max(0, leftPx);
+        var copyTop = Math.Max(0, topPx);
+        var copyRight = Math.Min(vpW, leftPx + _zStairAuxCacheCoverW);
+        var copyBottom = Math.Min(vpH, topPx + _zStairAuxCacheCoverH);
+        var copyW = copyRight - copyLeft;
+        var copyH = copyBottom - copyTop;
+        if (copyW <= 0 || copyH <= 0)
+            return false;
+
+        reprojCrop = new ZCropRegion(
+            leftPx,
+            topPx,
+            _zStairAuxCacheCoverW,
+            _zStairAuxCacheCoverH,
+            copyLeft,
+            copyTop,
+            copyW,
+            copyH,
+            _zStairAuxCacheAuxSize,
+            _zStairAuxCacheAuxRenderScale,
+            _zStairAuxCacheCenterWorld);
+        return true;
+    }
+
+    private void StoreStairAuxCache(ZStairAuxCacheKind kind, MapId targetMapId, in ZCropRegion crop)
+    {
+        if (_viewport == null || _eye == null)
+            return;
+
+        _zStairAuxCacheKind = kind;
+        _zStairAuxCacheTime = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        _zStairAuxCacheMapId = targetMapId;
+        _zStairAuxCacheEyeRot = _eye.Rotation;
+        _zStairAuxCacheEyeZoom = _eye.Zoom;
+        _zStairAuxCacheVpSize = _viewport.Size;
+        _zStairAuxCacheVpScale = _viewport.RenderScale;
+        _zStairAuxCacheCenterWorld = crop.CropCenterWorld;
+        _zStairAuxCacheCoverW = crop.CoverWidthPx;
+        _zStairAuxCacheCoverH = crop.CoverHeightPx;
+        _zStairAuxCacheAuxSize = crop.AuxSize;
+        _zStairAuxCacheAuxRenderScale = crop.AuxRenderScale;
+    }
+
     private bool TryComputeZCropRegion(
         Box2 worldAperture,
         int downscaleFactor,
         Vector2i existingAuxSize,
+        ref double shrinkStartTime,
         out ZCropRegion crop)
     {
         crop = default;
@@ -627,10 +1066,11 @@ public sealed partial class ScalingViewport
         var vpH = _viewport.Size.Y;
         var d = Math.Max(1, downscaleFactor);
 
-        var c0 = _viewport.WorldToLocal(worldAperture.BottomLeft);
-        var c1 = _viewport.WorldToLocal(worldAperture.BottomRight);
-        var c2 = _viewport.WorldToLocal(worldAperture.TopLeft);
-        var c3 = _viewport.WorldToLocal(worldAperture.TopRight);
+        var worldToLocal = _viewport.GetWorldToLocalMatrix();
+        var c0 = Vector2.Transform(worldAperture.BottomLeft, worldToLocal);
+        var c1 = Vector2.Transform(worldAperture.BottomRight, worldToLocal);
+        var c2 = Vector2.Transform(worldAperture.TopLeft, worldToLocal);
+        var c3 = Vector2.Transform(worldAperture.TopRight, worldToLocal);
 
         var minX = MathF.Min(MathF.Min(c0.X, c1.X), MathF.Min(c2.X, c3.X)) - ZCropPaddingPx;
         var minY = MathF.Min(MathF.Min(c0.Y, c1.Y), MathF.Min(c2.Y, c3.Y)) - ZCropPaddingPx;
@@ -660,11 +1100,39 @@ public sealed partial class ScalingViewport
         var reqAuxW = Math.Clamp((maxRightPx - minLeftForSpan + d - 1) / d, 1, maxAuxW);
         var reqAuxH = Math.Clamp((maxBottomPx - minTopForSpan + d - 1) / d, 1, maxAuxH);
 
-        // High-water-mark 64px bucketing avoids FBO reallocation churn while moving
+        // 64px bucketing with shrink hysteresis avoids FBO churn while moving AND prevents permanent
+        // full-viewport locks after visiting open space / exterior roof decks.
         var baseW = existingAuxSize.X <= maxAuxW ? existingAuxSize.X : 0;
         var baseH = existingAuxSize.Y <= maxAuxH ? existingAuxSize.Y : 0;
-        var bucketW = Math.Min(maxAuxW, Math.Max(baseW, RoundUpBucket(reqAuxW, ZAuxBucketPx)));
-        var bucketH = Math.Min(maxAuxH, Math.Max(baseH, RoundUpBucket(reqAuxH, ZAuxBucketPx)));
+        var reqBucketW = Math.Min(maxAuxW, RoundUpBucket(reqAuxW, ZAuxBucketPx));
+        var reqBucketH = Math.Min(maxAuxH, RoundUpBucket(reqAuxH, ZAuxBucketPx));
+
+        var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        int bucketW;
+        int bucketH;
+        if (baseW > 0 && baseH > 0 && (reqBucketW < baseW || reqBucketH < baseH))
+        {
+            if (shrinkStartTime < 0.0)
+                shrinkStartTime = nowSec;
+
+            if (nowSec - shrinkStartTime >= ZCropShrinkHysteresisSeconds)
+            {
+                bucketW = reqBucketW;
+                bucketH = reqBucketH;
+                shrinkStartTime = -1.0;
+            }
+            else
+            {
+                bucketW = Math.Min(maxAuxW, Math.Max(baseW, reqBucketW));
+                bucketH = Math.Min(maxAuxH, Math.Max(baseH, reqBucketH));
+            }
+        }
+        else
+        {
+            shrinkStartTime = -1.0;
+            bucketW = Math.Min(maxAuxW, Math.Max(baseW, reqBucketW));
+            bucketH = Math.Min(maxAuxH, Math.Max(baseH, reqBucketH));
+        }
 
         var coverW = bucketW * d;
         var coverH = bucketH * d;

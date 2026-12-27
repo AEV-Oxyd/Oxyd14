@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Content.Client.Graphics;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Light.Components;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -18,6 +21,14 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
 
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private IEntityManager _entManager = default!;
+
+    private readonly SharedMapSystem _mapSystem;
+    private readonly SharedTransformSystem _xformSystem;
+    private readonly ZOpeningCacheSystem _openingCache;
+    private readonly EntityQuery<MapLightComponent> _mapLightQuery;
+    private readonly EntityQuery<SpaceLightComponent> _spaceLightQuery;
+    private readonly EntityQuery<MultiZGridDeckComponent> _deckQuery;
+    private List<Entity<MapGridComponent>> _gridsScratch = new(4);
 
     private readonly OverlayResourceCache<CachedResources> _resources = new();
 
@@ -40,14 +51,42 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
     public BeforeLightTargetOverlay()
     {
         IoCManager.InjectDependencies(this);
+        _mapSystem = _entManager.System<SharedMapSystem>();
+        _xformSystem = _entManager.System<SharedTransformSystem>();
+        _openingCache = _entManager.System<ZOpeningCacheSystem>();
+        _mapLightQuery = _entManager.GetEntityQuery<MapLightComponent>();
+        _spaceLightQuery = _entManager.GetEntityQuery<SpaceLightComponent>();
+        _deckQuery = _entManager.GetEntityQuery<MultiZGridDeckComponent>();
         ZIndex = ContentZIndex;
     }
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        var hasMapLight = _entManager.HasComponent<MapLightComponent>(args.MapUid);
-        IsActiveForCurrentPass = args.Viewport.Eye != null &&
-                                 (hasMapLight || _entManager.Count<TileEmissionComponent>() > 0);
+        var hasMapLight = _mapLightQuery.HasComp(args.MapUid);
+        var hasTileEmission = _entManager.Count<TileEmissionComponent>() > 0;
+        IsActiveForCurrentPass = args.Viewport.Eye != null && (hasMapLight || hasTileEmission);
+
+        // On space-lit Multi-Z maps with zero tile emitters, if a MultiZGridDeckComponent completely covers
+        // EnlargedBounds with non-space floor tiles, RoofOverlay would paint 100% of EnlargedLightTarget solid black.
+        // Skip the entire 10-pass starlight blur/clamp chain cleanly with pixel-identical output.
+        if (IsActiveForCurrentPass &&
+            hasMapLight &&
+            !hasTileEmission &&
+            _spaceLightQuery.HasComp(args.MapUid))
+        {
+            var viewport = args.Viewport;
+            var lightSize = viewport.LightRenderTarget.Size;
+            var worldSkirting = ComputeWorldSkirtingHalfMargin(
+                viewport.Size,
+                lightSize,
+                viewport.RenderScale,
+                viewport.Eye?.Zoom ?? Vector2.One,
+                _skirting);
+            var enlarged = args.WorldBounds.Enlarged(worldSkirting);
+
+            if (IsSpaceAreaFullyCoveredByDeck(args.MapId, enlarged))
+                IsActiveForCurrentPass = false;
+        }
 
         if (!IsActiveForCurrentPass)
         {
@@ -57,6 +96,30 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
         }
 
         return IsActiveForCurrentPass;
+    }
+
+    private bool IsSpaceAreaFullyCoveredByDeck(MapId mapId, in Box2Rotated enlargedBounds)
+    {
+        _gridsScratch.Clear();
+        _mapSystem.FindGridsIntersecting(mapId, enlargedBounds, ref _gridsScratch, approx: true);
+
+        for (var i = 0; i < _gridsScratch.Count; i++)
+        {
+            var grid = _gridsScratch[i];
+            if (!_deckQuery.HasComp(grid.Owner))
+                continue;
+
+            var invMatrix = _xformSystem.GetInvWorldMatrix(grid.Owner);
+            var localBounds = invMatrix.TransformBox(enlargedBounds);
+            if (_openingCache.IsLocalBoundsCoveredByNonSpace(grid.Owner, grid.Comp, localBounds))
+            {
+                _gridsScratch.Clear();
+                return true;
+            }
+        }
+
+        _gridsScratch.Clear();
+        return false;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

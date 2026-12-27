@@ -51,6 +51,17 @@ public sealed partial class ScalingViewport
     private readonly List<StairHighlightPoint> _zStairHighlightPolyline = new(160);
     private DrawVertexUV2DColor[] _zStairPortalVertices = Array.Empty<DrawVertexUV2DColor>();
     private DrawVertexUV2DColor[] _zStairHighlightVertices = Array.Empty<DrawVertexUV2DColor>();
+    private DrawVertexUV2DColor[] _zStairDownPortalVertices = Array.Empty<DrawVertexUV2DColor>();
+    private DrawVertexUV2DColor[] _zStairDownHighlightVertices = Array.Empty<DrawVertexUV2DColor>();
+    private int _zStairUpVertCount;
+    private int _zStairUpHighlightVertCount;
+    private int _zStairUpVertGeomVersion;
+    private Matrix3x2 _zStairUpVertMatrix;
+    private int _zStairDownVertCount;
+    private int _zStairDownHighlightVertCount;
+    private int _zStairDownVertGeomVersion;
+    private Matrix3x2 _zStairDownVertMatrix;
+    private int _stairGeometryVersion;
     private EntityUid _cachedUpperStairMapUid;
     private MapId _cachedUpperStairMapId;
     private EntityUid _cachedLowerStairMapUid;
@@ -100,6 +111,8 @@ public sealed partial class ScalingViewport
         _zStairHighlightPolyline.Clear();
         _stairCacheMapUid = EntityUid.Invalid;
         _stairCacheWatchedGrids.Clear();
+        _zStairUpVertGeomVersion = -1;
+        _zStairDownVertGeomVersion = -1;
     }
 
     private int ComputeStairCacheRevisionHash(ZOpeningCacheSystem openingCache, SharedTransformSystem xformSys)
@@ -314,6 +327,7 @@ public sealed partial class ScalingViewport
         _stairCacheDrawFov = checkOcclusion;
         _stairCacheStairCount = stairCount;
         _stairCacheRevisionHash = ComputeStairCacheRevisionHash(openingCache, xformSys);
+        _stairGeometryVersion++;
     }
 
     private StairPortalDraw BuildClippedStairPortalDraw(
@@ -505,36 +519,122 @@ public sealed partial class ScalingViewport
                     ref _zDownwardPortalShader,
                     downwardColorScale,
                     DownwardPortalRimCoreColor,
-                    DownwardPortalRimOuterColor);
+                    DownwardPortalRimOuterColor,
+                    isUpward: false);
             }
-            else if (TryComputeStairPortalsWorldBox(_visibleDownwardPortals, out var downWorldBox) &&
-                     TryComputeZCropRegion(downWorldBox, downscale, _zStairAuxViewport?.Size ?? Vector2i.Zero, out var downCrop))
+            else if (TryComputeStairPortalsWorldBox(_visibleDownwardPortals, out var downWorldBox))
             {
-                var stairAux = EnsureZAuxViewport(ref _zStairAuxViewport, downCrop.AuxSize, downCrop.AuxRenderScale, "zlevels-stair-aux");
-                var lowerDepth = zLevels.GetDepth(_cachedLowerStairMapUid);
+                if (TryReuseCachedStairAux(ZStairAuxCacheKind.DownwardStair, _cachedLowerStairMapId, downWorldBox, out var downCrop))
+                {
+                    CompositeStairPortalBatch(
+                        handle,
+                        _visibleDownwardPortals,
+                        _zStairAuxViewport!.RenderTarget.Texture,
+                        downCrop,
+                        ref _zDownwardPortalShader,
+                        downwardColorScale,
+                        DownwardPortalRimCoreColor,
+                        DownwardPortalRimOuterColor,
+                        isUpward: false);
+                }
+                else if (TryComputeZCropRegion(downWorldBox, downscale, _zStairAuxViewport?.Size ?? Vector2i.Zero, ref _zStairShrinkStartTime, out downCrop))
+                {
+                    var stairAux = EnsureZAuxViewport(ref _zStairAuxViewport, downCrop.AuxSize, downCrop.AuxRenderScale, "zlevels-stair-aux");
+                    var lowerDepth = zLevels.GetDepth(_cachedLowerStairMapUid);
+                    _zAuxEye.CopyAlignedCroppedFrom(
+                        _eye,
+                        _cachedLowerStairMapId,
+                        lowerDepth,
+                        downCrop.CropCenterWorld,
+                        isPrimary: false,
+                        drawParallax: false);
+                    stairAux.ClearColor = new Color(0f, 0f, 0f, 0f);
+                    stairAux.Eye = _zAuxEye;
+
+                    ZLevelRenderContext.ActiveLightSource = canTransmitFromCurrent
+                        ? new ZLightTransmissionSource(
+                            currentMapUid,
+                            _eye.Position.MapId,
+                            _viewport.LightRenderTarget.Texture,
+                            currentSubtractTex,
+                            currentAmbientTex,
+                            currentAmbOffset,
+                            currentAmbScale,
+                            currentWorldToLocal,
+                            currentLightSize,
+                            DepthSteps: 1,
+                            IsDownwardFromAbove: true)
+                        : null;
+                    try
+                    {
+                        stairAux.Render();
+                    }
+                    finally
+                    {
+                        ZLevelRenderContext.ActiveLightSource = null;
+                    }
+
+                    StoreStairAuxCache(ZStairAuxCacheKind.DownwardStair, _cachedLowerStairMapId, downCrop);
+
+                    CompositeStairPortalBatch(
+                        handle,
+                        _visibleDownwardPortals,
+                        stairAux.RenderTarget.Texture,
+                        downCrop,
+                        ref _zDownwardPortalShader,
+                        downwardColorScale,
+                        DownwardPortalRimCoreColor,
+                        DownwardPortalRimOuterColor,
+                        isUpward: false);
+                }
+            }
+        }
+
+        // 2) Upward stair portals (standing on lower deck looking UP into Deck +1)
+        if (_visibleUpwardPortals.Count > 0 && _cachedUpperStairMapUid.IsValid() &&
+            TryComputeStairPortalsWorldBox(_visibleUpwardPortals, out var upWorldBox))
+        {
+            if (TryReuseCachedStairAux(ZStairAuxCacheKind.UpwardStair, _cachedUpperStairMapId, upWorldBox, out var upCrop))
+            {
+                CompositeStairPortalBatch(
+                    handle,
+                    _visibleUpwardPortals,
+                    _zStairAuxViewport!.RenderTarget.Texture,
+                    upCrop,
+                    ref _zUpwardPortalShader,
+                    UpwardPortalColorScale,
+                    UpwardPortalRimCoreColor,
+                    UpwardPortalRimOuterColor,
+                    isUpward: true);
+            }
+            else if (TryComputeZCropRegion(upWorldBox, downscale, _zStairAuxViewport?.Size ?? Vector2i.Zero, ref _zStairShrinkStartTime, out upCrop))
+            {
+                var stairAux = EnsureZAuxViewport(ref _zStairAuxViewport, upCrop.AuxSize, upCrop.AuxRenderScale, "zlevels-stair-aux");
+                var upperDepth = zLevels.GetDepth(_cachedUpperStairMapUid);
                 _zAuxEye.CopyAlignedCroppedFrom(
                     _eye,
-                    _cachedLowerStairMapId,
-                    lowerDepth,
-                    downCrop.CropCenterWorld,
+                    _cachedUpperStairMapId,
+                    upperDepth,
+                    upCrop.CropCenterWorld,
                     isPrimary: false,
                     drawParallax: false);
                 stairAux.ClearColor = new Color(0f, 0f, 0f, 0f);
                 stairAux.Eye = _zAuxEye;
 
+                // Transmit light from Deck 0 upward through Deck +1's stairwell opening into the upward portal render.
                 ZLevelRenderContext.ActiveLightSource = canTransmitFromCurrent
                     ? new ZLightTransmissionSource(
                         currentMapUid,
                         _eye.Position.MapId,
                         _viewport.LightRenderTarget.Texture,
-                        currentSubtractTex,
+                        null,
                         currentAmbientTex,
                         currentAmbOffset,
                         currentAmbScale,
                         currentWorldToLocal,
                         currentLightSize,
                         DepthSteps: 1,
-                        IsDownwardFromAbove: true)
+                        IsDownwardFromAbove: false)
                     : null;
                 try
                 {
@@ -545,68 +645,19 @@ public sealed partial class ScalingViewport
                     ZLevelRenderContext.ActiveLightSource = null;
                 }
 
+                StoreStairAuxCache(ZStairAuxCacheKind.UpwardStair, _cachedUpperStairMapId, upCrop);
+
                 CompositeStairPortalBatch(
                     handle,
-                    _visibleDownwardPortals,
+                    _visibleUpwardPortals,
                     stairAux.RenderTarget.Texture,
-                    downCrop,
-                    ref _zDownwardPortalShader,
-                    downwardColorScale,
-                    DownwardPortalRimCoreColor,
-                    DownwardPortalRimOuterColor);
+                    upCrop,
+                    ref _zUpwardPortalShader,
+                    UpwardPortalColorScale,
+                    UpwardPortalRimCoreColor,
+                    UpwardPortalRimOuterColor,
+                    isUpward: true);
             }
-        }
-
-        // 2) Upward stair portals (standing on lower deck looking UP into Deck +1)
-        if (_visibleUpwardPortals.Count > 0 && _cachedUpperStairMapUid.IsValid() &&
-            TryComputeStairPortalsWorldBox(_visibleUpwardPortals, out var upWorldBox) &&
-            TryComputeZCropRegion(upWorldBox, downscale, _zStairAuxViewport?.Size ?? Vector2i.Zero, out var upCrop))
-        {
-            var stairAux = EnsureZAuxViewport(ref _zStairAuxViewport, upCrop.AuxSize, upCrop.AuxRenderScale, "zlevels-stair-aux");
-            var upperDepth = zLevels.GetDepth(_cachedUpperStairMapUid);
-            _zAuxEye.CopyAlignedCroppedFrom(
-                _eye,
-                _cachedUpperStairMapId,
-                upperDepth,
-                upCrop.CropCenterWorld,
-                isPrimary: false,
-                drawParallax: false);
-            stairAux.ClearColor = new Color(0f, 0f, 0f, 0f);
-            stairAux.Eye = _zAuxEye;
-
-            // Transmit light from Deck 0 upward through Deck +1's stairwell opening into the upward portal render.
-            ZLevelRenderContext.ActiveLightSource = canTransmitFromCurrent
-                ? new ZLightTransmissionSource(
-                    currentMapUid,
-                    _eye.Position.MapId,
-                    _viewport.LightRenderTarget.Texture,
-                    null,
-                    currentAmbientTex,
-                    currentAmbOffset,
-                    currentAmbScale,
-                    currentWorldToLocal,
-                    currentLightSize,
-                    DepthSteps: 1,
-                    IsDownwardFromAbove: false)
-                : null;
-            try
-            {
-                stairAux.Render();
-            }
-            finally
-            {
-                ZLevelRenderContext.ActiveLightSource = null;
-            }
-
-            CompositeStairPortalBatch(
-                handle,
-                _visibleUpwardPortals,
-                stairAux.RenderTarget.Texture,
-                upCrop,
-                ref _zUpwardPortalShader,
-                UpwardPortalColorScale,
-                UpwardPortalRimCoreColor,
-                UpwardPortalRimOuterColor);
         }
     }
 
@@ -618,91 +669,115 @@ public sealed partial class ScalingViewport
         ref ShaderInstance? shaderSlot,
         Vector3 colorScale,
         Color rimCoreColor,
-        Color rimOuterColor)
+        Color rimOuterColor,
+        bool isUpward)
     {
         if (_viewport == null || crop.CoverWidthPx <= 0 || crop.CoverHeightPx <= 0)
             return;
 
-        var totalSlices = 0;
-        for (var i = 0; i < portals.Count; i++)
+        var worldToLocal = _viewport.GetWorldToLocalMatrix();
+        ref var portalVerts = ref (isUpward ? ref _zStairPortalVertices : ref _zStairDownPortalVertices);
+        ref var highlightVerts = ref (isUpward ? ref _zStairHighlightVertices : ref _zStairDownHighlightVertices);
+        ref var cachedVertCount = ref (isUpward ? ref _zStairUpVertCount : ref _zStairDownVertCount);
+        ref var cachedHighlightCount = ref (isUpward ? ref _zStairUpHighlightVertCount : ref _zStairDownHighlightVertCount);
+        ref var cachedVersion = ref (isUpward ? ref _zStairUpVertGeomVersion : ref _zStairDownVertGeomVersion);
+        ref var cachedMatrix = ref (isUpward ? ref _zStairUpVertMatrix : ref _zStairDownVertMatrix);
+
+        if (cachedVersion != _stairGeometryVersion || cachedMatrix != worldToLocal)
         {
-            totalSlices += Math.Max(0, portals[i].SampleCount - 1);
+            var totalSlices = 0;
+            for (var i = 0; i < portals.Count; i++)
+            {
+                totalSlices += Math.Max(0, portals[i].SampleCount - 1);
+            }
+
+            if (totalSlices <= 0)
+            {
+                cachedVertCount = 0;
+                cachedHighlightCount = 0;
+                cachedVersion = _stairGeometryVersion;
+                cachedMatrix = worldToLocal;
+                return;
+            }
+
+            var requiredVerts = totalSlices * 6;
+            if (portalVerts.Length < requiredVerts)
+                portalVerts = new DrawVertexUV2DColor[requiredVerts];
+
+            var vertCount = 0;
+
+            for (var p = 0; p < portals.Count; p++)
+            {
+                var portal = portals[p];
+                var sliceCount = portal.SampleCount - 1;
+                if (sliceCount <= 0)
+                    continue;
+
+                var portalColor = new Color(1f, 1f, 1f, portal.VisibilityAlpha);
+
+                for (var s = 0; s < sliceCount; s++)
+                {
+                    var r0 = _zStairRaySamples[portal.SampleOffset + s];
+                    var r1 = _zStairRaySamples[portal.SampleOffset + s + 1];
+
+                    var sNear0 = Vector2.Transform(r0.NearWorld, worldToLocal);
+                    var sNear1 = Vector2.Transform(r1.NearWorld, worldToLocal);
+                    var sFar0 = Vector2.Transform(r0.FarWorld, worldToLocal);
+                    var sFar1 = Vector2.Transform(r1.FarWorld, worldToLocal);
+
+                    var vNear0 = new DrawVertexUV2DColor(sNear0, new Vector2(r0.NearDistToSide, r0.OpenAirEnd), portalColor)
+                    {
+                        UV2 = new Vector2(0f, r0.RayLength),
+                    };
+                    var vNear1 = new DrawVertexUV2DColor(sNear1, new Vector2(r1.NearDistToSide, r1.OpenAirEnd), portalColor)
+                    {
+                        UV2 = new Vector2(0f, r1.RayLength),
+                    };
+                    var vFar1 = new DrawVertexUV2DColor(sFar1, new Vector2(r1.FarDistToSide, r1.OpenAirEnd), portalColor)
+                    {
+                        UV2 = new Vector2(r1.RayLength, 0f),
+                    };
+                    var vFar0 = new DrawVertexUV2DColor(sFar0, new Vector2(r0.FarDistToSide, r0.OpenAirEnd), portalColor)
+                    {
+                        UV2 = new Vector2(r0.RayLength, 0f),
+                    };
+
+                    // Choose diagonal toward the longer ray so depth discontinuities at wall corners
+                    // always align with the grazing shadow ray instead of protruding behind the wall.
+                    if (r0.RayLength <= r1.RayLength)
+                    {
+                        portalVerts[vertCount++] = vNear0;
+                        portalVerts[vertCount++] = vNear1;
+                        portalVerts[vertCount++] = vFar1;
+                        portalVerts[vertCount++] = vNear0;
+                        portalVerts[vertCount++] = vFar1;
+                        portalVerts[vertCount++] = vFar0;
+                    }
+                    else
+                    {
+                        portalVerts[vertCount++] = vNear0;
+                        portalVerts[vertCount++] = vNear1;
+                        portalVerts[vertCount++] = vFar0;
+                        portalVerts[vertCount++] = vNear1;
+                        portalVerts[vertCount++] = vFar1;
+                        portalVerts[vertCount++] = vFar0;
+                    }
+                }
+            }
+
+            cachedVertCount = vertCount;
+            cachedHighlightCount = vertCount > 0
+                ? BuildStairPortalHighlightVertices(portals, worldToLocal, rimCoreColor, rimOuterColor, ref highlightVerts)
+                : 0;
+            cachedVersion = _stairGeometryVersion;
+            cachedMatrix = worldToLocal;
         }
 
-        if (totalSlices <= 0)
+        if (cachedVertCount == 0)
             return;
-
-        var requiredVerts = totalSlices * 6;
-        if (_zStairPortalVertices.Length < requiredVerts)
-            _zStairPortalVertices = new DrawVertexUV2DColor[requiredVerts];
 
         var invCoverW = 1f / crop.CoverWidthPx;
         var invCoverH = 1f / crop.CoverHeightPx;
-        var vertCount = 0;
-
-        for (var p = 0; p < portals.Count; p++)
-        {
-            var portal = portals[p];
-            var sliceCount = portal.SampleCount - 1;
-            if (sliceCount <= 0)
-                continue;
-
-            var portalColor = new Color(1f, 1f, 1f, portal.VisibilityAlpha);
-
-            for (var s = 0; s < sliceCount; s++)
-            {
-                var r0 = _zStairRaySamples[portal.SampleOffset + s];
-                var r1 = _zStairRaySamples[portal.SampleOffset + s + 1];
-
-                var sNear0 = _viewport.WorldToLocal(r0.NearWorld);
-                var sNear1 = _viewport.WorldToLocal(r1.NearWorld);
-                var sFar0 = _viewport.WorldToLocal(r0.FarWorld);
-                var sFar1 = _viewport.WorldToLocal(r1.FarWorld);
-
-                var vNear0 = new DrawVertexUV2DColor(sNear0, new Vector2(r0.NearDistToSide, r0.OpenAirEnd), portalColor)
-                {
-                    UV2 = new Vector2(0f, r0.RayLength),
-                };
-                var vNear1 = new DrawVertexUV2DColor(sNear1, new Vector2(r1.NearDistToSide, r1.OpenAirEnd), portalColor)
-                {
-                    UV2 = new Vector2(0f, r1.RayLength),
-                };
-                var vFar1 = new DrawVertexUV2DColor(sFar1, new Vector2(r1.FarDistToSide, r1.OpenAirEnd), portalColor)
-                {
-                    UV2 = new Vector2(r1.RayLength, 0f),
-                };
-                var vFar0 = new DrawVertexUV2DColor(sFar0, new Vector2(r0.FarDistToSide, r0.OpenAirEnd), portalColor)
-                {
-                    UV2 = new Vector2(r0.RayLength, 0f),
-                };
-
-                // Choose diagonal toward the longer ray so depth discontinuities at wall corners
-                // always align with the grazing shadow ray instead of protruding behind the wall.
-                if (r0.RayLength <= r1.RayLength)
-                {
-                    _zStairPortalVertices[vertCount++] = vNear0;
-                    _zStairPortalVertices[vertCount++] = vNear1;
-                    _zStairPortalVertices[vertCount++] = vFar1;
-                    _zStairPortalVertices[vertCount++] = vNear0;
-                    _zStairPortalVertices[vertCount++] = vFar1;
-                    _zStairPortalVertices[vertCount++] = vFar0;
-                }
-                else
-                {
-                    _zStairPortalVertices[vertCount++] = vNear0;
-                    _zStairPortalVertices[vertCount++] = vNear1;
-                    _zStairPortalVertices[vertCount++] = vFar0;
-                    _zStairPortalVertices[vertCount++] = vNear1;
-                    _zStairPortalVertices[vertCount++] = vFar1;
-                    _zStairPortalVertices[vertCount++] = vFar0;
-                }
-            }
-        }
-
-        if (vertCount == 0)
-            return;
-
-        var highlightVertCount = BuildStairPortalHighlightVertices(portals, rimCoreColor, rimOuterColor);
 
         shaderSlot ??= _prototypeManager.Index<ShaderPrototype>(ZStairPortalShaderId).InstanceUnique();
 
@@ -713,6 +788,10 @@ public sealed partial class ScalingViewport
         shaderSlot.SetParameter("portalColorScale", colorScale);
 
         var activeShader = shaderSlot;
+        var drawPortalVerts = portalVerts;
+        var drawPortalCount = cachedVertCount;
+        var drawHighlightVerts = highlightVerts;
+        var drawHighlightCount = cachedHighlightCount;
         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
         {
             var screenHandle = handle.DrawingHandleScreen;
@@ -720,15 +799,15 @@ public sealed partial class ScalingViewport
             screenHandle.DrawPrimitives(
                 DrawPrimitiveTopology.TriangleList,
                 auxTexture,
-                _zStairPortalVertices.AsSpan(0, vertCount));
+                drawPortalVerts.AsSpan(0, drawPortalCount));
             screenHandle.UseShader(null);
 
-            if (highlightVertCount > 0)
+            if (drawHighlightCount > 0)
             {
                 screenHandle.DrawPrimitives(
                     DrawPrimitiveTopology.TriangleList,
                     Texture.White,
-                    _zStairHighlightVertices.AsSpan(0, highlightVertCount));
+                    drawHighlightVerts.AsSpan(0, drawHighlightCount));
             }
         }, clearColor: null);
     }
@@ -740,8 +819,10 @@ public sealed partial class ScalingViewport
     /// </summary>
     private int BuildStairPortalHighlightVertices(
         List<StairPortalDraw> portals,
+        in Matrix3x2 worldToLocal,
         Color rimCoreColor,
-        Color rimOuterColor)
+        Color rimOuterColor,
+        ref DrawVertexUV2DColor[] destVertices)
     {
         if (_viewport == null || portals.Count == 0)
             return 0;
@@ -795,8 +876,8 @@ public sealed partial class ScalingViewport
 
             // 3 quad bands (outer AA shadow, boundary contrast-to-core, inner soft glow) = 18 vertices per segment.
             var needed = vertCount + (ptCount - 1) * 18;
-            if (_zStairHighlightVertices.Length < needed)
-                Array.Resize(ref _zStairHighlightVertices, Math.Max(needed, _zStairHighlightVertices.Length * 2));
+            if (destVertices.Length < needed)
+                Array.Resize(ref destVertices, Math.Max(needed, destVertices.Length * 2));
 
             var prevR0 = default(Vector2);
             var prevR1 = default(Vector2);
@@ -810,10 +891,10 @@ public sealed partial class ScalingViewport
                 var cur = _zStairHighlightPolyline[k];
                 var inwardMiter = ComputeInwardMiter(k, ptCount);
 
-                var r0 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightOuterShadowZero);
-                var r1 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightOuterShadowPeak);
-                var r2 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightCoreInward);
-                var r3 = _viewport.WorldToLocal(cur.WorldPos + inwardMiter * ZStairHighlightInnerGlowZero);
+                var r0 = Vector2.Transform(cur.WorldPos + inwardMiter * ZStairHighlightOuterShadowZero, worldToLocal);
+                var r1 = Vector2.Transform(cur.WorldPos + inwardMiter * ZStairHighlightOuterShadowPeak, worldToLocal);
+                var r2 = Vector2.Transform(cur.WorldPos + inwardMiter * ZStairHighlightCoreInward, worldToLocal);
+                var r3 = Vector2.Transform(cur.WorldPos + inwardMiter * ZStairHighlightInnerGlowZero, worldToLocal);
 
                 var alphaMul = cur.Strength * portal.VisibilityAlpha;
                 var outerCol = rimOuterColor.WithAlpha(rimOuterColor.A * alphaMul);
@@ -821,9 +902,9 @@ public sealed partial class ScalingViewport
 
                 if (k > 0)
                 {
-                    EmitHighlightQuad(ref vertCount, prevR0, r0, r1, prevR1, rimOuterZero, rimOuterZero, outerCol, prevOuterCol);
-                    EmitHighlightQuad(ref vertCount, prevR1, r1, r2, prevR2, prevOuterCol, outerCol, coreCol, prevCoreCol);
-                    EmitHighlightQuad(ref vertCount, prevR2, r2, r3, prevR3, prevCoreCol, coreCol, rimCoreZero, rimCoreZero);
+                    EmitHighlightQuad(destVertices, ref vertCount, prevR0, r0, r1, prevR1, rimOuterZero, rimOuterZero, outerCol, prevOuterCol);
+                    EmitHighlightQuad(destVertices, ref vertCount, prevR1, r1, r2, prevR2, prevOuterCol, outerCol, coreCol, prevCoreCol);
+                    EmitHighlightQuad(destVertices, ref vertCount, prevR2, r2, r3, prevR3, prevCoreCol, coreCol, rimCoreZero, rimCoreZero);
                 }
 
                 prevR0 = r0;
@@ -900,7 +981,8 @@ public sealed partial class ScalingViewport
         return avg * scale;
     }
 
-    private void EmitHighlightQuad(
+    private static void EmitHighlightQuad(
+        DrawVertexUV2DColor[] destVertices,
         ref int vertCount,
         Vector2 p0,
         Vector2 p1,
@@ -916,12 +998,12 @@ public sealed partial class ScalingViewport
         var v2 = new DrawVertexUV2DColor(p2, Vector2.Zero, c2);
         var v3 = new DrawVertexUV2DColor(p3, Vector2.Zero, c3);
 
-        _zStairHighlightVertices[vertCount++] = v0;
-        _zStairHighlightVertices[vertCount++] = v1;
-        _zStairHighlightVertices[vertCount++] = v2;
-        _zStairHighlightVertices[vertCount++] = v0;
-        _zStairHighlightVertices[vertCount++] = v2;
-        _zStairHighlightVertices[vertCount++] = v3;
+        destVertices[vertCount++] = v0;
+        destVertices[vertCount++] = v1;
+        destVertices[vertCount++] = v2;
+        destVertices[vertCount++] = v0;
+        destVertices[vertCount++] = v2;
+        destVertices[vertCount++] = v3;
     }
 
     private static float SmoothStep01(float x)

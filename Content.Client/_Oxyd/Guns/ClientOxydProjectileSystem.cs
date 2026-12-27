@@ -215,6 +215,9 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
         if (_damageableQuery.HasComp(other) || _baseDamageableQuery.HasComp(other) || _lagCompQuery.HasComp(other))
             _colorFlashEffect.RaiseEffectLocal(Color.Red, new List<EntityUid> { other });
 
+        if (ShouldStopAfterHit(obj, other, out _, out _))
+            obj.Comp.Stopped = true;
+
         afterBulletCollide(obj, other);
     }
 
@@ -243,24 +246,27 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
             IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e) || _stairQuery.HasComp(e) || _stairStepQuery.HasComp(e),
         };
 
-        var result = _rayCastSystem.CastRay(comp.initialPosition.MapId, comp.initialPosition.Position, dir * HitscanTickRange, filter);
+        var effectiveRange = GetEffectiveHitscanRange(projUid);
+        var result = _rayCastSystem.CastRay(comp.initialPosition.MapId, comp.initialPosition.Position, dir * effectiveRange, filter);
         if (!result.Hit)
             return;
 
-        var hitCount = 0;
+        _penetrationQuery.TryComp(projUid, out var pen);
+        var nonWallHits = 0;
+        var wallsHit = 0;
         var targetTick = _clientTiming.LastRealTick;
         var depth = _zLevels.GetDepth(comp.initialPosition.MapId);
         foreach (var hit in result.Results)
         {
             if (comp.HasZTrajectory)
             {
-                var hitS = hit.Fraction * HitscanTickRange;
+                var hitS = hit.Fraction * effectiveRange;
                 var hitZ = SharedZBallisticSystem.EvaluateProjectileZ(comp, hitS);
                 if (!_zBallistic.DoesProjectileZIntersectEntity(hitZ, hit.Entity, out _))
                     continue;
             }
 
-            hitCount++;
+            var isWall = IsWallOrWindow(hit.Entity);
             if (_lagCompQuery.HasComp(hit.Entity))
             {
                 claims.Add(new ClientHitClaimEntry
@@ -273,8 +279,29 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
                 });
             }
 
-            if (hitCount > comp.maxHits)
-                break;
+            if (pen != null)
+            {
+                if (pen.PenetrateAnything)
+                    continue;
+
+                if (isWall)
+                {
+                    wallsHit++;
+                    if (pen.MaxWallPenetrations >= 0 && wallsHit > pen.MaxWallPenetrations)
+                        break;
+                    continue;
+                }
+
+                nonWallHits++;
+                if (nonWallHits > comp.maxHits)
+                    break;
+            }
+            else
+            {
+                nonWallHits++;
+                if (nonWallHits > comp.maxHits)
+                    break;
+            }
         }
     }
 
@@ -378,7 +405,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
 
                 var pos = _transform.GetWorldPosition(projectile.Owner);
                 var rot = Transform(projectile.Owner).LocalRotation;
-                ProcessHitscan(projectile, HitscanTickRange, out var actualTravel);
+                ProcessHitscan(projectile, GetEffectiveHitscanRange(projectile.Owner), out var actualTravel);
                 GetHitscanEffect(new EntityCoordinates(map.Value, pos), actualTravel, rot, vizComp, out var data);
                 DrawHitscans(data);
             }

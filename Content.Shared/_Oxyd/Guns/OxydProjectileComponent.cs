@@ -14,13 +14,19 @@ namespace Content.Shared._Oxyd.OxydGunSystem;
 public sealed partial class OxydProjectileComponent : Component
 {
     // the gun/entity that actually sents out the bullet
+    [AutoNetworkedField]
     public EntityUid firedFrom;
     // whoever pulled the trigger to cause it to fire.
+    [AutoNetworkedField]
     public EntityUid shotBy;
     // entities we won't hit
     public HashSet<EntityUid> ignoring = new();
     // entities we have hit
     public List<EntityUid> hits = new();
+    // non-wall entities hit (evaluated against maxHits independently of penetrated walls)
+    public int NonWallHits;
+    // whether this projectile has exhausted its penetration/hit budget and stopped
+    public bool Stopped;
     // max entities we can hit
     [DataField]
     public int maxHits = 0;
