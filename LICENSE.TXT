@@ -1,5 +1,6 @@
-All code & assets included in Oxyd or _Oxyd folders are to be assumed All Rights Reserved. They may not be used without permission. 
-Exceptions to the rule above are made clear through the Ported directories, a license.txt , a comment at the top of C# files, or RSI credits/licensing.
+**All code & assets included in Oxyd or _Oxyd folders are All Rights Reserved.
+Exceptions to the rule above are made clear through the Ported directories(Ported, _ErisPorted, _Ported), or a license.txt , or comment at the top of C# files, or RSI credits/licensing.
+**
 
 Everything else is MIT Licensed.
 
