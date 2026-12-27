@@ -296,6 +296,7 @@ public class ContentScrollContainer : ContentControl
         _lastMaxScrollY = Math.Max(0f, childH - viewH);
         _lastMaxScrollX = Math.Max(0f, childW - viewW);
 
+        var prevScrollY = _scrollOffsetY;
         _scrollOffsetY = Math.Clamp(_scrollOffsetY, 0f, _lastMaxScrollY);
         _scrollOffsetX = Math.Clamp(_scrollOffsetX, 0f, _lastMaxScrollX);
 
@@ -304,6 +305,9 @@ public class ContentScrollContainer : ContentControl
             pad - _scrollOffsetY,
             pad + childW - _scrollOffsetX,
             pad + childH - _scrollOffsetY));
+
+        if (MathF.Abs(_scrollOffsetY - prevScrollY) > 0.01f)
+            OnScrollOffsetChanged();
 
         if (prevScrollable != IsVerticallyScrollable || MathF.Abs(prevMaxScrollY - _lastMaxScrollY) > 1f)
             InvalidateAncestorPipSurface();

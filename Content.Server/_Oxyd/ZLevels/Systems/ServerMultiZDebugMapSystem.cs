@@ -258,7 +258,7 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
                     ClearEntitiesOnTile(gridUid, grid, new Vector2i(x, y), removeAirlocks: false, removeLights: true);
                     _map.SetTile(gridUid, grid, new Vector2i(x, y), new Tile(openSpace));
                 }
-                else if (x == 37 && y == 10)
+                else if (x == 37 && y == 11)
                 {
                     ClearEntitiesOnTile(gridUid, grid, new Vector2i(x, y), removeAirlocks: false, removeLights: true);
                     _map.SetTile(gridUid, grid, new Vector2i(x, y), new Tile(stairwellOpen));
@@ -298,9 +298,11 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
         // 5) Railings around NW Open-Floor Space Pit (25..26, 9..11)
         SpawnPitRailings(gridUid, 25, 26, 9, 11, leaveSouthGapX: null);
 
-        // 6) Stairs UP to Deck +1 at (30, 11) and Stairwell Landing DOWN to Deck -1 at (37, 10)
-        SpawnOnTile(gridUid, "ZStairLower", 30, 11, Angle.Zero, "stairs up (to Deck +1 Atrium)");
-        SpawnOnTile(gridUid, "ZStairUpper", 37, 10, Angle.Zero, "stairwell down (to Deck -1 Sublevel)");
+        // 6) Offset 4-entity stairs (each piece's sprite faces its entry side):
+        //    - UP to Deck +1: ZStairStepUp (30,9) & ZStairLower (30,10) face South (0°) -> ZStairUpper (30,11) & ZStairStepDown (30,12) face North (180°)
+        //    - DOWN to Deck -1: ZStairStepDown (37,12) & ZStairUpper (37,11) face North (180°) -> ZStairLower (37,10) & ZStairStepUp (37,9) face South (0°)
+        SpawnOnTile(gridUid, "ZStairLower", 30, 10, Angle.Zero, "stairs up (to Deck +1 Atrium)");
+        SpawnOnTile(gridUid, "ZStairUpper", 37, 11, Angle.FromDegrees(180), "stairs down (to Deck -1 Sublevel)");
 
         // 7) 3-Deck Ladders at (32, 12) and East Wing (41, 12)
         SpawnOnTile(gridUid, "ZLadder", 32, 12, Angle.Zero, "central ladder (Deck -1 <-> Deck 0 <-> Deck +1)");
@@ -431,8 +433,8 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
         SpawnPitRailings(gridUid, 25, 26, 9, 11, leaveSouthGapX: null);
         SpawnPitRailings(gridUid, 25, 26, 3, 4, leaveSouthGapX: null);
 
-        // 5) Stairwell Landing DOWN to Deck 0 at (30, 11) (solid north landing at (30, 12))
-        SpawnOnTile(gridUid, "ZStairUpper", 30, 11, Angle.Zero, "stairwell down (to Deck 0)");
+        // 5) Offset upper stair tile DOWN to Deck 0 at (30, 11), rotated 180° to face its North entry side
+        SpawnOnTile(gridUid, "ZStairUpper", 30, 11, Angle.FromDegrees(180), "stairs down (to Deck 0)");
 
         // 6) Ladders at (32, 12) (3-deck) and East Wing (41, 12) (4-deck up to Deck +2 Exterior Roof)
         SpawnOnTile(gridUid, "ZLadder", 32, 12, Angle.Zero, "central ladder (Deck +1 -> Deck 0)");
@@ -703,9 +705,7 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
         string? customName = null)
     {
         var coords = new EntityCoordinates(gridUid, new Vector2(x + 0.5f, y + 0.5f));
-        var uid = Spawn(protoId, coords);
-        if (rotation != Angle.Zero)
-            _transform.SetLocalRotation(uid, rotation);
+        var uid = SpawnAttachedTo(protoId, coords, rotation: rotation);
 
         if (customName != null)
             _meta.SetEntityName(uid, customName);

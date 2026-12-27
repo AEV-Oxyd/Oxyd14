@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server.Cargo.Systems;
 using Content.Server.Weapons.Ranged.Components;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared.Cargo;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
@@ -24,6 +25,7 @@ public sealed partial class GunSystem : SharedGunSystem
 {
     [Dependency] private PricingSystem _pricing = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedZLadderSystem _zLadders = default!;
 
     private const float DamagePitchVariation = 0.05f;
 
@@ -66,7 +68,27 @@ public sealed partial class GunSystem : SharedGunSystem
         }
 
         var fromMap = TransformSystem.ToMapCoordinates(fromCoordinates);
-        var toMap = TransformSystem.ToMapCoordinates(toCoordinates).Position;
+        var toMapCoords = TransformSystem.ToMapCoordinates(toCoordinates);
+
+        // Multi-Z ladder cross-deck shooting: if the shooter is sitting at a linked ladder
+        // and aimed within the 3x3 shooting ring centered on the ladder, originate the shot
+        // from the paired ladder on the target deck.
+        if (user != null &&
+            fromMap.MapId != toMapCoords.MapId &&
+            _zLadders.TryGetLadderCrossZOrigin(
+                user.Value,
+                toMapCoords,
+                out var ladderOrigin,
+                out _,
+                maxRange: SharedZLadderSystem.LadderShootRadius))
+        {
+            fromMap = ladderOrigin;
+            fromCoordinates = Maps.TryFindGridAt(fromMap, out var ladderGridUid, out _)
+                ? TransformSystem.ToCoordinates(ladderGridUid, fromMap)
+                : new EntityCoordinates(_map.GetMapOrInvalid(fromMap.MapId), fromMap.Position);
+        }
+
+        var toMap = toMapCoords.Position;
         var mapDirection = toMap - fromMap.Position;
         var mapAngle = mapDirection.ToAngle();
         var angle = GetRecoilAngle(Timing.CurTime, gun, mapDirection.ToAngle());
@@ -136,6 +158,10 @@ public sealed partial class GunSystem : SharedGunSystem
                 case AmmoComponent newAmmo:
                     if (ent == null)
                         break;
+
+                    if (Transform(ent.Value).MapID != fromMap.MapId)
+                        TransformSystem.SetCoordinates(ent.Value, fromEnt);
+
                     CreateAndFireProjectiles(ent.Value, newAmmo);
 
                     break;

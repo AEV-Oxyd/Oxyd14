@@ -21,4 +21,12 @@ public sealed partial class MultiZGridDeckComponent : Component
 
     [DataField, AutoNetworkedField]
     public EntityUid? GridBelow;
+
+    /// <summary>
+    /// True only on legacy 2D grids promoted on-the-fly during gameplay/mapping so expanding a pressurized
+    /// single-deck grid does not instantaneously expose every existing interior tile to outer-space vacuum.
+    /// Explicit OpenSpace/StairwellOpen cutouts on Deck(z+1) still open vertical airflow normally.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool ImplicitCeiling;
 }

@@ -2,6 +2,7 @@ using Content.Server.Doors.Systems;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Events;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Doors;
 using Content.Shared.Doors.Components;
 using Content.Shared.Popups;
@@ -26,6 +27,7 @@ public sealed partial class DockingSystem : SharedDockingSystem
     [Dependency] private SharedJointSystem _jointSystem = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
@@ -163,9 +165,11 @@ public sealed partial class DockingSystem : SharedDockingSystem
             return;
         }
 
-        // Cheating?
+        // Cheating? Allow controlling docks on any sibling deck of the same MultiZGrid ship assembly.
         if (!TryComp(ourDock, out TransformComponent? xformA) ||
-            xformA.GridUid != shuttleUid)
+            xformA.GridUid is not { } dockGridUid ||
+            shuttleUid is not { } consoleGridUid ||
+            !_zLevels.AreDecksInSameAssembly(dockGridUid, consoleGridUid))
         {
             _popup.PopupCursor(Loc.GetString("shuttle-console-dock-fail"), args.Actor);
             return;
@@ -384,6 +388,23 @@ public sealed partial class DockingSystem : SharedDockingSystem
 
     public void UndockDocks(EntityUid gridUid)
     {
+        if (_zLevels.TryGetMultiZAssembly(gridUid, out var assembly) && assembly.Comp.IsShip)
+        {
+            for (var i = 0; i < assembly.Comp.SortedDecks.Count; i++)
+            {
+                var deckUid = assembly.Comp.SortedDecks[i].GridUid;
+                if (!TerminatingOrDeleted(deckUid))
+                    UndockSingleGridDocks(deckUid);
+            }
+
+            return;
+        }
+
+        UndockSingleGridDocks(gridUid);
+    }
+
+    private void UndockSingleGridDocks(EntityUid gridUid)
+    {
         _dockingSet.Clear();
         _lookup.GetChildEntities(gridUid, _dockingSet);
 
@@ -394,6 +415,23 @@ public sealed partial class DockingSystem : SharedDockingSystem
     }
 
     public void SetDockBolts(EntityUid gridUid, bool enabled)
+    {
+        if (_zLevels.TryGetMultiZAssembly(gridUid, out var assembly) && assembly.Comp.IsShip)
+        {
+            for (var i = 0; i < assembly.Comp.SortedDecks.Count; i++)
+            {
+                var deckUid = assembly.Comp.SortedDecks[i].GridUid;
+                if (!TerminatingOrDeleted(deckUid))
+                    SetSingleGridDockBolts(deckUid, enabled);
+            }
+
+            return;
+        }
+
+        SetSingleGridDockBolts(gridUid, enabled);
+    }
+
+    private void SetSingleGridDockBolts(EntityUid gridUid, bool enabled)
     {
         _dockingBoltSet.Clear();
         _lookup.GetChildEntities(gridUid, _dockingBoltSet);

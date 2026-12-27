@@ -56,3 +56,14 @@ public readonly record struct ZLadderLinkChangedEvent(
     EntityUid LowerLadder,
     EntityUid? UpperLadder,
     bool Linked);
+
+/// <summary>
+/// Tracks a player's preferred ladder peek direction (+1 up vs -1 down) when standing on a 3-deck
+/// bidirectional ladder connected to both above and below decks.
+/// </summary>
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+public sealed partial class ZLadderPeekerComponent : Component
+{
+    [DataField, AutoNetworkedField]
+    public sbyte PreferredPeekDir = -1;
+}

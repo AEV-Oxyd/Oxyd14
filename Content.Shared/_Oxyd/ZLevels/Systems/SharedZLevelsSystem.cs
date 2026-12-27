@@ -26,6 +26,9 @@ public abstract partial class SharedZLevelsSystem : EntitySystem
     protected EntityQuery<TransformComponent> XformQuery;
 
     public const float PhysicalDeckHeightMeters = 2.5f;
+    public const int PlayerMaxGridLevels = 6;
+    public const int PlayerMaxDepthAboveOrigin = 1;
+    public const int PlayerMaxDepthBelowOrigin = 5;
     private const int MaxVerticalScanDecks = 32;
 
     public override void Initialize()
@@ -41,7 +44,7 @@ public abstract partial class SharedZLevelsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnNetworkStartup(Entity<ZMapNetworkComponent> ent, ref ComponentStartup args)
+    protected virtual void OnNetworkStartup(Entity<ZMapNetworkComponent> ent, ref ComponentStartup args)
     {
         ent.Comp.RebuildDerivedCaches();
     }
@@ -53,7 +56,7 @@ public abstract partial class SharedZLevelsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnMultiZGridStartup(Entity<MultiZGridComponent> ent, ref ComponentStartup args)
+    protected virtual void OnMultiZGridStartup(Entity<MultiZGridComponent> ent, ref ComponentStartup args)
     {
         ent.Comp.RebuildSortedDecks();
     }
@@ -393,5 +396,82 @@ public abstract partial class SharedZLevelsSystem : EntitySystem
     public string GetDeckLabel(MapId mapId)
     {
         return TryGetZMap(mapId, out var zMap) ? GetDeckLabel(zMap.Owner) : "Deck 0";
+    }
+
+    /// <summary>
+    /// Returns true if two grids are identical or belong to the same <see cref="MultiZGridComponent"/> assembly.
+    /// </summary>
+    public bool AreDecksInSameAssembly(EntityUid gridA, EntityUid gridB)
+    {
+        if (gridA == gridB)
+            return gridA.IsValid();
+
+        if (!MultiZDeckQuery.TryComp(gridA, out var deckA) ||
+            !MultiZDeckQuery.TryComp(gridB, out var deckB))
+        {
+            return false;
+        }
+
+        return deckA.AssemblyUid.IsValid() && deckA.AssemblyUid == deckB.AssemblyUid;
+    }
+
+    /// <summary>
+    /// Checks whether a player is allowed to build or expand a grid to <paramref name="targetDepth"/>,
+    /// enforcing the 6-level maximum per grid (at most 1 deck above <c>OriginDepth</c> and 5 decks below).
+    /// Returns true immediately if a deck already exists at <paramref name="targetDepth"/>.
+    /// </summary>
+    public bool CanPlayerExpandGridToDepth(EntityUid gridUid, int targetDepth, out string? failReason)
+    {
+        failReason = null;
+        if (!GridQuery.HasComp(gridUid))
+        {
+            failReason = "No valid grid to expand.";
+            return false;
+        }
+
+        if (!TryGetMultiZAssembly(gridUid, out var assembly))
+        {
+            var baseDepth = XformQuery.TryComp(gridUid, out var xform) && xform.MapUid is { } mapUid
+                ? GetDepth(mapUid)
+                : 0;
+
+            if (targetDepth > baseDepth + PlayerMaxDepthAboveOrigin)
+            {
+                failReason = "Cannot build more than 1 Z-level above a grid's base deck.";
+                return false;
+            }
+
+            if (targetDepth < baseDepth - PlayerMaxDepthBelowOrigin)
+            {
+                failReason = "Cannot build more than 5 Z-levels below a grid's base deck.";
+                return false;
+            }
+
+            return true;
+        }
+
+        if (assembly.Comp.Decks.TryGetValue(targetDepth, out var existing) && Exists(existing))
+            return true;
+
+        var originDepth = assembly.Comp.OriginDepth;
+        if (targetDepth > originDepth + PlayerMaxDepthAboveOrigin)
+        {
+            failReason = "Cannot build more than 1 Z-level above a grid's base deck.";
+            return false;
+        }
+
+        if (targetDepth < originDepth - PlayerMaxDepthBelowOrigin)
+        {
+            failReason = "Cannot build more than 5 Z-levels below a grid's base deck.";
+            return false;
+        }
+
+        if (assembly.Comp.Decks.Count >= PlayerMaxGridLevels)
+        {
+            failReason = $"This grid has reached the maximum of {PlayerMaxGridLevels} Z-levels (1 above + 5 below).";
+            return false;
+        }
+
+        return true;
     }
 }

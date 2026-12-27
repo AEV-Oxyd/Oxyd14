@@ -1,3 +1,4 @@
+using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Server.Administration.Managers;
 using Content.Server.Chat.Managers;
 using Content.Server.Chat.Systems;
@@ -39,6 +40,7 @@ namespace Content.Server.GameTicking
         [Dependency] private ChatSystem _chatSystem = default!;
         [Dependency] private GhostSystem _ghost = default!;
         [Dependency] private MapLoaderSystem _loader = default!;
+        [Dependency] private ServerZLevelsSystem _zLevels = default!;
         [Dependency] private PlayTimeTrackingSystem _playTimeTrackings = default!;
         [Dependency] private PvsOverrideSystem _pvsOverride = default!;
         [Dependency] private ServerDbEntryManager _dbEntryManager = default!;

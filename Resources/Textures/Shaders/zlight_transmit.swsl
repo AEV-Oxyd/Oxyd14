@@ -1,11 +1,17 @@
 // Samples an adjacent Z-level's LightRenderTarget across open floor tiles into a light-transmission
-// scratch buffer, subtracting any light previously injected from the receiving deck to prevent feedback loops.
+// scratch buffer, subtracting any light previously injected from the receiving deck (to prevent
+// feedback loops) and subtracting map-level ambient starlight/sunlight (so outer-space starlight
+// never leaks into enclosed rooms and planetary sunlight is never double-counted).
 light_mode unshaded;
 blend_mode add;
 
 uniform sampler2D sourceLightMap;
 uniform sampler2D subtractLightMap;
+uniform sampler2D ambientLightMap;
 uniform highp float hasSubtractMap;
+uniform highp float hasAmbientMap;
+uniform highp vec2 ambientUvOffset;
+uniform highp vec2 ambientUvScale;
 uniform highp float transmitScale;
 uniform highp float maxSourceLuminance;
 
@@ -18,6 +24,12 @@ void fragment() {
     if (hasSubtractMap > 0.5) {
         highp vec3 sub = texture2D(subtractLightMap, UV).rgb;
         src = max(vec3(0.0), src - sub);
+    }
+
+    if (hasAmbientMap > 0.5) {
+        highp vec2 ambUv = ambientUvOffset + UV * ambientUvScale;
+        highp vec3 amb = texture2D(ambientLightMap, ambUv).rgb;
+        src = max(vec3(0.0), src - amb);
     }
 
     src = min(src, vec3(maxSourceLuminance));

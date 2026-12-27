@@ -85,6 +85,7 @@ public sealed partial class MultiZDebugMapTests : GameTest
         await server.WaitAssertion(() =>
         {
             server.CfgMan.SetCVar(CCVars.PathfindingEnabled, true);
+            server.CfgMan.SetCVar(CCVars.AtmosMaxProcessTime, 100f);
             var devProto = protoMan.Index(DevMapId);
             Assert.That(devProto.MultiZDebugShowcase, Is.True);
 
@@ -169,11 +170,18 @@ public sealed partial class MultiZDebugMapTests : GameTest
                     "Deck +1 SW Skylight Room must have NO floor tile on Deck +2 above it.");
             });
 
-            // Verify paired continuous stairs (Deck -1 <-> Deck 0 at (37,10) and Deck 0 <-> Deck +1 at (30,11))
-            stair0To1Lower = FindAnchoredWithComp<ZStairComponent>(entMan, mapSys, grid0Uid, new Vector2i(30, 11));
+            // Verify paired offset 4-entity stairs:
+            //   Deck -1 <-> Deck 0: ZStairStepUp (37,9) + ZStairLower (37,10) <-> ZStairUpper (37,11) + ZStairStepDown (37,12)
+            //   Deck 0 <-> Deck +1: ZStairStepUp (30,9) + ZStairLower (30,10) <-> ZStairUpper (30,11) + ZStairStepDown (30,12)
+            stair0To1Lower = FindAnchoredWithComp<ZStairComponent>(entMan, mapSys, grid0Uid, new Vector2i(30, 10));
             stair0To1Upper = FindAnchoredWithComp<ZStairComponent>(entMan, mapSys, gridPos1Uid, new Vector2i(30, 11));
             stairNeg1To0Lower = FindAnchoredWithComp<ZStairComponent>(entMan, mapSys, gridNeg1Uid, new Vector2i(37, 10));
-            stairNeg1To0Upper = FindAnchoredWithComp<ZStairComponent>(entMan, mapSys, grid0Uid, new Vector2i(37, 10));
+            stairNeg1To0Upper = FindAnchoredWithComp<ZStairComponent>(entMan, mapSys, grid0Uid, new Vector2i(37, 11));
+
+            var stepUp0To1 = FindAnchoredWithComp<ZStairStepComponent>(entMan, mapSys, grid0Uid, new Vector2i(30, 9));
+            var stepDown0To1 = FindAnchoredWithComp<ZStairStepComponent>(entMan, mapSys, gridPos1Uid, new Vector2i(30, 12));
+            var stepUpNeg1To0 = FindAnchoredWithComp<ZStairStepComponent>(entMan, mapSys, gridNeg1Uid, new Vector2i(37, 9));
+            var stepDownNeg1To0 = FindAnchoredWithComp<ZStairStepComponent>(entMan, mapSys, grid0Uid, new Vector2i(37, 12));
 
             Assert.Multiple(() =>
             {
@@ -181,6 +189,14 @@ public sealed partial class MultiZDebugMapTests : GameTest
                 Assert.That(entMan.GetComponent<ZStairComponent>(stair0To1Upper).PairedStair, Is.EqualTo(stair0To1Lower));
                 Assert.That(entMan.GetComponent<ZStairComponent>(stairNeg1To0Lower).PairedStair, Is.EqualTo(stairNeg1To0Upper));
                 Assert.That(entMan.GetComponent<ZStairComponent>(stairNeg1To0Upper).PairedStair, Is.EqualTo(stairNeg1To0Lower));
+
+                // Entry-side sprite orientation checks: lower pieces face South (0°), upper pieces face North (180°).
+                Assert.That(entMan.GetComponent<TransformComponent>(stair0To1Lower).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.South));
+                Assert.That(entMan.GetComponent<TransformComponent>(stepUp0To1).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.South));
+                Assert.That(entMan.GetComponent<TransformComponent>(stair0To1Upper).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.North));
+                Assert.That(entMan.GetComponent<TransformComponent>(stepDown0To1).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.North));
+                Assert.That(entMan.GetComponent<TransformComponent>(stepUpNeg1To0).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.South));
+                Assert.That(entMan.GetComponent<TransformComponent>(stepDownNeg1To0).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.North));
             });
 
             // Verify 3-deck central ladder chain at (32, 12) and 4-deck east ladder up to Deck +2 Roof at (41, 12)
@@ -293,9 +309,9 @@ public sealed partial class MultiZDebugMapTests : GameTest
                 "ZPullingSystem must bring pulled crate up ladder onto Deck +1.");
             Assert.That(entMan.GetComponent<PullerComponent>(climber).Pulling, Is.EqualTo(crate));
 
-            // Now test smooth stair descent: step onto Deck +1 stairwell cutout at (30, 11) (near top rim y=11.9)
+            // Now test smooth stair descent: step onto Deck +1 ZStairUpper descent zone at (30, 11) (y=11.25)
             pullSys.TryStopPull(crate, entMan.GetComponent<PullableComponent>(crate), climber);
-            xformSys.SetCoordinates(climber, new EntityCoordinates(gridPos1Uid, new Vector2(30.5f, 11.90f)));
+            xformSys.SetCoordinates(climber, new EntityCoordinates(gridPos1Uid, new Vector2(30.5f, 11.25f)));
             entMan.EnsureComponent<ActiveZPhysicsComponent>(climber);
         });
 

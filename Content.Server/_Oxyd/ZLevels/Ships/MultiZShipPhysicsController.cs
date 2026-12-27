@@ -602,8 +602,12 @@ public sealed partial class MultiZShipPhysicsController : VirtualController
         if (!_xformQuery.TryComp(ent.Owner, out var arrivedXform) || arrivedXform.MapUid is not { } destMapUid)
             return;
 
+        // If the destination map wasn't in a Z-network yet, create one on demand so sibling decks are never stranded!
         if (!_zLevels.TryGetZNetwork(destMapUid, out var destNet))
-            return;
+        {
+            destNet = _zLevels.CreateZNetwork();
+            _zLevels.AddMapToNetwork(destNet.Owner, destMapUid, 0, "Deck 0");
+        }
 
         var arrivedDepth = ent.Comp.Depth;
         var destMapDepth = _zLevels.GetDepth(destMapUid);
@@ -618,6 +622,7 @@ public sealed partial class MultiZShipPhysicsController : VirtualController
 
             var targetZMap = _zLevels.EnsureMapAtDepth(destNet.Owner, deckDepth + depthOffset);
             var targetMapId = Comp<MapComponent>(targetZMap.Owner).MapId;
+            _zLevels.CopyMapEnvironmentToSibling(destMapUid, targetZMap.Owner, targetMapId);
 
             TransformSystem.SetMapCoordinates(siblingUid, new MapCoordinates(worldPos, targetMapId));
             TransformSystem.SetWorldRotation(siblingUid, worldRot);

@@ -1,14 +1,24 @@
 using System.Numerics;
+using Content.Server.Atmos.EntitySystems;
+using Content.Server.Light.EntitySystems;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared._Oxyd.ZLevels.Prototypes;
 using Content.Shared._Oxyd.ZLevels.Systems;
+using Content.Shared.Atmos.Components;
+using Content.Shared.Gravity;
 using Content.Shared.Light.Components;
+using Content.Shared.Parallax;
+using Content.Shared.Shuttles.Components;
+using Content.Shared.Station.Components;
 using Robust.Server.GameStates;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
@@ -16,13 +26,72 @@ namespace Content.Server._Oxyd.ZLevels.Systems;
 
 /// <summary>
 /// Server-authoritative lifecycle management for Z-level map networks (<see cref="ZMapNetworkComponent"/>)
-/// and aligned multi-Z grid assemblies (<see cref="MultiZGridComponent"/>), including prototype loading and saving.
+/// and aligned multi-Z grid assemblies (<see cref="MultiZGridComponent"/>), including prototype loading,
+/// full Multi-Z map saving/loading, and vertical grid expansion.
 /// </summary>
 public sealed partial class ServerZLevelsSystem : SharedZLevelsSystem
 {
     [Dependency] private PvsOverrideSystem _pvsOverride = default!;
     [Dependency] private MapLoaderSystem _mapLoader = default!;
+    [Dependency] private SharedPhysicsSystem _physics = default!;
+    [Dependency] private MetaDataSystem _meta = default!;
+    [Dependency] private SpaceLightSystem _spaceLight = default!;
+    [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+
+    private EntityQuery<ZUnsavedTransientComponent> _unsavedTransientQuery;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        _unsavedTransientQuery = GetEntityQuery<ZUnsavedTransientComponent>();
+        _mapLoader.OnIsSerializable += OnCheckSerializable;
+
+        InitializeGameMap();
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        _mapLoader.OnIsSerializable -= OnCheckSerializable;
+    }
+
+    private void OnCheckSerializable(Entity<MetaDataComponent> ent, ref bool serializable)
+    {
+        if (_unsavedTransientQuery.HasComp(ent.Owner))
+            serializable = false;
+    }
+
+    protected override void OnNetworkStartup(Entity<ZMapNetworkComponent> ent, ref ComponentStartup args)
+    {
+        base.OnNetworkStartup(ent, ref args);
+        _pvsOverride.AddGlobalOverride(ent.Owner);
+        RewireMapLinks(ent.Comp);
+    }
+
+    protected override void OnMultiZGridStartup(Entity<MultiZGridComponent> ent, ref ComponentStartup args)
+    {
+        base.OnMultiZGridStartup(ent, ref args);
+        _pvsOverride.AddGlobalOverride(ent.Owner);
+        RewireDeckLinks(ent.Comp);
+        ent.Comp.PhysicsMassDirty = true;
+
+        // Notify AtmosphereSystem and other deck observers when a Multi-Z assembly is loaded from YAML.
+        if (ent.Comp.Decks.Count > 0 &&
+            ent.Comp.MasterDeck.IsValid() &&
+            !TerminatingOrDeleted(ent.Comp.MasterDeck) &&
+            XformQuery.TryComp(ent.Comp.MasterDeck, out var masterXform) &&
+            masterXform.MapUid is { Valid: true } masterMapUid)
+        {
+            var deckEv = new MultiZGridDeckChangedEvent(
+                ent.Owner,
+                ent.Comp.MasterDeck,
+                GetDepth(masterMapUid),
+                Added: true);
+            RaiseLocalEvent(ref deckEv);
+        }
+    }
 
     /// <summary>
     /// Creates a new nullspace <see cref="ZMapNetworkComponent"/> with a global PVS override.
@@ -135,7 +204,10 @@ public sealed partial class ServerZLevelsSystem : SharedZLevelsSystem
 
         assembly.Decks[depth] = gridUid;
         if (makeMaster || !assembly.MasterDeck.IsValid() || !Exists(assembly.MasterDeck))
+        {
             assembly.MasterDeck = gridUid;
+            assembly.OriginDepth = depth;
+        }
 
         assembly.PhysicsMassDirty = true;
         assembly.RebuildSortedDecks();
@@ -236,25 +308,208 @@ public sealed partial class ServerZLevelsSystem : SharedZLevelsSystem
     }
 
     /// <summary>
-    /// Saves every deck grid in <paramref name="assemblyUid"/> to <c>{directoryPath}/deck_{depth}.yml</c>.
+    /// Saves every deck grid in <paramref name="assemblyUid"/> (or inferred from a member deck grid UID)
+    /// into the folder-based Multi-Z format (<c>&lt;folder&gt;/&lt;name&gt;.yml</c> + <c>levels/&lt;depth&gt;.yml</c>).
     /// </summary>
     public int SaveMultiZAssembly(EntityUid assemblyUid, ResPath directoryPath)
     {
-        if (!MultiZGridQuery.TryComp(assemblyUid, out var assembly))
-            return 0;
+        return TrySaveMultiZAssembly(assemblyUid, directoryPath, out _, out var saved) ? saved : 0;
+    }
 
-        var saved = 0;
-        foreach (var (depth, gridUid) in assembly.SortedDecks)
+    /// <summary>
+    /// Ensures <paramref name="gridUid"/> and its map belong to a <see cref="ZMapNetworkComponent"/> and
+    /// <see cref="MultiZGridComponent"/> assembly, promoting a single-Z grid on demand without breaking its existing pressurization.
+    /// </summary>
+    public Entity<MultiZGridComponent>? EnsureGridMultiZAssembly(
+        EntityUid gridUid,
+        bool? forceIsShip = null,
+        bool preserveLegacyImplicitCeiling = true)
+    {
+        if (TerminatingOrDeleted(gridUid) || !GridQuery.HasComp(gridUid) || !XformQuery.TryComp(gridUid, out var xform))
+            return null;
+
+        if (TryGetMultiZAssembly(gridUid, out var existingAssembly))
+            return existingAssembly;
+
+        if (xform.MapUid is not { } mapUid)
+            return null;
+
+        var hadLegacyRoof = preserveLegacyImplicitCeiling && HasComp<ImplicitRoofComponent>(gridUid);
+
+        EntityUid networkUid;
+        int depth;
+        if (TryGetZNetwork(mapUid, out var existingNet))
         {
-            if (!Exists(gridUid))
-                continue;
-
-            var filePath = directoryPath / $"deck_{depth}.yml";
-            if (_mapLoader.TrySaveGrid(gridUid, filePath))
-                saved++;
+            networkUid = existingNet.Owner;
+            depth = GetDepth(mapUid);
+        }
+        else
+        {
+            var net = CreateZNetwork();
+            networkUid = net.Owner;
+            depth = 0;
+            AddMapToNetwork(networkUid, mapUid, depth, "Deck 0");
         }
 
-        return saved;
+        var isShip = forceIsShip ?? (HasComp<ShuttleComponent>(gridUid) &&
+                                     TryComp<PhysicsComponent>(gridUid, out var phys) &&
+                                     phys.BodyType == BodyType.Dynamic &&
+                                     !HasComp<StationMemberComponent>(gridUid) &&
+                                     !HasComp<BecomesStationComponent>(gridUid));
+
+        var name = MetaData(gridUid).EntityName;
+        var assembly = CreateMultiZGridAssembly(networkUid, isShip, name);
+        assembly.Comp.OriginDepth = depth;
+        var deck = AttachDeckGrid(assembly.Owner, gridUid, depth, makeMaster: true);
+
+        if (hadLegacyRoof)
+        {
+            deck.Comp.ImplicitCeiling = true;
+            Dirty(deck);
+        }
+
+        return assembly;
+    }
+
+    /// <summary>
+    /// Ensures an aligned sibling deck grid exists at <paramref name="targetDepth"/> for <paramref name="anchorGridUid"/>,
+    /// creating the Z-map and aligned grid on demand. Enforces the 6-level player limit (+1 above, -5 below)
+    /// when <paramref name="enforcePlayerLimits"/> is true.
+    /// </summary>
+    public bool TryExpandGridZLevel(
+        EntityUid anchorGridUid,
+        int targetDepth,
+        out EntityUid targetGridUid,
+        out string? failReason,
+        bool enforcePlayerLimits = true,
+        bool preserveLegacyImplicitCeiling = true,
+        bool failIfDeckExists = false)
+    {
+        targetGridUid = EntityUid.Invalid;
+        failReason = null;
+
+        if (TerminatingOrDeleted(anchorGridUid) || !GridQuery.TryComp(anchorGridUid, out var anchorGrid) || !XformQuery.TryComp(anchorGridUid, out var anchorXform))
+        {
+            failReason = "Invalid grid.";
+            return false;
+        }
+
+        if (enforcePlayerLimits && !CanPlayerExpandGridToDepth(anchorGridUid, targetDepth, out failReason))
+            return false;
+
+        var assemblyNullable = EnsureGridMultiZAssembly(
+            anchorGridUid,
+            preserveLegacyImplicitCeiling: preserveLegacyImplicitCeiling);
+        if (assemblyNullable is not { } assembly)
+        {
+            failReason = "Unable to initialize Multi-Z grid assembly.";
+            return false;
+        }
+
+        if (assembly.Comp.Decks.TryGetValue(targetDepth, out var existingDeck) && Exists(existingDeck))
+        {
+            if (failIfDeckExists)
+            {
+                failReason = $"A deck already exists at depth {targetDepth}.";
+                return false;
+            }
+
+            targetGridUid = existingDeck;
+            return true;
+        }
+
+        if (enforcePlayerLimits && !CanPlayerExpandGridToDepth(anchorGridUid, targetDepth, out failReason))
+            return false;
+
+        var (masterPos, masterRot) = TransformSys.GetWorldPositionRotation(
+            Exists(assembly.Comp.MasterDeck) ? assembly.Comp.MasterDeck : anchorGridUid);
+
+        // Safety check: if a sibling Z-map already exists at targetDepth, make sure we don't spawn
+        // an overlapping grid on top of an existing grid at this location.
+        if (TryGetMapAtDepth(assembly.Comp.NetworkUid, targetDepth, out var existingTargetMapUid) &&
+            TryComp<MapComponent>(existingTargetMapUid, out var existingTargetMapComp) &&
+            HasOverlappingGridOnMap(existingTargetMapComp.MapId, anchorGridUid, anchorGrid, masterPos))
+        {
+            failReason = $"An existing grid already occupies Deck {(targetDepth > 0 ? $"+{targetDepth}" : targetDepth.ToString())} at this location.";
+            return false;
+        }
+
+        var sourceMapUid = anchorXform.MapUid ?? EntityUid.Invalid;
+        var runMapInit = sourceMapUid.IsValid() && TryComp<MapComponent>(sourceMapUid, out var srcMapComp) && MapSys.IsInitialized(srcMapComp.MapId);
+        var targetZMap = EnsureMapAtDepth(assembly.Comp.NetworkUid, targetDepth, runMapInit: runMapInit);
+        var targetMapComp = Comp<MapComponent>(targetZMap.Owner);
+
+        if (sourceMapUid.IsValid())
+        {
+            CopyMapEnvironmentToSibling(sourceMapUid, targetZMap.Owner, targetMapComp.MapId);
+            if (!runMapInit)
+                MapSys.SetPaused(targetMapComp.MapId, MapSys.IsPaused(Comp<MapComponent>(sourceMapUid).MapId));
+        }
+
+        var newGrid = MapSys.CreateGridEntity(targetMapComp.MapId);
+        var baseName = string.IsNullOrWhiteSpace(assembly.Comp.Name) ? MetaData(anchorGridUid).EntityName : assembly.Comp.Name;
+        var depthLabel = targetDepth > 0 ? $"Deck +{targetDepth}" : $"Deck {targetDepth}";
+        _meta.SetEntityName(newGrid.Owner, $"{baseName} ({depthLabel})");
+
+        TransformSys.SetWorldPositionRotation(newGrid.Owner, masterPos, masterRot);
+
+        if (TryComp<GravityComponent>(anchorGridUid, out var anchorGrav))
+        {
+            var newGrav = EnsureComp<GravityComponent>(newGrid.Owner);
+            newGrav.Enabled = anchorGrav.Enabled;
+            newGrav.Inherent = anchorGrav.Inherent;
+            Dirty(newGrid.Owner, newGrav);
+        }
+
+        if (assembly.Comp.IsShip && TryComp<PhysicsComponent>(newGrid.Owner, out var newPhys))
+        {
+            _physics.SetBodyType(newGrid.Owner, BodyType.Dynamic, body: newPhys);
+            _physics.SetFixedRotation(newGrid.Owner, false, body: newPhys);
+            if (TryComp<PhysicsComponent>(anchorGridUid, out var anchorPhys))
+            {
+                _physics.SetLinearDamping(newGrid.Owner, newPhys, anchorPhys.LinearDamping);
+                _physics.SetAngularDamping(newGrid.Owner, newPhys, anchorPhys.AngularDamping);
+                _physics.SetLinearVelocity(newGrid.Owner, anchorPhys.LinearVelocity, body: newPhys);
+                _physics.SetAngularVelocity(newGrid.Owner, anchorPhys.AngularVelocity, body: newPhys);
+            }
+        }
+
+        AttachDeckGrid(assembly.Owner, newGrid.Owner, targetDepth);
+
+        if (TryComp<StationMemberComponent>(anchorGridUid, out var stationMember))
+            _station.AddGridToStation(stationMember.Station, newGrid.Owner);
+
+        targetGridUid = newGrid.Owner;
+        return true;
+    }
+
+    /// <summary>
+    /// Copies lighting, atmosphere, and parallax properties from an existing Z-map onto a newly created sibling Z-map.
+    /// </summary>
+    public void CopyMapEnvironmentToSibling(EntityUid sourceMapUid, EntityUid targetMapUid, MapId targetMapId)
+    {
+        if (HasComp<SpaceLightComponent>(sourceMapUid))
+        {
+            _spaceLight.ApplySpaceLightToMap(targetMapUid, targetMapId);
+        }
+        else if (TryComp<MapLightComponent>(sourceMapUid, out var srcLight))
+        {
+            var dstLight = EnsureComp<MapLightComponent>(targetMapUid);
+            dstLight.AmbientLightColor = srcLight.AmbientLightColor;
+            Dirty(targetMapUid, dstLight);
+        }
+
+        if (TryComp<MapAtmosphereComponent>(sourceMapUid, out var srcAtmos))
+        {
+            _atmos.SetMapAtmosphere(targetMapUid, srcAtmos.Space, srcAtmos.Mixture);
+        }
+
+        if (TryComp<ParallaxComponent>(sourceMapUid, out var srcParallax))
+        {
+            var dstParallax = EnsureComp<ParallaxComponent>(targetMapUid);
+            dstParallax.Parallax = srcParallax.Parallax;
+            Dirty(targetMapUid, dstParallax);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -262,6 +517,20 @@ public sealed partial class ServerZLevelsSystem : SharedZLevelsSystem
     {
         if (!TerminatingOrDeleted(ent.Comp.AssemblyUid))
             DetachDeckGrid(ent.Comp.AssemblyUid, ent.Owner);
+    }
+
+    private bool HasOverlappingGridOnMap(MapId targetMapId, EntityUid anchorGridUid, MapGridComponent anchorGrid, Vector2 fallbackWorldPos)
+    {
+        if (MapSys.TryFindGridAt(targetMapId, fallbackWorldPos, out _, out _))
+            return true;
+
+        if (anchorGrid.LocalAABB.IsEmpty())
+            return false;
+
+        var worldBounds = TransformSys.GetWorldMatrix(anchorGridUid).TransformBox(anchorGrid.LocalAABB);
+        var intersecting = new List<Entity<MapGridComponent>>();
+        MapSys.FindGridsIntersecting(targetMapId, worldBounds, ref intersecting);
+        return intersecting.Count > 0;
     }
 
     private void RewireMapLinks(ZMapNetworkComponent net)

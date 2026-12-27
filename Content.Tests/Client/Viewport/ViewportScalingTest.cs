@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using System.Reflection;
+using Content.Client.Light;
 using Content.Client.UserInterface.Controls;
 using Content.Client.Viewport;
 using Content.Shared._Oxyd.ZLevels.Components;
@@ -418,6 +419,79 @@ public sealed class ViewportScalingTest : RobustUnitTest
             Assert.That(thickHit, Is.True);
             Assert.That(thickEnd.Y, Is.InRange(13.98f, 14.00f),
                 $"Ray hitting 2-tile-thick wall must stop at back of front layer y=14.0, got y={thickEnd.Y:F3}.");
+        });
+    }
+
+    [Test]
+    public void MultiZSpaceRoofShading_ShadesExposedNonSpaceTilesAndKeepsSpaceLit()
+    {
+        const ulong roomFloorMask = 0x00FF_00FF_0000_0000UL;
+        const ulong partialRoofAboveMask = 0x000F_000F_0000_0000UL;
+
+        // On a space-starlight map (SpaceLightComponent), ALL non-space floor tiles on every deck
+        // must be shaded black even when exposed to space from above (opaqueAboveMask == 0 or partial),
+        // while space/lattice bits (outside nonSpaceMask) remain unshaded.
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                RoofOverlay.ComputeMultiZRoofShadedMask(roomFloorMask, opaqueAboveMask: 0UL, isSpaceLightMap: true),
+                Is.EqualTo(roomFloorMask),
+                "Space-exposed enclosed room floor tiles must be shaded black on space-starlight maps.");
+            Assert.That(
+                RoofOverlay.ComputeMultiZRoofShadedMask(roomFloorMask, partialRoofAboveMask, isSpaceLightMap: true),
+                Is.EqualTo(roomFloorMask),
+                "Partially exposed room floor tiles must be fully shaded black on space-starlight maps.");
+            Assert.That(
+                RoofOverlay.ComputeMultiZRoofShadedMask(nonSpaceMask: 0UL, opaqueAboveMask: ulong.MaxValue, isSpaceLightMap: true),
+                Is.EqualTo(0UL),
+                "Outer space and lattice tiles must remain unshaded so starlight stays visible outside the station.");
+
+            // On a sunlit planet map (no SpaceLightComponent), only tiles with an opaque floor above are shaded.
+            Assert.That(
+                RoofOverlay.ComputeMultiZRoofShadedMask(roomFloorMask, opaqueAboveMask: 0UL, isSpaceLightMap: false),
+                Is.EqualTo(0UL),
+                "Open-sky tiles on a sunlit planet map must remain unshaded to receive sunlight.");
+            Assert.That(
+                RoofOverlay.ComputeMultiZRoofShadedMask(roomFloorMask, partialRoofAboveMask, isSpaceLightMap: false),
+                Is.EqualTo(roomFloorMask & partialRoofAboveMask),
+                "Roofed tiles on a sunlit planet map must be shaded only under opaque upper-deck floors.");
+        });
+    }
+
+    [Test]
+    public void BeforeLightTargetOverlay_WorldSkirtingAndAmbientSubUvCoverAuxViewports()
+    {
+        // Primary 2x viewport (lightScale=0.5 -> 32 px/m in light target): 32px half-skirting == 1.0m
+        var primarySkirt = BeforeLightTargetOverlay.ComputeWorldSkirtingHalfMargin(
+            new Vector2i(1920, 1080),
+            new Vector2i(960, 540),
+            new Vector2(2f, 2f),
+            Vector2.One,
+            skirtingMeters: 2f);
+
+        // Downscaled 1x aux viewport (lightScale=0.5 -> 16 px/m in light target): 32px half-skirting == 2.0m
+        var auxSkirt = BeforeLightTargetOverlay.ComputeWorldSkirtingHalfMargin(
+            new Vector2i(256, 256),
+            new Vector2i(128, 128),
+            Vector2.One,
+            Vector2.One,
+            skirtingMeters: 2f);
+
+        BeforeLightTargetOverlay.ComputeAmbientSubUv(
+            new Vector2i(192, 192),
+            new Vector2i(128, 128),
+            out var uvOffset,
+            out var uvScale);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(primarySkirt, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(auxSkirt, Is.EqualTo(2.0f).Within(0.001f),
+                "1x aux viewports must enlarge RoofOverlay query bounds to cover the full 2m skirting ring.");
+            Assert.That(uvOffset.X, Is.EqualTo(32f / 192f).Within(1e-5f));
+            Assert.That(uvOffset.Y, Is.EqualTo(32f / 192f).Within(1e-5f));
+            Assert.That(uvScale.X, Is.EqualTo(128f / 192f).Within(1e-5f));
+            Assert.That(uvScale.Y, Is.EqualTo(128f / 192f).Within(1e-5f));
         });
     }
 }

@@ -641,8 +641,21 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
                 clampedApertureWorld = viewportWorldBounds;
 
             var contentQueryBox = rawApertureWorld.Enlarged(LowerContentBoxPadding);
-            if (HasLowerMapContentInWorldBox(lowerMapUid, lowerMapComp.MapId, contentQueryBox))
-                visibleLowerDecks.Add((lowerMapUid, lowerMapComp.MapId, lowerDepth, clampedApertureWorld));
+            if (TryComputeTightVisibleLowerDeckAperture(
+                    grid0Uid,
+                    step,
+                    tileSize,
+                    worldMatrix0,
+                    activeTiles,
+                    lowerMapUid,
+                    lowerMapComp.MapId,
+                    viewportWorldBounds,
+                    contentQueryBox,
+                    clampedApertureWorld,
+                    out var tightApertureWorld))
+            {
+                visibleLowerDecks.Add((lowerMapUid, lowerMapComp.MapId, lowerDepth, tightApertureWorld));
+            }
 
             if (step < maxBelowRender)
             {
@@ -764,6 +777,131 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
             probeMapUid = lowerMapUid;
             probeDepth = lowerDepth;
         }
+    }
+
+    /// <summary>
+    /// Refines lower-deck visibility &amp; aperture bounds against the exact visible open tiles in
+    /// <paramref name="activeTiles"/> when the lower map only contains the aligned sibling deck grid.
+    /// Prevents false-positive full-viewport auxiliary renders when exterior space windows on Deck 0
+    /// surround a smaller Deck -1 footprint without actually overlapping any Deck -1 tile.
+    /// </summary>
+    private bool TryComputeTightVisibleLowerDeckAperture(
+        EntityUid grid0Uid,
+        int step,
+        float tileSize,
+        in Matrix3x2 worldMatrix0,
+        List<Vector2i> activeTiles,
+        EntityUid lowerMapUid,
+        MapId lowerMapId,
+        Box2 viewportWorldBounds,
+        Box2 contentQueryBox,
+        Box2 fallbackApertureWorld,
+        out Box2 tightApertureWorld)
+    {
+        tightApertureWorld = fallbackApertureWorld;
+
+        _gridsScratch.Clear();
+        _map.FindGridsIntersecting(lowerMapId, contentQueryBox, ref _gridsScratch, approx: true);
+
+        if (_zLevels.TryGetDeckGridOffset(grid0Uid, -step, out var lowerSibUid) &&
+            _gridQuery.TryComp(lowerSibUid, out var lowerSibGrid))
+        {
+            var hasOtherGrids = false;
+            for (var i = 0; i < _gridsScratch.Count; i++)
+            {
+                if (_gridsScratch[i].Owner != lowerSibUid)
+                {
+                    hasOtherGrids = true;
+                    break;
+                }
+            }
+
+            if (!hasOtherGrids && !_lookup.AnyLocalEntitiesIntersecting(lowerMapUid, contentQueryBox, LowerContentLookupFlags))
+            {
+                var sibCache = EnsureCache(lowerSibUid, lowerSibGrid);
+                if (!sibCache.HasAnyTiles || sibCache.Chunks.Count == 0)
+                {
+                    // Fallback: check if any non-tile entity is parented directly to the empty sibling grid.
+                    var gInv = _transform.GetInvWorldMatrix(lowerSibUid);
+                    var gLocalBox = TransformBox(contentQueryBox, gInv);
+                    return _lookup.AnyLocalEntitiesIntersecting(lowerSibUid, gLocalBox, LowerContentLookupFlags);
+                }
+
+                var sibBounds = sibCache.GridTileBounds;
+                var minX = int.MaxValue;
+                var minY = int.MaxValue;
+                var maxX = int.MinValue;
+                var maxY = int.MinValue;
+
+                for (var i = 0; i < activeTiles.Count; i++)
+                {
+                    var tile = activeTiles[i];
+                    // Fast AABB reject against the sibling grid's populated tile bounds (with 1-tile sprite overhang margin).
+                    if (tile.X + 1 < sibBounds.Left || tile.X - 1 >= sibBounds.Right ||
+                        tile.Y + 1 < sibBounds.Bottom || tile.Y - 1 >= sibBounds.Top)
+                    {
+                        continue;
+                    }
+
+                    if (!HasPopulatedTileNear(sibCache, tile))
+                        continue;
+
+                    if (tile.X < minX) minX = tile.X;
+                    if (tile.Y < minY) minY = tile.Y;
+                    if (tile.X > maxX) maxX = tile.X;
+                    if (tile.Y > maxY) maxY = tile.Y;
+                }
+
+                if (minX > maxX)
+                    return false;
+
+                var tightLocal = new Box2(
+                    minX * tileSize,
+                    minY * tileSize,
+                    (maxX + 1) * tileSize,
+                    (maxY + 1) * tileSize);
+                var tightWorld = TransformBox(tightLocal, worldMatrix0).Intersect(viewportWorldBounds);
+                tightApertureWorld = tightWorld.IsEmpty() ? fallbackApertureWorld : tightWorld;
+                return true;
+            }
+        }
+
+        // General multi-grid / off-grid entity path (ships passing underneath, floating debris, etc.)
+        for (var i = 0; i < _gridsScratch.Count; i++)
+        {
+            var gridEnt = _gridsScratch[i];
+            var gInv = _transform.GetInvWorldMatrix(gridEnt.Owner);
+            var gLocalBox = TransformBox(contentQueryBox, gInv);
+
+            if (HasAnyPopulatedChunkInLocalBounds(gridEnt.Owner, gridEnt.Comp, gLocalBox) ||
+                _lookup.AnyLocalEntitiesIntersecting(gridEnt.Owner, gLocalBox, LowerContentLookupFlags))
+            {
+                return true;
+            }
+        }
+
+        return _lookup.AnyLocalEntitiesIntersecting(lowerMapUid, contentQueryBox, LowerContentLookupFlags);
+    }
+
+    private static bool HasPopulatedTileNear(ZOpeningCacheComponent cache, Vector2i tile)
+    {
+        for (var dy = -1; dy <= 1; dy++)
+        {
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                var probe = new Vector2i(tile.X + dx, tile.Y + dy);
+                var cc = ZOpeningCacheComponent.TileToChunk(probe);
+                if (!cache.Chunks.TryGetValue(cc, out var chunk))
+                    continue;
+
+                var local = ZOpeningCacheComponent.TileToLocal(probe, cc);
+                var bit = 1UL << ZOpeningCacheComponent.LocalToBitIndex(local.X, local.Y);
+                if (((chunk.NonEmptyMask | chunk.OccluderMask) & bit) != 0UL)
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private bool HasLowerMapContentInWorldBox(EntityUid lowerMapUid, MapId lowerMapId, Box2 worldBox)

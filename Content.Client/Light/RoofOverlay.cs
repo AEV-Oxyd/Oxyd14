@@ -70,6 +70,7 @@ public sealed partial class RoofOverlay : Overlay
 
         _grids.Clear();
         _mapSystem.FindGridsIntersecting(args.MapId, bounds, ref _grids, approx: true, includeMap: true);
+        var isSpaceLightMap = _entManager.HasComponent<SpaceLightComponent>(args.MapUid);
         var lightScale = viewport.LightRenderTarget.Size / (Vector2) viewport.Size;
         var scale = viewport.RenderScale / (Vector2.One / lightScale);
 
@@ -87,8 +88,12 @@ public sealed partial class RoofOverlay : Overlay
                         _grids.RemoveAt(i);
                         i--;
 
-                        if (deck.GridAbove != null)
-                            DrawMultiZDeckRoof(worldHandle, grid, deck, bounds, invMatrix);
+                        // Space maps use MapLightComponent only for outer-space starlight (never overhead sunlight),
+                        // so every non-space deck tile is shaded black just like single-Z ImplicitRoofComponent —
+                        // even on top decks or enclosed rooms exposed to space from above.
+                        // Planetary/custom sunlit maps derive roofs physically from opaque floors on decks above.
+                        if (isSpaceLightMap || deck.GridAbove != null)
+                            DrawMultiZDeckRoof(worldHandle, grid, deck, bounds, invMatrix, isSpaceLightMap);
 
                         continue;
                     }
@@ -165,30 +170,34 @@ public sealed partial class RoofOverlay : Overlay
         Entity<MapGridComponent> grid,
         MultiZGridDeckComponent deck,
         Box2Rotated bounds,
-        Matrix3x2 invMatrix)
+        Matrix3x2 invMatrix,
+        bool isSpaceLightMap)
     {
         var tileSize = grid.Comp.TileSize;
         if (tileSize <= 0f)
             return;
 
-        // Collect all aligned upper deck caches once per grid instead of walking components per tile
         _upperDeckCaches.Clear();
-        var curDeck = deck;
-        var steps = 0;
-        while (steps++ < MaxVerticalRoofScanDecks &&
-               curDeck.GridAbove is { } aboveUid &&
-               _entManager.TryGetComponent<MapGridComponent>(aboveUid, out var aboveGrid))
+        if (!isSpaceLightMap)
         {
-            var aboveCache = _openingCache.EnsureCache(aboveUid, aboveGrid);
-            if (aboveCache.Chunks.Count > 0)
-                _upperDeckCaches.Add(aboveCache);
+            // Collect all aligned upper deck caches once per grid instead of walking components per tile
+            var curDeck = deck;
+            var steps = 0;
+            while (steps++ < MaxVerticalRoofScanDecks &&
+                   curDeck.GridAbove is { } aboveUid &&
+                   _entManager.TryGetComponent<MapGridComponent>(aboveUid, out var aboveGrid))
+            {
+                var aboveCache = _openingCache.EnsureCache(aboveUid, aboveGrid);
+                if (aboveCache.Chunks.Count > 0)
+                    _upperDeckCaches.Add(aboveCache);
 
-            if (!_entManager.TryGetComponent<MultiZGridDeckComponent>(aboveUid, out curDeck))
-                break;
+                if (!_entManager.TryGetComponent<MultiZGridDeckComponent>(aboveUid, out curDeck))
+                    break;
+            }
+
+            if (_upperDeckCaches.Count == 0)
+                return;
         }
-
-        if (_upperDeckCaches.Count == 0)
-            return;
 
         var currentCache = _openingCache.EnsureCache(grid.Owner, grid.Comp);
         if (currentCache.Chunks.Count == 0)
@@ -233,17 +242,20 @@ public sealed partial class RoofOverlay : Overlay
                     continue;
 
                 ulong opaqueAboveMask = 0UL;
-                for (var u = 0; u < _upperDeckCaches.Count; u++)
+                if (!isSpaceLightMap)
                 {
-                    if (_upperDeckCaches[u].Chunks.TryGetValue(chunkCoords, out var upperChunk))
+                    for (var u = 0; u < _upperDeckCaches.Count; u++)
                     {
-                        opaqueAboveMask |= ~upperChunk.OpenTileMask;
-                        if (opaqueAboveMask == ulong.MaxValue)
-                            break;
+                        if (_upperDeckCaches[u].Chunks.TryGetValue(chunkCoords, out var upperChunk))
+                        {
+                            opaqueAboveMask |= ~upperChunk.OpenTileMask;
+                            if (opaqueAboveMask == ulong.MaxValue)
+                                break;
+                        }
                     }
                 }
 
-                var shadedMask = curChunk.NonSpaceMask & opaqueAboveMask;
+                var shadedMask = ComputeMultiZRoofShadedMask(curChunk.NonSpaceMask, opaqueAboveMask, isSpaceLightMap);
                 if (shadedMask == 0UL)
                     continue;
 
@@ -304,5 +316,10 @@ public sealed partial class RoofOverlay : Overlay
         var deckMatty = Matrix3x2.Multiply(deckMatrix, invMatrix);
         worldHandle.SetTransform(deckMatty);
         worldHandle.DrawRectsUnmodulated(CollectionsMarshal.AsSpan(_roofRects));
+    }
+
+    internal static ulong ComputeMultiZRoofShadedMask(ulong nonSpaceMask, ulong opaqueAboveMask, bool isSpaceLightMap)
+    {
+        return isSpaceLightMap ? nonSpaceMask : nonSpaceMask & opaqueAboveMask;
     }
 }

@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Linq;
+using System.Numerics;
+using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Server.Administration;
 using Content.Server.GameTicking;
 using Content.Shared.Administration;
@@ -17,8 +20,10 @@ namespace Content.Server.Mapping
     {
         [Dependency] private IResourceManager _resourceMgr = default!;
         [Dependency] private SharedMapSystem _mapSystem = default!;
+        [Dependency] private SharedTransformSystem _transform = default!;
         [Dependency] private MappingSystem _mappingSystem = default!;
         [Dependency] private MapLoaderSystem _mapLoader = default!;
+        [Dependency] private ServerZLevelsSystem _zLevels = default!;
 
         public override string Command => "mapping";
 
@@ -67,6 +72,7 @@ namespace Content.Server.Mapping
             string? toLoad = null;
 
             Entity<MapGridComponent>? grid = null;
+            HashSet<Entity<MapGridComponent>>? loadedGrids = null;
 
             // Get the map ID to use
             if (args.Length > 0)
@@ -106,30 +112,63 @@ namespace Content.Server.Mapping
                     if (isGrid == true)
                     {
                         _mapSystem.CreateMap(mapId, runMapInit: false);
+                        _mapSystem.SetPaused(mapId, true);
                         if (!_mapLoader.TryLoadGrid(mapId, path, out grid, opts))
                         {
-                            shell.WriteError(Loc.GetString("cmd-mapping-error"));
-                            _mapSystem.DeleteMap(mapId);
-                            return;
+                            var mzOpts = opts with { PauseMaps = true };
+                            if (_zLevels.TryLoadMultiZGridsIntoMap(mapId, path, out _, out loadedGrids, out var mzNetUid, mzOpts))
+                            {
+                                if (_zLevels.TryGetZNetwork(mzNetUid, out var mzNet))
+                                {
+                                    foreach (var sibMapUid in mzNet.Comp.ZLevels.Values)
+                                    {
+                                        if (EntityManager.TryGetComponent<MapComponent>(sibMapUid, out var sibMap))
+                                            _mapSystem.SetPaused(sibMap.MapId, true);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                shell.WriteError(Loc.GetString("cmd-mapping-error"));
+                                _mapSystem.DeleteMap(mapId);
+                                return;
+                            }
                         }
                     }
-                    else if (!_mapLoader.TryLoadMapWithId(mapId, path, out _, out _, opts))
+                    else if (!_mapLoader.TryLoadMapWithId(mapId, path, out _, out loadedGrids, opts))
                     {
-                        if (isGrid == false)
+                        var mzOpts = opts with { PauseMaps = true };
+                        if (isGrid != true && _zLevels.TryLoadMultiZMap(path, out var mzPrimaryMap, out loadedGrids, out _, mzOpts))
                         {
-                            shell.WriteError(Loc.GetString("cmd-mapping-error"));
-                            return;
+                            mapId = mzPrimaryMap.Value.Comp.MapId;
+                            _mapSystem.SetPaused(mapId, true);
+                            if (_zLevels.TryGetZNetwork(mzPrimaryMap.Value.Owner, out var mzNet))
+                            {
+                                foreach (var sibMapUid in mzNet.Comp.ZLevels.Values)
+                                {
+                                    if (EntityManager.TryGetComponent<MapComponent>(sibMapUid, out var sibMap))
+                                        _mapSystem.SetPaused(sibMap.MapId, true);
+                                }
+                            }
                         }
-
-                        // isGrid was not specified and loading it as a map failed, so we fall back to trying to load
-                        // the file as a grid
-                        shell.WriteLine(Loc.GetString("cmd-mapping-try-grid"));
-                        _mapSystem.CreateMap(mapId, runMapInit: false);
-                        if (!_mapLoader.TryLoadGrid(mapId, path, out grid, opts))
+                        else
                         {
-                            shell.WriteError(Loc.GetString("cmd-mapping-error"));
-                            _mapSystem.DeleteMap(mapId);
-                            return;
+                            if (isGrid == false)
+                            {
+                                shell.WriteError(Loc.GetString("cmd-mapping-error"));
+                                return;
+                            }
+
+                            // isGrid was not specified and loading it as a map failed, so we fall back to trying to load
+                            // the file as a grid
+                            shell.WriteLine(Loc.GetString("cmd-mapping-try-grid"));
+                            _mapSystem.CreateMap(mapId, runMapInit: false);
+                            if (!_mapLoader.TryLoadGrid(mapId, path, out grid, opts))
+                            {
+                                shell.WriteError(Loc.GetString("cmd-mapping-error"));
+                                _mapSystem.DeleteMap(mapId);
+                                return;
+                            }
                         }
                     }
                 }
@@ -160,7 +199,8 @@ namespace Content.Server.Mapping
             else
                 _mappingSystem.ToggleAutosave(mapId, toLoad ?? "NEWMAP");
 
-            shell.ExecuteCommand($"tp 0 0 {mapId}");
+            var tpPos = ResolveMapperSpawnPosition(mapId, grid, loadedGrids);
+            shell.ExecuteCommand(string.Create(CultureInfo.InvariantCulture, $"tp {tpPos.X} {tpPos.Y} {mapId}"));
 
             // Tells you to use `mappingclientsidesetup` command. New lines to be more noticeable.
             shell.WriteLine("\n" + Loc.GetString("cmd-mapping-tools") + "\n");
@@ -173,6 +213,42 @@ namespace Content.Server.Mapping
                 shell.WriteLine(Loc.GetString("cmd-mapping-success-load", ("mapId", mapId), ("path", args[1])));
             else
                 shell.WriteLine(Loc.GetString("cmd-mapping-success-load-grid", ("mapId", mapId), ("path", args[1])));
+        }
+
+        private Vector2 ResolveMapperSpawnPosition(
+            MapId mapId,
+            Entity<MapGridComponent>? loadedGrid,
+            HashSet<Entity<MapGridComponent>>? loadedGrids)
+        {
+            if (loadedGrid is { } g)
+                return GetGridWorldCenter(g);
+
+            if (_mapSystem.TryFindGridAt(mapId, Vector2.Zero, out _, out _))
+                return Vector2.Zero;
+
+            if (loadedGrids != null)
+            {
+                foreach (var candidate in loadedGrids)
+                {
+                    if (!EntityManager.TryGetComponent<TransformComponent>(candidate.Owner, out var xform) ||
+                        xform.MapID != mapId)
+                    {
+                        continue;
+                    }
+
+                    return GetGridWorldCenter(candidate);
+                }
+            }
+
+            return Vector2.Zero;
+        }
+
+        private Vector2 GetGridWorldCenter(Entity<MapGridComponent> grid)
+        {
+            var localCenter = grid.Comp.LocalAABB.IsEmpty()
+                ? Vector2.Zero
+                : grid.Comp.LocalAABB.Center;
+            return Vector2.Transform(localCenter, _transform.GetWorldMatrix(grid.Owner));
         }
     }
 }

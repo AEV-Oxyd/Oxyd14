@@ -32,6 +32,7 @@ using Content.Shared.Verbs;
 using Content.Shared.Wall;
 using Content.Shared._Oxyd.Computers.ScreenSharing;
 using Content.Shared._Oxyd.Limbs;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using JetBrains.Annotations;
 using Robust.Shared.Containers;
 using Robust.Shared.Input;
@@ -77,6 +78,7 @@ namespace Content.Shared.Interaction
         [Dependency] private TagSystem _tagSystem = default!;
         [Dependency] private UseDelaySystem _useDelay = default!;
         [Dependency] private SharedRemoteScreenSystem _remoteScreen = default!;
+        [Dependency] private SharedZLadderSystem _zLadders = default!;
 
         [Dependency] private EntityQuery<IgnoreUIRangeComponent> _ignoreUiRangeQuery = default!;
         [Dependency] private EntityQuery<FixturesComponent> _fixtureQuery = default!;
@@ -310,6 +312,18 @@ namespace Content.Shared.Interaction
         protected virtual OxydLimb ResolveClientTargetLimbs(EntityUid user, EntityUid? target) => OxydLimb.Chest;
         protected virtual OxydLimb ResolveClientUsingLimbs(EntityUid user) => OxydLimb.Arms;
 
+        private void TryRemapCrossZLadderInteraction(EntityUid user, ref EntityCoordinates coords, ref EntityUid uid)
+        {
+            if (Deleted(uid))
+                return;
+
+            if (_zLadders.TryResolvePairedLadderForUser(user, uid, out var localLadder, out var localCoords, out _))
+            {
+                uid = localLadder.Owner;
+                coords = localCoords;
+            }
+        }
+
         private void HandleOxydPointerInteractionEvent(OxydPointerInteractionEvent msg, EntitySessionEventArgs args)
         {
             var coords = GetCoordinates(msg.Coordinates);
@@ -322,6 +336,8 @@ namespace Content.Shared.Interaction
                 Log.Info($"OxydPointerInteraction validation failed. Kind={msg.Kind} Session={args.SenderSession}");
                 return;
             }
+
+            TryRemapCrossZLadderInteraction(userEntity.Value, ref coords, ref uid);
 
             switch (msg.Kind)
             {
@@ -387,6 +403,8 @@ namespace Content.Shared.Interaction
                 if (session?.AttachedEntity is not { } clientUser || Deleted(clientUser) || Deleted(uid))
                     return false;
 
+                TryRemapCrossZLadderInteraction(clientUser, ref coords, ref uid);
+
                 if (_verbSystem.GetLocalVerbs(uid, clientUser, typeof(AlternativeVerb)).Count == 0)
                     return false;
 
@@ -415,6 +433,7 @@ namespace Content.Shared.Interaction
                 return true;
             }
 
+            TryRemapCrossZLadderInteraction(user.Value, ref coords, ref uid);
             UserInteraction(user.Value, coords, uid, altInteract: true, checkAccess: ShouldCheckAccess(user.Value));
 
             return false;
@@ -426,6 +445,7 @@ namespace Content.Shared.Interaction
             {
                 if (_gameTiming.IsFirstTimePredicted && session?.AttachedEntity is { } clientUser && !Deleted(clientUser))
                 {
+                    TryRemapCrossZLadderInteraction(clientUser, ref coords, ref uid);
                     var target = !Deleted(uid) ? uid : (EntityUid?)null;
                     var limbs = ResolveClientTargetLimbs(clientUser, target);
                     var usingLimbs = ResolveClientUsingLimbs(clientUser);
@@ -447,6 +467,7 @@ namespace Content.Shared.Interaction
                 return true;
             }
 
+            TryRemapCrossZLadderInteraction(userEntity.Value, ref coords, ref uid);
             UserInteraction(userEntity.Value, coords, !Deleted(uid) ? uid : null, checkAccess: ShouldCheckAccess(userEntity.Value));
 
             return false;
@@ -1269,6 +1290,7 @@ namespace Content.Shared.Interaction
             {
                 if (_gameTiming.IsFirstTimePredicted && session?.AttachedEntity is { } clientUser && !Deleted(clientUser))
                 {
+                    TryRemapCrossZLadderInteraction(clientUser, ref coords, ref uid);
                     var limbs = ResolveClientTargetLimbs(clientUser, !Deleted(uid) ? uid : null);
                     var usingLimbs = ResolveClientUsingLimbs(clientUser);
                     RaisePredictiveEvent(new OxydPointerInteractionEvent(
@@ -1287,6 +1309,8 @@ namespace Content.Shared.Interaction
                 Log.Info($"ActivateItemInWorld input validation failed");
                 return false;
             }
+
+            TryRemapCrossZLadderInteraction(user.Value, ref coords, ref uid);
 
             if (Deleted(uid))
                 return false;

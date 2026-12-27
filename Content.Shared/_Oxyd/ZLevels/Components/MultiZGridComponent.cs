@@ -42,6 +42,13 @@ public sealed partial class MultiZGridComponent : Component
     public string Name = string.Empty;
 
     /// <summary>
+    /// Canonical base Z-depth of this grid assembly when first created/promoted.
+    /// Used to enforce player construction depth bounds (+1 above, -5 below, max 6 levels total).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int OriginDepth;
+
+    /// <summary>
     /// Derived sorted list of decks for deterministic iteration.
     /// </summary>
     [ViewVariables]

@@ -6,6 +6,7 @@ using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.EntitySystems;
@@ -72,6 +73,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     [Dependency] protected OxydPredContainerSystem conts = default!;
     [Dependency] protected IConfigurationManager _cfg = default!;
     [Dependency] protected SharedZBallisticSystem _zBallistic = default!;
+    [Dependency] protected SharedZLadderSystem _zLadders = default!;
 
     private const string chamberStoreKey = "Chamber";
     private const string magazineStoreKey = "Magazine";
@@ -255,7 +257,9 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         var inaccuracyDebuff = (ev.baseInaccuracy + rand.NextSingle() * ev.addedInaccuracy);
         inaccuracyDebuff *= rand.NextSingle() > 0.5f ? 1 : -1;
         //Log.Debug($"{inaccuracyDebuff.Degrees} shotCount of {gun.Comp.timesFired} at tick {_gameTiming.CurTick} , realTime {_gameTiming.RealTime}");
-        return ((targetPos.Position - shootingFrom.Position).Normalized().ToAngle() + inaccuracyDebuff).ToVec();
+        var delta = targetPos.Position - shootingFrom.Position;
+        var baseDir = delta.LengthSquared() > 1e-6f ? delta.Normalized() : Vector2.UnitX;
+        return (baseDir.ToAngle() + inaccuracyDebuff).ToVec();
     }
 
     public bool tryDischargeAmount(EntityUid gun, float amount,[NotNullWhen(true)] out EntityUid? used)
@@ -514,12 +518,23 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
 
     public MapCoordinates resolveFiringPosition(Entity<OxydHandheldGunComponent> obj, MapCoordinates targetPos, EntityUid shooter)
     {
-        if(!TryComp<FixturesComponent>(shooter, out var fixtHolder))
+        if (!TryComp<FixturesComponent>(shooter, out var fixtHolder))
             return MapCoordinates.Nullspace;
+
         var map = _transformSystem.GetMapCoordinates(shooter);
+
+        // If sitting on/at a linked ladder and firing into the adjacent deck through the ladder hatch,
+        // originate the shot directly at the paired ladder center on the target deck so steep Z-angle
+        // travel distance matches the 3x3 shooting ring centered on the ladder.
+        if (targetPos.MapId != map.MapId &&
+            _zLadders.TryGetLadderCrossZOrigin(shooter, targetPos, out var ladderOrigin, out _))
+        {
+            return ladderOrigin;
+        }
+
         var radius = fixtHolder.Fixtures.Values.First().Shape.Radius;
-        var mapOffset = (targetPos.Position - map.Position).Normalized();
-        mapOffset *= radius;
+        var diff = targetPos.Position - map.Position;
+        var mapOffset = diff.LengthSquared() > 1e-6f ? Vector2.Normalize(diff) * radius : Vector2.Zero;
         return map.Offset(mapOffset);
     }
     [SubscribeLocalEvent]

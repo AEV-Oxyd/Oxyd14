@@ -5,6 +5,7 @@ using Content.Server.Chat.Managers;
 using Content.Server.GameTicking;
 using Content.Server.Mind;
 using Content.Server.Roles.Jobs;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Actions;
 using Content.Shared.CCVar;
 using Content.Shared.Chat;
@@ -36,6 +37,7 @@ using Content.Shared.Warps;
 using Robust.Server.GameObjects;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
@@ -74,6 +76,7 @@ namespace Content.Server.Ghost
         [Dependency] private TagSystem _tag = default!;
         [Dependency] private NameModifierSystem _nameMod = default!;
         [Dependency] private GhostSpriteStateSystem _ghostState = default!;
+        [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
         [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
         [Dependency] private EntityQuery<FollowerComponent> _followerQuery = default!;
@@ -203,6 +206,8 @@ namespace Content.Server.Ghost
             // Entity can't see ghosts anymore.
             _eye.RefreshVisibilityMask(uid);
             _actions.RemoveAction(uid, component.BooActionEntity);
+            _actions.RemoveAction(uid, component.MoveUpZLevelActionEntity);
+            _actions.RemoveAction(uid, component.MoveDownZLevelActionEntity);
         }
 
         private void OnMapInit(EntityUid uid, GhostComponent component, MapInitEvent args)
@@ -212,6 +217,57 @@ namespace Content.Server.Ghost
             _actions.AddAction(uid, ref component.ToggleLightingActionEntity, component.ToggleLightingAction);
             _actions.AddAction(uid, ref component.ToggleFoVActionEntity, component.ToggleFoVAction);
             _actions.AddAction(uid, ref component.ToggleGhostsActionEntity, component.ToggleGhostsAction);
+            _actions.AddAction(uid, ref component.MoveUpZLevelActionEntity, component.MoveUpZLevelAction);
+            _actions.AddAction(uid, ref component.MoveDownZLevelActionEntity, component.MoveDownZLevelAction);
+        }
+
+        [SubscribeLocalEvent]
+        private void OnGhostZUpAction(EntityUid uid, GhostComponent component, GhostZUpActionEvent args)
+        {
+            if (args.Handled)
+                return;
+
+            args.Handled = TryMoveGhostZLevel(uid, 1);
+        }
+
+        [SubscribeLocalEvent]
+        private void OnGhostZDownAction(EntityUid uid, GhostComponent component, GhostZDownActionEvent args)
+        {
+            if (args.Handled)
+                return;
+
+            args.Handled = TryMoveGhostZLevel(uid, -1);
+        }
+
+        private bool TryMoveGhostZLevel(EntityUid uid, int deltaZ)
+        {
+            var xform = Transform(uid);
+            if (xform.MapUid is not { } currentMapUid ||
+                !_zLevels.TryGetMapOffset(currentMapUid, deltaZ, out var targetMapUid) ||
+                !TryComp<MapComponent>(targetMapUid, out var targetMap))
+            {
+                var msg = deltaZ > 0 ? "No Z-level above." : "No Z-level below.";
+                _popup.PopupEntity(msg, uid, uid);
+                return false;
+            }
+
+            if (_followerQuery.TryComp(uid, out var follower))
+                _followerSystem.StopFollowingEntity(uid, follower.Following);
+
+            if (xform.GridUid is { } srcGridUid &&
+                xform.ParentUid == srcGridUid &&
+                _zLevels.TryGetDeckGridOffset(srcGridUid, deltaZ, out var dstGridUid))
+            {
+                _transformSystem.SetCoordinates(uid, xform, new EntityCoordinates(dstGridUid, xform.LocalPosition), xform.LocalRotation);
+            }
+            else
+            {
+                var worldPos = _transformSystem.GetWorldPosition(xform);
+                _transformSystem.SetMapCoordinates(uid, new MapCoordinates(worldPos, targetMap.MapId));
+            }
+
+            _popup.PopupEntity($"Moved to {_zLevels.GetDeckLabel(targetMapUid)}.", uid, uid);
+            return true;
         }
 
         #region Ghost Deletion

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Client.Light;
 using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared._Oxyd.ZLevels.Systems;
@@ -16,6 +17,8 @@ public sealed partial class ScalingViewport
 {
     private const string ZStairPortalShaderId = "ZStairPortalComposite";
     private const int ZStairPortalSlices = 128;
+    private const int ZStairPortalMaxSlices = 256;
+    private const int ZStairPortalExtraSlicesPerMergedStair = 48;
     private const float ZStairPortalWorldBoxMargin = 1.0f;
     private const float ZStairRayOriginHalfTileMargin = 0.495f;
     private const float ZStairHighlightNearRampDist = 0.28f;
@@ -41,6 +44,9 @@ public sealed partial class ScalingViewport
     private SharedZStairSystem? _zStairSys;
     private readonly List<StairPortalDraw> _visibleUpwardPortals = new();
     private readonly List<StairPortalDraw> _visibleDownwardPortals = new();
+    private readonly List<Entity<ZStairComponent>> _stairUpCandidates = new();
+    private readonly List<Entity<ZStairComponent>> _stairDownCandidates = new();
+    private readonly List<StairPortalFrustum> _compoundStairFrustums = new();
     private readonly List<StairPortalRaySample> _zStairRaySamples = new(512);
     private readonly List<StairHighlightPoint> _zStairHighlightPolyline = new(160);
     private DrawVertexUV2DColor[] _zStairPortalVertices = Array.Empty<DrawVertexUV2DColor>();
@@ -49,6 +55,14 @@ public sealed partial class ScalingViewport
     private MapId _cachedUpperStairMapId;
     private EntityUid _cachedLowerStairMapUid;
     private MapId _cachedLowerStairMapId;
+    private EntityUid _stairCacheMapUid;
+    private Vector2 _stairCacheEyePos;
+    private Angle _stairCacheEyeRot;
+    private Box2 _stairCacheWorldBounds;
+    private bool _stairCacheDrawFov;
+    private int _stairCacheStairCount;
+    private int _stairCacheRevisionHash;
+    private readonly List<EntityUid> _stairCacheWatchedGrids = new(4);
 
     private readonly record struct StairPortalRaySample(
         Vector2 NearWorld,
@@ -79,27 +93,102 @@ public sealed partial class ScalingViewport
         _zStairSys = null;
         _visibleUpwardPortals.Clear();
         _visibleDownwardPortals.Clear();
+        _stairUpCandidates.Clear();
+        _stairDownCandidates.Clear();
+        _compoundStairFrustums.Clear();
         _zStairRaySamples.Clear();
         _zStairHighlightPolyline.Clear();
+        _stairCacheMapUid = EntityUid.Invalid;
+        _stairCacheWatchedGrids.Clear();
+    }
+
+    private int ComputeStairCacheRevisionHash(ZOpeningCacheSystem openingCache, SharedTransformSystem xformSys)
+    {
+        var hash = new HashCode();
+        for (var i = 0; i < _stairCacheWatchedGrids.Count; i++)
+        {
+            var g = _stairCacheWatchedGrids[i];
+            hash.Add(g);
+            if (!g.IsValid() || !_entityManager.TryGetComponent<MapGridComponent>(g, out var grid))
+                continue;
+
+            var cache = openingCache.EnsureCache(g, grid);
+            hash.Add(cache.Revision);
+            var (pos, rot) = xformSys.GetWorldPositionRotation(g);
+            hash.Add((int) MathF.Round(pos.X * 100f));
+            hash.Add((int) MathF.Round(pos.Y * 100f));
+            hash.Add((int) MathF.Round((float) rot.Theta * 1000f));
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private void TrackStairCacheGrid(EntityUid gridUid)
+    {
+        if (!gridUid.IsValid())
+            return;
+
+        for (var i = 0; i < _stairCacheWatchedGrids.Count; i++)
+        {
+            if (_stairCacheWatchedGrids[i] == gridUid)
+                return;
+        }
+
+        _stairCacheWatchedGrids.Add(gridUid);
     }
 
     /// <summary>
     /// Collects all visible upward (<c>!IsUpper</c> -> Deck <c>+1</c>) and downward (<c>IsUpper</c> -> Deck <c>-1</c>)
     /// viewer-oriented perspective cone stair portals on the current deck in a single entity query pass,
     /// raycasting each cone against target-deck walls/occluders so walls clip vision accurately.
+    /// Reuses cached clipped ray samples across frames while camera pose, stair count, and watched grid caches are unchanged.
     /// </summary>
     partial void CollectVisibleStairPortals(EntityUid currentMapUid, Box2 worldBounds)
     {
+        if (_viewport == null || _eye == null || _eye.Position.MapId == MapId.Nullspace)
+        {
+            _visibleUpwardPortals.Clear();
+            _visibleDownwardPortals.Clear();
+            _zStairRaySamples.Clear();
+            _stairCacheMapUid = EntityUid.Invalid;
+            return;
+        }
+
+        var stairCount = _entityManager.Count<ZStairComponent>();
+        if (stairCount == 0)
+        {
+            _visibleUpwardPortals.Clear();
+            _visibleDownwardPortals.Clear();
+            _zStairRaySamples.Clear();
+            _stairCacheMapUid = EntityUid.Invalid;
+            return;
+        }
+
+        var openingCache = _zOpeningCacheSys ??= _entityManager.System<ZOpeningCacheSystem>();
+        var xformSys = _zTransformSys ??= _entityManager.System<SharedTransformSystem>();
+        var eyeWorldPos = _eye.Position.Position;
+        var eyeRot = _eye.Rotation;
+        var checkOcclusion = _eye.DrawFov;
+
+        if (_stairCacheMapUid == currentMapUid &&
+            _stairCacheStairCount == stairCount &&
+            _stairCacheDrawFov == checkOcclusion &&
+            _stairCacheWorldBounds == worldBounds &&
+            Vector2.DistanceSquared(eyeWorldPos, _stairCacheEyePos) < 1e-6f &&
+            MathF.Abs((float) (eyeRot - _stairCacheEyeRot)) < 1e-4f &&
+            ComputeStairCacheRevisionHash(openingCache, xformSys) == _stairCacheRevisionHash)
+        {
+            return;
+        }
+
         _visibleUpwardPortals.Clear();
         _visibleDownwardPortals.Clear();
         _zStairRaySamples.Clear();
+        _stairCacheWatchedGrids.Clear();
         _cachedUpperStairMapUid = EntityUid.Invalid;
         _cachedUpperStairMapId = MapId.Nullspace;
         _cachedLowerStairMapUid = EntityUid.Invalid;
         _cachedLowerStairMapId = MapId.Nullspace;
-
-        if (_viewport == null || _eye == null || _eye.Position.MapId == MapId.Nullspace)
-            return;
 
         var zLevels = _zLevelsSys ??= _entityManager.System<SharedZLevelsSystem>();
         MapComponent? upperMapComp = null;
@@ -109,7 +198,16 @@ public sealed partial class ScalingViewport
         var hasLowerMap = zLevels.TryGetMapOffset(currentMapUid, -1, out var lowerMapUid) &&
                           _entityManager.TryGetComponent(lowerMapUid, out lowerMapComp);
         if (!hasUpperMap && !hasLowerMap)
+        {
+            _stairCacheMapUid = currentMapUid;
+            _stairCacheEyePos = eyeWorldPos;
+            _stairCacheEyeRot = eyeRot;
+            _stairCacheWorldBounds = worldBounds;
+            _stairCacheDrawFov = checkOcclusion;
+            _stairCacheStairCount = stairCount;
+            _stairCacheRevisionHash = 0;
             return;
+        }
 
         if (hasUpperMap)
         {
@@ -125,19 +223,21 @@ public sealed partial class ScalingViewport
 
         var stairSys = _zStairSys ??= _entityManager.System<SharedZStairSystem>();
         var mapSys = _zMapSys ??= _entityManager.System<SharedMapSystem>();
-        var openingCache = _zOpeningCacheSys ??= _entityManager.System<ZOpeningCacheSystem>();
-        var xformSys = _zTransformSys ??= _entityManager.System<SharedTransformSystem>();
 
         var currentMapId = _eye.Position.MapId;
-        var eyeWorldPos = _eye.Position.Position;
-        var checkOcclusion = _eye.DrawFov;
 
         EntityUid eyeGridUid = default;
         MapGridComponent? eyeGrid = null;
         Vector2i eyeTile = default;
         var hasEyeGrid = checkOcclusion && mapSys.TryFindGridAt(currentMapId, eyeWorldPos, out eyeGridUid, out eyeGrid);
         if (hasEyeGrid)
+        {
             eyeTile = mapSys.WorldToTile(eyeGridUid, eyeGrid!, eyeWorldPos);
+            TrackStairCacheGrid(eyeGridUid);
+        }
+
+        _stairUpCandidates.Clear();
+        _stairDownCandidates.Clear();
 
         var query = _entityManager.EntityQueryEnumerator<ZStairComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var stair, out var xform))
@@ -167,22 +267,53 @@ public sealed partial class ScalingViewport
                     continue;
             }
 
-            if (!stairSys.TryComputeStairPortalFrustum((uid, stair), eyeWorldPos, out var frustum))
-                continue;
-
-            var expectedTargetMap = stair.IsUpper ? _cachedLowerStairMapId : _cachedUpperStairMapId;
-            if (frustum.TargetMapId != expectedTargetMap)
-                continue;
-
-            var portalDraw = BuildClippedStairPortalDraw(frustum, openingCache, xformSys);
-            if (portalDraw.SampleCount < 2)
-                continue;
-
             if (stair.IsUpper)
-                _visibleDownwardPortals.Add(portalDraw);
+                _stairDownCandidates.Add((uid, stair));
             else
-                _visibleUpwardPortals.Add(portalDraw);
+                _stairUpCandidates.Add((uid, stair));
         }
+
+        // Compound adjacent co-planar same-facing staircases into single extended vision polygons
+        // so side-by-side stairs merge cleanly without overlapping renders or crossing highlights.
+        if (_stairUpCandidates.Count > 0)
+        {
+            stairSys.BuildCompoundStairFrustums(_stairUpCandidates, eyeWorldPos, _compoundStairFrustums);
+            for (var i = 0; i < _compoundStairFrustums.Count; i++)
+            {
+                var frustum = _compoundStairFrustums[i];
+                if (frustum.TargetMapId != _cachedUpperStairMapId)
+                    continue;
+
+                TrackStairCacheGrid(frustum.TargetGridUid);
+                var portalDraw = BuildClippedStairPortalDraw(frustum, openingCache, xformSys);
+                if (portalDraw.SampleCount >= 2)
+                    _visibleUpwardPortals.Add(portalDraw);
+            }
+        }
+
+        if (_stairDownCandidates.Count > 0)
+        {
+            stairSys.BuildCompoundStairFrustums(_stairDownCandidates, eyeWorldPos, _compoundStairFrustums);
+            for (var i = 0; i < _compoundStairFrustums.Count; i++)
+            {
+                var frustum = _compoundStairFrustums[i];
+                if (frustum.TargetMapId != _cachedLowerStairMapId)
+                    continue;
+
+                TrackStairCacheGrid(frustum.TargetGridUid);
+                var portalDraw = BuildClippedStairPortalDraw(frustum, openingCache, xformSys);
+                if (portalDraw.SampleCount >= 2)
+                    _visibleDownwardPortals.Add(portalDraw);
+            }
+        }
+
+        _stairCacheMapUid = currentMapUid;
+        _stairCacheEyePos = eyeWorldPos;
+        _stairCacheEyeRot = eyeRot;
+        _stairCacheWorldBounds = worldBounds;
+        _stairCacheDrawFov = checkOcclusion;
+        _stairCacheStairCount = stairCount;
+        _stairCacheRevisionHash = ComputeStairCacheRevisionHash(openingCache, xformSys);
     }
 
     private StairPortalDraw BuildClippedStairPortalDraw(
@@ -191,7 +322,11 @@ public sealed partial class ScalingViewport
         SharedTransformSystem xformSys)
     {
         var sampleOffset = _zStairRaySamples.Count;
-        var sampleCount = ZStairPortalSlices + 1;
+        var slices = Math.Clamp(
+            ZStairPortalSlices + Math.Max(0, frustum.StairCount - 1) * ZStairPortalExtraSlicesPerMergedStair,
+            ZStairPortalSlices,
+            ZStairPortalMaxSlices);
+        var sampleCount = slices + 1;
 
         MapGridComponent? targetGrid = null;
         var hasTargetGrid = frustum.TargetGridUid.IsValid() &&
@@ -200,8 +335,9 @@ public sealed partial class ScalingViewport
         var targetCache = hasTargetGrid ? openingCache.EnsureCache(frustum.TargetGridUid, targetGrid!) : null;
         var targetInvMatrix = hasTargetGrid ? xformSys.GetInvWorldMatrix(frustum.TargetGridUid) : Matrix3x2.Identity;
         var tileSize = hasTargetGrid ? targetGrid!.TileSize : 1f;
+        var maxAllowedHalfWidth = (Math.Max(0, frustum.StairCount - 1) * 0.5f + ZStairRayOriginHalfTileMargin) * tileSize;
         var effectiveHalfWidth = hasTargetGrid
-            ? MathF.Min(frustum.HalfWidth, ZStairRayOriginHalfTileMargin * tileSize)
+            ? MathF.Min(frustum.HalfWidth, maxAllowedHalfWidth)
             : frustum.HalfWidth;
 
         // Exact inward unit normals of the left and right cone edges in world space so the shader
@@ -220,7 +356,7 @@ public sealed partial class ScalingViewport
         var maxX = float.NegativeInfinity;
         var maxY = float.NegativeInfinity;
 
-        var invSlices = 1f / ZStairPortalSlices;
+        var invSlices = 1f / slices;
         for (var i = 0; i < sampleCount; i++)
         {
             var u = i * invSlices;
@@ -260,7 +396,7 @@ public sealed partial class ScalingViewport
             var farDistToSide = MathF.Max(0f, MathF.Min(
                 Vector2.Dot(farWorld - nearLeftWorld, leftInwardNormal),
                 Vector2.Dot(farWorld - nearRightWorld, rightInwardNormal)));
-            if (i == 0 || i == ZStairPortalSlices)
+            if (i == 0 || i == slices)
             {
                 nearDistToSide = 0f;
                 farDistToSide = 0f;
@@ -309,6 +445,9 @@ public sealed partial class ScalingViewport
         if (_viewport == null || _eye == null || _eye.Position.MapId == MapId.Nullspace)
             return;
 
+        if (_entityManager.Count<ZStairComponent>() == 0)
+            return;
+
         if (_visibleDownwardPortals.Count == 0 && _visibleUpwardPortals.Count == 0)
             return;
 
@@ -319,6 +458,9 @@ public sealed partial class ScalingViewport
         var canTransmitFromCurrent = currentLightingActive && currentLightSize.X > 0 && currentLightSize.Y > 0;
         var currentWorldToLocal = Matrix3x2.Identity;
         Texture? currentSubtractTex = null;
+        Texture? currentAmbientTex = null;
+        var currentAmbOffset = Vector2.Zero;
+        var currentAmbScale = Vector2.One;
         if (canTransmitFromCurrent)
         {
             var lightScale = currentLightSize / (Vector2) _viewport.Size;
@@ -332,6 +474,17 @@ public sealed partial class ScalingViewport
                     _eye.Position.MapId,
                     requireUpwardOnly: true,
                     out currentSubtractTex);
+            }
+
+            if (_overlayManager.TryGetOverlay<BeforeLightTargetOverlay>(out var beforeLightOverlay))
+            {
+                beforeLightOverlay.TryGetAmbientTexture(
+                    _viewport,
+                    _eye.Position.MapId,
+                    currentLightSize,
+                    out currentAmbientTex,
+                    out currentAmbOffset,
+                    out currentAmbScale);
             }
         }
 
@@ -375,6 +528,9 @@ public sealed partial class ScalingViewport
                         _eye.Position.MapId,
                         _viewport.LightRenderTarget.Texture,
                         currentSubtractTex,
+                        currentAmbientTex,
+                        currentAmbOffset,
+                        currentAmbScale,
                         currentWorldToLocal,
                         currentLightSize,
                         DepthSteps: 1,
@@ -425,6 +581,9 @@ public sealed partial class ScalingViewport
                     _eye.Position.MapId,
                     _viewport.LightRenderTarget.Texture,
                     null,
+                    currentAmbientTex,
+                    currentAmbOffset,
+                    currentAmbScale,
                     currentWorldToLocal,
                     currentLightSize,
                     DepthSteps: 1,

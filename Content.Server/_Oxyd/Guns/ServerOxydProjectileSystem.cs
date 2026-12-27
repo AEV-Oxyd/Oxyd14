@@ -93,7 +93,7 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
                     {
                         MaskBits = mask,
                         LayerBits = 0,
-                        IsIgnored = e => e == uid || e == projComp.shotBy || projComp.ignoring.Contains(e) || projComp.hits.Contains(e),
+                        IsIgnored = e => e == uid || e == projComp.shotBy || projComp.ignoring.Contains(e) || projComp.hits.Contains(e) || _stairQuery.HasComp(e) || _stairStepQuery.HasComp(e),
                     };
 
                     var ray = _rayCastSystem.CastRay(active.MapId, active.LastWorldPos, delta, filter);
@@ -484,6 +484,8 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
                     uid == bulletUid ||
                     uid == shooter ||
                     uid == target ||
+                    _stairQuery.HasComp(uid) ||
+                    _stairStepQuery.HasComp(uid) ||
                     !_physQuery.TryComp(uid, out var p) ||
                     p.BodyType != BodyType.Static,
             };
@@ -699,6 +701,8 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
                     e == comp.shotBy ||
                     comp.ignoring.Contains(e) ||
                     comp.hits.Contains(e) ||
+                    _stairQuery.HasComp(e) ||
+                    _stairStepQuery.HasComp(e) ||
                     _lagCompTagQuery.HasComp(e),
             };
 

@@ -389,8 +389,14 @@ public sealed partial class AtmosphereSystem
         }
         else
         {
+            // Promoted legacy 2D grids preserve their implicit roof unless an explicit cutout exists above.
+            if (deckComp!.ImplicitCeiling)
+            {
+                UnlinkVerticalDirection(tile, upIndex);
+                RemoveVerticalBoundary(scheduler, deckUid, idx, isUpper: true);
+            }
             // No floor tile covering idx on Deck(z + 1) -> unroofed and open upward to outside-world MapAtmosphere!
-            if (tile.MapAtmosphere || tile.NoGridTile || deckEnt.Comp4.MapUid is not { } currentMapUid)
+            else if (tile.MapAtmosphere || tile.NoGridTile || deckEnt.Comp4.MapUid is not { } currentMapUid)
             {
                 UnlinkVerticalDirection(tile, upIndex);
                 RemoveVerticalBoundary(scheduler, deckUid, idx, isUpper: true);

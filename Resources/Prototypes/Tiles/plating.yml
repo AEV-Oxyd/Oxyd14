@@ -32,6 +32,7 @@
   name: tiles-rcd-plating
   baseWhitelist:
     - Space
+    - OpenSpace
     - FloorPlanetDirt
     - FloorDesert
     - FloorPlanetGrass
@@ -78,6 +79,9 @@
   borderGroup: Lattice
   borderRotate: false
   baseTurf: Space
+  baseWhitelist:
+    - Space
+    - OpenSpace
   isSubfloor: true
   deconstructTools: [ Cutting ]
   weather: true

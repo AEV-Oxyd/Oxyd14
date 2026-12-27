@@ -251,9 +251,20 @@ public sealed partial class GunSystem : SharedGunSystem
         }
 
         // Define target coordinates relative to gun entity, so that network latency on moving grids doesn't fuck up the target location.
+        // Preserve cross-Z MapId when aiming through a ladder preview or stair portal!
         var target = GetBestTarget(_eyeManager.CurrentEye, mousePos);
 
-        var coordinates = TransformSystem.ToCoordinates(entity, mousePos);
+        EntityCoordinates coordinates;
+        if (mousePos.MapId != TransformSystem.GetMapId(entity))
+        {
+            coordinates = Maps.TryFindGridAt(mousePos, out var targetGridUid, out _)
+                ? Maps.MapToGrid(targetGridUid, mousePos)
+                : TransformSystem.ToCoordinates(mousePos);
+        }
+        else
+        {
+            coordinates = TransformSystem.ToCoordinates(entity, mousePos);
+        }
 
         Log.Debug($"Sending shoot request tick {Timing.CurTick} / {Timing.CurTime}");
 

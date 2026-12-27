@@ -252,7 +252,7 @@ public sealed partial class ChatUIController : UIController
     {
         SetMainChat(true);
 
-        var viewportContainer = UIManager.ActiveScreen!.FindControl<PanelContainer>("ViewportContainer");
+        var viewportContainer = UIManager.ActiveScreen!.FindControl<Control>("ViewportContainer");
         SetSpeechBubbleRoot(viewportContainer);
 
         SetChatWindowOpacity(_config.GetCVar(CCVars.ChatWindowOpacity));
@@ -427,7 +427,7 @@ public sealed partial class ChatUIController : UIController
         UpdateChannelPermissions();
     }
 
-    public void SetSpeechBubbleRoot(PanelContainer root)
+    public void SetSpeechBubbleRoot(Control root)
     {
         _speechBubbleRoot.Orphan();
         root.AddChild(_speechBubbleRoot);

@@ -3,6 +3,9 @@ using Content.Client.CombatMode;
 using Content.Client.Gameplay;
 using Content.Client.Graphics;
 using Content.Client.Outline;
+using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Movement;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.ActionBlocker;
 using Content.Shared.CCVar;
 using Content.Shared.DragDrop;
@@ -18,6 +21,7 @@ using Robust.Shared.Configuration;
 using Robust.Shared.Input;
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
@@ -48,6 +52,9 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
+    [Dependency] private SharedZBallisticSystem _zBallistic = default!;
+    [Dependency] private SharedZMovementSystem _zMovement = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
     // how often to recheck possible targets (prevents calling expensive
@@ -398,6 +405,28 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
             return true;
         }
 
+        // Support click-dragging self from above an open cutout down onto a climbable/chair on Deck(z - 1).
+        if (_draggedEntity == user &&
+            _stateManager.CurrentState is GameplayState lowerScreen &&
+            TryGetLowerDeckMapForDrag(user, _transformSystem.ToMapCoordinates(coords), out var lowerMapCoords))
+        {
+            foreach (var lowerEnt in lowerScreen.GetClickableEntities(lowerMapCoords))
+            {
+                if (lowerEnt == user)
+                    continue;
+
+                if (!_zMovement.IsCrossZClimbDownCandidate(user, user, lowerEnt))
+                    continue;
+
+                if (ValidDragDrop(user, user, lowerEnt) != true)
+                    continue;
+
+                RaisePredictiveEvent(new DragDropRequestEvent(GetNetEntity(user), GetNetEntity(lowerEnt)));
+                EndDrag();
+                return true;
+            }
+        }
+
         if (outOfRange)
         {
             _popup.PopupEntity(Loc.GetString("drag-drop-system-out-of-range-text"), _draggedEntity.Value, Filter.Local(), true);
@@ -433,33 +462,13 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
 
         var bounds = new Box2(mousePos.Position - expansion, mousePos.Position + expansion);
         var pvsEntities = _lookup.GetEntitiesIntersecting(mousePos.MapId, bounds);
+        HighlightCandidateEntities(user.Value, _draggedEntity.Value, pvsEntities, isCrossZLower: false);
 
-        foreach (var entity in pvsEntities)
+        if (_draggedEntity == user && TryGetLowerDeckMapForDrag(user.Value, mousePos, out var lowerMousePos))
         {
-            if (!_spriteQuery.TryGetComponent(entity, out var inRangeSprite) ||
-                !inRangeSprite.Visible ||
-                entity == _draggedEntity)
-            {
-                continue;
-            }
-
-            var valid = ValidDragDrop(user.Value, _draggedEntity.Value, entity);
-
-            // check if it's able to be dropped on by current dragged entity
-            if (valid == null)
-                continue;
-
-            // We'll do a final check given server-side does this before any dragdrop can take place.
-            if (valid.Value)
-            {
-                valid = _interactionSystem.InRangeUnobstructed(user.Value, _draggedEntity.Value)
-                        && _interactionSystem.InRangeUnobstructed(user.Value, entity);
-            }
-
-            // highlight depending on whether its in or out of range
-            SetDragDropPostShader((entity, inRangeSprite), valid.Value ? _dropTargetInRangeShader! : _dropTargetOutOfRangeShader!);
-            inRangeSprite.RenderOrder = EntityManager.CurrentTick.Value;
-            _nextHighlightedSprites.Add(inRangeSprite);
+            var lowerBounds = new Box2(lowerMousePos.Position - expansion, lowerMousePos.Position + expansion);
+            var lowerEntities = _lookup.GetEntitiesIntersecting(lowerMousePos.MapId, lowerBounds);
+            HighlightCandidateEntities(user.Value, user.Value, lowerEntities, isCrossZLower: true);
         }
 
         foreach (var highlightedSprite in _highlightedSprites)
@@ -476,6 +485,58 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
         {
             _highlightedSprites.Add(highlightedSprite);
         }
+    }
+
+    private void HighlightCandidateEntities(EntityUid user, EntityUid dragged, HashSet<EntityUid> candidates, bool isCrossZLower)
+    {
+        foreach (var entity in candidates)
+        {
+            if (!_spriteQuery.TryGetComponent(entity, out var inRangeSprite) ||
+                !inRangeSprite.Visible ||
+                entity == dragged)
+            {
+                continue;
+            }
+
+            if (isCrossZLower && !_zMovement.IsCrossZClimbDownCandidate(user, dragged, entity))
+                continue;
+
+            var valid = ValidDragDrop(user, dragged, entity);
+
+            // check if it's able to be dropped on by current dragged entity
+            if (valid == null)
+                continue;
+
+            // We'll do a final check given server-side does this before any dragdrop can take place.
+            if (valid.Value && !isCrossZLower)
+            {
+                valid = _interactionSystem.InRangeUnobstructed(user, dragged)
+                        && _interactionSystem.InRangeUnobstructed(user, entity);
+            }
+
+            // highlight depending on whether its in or out of range
+            SetDragDropPostShader((entity, inRangeSprite), valid.Value ? _dropTargetInRangeShader! : _dropTargetOutOfRangeShader!);
+            inRangeSprite.RenderOrder = EntityManager.CurrentTick.Value;
+            _nextHighlightedSprites.Add(inRangeSprite);
+        }
+    }
+
+    private bool TryGetLowerDeckMapForDrag(EntityUid user, MapCoordinates cursorPos, out MapCoordinates lowerPos)
+    {
+        lowerPos = default;
+        if (cursorPos.MapId == MapId.Nullspace ||
+            !_zLevels.TryGetZMap(cursorPos.MapId, out var zMap) ||
+            zMap.Comp.MapBelow is not { Valid: true } mapBelowUid ||
+            !TryComp<MapComponent>(mapBelowUid, out var mapBelowComp))
+        {
+            return false;
+        }
+
+        if (!_zBallistic.IsWorldPosOpenDownward(cursorPos.MapId, cursorPos.Position))
+            return false;
+
+        lowerPos = new MapCoordinates(cursorPos.Position, mapBelowComp.MapId);
+        return true;
     }
 
     private void SetDragDropPostShader(Entity<SpriteComponent?> sprite, ShaderInstance shader)

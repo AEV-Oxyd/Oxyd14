@@ -191,8 +191,10 @@ public sealed class ContentRecyclerView : ContentScrollContainer
 
         var stride = MathF.Max(1f, ItemHeight + Separation);
         var totalRows = (_itemCount + cols - 1) / cols;
+        var totalH = totalRows <= 0 ? 0f : totalRows * ItemHeight + Math.Max(0, totalRows - 1) * Separation;
         var viewH = GetEffectiveViewportHeight();
-        var scrollY = Math.Max(0f, ScrollOffsetY);
+        var maxScroll = MathF.Max(0f, totalH - viewH);
+        var scrollY = Math.Clamp(ScrollOffsetY, 0f, maxScroll);
 
         var firstRow = Math.Max(0, (int) MathF.Floor(scrollY / stride) - OverscanRows);
         var lastRow = Math.Min(totalRows - 1, (int) MathF.Ceiling((scrollY + viewH) / stride) + OverscanRows);

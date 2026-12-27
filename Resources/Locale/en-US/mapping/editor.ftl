@@ -5,3 +5,4 @@ mapping-decals = Decals
 mapping-replace = Replace
 mapping-erase-entity = Erase Entity
 mapping-erase-decal = Erase Decal
+mapping-fullbright-tooltip = Toggle full-bright

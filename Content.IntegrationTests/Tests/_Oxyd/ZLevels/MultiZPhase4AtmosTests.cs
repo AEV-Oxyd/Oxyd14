@@ -301,4 +301,154 @@ public sealed partial class MultiZPhase4AtmosTests : GameTest
                 "Deleting upper VerticalPipeNode must leave Deck 0 pipe in its own single-node PipeNet.");
         });
     }
+
+    [Test]
+    public async Task TestFireSpreadsVerticallyAcrossOpenFloorsAndRespectsAirtightFloors()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var atmos = server.System<AtmosphereSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        EntityUid map0Uid = default;
+        EntityUid map1Uid = default;
+        EntityUid map2Uid = default;
+        EntityUid grid0Uid = default;
+        EntityUid grid1Uid = default;
+        EntityUid grid2Uid = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            map0Uid = zLevels.EnsureMapAtDepth(net.Owner, 0, "Fire Deck 0").Owner;
+            map1Uid = zLevels.EnsureMapAtDepth(net.Owner, 1, "Fire Deck +1").Owner;
+            map2Uid = zLevels.EnsureMapAtDepth(net.Owner, 2, "Fire Deck +2 Roof").Owner;
+
+            var grid0 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map0Uid).MapId);
+            var grid1 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map1Uid).MapId);
+            var grid2 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map2Uid).MapId);
+            grid0Uid = grid0.Owner;
+            grid1Uid = grid1.Owner;
+            grid2Uid = grid2.Owner;
+
+            for (var x = 0; x < 5; x++)
+            {
+                for (var y = 0; y < 5; y++)
+                {
+                    mapSys.SetTile(grid0Uid, grid0.Comp, new Vector2i(x, y), new Tile(platingId));
+                    mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(x, y), new Tile(platingId));
+                    mapSys.SetTile(grid2Uid, grid2.Comp, new Vector2i(x, y), new Tile(platingId));
+
+                    var isEdge = x == 0 || y == 0 || x == 4 || y == 4;
+                    if (isEdge)
+                    {
+                        entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid0Uid, new Vector2(x + 0.5f, y + 0.5f)));
+                        entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid1Uid, new Vector2(x + 0.5f, y + 0.5f)));
+                    }
+                }
+            }
+
+            var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "FireStation");
+            zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(assembly.Owner, grid1Uid, 1);
+            zLevels.AttachDeckGrid(assembly.Owner, grid2Uid, 2);
+        });
+
+        await Pair.RunTicksSync(20);
+
+        // 1) Fill BOTH decks with rich Oxygen + Plasma fuel while solid airtight plating separates them.
+        await server.WaitAssertion(() =>
+        {
+            for (var x = 1; x <= 3; x++)
+            {
+                for (var y = 1; y <= 3; y++)
+                {
+                    foreach (var (gridUid, mapUid) in new[] { (grid0Uid, map0Uid), (grid1Uid, map1Uid) })
+                    {
+                        var mix = atmos.GetTileMixture(gridUid, mapUid, new Vector2i(x, y), excite: true);
+                        Assert.That(mix, Is.Not.Null);
+                        mix!.Clear();
+                        mix.AdjustMoles(Gas.Oxygen, 40f);
+                        mix.AdjustMoles(Gas.Plasma, 20f);
+                        mix.Temperature = Atmospherics.T20C;
+                    }
+                }
+            }
+
+            // Ignite Deck 0 center tile (2, 2)
+            atmos.HotspotExpose(grid0Uid, new Vector2i(2, 2), 1200f, 50f, null, true);
+        });
+
+        await Pair.RunTicksSync(40);
+
+        await server.WaitAssertion(() =>
+        {
+            var mix0 = atmos.GetTileMixture(grid0Uid, map0Uid, new Vector2i(2, 2));
+            var mix1 = atmos.GetTileMixture(grid1Uid, map1Uid, new Vector2i(2, 2));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(mix0!.Temperature, Is.GreaterThan(500f),
+                    "Ignited plasma/oxygen mixture on Deck 0 must burn hot.");
+                Assert.That(mix1!.Temperature, Is.LessThan(350f),
+                    "Airtight solid floor plating must prevent Deck 0 fire from spreading upward into Deck +1.");
+            });
+
+            // 2) Now breach Deck +1 center tile (2, 2) to OpenSpace and re-fuel Deck 0 so fire spreads UPWARD!
+            var openSpaceId = tileDefMan["OpenSpace"].TileId;
+            var grid1Comp = entMan.GetComponent<MapGridComponent>(grid1Uid);
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(2, 2), new Tile(openSpaceId));
+
+            var mix0Refuel = atmos.GetTileMixture(grid0Uid, map0Uid, new Vector2i(2, 2), excite: true)!;
+            mix0Refuel.AdjustMoles(Gas.Oxygen, 40f);
+            mix0Refuel.AdjustMoles(Gas.Plasma, 20f);
+            atmos.HotspotExpose(grid0Uid, new Vector2i(2, 2), 1400f, 50f, null, true);
+        });
+
+        await Pair.RunTicksSync(60);
+
+        await server.WaitAssertion(() =>
+        {
+            var mix1Center = atmos.GetTileMixture(grid1Uid, map1Uid, new Vector2i(2, 2));
+            var mix1Neighbor = atmos.GetTileMixture(grid1Uid, map1Uid, new Vector2i(2, 1));
+            Assert.Multiple(() =>
+            {
+                Assert.That(mix1Center!.Temperature, Is.GreaterThan(500f),
+                    "Fire on Deck 0 must spread upward through OpenSpace into Deck +1.");
+                Assert.That(mix1Neighbor!.Temperature, Is.GreaterThan(500f),
+                    "Fire spreading upward into Deck +1 must ignite adjacent flammable Deck +1 tiles.");
+            });
+
+            // 3) Now reset both decks to cold fuel and ignite ONLY Deck +1 to verify DOWNWARD fire spread!
+            for (var x = 1; x <= 3; x++)
+            {
+                for (var y = 1; y <= 3; y++)
+                {
+                    foreach (var (gridUid, mapUid) in new[] { (grid0Uid, map0Uid), (grid1Uid, map1Uid) })
+                    {
+                        var mix = atmos.GetTileMixture(gridUid, mapUid, new Vector2i(x, y), excite: true)!;
+                        mix.Clear();
+                        mix.AdjustMoles(Gas.Oxygen, 40f);
+                        mix.AdjustMoles(Gas.Plasma, 20f);
+                        mix.Temperature = Atmospherics.T20C;
+                    }
+                }
+            }
+
+            atmos.HotspotExpose(grid1Uid, new Vector2i(2, 2), 1400f, 50f, null, true);
+        });
+
+        await Pair.RunTicksSync(60);
+
+        await server.WaitAssertion(() =>
+        {
+            var mix0Center = atmos.GetTileMixture(grid0Uid, map0Uid, new Vector2i(2, 2));
+            Assert.That(mix0Center!.Temperature, Is.GreaterThan(500f),
+                "Fire on Deck +1 must spread downward through OpenSpace into Deck 0.");
+        });
+    }
 }

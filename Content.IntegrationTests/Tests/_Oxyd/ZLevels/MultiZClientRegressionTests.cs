@@ -2,15 +2,22 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client.MainMenu;
+using Content.Client.Mapping;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.Light.EntitySystems;
 using Content.Server._Oxyd.ZLevels.Pvs;
 using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Shared._Oxyd;
 using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared._Oxyd.ZLevels.Systems;
+using Content.Shared.Light.Components;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
+using Robust.Client.State;
+using Robust.Client.UserInterface;
 using Robust.Server.Player;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
@@ -35,6 +42,8 @@ public sealed partial class MultiZClientRegressionTests : GameTest
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitId = "ZLightTransmit";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitPointId = "ZLightTransmitPoint";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitAddId = "ZLightTransmitAdd";
+    private static readonly ProtoId<ShaderPrototype> ZLightTransmitMaxId = "ZLightTransmitMax";
+    private static readonly ProtoId<ShaderPrototype> ZLightStarlightMaxId = "ZLightStarlightMax";
 
     public override PoolSettings PoolSettings => new()
     {
@@ -135,6 +144,16 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                 Assert.That(zLightTransmitAddProto!.Instance(), Is.Not.Null,
                     "ZLightTransmitAdd shader must instantiate cleanly.");
 
+                Assert.That(protoMan.TryIndex(ZLightTransmitMaxId, out var zLightTransmitMaxProto), Is.True,
+                    "ZLightTransmitMax shader prototype must exist.");
+                Assert.That(zLightTransmitMaxProto!.InstanceUnique(), Is.Not.Null,
+                    "ZLightTransmitMax shader must instantiate cleanly.");
+
+                Assert.That(protoMan.TryIndex(ZLightStarlightMaxId, out var zLightStarlightMaxProto), Is.True,
+                    "ZLightStarlightMax shader prototype must exist.");
+                Assert.That(zLightStarlightMaxProto!.InstanceUnique(), Is.Not.Null,
+                    "ZLightStarlightMax shader must instantiate cleanly.");
+
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zdeck_lower_composite.swsl")), Is.True,
                     "zdeck_lower_composite.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zdeck_copy.swsl")), Is.True,
@@ -147,6 +166,10 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                     "zlight_transmit_point.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlight_transmit_add.swsl")), Is.True,
                     "zlight_transmit_add.swsl must exist in client content resources.");
+                Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlight_transmit_max.swsl")), Is.True,
+                    "zlight_transmit_max.swsl must exist in client content resources.");
+                Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlight_starlight_max.swsl")), Is.True,
+                    "zlight_starlight_max.swsl must exist in client content resources.");
             });
         });
     }
@@ -469,11 +492,12 @@ public sealed partial class MultiZClientRegressionTests : GameTest
 
             mapSys.SetTiles(gridNeg1.Owner, gridNeg1.Comp, tiles);
             mapSys.SetTiles(grid0.Owner, grid0.Comp, tiles);
-            mapSys.SetTile(grid0.Owner, grid0.Comp, new Vector2i(10, 10), new Tile(stairwellOpenId));
+            mapSys.SetTile(grid0.Owner, grid0.Comp, new Vector2i(10, 11), new Tile(stairwellOpenId));
 
-            // Paired lower ascending North (+Y) on Deck -1 and upper cutout on Deck 0 at (10, 10)
-            var lowerUid = entMan.SpawnEntity("ZStairLower", new EntityCoordinates(gridNeg1.Owner, new Vector2(10.5f, 10.5f)));
-            var upperUid = entMan.SpawnEntity("ZStairUpper", new EntityCoordinates(grid0.Owner, new Vector2(10.5f, 10.5f)));
+            // Paired offset lower ascending North (+Y, entered from South 0°) on Deck -1 at (10, 10)
+            // and upper descending South (-Y, entered from North 180°) on Deck 0 at (10, 11)
+            var lowerUid = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(gridNeg1.Owner, new Vector2(10.5f, 10.5f)), rotation: Angle.Zero);
+            var upperUid = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid0.Owner, new Vector2(10.5f, 11.5f)), rotation: Angle.FromDegrees(180));
             var lowerComp = entMan.GetComponent<ZStairComponent>(lowerUid);
             var upperComp = entMan.GetComponent<ZStairComponent>(upperUid);
 
@@ -538,7 +562,7 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                 Assert.That(upDepthClamped, Is.LessThan(upDepthClear).And.LessThan(2.0f),
                     "Upward stair portal must clamp before WallSolid on Deck 0.");
                 Assert.That(hasDownClamped, Is.True);
-                Assert.That(downDepthClamped, Is.LessThan(downDepthClear).And.LessThan(2.0f),
+                Assert.That(downDepthClamped, Is.LessThan(downDepthClear).And.LessThan(2.5f),
                     "Downward stair portal must clamp before WallSolid on Deck -1.");
             });
 
@@ -620,6 +644,163 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                 Assert.That(endPos.Y, Is.InRange(12.98f, 13.00f),
                     $"Ray {i} across shared wall seam collapsed early at y={endPos.Y:F3} instead of full wall back face.");
             }
+        });
+    }
+
+    [Test]
+    public async Task TestSpaceLightPropagatesAcrossMultiZStackAndPreservesPlanetMaps()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var spaceLight = server.System<SpaceLightSystem>();
+        var openingCache = server.System<ZOpeningCacheSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        await server.WaitAssertion(() =>
+        {
+            var floorSteelId = tileDefMan["FloorSteel"].TileId;
+            var openSpaceId = tileDefMan["OpenSpace"].TileId;
+
+            // 1) Space-lit 3-deck stack (Deck 0 enclosed room exposed to space through Deck +1 OpenSpace and empty Deck +2)
+            var spaceNet = zLevels.CreateZNetwork();
+            var spaceMap0 = zLevels.EnsureMapAtDepth(spaceNet.Owner, 0, "Space Deck 0");
+            var spaceMap1 = zLevels.EnsureMapAtDepth(spaceNet.Owner, 1, "Space Deck +1");
+            var spaceMap2 = zLevels.EnsureMapAtDepth(spaceNet.Owner, 2, "Space Deck +2");
+
+            var spaceMap0Id = entMan.GetComponent<MapComponent>(spaceMap0.Owner).MapId;
+            var spaceMap1Id = entMan.GetComponent<MapComponent>(spaceMap1.Owner).MapId;
+            var spaceMap2Id = entMan.GetComponent<MapComponent>(spaceMap2.Owner).MapId;
+
+            spaceLight.ApplySpaceLightToMap(spaceMap0.Owner, spaceMap0Id);
+
+            var grid0 = mapSys.CreateGridEntity(spaceMap0Id);
+            var grid1 = mapSys.CreateGridEntity(spaceMap1Id);
+            var grid2 = mapSys.CreateGridEntity(spaceMap2Id);
+
+            var assembly = zLevels.CreateMultiZGridAssembly(spaceNet.Owner, isShip: false, name: "SpaceLightStack");
+            zLevels.AttachDeckGrid(assembly.Owner, grid0.Owner, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(assembly.Owner, grid1.Owner, 1);
+            zLevels.AttachDeckGrid(assembly.Owner, grid2.Owner, 2);
+
+            // Deck 0 has solid FloorSteel at (5, 5), Deck +1 has OpenSpace at (5, 5), Deck +2 has no tile at (5, 5)
+            mapSys.SetTile(grid0.Owner, grid0.Comp, new Vector2i(5, 5), new Tile(floorSteelId));
+            mapSys.SetTile(grid1.Owner, grid1.Comp, new Vector2i(5, 5), new Tile(openSpaceId));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(entMan.HasComponent<SpaceLightComponent>(spaceMap0.Owner), Is.True,
+                    "Deck 0 must carry SpaceLightComponent.");
+                Assert.That(entMan.HasComponent<SpaceLightComponent>(spaceMap1.Owner), Is.True,
+                    "Deck +1 must inherit SpaceLightComponent when attached to a space-lit Z-network.");
+                Assert.That(entMan.HasComponent<SpaceLightComponent>(spaceMap2.Owner), Is.True,
+                    "Deck +2 must inherit SpaceLightComponent when attached to a space-lit Z-network.");
+
+                var light0 = entMan.GetComponent<MapLightComponent>(spaceMap0.Owner).AmbientLightColor;
+                var light1 = entMan.GetComponent<MapLightComponent>(spaceMap1.Owner).AmbientLightColor;
+                var light2 = entMan.GetComponent<MapLightComponent>(spaceMap2.Owner).AmbientLightColor;
+                Assert.That(light1, Is.EqualTo(light0), "Deck +1 starlight ambient must match Deck 0.");
+                Assert.That(light2, Is.EqualTo(light0), "Deck +2 starlight ambient must match Deck 0.");
+
+                // Verify Deck 0's exposed tile (5, 5) has NonSpaceMask bit set so RoofOverlay shades it black on space maps.
+                Assert.That(openingCache.TryGetChunk(grid0.Owner, new Vector2i(0, 0), out var chunk0), Is.True);
+                var bit = 1UL << ZOpeningCacheComponent.LocalToBitIndex(5, 5);
+                Assert.That((chunk0.NonSpaceMask & bit) != 0UL, Is.True,
+                    "Exposed FloorSteel tile in enclosed room must be marked in NonSpaceMask for space roof shading.");
+            });
+
+            // 2) Planet/sunlit Multi-Z network with explicit MapLightComponent must NOT receive SpaceLightComponent.
+            var planetNet = zLevels.CreateZNetwork();
+            var planetMap0 = zLevels.EnsureMapAtDepth(planetNet.Owner, 0, "Planet Deck 0");
+            var planetMap1 = zLevels.EnsureMapAtDepth(planetNet.Owner, 1, "Planet Deck +1");
+            var planetColor = Robust.Shared.Maths.Color.FromHex("#D8B059");
+            var planetLight0 = entMan.EnsureComponent<MapLightComponent>(planetMap0.Owner);
+            planetLight0.AmbientLightColor = planetColor;
+
+            spaceLight.PropagateSpaceLightToNetwork(planetNet.Owner);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(entMan.HasComponent<SpaceLightComponent>(planetMap0.Owner), Is.False,
+                    "Explicit planetary MapLight maps must not be tagged with SpaceLightComponent.");
+                Assert.That(entMan.HasComponent<SpaceLightComponent>(planetMap1.Owner), Is.False,
+                    "Sibling maps in a planetary Z-network must not be tagged with SpaceLightComponent.");
+                Assert.That(entMan.GetComponent<MapLightComponent>(planetMap0.Owner).AmbientLightColor, Is.EqualTo(planetColor),
+                    "Explicit planetary AmbientLightColor must remain unmodified.");
+            });
+        });
+    }
+
+    [Test]
+    public async Task TestMappingModeEntryReentryAndZLevelToolbar()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var playerMan = server.ResolveDependency<IPlayerManager>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+            var net = zLevels.CreateZNetwork();
+            var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "Bridge");
+            var map1 = zLevels.EnsureMapAtDepth(net.Owner, 1, "Upper Deck");
+
+            var g0 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map0.Owner).MapId);
+            var g1 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map1.Owner).MapId);
+            mapSys.SetTile(g0.Owner, g0.Comp, new Vector2i(2, 2), new Tile(platingId));
+            mapSys.SetTile(g1.Owner, g1.Comp, new Vector2i(2, 2), new Tile(platingId));
+
+            var asm = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "MappingTestStation");
+            zLevels.AttachDeckGrid(asm.Owner, g0.Owner, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(asm.Owner, g1.Owner, 1);
+
+            var session = Pair.Player ?? playerMan.Sessions.First();
+            var mapper = entMan.SpawnEntity("AdminObserver", new EntityCoordinates(g1.Owner, new Vector2(2.5f, 2.5f)));
+            playerMan.SetAttachedEntity(session, mapper);
+        });
+
+        await Pair.RunTicksSync(5);
+
+        var stateMan = client.ResolveDependency<IStateManager>();
+        var uiMan = client.ResolveDependency<IUserInterfaceManager>();
+
+        // 1) Entering MappingState must succeed without throwing on ViewportContainer lookup.
+        await client.WaitAssertion(() =>
+        {
+            Assert.DoesNotThrow(() => stateMan.RequestStateChange<MappingState>());
+            Assert.That(stateMan.CurrentState, Is.InstanceOf<MappingState>());
+            Assert.That(uiMan.ActiveScreen, Is.InstanceOf<MappingScreen>());
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await client.WaitAssertion(() =>
+        {
+            var screen = (MappingScreen) uiMan.ActiveScreen!;
+            Assert.That(screen.ZLevelLabel.Text, Does.Contain("+1"),
+                "MappingState must update ZLevelLabel to reflect the mapper's current Z-level.");
+        });
+
+        // 2) Exiting and re-entering MappingState on the same map must cleanly refresh ZLevelLabel.
+        await client.WaitAssertion(() =>
+        {
+            Assert.DoesNotThrow(() => stateMan.RequestStateChange<MainScreen>());
+            Assert.DoesNotThrow(() => stateMan.RequestStateChange<MappingState>());
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await client.WaitAssertion(() =>
+        {
+            var screen = (MappingScreen) uiMan.ActiveScreen!;
+            Assert.That(screen.ZLevelLabel.Text, Does.Contain("+1"),
+                "Re-entering MappingState on the same map must refresh ZLevelLabel instead of staying stuck at Z: 0.");
+            Assert.DoesNotThrow(() => stateMan.RequestStateChange<MainScreen>());
         });
     }
 }

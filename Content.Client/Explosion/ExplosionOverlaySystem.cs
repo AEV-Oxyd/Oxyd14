@@ -26,6 +26,8 @@ public sealed partial class ExplosionOverlaySystem : EntitySystem
         SubscribeLocalEvent<ExplosionVisualsComponent, ComponentInit>(OnExplosionInit);
         SubscribeLocalEvent<ExplosionVisualsComponent, ComponentRemove>(OnCompRemove);
         SubscribeLocalEvent<ExplosionVisualsComponent, ComponentHandleState>(OnExplosionHandleState);
+        SubscribeLocalEvent<ExplosionVisualsTexturesComponent, ComponentShutdown>(OnTexturesShutdown);
+        SubscribeLocalEvent<ExplosionVisualsTexturesComponent, ComponentRemove>(OnTexturesRemove);
         _overlayMan.AddOverlay(new ExplosionOverlay(_appearance));
     }
 
@@ -49,25 +51,42 @@ public sealed partial class ExplosionOverlaySystem : EntitySystem
         component.SpaceTileSize = state.SpaceTileSize;
     }
 
+    private void CleanupLight(ExplosionVisualsTexturesComponent textures)
+    {
+        if (textures.LightEntity.IsValid() && !Deleted(textures.LightEntity))
+            QueueDel(textures.LightEntity);
+
+        textures.LightEntity = EntityUid.Invalid;
+    }
+
+    private void OnTexturesShutdown(EntityUid uid, ExplosionVisualsTexturesComponent component, ComponentShutdown args)
+    {
+        CleanupLight(component);
+    }
+
+    private void OnTexturesRemove(EntityUid uid, ExplosionVisualsTexturesComponent component, ComponentRemove args)
+    {
+        CleanupLight(component);
+    }
+
     private void OnCompRemove(EntityUid uid, ExplosionVisualsComponent component, ComponentRemove args)
     {
-        if (TryComp(uid, out ExplosionVisualsTexturesComponent? textures) && !Deleted(textures.LightEntity))
-            QueueDel(textures.LightEntity);
+        if (TryComp(uid, out ExplosionVisualsTexturesComponent? textures))
+            CleanupLight(textures);
     }
 
     private void OnExplosionInit(EntityUid uid, ExplosionVisualsComponent component, ComponentInit args)
     {
-        EnsureComp<ExplosionVisualsTexturesComponent>(uid);
+        var textures = EnsureComp<ExplosionVisualsTexturesComponent>(uid);
 
-        if (!ProtoMan.TryIndex(component.ExplosionType, out ExplosionPrototype? type) ||
-            !TryComp(uid, out ExplosionVisualsTexturesComponent? textures))
-        {
+        if (!ProtoMan.TryIndex(component.ExplosionType, out ExplosionPrototype? type))
             return;
-        }
 
         // Map may have been deleted.
         if (_mapSystem.MapExists(component.Epicenter.MapId))
         {
+            CleanupLight(textures);
+
             // spawn in a client-side light source at the epicenter
             var lightEntity = Spawn("ExplosionLight", component.Epicenter);
             var light = _lights.EnsureLight(lightEntity);

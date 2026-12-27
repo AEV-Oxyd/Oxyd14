@@ -1,0 +1,17 @@
+// On lower multi-Z decks viewed from above (after Clyde's additive PointLight pass),
+// replaces (starlight + normalLight) with max(starlight, normalLight) per channel so the
+// lesser of starlight and local/transmitted light never stacks to over-brighten lower levels.
+light_mode unshaded;
+blend_mode none;
+
+uniform sampler2D ambientLightMap;
+uniform highp vec2 ambientUvOffset;
+uniform highp vec2 ambientUvScale;
+
+void fragment() {
+    highp vec3 combined = zTexture(UV).rgb;
+    highp vec2 ambUv = ambientUvOffset + UV * ambientUvScale;
+    highp vec3 ambient = texture2D(ambientLightMap, ambUv).rgb;
+    highp vec3 nonAmbient = max(vec3(0.0), combined - ambient);
+    COLOR = vec4(max(ambient, nonAmbient), 1.0);
+}

@@ -1,5 +1,9 @@
+using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Server.GameTicking;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared.CCVar;
+using Content.Shared.Light.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -7,17 +11,18 @@ using Robust.Shared.Map.Components;
 namespace Content.Server.Light.EntitySystems;
 
 /// <summary>
-/// Applies `starlight` to space maps while preserving explicit per-map light setups.
+/// Applies `starlight` to space maps (and companion Multi-Z sibling maps in space Z-networks)
+/// while preserving explicit per-map light setups.
 /// </summary>
 public sealed partial class SpaceLightSystem : EntitySystem
 {
     // This really just exists to avoid doing mapping changes for all of them.
 
-    private Color _spaceLightColor;
-    private readonly HashSet<MapId> _spaceLightMaps = new();
-
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private SharedMapSystem _map = default!;
+
+    private Color _spaceLightColor;
+    private readonly HashSet<MapId> _spaceLightMaps = new();
 
     public override void Initialize()
     {
@@ -26,6 +31,9 @@ public sealed partial class SpaceLightSystem : EntitySystem
         Subs.CVar(_cfg, CCVars.SpaceLightColor, OnSpaceLightColorChanged, true);
 
         SubscribeLocalEvent<PostGameMapLoad>(OnPostGameMapLoad);
+        SubscribeLocalEvent<MultiZGameMapLoadedEvent>(OnMultiZGameMapLoaded, after: [typeof(ServerMultiZDebugMapSystem)]);
+        SubscribeLocalEvent<MultiZMapNetworkInitializedEvent>(OnMultiZMapNetworkInitialized);
+        SubscribeLocalEvent<MultiZGridDeckChangedEvent>(OnMultiZGridDeckChanged);
         SubscribeLocalEvent<MapRemovedEvent>(OnMapRemoved);
     }
 
@@ -38,8 +46,74 @@ public sealed partial class SpaceLightSystem : EntitySystem
         if (HasComp<MapLightComponent>(mapUid.Value))
             return;
 
-        _spaceLightMaps.Add(ev.Map);
-        _map.SetAmbientLight(ev.Map, _spaceLightColor);
+        ApplySpaceLightToMap(mapUid.Value, ev.Map);
+
+        if (TryComp<ZMapComponent>(mapUid.Value, out var zMap) && zMap.NetworkUid.IsValid())
+            PropagateSpaceLightToNetwork(zMap.NetworkUid);
+    }
+
+    private void OnMultiZGameMapLoaded(ref MultiZGameMapLoadedEvent ev)
+    {
+        PropagateSpaceLightToNetwork(ev.NetworkUid);
+    }
+
+    private void OnMultiZMapNetworkInitialized(ref MultiZMapNetworkInitializedEvent ev)
+    {
+        PropagateSpaceLightToNetwork(ev.NetworkUid);
+    }
+
+    private void OnMultiZGridDeckChanged(ref MultiZGridDeckChangedEvent ev)
+    {
+        if (!ev.Added)
+            return;
+
+        if (TryComp<MultiZGridComponent>(ev.AssemblyUid, out var assembly) && assembly.NetworkUid.IsValid())
+            PropagateSpaceLightToNetwork(assembly.NetworkUid);
+    }
+
+    /// <summary>
+    /// Ensures every sibling map in a space-lit <see cref="ZMapNetworkComponent"/> shares the same
+    /// <see cref="SpaceLightComponent"/> and starlight ambient color without overwriting explicit
+    /// per-map <see cref="MapLightComponent"/> setups.
+    /// </summary>
+    public void PropagateSpaceLightToNetwork(EntityUid networkUid)
+    {
+        if (!TryComp<ZMapNetworkComponent>(networkUid, out var net))
+            return;
+
+        var networkUsesSpaceLight = false;
+        foreach (var mapUid in net.ZLevels.Values)
+        {
+            if (HasComp<SpaceLightComponent>(mapUid))
+            {
+                networkUsesSpaceLight = true;
+                break;
+            }
+        }
+
+        if (!networkUsesSpaceLight)
+            return;
+
+        foreach (var mapUid in net.ZLevels.Values)
+        {
+            if (TerminatingOrDeleted(mapUid) || HasComp<MapLightComponent>(mapUid))
+                continue;
+
+            if (!TryComp<MapComponent>(mapUid, out var mapComp) || mapComp.MapId == MapId.Nullspace)
+                continue;
+
+            ApplySpaceLightToMap(mapUid, mapComp.MapId);
+        }
+    }
+
+    /// <summary>
+    /// Marks <paramref name="mapUid"/> as space-starlight lit and assigns the current space ambient light color.
+    /// </summary>
+    public void ApplySpaceLightToMap(EntityUid mapUid, MapId mapId)
+    {
+        EnsureComp<SpaceLightComponent>(mapUid);
+        _spaceLightMaps.Add(mapId);
+        _map.SetAmbientLight(mapId, _spaceLightColor);
     }
 
     private void OnMapRemoved(MapRemovedEvent ev)

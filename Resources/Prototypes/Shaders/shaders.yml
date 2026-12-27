@@ -180,3 +180,18 @@
   id: ZLightTransmitAdd
   kind: source
   path: "/Textures/Shaders/zlight_transmit_add.swsl"
+
+- type: shader
+  id: ZLightTransmitMax
+  kind: source
+  path: "/Textures/Shaders/zlight_transmit_max.swsl"
+
+- type: shader
+  id: ZLightStarlightMax
+  kind: source
+  path: "/Textures/Shaders/zlight_starlight_max.swsl"
+
+- type: shader
+  id: ZLookUpOverlayComposite
+  kind: source
+  path: "/Textures/Shaders/zlookup_overlay.swsl"

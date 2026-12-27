@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Maps;
 using Content.Shared.Projectiles;
@@ -55,6 +56,7 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
     private EntityQuery<MapGridComponent> _gridQuery;
     private EntityQuery<TransformComponent> _xformQuery;
     private EntityQuery<PhysicsComponent> _physQuery;
+    private EntityQuery<ZLadderComponent> _ladderQuery;
 
     public const float StandingMuzzleLocalZ = 0.52f;
     public const float ProneMuzzleLocalZ = 0.12f;
@@ -69,6 +71,11 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
     public const float DefaultZTolerance = 0.02f;
     public const float LimbBandMatchTolerance = 0.08f;
     public const float MinAimHorizontalDistance = 0.25f;
+
+    public const float LadderUpEntryLocalZ = 0.02f;
+    public const float LadderDownEntryLocalZ = 0.98f;
+    public const float LadderMinUpZSlope = 0.52f;
+    public const float LadderMinDownZSlope = LadderDownEntryLocalZ / SharedZLadderSystem.LadderShootRadius;
 
     private const int MaxAutoDescendDecks = 4;
     private const float ClickedTileMobLookupRadius = 0.48f;
@@ -86,6 +93,7 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
         _gridQuery = GetEntityQuery<MapGridComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
         _physQuery = GetEntityQuery<PhysicsComponent>();
+        _ladderQuery = GetEntityQuery<ZLadderComponent>();
     }
 
     /// <summary>
@@ -278,6 +286,10 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
         out bool targetIsProne,
         float zTolerance = DefaultZTolerance)
     {
+        targetIsProne = false;
+        if (_boundsQuery.TryComp(target, out var bounds) && !bounds.BlocksProjectiles)
+            return false;
+
         if (!TryGetWorldZBounds(target, out var zMin, out var zMax, out targetIsProne))
             return true;
 
@@ -311,6 +323,33 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
         targetZ = targetDepth + targetLocalZ;
 
         var horizDist = MathF.Max(Vector2.Distance(firingPos.Position, resolvedAimPos.Position), MinAimHorizontalDistance);
+
+        // Cross-Z ladder shot: bullets emerge from the narrow ladder hatch at a steep vertical angle.
+        // Enforcing the hatch's minimum vertical slope lets shots hit targets inside the 3x3 ring
+        // while bullets fired past the 3x3 rise into the ceiling/roof (going up) or strike the floor (going down).
+        if (_xformQuery.TryComp(shooter, out var shooterXform) &&
+            shooterXform.MapID != MapId.Nullspace &&
+            shooterXform.MapID != firingPos.MapId &&
+            _zLevels.IsSameZNetwork(shooterXform.MapID, firingPos.MapId, out var shooterDepth, out var firingDepth))
+        {
+            var deltaZ = firingDepth - shooterDepth;
+            if (deltaZ == 1)
+            {
+                originZ = firingDepth + LadderUpEntryLocalZ;
+                var rawSlope = (targetZ - originZ) / horizDist;
+                zDeltaPerMeter = MathF.Max(rawSlope, LadderMinUpZSlope);
+                return;
+            }
+
+            if (deltaZ == -1)
+            {
+                originZ = firingDepth + LadderDownEntryLocalZ;
+                var rawSlope = (targetZ - originZ) / horizDist;
+                zDeltaPerMeter = MathF.Min(rawSlope, -LadderMinDownZSlope);
+                return;
+            }
+        }
+
         zDeltaPerMeter = (targetZ - originZ) / horizDist;
     }
 
@@ -481,10 +520,13 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
 
         if (!goingUp)
         {
-            // Going DOWN from deck d -> d - 1: check deck d's floor!
+            // Going DOWN from deck d -> d - 1: check deck d's floor (or linked downward ladder hatch)!
             if (_map.TryFindGridAt(fromMapId, worldPos, out var gridUid, out var grid))
             {
                 var tileIdx = _map.WorldToTile(gridUid, grid, worldPos);
+                if (HasLinkedLadderOnTile(gridUid, grid, tileIdx, goingUp: false))
+                    return hasDestMap;
+
                 if (_map.TryGetTileRef(gridUid, grid, tileIdx, out var tileRef) &&
                     !_turf.IsTileOpenFloorZ(tileRef.Tile))
                 {
@@ -499,9 +541,16 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
         else
         {
             // Going UP from deck d -> d + 1:
-            // Roofs/ceilings are strictly solid floor tiles on deck d + 1.
+            // Roofs/ceilings are strictly solid floor tiles on deck d + 1 (except linked upward ladder hatches).
             if (hasDestMap)
             {
+                if (_map.TryFindGridAt(fromMapId, worldPos, out var srcGridUid, out var srcGrid))
+                {
+                    var srcTileIdx = _map.WorldToTile(srcGridUid, srcGrid, worldPos);
+                    if (HasLinkedLadderOnTile(srcGridUid, srcGrid, srcTileIdx, goingUp: true))
+                        return true;
+                }
+
                 if (_map.TryFindGridAt(destMapId, worldPos, out var upperGridUid, out var upperGrid))
                 {
                     var upperTileIdx = _map.WorldToTile(upperGridUid, upperGrid, worldPos);
@@ -520,6 +569,24 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
             // No deck above -> open sky with no roof; projectile escapes upward cleanly without hull impact.
             return false;
         }
+    }
+
+    private bool HasLinkedLadderOnTile(EntityUid gridUid, MapGridComponent grid, Vector2i tileIdx, bool goingUp)
+    {
+        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tileIdx);
+        while (anchored.MoveNext(out var uid))
+        {
+            if (!_ladderQuery.TryComp(uid.Value, out var ladder))
+                continue;
+
+            if (goingUp && ladder.CanClimbUp && ladder.LinkedUp != null && !TerminatingOrDeleted(ladder.LinkedUp.Value))
+                return true;
+
+            if (!goingUp && ladder.CanClimbDown && ladder.LinkedDown != null && !TerminatingOrDeleted(ladder.LinkedDown.Value))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -3,10 +3,14 @@ using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Shared._Oxyd;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
+using Content.Shared._Oxyd.ZLevels.Ladders;
+using Content.Shared.Decals;
 using Robust.Server.GameObjects;
+using Robust.Server.GameStates;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
+using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
@@ -34,6 +38,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     [Dependency] private SharedEyeSystem _eye = default!;
     [Dependency] private VisibilitySystem _visibility = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private ChunkEntitySystem _chunkEntities = default!;
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -44,6 +49,8 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private EntityQuery<MapGridComponent> _gridQuery;
     private EntityQuery<MapComponent> _mapQuery;
     private EntityQuery<MultiZGridDeckComponent> _deckQuery;
+    private EntityQuery<DecalChunkComponent> _decalChunkQuery;
+    private EntityQuery<ZLadderComponent> _ladderQuery;
 
     public const int ViewRadiusTiles = 15;
     public const ushort ReservedDeckEyeVisibilityLayer = 1 << 15;
@@ -53,6 +60,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private const float EyeMoveDeadbandTiles = 2.5f;
     private const float EyeMoveDeadbandSq = EyeMoveDeadbandTiles * EyeMoveDeadbandTiles;
     private const float EyeScaleDeadband = 0.05f;
+    private const float DecalChunkExtraMargin = 8.0f;
     private const float PriorityViewSizeDefault = 32.5f;
     private const float WorldContentQueryMargin = 2.0f;
     private const LookupFlags LowerPvsContentFlags =
@@ -83,6 +91,8 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         _gridQuery = GetEntityQuery<MapGridComponent>();
         _mapQuery = GetEntityQuery<MapComponent>();
         _deckQuery = GetEntityQuery<MultiZGridDeckComponent>();
+        _decalChunkQuery = GetEntityQuery<DecalChunkComponent>();
+        _ladderQuery = GetEntityQuery<ZLadderComponent>();
 
         Subs.CVar(_cfg, OxydCvars.ZPvsMaxBelow, v => _maxBelow = Math.Clamp(v, 0, MaxSupportedDepthOffset), true);
         Subs.CVar(_cfg, OxydCvars.ZPvsUpdateHz, v => _updateInterval = 1f / Math.Clamp(v, 0.5f, 30f), true);
@@ -176,36 +186,61 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private void OnZLevelChunkChanged(ref ZLevelChunkChangedEvent args)
     {
         var changedHasDeck = _deckQuery.TryComp(args.GridUid, out var changedDeck);
+        EntityUid? changedMapUid = _xformQuery.TryComp(args.GridUid, out var changedXform)
+            ? changedXform.MapUid
+            : null;
+        var changedHasNet = false;
+        var changedNetUid = EntityUid.Invalid;
+        var changedDepth = 0;
+        if (changedMapUid != null && _zLevels.TryGetZNetwork(changedMapUid.Value, out var changedNet))
+        {
+            changedHasNet = true;
+            changedNetUid = changedNet.Owner;
+            changedDepth = _zLevels.GetDepth(changedMapUid.Value);
+        }
 
         var query = EntityQueryEnumerator<ActiveZViewerPvsComponent>();
         while (query.MoveNext(out _, out var viewer))
         {
-            if (viewer.LastGridUid is not { } viewerGridUid)
-                continue;
-
-            var relevantGrid = viewerGridUid == args.GridUid;
-            if (!relevantGrid &&
-                changedHasDeck &&
-                _deckQuery.TryComp(viewerGridUid, out var viewerDeck) &&
-                viewerDeck.AssemblyUid == changedDeck!.AssemblyUid)
+            if (viewer.LastGridUid is { } viewerGridUid)
             {
-                var delta = changedDeck.Depth - viewerDeck.Depth;
-                relevantGrid = delta <= 1 && delta >= -_maxBelow;
+                var relevantGrid = viewerGridUid == args.GridUid;
+                if (!relevantGrid &&
+                    changedHasDeck &&
+                    _deckQuery.TryComp(viewerGridUid, out var viewerDeck) &&
+                    viewerDeck.AssemblyUid == changedDeck!.AssemblyUid)
+                {
+                    var delta = changedDeck.Depth - viewerDeck.Depth;
+                    relevantGrid = delta <= 1 && delta >= -_maxBelow;
+                }
+
+                if (!relevantGrid)
+                    continue;
+
+                var dx = Math.Abs(args.ChunkIndices.X - viewer.LastChunkIndices.X);
+                var dy = Math.Abs(args.ChunkIndices.Y - viewer.LastChunkIndices.Y);
+                if (dx <= viewer.LastChunkViewRadius && dy <= viewer.LastChunkViewRadius)
+                    viewer.ForceDirty = true;
             }
-
-            if (!relevantGrid)
-                continue;
-
-            var dx = Math.Abs(args.ChunkIndices.X - viewer.LastChunkIndices.X);
-            var dy = Math.Abs(args.ChunkIndices.Y - viewer.LastChunkIndices.Y);
-            if (dx <= viewer.LastChunkViewRadius && dy <= viewer.LastChunkViewRadius)
-                viewer.ForceDirty = true;
+            else if (changedHasNet &&
+                     viewer.LastMapUid is { } viewerMapUid &&
+                     _zLevels.TryGetZNetwork(viewerMapUid, out var viewerNet) &&
+                     viewerNet.Owner == changedNetUid)
+            {
+                var delta = changedDepth - _zLevels.GetDepth(viewerMapUid);
+                if (delta <= 1 && delta >= -_maxBelow)
+                    viewer.ForceDirty = true;
+            }
         }
     }
 
     [SubscribeLocalEvent]
     private void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
     {
+        EntityUid? assemblyNetUid = TryComp<MultiZGridComponent>(args.AssemblyUid, out var asm)
+            ? asm.NetworkUid
+            : null;
+
         var query = EntityQueryEnumerator<ActiveZViewerPvsComponent>();
         while (query.MoveNext(out _, out var viewer))
         {
@@ -215,6 +250,119 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             {
                 viewer.ForceDirty = true;
             }
+            else if (viewer.LastGridUid == null &&
+                     assemblyNetUid != null &&
+                     viewer.LastMapUid is { } viewerMapUid &&
+                     _zLevels.TryGetZNetwork(viewerMapUid, out var viewerNet) &&
+                     viewerNet.Owner == assemblyNetUid.Value)
+            {
+                viewer.ForceDirty = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ensures visible decal chunk entities on below/above Z-levels are broadcasted with override priority
+    /// before per-tick PVS entity budgets can starve them or deadband/stair-portal distances clip them.
+    /// Must remain thread-safe because <see cref="ExpandPvsEvent"/> can run on PVS worker threads.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnExpandPvs(ref ExpandPvsEvent args)
+    {
+        if (args.Session.AttachedEntity is not { } attached ||
+            !_viewerQuery.TryComp(attached, out var viewer) ||
+            viewer.EyesByDepth.Count == 0)
+        {
+            return;
+        }
+
+        var anchorUid = _eyeQuery.TryComp(attached, out var viewerEye) &&
+                        viewerEye.Target is { } eyeTarget &&
+                        !TerminatingOrDeleted(eyeTarget)
+            ? eyeTarget
+            : attached;
+
+        if (!_xformQuery.TryComp(anchorUid, out var anchorXform))
+            return;
+
+        var anchorWorldPos = _transform.GetWorldPosition(anchorXform);
+        HashSet<EntityUid>? addedGrids = null;
+        List<Entity<MapGridComponent>>? localGrids = null;
+
+        foreach (var (_, eye) in viewer.EyesByDepth)
+        {
+            if (!eye.Subscribed || TerminatingOrDeleted(eye.EyeUid))
+                continue;
+
+            var halfExtent = PriorityViewSizeDefault * MathF.Max(eye.LastPvsScale, 1f) * 0.5f + DecalChunkExtraMargin;
+
+            if (eye.ParentGridUid is { } sibGridUid &&
+                !TerminatingOrDeleted(sibGridUid) &&
+                _gridQuery.HasComp(sibGridUid))
+            {
+                AddGridDecalChunksToPvs(sibGridUid, anchorWorldPos, halfExtent, ref args.Entities, ref addedGrids);
+            }
+
+            if (eye.LastMapUid is not { } targetMapUid ||
+                !_mapQuery.TryComp(targetMapUid, out var targetMapComp))
+            {
+                continue;
+            }
+
+            // Also cover non-sibling grids on that Z-map (e.g., ships below a station or standalone Z-maps).
+            var worldBox = new Box2(
+                anchorWorldPos.X - halfExtent,
+                anchorWorldPos.Y - halfExtent,
+                anchorWorldPos.X + halfExtent,
+                anchorWorldPos.Y + halfExtent);
+
+            localGrids ??= new List<Entity<MapGridComponent>>(4);
+            localGrids.Clear();
+            _map.FindGridsIntersecting(targetMapComp.MapId, worldBox, ref localGrids, approx: true);
+
+            for (var i = 0; i < localGrids.Count; i++)
+            {
+                var gridUid = localGrids[i].Owner;
+                if (addedGrids != null && addedGrids.Contains(gridUid))
+                    continue;
+
+                AddGridDecalChunksToPvs(gridUid, anchorWorldPos, halfExtent, ref args.Entities, ref addedGrids);
+            }
+        }
+    }
+
+    private void AddGridDecalChunksToPvs(
+        EntityUid gridUid,
+        Vector2 anchorWorldPos,
+        float halfExtent,
+        ref List<EntityUid>? entities,
+        ref HashSet<EntityUid>? addedGrids)
+    {
+        var invMatrix = _transform.GetInvWorldMatrix(gridUid);
+        var worldBox = new Box2(
+            anchorWorldPos.X - halfExtent,
+            anchorWorldPos.Y - halfExtent,
+            anchorWorldPos.X + halfExtent,
+            anchorWorldPos.Y + halfExtent);
+        var localBox = TransformBox(worldBox, invMatrix);
+
+        var addedGrid = false;
+        foreach (var chunkEnt in _chunkEntities.GetChunksIntersecting(gridUid, localBox, _decalChunkQuery))
+        {
+            if (TerminatingOrDeleted(chunkEnt.Owner))
+                continue;
+
+            entities ??= new List<EntityUid>(16);
+
+            if (!addedGrid)
+            {
+                addedGrids ??= new HashSet<EntityUid>();
+                if (addedGrids.Add(gridUid))
+                    entities.Add(gridUid);
+                addedGrid = true;
+            }
+
+            entities.Add(chunkEnt.Owner);
         }
     }
 
@@ -301,9 +449,11 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             return;
         }
 
-        var anchorEyeScale = _eyeQuery.TryComp(anchorUid, out var anchorEye)
-            ? MathF.Max(1f, anchorEye.PvsScale)
-            : (viewerEyeComp != null ? MathF.Max(1f, viewerEyeComp.PvsScale) : 1f);
+        var anchorEyeScale = 1f;
+        if (_eyeQuery.TryComp(anchorUid, out var anchorEye))
+            anchorEyeScale = MathF.Max(1f, MathF.Max(anchorEye.PvsScale, MathF.Max(anchorEye.Zoom.X, anchorEye.Zoom.Y)));
+        else if (viewerEyeComp != null)
+            anchorEyeScale = MathF.Max(1f, MathF.Max(viewerEyeComp.PvsScale, MathF.Max(viewerEyeComp.Zoom.X, viewerEyeComp.Zoom.Y)));
 
         var mapChanged = mapUid != viewer.LastMapUid || anchorUid != viewer.LastAnchorUid;
         var gridUid = anchorXform.GridUid;
@@ -311,13 +461,21 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         var scaleChanged = MathF.Abs(anchorEyeScale - viewer.LastAnchorPvsScale) > EyeScaleDeadband;
         var lookUpChanged = viewer.LookUpActive != viewer.LastLookUpActive;
 
-        Vector2i anchorTile = default;
-        Vector2i anchorChunk = default;
+        Vector2i anchorTile;
+        Vector2i anchorChunk;
         MapGridComponent? grid = null;
 
         if (gridUid is { } gUid && _gridQuery.TryComp(gUid, out grid))
         {
             anchorTile = _map.LocalToTile(gUid, grid, anchorXform.Coordinates);
+            anchorChunk = SharedMapSystem.GetChunkIndices(anchorTile, ZChunkBitMask256.ChunkSize);
+        }
+        else
+        {
+            // Track world tile for off-grid viewers (e.g. AdminObserver in Mapping Mode) so moving
+            // around a map repositions lower-deck PVS eyes and streams lower-deck entities properly.
+            var worldPos = _transform.GetWorldPosition(anchorXform);
+            anchorTile = new Vector2i((int) MathF.Floor(worldPos.X), (int) MathF.Floor(worldPos.Y));
             anchorChunk = SharedMapSystem.GetChunkIndices(anchorTile, ZChunkBitMask256.ChunkSize);
         }
 
@@ -445,6 +603,30 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         var maxChunk = SharedMapSystem.GetChunkIndices(new Vector2i(maxTileX, maxTileY), ZChunkBitMask256.ChunkSize);
 
         var seesUpperDeck = viewer.LookUpActive && hasUpperMap;
+
+        // Ladder 3-tile peeking PVS: if viewer is standing on/adjacent to a linked ladder,
+        // stream the linked adjacent deck(s) cleanly without leaking outside ladder proximity.
+        if ((hasUpperMap && !seesUpperDeck) || (maxSteps >= 1 && !_lowerVisibleScratch[1]))
+        {
+            for (var dy = -1; dy <= 1; dy++)
+            {
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, new Vector2i(anchorTile.X + dx, anchorTile.Y + dy));
+                    while (anchored.MoveNext(out var candidate))
+                    {
+                        if (!_ladderQuery.TryComp(candidate.Value, out var ladder))
+                            continue;
+
+                        if (hasUpperMap && ladder.CanClimbUp && ladder.LinkedUp != null && !TerminatingOrDeleted(ladder.LinkedUp.Value))
+                            seesUpperDeck = true;
+
+                        if (maxSteps >= 1 && ladder.CanClimbDown && ladder.LinkedDown != null && !TerminatingOrDeleted(ladder.LinkedDown.Value))
+                            _lowerVisibleScratch[1] = true;
+                    }
+                }
+            }
+        }
 
         // Single pass over the 4..9 16x16 chunks intersecting the player's view range
         for (var cy = minChunk.Y; cy <= maxChunk.Y; cy++)
@@ -832,6 +1014,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private EntityUid SpawnDeckEyeEntity()
     {
         var eyeUid = Spawn(null, MapCoordinates.Nullspace);
+        EnsureComp<ZUnsavedTransientComponent>(eyeUid);
         EnsureComp<EyeComponent>(eyeUid);
         _eye.SetDrawFov(eyeUid, false);
         _eye.SetPvsScale(eyeUid, 1f);

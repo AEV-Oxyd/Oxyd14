@@ -188,7 +188,18 @@ public sealed partial class ServerGameTicker
                 ev.Offset,
                 ev.Rotation))
         {
-            throw new Exception($"Failed to load game map {ev.GameMap.ID}");
+            if (!_zLevels.TryLoadMultiZMap(
+                    ev.GameMap.MapPath,
+                    out map,
+                    out grids,
+                    out _,
+                    ev.Options,
+                    ev.Offset,
+                    ev.Rotation,
+                    ev.GameMap.MultiZMasterDepth))
+            {
+                throw new Exception($"Failed to load game map {ev.GameMap.ID}");
+            }
         }
 
         mapId = map.Value.Comp.MapId;
@@ -240,7 +251,20 @@ public sealed partial class ServerGameTicker
                 ev.Offset,
                 ev.Rotation))
         {
-            throw new Exception($"Failed to load map");
+            if (!_zLevels.TryLoadMultiZMap(
+                    ev.GameMap.MapPath,
+                    out map,
+                    out grids,
+                    out _,
+                    ev.Options,
+                    ev.Offset,
+                    ev.Rotation,
+                    ev.GameMap.MultiZMasterDepth))
+            {
+                throw new Exception($"Failed to load map");
+            }
+
+            mapId = map.Value.Comp.MapId;
         }
 
         Meta.SetEntityName(map.Value.Owner, proto.MapName);

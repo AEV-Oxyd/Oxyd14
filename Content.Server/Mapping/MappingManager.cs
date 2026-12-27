@@ -1,4 +1,5 @@
 using System.IO;
+using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Server.Administration.Managers;
 using Content.Shared.Administration;
 using Content.Shared.Mapping;
@@ -52,17 +53,28 @@ public sealed partial class MappingManager : IPostInjectInit
                 return;
             }
 
-            var sys = _systems.GetEntitySystem<MapLoaderSystem>();
-            var data = sys.SerializeEntitiesRecursive([mapUid]).Node;
-            var document = new YamlDocument(data.ToYaml());
-            var stream = new YamlStream { document };
-            var writer = new StringWriter();
-            stream.Save(new YamlMappingFix(new Emitter(writer)), false);
+            var zLevels = _systems.GetEntitySystem<ServerZLevelsSystem>();
+            string yml;
+            if (zLevels.TryGetZNetwork(mapUid, out _) &&
+                zLevels.TrySerializeMultiZMapToYaml(mapUid, out var multiZYml))
+            {
+                yml = multiZYml;
+            }
+            else
+            {
+                var sys = _systems.GetEntitySystem<MapLoaderSystem>();
+                var data = sys.SerializeEntitiesRecursive([mapUid]).Node;
+                var document = new YamlDocument(data.ToYaml());
+                var stream = new YamlStream { document };
+                var writer = new StringWriter();
+                stream.Save(new YamlMappingFix(new Emitter(writer)), false);
+                yml = writer.ToString();
+            }
 
             var msg = new MappingMapDataMessage()
             {
                 Context = _zstd,
-                Yml = writer.ToString()
+                Yml = yml
             };
             _net.ServerSendMessage(msg, message.MsgChannel);
         }

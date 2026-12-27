@@ -52,6 +52,7 @@ public sealed partial class PlanetLightSystem : EntitySystem
         _overlayMan.AddOverlay(new SunShadowOverlay());
         _overlayMan.AddOverlay(new AfterLightTargetOverlay());
         _overlayMan.AddOverlay(new ZLightTransmissionOverlay(EntityManager));
+        _overlayMan.AddOverlay(new ZLowerDeckStarlightClampOverlay(EntityManager));
     }
 
     public override void Shutdown()
@@ -64,6 +65,7 @@ public sealed partial class PlanetLightSystem : EntitySystem
         _overlayMan.RemoveOverlay<SunShadowOverlay>();
         _overlayMan.RemoveOverlay<AfterLightTargetOverlay>();
         _overlayMan.RemoveOverlay<ZLightTransmissionOverlay>();
+        _overlayMan.RemoveOverlay<ZLowerDeckStarlightClampOverlay>();
         _overlayMan.RemoveOverlay<AmbientOcclusionOverlay>();
     }
 

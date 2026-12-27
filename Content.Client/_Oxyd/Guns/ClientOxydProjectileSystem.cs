@@ -134,6 +134,9 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
     {
         base.FrameUpdate(frameTime);
 
+        if (Count<OxydProjectileComponent>() == 0)
+            return;
+
         // Visual bullet Z-level cue: camera-up sprite lift + subtle depth scale (without mutating physics Transform!)
         var eyeRot = _eyeManager.CurrentEye.Rotation;
         var screenUpWorld = (-eyeRot).RotateVec(Vector2.UnitY);
@@ -237,7 +240,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
         {
             MaskBits = phys.CollisionMask,
             LayerBits = 0,
-            IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e),
+            IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e) || _stairQuery.HasComp(e) || _stairStepQuery.HasComp(e),
         };
 
         var result = _rayCastSystem.CastRay(comp.initialPosition.MapId, comp.initialPosition.Position, dir * HitscanTickRange, filter);

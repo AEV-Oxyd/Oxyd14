@@ -1,0 +1,20 @@
+// Composites Deck +1 cleanly over Deck 0 when player Look-Up Overlay mode is active.
+// Solid floors/walls/entities on Deck +1 appear semi-translucent with a subtle upper-deck tint
+// and soft border vignette while open-space tiles (alpha == 0) remain 100% transparent so Deck 0 shows through.
+light_mode unshaded;
+blend_mode mix;
+
+uniform highp float overlayAlpha;
+uniform highp vec3 tintColor;
+
+void fragment() {
+    highp vec4 col = zTexture(UV);
+    if (col.a <= 0.0001) {
+        discard;
+    }
+
+    highp vec2 edgeDist = min(UV, vec2(1.0) - UV);
+    highp float borderFade = smoothstep(0.0, 0.04, min(edgeDist.x, edgeDist.y));
+    highp vec3 rgb = (col.rgb / col.a) * tintColor;
+    COLOR = vec4(rgb, col.a * overlayAlpha * (0.65 + 0.35 * borderFade));
+}

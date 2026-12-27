@@ -14,8 +14,10 @@ namespace Content.Client.Decals.Overlays
         private readonly SpriteSystem _sprites;
         private readonly IEntityManager _entManager;
         private readonly IPrototypeManager _prototypeManager;
+        private readonly DecalSystem _decalSystem;
         private readonly ChunkEntitySystem _chunkEntities;
         private readonly EntityQuery<DecalChunkComponent> _decalQuery;
+        private readonly EntityQuery<ChunkEntityComponent> _chunkEntityQuery;
 
         private readonly Dictionary<string, (Texture Texture, bool SnapCardinals)> _cachedTextures = new(64);
 
@@ -24,13 +26,16 @@ namespace Content.Client.Decals.Overlays
         public DecalOverlay(
             SpriteSystem sprites,
             IEntityManager entManager,
-            IPrototypeManager prototypeManager)
+            IPrototypeManager prototypeManager,
+            DecalSystem decalSystem)
         {
             _sprites = sprites;
             _entManager = entManager;
             _prototypeManager = prototypeManager;
+            _decalSystem = decalSystem;
             _chunkEntities = _entManager.System<ChunkEntitySystem>();
             _decalQuery = _entManager.GetEntityQuery<DecalChunkComponent>();
+            _chunkEntityQuery = _entManager.GetEntityQuery<ChunkEntityComponent>();
         }
 
         protected override void Draw(in OverlayDrawArgs args)
@@ -67,6 +72,41 @@ namespace Content.Client.Decals.Overlays
                         continue;
 
                     _decals.Add((new DecalIndex(chunkEnt.Comp.Chunk, id), decal));
+                }
+            }
+
+            // Fallback for nullspace decal chunk entities that arrived in the same game state before
+            // their root grid got MapGridComponent (so ChunkEntitySystem.AddChunk skipped registering them).
+            if (_decalSystem.TryGetTrackedDecalChunks(owner, out var trackedChunks))
+            {
+                foreach (var chunkUid in trackedChunks)
+                {
+                    if (!_decalSystem.IsChunkEntityAvailable(chunkUid) ||
+                        !_chunkEntityQuery.TryComp(chunkUid, out var chunkEnt) ||
+                        chunkEnt.Root != owner ||
+                        !_decalQuery.TryComp(chunkUid, out var chunk))
+                    {
+                        continue;
+                    }
+
+                    if (_chunkEntities.TryGetChunk(owner, chunkEnt.Chunk, out var registered) &&
+                        registered.Value.Owner == chunkUid)
+                    {
+                        continue;
+                    }
+
+                    var chunkOrigin = (Vector2) (chunkEnt.Chunk * ChunkEntitySystem.ChunkSize);
+                    var chunkBounds = new Box2(chunkOrigin, chunkOrigin + new Vector2(ChunkEntitySystem.ChunkSize));
+                    if (!chunkBounds.Intersects(gridAABB))
+                        continue;
+
+                    foreach (var (id, decal) in chunk.Decals)
+                    {
+                        if (!gridAABB.Contains(decal.Coordinates))
+                            continue;
+
+                        _decals.Add((new DecalIndex(chunkEnt.Chunk, id), decal));
+                    }
                 }
             }
 
@@ -117,6 +157,7 @@ namespace Content.Client.Decals.Overlays
             }
 
             handle.SetTransform(Matrix3x2.Identity);
+            RequiresFlush = true;
         }
 
         private static int CompareDecalIndex(DecalIndex x, DecalIndex y)

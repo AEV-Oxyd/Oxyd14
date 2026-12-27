@@ -664,3 +664,12 @@ binds:
   key: MouseLeft
   mod1: Alt
   canFocus: true
+- function: ZMoveUp
+  type: State
+  key: PageUp
+- function: ZMoveDown
+  type: State
+  key: PageDown
+- function: ZLookUp
+  type: State
+  key: L

@@ -57,7 +57,8 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
     private static readonly ProtoId<ShaderPrototype> TransmitShaderId = "ZLightTransmit";
     private static readonly ProtoId<ShaderPrototype> TransmitPointShaderId = "ZLightTransmitPoint";
-    private static readonly ProtoId<ShaderPrototype> TransmitAddShaderId = "ZLightTransmitAdd";
+    private static readonly ProtoId<ShaderPrototype> TransmitMaxShaderId = "ZLightTransmitMax";
+    private static readonly ProtoId<ShaderPrototype> CopyShaderId = "ZDeckCopy";
 
     /// <summary>
     /// Runs strictly after <see cref="AfterLightTargetOverlay"/> (-6) and <see cref="SunShadowOverlay"/> (-5)
@@ -84,7 +85,8 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
     private ShaderInstance? _transmitShader;
     private ShaderInstance? _transmitPointShader;
-    private ShaderInstance? _transmitAddShader;
+    private ShaderInstance? _transmitMaxShader;
+    private ShaderInstance? _copyShader;
     private float _maxLightRadius = 16f;
 
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
@@ -163,6 +165,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             if (source.IsDownwardFromAbove)
             {
                 CollectOpenTileQuadsForDownwardTransmission(
+                    source.SourceMapUid,
                     source.SourceMapId,
                     source.DepthSteps,
                     expandedWorldBounds,
@@ -193,7 +196,11 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
                 _transmitShader.SetParameter("sourceLightMap", source.SourceLightTexture);
                 _transmitShader.SetParameter("subtractLightMap", source.SubtractLightTexture ?? source.SourceLightTexture);
+                _transmitShader.SetParameter("ambientLightMap", source.AmbientLightTexture ?? source.SourceLightTexture);
                 _transmitShader.SetParameter("hasSubtractMap", source.SubtractLightTexture != null ? 1f : 0f);
+                _transmitShader.SetParameter("hasAmbientMap", source.AmbientLightTexture != null ? 1f : 0f);
+                _transmitShader.SetParameter("ambientUvOffset", source.AmbientUvOffset);
+                _transmitShader.SetParameter("ambientUvScale", source.AmbientUvScale);
                 _transmitShader.SetParameter("transmitScale", transmitScale);
                 _transmitShader.SetParameter("maxSourceLuminance", MaxSourceLuminance);
 
@@ -239,17 +246,29 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             return;
 
         // Softly spread transmitted light ~0.75 tiles around open shafts (strictly < 1.0 tile so it
-        // never leaks through a 1-tile solid wall) and additively composite onto LightRenderTarget.
+        // never leaks through a 1-tile solid wall) and composite onto LightRenderTarget using per-channel
+        // max so transmitted light and starlight/ambient light take the brighter value instead of stacking.
         _clyde.BlurRenderTarget(viewport, res.TransmittedTarget!, res.BlurTarget!, eye, SpreadBlurMultiplier);
 
-        _transmitAddShader ??= _proto.Index(TransmitAddShaderId).Instance();
-        var addShader = _transmitAddShader;
+        _copyShader ??= _proto.Index(CopyShaderId).Instance();
+        _transmitMaxShader ??= _proto.Index(TransmitMaxShaderId).InstanceUnique();
+        var copyShader = _copyShader;
+        var maxShader = _transmitMaxShader;
         var fullLightRect = UIBox2.FromDimensions(Vector2.Zero, lightSize);
         var blitScreen = args.RenderHandle.DrawingHandleScreen;
 
+        // Snapshot current LightRenderTarget into BlurTarget (now unused after blur) to avoid feedback loop.
+        args.WorldHandle.RenderInRenderTarget(res.BlurTarget!, () =>
+        {
+            blitScreen.UseShader(copyShader);
+            blitScreen.DrawTextureRect(viewport.LightRenderTarget.Texture, fullLightRect);
+            blitScreen.UseShader(null);
+        }, clearColor: null);
+
+        maxShader.SetParameter("baseLightMap", res.BlurTarget!.Texture);
         args.WorldHandle.RenderInRenderTarget(viewport.LightRenderTarget, () =>
         {
-            blitScreen.UseShader(addShader);
+            blitScreen.UseShader(maxShader);
             blitScreen.DrawTextureRect(res.TransmittedTarget!.Texture, fullLightRect);
             blitScreen.UseShader(null);
         }, clearColor: null);
@@ -264,7 +283,9 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         _transmitShader = null;
         _transmitPointShader?.Dispose();
         _transmitPointShader = null;
-        _transmitAddShader = null;
+        _transmitMaxShader?.Dispose();
+        _transmitMaxShader = null;
+        _copyShader = null;
         _resources.Dispose();
         _gridsScratch.Clear();
         _intermediateCachesScratch.Clear();
@@ -316,6 +337,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
     }
 
     private void CollectOpenTileQuadsForDownwardTransmission(
+        EntityUid upperMapUid,
         MapId upperMapId,
         int depthSteps,
         in Box2Rotated worldBounds,
@@ -327,9 +349,31 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         _gridsScratch.Clear();
         _mapSystem.FindGridsIntersecting(upperMapId, worldAabb, ref _gridsScratch, approx: true);
 
+        var startStep = 0;
+        if (_gridsScratch.Count == 0 && depthSteps >= 2)
+        {
+            // Upper deck has no grid inside the aperture (e.g., viewing over an unroofed deck edge);
+            // still check intermediate decks so solid floors on Deck -1 block Deck 0 light from reaching Deck -2.
+            for (var step = 1; step < depthSteps; step++)
+            {
+                if (!_zLevels.TryGetMapOffset(upperMapUid, -step, out var midMapUid) ||
+                    !_mapQuery.TryComp(midMapUid, out var midMapComp))
+                {
+                    break;
+                }
+
+                _mapSystem.FindGridsIntersecting(midMapComp.MapId, worldAabb, ref _gridsScratch, approx: true);
+                if (_gridsScratch.Count > 0)
+                {
+                    startStep = step;
+                    break;
+                }
+            }
+        }
+
         if (_gridsScratch.Count == 0)
         {
-            // No grid on Deck 0 inside the aperture (completely open space above): transmit full aperture box.
+            // No grid on Deck 0 or any intermediate deck inside the aperture: transmit full aperture box.
             EmitWorldQuad(
                 worldBounds.BottomLeft,
                 worldBounds.BottomRight,
@@ -341,6 +385,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             return;
         }
 
+        var remainingSteps = depthSteps - startStep;
         for (var g = 0; g < _gridsScratch.Count; g++)
         {
             var upperGrid = _gridsScratch[g];
@@ -350,12 +395,12 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
             var upperCache = _openingCache.EnsureCache(upperGrid.Owner, upperGrid.Comp);
 
-            // For multi-deck drops (depthSteps >= 2), intersect Deck 0's open mask with intermediate decks' open masks
-            // so solid floors on Deck -1 block Deck 0 light from reaching Deck -2.
+            // For multi-deck drops, intersect the highest intersecting grid's open mask with deeper
+            // intermediate decks' open masks so solid floors block overhead light from skipping through them.
             _intermediateCachesScratch.Clear();
-            if (depthSteps >= 2 && _deckQuery.HasComp(upperGrid.Owner))
+            if (remainingSteps >= 2 && _deckQuery.HasComp(upperGrid.Owner))
             {
-                for (var step = 1; step < depthSteps; step++)
+                for (var step = 1; step < remainingSteps; step++)
                 {
                     if (_zLevels.TryGetDeckGridOffset(upperGrid.Owner, -step, out var midGridUid) &&
                         _gridQuery.TryComp(midGridUid, out var midGrid))

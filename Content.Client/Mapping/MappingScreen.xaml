@@ -4,83 +4,542 @@
     xmlns:widgets="clr-namespace:Content.Client.UserInterface.Systems.Chat.Widgets"
     xmlns:hotbar="clr-namespace:Content.Client.UserInterface.Systems.Hotbar.Widgets"
     xmlns:graphics="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
+    xmlns:ui="clr-namespace:Content.Client._Oxyd.UI"
     xmlns:mapping="clr-namespace:Content.Client.Mapping"
-    VerticalExpand="False"
-    VerticalAlignment="Bottom"
-    HorizontalAlignment="Center">
-    <SplitContainer Name="ScreenContainer" HorizontalExpand="True"
-                                     VerticalExpand="True" SplitWidth="0"
-                                     StretchDirection="TopLeft">
-        <BoxContainer Orientation="Vertical" VerticalExpand="True" Name="SpawnContainer" MinWidth="200" SetWidth="600">
-            <mapping:MappingPrototypeList Name="Prototypes" Access="Public" VerticalExpand="True" />
-            <BoxContainer Name="DecalContainer" Access="Public" Orientation="Horizontal"
-                          Visible="False">
-                <BoxContainer Orientation="Vertical" HorizontalExpand="True">
-                    <ColorSelectorSliders Name="DecalColorPicker" IsAlphaVisible="True" />
-                    <Button Name="DecalPickerOpen" Text="{Loc decal-placer-window-palette}"
-                            StyleClasses="ButtonSquare" />
-                </BoxContainer>
-                <BoxContainer Orientation="Vertical" HorizontalExpand="True">
-                    <CheckBox Name="DecalEnableAuto" Margin="0 0 0 10"
-                              Text="{Loc decal-placer-window-enable-auto}" />
-                    <CheckBox Name="DecalEnableSnap"
-                              Text="{Loc decal-placer-window-enable-snap}" />
-                    <CheckBox Name="DecalEnableCleanable"
-                              Text="{Loc decal-placer-window-enable-cleanable}" />
-                    <BoxContainer Name="DecalSpinBoxContainer" Orientation="Horizontal">
-                        <Label Text="{Loc decal-placer-window-rotation}" Margin="0 0 0 1" />
-                    </BoxContainer>
-                    <BoxContainer Orientation="Horizontal">
-                        <Label Text="{Loc decal-placer-window-zindex}" Margin="0 0 0 1" />
-                        <SpinBox Name="DecalZIndexSpinBox" HorizontalExpand="True" />
-                    </BoxContainer>
-                </BoxContainer>
-            </BoxContainer>
-            <BoxContainer Name="EntityContainer" Access="Public" Orientation="Horizontal"
-                          Visible="False">
-                <Button Name="EntityReplaceButton" Access="Public" ToggleMode="True"
-                        SetHeight="48"
-                        StyleClasses="ButtonSquare" Text="{Loc 'mapping-replace'}" HorizontalExpand="True" />
-                <OptionButton Name="EntityPlacementMode" Access="Public"
-                              SetHeight="48"
-                              StyleClasses="ButtonSquare" TooltipDelay="0"
-                              ToolTip="{Loc entity-spawn-window-override-menu-tooltip}"
-                              HorizontalExpand="True" />
-            </BoxContainer>
-            <BoxContainer Orientation="Horizontal">
-                <Button Name="EraseEntityButton" Access="Public" HorizontalExpand="True"
-                        SetHeight="48"
-                        ToggleMode="True" Text="{Loc 'mapping-erase-entity'}" StyleClasses="ButtonSquare" />
-                <Button Name="EraseDecalButton" Access="Public" HorizontalExpand="True"
-                        SetHeight="48"
-                        ToggleMode="True" Text="{Loc 'mapping-erase-decal'}" StyleClasses="ButtonSquare" />
-            </BoxContainer>
-            <widgets:ChatBox Visible="False" />
-        </BoxContainer>
-        <LayoutContainer Name="ViewportContainer" HorizontalExpand="True" VerticalExpand="True">
-            <controls:MainViewport Name="MainViewport"/>
-            <hotbar:HotbarGui Name="Hotbar" />
-            <PanelContainer Name="Actions" VerticalExpand="True" HorizontalExpand="True"
-                            MaxHeight="48">
-                <PanelContainer.PanelOverride>
-                    <graphics:StyleBoxFlat BackgroundColor="#222222AA" />
-                </PanelContainer.PanelOverride>
-                <BoxContainer Orientation="Horizontal" Margin="15 10">
-                    <mapping:MappingActionsButton
-                        Name="Add" Access="Public" Disabled="True" ToolTip="" Visible="False" />
-                    <mapping:MappingActionsButton Name="Fill" Access="Public"
-                                                  ToolTip="" Visible="False" />
-                    <mapping:MappingActionsButton Name="Grab" Access="Public"
-                                                  ToolTip="" Visible="False" />
-                    <mapping:MappingActionsButton Name="Move" Access="Public"
-                                                  ToolTip="" Visible="False" />
-                    <mapping:MappingActionsButton Name="Pick" Access="Public"
-                                                  ToolTip="Pick (Hold 5)" />
-                    <mapping:MappingActionsButton Name="Delete" Access="Public"
-                                                  ToolTip="Delete (Hold 6)" />
-                    <mapping:MappingActionsButton Name="Flip" Access="Public" ToggleMode="False"/>
-                </BoxContainer>
-            </PanelContainer>
-        </LayoutContainer>
-    </SplitContainer>
+    VerticalExpand="True"
+    HorizontalExpand="True"
+    VerticalAlignment="Stretch"
+    HorizontalAlignment="Stretch">
+    <controls:ContentBoxContainer Name="MainRow"
+                                  Orientation="Horizontal"
+                                  HorizontalExpand="True"
+                                  VerticalExpand="True"
+                                  RectClipContent="True">
+        <ui:ContentTexturePanel Name="SpawnPanel"
+                                TexturePath="/Textures/Oxyd/erisported/UI/ErisStyle.png"
+                                PatchMargin="8"
+                                TextureScaleUniform="2"
+                                HorizontalExpand="False"
+                                VerticalExpand="True"
+                                RectClipContent="True">
+            <controls:ContentBoxContainer Name="SpawnContainer"
+                                          Orientation="Vertical"
+                                          SeparationOverride="6"
+                                          HorizontalExpand="True"
+                                          VerticalExpand="True"
+                                          RectClipContent="True">
+                <!-- Mode Tabs: Categories / Entities / Tiles / Decals -->
+                <controls:ContentBoxContainer Name="ModeTabsRow"
+                                              Orientation="Horizontal"
+                                              SeparationOverride="4"
+                                              HorizontalExpand="True">
+                    <controls:ContentButton Name="ModeCategoriesButton"
+                                            Access="Public"
+                                            ToggleMode="True"
+                                            HorizontalExpand="True"
+                                            MinHeight="28"
+                                            Text="Categories"
+                                            ToolTip="Locally persisted custom and default categories" />
+                    <controls:ContentButton Name="ModeEntitiesButton"
+                                            Access="Public"
+                                            ToggleMode="True"
+                                            HorizontalExpand="True"
+                                            MinHeight="28"
+                                            Text="Entities"
+                                            ToolTip="Browse and place entities" />
+                    <controls:ContentButton Name="ModeTilesButton"
+                                            Access="Public"
+                                            ToggleMode="True"
+                                            HorizontalExpand="True"
+                                            MinHeight="28"
+                                            Text="Tiles"
+                                            ToolTip="Browse, place, and remove floor tiles" />
+                    <controls:ContentButton Name="ModeDecalsButton"
+                                            Access="Public"
+                                            ToggleMode="True"
+                                            HorizontalExpand="True"
+                                            MinHeight="28"
+                                            Text="Decals"
+                                            ToolTip="Browse and place decals" />
+                </controls:ContentBoxContainer>
+
+                <!-- Category Management Bar (visible in Categories mode) -->
+                <controls:ContentPanelContainer Name="CategoryManagePanel"
+                                                Access="Public"
+                                                Visible="False"
+                                                HorizontalExpand="True"
+                                                RectClipContent="True">
+                    <controls:ContentPanelContainer.PanelOverride>
+                        <graphics:StyleBoxFlat BackgroundColor="#101822"
+                                               BorderColor="#2C3A4D"
+                                               BorderThickness="1"
+                                               ContentMarginTopOverride="5"
+                                               ContentMarginBottomOverride="5"
+                                               ContentMarginLeftOverride="5"
+                                               ContentMarginRightOverride="5" />
+                    </controls:ContentPanelContainer.PanelOverride>
+                    <controls:ContentBoxContainer Orientation="Vertical"
+                                                  SeparationOverride="4"
+                                                  HorizontalExpand="True">
+                        <controls:ContentBoxContainer Orientation="Horizontal"
+                                                      SeparationOverride="4"
+                                                      HorizontalExpand="True">
+                            <controls:ContentLineEdit Name="CategoryNameInput"
+                                                      Access="Public"
+                                                      PlaceHolder="Category name..."
+                                                      MinHeight="26"
+                                                      HorizontalExpand="True" />
+                            <controls:ContentButton Name="CategoryAddButton"
+                                                    Access="Public"
+                                                    MinHeight="26"
+                                                    MinWidth="46"
+                                                    Text="+ New"
+                                                    ToolTip="Create a new local category" />
+                        </controls:ContentBoxContainer>
+                        <controls:ContentBoxContainer Orientation="Horizontal"
+                                                      SeparationOverride="4"
+                                                      HorizontalExpand="True">
+                            <controls:ContentButton Name="CategoryRenameButton"
+                                                    Access="Public"
+                                                    HorizontalExpand="True"
+                                                    MinHeight="24"
+                                                    Text="Rename"
+                                                    ToolTip="Rename the selected category to the text above" />
+                            <controls:ContentButton Name="CategoryDeleteButton"
+                                                    Access="Public"
+                                                    HorizontalExpand="True"
+                                                    MinHeight="24"
+                                                    Text="Delete"
+                                                    ToolTip="Delete the selected category" />
+                            <controls:ContentButton Name="CategoryResetButton"
+                                                    Access="Public"
+                                                    HorizontalExpand="True"
+                                                    MinHeight="24"
+                                                    Text="Reset"
+                                                    ToolTip="Restore default mapping categories" />
+                        </controls:ContentBoxContainer>
+                    </controls:ContentBoxContainer>
+                </controls:ContentPanelContainer>
+
+                <mapping:MappingPrototypeList Name="Prototypes"
+                                              Access="Public"
+                                              VerticalExpand="True"
+                                              HorizontalExpand="True" />
+
+                <!-- Add Currently Selected Item to Category -->
+                <controls:ContentPanelContainer Name="AddToCategoryContainer"
+                                                Access="Public"
+                                                Visible="False"
+                                                HorizontalExpand="True"
+                                                RectClipContent="True">
+                    <controls:ContentPanelContainer.PanelOverride>
+                        <graphics:StyleBoxFlat BackgroundColor="#101822"
+                                               BorderColor="#2C3A4D"
+                                               BorderThickness="1"
+                                               ContentMarginTopOverride="4"
+                                               ContentMarginBottomOverride="4"
+                                               ContentMarginLeftOverride="6"
+                                               ContentMarginRightOverride="6" />
+                    </controls:ContentPanelContainer.PanelOverride>
+                    <controls:ContentBoxContainer Orientation="Horizontal"
+                                                  SeparationOverride="4"
+                                                  HorizontalExpand="True">
+                        <controls:ContentBoxContainer Name="CategoryTargetHost"
+                                                      Orientation="Horizontal"
+                                                      HorizontalExpand="True" />
+                        <controls:ContentButton Name="AddSelectedToCategoryButton"
+                                                Access="Public"
+                                                MinHeight="26"
+                                                MinWidth="68"
+                                                Text="+ Save"
+                                                ToolTip="Add the currently selected item to the chosen category" />
+                    </controls:ContentBoxContainer>
+                </controls:ContentPanelContainer>
+
+                <!-- Tile Tools Panel -->
+                <controls:ContentPanelContainer Name="TileContainer"
+                                                Access="Public"
+                                                Visible="False"
+                                                HorizontalExpand="True"
+                                                RectClipContent="True">
+                    <controls:ContentPanelContainer.PanelOverride>
+                        <graphics:StyleBoxFlat BackgroundColor="#101822"
+                                               BorderColor="#2C3A4D"
+                                               BorderThickness="1"
+                                               ContentMarginTopOverride="6"
+                                               ContentMarginBottomOverride="6"
+                                               ContentMarginLeftOverride="6"
+                                               ContentMarginRightOverride="6" />
+                    </controls:ContentPanelContainer.PanelOverride>
+                    <controls:ContentBoxContainer Orientation="Vertical"
+                                                  SeparationOverride="4"
+                                                  HorizontalExpand="True">
+                        <controls:ContentBoxContainer Name="TilePlacementModeHost"
+                                                      Orientation="Horizontal"
+                                                      HorizontalExpand="True" />
+                        <controls:ContentBoxContainer Orientation="Horizontal"
+                                                      SeparationOverride="4"
+                                                      HorizontalExpand="True">
+                            <controls:ContentButton Name="TileRemoveQuickButton"
+                                                    Access="Public"
+                                                    ToggleMode="True"
+                                                    MinHeight="28"
+                                                    Text="Remove Tile (Space)"
+                                                    ToolTip="Place Space tiles to remove floor tiles"
+                                                    HorizontalExpand="True" />
+                            <controls:ContentButton Name="TileOpenSpaceQuickButton"
+                                                    Access="Public"
+                                                    ToggleMode="True"
+                                                    MinHeight="28"
+                                                    Text="Open Space (Z)"
+                                                    ToolTip="Place OpenSpace tiles for Multi-Z openings"
+                                                    HorizontalExpand="True" />
+                        </controls:ContentBoxContainer>
+                    </controls:ContentBoxContainer>
+                </controls:ContentPanelContainer>
+
+                <controls:ContentPanelContainer Name="DecalContainer"
+                                                Access="Public"
+                                                Visible="False"
+                                                HorizontalExpand="True"
+                                                MaxHeight="270"
+                                                RectClipContent="True">
+                    <controls:ContentPanelContainer.PanelOverride>
+                        <graphics:StyleBoxFlat BackgroundColor="#101822"
+                                               BorderColor="#2C3A4D"
+                                               BorderThickness="1"
+                                               ContentMarginTopOverride="6"
+                                               ContentMarginBottomOverride="6"
+                                               ContentMarginLeftOverride="6"
+                                               ContentMarginRightOverride="6" />
+                    </controls:ContentPanelContainer.PanelOverride>
+                    <controls:ContentScrollContainer HScrollEnabled="False"
+                                                     VScrollEnabled="True"
+                                                     HorizontalExpand="True"
+                                                     VerticalExpand="True"
+                                                     RectClipContent="True">
+                        <controls:ContentBoxContainer Orientation="Vertical"
+                                                      SeparationOverride="5"
+                                                      HorizontalExpand="True">
+                            <mapping:MappingDecalColorPicker Name="DecalColorPicker"
+                                                             Access="Public"
+                                                             HorizontalExpand="True" />
+                            <controls:ContentWrapContainer HorizontalSeparation="4"
+                                                           VerticalSeparation="4"
+                                                           HorizontalExpand="True">
+                                <controls:ContentCheckBox Name="DecalEnableAuto"
+                                                          Access="Public"
+                                                          MinHeight="24"
+                                                          Text="{Loc decal-placer-window-enable-auto}" />
+                                <controls:ContentCheckBox Name="DecalEnableSnap"
+                                                          Access="Public"
+                                                          MinHeight="24"
+                                                          Text="{Loc decal-placer-window-enable-snap}" />
+                                <controls:ContentCheckBox Name="DecalEnableCleanable"
+                                                          Access="Public"
+                                                          MinHeight="24"
+                                                          Text="{Loc decal-placer-window-enable-cleanable}" />
+                            </controls:ContentWrapContainer>
+                            <controls:ContentBoxContainer Name="DecalSpinBoxContainer"
+                                                          Orientation="Horizontal"
+                                                          SeparationOverride="6"
+                                                          HorizontalExpand="True">
+                                <controls:ContentLabel Text="{Loc decal-placer-window-rotation}"
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       VerticalAlignment="Center"
+                                                       MinWidth="76"
+                                                       FontColorOverride="#A8C4D8" />
+                            </controls:ContentBoxContainer>
+                            <controls:ContentBoxContainer Name="DecalZIndexRow"
+                                                          Orientation="Horizontal"
+                                                          SeparationOverride="6"
+                                                          HorizontalExpand="True">
+                                <controls:ContentLabel Text="{Loc decal-placer-window-zindex}"
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       VerticalAlignment="Center"
+                                                       MinWidth="76"
+                                                       FontColorOverride="#A8C4D8" />
+                            </controls:ContentBoxContainer>
+                        </controls:ContentBoxContainer>
+                    </controls:ContentScrollContainer>
+                </controls:ContentPanelContainer>
+
+                <controls:ContentPanelContainer Name="EntityContainer"
+                                                Access="Public"
+                                                Visible="False"
+                                                HorizontalExpand="True"
+                                                RectClipContent="True">
+                    <controls:ContentPanelContainer.PanelOverride>
+                        <graphics:StyleBoxFlat BackgroundColor="#101822"
+                                               BorderColor="#2C3A4D"
+                                               BorderThickness="1"
+                                               ContentMarginTopOverride="6"
+                                               ContentMarginBottomOverride="6"
+                                               ContentMarginLeftOverride="6"
+                                               ContentMarginRightOverride="6" />
+                    </controls:ContentPanelContainer.PanelOverride>
+                    <controls:ContentBoxContainer Orientation="Vertical"
+                                                  SeparationOverride="4"
+                                                  HorizontalExpand="True">
+                        <controls:ContentBoxContainer Name="EntityPlacementModeHost"
+                                                      Orientation="Horizontal"
+                                                      HorizontalExpand="True" />
+                        <controls:ContentButton Name="EntityReplaceButton"
+                                                Access="Public"
+                                                ToggleMode="True"
+                                                MinHeight="28"
+                                                Text="{Loc 'mapping-replace'}"
+                                                HorizontalExpand="True" />
+                    </controls:ContentBoxContainer>
+                </controls:ContentPanelContainer>
+
+                <controls:ContentBoxContainer Orientation="Horizontal"
+                                              SeparationOverride="4"
+                                              HorizontalExpand="True">
+                    <controls:ContentButton Name="EraseEntityButton"
+                                            Access="Public"
+                                            HorizontalExpand="True"
+                                            MinHeight="30"
+                                            ToggleMode="True"
+                                            Text="{Loc 'mapping-erase-entity'}" />
+                    <controls:ContentButton Name="EraseTileButton"
+                                            Access="Public"
+                                            HorizontalExpand="True"
+                                            MinHeight="30"
+                                            ToggleMode="True"
+                                            Text="Remove Tile"
+                                            ToolTip="Remove floor tiles by placing Space" />
+                    <controls:ContentButton Name="EraseDecalButton"
+                                            Access="Public"
+                                            HorizontalExpand="True"
+                                            MinHeight="30"
+                                            ToggleMode="True"
+                                            Text="{Loc 'mapping-erase-decal'}" />
+                </controls:ContentBoxContainer>
+
+                <widgets:ChatBox Visible="False" />
+            </controls:ContentBoxContainer>
+        </ui:ContentTexturePanel>
+
+        <mapping:MappingSplitHandle Name="ResizeHandle" Access="Public" />
+
+        <controls:ContentPanelContainer Name="ViewportContainer"
+                                        HorizontalExpand="True"
+                                        VerticalExpand="True"
+                                        RectClipContent="True">
+            <ui:OxTag Tag="ViewportContainer" />
+            <LayoutContainer Name="ViewportOverlay"
+                             HorizontalExpand="True"
+                             VerticalExpand="True">
+                <controls:MainViewport Name="MainViewport"
+                                       HorizontalExpand="True"
+                                       VerticalExpand="True">
+                    <ui:OxTag Tag="Viewport" />
+                </controls:MainViewport>
+
+                <controls:ContentBoxContainer Name="OverlayColumn"
+                                              Orientation="Vertical"
+                                              HorizontalExpand="True"
+                                              VerticalExpand="True"
+                                              Margin="6"
+                                              SeparationOverride="6"
+                                              MouseFilter="Ignore">
+                    <controls:ContentPanelContainer Name="Actions"
+                                                    HorizontalExpand="True"
+                                                    VerticalExpand="False"
+                                                    VerticalAlignment="Top"
+                                                    MouseFilter="Stop">
+                        <controls:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#111924E0"
+                                                   BorderColor="#2C3A4D"
+                                                   BorderThickness="1"
+                                                   ContentMarginTopOverride="4"
+                                                   ContentMarginBottomOverride="4"
+                                                   ContentMarginLeftOverride="6"
+                                                   ContentMarginRightOverride="6" />
+                        </controls:ContentPanelContainer.PanelOverride>
+                        <controls:ContentWrapContainer Name="ActionsWrap"
+                                                       HorizontalSeparation="4"
+                                                       VerticalSeparation="4"
+                                                       HorizontalExpand="True">
+                            <mapping:MappingActionsButton Name="Add" Access="Public" Disabled="True" ToolTip="" Visible="False" />
+                            <mapping:MappingActionsButton Name="Fill" Access="Public" ToolTip="" Visible="False" />
+                            <mapping:MappingActionsButton Name="Grab" Access="Public" ToolTip="" Visible="False" />
+                            <mapping:MappingActionsButton Name="Move" Access="Public" ToolTip="" Visible="False" />
+                            <mapping:MappingActionsButton Name="Pick" Access="Public" ToolTip="Pick (Hold 5)" />
+                            <mapping:MappingActionsButton Name="Delete" Access="Public" ToolTip="Delete (Hold 6)" />
+                            <mapping:MappingActionsButton Name="Flip" Access="Public" ToggleMode="False" ToolTip="Flip sidebar side" />
+                            <mapping:MappingActionsButton Name="Fullbright" Access="Public" ToolTip="{Loc 'mapping-fullbright-tooltip'}" />
+                            <controls:ContentPanelContainer MinSize="1 24" MaxSize="1 24" Margin="4 3" MouseFilter="Ignore">
+                                <controls:ContentPanelContainer.PanelOverride>
+                                    <graphics:StyleBoxFlat BackgroundColor="#2C3A4D" />
+                                </controls:ContentPanelContainer.PanelOverride>
+                            </controls:ContentPanelContainer>
+                            <!-- Network Overlay Toggles -->
+                            <controls:ContentBoxContainer Orientation="Horizontal"
+                                                          SeparationOverride="4"
+                                                          VerticalAlignment="Center">
+                                <controls:ContentButton Name="PowerOverlayButton"
+                                                        Access="Public"
+                                                        ToggleMode="True"
+                                                        Text="Power"
+                                                        MinHeight="28"
+                                                        MinWidth="58"
+                                                        ToolTip="Toggle colored Power Grid overlay (HV/MV/LV + Max Supply)" />
+                                <controls:ContentButton Name="AtmosOverlayButton"
+                                                        Access="Public"
+                                                        ToggleMode="True"
+                                                        Text="Atmos"
+                                                        MinHeight="28"
+                                                        MinWidth="58"
+                                                        ToolTip="Toggle colored Atmos Pipe overlay (Scrubbers &amp; Vents count)" />
+                                <controls:ContentButton Name="RouterOverlayButton"
+                                                        Access="Public"
+                                                        ToggleMode="True"
+                                                        Text="Router"
+                                                        MinHeight="28"
+                                                        MinWidth="60"
+                                                        ToolTip="Toggle colored Router Network overlay (Coverage &amp; Links)" />
+                            </controls:ContentBoxContainer>
+                            <controls:ContentPanelContainer MinSize="1 24" MaxSize="1 24" Margin="4 3" MouseFilter="Ignore">
+                                <controls:ContentPanelContainer.PanelOverride>
+                                    <graphics:StyleBoxFlat BackgroundColor="#2C3A4D" />
+                                </controls:ContentPanelContainer.PanelOverride>
+                            </controls:ContentPanelContainer>
+                            <controls:ContentBoxContainer Orientation="Horizontal"
+                                                          SeparationOverride="4"
+                                                          VerticalAlignment="Center">
+                                <controls:ContentLabel Name="ZLevelLabel"
+                                                       Access="Public"
+                                                       Text="Z: 0"
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       VerticalAlignment="Center"
+                                                       Margin="2 0 4 0"
+                                                       FontColorOverride="#E0F7FA" />
+                                <controls:ContentButton Name="ZMoveUpButton"
+                                                        Access="Public"
+                                                        Text="Z+"
+                                                        MinHeight="28"
+                                                        MinWidth="34"
+                                                        ToolTip="Move up a Z-level (PageUp)" />
+                                <controls:ContentButton Name="ZMoveDownButton"
+                                                        Access="Public"
+                                                        Text="Z-"
+                                                        MinHeight="28"
+                                                        MinWidth="34"
+                                                        ToolTip="Move down a Z-level (PageDown)" />
+                                <controls:ContentButton Name="ZExpandUpButton"
+                                                        Access="Public"
+                                                        Text="+Deck Up"
+                                                        MinHeight="28"
+                                                        ToolTip="Expand grid upward (create aligned Z+1 deck)" />
+                                <controls:ContentButton Name="ZExpandDownButton"
+                                                        Access="Public"
+                                                        Text="+Deck Down"
+                                                        MinHeight="28"
+                                                        ToolTip="Expand grid downward (create aligned Z-1 deck)" />
+                            </controls:ContentBoxContainer>
+                        </controls:ContentWrapContainer>
+                    </controls:ContentPanelContainer>
+
+                    <!-- Multi-Z Save Warning Alert Banner (shown when trying to save normally on a Multi-Z map) -->
+                    <controls:ContentPanelContainer Name="MultiZSaveAlertPanel"
+                                                    Access="Public"
+                                                    Visible="False"
+                                                    HorizontalExpand="True"
+                                                    VerticalExpand="False"
+                                                    MouseFilter="Stop">
+                        <controls:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#3B1A12F0"
+                                                   BorderColor="#FF6B3D"
+                                                   BorderThickness="2"
+                                                   ContentMarginTopOverride="8"
+                                                   ContentMarginBottomOverride="8"
+                                                   ContentMarginLeftOverride="10"
+                                                   ContentMarginRightOverride="10" />
+                        </controls:ContentPanelContainer.PanelOverride>
+                        <controls:ContentBoxContainer Orientation="Vertical"
+                                                      SeparationOverride="6"
+                                                      HorizontalExpand="True">
+                            <controls:ContentLabel Name="MultiZSaveAlertTitle"
+                                                   Access="Public"
+                                                   Text="WARNING: Multi-Z Map Detected — Do Not Use Normal Save!"
+                                                   WordWrap="True"
+                                                   Selectable="False"
+                                                   FontColorOverride="#FFAE42" />
+                            <controls:ContentLabel Name="MultiZSaveAlertBody"
+                                                   Access="Public"
+                                                   Text="You are editing a Multi-Z map. Normal saving (Ctrl+S / savemap / savegrid) will not create the Multi-Z folder structure. Use console commands: mz_savemap &lt;folderPath&gt; or mz_save &lt;assemblyOrGridNetEntity&gt; &lt;folderPath&gt;."
+                                                   WordWrap="True"
+                                                   Selectable="True"
+                                                   FontColorOverride="#FFE5D9" />
+                            <controls:ContentBoxContainer Orientation="Horizontal"
+                                                          SeparationOverride="6"
+                                                          HorizontalExpand="False">
+                                <controls:ContentButton Name="MultiZSaveAlertDismissButton"
+                                                        Access="Public"
+                                                        MinHeight="26"
+                                                        Text="Cancel Save (Recommended)" />
+                                <controls:ContentButton Name="MultiZSaveAlertProceedButton"
+                                                        Access="Public"
+                                                        MinHeight="26"
+                                                        Text="Save Single YAML Anyway" />
+                            </controls:ContentBoxContainer>
+                        </controls:ContentBoxContainer>
+                    </controls:ContentPanelContainer>
+
+                    <!-- Network Overlay Summary HUD (shown when any overlay is active) -->
+                    <controls:ContentPanelContainer Name="OverlayStatsPanel"
+                                                    Access="Public"
+                                                    Visible="False"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    MouseFilter="Ignore">
+                        <controls:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#0D1520D8"
+                                                   BorderColor="#2C4A66"
+                                                   BorderThickness="1"
+                                                   ContentMarginTopOverride="6"
+                                                   ContentMarginBottomOverride="6"
+                                                   ContentMarginLeftOverride="8"
+                                                   ContentMarginRightOverride="8" />
+                        </controls:ContentPanelContainer.PanelOverride>
+                        <controls:ContentLabel Name="OverlayStatsLabel"
+                                               Access="Public"
+                                               Text=""
+                                               WordWrap="False"
+                                               Selectable="False"
+                                               FontColorOverride="#D8EEF8" />
+                    </controls:ContentPanelContainer>
+
+                    <controls:ContentControl VerticalExpand="True" MouseFilter="Ignore" />
+
+                    <controls:ContentBoxContainer Name="BottomBar"
+                                                  Orientation="Horizontal"
+                                                  HorizontalExpand="True"
+                                                  VerticalExpand="False"
+                                                  VerticalAlignment="Bottom"
+                                                  SetHeight="64"
+                                                  MouseFilter="Ignore">
+                        <controls:ContentControl HorizontalExpand="True" MouseFilter="Ignore" />
+                        <hotbar:HotbarGui Name="Hotbar"
+                                          Access="Protected"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          HorizontalExpand="False" />
+                        <controls:ContentControl HorizontalExpand="True" MouseFilter="Ignore" />
+                    </controls:ContentBoxContainer>
+                </controls:ContentBoxContainer>
+            </LayoutContainer>
+        </controls:ContentPanelContainer>
+    </controls:ContentBoxContainer>
+
+    <LayoutContainer Name="DropdownOverlay"
+                     Access="Public"
+                     MouseFilter="Ignore"
+                     HorizontalExpand="True"
+                     VerticalExpand="True" />
 </mapping:MappingScreen>

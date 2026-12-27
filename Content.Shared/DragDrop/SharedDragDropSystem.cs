@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.ZLevels.Movement;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Interaction;
 
@@ -7,6 +8,7 @@ public abstract partial class SharedDragDropSystem : EntitySystem
 {
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedZMovementSystem _zMovement = default!;
 
     public override void Initialize()
     {
@@ -27,10 +29,14 @@ public abstract partial class SharedDragDropSystem : EntitySystem
         if (user == null || !_actionBlockerSystem.CanInteract(user.Value, target))
             return;
 
+        // Allow self-dragging from above an open cutout down onto a climbable/chair on Deck(z - 1).
+        var isCrossZClimbDown = _zMovement.IsCrossZClimbDownCandidate(user.Value, dragged, target);
+
         // must be in range of both the target and the object they are drag / dropping
         // Client also does this check but ya know we gotta validate it.
-        if (!_interaction.InRangeUnobstructed(user.Value, dragged, popup: true)
-            || !_interaction.InRangeUnobstructed(user.Value, target, popup: true))
+        if (!isCrossZClimbDown &&
+            (!_interaction.InRangeUnobstructed(user.Value, dragged, popup: true)
+            || !_interaction.InRangeUnobstructed(user.Value, target, popup: true)))
         {
             return;
         }

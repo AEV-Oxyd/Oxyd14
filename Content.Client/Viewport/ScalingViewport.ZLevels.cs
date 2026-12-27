@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Client.Light;
 using Content.Client.Parallax;
+using Content.Client._Oxyd.ZLevels.LookUp;
 using Content.Client._Oxyd.ZLevels.Rendering;
+using Content.Client._Oxyd.ZLevels.Systems;
 using Content.Shared._Oxyd;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Robust.Client.Graphics;
+using Robust.Client.Player;
 using Robust.Shared.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -20,25 +24,32 @@ public sealed partial class ScalingViewport
     private const string ZDeckCompositeShaderId = "ZDeckComposite";
     private const string ZDeckLowerCompositeShaderId = "ZDeckLowerComposite";
     private const string ZDeckCopyShaderId = "ZDeckCopy";
+    private const string ZLookUpOverlayShaderId = "ZLookUpOverlayComposite";
     private const float ZCropPaddingPx = 8f;
     private const int ZAuxBucketPx = 64;
     private const int ZCopyTargetBucketPx = 128;
 
+    private static readonly Vector3 ZLookUpOverlayTint = new(0.94f, 0.98f, 1.06f);
+
     private IClydeViewport? _zAuxViewport;
     private IClydeViewport? _zStairAuxViewport;
+    private IClydeViewport? _zUpperAuxViewport;
     private IRenderTexture? _zDeck0CopyTarget;
     private ShaderInstance? _zDeckCompositeShader;
     private ShaderInstance? _zDeckLowerCompositeShader;
     private ShaderInstance? _zDeckCopyShader;
+    private ShaderInstance? _zLookUpOverlayShader;
     private SharedMapSystem? _zMapSys;
     private SharedZLevelsSystem? _zLevelsSys;
     private ZOpeningCacheSystem? _zOpeningCacheSys;
     private SharedTransformSystem? _zTransformSys;
+    private ClientZLookUpSystem? _zLookUpSys;
     private readonly OxydZEye _zAuxEye = new();
     private readonly List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> _visibleLowerDecks = new();
 
     private float _zDarkenAlpha = OxydCvars.ZDarkenAlphaPerLevel.DefaultValue;
     private int _zMaxBelowRender = OxydCvars.ZMaxBelowRender.DefaultValue;
+    private float _zLookUpOverlayAlpha = OxydCvars.ZLookUpOverlayAlpha.DefaultValue;
 
     private bool _zHasPrevLowerLight;
     private EntityUid _zPrevLowerLightMapUid = EntityUid.Invalid;
@@ -67,6 +78,7 @@ public sealed partial class ScalingViewport
     {
         _cfg.OnValueChanged(OxydCvars.ZDarkenAlphaPerLevel, v => _zDarkenAlpha = Math.Clamp(v, 0.05f, 0.85f), true);
         _cfg.OnValueChanged(OxydCvars.ZMaxBelowRender, v => _zMaxBelowRender = Math.Clamp(v, 0, 10), true);
+        _cfg.OnValueChanged(OxydCvars.ZLookUpOverlayAlpha, v => _zLookUpOverlayAlpha = Math.Clamp(v, 0.15f, 1.0f), true);
     }
 
     private void DisposeZLevelViewports()
@@ -77,19 +89,27 @@ public sealed partial class ScalingViewport
         _zStairAuxViewport?.Dispose();
         _zStairAuxViewport = null;
 
+        _zUpperAuxViewport?.Dispose();
+        _zUpperAuxViewport = null;
+
         _zDeck0CopyTarget?.Dispose();
         _zDeck0CopyTarget = null;
 
         _zDeckLowerCompositeShader?.Dispose();
         _zDeckLowerCompositeShader = null;
 
+        _zLookUpOverlayShader?.Dispose();
+        _zLookUpOverlayShader = null;
+
         _zMapSys = null;
         _zLevelsSys = null;
         _zOpeningCacheSys = null;
         _zTransformSys = null;
+        _zLookUpSys = null;
 
         ResetPrevLowerLightCache();
         DisposeZStairResources();
+        DisposeZLadderResources();
     }
 
     private void ResetPrevLowerLightCache()
@@ -177,6 +197,10 @@ public sealed partial class ScalingViewport
 
         var openingCache = _zOpeningCacheSys ??= _entityManager.System<ZOpeningCacheSystem>();
 
+        var prof = PerfFpsTelemetrySystem.Enabled;
+        var sw = PerfFpsTelemetrySystem.SharedWatch;
+        var tStart = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
+
         // Collect LOS-culled, cascade-pruned, non-empty visible lower decks with tight world aperture bounds
         _visibleLowerDecks.Clear();
         var worldBounds = ComputeViewportWorldBox(_eye, _viewport);
@@ -195,6 +219,15 @@ public sealed partial class ScalingViewport
 
         // Collect visible upward & downward stair portals once for both aperture unioning and compositing
         CollectVisibleStairPortals(currentMapUid, worldBounds);
+        var tAfterCollect = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
+        if (prof)
+        {
+            PerfFpsTelemetrySystem.VpFrames++;
+            PerfFpsTelemetrySystem.VpCollectMs += tAfterCollect - tStart;
+            PerfFpsTelemetrySystem.VpLowerDeckSum += _visibleLowerDecks.Count;
+            PerfFpsTelemetrySystem.VpStairUpSum += _visibleUpwardPortals.Count;
+            PerfFpsTelemetrySystem.VpStairDnSum += _visibleDownwardPortals.Count;
+        }
 
         // Fast-path early-out: zero lower decks visible -> vanilla single pass on _viewport with 0 extra GPU cost!
         if (_visibleLowerDecks.Count == 0)
@@ -203,8 +236,24 @@ public sealed partial class ScalingViewport
             _viewport.Eye = _eye;
             _viewport.ClearColor = Color.Black;
             ZLevelRenderContext.ActiveLightSource = null;
+            var t0 = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
             _viewport.Render();
+            var t1 = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
             RenderStairPortals(handle, currentMapUid, hasReusableDeckNeg1: false, default);
+            var t2 = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
+            RenderLadderPreview(handle, currentMapUid, hasReusableDeckNeg1: false, default);
+            var t3 = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
+            RenderLookUpOverlayIfActive(handle, currentMapUid);
+            if (prof)
+            {
+                var t4 = sw.Elapsed.TotalMilliseconds;
+                PerfFpsTelemetrySystem.VpDeck0Ms += t1 - t0;
+                PerfFpsTelemetrySystem.VpStairMs += t2 - t1;
+                PerfFpsTelemetrySystem.VpLadderMs += t3 - t2;
+                PerfFpsTelemetrySystem.VpLookUpMs += t4 - t3;
+                PerfFpsTelemetrySystem.VpTotalMs += t4 - tStart;
+            }
+
             return;
         }
 
@@ -239,10 +288,13 @@ public sealed partial class ScalingViewport
             ZLevelRenderContext.ActiveLightSource = null;
             _viewport.Render();
             RenderStairPortals(handle, currentMapUid, hasReusableDeckNeg1: false, default);
+            RenderLadderPreview(handle, currentMapUid, hasReusableDeckNeg1: false, default);
+            RenderLookUpOverlayIfActive(handle, currentMapUid);
             return;
         }
 
         _overlayManager.TryGetOverlay<ZLightTransmissionOverlay>(out var zLightOverlay);
+        _overlayManager.TryGetOverlay<BeforeLightTargetOverlay>(out var beforeLightOverlay);
 
         // Keep Deck 0 ALWAYS on _viewport so primary overlays (AO, LightBlur, GridStencil, WallMount, Heat/Vacuum)
         // never duplicate FBOs or thrash viewport caches onto auxiliary viewports.
@@ -265,17 +317,32 @@ public sealed partial class ScalingViewport
                 requireUpwardOnly: false,
                 out lowerSubtractTex);
 
+            Texture? lowerAmbientTex = null;
+            var lowerAmbOffset = Vector2.Zero;
+            var lowerAmbScale = Vector2.One;
+            beforeLightOverlay?.TryGetAmbientTexture(
+                _zAuxViewport,
+                _zPrevLowerLightMapId,
+                _zPrevLowerLightSize,
+                out lowerAmbientTex,
+                out lowerAmbOffset,
+                out lowerAmbScale);
+
             upwardLightSource = new ZLightTransmissionSource(
                 _zPrevLowerLightMapUid,
                 _zPrevLowerLightMapId,
                 _zAuxViewport.LightRenderTarget.Texture,
                 lowerSubtractTex,
+                lowerAmbientTex,
+                lowerAmbOffset,
+                lowerAmbScale,
                 _zPrevLowerLightWorldToLocal,
                 _zPrevLowerLightSize,
                 DepthSteps: 1,
                 IsDownwardFromAbove: false);
         }
 
+        var tDeck0Start = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
         _viewport.ClearColor = new Color(0f, 0f, 0f, 0f);
         ZLevelRenderContext.SuppressParallax = true;
         ZLevelRenderContext.ActiveLightSource = upwardLightSource;
@@ -289,6 +356,8 @@ public sealed partial class ScalingViewport
             ZLevelRenderContext.SuppressParallax = false;
             _viewport.ClearColor = Color.Black;
         }
+
+        var tLowerStart = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
 
         _zDeckCompositeShader ??= _prototypeManager.Index<ShaderPrototype>(ZDeckCompositeShaderId).Instance();
         _zDeckLowerCompositeShader ??= _prototypeManager.Index<ShaderPrototype>(ZDeckLowerCompositeShaderId).InstanceUnique();
@@ -350,6 +419,9 @@ public sealed partial class ScalingViewport
         var canTransmitDownward = upperLightingActive && upperLightSize.X > 0 && upperLightSize.Y > 0;
         var upperWorldToLocal = Matrix3x2.Identity;
         Texture? upperSubtractTex = null;
+        Texture? upperAmbientTex = null;
+        var upperAmbOffset = Vector2.Zero;
+        var upperAmbScale = Vector2.One;
         if (canTransmitDownward)
         {
             var upperLightScale = upperLightSize / (Vector2) _viewport.Size;
@@ -361,6 +433,13 @@ public sealed partial class ScalingViewport
                 savedEye.Position.MapId,
                 requireUpwardOnly: true,
                 out upperSubtractTex);
+            beforeLightOverlay?.TryGetAmbientTexture(
+                _viewport,
+                savedEye.Position.MapId,
+                upperLightSize,
+                out upperAmbientTex,
+                out upperAmbOffset,
+                out upperAmbScale);
         }
 
         var lowerCompositeShader = _zDeckLowerCompositeShader;
@@ -389,6 +468,9 @@ public sealed partial class ScalingViewport
                     savedEye.Position.MapId,
                     _viewport.LightRenderTarget.Texture,
                     upperSubtractTex,
+                    upperAmbientTex,
+                    upperAmbOffset,
+                    upperAmbScale,
                     upperWorldToLocal,
                     upperLightSize,
                     depthBelow,
@@ -426,27 +508,79 @@ public sealed partial class ScalingViewport
             var darkenLinear = ComputeLinearDarkenScale(_zDarkenAlpha, depthBelow);
             lowerCompositeShader.SetParameter("darkenScale", new Vector3(darkenLinear, darkenLinear, darkenLinear));
 
+            // On the final (topmost) lower deck pass, composite Deck 0's saved aperture back over the
+            // darkened lower stack in the exact same RenderInRenderTarget pass to eliminate an extra FBO switch.
+            var isFinalLowerPass = i == 0;
             handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
             {
                 var screen = handle.DrawingHandleScreen;
                 screen.UseShader(lowerCompositeShader);
                 screen.DrawTextureRect(auxViewport.RenderTarget.Texture, destRect);
+
+                if (isFinalLowerPass)
+                {
+                    screen.UseShader(_zDeckCompositeShader);
+                    screen.DrawTextureRectRegion(deck0Copy.Texture, copyRect, subRegion: copyLocalRect);
+                }
+
                 screen.UseShader(null);
             }, clearColor: null);
         }
 
-        // Composite Deck 0's saved aperture back over the darkened lower stack
-        // (alpha=1 solid floors/FOV walls restore Deck 0 cleanly; alpha=0 openings reveal darkened lower decks!)
+        // Phase 7 hook: composite bidirectional stair portals (reuses Deck -1 in _zAuxViewport with 0 extra render pass!)
+        var tStairStart = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
+        RenderStairPortals(handle, currentMapUid, hasReusableDeckNeg1: deckNeg1Rendered, lowerCrop);
+        var tLadderStart = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
+        RenderLadderPreview(handle, currentMapUid, hasReusableDeckNeg1: deckNeg1Rendered, lowerCrop);
+        var tLookUpStart = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
+        RenderLookUpOverlayIfActive(handle, currentMapUid);
+        if (prof)
+        {
+            var tEnd = sw.Elapsed.TotalMilliseconds;
+            PerfFpsTelemetrySystem.VpDeck0Ms += tLowerStart - tDeck0Start;
+            PerfFpsTelemetrySystem.VpLowerAuxMs += tStairStart - tLowerStart;
+            PerfFpsTelemetrySystem.VpStairMs += tLadderStart - tStairStart;
+            PerfFpsTelemetrySystem.VpLadderMs += tLookUpStart - tLadderStart;
+            PerfFpsTelemetrySystem.VpLookUpMs += tEnd - tLookUpStart;
+            PerfFpsTelemetrySystem.VpTotalMs += tEnd - tStart;
+        }
+    }
+
+    private void RenderLookUpOverlayIfActive(IRenderHandle handle, EntityUid currentMapUid)
+    {
+        if (_viewport == null || _eye == null || _eye.Position.MapId == MapId.Nullspace)
+            return;
+
+        var lookUpSys = _zLookUpSys ??= _entityManager.System<ClientZLookUpSystem>();
+        if (!lookUpSys.TryGetLocalLookUpOverlay(out _, out var upperMapId, out var upperDepth))
+            return;
+
+        var downscale = ComputeAuxDownscaleFactor();
+        var auxW = Math.Max(1, _viewport.Size.X / downscale);
+        var auxH = Math.Max(1, _viewport.Size.Y / downscale);
+        var auxScale = _viewport.RenderScale / downscale;
+        var upperAux = EnsureZAuxViewport(ref _zUpperAuxViewport, new Vector2i(auxW, auxH), auxScale, "zlevels-lookup-upper-aux");
+
+        _zAuxEye.CopyAlignedFrom(_eye, upperMapId, upperDepth, isPrimary: false, drawParallax: false);
+        upperAux.ClearColor = new Color(0f, 0f, 0f, 0f);
+        upperAux.Eye = _zAuxEye;
+
+        ZLevelRenderContext.ActiveLightSource = null;
+        upperAux.Render();
+
+        _zLookUpOverlayShader ??= _prototypeManager.Index<ShaderPrototype>(ZLookUpOverlayShaderId).InstanceUnique();
+        _zLookUpOverlayShader.SetParameter("overlayAlpha", _zLookUpOverlayAlpha);
+        _zLookUpOverlayShader.SetParameter("tintColor", ZLookUpOverlayTint);
+
+        var fullRect = UIBox2.FromDimensions(Vector2.Zero, _viewport.Size);
+        var activeShader = _zLookUpOverlayShader;
         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
         {
             var screen = handle.DrawingHandleScreen;
-            screen.UseShader(_zDeckCompositeShader);
-            screen.DrawTextureRectRegion(deck0Copy.Texture, copyRect, subRegion: copyLocalRect);
+            screen.UseShader(activeShader);
+            screen.DrawTextureRect(upperAux.RenderTarget.Texture, fullRect);
             screen.UseShader(null);
         }, clearColor: null);
-
-        // Phase 7 hook: composite bidirectional stair portals (reuses Deck -1 in _zAuxViewport with 0 extra render pass!)
-        RenderStairPortals(handle, currentMapUid, hasReusableDeckNeg1: deckNeg1Rendered, lowerCrop);
     }
 
     private bool IsDeckLightingActive(EntityUid mapUid, IEye eye)
@@ -657,7 +791,11 @@ public sealed partial class ScalingViewport
     /// </summary>
     partial void RenderStairPortals(IRenderHandle handle, EntityUid currentMapUid, bool hasReusableDeckNeg1, ZCropRegion reusableDeckNeg1Crop);
 
+    partial void RenderLadderPreview(IRenderHandle handle, EntityUid currentMapUid, bool hasReusableDeckNeg1, ZCropRegion reusableDeckNeg1Crop);
+
     partial void DisposeZStairResources();
+
+    partial void DisposeZLadderResources();
 
     private static Box2 ComputeViewportWorldBox(IEye eye, IClydeViewport viewport)
     {

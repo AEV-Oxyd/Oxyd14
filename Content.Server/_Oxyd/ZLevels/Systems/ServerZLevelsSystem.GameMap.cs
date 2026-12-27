@@ -34,15 +34,20 @@ public sealed partial class ServerZLevelsSystem
 
     private bool _initializingSiblingZMaps;
 
-    public override void Initialize()
+    private void InitializeGameMap()
     {
-        base.Initialize();
-
         SubscribeLocalEvent<PostGameMapLoad>(OnPostGameMapLoad, after: [typeof(ServerStationSystem)]);
     }
 
     private void OnPostGameMapLoad(PostGameMapLoad ev)
     {
+        if (!MapSys.TryGetMap(ev.Map, out var masterMapUid))
+            return;
+
+        // If this map was already loaded from a saved multi-Z map file, ZMapNetwork & MultiZGrid already exist.
+        if (ZMapQuery.HasComp(masterMapUid.Value))
+            return;
+
         var proto = ev.GameMap;
         var hasCompanionDecks = proto.MultiZDecks is { Count: > 0 };
         if (!hasCompanionDecks && !proto.MultiZDebugShowcase)
@@ -61,9 +66,6 @@ public sealed partial class ServerZLevelsSystem
                 break;
             }
         }
-
-        if (!MapSys.TryGetMap(ev.Map, out var masterMapUid))
-            return;
 
         var isInitialized = MapSys.IsInitialized(ev.Map);
         var masterDepth = proto.MultiZMasterDepth;

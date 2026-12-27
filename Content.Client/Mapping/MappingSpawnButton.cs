@@ -1,0 +1,292 @@
+using System.Numerics;
+using Content.Client.UserInterface.Controls;
+using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
+using Robust.Shared.Input;
+using Robust.Shared.Maths;
+
+namespace Content.Client.Mapping;
+
+/// <summary>
+/// Lightweight entry describing a visible row in <see cref="MappingPrototypeList"/>.
+/// </summary>
+public sealed record MappingTreeEntry(
+    MappingPrototype Prototype,
+    int Depth,
+    string PathKey,
+    bool IsSearchResult)
+{
+    public bool HasChildren => !IsSearchResult && Prototype.Children is { Count: > 0 };
+}
+
+/// <summary>
+/// Recycled row control for <see cref="MappingPrototypeList"/> built strictly from Content controls.
+/// </summary>
+public sealed class MappingSpawnButton : ContentControl
+{
+    private const float IndentPerLevel = 14f;
+
+    private static readonly StyleBoxFlat StyleNormal = new()
+    {
+        BackgroundColor = Color.FromHex("#151D28"),
+        BorderColor = Color.FromHex("#243244"),
+        BorderThickness = new Thickness(1),
+    };
+
+    private static readonly StyleBoxFlat StyleCategory = new()
+    {
+        BackgroundColor = Color.FromHex("#192636"),
+        BorderColor = Color.FromHex("#2E445C"),
+        BorderThickness = new Thickness(1),
+    };
+
+    private static readonly StyleBoxFlat StyleHover = new()
+    {
+        BackgroundColor = Color.FromHex("#1C2F44"),
+        BorderColor = Color.FromHex("#00B8DE"),
+        BorderThickness = new Thickness(1),
+    };
+
+    private static readonly StyleBoxFlat StyleSelected = new()
+    {
+        BackgroundColor = Color.FromHex("#00D4FF38"),
+        BorderColor = Color.FromHex("#00D4FF"),
+        BorderThickness = new Thickness(1),
+    };
+
+    private readonly ContentPanelContainer _bgPanel;
+    private readonly ContentControl _indentSpacer;
+    private readonly ContentControl _collapsePlaceholder;
+
+    private bool _hovered;
+    private bool _selected;
+    private bool _isCategory;
+
+    public MappingTreeEntry? Entry;
+    public MappingPrototype? Prototype => Entry?.Prototype;
+
+    public ContentButton CollapseButton { get; }
+    public ContentLayeredTextureRect Texture { get; }
+    public ContentLabel Label { get; }
+    public ContentButton RemoveButton { get; }
+
+    public bool Selected
+    {
+        get => _selected;
+        set
+        {
+            if (_selected == value)
+                return;
+
+            _selected = value;
+            UpdateVisualState();
+        }
+    }
+
+    public event Action<MappingSpawnButton>? OnRowClicked;
+    public event Action<MappingSpawnButton>? OnCollapseToggled;
+    public event Action<MappingSpawnButton>? OnRemoveClicked;
+
+    public MappingSpawnButton()
+    {
+        HorizontalExpand = true;
+        VerticalExpand = true;
+        RectClipContent = true;
+        MouseFilter = MouseFilterMode.Stop;
+        TooltipDelay = 0.25f;
+
+        _bgPanel = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true,
+            MouseFilter = MouseFilterMode.Ignore,
+            PanelOverride = StyleNormal,
+        };
+
+        var row = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+            SeparationOverride = 4,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            Margin = new Thickness(4, 2),
+            RectClipContent = true,
+            MouseFilter = MouseFilterMode.Pass,
+        };
+
+        _indentSpacer = new ContentControl
+        {
+            MinWidth = 0f,
+            MaxWidth = 0f,
+            MouseFilter = MouseFilterMode.Ignore,
+        };
+
+        CollapseButton = new ContentButton("▶")
+        {
+            ToggleMode = true,
+            Borderless = true,
+            MinSize = new Vector2(22, 22),
+            MaxSize = new Vector2(22, 22),
+            VerticalAlignment = VAlignment.Center,
+            Visible = false,
+        };
+        CollapseButton.Label.Margin = new Thickness(0);
+        CollapseButton.OnToggled += _ => OnCollapseToggled?.Invoke(this);
+
+        _collapsePlaceholder = new ContentControl
+        {
+            MinSize = new Vector2(22, 22),
+            MaxSize = new Vector2(22, 22),
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false,
+        };
+
+        Texture = new ContentLayeredTextureRect
+        {
+            DisplaySize = new Vector2(24, 24),
+            MinSize = new Vector2(24, 24),
+            MaxSize = new Vector2(24, 24),
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false,
+        };
+
+        Label = new ContentLabel
+        {
+            WordWrap = false,
+            ClipText = true,
+            Selectable = false,
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+            MouseFilter = MouseFilterMode.Ignore,
+        };
+
+        RemoveButton = new ContentButton("×")
+        {
+            Borderless = true,
+            MinSize = new Vector2(22, 22),
+            MaxSize = new Vector2(22, 22),
+            VerticalAlignment = VAlignment.Center,
+            Visible = false,
+            ToolTip = "Remove from category",
+            TooltipDelay = 0.1f,
+        };
+        RemoveButton.Label.Margin = new Thickness(0);
+        RemoveButton.OnPressed += _ => OnRemoveClicked?.Invoke(this);
+
+        row.AddChild(_indentSpacer);
+        row.AddChild(CollapseButton);
+        row.AddChild(_collapsePlaceholder);
+        row.AddChild(Texture);
+        row.AddChild(Label);
+        row.AddChild(RemoveButton);
+
+        _bgPanel.AddChild(row);
+        AddChild(_bgPanel);
+    }
+
+    public void Bind(
+        MappingTreeEntry entry,
+        IReadOnlyList<Texture>? textures,
+        Color textureModulate,
+        bool expanded,
+        bool selected)
+    {
+        Entry = entry;
+        _isCategory = entry.Prototype.Prototype == null;
+        _selected = selected;
+
+        var indent = entry.IsSearchResult ? 0f : MathF.Max(0f, entry.Depth * IndentPerLevel);
+        _indentSpacer.MinWidth = indent;
+        _indentSpacer.MaxWidth = indent;
+        _indentSpacer.Visible = indent > 0.5f;
+
+        if (entry.HasChildren)
+        {
+            CollapseButton.Visible = true;
+            CollapseButton.Pressed = expanded;
+            CollapseButton.Text = expanded ? "▼" : "▶";
+            _collapsePlaceholder.Visible = false;
+        }
+        else
+        {
+            CollapseButton.Visible = false;
+            CollapseButton.Pressed = false;
+            _collapsePlaceholder.Visible = !entry.IsSearchResult && entry.Depth > 0;
+        }
+
+        if (textures is { Count: > 0 })
+        {
+            Texture.Visible = true;
+            Texture.TextureModulate = textureModulate;
+            Texture.SetTextures(textures);
+        }
+        else
+        {
+            Texture.Visible = false;
+            Texture.TextureModulate = Color.White;
+            Texture.ClearTextures();
+        }
+
+        Label.Text = entry.Prototype.Name;
+        RemoveButton.Visible = !string.IsNullOrEmpty(entry.Prototype.OwnerCategoryName) &&
+                               entry.Prototype.Prototype != null;
+        ToolTip = entry.Prototype.Prototype != null
+            ? $"{entry.Prototype.Name}\n{entry.Prototype.Prototype.ID}"
+            : entry.Prototype.Name;
+
+        UpdateVisualState();
+    }
+
+    protected override void MouseEntered()
+    {
+        base.MouseEntered();
+        _hovered = true;
+        UpdateVisualState();
+    }
+
+    protected override void MouseExited()
+    {
+        base.MouseExited();
+        _hovered = false;
+        UpdateVisualState();
+    }
+
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindDown(args);
+
+        if (args.Handled || args.Function != EngineKeyFunctions.UIClick)
+            return;
+
+        UserInterfaceManager.ClickSound();
+        OnRowClicked?.Invoke(this);
+        args.Handle();
+    }
+
+    private void UpdateVisualState()
+    {
+        if (_selected)
+        {
+            _bgPanel.PanelOverride = StyleSelected;
+            Label.FontColorOverride = Color.White;
+        }
+        else if (_hovered)
+        {
+            _bgPanel.PanelOverride = StyleHover;
+            Label.FontColorOverride = Color.FromHex("#E0F7FA");
+        }
+        else if (_isCategory)
+        {
+            _bgPanel.PanelOverride = StyleCategory;
+            Label.FontColorOverride = Color.FromHex("#88D8F2");
+        }
+        else
+        {
+            _bgPanel.PanelOverride = StyleNormal;
+            Label.FontColorOverride = Color.FromHex("#C8D6E5");
+        }
+    }
+}

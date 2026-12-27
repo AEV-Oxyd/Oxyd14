@@ -10,7 +10,9 @@ using Content.Shared._Oxyd.LagCompensation;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared.Atmos;
+using Content.Shared.Interaction;
 using Content.Shared.Standing;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -405,6 +407,177 @@ public sealed partial class MultiZPhase6BallisticsTests : GameTest
 
             Assert.That(accepted, Is.True,
                 "Lag-comp hit validation must accept valid cross-Z (Map +1 -> Map 0) hit claims through open floor cutouts.");
+        });
+    }
+
+    [Test]
+    public async Task TestLadderHighAngle3x3BallisticsAndClickThroughClimb()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var xformSys = server.System<SharedTransformSystem>();
+        var atmos = server.System<AtmosphereSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var ladderSys = server.System<SharedZLadderSystem>();
+        var interactionSys = server.System<SharedInteractionSystem>();
+        var gunSys = server.System<ServerOxydGunSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        EntityUid map0Uid = default;
+        EntityUid map1Uid = default;
+        MapId map0Id = default;
+        MapId map1Id = default;
+        EntityUid grid0Uid = default;
+        EntityUid grid1Uid = default;
+        EntityUid ladder0 = default;
+        EntityUid ladder1 = default;
+        EntityUid shooter = default;
+        EntityUid gunUid = default;
+        EntityUid upperTargetInside = default;
+        EntityUid upperTargetOutside = default;
+        EntityUid lowerTargetInside = default;
+        EntityUid lowerTargetOutside = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "Ladder Deck 0");
+            var map1 = zLevels.EnsureMapAtDepth(net.Owner, 1, "Ladder Deck +1");
+            var map2 = zLevels.EnsureMapAtDepth(net.Owner, 2, "Ladder Deck +2 Roof");
+            atmos.SetMapAtmosphere(map0.Owner, false, BreathableAir());
+            atmos.SetMapAtmosphere(map1.Owner, false, BreathableAir());
+            atmos.SetMapAtmosphere(map2.Owner, false, BreathableAir());
+
+            map0Uid = map0.Owner;
+            map1Uid = map1.Owner;
+            map0Id = entMan.GetComponent<MapComponent>(map0Uid).MapId;
+            map1Id = entMan.GetComponent<MapComponent>(map1Uid).MapId;
+            var map2Id = entMan.GetComponent<MapComponent>(map2.Owner).MapId;
+
+            var g0 = mapSys.CreateGridEntity(map0Id);
+            var g1 = mapSys.CreateGridEntity(map1Id);
+            var g2 = mapSys.CreateGridEntity(map2Id);
+            grid0Uid = g0.Owner;
+            grid1Uid = g1.Owner;
+
+            foreach (var g in new[] { g0, g1, g2 })
+            {
+                for (var x = 0; x < 14; x++)
+                    for (var y = 0; y < 14; y++)
+                        mapSys.SetTile(g.Owner, g.Comp, new Vector2i(x, y), new Tile(platingId));
+            }
+
+            var asm = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "LadderCombatArena");
+            zLevels.AttachDeckGrid(asm.Owner, grid0Uid, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(asm.Owner, grid1Uid, 1);
+            zLevels.AttachDeckGrid(asm.Owner, g2.Owner, 2);
+
+            ladder0 = entMan.SpawnEntity("ZLadder", new EntityCoordinates(grid0Uid, new Vector2(5.5f, 5.5f)));
+            ladder1 = entMan.SpawnEntity("ZLadder", new EntityCoordinates(grid1Uid, new Vector2(5.5f, 5.5f)));
+
+            shooter = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(5.5f, 5.5f)));
+            gunUid = SpawnLoadedTestGun(entMan, gunSys, new EntityCoordinates(grid0Uid, new Vector2(5.5f, 5.5f)));
+
+            // Upper deck targets: one INSIDE 3x3 (1 tile east at 6.5, 5.5), one OUTSIDE 3x3 (2.5 tiles south at 5.5, 8.0)
+            upperTargetInside = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 5.5f)));
+            upperTargetOutside = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid1Uid, new Vector2(5.5f, 8.0f)));
+
+            // Lower deck targets for downward shots from Deck +1
+            lowerTargetInside = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 5.5f)));
+            lowerTargetOutside = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(5.5f, 8.0f)));
+
+            // 1) Fire UP through ladder at target INSIDE 3x3 and target OUTSIDE 3x3
+            var gunComp = entMan.GetComponent<OxydGunComponent>(gunUid);
+            var handheldComp = entMan.GetComponent<OxydHandheldGunComponent>(gunUid);
+
+            var upInsideTarget = new MapCoordinates(new Vector2(6.5f, 5.5f), map1Id);
+            var upInsideOrigin = gunSys.resolveFiringPosition((gunUid, handheldComp), upInsideTarget, shooter);
+            Assert.That(upInsideOrigin.MapId, Is.EqualTo(map1Id));
+
+            var upInsideShot = gunSys.TryFireGunAt((gunUid, gunComp), shooter, upInsideTarget, upInsideOrigin, 1, targetLimb: OxydLimb.Chest);
+            Assert.That(upInsideShot, Is.Not.Null.And.Count.EqualTo(1));
+            Assert.That(upInsideShot![0].Comp.ZDeltaPerMeter, Is.GreaterThanOrEqualTo(SharedZBallisticSystem.LadderMinUpZSlope - 0.001f),
+                "Shooting UP through a ladder must impart a high positive Z-slope.");
+
+            var upOutsideTarget = new MapCoordinates(new Vector2(5.5f, 8.0f), map1Id);
+            var upOutsideOrigin = gunSys.resolveFiringPosition((gunUid, handheldComp), upOutsideTarget, shooter);
+            var upOutsideShot = gunSys.TryFireGunAt((gunUid, gunComp), shooter, upOutsideTarget, upOutsideOrigin, 1, targetLimb: OxydLimb.Chest);
+            Assert.That(upOutsideShot, Is.Not.Null.And.Count.EqualTo(1));
+            Assert.That(upOutsideShot![0].Comp.ZDeltaPerMeter, Is.GreaterThanOrEqualTo(SharedZBallisticSystem.LadderMinUpZSlope - 0.001f),
+                "Shooting UP outside the 3x3 must still keep the steep upward angle and hit the ceiling/roof.");
+        });
+
+        await Pair.RunTicksSync(25);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GetPiercingDamage(entMan.GetComponent<OxydDamageableComponent>(upperTargetInside)), Is.GreaterThan(0f),
+                    "Shooting UP through a ladder must hit a target inside the 3x3 ring.");
+                Assert.That(GetPiercingDamage(entMan.GetComponent<OxydDamageableComponent>(upperTargetOutside)), Is.EqualTo(0f),
+                    "Shooting UP through a ladder must NOT hit a target outside the 3x3 ring (steep angle hits roof/flies over).");
+            });
+
+            // 2) Verify cross-Z paired ladder resolution & climbing UP by clicking the paired upper ladder!
+            Assert.That(ladderSys.TryResolvePairedLadderForUser(shooter, ladder1, out var resolvedLocalUp, out var localUpCoords, out var dirUp), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(resolvedLocalUp.Owner, Is.EqualTo(ladder0));
+                Assert.That(dirUp, Is.EqualTo(1));
+            });
+
+            interactionSys.UserInteraction(shooter, localUpCoords, resolvedLocalUp.Owner);
+            Assert.That(entMan.GetComponent<TransformComponent>(shooter).MapUid, Is.EqualTo(map1Uid),
+                "Clicking the ladder through the overlay must climb UP to Deck +1.");
+
+            // Move shooter slightly onto Deck +1 ladder and shoot DOWN at lower targets!
+            xformSys.SetCoordinates(shooter, new EntityCoordinates(grid1Uid, new Vector2(5.5f, 5.5f)));
+            var gunComp = entMan.GetComponent<OxydGunComponent>(gunUid);
+            var handheldComp = entMan.GetComponent<OxydHandheldGunComponent>(gunUid);
+
+            var downInsideTarget = new MapCoordinates(new Vector2(6.5f, 5.5f), map0Id);
+            var downInsideOrigin = gunSys.resolveFiringPosition((gunUid, handheldComp), downInsideTarget, shooter);
+            Assert.That(downInsideOrigin.MapId, Is.EqualTo(map0Id));
+            var downInsideShot = gunSys.TryFireGunAt((gunUid, gunComp), shooter, downInsideTarget, downInsideOrigin, 1, targetLimb: OxydLimb.Chest);
+            Assert.That(downInsideShot, Is.Not.Null.And.Count.EqualTo(1));
+            Assert.That(downInsideShot![0].Comp.ZDeltaPerMeter, Is.LessThanOrEqualTo(-SharedZBallisticSystem.LadderMinDownZSlope + 0.001f),
+                "Shooting DOWN through a ladder must impart a steep negative Z-slope.");
+
+            var downOutsideTarget = new MapCoordinates(new Vector2(5.5f, 8.0f), map0Id);
+            var downOutsideOrigin = gunSys.resolveFiringPosition((gunUid, handheldComp), downOutsideTarget, shooter);
+            var downOutsideShot = gunSys.TryFireGunAt((gunUid, gunComp), shooter, downOutsideTarget, downOutsideOrigin, 1, targetLimb: OxydLimb.Chest);
+            Assert.That(downOutsideShot, Is.Not.Null.And.Count.EqualTo(1));
+            Assert.That(downOutsideShot![0].Comp.ZDeltaPerMeter, Is.LessThanOrEqualTo(-SharedZBallisticSystem.LadderMinDownZSlope + 0.001f),
+                "Shooting DOWN outside the 3x3 must hit the floor outside the 3x3.");
+        });
+
+        await Pair.RunTicksSync(25);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GetPiercingDamage(entMan.GetComponent<OxydDamageableComponent>(lowerTargetInside)), Is.GreaterThan(0f),
+                    "Shooting DOWN through a ladder must hit a target inside the 3x3 ring.");
+                Assert.That(GetPiercingDamage(entMan.GetComponent<OxydDamageableComponent>(lowerTargetOutside)), Is.EqualTo(0f),
+                    "Shooting DOWN through a ladder must stop on the floor outside the 3x3 ring (0 damage to target outside).");
+            });
+
+            // 3) Verify clicking the paired lower ladder climbs DOWN back to Deck 0!
+            Assert.That(ladderSys.TryResolvePairedLadderForUser(shooter, ladder0, out var resolvedLocalDown, out var localDownCoords, out var dirDown), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(resolvedLocalDown.Owner, Is.EqualTo(ladder1));
+                Assert.That(dirDown, Is.EqualTo(-1));
+            });
+
+            interactionSys.UserInteraction(shooter, localDownCoords, resolvedLocalDown.Owner);
+            Assert.That(entMan.GetComponent<TransformComponent>(shooter).MapUid, Is.EqualTo(map0Uid),
+                "Clicking the ladder through the downward overlay must climb DOWN back to Deck 0.");
         });
     }
 }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
@@ -7,6 +8,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Timing;
 
 namespace Content.Shared._Oxyd.ZLevels.Systems;
 
@@ -19,6 +21,7 @@ namespace Content.Shared._Oxyd.ZLevels.Systems;
 /// </summary>
 public sealed partial class ZPullingSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _net = default!;
     [Dependency] private PullingSystem _pulling = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -28,6 +31,7 @@ public sealed partial class ZPullingSystem : EntitySystem
     private EntityQuery<PullerComponent> _pullerQuery;
     private EntityQuery<PullableComponent> _pullableQuery;
     private EntityQuery<PhysicsComponent> _physQuery;
+    private EntityQuery<ZPhysicsComponent> _zPhysQuery;
     private EntityQuery<TransformComponent> _xformQuery;
 
     private readonly Dictionary<EntityUid, EntityUid> _pendingCrossZPulls = new();
@@ -39,13 +43,17 @@ public sealed partial class ZPullingSystem : EntitySystem
         _pullerQuery = GetEntityQuery<PullerComponent>();
         _pullableQuery = GetEntityQuery<PullableComponent>();
         _physQuery = GetEntityQuery<PhysicsComponent>();
+        _zPhysQuery = GetEntityQuery<ZPhysicsComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
     }
 
     [SubscribeLocalEvent]
     private void OnBeforePullerMapMove(Entity<PullerComponent> ent, ref ZLevelBeforeMapMoveEvent args)
     {
-        if (!_net.IsServer || args.Cancelled)
+        if (args.Cancelled)
+            return;
+
+        if (_net.IsClient && (!_physQuery.TryComp(ent.Owner, out var pullerPhys) || !pullerPhys.Predict))
             return;
 
         if (ent.Comp.Pulling is not { } pulledUid || TerminatingOrDeleted(pulledUid))
@@ -62,7 +70,7 @@ public sealed partial class ZPullingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnAfterPullerMapMove(Entity<PullerComponent> ent, ref ZLevelAfterMapMoveEvent args)
     {
-        if (!_net.IsServer)
+        if (_net.IsClient && (!_physQuery.TryComp(ent.Owner, out var pullerPhys) || !pullerPhys.Predict))
             return;
 
         if (!_pendingCrossZPulls.Remove(ent.Owner, out var pulledUid) || TerminatingOrDeleted(pulledUid))
@@ -87,6 +95,23 @@ public sealed partial class ZPullingSystem : EntitySystem
 
         if (_physQuery.TryComp(pulledUid, out var phys))
             _physics.SetLinearVelocity(pulledUid, Vector2.Zero, body: phys);
+
+        // Mirror the puller's stair transition lock so a pulled crate/mob arriving on ZStairUpper or
+        // ZStairLower does not immediately bounce back onto the previous deck.
+        if (_zPhysQuery.TryComp(ent.Owner, out var pullerZPhys) &&
+            _zPhysQuery.TryComp(pulledUid, out var pulledZPhys))
+        {
+            pulledZPhys.LocalPosition = pullerZPhys.LocalPosition;
+            pulledZPhys.Velocity = 0f;
+            pulledZPhys.DecksFallen = 0;
+            pulledZPhys.CachedGroundHeight = pullerZPhys.CachedGroundHeight;
+            pulledZPhys.CachedStickyGround = pullerZPhys.CachedStickyGround;
+            pulledZPhys.AscendingStair = args.NewDepth > args.OldDepth;
+            pulledZPhys.DescendingStair = args.NewDepth < args.OldDepth;
+            pulledZPhys.LastStairTransitionDir = (sbyte) (args.NewDepth > args.OldDepth ? 1 : -1);
+            pulledZPhys.LastStairTransitionTime = _timing.CurTime;
+            Dirty(pulledUid, pulledZPhys);
+        }
 
         _pulling.TryStartPull(ent.Owner, pulledUid);
     }

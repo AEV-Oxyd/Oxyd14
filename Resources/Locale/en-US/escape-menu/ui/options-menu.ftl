@@ -152,6 +152,8 @@ ui-options-function-move-down = Move Down
 ui-options-function-move-right = Move Right
 ui-options-function-walk = Walk
 ui-options-function-toggle-knockdown = Toggle Crawling
+ui-options-function-z-move-up = Climb / Move Up Z-Level
+ui-options-function-z-move-down = Climb / Move Down Z-Level
 
 ui-options-function-camera-rotate-left = Rotate left
 ui-options-function-camera-rotate-right = Rotate right
@@ -159,6 +161,7 @@ ui-options-function-camera-reset = Reset
 ui-options-function-zoom-in = Zoom in
 ui-options-function-zoom-out = Zoom out
 ui-options-function-reset-zoom = Reset zoom
+ui-options-function-z-look-up = Look Up Z-Level
 
 ui-options-function-use = Use
 ui-options-function-use-secondary = Use secondary

@@ -29,7 +29,7 @@ namespace Content.Shared.Decals
 
         protected abstract void OnDecalRemovalRequest(RequestDecalRemovalEvent ev, EntitySessionEventArgs eventArgs);
 
-        private void OnChunkStartup(Entity<DecalChunkComponent> ent, ref ComponentStartup args)
+        protected virtual void OnChunkStartup(Entity<DecalChunkComponent> ent, ref ComponentStartup args)
         {
             RebuildFreeDecalIds(ent.Comp);
         }
@@ -70,7 +70,7 @@ namespace Content.Shared.Decals
             return decalIds;
         }
 
-        public HashSet<(DecalIndex Index, Decal Decal)> GetDecalsIntersecting(EntityUid gridUid, Box2 bounds)
+        public virtual HashSet<(DecalIndex Index, Decal Decal)> GetDecalsIntersecting(EntityUid gridUid, Box2 bounds)
         {
             var decalIds = new HashSet<(DecalIndex, Decal)>();
 

@@ -31,6 +31,16 @@ public sealed class MappingPrototype
     /// </summary>
     public List<MappingPrototype>? Children;
 
+    /// <summary>
+    ///     If non-null, this node is a user-editable category root with this category name.
+    /// </summary>
+    public string? CategoryName;
+
+    /// <summary>
+    ///     If non-null, this node is an item entry inside the named user-editable category.
+    /// </summary>
+    public string? OwnerCategoryName;
+
     public MappingPrototype(IPrototype? prototype, string name)
     {
         Prototype = prototype;

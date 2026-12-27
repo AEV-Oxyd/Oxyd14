@@ -50,27 +50,46 @@ public sealed partial class ZPhysicsComponent : Component
     /// <summary>
     /// Tracks how many decks have been fallen consecutively for fall impact calculations.
     /// </summary>
-    [ViewVariables]
+    [AutoNetworkedField]
     public int DecksFallen;
 
     /// <summary>
     /// Last tracked grid UID to detect tile/grid changes cheaply on MoveEvent.
     /// </summary>
-    [ViewVariables]
+    [AutoNetworkedField]
     public EntityUid? LastGridUid;
 
     /// <summary>
     /// Last tracked tile indices on <see cref="LastGridUid"/>.
     /// </summary>
-    [ViewVariables]
+    [AutoNetworkedField]
     public Vector2i LastTileIndices;
+
+    /// <summary>
+    /// True right after stepping up from a lower stair teleport tile onto the offset upper teleport tile
+    /// so the entity smoothly walks off onto the upper step-down tile without bouncing back down.
+    /// </summary>
+    [AutoNetworkedField]
+    public bool AscendingStair;
 
     /// <summary>
     /// True right after stepping down from an upper deck onto a lower stair ramp so the entity
     /// smoothly walks down instead of immediately bouncing back up to the upper landing.
     /// </summary>
-    [ViewVariables]
+    [AutoNetworkedField]
     public bool DescendingStair;
+
+    /// <summary>
+    /// Simulation timestamp of the last stair deck transition (prevents immediate bounce-back at high speed).
+    /// </summary>
+    [AutoNetworkedField]
+    public TimeSpan LastStairTransitionTime;
+
+    /// <summary>
+    /// Direction of the last stair deck transition (+1 ascended, -1 descended, 0 none).
+    /// </summary>
+    [AutoNetworkedField]
+    public sbyte LastStairTransitionDir;
 }
 
 /// <summary>

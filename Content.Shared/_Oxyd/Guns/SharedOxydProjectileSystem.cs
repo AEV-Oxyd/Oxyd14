@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
 using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Weapons.Hitscan.Components;
 using Robust.Shared.Map;
@@ -72,6 +73,8 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
 
     private EntityQuery<HitscanBasicVisualsComponent> _visualsQuery;
     private EntityQuery<FixturesComponent> _fixturesQuery;
+    protected EntityQuery<ZStairComponent> _stairQuery;
+    protected EntityQuery<ZStairStepComponent> _stairStepQuery;
 
     public const float HitscanTickRange = 100f;
 
@@ -83,6 +86,8 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
         base.Initialize();
         _visualsQuery = GetEntityQuery<HitscanBasicVisualsComponent>();
         _fixturesQuery = GetEntityQuery<FixturesComponent>();
+        _stairQuery = GetEntityQuery<ZStairComponent>();
+        _stairStepQuery = GetEntityQuery<ZStairStepComponent>();
     }
 
     public override void Update(float deltaTime)
@@ -156,7 +161,7 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
             {
                 MaskBits = phys.CollisionMask,
                 LayerBits = 0,
-                IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e) || comp.hits.Contains(e),
+                IsIgnored = e => e == projUid || e == comp.shotBy || comp.ignoring.Contains(e) || comp.hits.Contains(e) || _stairQuery.HasComp(e) || _stairStepQuery.HasComp(e),
             };
 
             var result = _rayCastSystem.CastRay(curMapId, segStart, segDelta, filter);

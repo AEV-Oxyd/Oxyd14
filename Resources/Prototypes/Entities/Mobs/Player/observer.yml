@@ -200,3 +200,31 @@
       visible: false
   - type: InstantAction
     event: !type:ToggleGhostHearingActionEvent
+
+- type: entity
+  parent: BaseMentalAction
+  id: ActionGhostZUp
+  name: Move Up Z-Level
+  description: Float up to the deck above.
+  components:
+  - type: Action
+    checkCanInteract: false
+  - type: Sprite
+    layers:
+    - texture: Interface/Changelog/up_arrow.svg.192dpi.png
+  - type: InstantAction
+    event: !type:GhostZUpActionEvent
+
+- type: entity
+  parent: BaseMentalAction
+  id: ActionGhostZDown
+  name: Move Down Z-Level
+  description: Float down to the deck below.
+  components:
+  - type: Action
+    checkCanInteract: false
+  - type: Sprite
+    layers:
+    - texture: Interface/Nano/inverted_triangle.svg.png
+  - type: InstantAction
+    event: !type:GhostZDownActionEvent

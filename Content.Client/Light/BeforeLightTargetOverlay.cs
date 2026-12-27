@@ -1,7 +1,10 @@
+using System;
+using System.Numerics;
 using Content.Client.Graphics;
 using Content.Shared.Light.Components;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
 namespace Content.Client.Light;
@@ -42,9 +45,17 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
+        var hasMapLight = _entManager.HasComponent<MapLightComponent>(args.MapUid);
         IsActiveForCurrentPass = args.Viewport.Eye != null &&
-                                 (_entManager.HasComponent<MapLightComponent>(args.MapUid) ||
-                                  _entManager.Count<TileEmissionComponent>() > 0);
+                                 (hasMapLight || _entManager.Count<TileEmissionComponent>() > 0);
+
+        if (!IsActiveForCurrentPass)
+        {
+            var res = _resources.GetForViewport(args.Viewport, static _ => new CachedResources());
+            res.HasAmbientThisFrame = false;
+            res.LastRenderedMapId = args.MapId;
+        }
+
         return IsActiveForCurrentPass;
     }
 
@@ -52,22 +63,109 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
     {
         // Code is weird but I don't think engine should be enlarging the lighting render target arbitrarily either, maybe via cvar?
         // The problem is the blur has no knowledge of pixels outside the viewport so with a large enough blur radius you get sampling issues.
-        var size = args.Viewport.LightRenderTarget.Size + (int) (_skirting * EyeManager.PixelsPerMeter);
-        EnlargedBounds = args.WorldBounds.Enlarged(_skirting / 2f);
+        var viewport = args.Viewport;
+        var lightSize = viewport.LightRenderTarget.Size;
+        var size = lightSize + (int) (_skirting * EyeManager.PixelsPerMeter);
+        var worldSkirting = ComputeWorldSkirtingHalfMargin(
+            viewport.Size,
+            lightSize,
+            viewport.RenderScale,
+            viewport.Eye?.Zoom ?? Vector2.One,
+            _skirting);
+        EnlargedBounds = args.WorldBounds.Enlarged(worldSkirting);
 
-        var res = _resources.GetForViewport(args.Viewport, static _ => new CachedResources());
+        var res = _resources.GetForViewport(viewport, static _ => new CachedResources());
 
         // This just exists to copy the lightrendertarget and write back to it.
         if (res.EnlargedLightTarget?.Size != size)
         {
+            res.EnlargedLightTarget?.Dispose();
             res.EnlargedLightTarget = _clyde
                 .CreateRenderTarget(size, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "enlarged-light-copy");
         }
+
+        res.HasAmbientThisFrame = _entManager.HasComponent<MapLightComponent>(args.MapUid);
+        res.LastRenderedMapId = args.MapId;
+        res.LastLightSize = lightSize;
 
         args.WorldHandle.RenderInRenderTarget(res.EnlargedLightTarget,
             () =>
             {
             }, _clyde.GetClearColor(args.MapUid));
+    }
+
+    /// <summary>
+    /// Retrieves the blurred ambient light texture most recently generated for <paramref name="viewport"/>
+    /// (together with the GL UV sub-region corresponding to its <c>LightRenderTarget</c>), allowing cross-Z
+    /// light transmission to subtract map-level starlight/sunlight and transmit only real local light sources.
+    /// </summary>
+    public bool TryGetAmbientTexture(
+        IClydeViewport viewport,
+        MapId expectedMapId,
+        Vector2i expectedLightSize,
+        out Texture? texture,
+        out Vector2 uvOffset,
+        out Vector2 uvScale)
+    {
+        texture = null;
+        uvOffset = Vector2.Zero;
+        uvScale = Vector2.One;
+
+        var res = _resources.GetForViewport(viewport, static _ => new CachedResources());
+        if (!res.HasAmbientThisFrame ||
+            res.LastRenderedMapId != expectedMapId ||
+            res.EnlargedLightTarget == null ||
+            res.LastLightSize != expectedLightSize ||
+            expectedLightSize.X <= 0 ||
+            expectedLightSize.Y <= 0)
+        {
+            return false;
+        }
+
+        var enlargedSize = res.EnlargedLightTarget.Size;
+        if (enlargedSize.X < expectedLightSize.X || enlargedSize.Y < expectedLightSize.Y)
+            return false;
+
+        ComputeAmbientSubUv(enlargedSize, expectedLightSize, out uvOffset, out uvScale);
+        texture = res.EnlargedLightTarget.Texture;
+        return true;
+    }
+
+    internal static float ComputeWorldSkirtingHalfMargin(
+        Vector2i viewportSize,
+        Vector2i lightSize,
+        Vector2 renderScale,
+        Vector2 eyeZoom,
+        float skirtingMeters)
+    {
+        var baseHalf = skirtingMeters * 0.5f;
+        if (viewportSize.X <= 0 || viewportSize.Y <= 0 || lightSize.X <= 0 || lightSize.Y <= 0)
+            return baseHalf;
+
+        var lightScaleX = lightSize.X / (float) viewportSize.X;
+        var lightScaleY = lightSize.Y / (float) viewportSize.Y;
+        var scaleX = MathF.Max(1e-4f, renderScale.X * lightScaleX);
+        var scaleY = MathF.Max(1e-4f, renderScale.Y * lightScaleY);
+        var halfSkirtingPx = (int) (skirtingMeters * EyeManager.PixelsPerMeter) * 0.5f;
+        var worldHalfX = (halfSkirtingPx / (scaleX * EyeManager.PixelsPerMeter)) * MathF.Abs(eyeZoom.X);
+        var worldHalfY = (halfSkirtingPx / (scaleY * EyeManager.PixelsPerMeter)) * MathF.Abs(eyeZoom.Y);
+        return MathF.Max(baseHalf, MathF.Max(worldHalfX, worldHalfY));
+    }
+
+    internal static void ComputeAmbientSubUv(
+        Vector2i enlargedSize,
+        Vector2i lightSize,
+        out Vector2 uvOffset,
+        out Vector2 uvScale)
+    {
+        var diff = enlargedSize - lightSize;
+        var halfDiff = diff / 2;
+        uvOffset = new Vector2(
+            halfDiff.X / (float) enlargedSize.X,
+            (enlargedSize.Y - halfDiff.Y - lightSize.Y) / (float) enlargedSize.Y);
+        uvScale = new Vector2(
+            lightSize.X / (float) enlargedSize.X,
+            lightSize.Y / (float) enlargedSize.Y);
     }
 
     internal CachedResources GetCachedForViewport(IClydeViewport viewport)
@@ -87,6 +185,9 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
     internal sealed class CachedResources : IDisposable
     {
         public IRenderTexture EnlargedLightTarget = default!;
+        public bool HasAmbientThisFrame;
+        public MapId LastRenderedMapId;
+        public Vector2i LastLightSize;
 
         public void Dispose()
         {

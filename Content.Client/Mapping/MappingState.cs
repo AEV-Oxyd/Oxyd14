@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using System.Text;
 using Content.Client.Administration.Managers;
 using Content.Client.ContextMenu.UI;
 using Content.Client.Decals;
@@ -7,17 +8,24 @@ using Content.Client.Gameplay;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.Gameplay;
 using Content.Client.Verbs;
+using Content.Client.Viewport;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Events;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Administration;
 using Content.Shared.Decals;
 using Content.Shared.Input;
+using Content.Shared.Mapping;
 using Content.Shared.Maps;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
 using Robust.Client.Placement;
+using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared.ContentPack;
 using Robust.Shared.Enums;
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Map;
@@ -28,15 +36,18 @@ using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using static System.StringComparison;
-using static Robust.Client.UserInterface.Controls.BaseButton;
-using static Robust.Client.UserInterface.Controls.LineEdit;
-using static Robust.Client.UserInterface.Controls.OptionButton;
+using static Content.Client.UserInterface.Controls.ContentButton;
+using static Content.Client.UserInterface.Controls.ContentLineEdit;
 using static Robust.Shared.Input.Binding.PointerInputCmdHandler;
 
 namespace Content.Client.Mapping;
 
-public sealed partial class MappingState : GameplayStateBase
+public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 {
+    private const string SpaceTileId = "Space";
+    private const string OpenSpaceTileId = "OpenSpace";
+    private const string DefaultTilePlacementMode = "AlignTileAny";
+
     #if !FULL_RELEASE
     [Dependency] private IClientAdminManager _admin = default!;
     #endif
@@ -44,36 +55,56 @@ public sealed partial class MappingState : GameplayStateBase
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IEntityNetworkManager _entityNetwork = default!;
     [Dependency] private IInputManager _input = default!;
+    [Dependency] private ILightManager _lightManager = default!;
     [Dependency] private ILogManager _log = default!;
     [Dependency] private MappingManager _mapping = default!;
     [Dependency] private IOverlayManager _overlays = default!;
     [Dependency] private IPlacementManager _placement = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
+    [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IResourceCache _resources = default!;
+    [Dependency] private IResourceManager _resourceManager = default!;
     [Dependency] private IGameTiming _timing = default!;
 
     private EntityMenuUIController _entityMenuController = default!;
 
     private DecalPlacementSystem _decal = default!;
     private MapSystem _maps = default!;
+    private ClientMappingNetworkOverlaySystem _networkOverlays = default!;
     private SpriteSystem _sprite = default!;
     private TransformSystem _transform = default!;
     private VerbSystem _verbs = default!;
+    private SharedZLevelsSystem _zLevels = default!;
+    private EntityUid _lastZLabelMapUid = EntityUid.Invalid;
 
     private readonly ISawmill _sawmill;
     private readonly GameplayStateLoadController _loadController;
+    private readonly MappingCategoryStore _categoryStore;
     private bool _setup;
+
     private readonly List<MappingPrototype> _allPrototypes = new();
+    private readonly List<MappingPrototype> _entityPrototypesFlat = new();
+    private readonly List<MappingPrototype> _tilePrototypesFlat = new();
+    private readonly List<MappingPrototype> _decalPrototypesFlat = new();
     private readonly Dictionary<IPrototype, MappingPrototype> _allPrototypesDict = new();
     private readonly Dictionary<Type, Dictionary<string, MappingPrototype>> _idDict = new();
-    private readonly List<MappingPrototype> _prototypes = new();
-    private (TimeSpan At, MappingSpawnButton Button)? _lastClicked;
-    private Control? _scrollTo;
+
+    private readonly List<MappingPrototype> _categoryRoots = new();
+    private readonly List<MappingPrototype> _entityRoots = new();
+    private readonly List<MappingPrototype> _tileRoots = new();
+    private readonly List<MappingPrototype> _decalRoots = new();
+
+    private MappingBrowseMode _browseMode = MappingBrowseMode.Categories;
+    private string? _selectedCategoryName;
+    private bool _isRemovingTile;
+    private bool _isPlacingOpenSpace;
+
+    private (TimeSpan At, string PathKey)? _lastClicked;
     private bool _updatePlacement;
     private bool _updateEraseDecal;
 
     private MappingScreen Screen => (MappingScreen) UserInterfaceManager.ActiveScreen!;
-    private MainViewport Viewport => UserInterfaceManager.ActiveScreen!.GetWidget<MainViewport>()!;
+    public MainViewport Viewport => UserInterfaceManager.ActiveScreen!.GetWidget<MainViewport>()!;
 
     public CursorState State { get; set; }
 
@@ -83,12 +114,18 @@ public sealed partial class MappingState : GameplayStateBase
 
         _sawmill = _log.GetSawmill("mapping");
         _loadController = UserInterfaceManager.GetUIController<GameplayStateLoadController>();
+        _categoryStore = new MappingCategoryStore(_resourceManager, _sawmill);
     }
 
     protected override void Startup()
     {
         EnsureSetup();
         base.Startup();
+
+        _lastZLabelMapUid = EntityUid.Invalid;
+        _lastClicked = null;
+        _isRemovingTile = false;
+        _isPlacingOpenSpace = false;
 
         UserInterfaceManager.LoadScreen<MappingScreen>();
         _loadController.LoadScreen();
@@ -104,19 +141,59 @@ public sealed partial class MappingState : GameplayStateBase
         context.AddFunction(ContentKeyFunctions.MappingOpenContextMenu);
 
         Screen.DecalSystem = _decal;
+        Screen.EntityReplaceButton.Pressed = _placement.Replacement;
+        Screen.EraseEntityButton.Pressed = _placement.Eraser;
+        Screen.EntityPlacementMode.Disabled = _placement.Eraser;
+        Screen.Fullbright.Disabled = _lightManager.LockConsoleAccess;
+        Screen.Fullbright.Pressed = !_lightManager.Enabled;
+        Screen.TileOpenSpaceQuickButton.Visible = _prototypeManager.HasIndex<ContentTileDefinition>(OpenSpaceTileId);
+
+        Screen.ModeCategoriesButton.OnPressed += _ => SetBrowseMode(MappingBrowseMode.Categories);
+        Screen.ModeEntitiesButton.OnPressed += _ => SetBrowseMode(MappingBrowseMode.Entities);
+        Screen.ModeTilesButton.OnPressed += _ => SetBrowseMode(MappingBrowseMode.Tiles);
+        Screen.ModeDecalsButton.OnPressed += _ => SetBrowseMode(MappingBrowseMode.Decals);
+
+        Screen.CategoryAddButton.OnPressed += OnCategoryAddPressed;
+        Screen.CategoryRenameButton.OnPressed += OnCategoryRenamePressed;
+        Screen.CategoryDeleteButton.OnPressed += OnCategoryDeletePressed;
+        Screen.CategoryResetButton.OnPressed += OnCategoryResetPressed;
+        Screen.AddSelectedToCategoryButton.OnPressed += OnAddSelectedToCategoryPressed;
+
         Screen.Prototypes.SearchBar.OnTextChanged += OnSearch;
         Screen.Prototypes.CollapseAllButton.OnPressed += OnCollapseAll;
         Screen.Prototypes.ClearSearchButton.OnPressed += OnClearSearch;
         Screen.Prototypes.GetPrototypeData += OnGetData;
-        Screen.Prototypes.SelectionChanged += OnSelected;
+        Screen.Prototypes.EntryClicked += OnEntryClicked;
         Screen.Prototypes.CollapseToggled += OnCollapseToggled;
+        Screen.Prototypes.EntryRemoveRequested += OnCategoryEntryRemoveRequested;
+
         Screen.Pick.OnPressed += OnPickPressed;
         Screen.Delete.OnPressed += OnDeletePressed;
+        Screen.Fullbright.OnToggled += OnFullbrightToggled;
+
+        Screen.PowerOverlayButton.OnToggled += OnPowerOverlayToggled;
+        Screen.AtmosOverlayButton.OnToggled += OnAtmosOverlayToggled;
+        Screen.RouterOverlayButton.OnToggled += OnRouterOverlayToggled;
+
         Screen.EntityReplaceButton.OnToggled += OnEntityReplacePressed;
-        Screen.EntityPlacementMode.OnItemSelected += OnEntityPlacementSelected;
+        Screen.EntityPlacementMode.OnSelected += OnEntityPlacementSelected;
+        Screen.TilePlacementMode.OnSelected += OnTilePlacementSelected;
         Screen.EraseEntityButton.OnToggled += OnEraseEntityPressed;
+        Screen.EraseTileButton.OnToggled += OnEraseTileToggled;
+        Screen.TileRemoveQuickButton.OnToggled += OnEraseTileToggled;
+        Screen.TileOpenSpaceQuickButton.OnToggled += OnOpenSpaceTileToggled;
         Screen.EraseDecalButton.OnToggled += OnEraseDecalPressed;
+
+        Screen.ZMoveUpButton.OnPressed += OnZMoveUpPressed;
+        Screen.ZMoveDownButton.OnPressed += OnZMoveDownPressed;
+        Screen.ZExpandUpButton.OnPressed += OnZExpandUpPressed;
+        Screen.ZExpandDownButton.OnPressed += OnZExpandDownPressed;
+
+        Screen.MultiZSaveAlertDismissButton.OnPressed += OnMultiZSaveAlertDismissPressed;
+        Screen.MultiZSaveAlertProceedButton.OnPressed += OnMultiZSaveAlertProceedPressed;
+
         _placement.PlacementChanged += OnPlacementChanged;
+        _networkOverlays.SnapshotUpdated += OnOverlaySnapshotUpdated;
 
         CommandBinds.Builder
             .Bind(ContentKeyFunctions.MappingUnselect, new PointerInputCmdHandler(HandleMappingUnselect, outsidePrediction: true))
@@ -127,13 +204,17 @@ public sealed partial class MappingState : GameplayStateBase
             .Bind(ContentKeyFunctions.MappingRemoveDecal, new PointerInputCmdHandler(HandleEditorCancelPlace, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MappingCancelEraseDecal, new PointerInputCmdHandler(HandleCancelEraseDecal, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MappingOpenContextMenu, new PointerInputCmdHandler(HandleOpenContextMenu, outsidePrediction: true))
+            .Bind(ContentKeyFunctions.ZMoveUp, InputCmdHandler.FromDelegate(_ => SendZMove(1), handle: true))
+            .Bind(ContentKeyFunctions.ZMoveDown, InputCmdHandler.FromDelegate(_ => SendZMove(-1), handle: true))
             .Register<MappingState>();
 
         _overlays.AddOverlay(new MappingOverlay(this));
 
         _prototypeManager.PrototypesReloaded += OnPrototypesReloaded;
 
-        Screen.Prototypes.UpdateVisible(_prototypes);
+        RefreshCategoryTargetDropdown();
+        SetBrowseMode(_browseMode);
+        UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
     }
 
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs obj)
@@ -146,6 +227,14 @@ public sealed partial class MappingState : GameplayStateBase
         }
 
         ReloadPrototypes();
+
+        if (UserInterfaceManager.ActiveScreen is MappingScreen screen)
+        {
+            screen.Prototypes.ClearTextureCache();
+            RefreshCurrentModeList(preserveExpanded: true);
+            if (!string.IsNullOrEmpty(screen.Prototypes.SearchBar.Text))
+                OnSearch(new LineEditEventArgs(screen.Prototypes.SearchBar, screen.Prototypes.SearchBar.Text));
+        }
     }
 
     private bool HandleOpenContextMenu(in PointerInputCmdArgs args)
@@ -163,18 +252,48 @@ public sealed partial class MappingState : GameplayStateBase
     {
         CommandBinds.Unregister<MappingState>();
 
+        _networkOverlays.ClearAllOverlays();
+        _networkOverlays.SnapshotUpdated -= OnOverlaySnapshotUpdated;
+
+        Screen.CategoryAddButton.OnPressed -= OnCategoryAddPressed;
+        Screen.CategoryRenameButton.OnPressed -= OnCategoryRenamePressed;
+        Screen.CategoryDeleteButton.OnPressed -= OnCategoryDeletePressed;
+        Screen.CategoryResetButton.OnPressed -= OnCategoryResetPressed;
+        Screen.AddSelectedToCategoryButton.OnPressed -= OnAddSelectedToCategoryPressed;
+
         Screen.Prototypes.SearchBar.OnTextChanged -= OnSearch;
         Screen.Prototypes.CollapseAllButton.OnPressed -= OnCollapseAll;
         Screen.Prototypes.ClearSearchButton.OnPressed -= OnClearSearch;
         Screen.Prototypes.GetPrototypeData -= OnGetData;
-        Screen.Prototypes.SelectionChanged -= OnSelected;
+        Screen.Prototypes.EntryClicked -= OnEntryClicked;
         Screen.Prototypes.CollapseToggled -= OnCollapseToggled;
+        Screen.Prototypes.EntryRemoveRequested -= OnCategoryEntryRemoveRequested;
+
         Screen.Pick.OnPressed -= OnPickPressed;
         Screen.Delete.OnPressed -= OnDeletePressed;
+        Screen.Fullbright.OnToggled -= OnFullbrightToggled;
+
+        Screen.PowerOverlayButton.OnToggled -= OnPowerOverlayToggled;
+        Screen.AtmosOverlayButton.OnToggled -= OnAtmosOverlayToggled;
+        Screen.RouterOverlayButton.OnToggled -= OnRouterOverlayToggled;
+
         Screen.EntityReplaceButton.OnToggled -= OnEntityReplacePressed;
-        Screen.EntityPlacementMode.OnItemSelected -= OnEntityPlacementSelected;
+        Screen.EntityPlacementMode.OnSelected -= OnEntityPlacementSelected;
+        Screen.TilePlacementMode.OnSelected -= OnTilePlacementSelected;
         Screen.EraseEntityButton.OnToggled -= OnEraseEntityPressed;
+        Screen.EraseTileButton.OnToggled -= OnEraseTileToggled;
+        Screen.TileRemoveQuickButton.OnToggled -= OnEraseTileToggled;
+        Screen.TileOpenSpaceQuickButton.OnToggled -= OnOpenSpaceTileToggled;
         Screen.EraseDecalButton.OnToggled -= OnEraseDecalPressed;
+
+        Screen.ZMoveUpButton.OnPressed -= OnZMoveUpPressed;
+        Screen.ZMoveDownButton.OnPressed -= OnZMoveDownPressed;
+        Screen.ZExpandUpButton.OnPressed -= OnZExpandUpPressed;
+        Screen.ZExpandDownButton.OnPressed -= OnZExpandDownPressed;
+
+        Screen.MultiZSaveAlertDismissButton.OnPressed -= OnMultiZSaveAlertDismissPressed;
+        Screen.MultiZSaveAlertProceedButton.OnPressed -= OnMultiZSaveAlertProceedPressed;
+
         _placement.PlacementChanged -= OnPlacementChanged;
         _prototypeManager.PrototypesReloaded -= OnPrototypesReloaded;
 
@@ -208,80 +327,317 @@ public sealed partial class MappingState : GameplayStateBase
 
         _decal = _entityManager.System<DecalPlacementSystem>();
         _maps = _entityManager.System<MapSystem>();
+        _networkOverlays = _entityManager.System<ClientMappingNetworkOverlaySystem>();
         _sprite = _entityManager.System<SpriteSystem>();
         _transform = _entityManager.System<TransformSystem>();
         _verbs = _entityManager.System<VerbSystem>();
+        _zLevels = _entityManager.System<SharedZLevelsSystem>();
+
+        _categoryStore.LoadOrInitialize(_prototypeManager);
         ReloadPrototypes();
     }
 
     private void ReloadPrototypes()
     {
-        var entities = new MappingPrototype(null, Loc.GetString("mapping-entities")) { Children = new List<MappingPrototype>() };
-        _prototypes.Add(entities);
+        _entityRoots.Clear();
+        _tileRoots.Clear();
+        _decalRoots.Clear();
+        _allPrototypes.Clear();
+        _entityPrototypesFlat.Clear();
+        _tilePrototypesFlat.Clear();
+        _decalPrototypesFlat.Clear();
+        _allPrototypesDict.Clear();
+        _idDict.Clear();
 
-        var mappings = new Dictionary<string, MappingPrototype>();
+        var entities = new MappingPrototype(null, Loc.GetString("mapping-entities")) { Children = new List<MappingPrototype>() };
         foreach (var entity in _prototypeManager.EnumeratePrototypes<EntityPrototype>())
         {
-            Register(entity, entity.ID, entities);
+            Register(entity, entity.ID, entities, _entityPrototypesFlat);
         }
 
-        Sort(mappings, entities);
-        mappings.Clear();
+        SortTree(entities);
+        if (entities.Children != null)
+            _entityRoots.AddRange(entities.Children);
 
         var tiles = new MappingPrototype(null, Loc.GetString("mapping-tiles")) { Children = new List<MappingPrototype>() };
-        _prototypes.Add(tiles);
-
         foreach (var tile in _prototypeManager.EnumeratePrototypes<ContentTileDefinition>())
         {
-            Register(tile, tile.ID, tiles);
+            Register(tile, tile.ID, tiles, _tilePrototypesFlat);
         }
 
-        Sort(mappings, tiles);
-        mappings.Clear();
+        SortTree(tiles);
+        if (tiles.Children != null)
+            _tileRoots.AddRange(tiles.Children);
 
         var decals = new MappingPrototype(null, Loc.GetString("mapping-decals")) { Children = new List<MappingPrototype>() };
-        _prototypes.Add(decals);
-
         foreach (var decal in _prototypeManager.EnumeratePrototypes<DecalPrototype>())
         {
-            Register(decal, decal.ID, decals);
+            if (!decal.ShowMenu || decal.Abstract)
+                continue;
+
+            Register(decal, decal.ID, decals, _decalPrototypesFlat);
         }
 
-        Sort(mappings, decals);
-        mappings.Clear();
+        SortTree(decals);
+        if (decals.Children != null)
+            _decalRoots.AddRange(decals.Children);
+
+        RebuildCategoryRoots();
     }
 
-    private void Sort(Dictionary<string, MappingPrototype> prototypes, MappingPrototype topLevel)
+    private void RebuildCategoryRoots()
+    {
+        _categoryRoots.Clear();
+
+        foreach (var category in _categoryStore.Categories)
+        {
+            var catNode = new MappingPrototype(null, $"{category.Name} ({category.Items.Count})")
+            {
+                CategoryName = category.Name,
+                Children = new List<MappingPrototype>(),
+            };
+
+            foreach (var item in category.Items)
+            {
+                IPrototype? proto = item.Kind switch
+                {
+                    MappingCategoryItemKind.Entity when _prototypeManager.TryIndex<EntityPrototype>(item.Id, out var e) => e,
+                    MappingCategoryItemKind.Tile when _prototypeManager.TryIndex<ContentTileDefinition>(item.Id, out var t) => t,
+                    MappingCategoryItemKind.Decal when _prototypeManager.TryIndex<DecalPrototype>(item.Id, out var d) => d,
+                    _ => null,
+                };
+
+                if (proto == null)
+                    continue;
+
+                var displayName = proto switch
+                {
+                    EntityPrototype ent => string.IsNullOrWhiteSpace(ent.EditorSuffix)
+                        ? ent.Name
+                        : $"{ent.Name} [{ent.EditorSuffix}]",
+                    ContentTileDefinition tile => $"{Loc.GetString(tile.Name)} ({tile.ID})",
+                    _ => proto.ID,
+                };
+
+                var child = new MappingPrototype(proto, displayName)
+                {
+                    OwnerCategoryName = category.Name,
+                    Parents = new List<MappingPrototype> { catNode },
+                };
+                catNode.Children.Add(child);
+            }
+
+            _categoryRoots.Add(catNode);
+        }
+    }
+
+    private void SetBrowseMode(MappingBrowseMode mode)
+    {
+        _browseMode = mode;
+
+        Screen.ModeCategoriesButton.Pressed = mode == MappingBrowseMode.Categories;
+        Screen.ModeEntitiesButton.Pressed = mode == MappingBrowseMode.Entities;
+        Screen.ModeTilesButton.Pressed = mode == MappingBrowseMode.Tiles;
+        Screen.ModeDecalsButton.Pressed = mode == MappingBrowseMode.Decals;
+
+        Screen.CategoryManagePanel.Visible = mode == MappingBrowseMode.Categories;
+        Screen.Prototypes.SearchBar.PlaceHolder = mode switch
+        {
+            MappingBrowseMode.Categories => "Search categories & items...",
+            MappingBrowseMode.Entities => "Search entities...",
+            MappingBrowseMode.Tiles => "Search tiles...",
+            MappingBrowseMode.Decals => "Search decals...",
+            _ => "Search...",
+        };
+
+        // Keep contextual panels cleanly aligned with the selected mode
+        UpdateContextualPanels();
+
+        Screen.Prototypes.SearchBar.Clear();
+        RefreshCurrentModeList(preserveExpanded: false);
+    }
+
+    private void UpdateContextualPanels()
+    {
+        var selectedProto = Screen.Prototypes.SelectedPrototype?.Prototype;
+
+        Screen.EntityContainer.Visible = _browseMode == MappingBrowseMode.Entities || selectedProto is EntityPrototype;
+        Screen.TileContainer.Visible = _browseMode == MappingBrowseMode.Tiles || selectedProto is ContentTileDefinition || _isRemovingTile || _isPlacingOpenSpace;
+        Screen.DecalContainer.Visible = _browseMode == MappingBrowseMode.Decals || selectedProto is DecalPrototype;
+        Screen.AddToCategoryContainer.Visible = selectedProto != null && _categoryStore.Categories.Count > 0;
+    }
+
+    private void RefreshCurrentModeList(bool preserveExpanded)
+    {
+        var roots = _browseMode switch
+        {
+            MappingBrowseMode.Categories => _categoryRoots,
+            MappingBrowseMode.Entities => _entityRoots,
+            MappingBrowseMode.Tiles => _tileRoots,
+            MappingBrowseMode.Decals => _decalRoots,
+            _ => _entityRoots,
+        };
+
+        Screen.Prototypes.UpdateVisible(roots, preserveExpanded);
+    }
+
+    private void RefreshCategoryTargetDropdown()
+    {
+        var names = _categoryStore.Categories.Select(c => c.Name).ToList();
+        var prev = Screen.CategoryTargetDropdown.SelectedKey;
+        Screen.CategoryTargetDropdown.SetOptions(names);
+
+        if (!string.IsNullOrEmpty(prev) && names.Contains(prev))
+            Screen.CategoryTargetDropdown.SetSelected(prev);
+        else if (!string.IsNullOrEmpty(_selectedCategoryName) && names.Contains(_selectedCategoryName))
+            Screen.CategoryTargetDropdown.SetSelected(_selectedCategoryName);
+        else if (names.Count > 0)
+            Screen.CategoryTargetDropdown.SetSelected(names[0]);
+
+        UpdateContextualPanels();
+    }
+
+    private void OnCategoryAddPressed(ButtonEventArgs args)
+    {
+        var name = Screen.CategoryNameInput.Text.Trim();
+        if (string.IsNullOrEmpty(name))
+            return;
+
+        if (_categoryStore.AddCategory(name) is { } created)
+        {
+            _selectedCategoryName = created.Name;
+            RebuildCategoryRoots();
+            RefreshCategoryTargetDropdown();
+            if (_browseMode == MappingBrowseMode.Categories)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private void OnCategoryRenamePressed(ButtonEventArgs args)
+    {
+        if (string.IsNullOrEmpty(_selectedCategoryName))
+            return;
+
+        var newName = Screen.CategoryNameInput.Text.Trim();
+        if (string.IsNullOrEmpty(newName))
+            return;
+
+        if (_categoryStore.RenameCategory(_selectedCategoryName, newName))
+        {
+            _selectedCategoryName = newName;
+            RebuildCategoryRoots();
+            RefreshCategoryTargetDropdown();
+            if (_browseMode == MappingBrowseMode.Categories)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private void OnCategoryDeletePressed(ButtonEventArgs args)
+    {
+        var target = _selectedCategoryName;
+        if (string.IsNullOrEmpty(target))
+            target = Screen.CategoryNameInput.Text.Trim();
+
+        if (string.IsNullOrEmpty(target))
+            return;
+
+        if (_categoryStore.DeleteCategory(target))
+        {
+            _selectedCategoryName = null;
+            Screen.CategoryNameInput.Clear();
+            RebuildCategoryRoots();
+            RefreshCategoryTargetDropdown();
+            if (_browseMode == MappingBrowseMode.Categories)
+                RefreshCurrentModeList(preserveExpanded: false);
+        }
+    }
+
+    private void OnCategoryResetPressed(ButtonEventArgs args)
+    {
+        _categoryStore.ResetToDefaults(_prototypeManager);
+        _selectedCategoryName = null;
+        Screen.CategoryNameInput.Clear();
+        RebuildCategoryRoots();
+        RefreshCategoryTargetDropdown();
+        if (_browseMode == MappingBrowseMode.Categories)
+            RefreshCurrentModeList(preserveExpanded: false);
+    }
+
+    private void OnAddSelectedToCategoryPressed(ButtonEventArgs args)
+    {
+        var selected = Screen.Prototypes.SelectedPrototype?.Prototype;
+        var targetCategory = Screen.CategoryTargetDropdown.SelectedKey;
+        if (selected == null || string.IsNullOrEmpty(targetCategory))
+            return;
+
+        if (!MappingCategoryStore.TryGetItemForPrototype(selected, out var item))
+            return;
+
+        if (_categoryStore.AddItem(targetCategory, item))
+        {
+            RebuildCategoryRoots();
+            if (_browseMode == MappingBrowseMode.Categories)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private void OnCategoryEntryRemoveRequested(MappingTreeEntry entry)
+    {
+        var catName = entry.Prototype.OwnerCategoryName;
+        if (string.IsNullOrEmpty(catName))
+            return;
+
+        if (!MappingCategoryStore.TryGetItemForPrototype(entry.Prototype.Prototype, out var item))
+            return;
+
+        if (_categoryStore.RemoveItem(catName, item))
+        {
+            RebuildCategoryRoots();
+            if (_browseMode == MappingBrowseMode.Categories)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private static void SortTree(MappingPrototype root)
     {
         static int Compare(MappingPrototype a, MappingPrototype b)
         {
             return string.Compare(a.Name, b.Name, OrdinalIgnoreCase);
         }
 
-        topLevel.Children ??= new List<MappingPrototype>();
+        var visited = new HashSet<MappingPrototype>();
+        var stack = new Stack<MappingPrototype>();
+        stack.Push(root);
 
-        foreach (var prototype in prototypes.Values)
+        while (stack.Count > 0)
         {
-            if (prototype.Parents == null && prototype != topLevel)
-            {
-                prototype.Parents = new List<MappingPrototype> { topLevel };
-                topLevel.Children.Add(prototype);
-            }
+            var current = stack.Pop();
+            if (!visited.Add(current))
+                continue;
 
-            prototype.Parents?.Sort(Compare);
-            prototype.Children?.Sort(Compare);
+            current.Parents?.Sort(Compare);
+            if (current.Children == null)
+                continue;
+
+            current.Children.Sort(Compare);
+            foreach (var child in current.Children)
+                stack.Push(child);
         }
-
-        topLevel.Children.Sort(Compare);
     }
 
-    private MappingPrototype? Register<T>(T? prototype, string id, MappingPrototype topLevel) where T : class, IPrototype, IInheritingPrototype
+    private MappingPrototype? Register<T>(
+        T? prototype,
+        string id,
+        MappingPrototype topLevel,
+        List<MappingPrototype> flatList) where T : class, IPrototype, IInheritingPrototype
     {
         {
-            if (_prototypeManager.TryIndex(id, out prototype) &&
-                prototype is EntityPrototype entity)
+            if (_prototypeManager.TryIndex(id, out prototype))
             {
-                if (entity.HideSpawnMenu || entity.Abstract)
+                if (prototype is EntityPrototype entity && (entity.HideSpawnMenu || entity.Abstract))
+                    return null;
+
+                if (prototype is DecalPrototype decal && (!decal.ShowMenu || decal.Abstract))
                     return null;
             }
         }
@@ -310,11 +666,12 @@ public sealed partial class MappingState : GameplayStateBase
 
                 mapping = new MappingPrototype(prototype, name);
                 _allPrototypes.Add(mapping);
+                flatList.Add(mapping);
                 ids.Add(id, mapping);
 
                 if (node.TryGet("parent", out ValueDataNode? parentValue))
                 {
-                    var parent = Register<T>(null, parentValue.Value, topLevel);
+                    var parent = Register<T>(null, parentValue.Value, topLevel, flatList);
 
                     if (parent != null)
                     {
@@ -328,7 +685,7 @@ public sealed partial class MappingState : GameplayStateBase
                 {
                     foreach (var parentNode in parentSequence.Cast<ValueDataNode>())
                     {
-                        var parent = Register<T>(null, parentNode.Value, topLevel);
+                        var parent = Register<T>(null, parentNode.Value, topLevel, flatList);
 
                         if (parent != null)
                         {
@@ -367,6 +724,7 @@ public sealed partial class MappingState : GameplayStateBase
 
                 mapping = new MappingPrototype(prototype, name);
                 _allPrototypes.Add(mapping);
+                flatList.Add(mapping);
                 _allPrototypesDict.Add(prototype, mapping);
                 ids.Add(prototype.ID, mapping);
             }
@@ -382,7 +740,7 @@ public sealed partial class MappingState : GameplayStateBase
 
             foreach (var parentId in prototype.Parents)
             {
-                var parent = Register<T>(null, parentId, topLevel);
+                var parent = Register<T>(null, parentId, topLevel, flatList);
 
                 if (parent != null)
                 {
@@ -412,44 +770,92 @@ public sealed partial class MappingState : GameplayStateBase
 
     private void OnSearch(LineEditEventArgs args)
     {
-        if (string.IsNullOrEmpty(args.Text))
+        var query = args.Text.Trim();
+        if (string.IsNullOrEmpty(query))
         {
-            Screen.Prototypes.PrototypeList.Visible = true;
-            Screen.Prototypes.SearchList.Visible = false;
+            Screen.Prototypes.ClearSearch();
             return;
         }
 
-        var matches = new List<MappingPrototype>();
-        foreach (var prototype in _allPrototypes)
+        IEnumerable<MappingPrototype> pool = _browseMode switch
         {
-            if (prototype.Name.Contains(args.Text, OrdinalIgnoreCase))
-                matches.Add(prototype);
+            MappingBrowseMode.Entities => _entityPrototypesFlat,
+            MappingBrowseMode.Tiles => _tilePrototypesFlat,
+            MappingBrowseMode.Decals => _decalPrototypesFlat,
+            MappingBrowseMode.Categories => EnumerateCategorySearchPool(),
+            _ => _allPrototypes,
+        };
+
+        var ranked = new List<(MappingPrototype Prototype, int Rank)>();
+        foreach (var prototype in pool)
+        {
+            var rank = GetSearchMatchRank(prototype, query);
+            if (rank >= 0)
+                ranked.Add((prototype, rank));
         }
 
-        matches.Sort(static (a, b) => string.Compare(a.Name, b.Name, OrdinalIgnoreCase));
+        ranked.Sort(static (a, b) =>
+        {
+            var rankCmp = a.Rank.CompareTo(b.Rank);
+            if (rankCmp != 0)
+                return rankCmp;
 
-        Screen.Prototypes.PrototypeList.Visible = false;
-        Screen.Prototypes.SearchList.Visible = true;
+            return string.Compare(a.Prototype.Name, b.Prototype.Name, OrdinalIgnoreCase);
+        });
+
+        var matches = new List<MappingPrototype>(ranked.Count);
+        for (var i = 0; i < ranked.Count; i++)
+            matches.Add(ranked[i].Prototype);
+
         Screen.Prototypes.Search(matches);
+    }
+
+    private IEnumerable<MappingPrototype> EnumerateCategorySearchPool()
+    {
+        foreach (var cat in _categoryRoots)
+        {
+            if (cat.Children == null)
+                continue;
+
+            foreach (var child in cat.Children)
+                yield return child;
+        }
+    }
+
+    private static int GetSearchMatchRank(MappingPrototype mapping, string query)
+    {
+        var id = mapping.Prototype?.ID;
+
+        if (string.Equals(mapping.Name, query, OrdinalIgnoreCase))
+            return 0;
+
+        if (id != null && string.Equals(id, query, OrdinalIgnoreCase))
+            return 1;
+
+        if (mapping.Name.StartsWith(query, OrdinalIgnoreCase))
+            return 2;
+
+        if (id != null && id.StartsWith(query, OrdinalIgnoreCase))
+            return 3;
+
+        if (mapping.Name.Contains(query, OrdinalIgnoreCase))
+            return 4;
+
+        if (id != null && id.Contains(query, OrdinalIgnoreCase))
+            return 5;
+
+        return -1;
     }
 
     private void OnCollapseAll(ButtonEventArgs args)
     {
-        foreach (var child in Screen.Prototypes.PrototypeList.Children)
-        {
-            if (child is not MappingSpawnButton button)
-                continue;
-
-            Collapse(button);
-        }
-
-        Screen.Prototypes.ScrollContainer.SetScrollValue(new Vector2(0, 0));
+        Screen.Prototypes.CollapseAll();
     }
 
     private void OnClearSearch(ButtonEventArgs obj)
     {
-        Screen.Prototypes.SearchBar.Text = string.Empty;
-        OnSearch(new LineEditEventArgs(Screen.Prototypes.SearchBar, string.Empty));
+        Screen.Prototypes.SearchBar.Clear();
+        Screen.Prototypes.ClearSearch();
     }
 
     private void OnGetData(IPrototype prototype, List<Texture> textures)
@@ -474,113 +880,108 @@ public sealed partial class MappingState : GameplayStateBase
         if (mapping.Prototype == null)
             return;
 
-        var chain = new Stack<MappingPrototype>();
-        chain.Push(mapping);
-
-        var parent = mapping.Parents?.FirstOrDefault();
-        while (parent != null)
+        // Switch browse mode automatically when eyedropper picks an item of another type
+        var desiredMode = mapping.Prototype switch
         {
-            chain.Push(parent);
-            parent = parent.Parents?.FirstOrDefault();
-        }
+            ContentTileDefinition => MappingBrowseMode.Tiles,
+            DecalPrototype => MappingBrowseMode.Decals,
+            _ => MappingBrowseMode.Entities,
+        };
+
+        if (_browseMode != MappingBrowseMode.Categories && _browseMode != desiredMode)
+            SetBrowseMode(desiredMode);
 
         _lastClicked = null;
-
-        Control? last = null;
-        var children = Screen.Prototypes.PrototypeList.Children;
-        foreach (var prototype in chain)
-        {
-            foreach (var child in children)
-            {
-                if (child is MappingSpawnButton button &&
-                    button.Prototype == prototype)
-                {
-                    UnCollapse(button);
-                    OnSelected(button, prototype.Prototype);
-                    children = button.ChildrenPrototypes.Children;
-                    last = child;
-                    break;
-                }
-            }
-        }
-
-        if (last != null && Screen.Prototypes.PrototypeList.Visible)
-            _scrollTo = last;
+        SelectMappingPrototype(mapping);
+        Screen.Prototypes.ExpandAndScrollTo(mapping);
     }
 
-    private void OnSelected(MappingSpawnButton button, IPrototype? prototype)
+    private void OnEntryClicked(MappingTreeEntry entry)
     {
+        var mapping = entry.Prototype;
         var time = _timing.CurTime;
-        if (prototype is DecalPrototype)
-            Screen.SelectDecal(prototype.ID);
 
-        // Double-click functionality if it's collapsible.
+        // Category/abstract rows expand or collapse directly on click.
+        if (mapping.Prototype == null)
+        {
+            if (!string.IsNullOrEmpty(mapping.CategoryName))
+            {
+                _selectedCategoryName = mapping.CategoryName;
+                Screen.CategoryNameInput.Text = mapping.CategoryName;
+                Screen.CategoryTargetDropdown.SetSelected(mapping.CategoryName);
+            }
+
+            if (entry.HasChildren)
+                Screen.Prototypes.ToggleExpanded(entry);
+            return;
+        }
+
+        // Double-click expands or collapses a spawnable prototype that also has child prototypes.
         if (_lastClicked is { } lastClicked &&
-            lastClicked.Button == button &&
+            lastClicked.PathKey == entry.PathKey &&
             lastClicked.At > time - TimeSpan.FromSeconds(0.333) &&
-            string.IsNullOrEmpty(Screen.Prototypes.SearchBar.Text) &&
-            button.CollapseButton.Visible)
+            !Screen.Prototypes.IsSearchActive &&
+            entry.HasChildren)
         {
-            button.CollapseButton.Pressed = !button.CollapseButton.Pressed;
-            ToggleCollapse(button);
-            button.Button.Pressed = true;
-            Screen.Prototypes.Selected = button;
+            Screen.Prototypes.ToggleExpanded(entry);
             _lastClicked = null;
             return;
         }
 
-        // Toggle if it's the same button (at least if we just unclicked it).
-        if (!button.Button.Pressed && button.Prototype?.Prototype != null && _lastClicked?.Button == button)
+        // Clicking the currently selected prototype again deselects it.
+        if (ReferenceEquals(Screen.Prototypes.SelectedPrototype, mapping))
         {
-            _lastClicked = null;
+            _lastClicked = (time, entry.PathKey);
             Deselect();
             return;
         }
 
-        _lastClicked = (time, button);
+        _lastClicked = (time, entry.PathKey);
+        SelectMappingPrototype(mapping);
+    }
 
-        if (button.Prototype == null)
-            return;
-
-        if (Screen.Prototypes.Selected is { } oldButton &&
-            oldButton != button)
+    private void SelectMappingPrototype(MappingPrototype mapping)
+    {
+        if (Screen.Prototypes.SelectedPrototype != null &&
+            !ReferenceEquals(Screen.Prototypes.SelectedPrototype, mapping))
         {
             Deselect();
         }
 
-        Screen.EntityContainer.Visible = false;
-        Screen.DecalContainer.Visible = false;
+        ClearQuickTileModes();
+        Screen.EraseDecalButton.Pressed = false;
+        _updateEraseDecal = false;
 
-        switch (prototype)
+        switch (mapping.Prototype)
         {
             case EntityPrototype entity:
             {
-                var placementId = Screen.EntityPlacementMode.SelectedId;
+                var selectedMode = Screen.EntityPlacementMode.SelectedKey;
+                var placementOption = !string.IsNullOrEmpty(selectedMode) && selectedMode != IPlacementManager.DefaultModeName
+                    ? selectedMode
+                    : entity.PlacementMode;
 
                 var placement = new PlacementInformation
                 {
-                    PlacementOption = placementId > 0 ? _placement.AllModeNames[placementId] : entity.PlacementMode,
+                    PlacementOption = placementOption,
                     EntityType = entity.ID,
                     IsTile = false
                 };
 
-                Screen.EntityContainer.Visible = true;
                 _decal.SetActive(false);
                 _placement.BeginPlacing(placement);
                 break;
             }
             case DecalPrototype decal:
                 _placement.Clear();
-
                 _decal.SetActive(true);
-                _decal.UpdateDecalInfo(decal.ID, Color.White, 0, true, 0, false);
-                Screen.DecalContainer.Visible = true;
+                Screen.SelectDecal(decal.ID);
                 break;
             case ContentTileDefinition tile:
             {
                 var placement = new PlacementInformation
                 {
-                    PlacementOption = "AlignTileAny",
+                    PlacementOption = GetSelectedTilePlacementMode(),
                     TileType = tile.TileId,
                     IsTile = true
                 };
@@ -594,39 +995,49 @@ public sealed partial class MappingState : GameplayStateBase
                 break;
         }
 
-        Screen.Prototypes.Selected = button;
+        Screen.Prototypes.SetSelected(mapping);
+        UpdateContextualPanels();
+    }
 
-        button.Button.Pressed = true;
+    private string GetSelectedTilePlacementMode()
+    {
+        var selected = Screen.TilePlacementMode.SelectedKey;
+        return string.IsNullOrEmpty(selected) ? DefaultTilePlacementMode : selected;
     }
 
     private void Deselect()
     {
-        if (Screen.Prototypes.Selected is { } selected)
-        {
-            selected.Button.Pressed = false;
-            Screen.Prototypes.Selected = null;
+        ClearQuickTileModes();
 
-            if (selected.Prototype?.Prototype is DecalPrototype)
+        if (Screen.Prototypes.SelectedPrototype is { } selected)
+        {
+            Screen.Prototypes.SetSelected(null);
+
+            if (selected.Prototype is DecalPrototype)
             {
                 _decal.SetActive(false);
-                Screen.DecalContainer.Visible = false;
             }
-
-            if (selected.Prototype?.Prototype is EntityPrototype)
-            {
-                _placement.Clear();
-            }
-
-            if (selected.Prototype?.Prototype is ContentTileDefinition)
+            else if (selected.Prototype is EntityPrototype or ContentTileDefinition)
             {
                 _placement.Clear();
             }
         }
+
+        UpdateContextualPanels();
     }
 
-    private void OnCollapseToggled(MappingSpawnButton button, ButtonToggledEventArgs args)
+    private void ClearQuickTileModes()
     {
-        ToggleCollapse(button);
+        _isRemovingTile = false;
+        _isPlacingOpenSpace = false;
+        Screen.EraseTileButton.Pressed = false;
+        Screen.TileRemoveQuickButton.Pressed = false;
+        Screen.TileOpenSpaceQuickButton.Pressed = false;
+    }
+
+    private void OnCollapseToggled(MappingTreeEntry entry)
+    {
+        Screen.Prototypes.ToggleExpanded(entry);
     }
 
     private void OnPickPressed(ButtonEventArgs args)
@@ -645,28 +1056,214 @@ public sealed partial class MappingState : GameplayStateBase
             DisableDelete();
     }
 
+    private void OnFullbrightToggled(ButtonToggledEventArgs args)
+    {
+        if (_lightManager.LockConsoleAccess)
+        {
+            Screen.Fullbright.Pressed = !_lightManager.Enabled;
+            return;
+        }
+
+        _lightManager.Enabled = !args.Pressed;
+    }
+
+    private void OnPowerOverlayToggled(ButtonToggledEventArgs args)
+    {
+        _networkOverlays.SetFlag(MappingNetworkOverlayFlags.Power, args.Pressed);
+        UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
+    }
+
+    private void OnAtmosOverlayToggled(ButtonToggledEventArgs args)
+    {
+        _networkOverlays.SetFlag(MappingNetworkOverlayFlags.Atmos, args.Pressed);
+        UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
+    }
+
+    private void OnRouterOverlayToggled(ButtonToggledEventArgs args)
+    {
+        _networkOverlays.SetFlag(MappingNetworkOverlayFlags.Router, args.Pressed);
+        UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
+    }
+
+    private void OnOverlaySnapshotUpdated(MappingNetworkOverlaySnapshotEvent? snapshot)
+    {
+        if (UserInterfaceManager.ActiveScreen is not MappingScreen)
+            return;
+
+        UpdateOverlayStatsHud(snapshot);
+    }
+
+    private void UpdateOverlayStatsHud(MappingNetworkOverlaySnapshotEvent? snapshot)
+    {
+        var flags = _networkOverlays.ActiveFlags;
+        if (flags == MappingNetworkOverlayFlags.None)
+        {
+            Screen.OverlayStatsPanel.Visible = false;
+            return;
+        }
+
+        var sb = new StringBuilder();
+
+        if ((flags & MappingNetworkOverlayFlags.Power) != 0)
+        {
+            if (snapshot != null)
+            {
+                sb.AppendLine(
+                    $"Power: {snapshot.PowerNets.Count} grid(s) | Max Supply: {MappingNetworkOverlay.FormatPower(snapshot.TotalPowerMaxSupplyW)} | Load: {MappingNetworkOverlay.FormatPower(snapshot.TotalPowerConsumptionW)}");
+            }
+            else
+            {
+                sb.AppendLine("Power: Loading...");
+            }
+        }
+
+        if ((flags & MappingNetworkOverlayFlags.Atmos) != 0)
+        {
+            if (snapshot != null)
+            {
+                sb.AppendLine(
+                    $"Atmos: {snapshot.AtmosNets.Count} pipe net(s) | Vents: {snapshot.TotalAtmosVents} | Scrubbers: {snapshot.TotalAtmosScrubbers}");
+            }
+            else
+            {
+                sb.AppendLine("Atmos: Loading...");
+            }
+        }
+
+        if ((flags & MappingNetworkOverlayFlags.Router) != 0)
+        {
+            if (snapshot != null)
+            {
+                sb.AppendLine(
+                    $"Router: {snapshot.TotalRouterNetworks} net(s) | Routers: {snapshot.Routers.Count} | Links: {snapshot.RouterLinks.Count}");
+            }
+            else
+            {
+                sb.AppendLine("Router: Loading...");
+            }
+        }
+
+        Screen.OverlayStatsLabel.Text = sb.ToString().TrimEnd();
+        Screen.OverlayStatsPanel.Visible = true;
+    }
+
     private void OnEntityReplacePressed(ButtonToggledEventArgs args)
     {
         _placement.Replacement = args.Pressed;
     }
 
-    private void OnEntityPlacementSelected(ItemSelectedEventArgs args)
+    private void OnEntityPlacementSelected(string selectedMode)
     {
-        Screen.EntityPlacementMode.SelectId(args.Id);
+        if (_placement.CurrentMode == null || _placement.CurrentPermission == null || _placement.CurrentPermission.IsTile)
+            return;
 
-        if (_placement.CurrentMode != null)
+        var permission = _placement.CurrentPermission;
+        var placementOption = selectedMode;
+        if (string.IsNullOrEmpty(placementOption) || placementOption == IPlacementManager.DefaultModeName)
         {
-            var placement = new PlacementInformation
+            if (permission.EntityType != null &&
+                _prototypeManager.TryIndex<EntityPrototype>(permission.EntityType, out var entity))
             {
-                PlacementOption = _placement.AllModeNames[args.Id],
-                EntityType = _placement.CurrentPermission!.EntityType,
-                TileType = _placement.CurrentPermission.TileType,
-                Range = 2,
-                IsTile = _placement.CurrentPermission.IsTile,
-            };
-
-            _placement.BeginPlacing(placement);
+                placementOption = entity.PlacementMode;
+            }
+            else
+            {
+                placementOption = permission.PlacementOption;
+            }
         }
+
+        var placement = new PlacementInformation
+        {
+            PlacementOption = placementOption,
+            EntityType = permission.EntityType,
+            TileType = permission.TileType,
+            Range = 2,
+            IsTile = permission.IsTile,
+        };
+
+        _placement.BeginPlacing(placement);
+    }
+
+    private void OnTilePlacementSelected(string selectedMode)
+    {
+        if (_placement.CurrentMode == null || _placement.CurrentPermission == null || !_placement.CurrentPermission.IsTile)
+            return;
+
+        var permission = _placement.CurrentPermission;
+        var placement = new PlacementInformation
+        {
+            PlacementOption = string.IsNullOrEmpty(selectedMode) ? DefaultTilePlacementMode : selectedMode,
+            TileType = permission.TileType,
+            IsTile = true,
+        };
+
+        _placement.BeginPlacing(placement);
+    }
+
+    private void OnEraseTileToggled(ButtonToggledEventArgs args)
+    {
+        if (args.Pressed == _isRemovingTile)
+            return;
+
+        if (args.Pressed)
+        {
+            BeginQuickTilePlacement(SpaceTileId, isRemoveTile: true);
+        }
+        else
+        {
+            ClearQuickTileModes();
+            _placement.Clear();
+            UpdateContextualPanels();
+        }
+    }
+
+    private void OnOpenSpaceTileToggled(ButtonToggledEventArgs args)
+    {
+        if (args.Pressed == _isPlacingOpenSpace)
+            return;
+
+        if (args.Pressed)
+        {
+            BeginQuickTilePlacement(OpenSpaceTileId, isRemoveTile: false);
+        }
+        else
+        {
+            ClearQuickTileModes();
+            _placement.Clear();
+            UpdateContextualPanels();
+        }
+    }
+
+    private void BeginQuickTilePlacement(string tileId, bool isRemoveTile)
+    {
+        if (!_prototypeManager.TryIndex<ContentTileDefinition>(tileId, out var tile))
+        {
+            ClearQuickTileModes();
+            return;
+        }
+
+        if (_placement.Eraser)
+            DisableEraser();
+
+        Screen.EraseDecalButton.Pressed = false;
+        _updateEraseDecal = false;
+        _decal.SetActive(false);
+        Screen.Prototypes.SetSelected(null);
+
+        _isRemovingTile = isRemoveTile;
+        _isPlacingOpenSpace = !isRemoveTile;
+        Screen.EraseTileButton.Pressed = isRemoveTile;
+        Screen.TileRemoveQuickButton.Pressed = isRemoveTile;
+        Screen.TileOpenSpaceQuickButton.Pressed = !isRemoveTile;
+
+        _placement.BeginPlacing(new PlacementInformation
+        {
+            PlacementOption = GetSelectedTilePlacementMode(),
+            TileType = tile.TileId,
+            IsTile = true,
+        });
+
+        UpdateContextualPanels();
     }
 
     private void OnEraseEntityPressed(ButtonEventArgs args)
@@ -694,6 +1291,7 @@ public sealed partial class MappingState : GameplayStateBase
         if (_placement.Eraser)
             return;
 
+        ClearQuickTileModes();
         _placement.Clear();
         _placement.ToggleEraser();
         Screen.EntityPlacementMode.Disabled = true;
@@ -738,7 +1336,7 @@ public sealed partial class MappingState : GameplayStateBase
 
     private bool HandleMappingUnselect(in PointerInputCmdArgs args)
     {
-        if (Screen.Prototypes.Selected is not { Prototype.Prototype: DecalPrototype })
+        if (Screen.Prototypes.SelectedPrototype is not { Prototype: DecalPrototype })
             return false;
 
         Deselect();
@@ -753,9 +1351,57 @@ public sealed partial class MappingState : GameplayStateBase
         if (!_admin.IsAdmin(true) || !_admin.HasFlag(AdminFlags.Host))
             return false;
 
+        if (IsCurrentMapMultiZ(out var zInfo))
+        {
+            Screen.ShowMultiZSaveAlert(
+                "WARNING: Multi-Z Map Detected — Use mz_savemap / mz_save!",
+                $"You are editing a Multi-Z map ({zInfo}). Saving normally (Ctrl+S / savemap / savegrid) will NOT save the Multi-Z folder structure.\nUse console commands: mz_savemap <folderPath> (full map stack) or mz_save <assemblyOrGridNetEntity> <folderPath> (Multi-Z grid).",
+                allowProceed: true);
+            return true;
+        }
+
         SaveMap();
         return true;
 #endif
+    }
+
+    private bool IsCurrentMapMultiZ(out string details)
+    {
+        details = string.Empty;
+        if (_playerManager.LocalEntity is not { Valid: true } local ||
+            !_entityManager.TryGetComponent<TransformComponent>(local, out var xform) ||
+            xform.MapUid is not { Valid: true } mapUid)
+        {
+            return false;
+        }
+
+        if (_zLevels.TryGetZNetwork(mapUid, out _))
+        {
+            var depth = _zLevels.GetDepth(mapUid);
+            var label = _zLevels.GetDeckLabel(mapUid);
+            details = $"Z: {(depth > 0 ? $"+{depth}" : depth.ToString())} ({label})";
+            return true;
+        }
+
+        if (xform.GridUid is { Valid: true } gridUid &&
+            _entityManager.HasComponent<MultiZGridDeckComponent>(gridUid))
+        {
+            details = "MultiZGrid deck";
+            return true;
+        }
+
+        return false;
+    }
+
+    private void OnMultiZSaveAlertDismissPressed(ButtonEventArgs args)
+    {
+        Screen.HideMultiZSaveAlert();
+    }
+
+    private void OnMultiZSaveAlertProceedPressed(ButtonEventArgs args)
+    {
+        Screen.HideMultiZSaveAlert();
+        SaveMap();
     }
 
     private bool HandleEnablePick(ICommonSession? session, EntityCoordinates coords, EntityUid uid)
@@ -849,46 +1495,6 @@ public sealed partial class MappingState : GameplayStateBase
         await _mapping.SaveMap();
     }
 
-    private void ToggleCollapse(MappingSpawnButton button)
-    {
-        if (button.CollapseButton.Pressed)
-        {
-            if (button.Prototype?.Children != null)
-            {
-                foreach (var child in button.Prototype.Children)
-                {
-                    Screen.Prototypes.Insert(button.ChildrenPrototypes, child, true);
-                }
-            }
-
-            button.CollapseButton.Label.Text = "▼";
-        }
-        else
-        {
-            button.ChildrenPrototypes.RemoveAllChildren();
-            button.CollapseButton.Label.Text = "▶";
-        }
-    }
-
-    private void Collapse(MappingSpawnButton button)
-    {
-        if (!button.CollapseButton.Pressed)
-            return;
-
-        button.CollapseButton.Pressed = false;
-        ToggleCollapse(button);
-    }
-
-
-    private void UnCollapse(MappingSpawnButton button)
-    {
-        if (button.CollapseButton.Pressed)
-            return;
-
-        button.CollapseButton.Pressed = true;
-        ToggleCollapse(button);
-    }
-
     public EntityUid? GetHoveredEntity()
     {
         if (UserInterfaceManager.CurrentlyHovered is not IViewportControl viewport ||
@@ -901,8 +1507,61 @@ public sealed partial class MappingState : GameplayStateBase
         return GetClickedEntity(mapPos);
     }
 
+    private void OnZMoveUpPressed(ButtonEventArgs args) => SendZMove(1);
+    private void OnZMoveDownPressed(ButtonEventArgs args) => SendZMove(-1);
+    private void OnZExpandUpPressed(ButtonEventArgs args) => SendZExpand(1);
+    private void OnZExpandDownPressed(ButtonEventArgs args) => SendZExpand(-1);
+
+    private void SendZMove(int deltaZ)
+    {
+        _entityNetwork.SendSystemNetworkMessage(new MappingMoveZLevelRequestEvent(deltaZ));
+    }
+
+    private void SendZExpand(int deltaZ)
+    {
+        _entityNetwork.SendSystemNetworkMessage(new MappingExpandGridZLevelRequestEvent(deltaZ));
+    }
+
+    private void UpdateZLevelStatusLabel()
+    {
+        if (_playerManager.LocalEntity is not { Valid: true } local ||
+            !_entityManager.TryGetComponent<TransformComponent>(local, out var xform))
+        {
+            return;
+        }
+
+        var mapUid = xform.MapUid ?? EntityUid.Invalid;
+        if (mapUid == _lastZLabelMapUid)
+            return;
+
+        _lastZLabelMapUid = mapUid;
+        if (!mapUid.IsValid())
+        {
+            Screen.ZLevelLabel.Text = "Z: -";
+            Screen.ZLevelLabel.ToolTip = null;
+            return;
+        }
+
+        if (_zLevels.TryGetZNetwork(mapUid, out _))
+        {
+            var depth = _zLevels.GetDepth(mapUid);
+            var label = _zLevels.GetDeckLabel(mapUid);
+            Screen.ZLevelLabel.Text = $"Z: {(depth > 0 ? $"+{depth}" : depth.ToString())} ({label}) [MZ]";
+            Screen.ZLevelLabel.ToolTip = "Multi-Z map active. Save with: mz_savemap <folderPath> or mz_save <entity> <folderPath>";
+        }
+        else
+        {
+            Screen.ZLevelLabel.Text = "Z: 0 (Single)";
+            Screen.ZLevelLabel.ToolTip = null;
+        }
+    }
+
     public override void FrameUpdate(FrameEventArgs e)
     {
+        UpdateZLevelStatusLabel();
+        Screen.Fullbright.Disabled = _lightManager.LockConsoleAccess;
+        Screen.Fullbright.Pressed = !_lightManager.Enabled;
+
         if (_updatePlacement)
         {
             _updatePlacement = false;
@@ -914,21 +1573,15 @@ public sealed partial class MappingState : GameplayStateBase
             Screen.EraseDecalButton.Pressed = _updateEraseDecal;
             Screen.EntityPlacementMode.Disabled = _placement.Eraser;
         }
-
-        if (_scrollTo is not { } scrollTo)
-            return;
-
-        // this is not ideal but we wait until the control's height is computed to use
-        // its position to scroll to
-        if (scrollTo.Height > 0 && Screen.Prototypes.PrototypeList.Visible)
-        {
-            var y = scrollTo.GlobalPosition.Y - Screen.Prototypes.ScrollContainer.Height / 2 + scrollTo.Height;
-            var scroll = Screen.Prototypes.ScrollContainer;
-            scroll.SetScrollValue(scroll.GetScrollValue() + new Vector2(0, y));
-            _scrollTo = null;
-        }
     }
 
+    public enum MappingBrowseMode
+    {
+        Categories,
+        Entities,
+        Tiles,
+        Decals,
+    }
 
     // TODO this doesn't handle pressing down multiple state hotkeys at the moment
     public enum CursorState
