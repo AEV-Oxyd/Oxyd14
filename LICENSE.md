@@ -1,4 +1,4 @@
-All code & assets included in Oxyd or _Oxyd folders are by default All Rights Reserved. Code & Assets under different licensing rules are made clear through the Ported directories, or a license.txt , or a comment in the C# files,or RSI meta.json license & copyright 
+**All code & assets included in Oxyd or _Oxyd folders are by default All Rights Reserved. Code & Assets under different licensing rules are made clear through the Ported directories, or a license.txt , or a comment in the C# files,or RSI meta.json license & copyright**
 
 Everything else is MIT Licensed.
 
