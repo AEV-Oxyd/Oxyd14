@@ -58,8 +58,15 @@ public sealed partial class SharedZStairSystem : EntitySystem
 
     public const float MaxPortalHalfFovRad = 44f * MathF.PI / 180f;
     public const float MaxPortalEdgeAngleRad = 80f * MathF.PI / 180f;
+    public const float ProjectileMinSpeedSq = 0.25f;
+    public const float ProjectileDirDotThreshold = 0.25f;
+    public const float ProjectileSweepStepMeters = 0.35f;
 
-    private const float BackWallPassThreshold = 0.47f;
+    private const float BackWallPassThreshold = 0.36f;
+    private const float StairOccluderFrontDepth = 0.28f;
+    private const float StairOccluderHalfWidth = 0.50f;
+    private const float StairSeamAdvanceOffset = 0.52f;
+    private const float StairPairedMouthInset = 0.48f;
     private const float ForwardTraversalSpeedThreshold = 0.15f;
     private const float BackPortalCutoff = -0.62f;
     private const float WallBackFaceEpsilon = 0.005f;
@@ -463,12 +470,17 @@ public sealed partial class SharedZStairSystem : EntitySystem
         if (visibilityAlpha <= 0.001f)
             return false;
 
-        var centerAngle = MathHelper.Lerp(rawCenterAngle, 0f, onStairBlend);
-        var distFactor = MathHelper.Lerp(1.0f, 0.62f, SmoothStep(1.5f, 8.0f, eyeDist));
-        var halfFov = MaxPortalHalfFovRad * MathF.Pow(alignment, 0.85f) * distFactor;
+        // Match the vision cone's edges to the geometric shadow cast by the stair's [-0.5, 0.5] x [0.22, 0.50]
+        // occluder so the stair portal aligns with the same-deck FOV shadow at all distances and angles.
+        var occFrontDist = MathF.Max(0.15f, frontDist - StairOccluderFrontDepth);
+        var geomLeftAngle = MathF.Atan2(-StairOccluderHalfWidth - sideOffset, occFrontDist);
+        var geomRightAngle = MathF.Atan2(StairOccluderHalfWidth - sideOffset, occFrontDist);
 
-        leftAngle = Math.Clamp(centerAngle - halfFov, -MaxPortalEdgeAngleRad, MaxPortalEdgeAngleRad);
-        rightAngle = Math.Clamp(centerAngle + halfFov, -MaxPortalEdgeAngleRad, MaxPortalEdgeAngleRad);
+        var blendedLeft = MathHelper.Lerp(geomLeftAngle, -MaxPortalHalfFovRad, onStairBlend);
+        var blendedRight = MathHelper.Lerp(geomRightAngle, MaxPortalHalfFovRad, onStairBlend);
+
+        leftAngle = Math.Clamp(blendedLeft, -MaxPortalEdgeAngleRad, MaxPortalEdgeAngleRad);
+        rightAngle = Math.Clamp(blendedRight, -MaxPortalEdgeAngleRad, MaxPortalEdgeAngleRad);
         if (rightAngle - leftAngle < 0.02f)
             return false;
 
@@ -1257,6 +1269,175 @@ public sealed partial class SharedZStairSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Sweeps the world-space segment [<paramref name="startWorldPos"/>, <paramref name="endWorldPos"/>]
+    /// on <paramref name="mapId"/> in <= <see cref="ProjectileSweepStepMeters"/> increments to find the first
+    /// linked teleport stair crossed while moving along <paramref name="travelDir"/>.
+    /// </summary>
+    public bool TryFindTeleportStairAlongSegment(
+        MapId mapId,
+        Vector2 startWorldPos,
+        Vector2 endWorldPos,
+        Vector2 travelDir,
+        EntityUid? ignoreStair,
+        out Entity<ZStairComponent> stairEnt,
+        out TransformComponent stairXform,
+        out EntityUid pairedUid,
+        out TransformComponent pairedXform,
+        out Vector2 hitWorldPos,
+        out float segmentFraction)
+    {
+        stairEnt = default;
+        stairXform = default!;
+        pairedUid = EntityUid.Invalid;
+        pairedXform = default!;
+        hitWorldPos = endWorldPos;
+        segmentFraction = 1f;
+
+        if (mapId == MapId.Nullspace || Count<ZStairComponent>() == 0)
+            return false;
+
+        var delta = endWorldPos - startWorldPos;
+        var dist = delta.Length();
+        var steps = dist > 1e-4f ? Math.Max(1, (int) MathF.Ceiling(dist / ProjectileSweepStepMeters)) : 1;
+
+        for (var i = 0; i <= steps; i++)
+        {
+            var t = (float) i / steps;
+            var probe = startWorldPos + delta * t;
+
+            if (!TryFindLinkedTeleportStairAtWorldPos(mapId, probe, travelDir, ignoreStair, out stairEnt, out stairXform, out pairedUid, out pairedXform))
+                continue;
+
+            hitWorldPos = probe;
+            segmentFraction = t;
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool TryFindLinkedTeleportStairAtWorldPos(
+        MapId mapId,
+        Vector2 worldPos,
+        Vector2 travelDir,
+        EntityUid? ignoreStair,
+        out Entity<ZStairComponent> stairEnt,
+        out TransformComponent stairXform,
+        out EntityUid pairedUid,
+        out TransformComponent pairedXform)
+    {
+        stairEnt = default;
+        stairXform = default!;
+        pairedUid = EntityUid.Invalid;
+        pairedXform = default!;
+
+        if (!_map.TryFindGridAt(mapId, worldPos, out var gridUid, out var grid))
+            return false;
+
+        var tile = _map.WorldToTile(gridUid, grid, worldPos);
+        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
+        while (anchored.MoveNext(out var candidate))
+        {
+            if (candidate.Value == ignoreStair)
+                continue;
+
+            if (!_stairQuery.TryComp(candidate.Value, out var stair) || !stair.IsTeleportTile)
+                continue;
+
+            if (!_xformQuery.TryComp(candidate.Value, out var xform) || !xform.Anchored)
+                continue;
+
+            if (stair.PairedStair is not { Valid: true } paired ||
+                TerminatingOrDeleted(paired) ||
+                !_xformQuery.TryComp(paired, out var pXform) ||
+                pXform.MapID == MapId.Nullspace ||
+                pXform.MapID == mapId)
+            {
+                continue;
+            }
+
+            var pointingDir = GetStairPointingWorldDir((candidate.Value, stair));
+            if (Vector2.Dot(travelDir, pointingDir) <= ProjectileDirDotThreshold)
+                continue;
+
+            stairEnt = (candidate.Value, stair);
+            stairXform = xform;
+            pairedUid = paired;
+            pairedXform = pXform;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Computes the destination world position and paired stair mouth entry position when a projectile
+    /// teleports across a linked stair pair, keeping 1:1 world alignment past the shared seam.
+    /// </summary>
+    public void ComputeStairProjectileTransition(
+        Entity<ZStairComponent> stairEnt,
+        TransformComponent stairXform,
+        TransformComponent pairedXform,
+        Vector2 curWorldPos,
+        out Vector2 destWorldPos,
+        out Vector2 pairedMouthWorldPos)
+    {
+        var pointingDir = GetStairPointingWorldDir(stairEnt);
+        var perp = new Vector2(-pointingDir.Y, pointingDir.X);
+        var stairWorldPos = _transform.GetWorldPosition(stairXform);
+        var pairedWorldPos = _transform.GetWorldPosition(pairedXform);
+
+        var rel = curWorldPos - stairWorldPos;
+        var along = Vector2.Dot(rel, pointingDir);
+        var lateral = Math.Clamp(Vector2.Dot(rel, perp), -0.45f, 0.45f);
+
+        pairedMouthWorldPos = pairedWorldPos - pointingDir * StairPairedMouthInset + perp * lateral;
+        var overshoot = MathF.Max(0f, along - StairSeamAdvanceOffset);
+        destWorldPos = pairedMouthWorldPos + pointingDir * overshoot;
+    }
+
+    /// <summary>
+    /// Re-anchors an <see cref="OxydProjectileComponent"/>'s 3D Z trajectory cleanly onto
+    /// <paramref name="destMapId"/> after crossing a staircase so it flies level at the aimed limb height
+    /// instead of pitching into the destination deck's ceiling or floor.
+    /// </summary>
+    public void ReanchorOxydProjectileZOnDeck(
+        OxydProjectileComponent oxydProj,
+        MapId destMapId,
+        Vector2 destWorldPos)
+    {
+        if (!oxydProj.HasZTrajectory)
+            return;
+
+        var destDepth = _zLevels.GetDepth(destMapId);
+        float targetLocalZ;
+
+        if (oxydProj.aimedPosition.MapId == destMapId)
+        {
+            var aimDist = Vector2.Distance(oxydProj.OriginWorldPos, oxydProj.aimedPosition.Position);
+            var aimedWorldZ = oxydProj.OriginZ + oxydProj.ZDeltaPerMeter * MathF.Max(0f, aimDist);
+            targetLocalZ = Math.Clamp(aimedWorldZ - MathF.Floor(aimedWorldZ), 0.08f, 0.85f);
+        }
+        else
+        {
+            targetLocalZ = oxydProj.TargetLimb switch
+            {
+                Limbs.OxydLimb.Head or Limbs.OxydLimb.Eyes => 0.68f,
+                Limbs.OxydLimb.Mouth => 0.62f,
+                Limbs.OxydLimb.Groin => 0.34f,
+                Limbs.OxydLimb.LeftLeg or Limbs.OxydLimb.RightLeg => 0.18f,
+                _ => 0.52f,
+            };
+        }
+
+        oxydProj.OriginZ = destDepth + targetLocalZ;
+        oxydProj.CurrentZ = oxydProj.OriginZ;
+        oxydProj.ZDeltaPerMeter = 0f;
+        oxydProj.OriginWorldPos = destWorldPos;
+        oxydProj.DistanceTraveled = 0f;
     }
 
     private static float SmoothStep(float edge0, float edge1, float x)

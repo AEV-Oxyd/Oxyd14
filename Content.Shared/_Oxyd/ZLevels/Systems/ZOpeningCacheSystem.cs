@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
+using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared.Doors;
 using Content.Shared.Doors.Components;
 using Content.Shared.Maps;
@@ -33,6 +34,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     private EntityQuery<MapComponent> _mapQuery;
     private EntityQuery<ZMapComponent> _zMapQuery;
     private EntityQuery<OccluderComponent> _occluderQuery;
+    private EntityQuery<ZStairComponent> _stairQuery;
     private EntityQuery<DoorComponent> _doorQuery;
     private EntityQuery<TransformComponent> _xformQuery;
 
@@ -98,6 +100,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         _mapQuery = GetEntityQuery<MapComponent>();
         _zMapQuery = GetEntityQuery<ZMapComponent>();
         _occluderQuery = GetEntityQuery<OccluderComponent>();
+        _stairQuery = GetEntityQuery<ZStairComponent>();
         _doorQuery = GetEntityQuery<DoorComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
     }
@@ -279,11 +282,15 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
                 chunk.NonSpaceMask |= bit;
             }
 
-            // Check anchored enabled occluders on this tile
+            // Check anchored enabled occluders on this tile (excluding ZStair entities whose partial
+            // back-edge occluders block same-deck 2D FOV without occluding cross-deck stair portals).
             var hasOccluder = false;
             var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, indices);
             while (anchored.MoveNext(out var anchoredUid))
             {
+                if (_stairQuery.HasComp(anchoredUid.Value))
+                    continue;
+
                 if (_occluderQuery.TryComp(anchoredUid.Value, out var occ) && occ.Enabled)
                 {
                     hasOccluder = true;
@@ -387,6 +394,9 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     /// </summary>
     public void UpdateOccluderForEntity(EntityUid uid, OccluderComponent occluder, bool forceRemoved)
     {
+        if (_stairQuery.HasComp(uid))
+            return;
+
         if (!_xformQuery.TryComp(uid, out var xform))
             return;
 
@@ -420,7 +430,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tileIndices);
         while (anchored.MoveNext(out var anchoredUid))
         {
-            if (anchoredUid.Value == excludeUid)
+            if (anchoredUid.Value == excludeUid || _stairQuery.HasComp(anchoredUid.Value))
                 continue;
 
             if (_occluderQuery.TryComp(anchoredUid.Value, out var occ) && occ.Enabled)

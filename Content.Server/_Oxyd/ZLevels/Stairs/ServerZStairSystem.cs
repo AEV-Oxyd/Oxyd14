@@ -49,14 +49,13 @@ public sealed partial class ServerZStairSystem : EntitySystem
     private static readonly EntProtoId StairStepUpProto = "ZStairStepUp";
     private static readonly EntProtoId StairStepDownProto = "ZStairStepDown";
 
-    private const float ProjectileMinSpeedSq = 0.25f;
-    private const float ProjectileDirDotThreshold = 0.25f;
     private static readonly TimeSpan ProjectileTeleportCooldown = TimeSpan.FromSeconds(0.35);
 
     public override void Initialize()
     {
         base.Initialize();
         UpdatesAfter.Add(typeof(SharedPhysicsSystem));
+        UpdatesBefore.Add(typeof(ServerOxydProjectileSystem));
 
         _stairQuery = GetEntityQuery<ZStairComponent>();
         _stairStepQuery = GetEntityQuery<ZStairStepComponent>();
@@ -80,7 +79,8 @@ public sealed partial class ServerZStairSystem : EntitySystem
             if (TerminatingOrDeleted(uid) || xform.MapID == MapId.Nullspace || HasComp<DormantOxydProjectileComponent>(uid))
                 continue;
 
-            TryTeleportProjectileThroughStair(uid, xform, phys, oxydProj, active, active.LastWorldPos);
+            var prevPos = active.MapId == xform.MapID ? (Vector2?) active.LastWorldPos : null;
+            TryTeleportProjectileThroughStair(uid, xform, phys, oxydProj, active, prevPos, frameTime);
         }
 
         // 2) Active vanilla projectiles (only live flying bullets carry ProjectileComponent).
@@ -90,7 +90,7 @@ public sealed partial class ServerZStairSystem : EntitySystem
             if (TerminatingOrDeleted(uid) || xform.MapID == MapId.Nullspace)
                 continue;
 
-            TryTeleportProjectileThroughStair(uid, xform, phys, null, null, lastWorldPos: null);
+            TryTeleportProjectileThroughStair(uid, xform, phys, null, null, lastWorldPos: null, frameTime);
         }
     }
 
@@ -308,39 +308,37 @@ public sealed partial class ServerZStairSystem : EntitySystem
         PhysicsComponent phys,
         OxydProjectileComponent? oxydProj,
         ActiveOxydProjectileComponent? activeOxyd,
-        Vector2? lastWorldPos)
+        Vector2? lastWorldPos,
+        float frameTime)
     {
         var worldVel = _physics.GetMapLinearVelocity(projUid, phys);
         var speedSq = worldVel.LengthSquared();
-        if (speedSq < ProjectileMinSpeedSq)
+        if (speedSq < SharedZStairSystem.ProjectileMinSpeedSq)
             return;
 
         var velDir = worldVel / MathF.Sqrt(speedSq);
         var curWorldPos = _transform.GetWorldPosition(xform);
+        var prevWorldPos = lastWorldPos ?? (curWorldPos - worldVel * frameTime);
 
-        if (!TryFindTeleportStairAlongPath(xform, curWorldPos, lastWorldPos, out var stairEnt, out var stairXform))
-            return;
+        EntityUid? ignoreStair = null;
+        if (_teleportedQuery.TryComp(projUid, out var recent) && _timing.CurTime < recent.CooldownUntil)
+            ignoreStair = recent.LastTargetStair;
 
-        if (!stairEnt.Comp.IsTeleportTile ||
-            stairEnt.Comp.PairedStair is not { Valid: true } pairedUid ||
-            TerminatingOrDeleted(pairedUid) ||
-            !_xformQuery.TryComp(pairedUid, out var pairedXform) ||
-            pairedXform.MapID == MapId.Nullspace ||
-            pairedXform.MapID == xform.MapID)
+        if (!_stairs.TryFindTeleportStairAlongSegment(
+                xform.MapID,
+                prevWorldPos,
+                curWorldPos,
+                velDir,
+                ignoreStair,
+                out var stairEnt,
+                out var stairXform,
+                out var pairedUid,
+                out var pairedXform,
+                out _,
+                out _))
         {
             return;
         }
-
-        if (_teleportedQuery.TryComp(projUid, out var recent) &&
-            recent.LastTargetStair == stairEnt.Owner &&
-            _timing.CurTime < recent.CooldownUntil)
-        {
-            return;
-        }
-
-        var pointingDir = _stairs.GetStairPointingWorldDir(stairEnt);
-        if (Vector2.Dot(velDir, pointingDir) <= ProjectileDirDotThreshold)
-            return;
 
         var deltaZ = stairEnt.Comp.IsUpper ? -1 : 1;
 
@@ -348,15 +346,18 @@ public sealed partial class ServerZStairSystem : EntitySystem
         // let its own 3D Z trajectory handle it instead of forcing it opposite its pitch.
         if (oxydProj != null &&
             oxydProj.HasZTrajectory &&
-            oxydProj.ZDeltaPerMeter * deltaZ < -0.05f)
+            oxydProj.ZDeltaPerMeter * deltaZ < -0.15f)
         {
             return;
         }
 
-        var stairWorldPos = _transform.GetWorldPosition(stairXform);
-        var pairedWorldPos = _transform.GetWorldPosition(pairedXform);
-        var relOffset = curWorldPos - stairWorldPos;
-        var newWorldPos = pairedWorldPos + relOffset;
+        _stairs.ComputeStairProjectileTransition(
+            stairEnt,
+            stairXform,
+            pairedXform,
+            curWorldPos,
+            out var newWorldPos,
+            out var pairedMouthPos);
 
         var savedLinearVel = phys.LinearVelocity;
         var savedWorldRot = _transform.GetWorldRotation(xform);
@@ -380,72 +381,14 @@ public sealed partial class ServerZStairSystem : EntitySystem
 
         if (oxydProj != null)
         {
-            if (oxydProj.HasZTrajectory)
-            {
-                oxydProj.OriginZ += deltaZ;
-                oxydProj.CurrentZ += deltaZ;
-            }
-
+            _stairs.ReanchorOxydProjectileZOnDeck(oxydProj, pairedXform.MapID, newWorldPos);
             Dirty(projUid, oxydProj);
         }
 
         if (activeOxyd != null)
         {
             activeOxyd.MapId = pairedXform.MapID;
-            activeOxyd.LastWorldPos = newWorldPos;
+            activeOxyd.LastWorldPos = pairedMouthPos;
         }
-    }
-
-    private bool TryFindTeleportStairAlongPath(
-        TransformComponent projXform,
-        Vector2 curWorldPos,
-        Vector2? lastWorldPos,
-        out Entity<ZStairComponent> stairEnt,
-        out TransformComponent stairXform)
-    {
-        if (TryFindAnchoredTeleportStairAtWorldPos(projXform.MapID, curWorldPos, out stairEnt, out stairXform))
-            return true;
-
-        // Also check the midpoint between lastWorldPos and curWorldPos so high-velocity rounds never skip a 1m stair tile.
-        if (lastWorldPos.HasValue && Vector2.DistanceSquared(lastWorldPos.Value, curWorldPos) > 0.25f)
-        {
-            var mid = (lastWorldPos.Value + curWorldPos) * 0.5f;
-            if (TryFindAnchoredTeleportStairAtWorldPos(projXform.MapID, mid, out stairEnt, out stairXform))
-                return true;
-        }
-
-        stairEnt = default;
-        stairXform = default!;
-        return false;
-    }
-
-    private bool TryFindAnchoredTeleportStairAtWorldPos(
-        MapId mapId,
-        Vector2 worldPos,
-        out Entity<ZStairComponent> stairEnt,
-        out TransformComponent stairXform)
-    {
-        stairEnt = default;
-        stairXform = default!;
-
-        if (!_map.TryFindGridAt(mapId, worldPos, out var gridUid, out var grid))
-            return false;
-
-        var tile = _map.WorldToTile(gridUid, grid, worldPos);
-        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
-        while (anchored.MoveNext(out var candidate))
-        {
-            if (!_stairQuery.TryComp(candidate.Value, out var stair) || !stair.IsTeleportTile)
-                continue;
-
-            if (!_xformQuery.TryComp(candidate.Value, out var xform) || !xform.Anchored)
-                continue;
-
-            stairEnt = (candidate.Value, stair);
-            stairXform = xform;
-            return true;
-        }
-
-        return false;
     }
 }

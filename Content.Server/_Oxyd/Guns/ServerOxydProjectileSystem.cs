@@ -10,6 +10,7 @@ using Content.Shared._Oxyd.LagCompensation;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Ranged.Components;
@@ -980,6 +981,7 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
             return;
         var curPos = comp.initialPosition.Position;
         var traveledDist = comp.DistanceTraveled;
+        EntityUid? lastStairTarget = null;
         var startTick = _claimQuery.TryComp(uid, out var claim)
             ? claim.FiredServerTick
             : new GameTick(_gameTiming.CurTick.Value > (uint)warpTicks ? _gameTiming.CurTick.Value - (uint)warpTicks : 0u);
@@ -1066,6 +1068,46 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
                     bestEntity = targetUid;
                     bestPoint = hitPt;
                     bestIsLagComp = true;
+                }
+            }
+
+            // Check if this warp step crosses a linked staircase before hitting anything behind it on the old deck.
+            var hasStairCrossing = _stairs.TryFindTeleportStairAlongSegment(
+                mapId,
+                curPos,
+                nextPos,
+                dir,
+                lastStairTarget,
+                out var stairEnt,
+                out var stairXform,
+                out var pairedStairUid,
+                out var pairedStairXform,
+                out _,
+                out var stairFrac);
+
+            if (hasStairCrossing && stairFrac < bestFrac)
+            {
+                var stairDeltaZ = stairEnt.Comp.IsUpper ? -1 : 1;
+                if (!comp.HasZTrajectory || comp.ZDeltaPerMeter * stairDeltaZ >= -0.15f)
+                {
+                    _stairs.ComputeStairProjectileTransition(
+                        stairEnt,
+                        stairXform,
+                        pairedStairXform,
+                        nextPos,
+                        out var destWorldPos,
+                        out _);
+
+                    mapId = pairedStairXform.MapID;
+                    curPos = destWorldPos;
+                    lastStairTarget = pairedStairUid;
+                    _stairs.ReanchorOxydProjectileZOnDeck(comp, mapId, curPos);
+                    traveledDist = 0f;
+
+                    var marker = EnsureComp<ZStairTeleportedProjectileComponent>(uid);
+                    marker.LastTargetStair = pairedStairUid;
+                    marker.CooldownUntil = _gameTiming.CurTime + TimeSpan.FromSeconds(0.35);
+                    continue;
                 }
             }
 

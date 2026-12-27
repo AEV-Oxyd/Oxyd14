@@ -7,6 +7,7 @@ using Content.Shared._Oxyd.LagCompensation;
 using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared.Damage.Components;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Ranged.Systems;
@@ -48,7 +49,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
     private EntityQuery<SpriteComponent> _spriteQuery;
 
     private ZProjectileVisualOverlay? _zVisualOverlay;
-    private readonly Dictionary<EntityUid, (Vector2 LastPos, MapId MapId)> _clientZTracking = new();
+    private readonly Dictionary<EntityUid, (Vector2 LastPos, MapId MapId, EntityUid? LastStair)> _clientZTracking = new();
     private readonly List<EntityUid> _staleTracking = new();
 
     public static readonly EntProtoId HitscanProto = "HitscanEffect";
@@ -83,17 +84,70 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
         if (_gameTiming.ApplyingState)
             return;
 
-        // Post-physics client-side 3D Z deck crossing & crossing ripple visuals
+        // Post-physics client-side stair teleportation & 3D Z deck crossing visuals
         var query = EntityQueryEnumerator<OxydProjectileComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var comp, out var xform))
         {
-            if (TerminatingOrDeleted(uid) || !comp.HasZTrajectory || xform.MapID == MapId.Nullspace)
+            if (TerminatingOrDeleted(uid) || xform.MapID == MapId.Nullspace)
                 continue;
 
             var curPos = _transform.GetWorldPosition(xform);
             if (!_clientZTracking.TryGetValue(uid, out var prev) || prev.MapId != xform.MapID)
             {
-                _clientZTracking[uid] = (curPos, xform.MapID);
+                _clientZTracking[uid] = (curPos, xform.MapID, null);
+                continue;
+            }
+
+            // Predict cross-Z staircase teleportation locally so bullets visually traverse stairs
+            // and can generate valid lag-comp hit claims on the destination deck.
+            var vel = TryComp<PhysicsComponent>(uid, out var phys)
+                ? _physics.GetMapLinearVelocity(uid, phys)
+                : comp.initialMovement;
+            var speedSq = vel.LengthSquared();
+            if (speedSq >= SharedZStairSystem.ProjectileMinSpeedSq)
+            {
+                var velDir = vel / MathF.Sqrt(speedSq);
+                if (_stairs.TryFindTeleportStairAlongSegment(
+                        xform.MapID,
+                        prev.LastPos,
+                        curPos,
+                        velDir,
+                        prev.LastStair,
+                        out var stairEnt,
+                        out var stairXform,
+                        out var pairedUid,
+                        out var pairedXform,
+                        out _,
+                        out _))
+                {
+                    var stairDeltaZ = stairEnt.Comp.IsUpper ? -1 : 1;
+                    if (!comp.HasZTrajectory || comp.ZDeltaPerMeter * stairDeltaZ >= -0.15f)
+                    {
+                        _stairs.ComputeStairProjectileTransition(
+                            stairEnt,
+                            stairXform,
+                            pairedXform,
+                            curPos,
+                            out var destWorldPos,
+                            out var pairedMouthPos);
+
+                        var savedVel = phys != null ? phys.LinearVelocity : comp.initialMovement;
+                        var savedRot = _transform.GetWorldRotation(xform);
+                        _transform.SetMapCoordinates(uid, new MapCoordinates(destWorldPos, pairedXform.MapID));
+                        _transform.SetWorldRotation(xform, savedRot);
+                        if (phys != null)
+                            _physics.SetLinearVelocity(uid, savedVel, body: phys);
+
+                        _stairs.ReanchorOxydProjectileZOnDeck(comp, pairedXform.MapID, destWorldPos);
+                        _clientZTracking[uid] = (pairedMouthPos, pairedXform.MapID, pairedUid);
+                        continue;
+                    }
+                }
+            }
+
+            if (!comp.HasZTrajectory)
+            {
+                _clientZTracking[uid] = (curPos, xform.MapID, prev.LastStair);
                 continue;
             }
 
@@ -102,7 +156,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
             {
                 _zVisualOverlay?.AddCrossingRipple(prev.MapId, crossing.CrossWorldPos, crossing.GoingUp);
                 _zVisualOverlay?.AddCrossingRipple(crossing.NewMapId, crossing.CrossWorldPos, crossing.GoingUp);
-                _clientZTracking[uid] = (crossing.CrossWorldPos, crossing.NewMapId);
+                _clientZTracking[uid] = (crossing.CrossWorldPos, crossing.NewMapId, prev.LastStair);
             }
             else if (crossing.Outcome == ZCrossingOutcome.HitSolidHull)
             {
@@ -112,7 +166,7 @@ public sealed partial class ClientOxydProjectileSystem : SharedOxydProjectileSys
             }
             else
             {
-                _clientZTracking[uid] = (curPos, xform.MapID);
+                _clientZTracking[uid] = (curPos, xform.MapID, prev.LastStair);
             }
         }
 

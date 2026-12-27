@@ -64,12 +64,18 @@
     drawdepth: FloorTiles
   - type: Physics
     bodyType: Static
+  - type: Occluder
+    polygon:
+    - "-0.5,0.5"
+    - "0.5,0.5"
+    - "0.5,0.22"
+    - "-0.5,0.22"
   - type: Fixtures
     fixtures:
       fix1:
         shape:
           !type:PhysShapeAabb
-          bounds: "-0.48,0.44,0.48,0.50"
+          bounds: "-0.48,0.22,0.48,0.50"
         density: 1500
         mask:
         - FullTileMask
@@ -112,12 +118,18 @@
     drawdepth: FloorTiles
   - type: Physics
     bodyType: Static
+  - type: Occluder
+    polygon:
+    - "-0.5,0.5"
+    - "0.5,0.5"
+    - "0.5,0.22"
+    - "-0.5,0.22"
   - type: Fixtures
     fixtures:
       fix1:
         shape:
           !type:PhysShapeAabb
-          bounds: "-0.48,0.44,0.48,0.50"
+          bounds: "-0.48,0.22,0.48,0.50"
         density: 1500
         mask:
         - FullTileMask

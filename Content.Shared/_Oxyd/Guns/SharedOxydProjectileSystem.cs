@@ -83,6 +83,7 @@ public abstract partial class SharedOxydProjectileSystem : EntitySystem
     [Dependency] protected SharedOxydHelpers _help = default!;
     [Dependency] protected SharedZLevelsSystem _zLevels = default!;
     [Dependency] protected SharedZBallisticSystem _zBallistic = default!;
+    [Dependency] protected SharedZStairSystem _stairs = default!;
     [Dependency] protected TagSystem _tag = default!;
 
     private EntityQuery<HitscanBasicVisualsComponent> _visualsQuery;

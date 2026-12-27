@@ -3,6 +3,7 @@ using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Ladders;
+using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Maps;
 using Content.Shared.Projectiles;
@@ -47,6 +48,7 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private TurfSystem _turf = default!;
     [Dependency] private SharedZLevelsSystem _zLevels = default!;
+    [Dependency] private SharedZStairSystem _stairs = default!;
 
     private EntityQuery<ZHeightBoundsComponent> _boundsQuery;
     private EntityQuery<StandingStateComponent> _standingQuery;
@@ -347,6 +349,37 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
                 var rawSlope = (targetZ - originZ) / horizDist;
                 zDeltaPerMeter = MathF.Min(rawSlope, -LadderMinDownZSlope);
                 return;
+            }
+        }
+
+        // Cross-Z stair shot: when aiming at an adjacent deck through a staircase, keep the bullet's
+        // trajectory level on the shooter's deck so it travels cleanly into the stair without striking
+        // the hallway ceiling/floor; stair teleportation re-anchors it onto the destination deck at targetLocalZ.
+        if (resolvedAimPos.MapId != firingPos.MapId)
+        {
+            var sourceDepth = _zLevels.GetDepth(firingPos.MapId);
+            if (Math.Abs(targetDepth - sourceDepth) == 1)
+            {
+                var aimVec = resolvedAimPos.Position - firingPos.Position;
+                var aimLen = aimVec.Length();
+                if (aimLen > 1e-4f &&
+                    _stairs.TryFindTeleportStairAlongSegment(
+                        firingPos.MapId,
+                        firingPos.Position,
+                        resolvedAimPos.Position,
+                        aimVec / aimLen,
+                        ignoreStair: null,
+                        out _,
+                        out _,
+                        out _,
+                        out var pairedXform,
+                        out _,
+                        out _) &&
+                    pairedXform.MapID == resolvedAimPos.MapId)
+                {
+                    zDeltaPerMeter = ((sourceDepth + targetLocalZ) - originZ) / horizDist;
+                    return;
+                }
             }
         }
 
