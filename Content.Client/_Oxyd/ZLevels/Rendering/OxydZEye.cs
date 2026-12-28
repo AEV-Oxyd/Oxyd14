@@ -28,14 +28,20 @@ public sealed class OxydZEye : Robust.Shared.Graphics.Eye
     /// </summary>
     public bool DrawParallax { get; set; }
 
-    public void CopyAlignedFrom(IEye source, MapId targetMapId, int depth, bool isPrimary, bool drawParallax)
+    public void CopyAlignedFrom(
+        IEye source,
+        MapId targetMapId,
+        int depth,
+        bool isPrimary,
+        bool drawParallax,
+        bool? drawFovOverride = null)
     {
         Position = new MapCoordinates(source.Position.Position, targetMapId);
         Rotation = source.Rotation;
         Zoom = source.Zoom;
         Scale = source.Scale;
         Offset = source.Offset;
-        DrawFov = isPrimary && source.DrawFov;
+        DrawFov = drawFovOverride ?? (isPrimary && source.DrawFov);
         DrawLight = source.DrawLight;
         Depth = depth;
         IsPrimary = isPrimary;
@@ -116,4 +122,10 @@ public static class ZLevelRenderContext
     /// Set by <c>ScalingViewport</c> immediately before rendering a deck and reset in a <c>finally</c> block.
     /// </summary>
     public static ZLightTransmissionSource? ActiveLightSource { get; set; }
+
+    /// <summary>
+    /// True during the primary viewport pass when a normal player is looking up in <c>EyeAbove</c> mode,
+    /// instructing <see cref="ZLookUpOcclusionOverlay"/> to black out roof-blocked and angle-occluded Deck +1 tiles.
+    /// </summary>
+    public static bool LookUpEyeAboveOccluded { get; set; }
 }

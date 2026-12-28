@@ -144,8 +144,6 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     {
         base.Initialize();
 
-        SubscribeLocalEvent<BeforeSerializationEvent>(OnBeforeSerialization, before: [typeof(ChunkEntitySystem)]);
-
 #if DEBUG
         EntityManager.BeforeEntityFlush += OnBeforeEntityFlush;
         EntityManager.AfterEntityFlush += OnAfterEntityFlush;

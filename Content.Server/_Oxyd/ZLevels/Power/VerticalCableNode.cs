@@ -20,12 +20,6 @@ public sealed partial class VerticalCableNode : CableNode
     [DataField]
     public bool Down = true;
 
-    public override void OnAnchorStateChanged(IEntityManager entityManager, bool anchored)
-    {
-        base.OnAnchorStateChanged(entityManager, anchored);
-        entityManager.System<VerticalCableSystem>().RefloodVerticalCableNeighbors(Owner);
-    }
-
     public override IEnumerable<Node> GetReachableNodes(
         Entity<TransformComponent> xform,
         EntityQuery<NodeContainerComponent> nodeQuery,

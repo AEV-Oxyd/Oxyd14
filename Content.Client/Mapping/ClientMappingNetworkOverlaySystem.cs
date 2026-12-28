@@ -42,15 +42,6 @@ public sealed partial class ClientMappingNetworkOverlaySystem : EntitySystem
     public event Action<MappingNetworkOverlaySnapshotEvent?>? SnapshotUpdated;
     public event Action? SelectionChanged;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeNetworkEvent<MappingNetworkOverlaySnapshotEvent>(OnSnapshot);
-        SubscribeNetworkEvent<MappingConfigureRouterResultEvent>(OnConfigureRouterResult);
-        SubscribeNetworkEvent<MappingMachineInspectDataEvent>(OnMachineInspectData);
-        SubscribeNetworkEvent<MappingUpdateMachineConfigResultEvent>(OnUpdateMachineConfigResult);
-    }
-
     public override void Shutdown()
     {
         base.Shutdown();
@@ -324,6 +315,7 @@ public sealed partial class ClientMappingNetworkOverlaySystem : EntitySystem
         RaiseNetworkEvent(new MappingUpdateMachineConfigEvent(machine.Entity, updates));
     }
 
+    [SubscribeNetworkEvent]
     private void OnMachineInspectData(MappingMachineInspectDataEvent ev)
     {
         if (SelectedMachine == null || SelectedMachine.Entity != ev.Entity)
@@ -333,6 +325,7 @@ public sealed partial class ClientMappingNetworkOverlaySystem : EntitySystem
         SelectionChanged?.Invoke();
     }
 
+    [SubscribeNetworkEvent]
     private void OnUpdateMachineConfigResult(MappingUpdateMachineConfigResultEvent ev)
     {
         if (SelectedMachine == null || SelectedMachine.Entity != ev.Entity)
@@ -343,6 +336,7 @@ public sealed partial class ClientMappingNetworkOverlaySystem : EntitySystem
         SelectionChanged?.Invoke();
     }
 
+    [SubscribeNetworkEvent]
     private void OnConfigureRouterResult(MappingConfigureRouterResultEvent ev)
     {
         if (SelectedRouter == null || SelectedRouter.RouterEntity != ev.RouterEntity)
@@ -353,6 +347,7 @@ public sealed partial class ClientMappingNetworkOverlaySystem : EntitySystem
         SelectionChanged?.Invoke();
     }
 
+    [SubscribeNetworkEvent]
     private void OnSnapshot(MappingNetworkOverlaySnapshotEvent ev)
     {
         if (ActiveFlags == MappingNetworkOverlayFlags.None)

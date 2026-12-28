@@ -33,6 +33,90 @@ public readonly record struct StairPortalFrustum(
     float CursorMinAlong = 0.05f);
 
 /// <summary>
+/// Stack-allocated 4-slot direct-mapped 8x8 chunk cache for <see cref="ZOpeningChunk.OccluderMask"/>.
+/// Maps any 2x2 chunk neighborhood to 4 distinct slots via <c>(cx &amp; 1) | ((cy &amp; 1) &lt;&lt; 1)</c>,
+/// eliminating redundant dictionary lookups and 112-byte <see cref="ZOpeningChunk"/> struct copies across
+/// DDA steps, wall-skin boundary checks, and consecutive rays in a parallel worker batch.
+/// </summary>
+public struct StairOccluderChunkCache
+{
+    private int _cx0, _cy0;
+    private ulong _mask0;
+    private int _cx1, _cy1;
+    private ulong _mask1;
+    private int _cx2, _cy2;
+    private ulong _mask2;
+    private int _cx3, _cy3;
+    private ulong _mask3;
+
+    public static StairOccluderChunkCache Create()
+    {
+        return new StairOccluderChunkCache
+        {
+            _cx0 = int.MinValue,
+            _cy0 = int.MinValue,
+            _cx1 = int.MinValue,
+            _cy1 = int.MinValue,
+            _cx2 = int.MinValue,
+            _cy2 = int.MinValue,
+            _cx3 = int.MinValue,
+            _cy3 = int.MinValue,
+        };
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public bool IsTileOccluded(Dictionary<Vector2i, ZOpeningChunk> chunks, int tx, int ty)
+    {
+        var cx = tx >> 3;
+        var cy = ty >> 3;
+        var bit = 1UL << (((ty & 7) << 3) | (tx & 7));
+
+        switch ((cx & 1) | ((cy & 1) << 1))
+        {
+            case 0:
+                if (_cx0 != cx || _cy0 != cy)
+                {
+                    _cx0 = cx;
+                    _cy0 = cy;
+                    _mask0 = chunks.TryGetValue(new Vector2i(cx, cy), out var chunk) ? chunk.OccluderMask : 0UL;
+                }
+
+                return (_mask0 & bit) != 0UL;
+
+            case 1:
+                if (_cx1 != cx || _cy1 != cy)
+                {
+                    _cx1 = cx;
+                    _cy1 = cy;
+                    _mask1 = chunks.TryGetValue(new Vector2i(cx, cy), out var chunk) ? chunk.OccluderMask : 0UL;
+                }
+
+                return (_mask1 & bit) != 0UL;
+
+            case 2:
+                if (_cx2 != cx || _cy2 != cy)
+                {
+                    _cx2 = cx;
+                    _cy2 = cy;
+                    _mask2 = chunks.TryGetValue(new Vector2i(cx, cy), out var chunk) ? chunk.OccluderMask : 0UL;
+                }
+
+                return (_mask2 & bit) != 0UL;
+
+            default:
+                if (_cx3 != cx || _cy3 != cy)
+                {
+                    _cx3 = cx;
+                    _cy3 = cy;
+                    _mask3 = chunks.TryGetValue(new Vector2i(cx, cy), out var chunk) ? chunk.OccluderMask : 0UL;
+                }
+
+                return (_mask3 & bit) != 0UL;
+        }
+    }
+}
+
+/// <summary>
 /// Auto-links complementary lower/upper <see cref="ZStairComponent"/> pairs across Z-levels,
 /// enforces directional back-wall collision blocking (keeping entrance and sides open),
 /// computes viewer-oriented wall-clipped stair portal cones, and resolves cross-stair cursor picking onto Deck <c>+1</c>.
@@ -606,12 +690,32 @@ public sealed partial class SharedZStairSystem : EntitySystem
         float maxRange,
         out bool hitWall)
     {
+        var chunkCache = StairOccluderChunkCache.Create();
+        return RayCastTargetDeckWallLocal(cache, tileSize, originLocal, dirLocal, maxRange, ref chunkCache, out hitWall);
+    }
+
+    /// <summary>
+    /// Chunk-cached overload of <see cref="RayCastTargetDeckWallLocal(ZOpeningCacheComponent, float, Vector2, Vector2, float, out bool)"/>.
+    /// Thread-safe for concurrent read-only parallel ray batches as long as each worker maintains its own
+    /// <paramref name="chunkCache"/> and <paramref name="cache"/> is not mutated while rays execute.
+    /// </summary>
+    public static float RayCastTargetDeckWallLocal(
+        ZOpeningCacheComponent cache,
+        float tileSize,
+        Vector2 originLocal,
+        Vector2 dirLocal,
+        float maxRange,
+        ref StairOccluderChunkCache chunkCache,
+        out bool hitWall)
+    {
         hitWall = false;
-        if (tileSize <= 0f || maxRange <= 0f)
+        var chunks = cache.Chunks;
+        if (tileSize <= 0f || maxRange <= 0f || chunks.Count == 0)
             return maxRange;
 
-        var gx = originLocal.X / tileSize;
-        var gy = originLocal.Y / tileSize;
+        var invTileSize = 1f / tileSize;
+        var gx = originLocal.X * invTileSize;
+        var gy = originLocal.Y * invTileSize;
         var tx = (int) MathF.Floor(gx);
         var ty = (int) MathF.Floor(gy);
 
@@ -645,9 +749,9 @@ public sealed partial class SharedZStairSystem : EntitySystem
                 // Exact corner crossing between (tx, ty) and (tx + stepX, ty + stepY).
                 var nextX = tx + stepX;
                 var nextY = ty + stepY;
-                var occSideX = ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, ty));
-                var occSideY = ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, nextY));
-                var occDiag = ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, nextY));
+                var occSideX = chunkCache.IsTileOccluded(chunks, nextX, ty);
+                var occSideY = chunkCache.IsTileOccluded(chunks, tx, nextY);
+                var occDiag = chunkCache.IsTileOccluded(chunks, nextX, nextY);
 
                 tx = nextX;
                 ty = nextY;
@@ -677,7 +781,8 @@ public sealed partial class SharedZStairSystem : EntitySystem
                 if (occDiag)
                 {
                     return TraverseWallSkin(
-                        cache,
+                        chunks,
+                        ref chunkCache,
                         tx,
                         ty,
                         stepX,
@@ -697,10 +802,11 @@ public sealed partial class SharedZStairSystem : EntitySystem
                 ty += stepY;
                 tMaxY += tDeltaY;
 
-                if (ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty)))
+                if (chunkCache.IsTileOccluded(chunks, tx, ty))
                 {
                     return TraverseWallSkin(
-                        cache,
+                        chunks,
+                        ref chunkCache,
                         tx,
                         ty,
                         stepX,
@@ -720,10 +826,11 @@ public sealed partial class SharedZStairSystem : EntitySystem
                 tx += stepX;
                 tMaxX += tDeltaX;
 
-                if (ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty)))
+                if (chunkCache.IsTileOccluded(chunks, tx, ty))
                 {
                     return TraverseWallSkin(
-                        cache,
+                        chunks,
+                        ref chunkCache,
                         tx,
                         ty,
                         stepX,
@@ -749,7 +856,8 @@ public sealed partial class SharedZStairSystem : EntitySystem
     /// or the outer back face of an inside L-corner.
     /// </summary>
     private static float TraverseWallSkin(
-        ZOpeningCacheComponent cache,
+        Dictionary<Vector2i, ZOpeningChunk> chunks,
+        ref StairOccluderChunkCache chunkCache,
         int tx,
         int ty,
         int stepX,
@@ -783,20 +891,20 @@ public sealed partial class SharedZStairSystem : EntitySystem
             if (tMaxX < tMaxY)
             {
                 var nextX = tx + stepX;
-                if (stepX == 0 || !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, ty)))
+                if (stepX == 0 || !chunkCache.IsTileOccluded(chunks, nextX, ty))
                 {
                     var exitX = MathF.Max(tEnter, tMaxX - backEps);
                     hitWall = true;
                     return MathF.Min(maxRange, exitX);
                 }
 
-                if (stepY != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(nextX, ty - stepY)))
+                if (stepY != 0 && !chunkCache.IsTileOccluded(chunks, nextX, ty - stepY))
                 {
                     // Next wall tile along X has an exposed front face facing the viewer: continue along wall skin.
                     tx = nextX;
                     tMaxX += tDeltaX;
                 }
-                else if (stepY != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, ty - stepY)))
+                else if (stepY != 0 && !chunkCache.IsTileOccluded(chunks, tx, ty - stepY))
                 {
                     // Entering an inside L-corner tile: finish revealing this corner tile, then stop on its outer face.
                     tx = nextX;
@@ -814,20 +922,20 @@ public sealed partial class SharedZStairSystem : EntitySystem
             else
             {
                 var nextY = ty + stepY;
-                if (stepY == 0 || !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx, nextY)))
+                if (stepY == 0 || !chunkCache.IsTileOccluded(chunks, tx, nextY))
                 {
                     var exitY = MathF.Max(tEnter, tMaxY - backEps);
                     hitWall = true;
                     return MathF.Min(maxRange, exitY);
                 }
 
-                if (stepX != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx - stepX, nextY)))
+                if (stepX != 0 && !chunkCache.IsTileOccluded(chunks, tx - stepX, nextY))
                 {
                     // Next wall tile along Y has an exposed front face facing the viewer: continue along wall skin.
                     ty = nextY;
                     tMaxY += tDeltaY;
                 }
-                else if (stepX != 0 && !ZOpeningCacheSystem.IsTileOccluded(cache, new Vector2i(tx - stepX, ty)))
+                else if (stepX != 0 && !chunkCache.IsTileOccluded(chunks, tx - stepX, ty))
                 {
                     // Entering an inside L-corner tile: finish revealing this corner tile, then stop on its outer face.
                     ty = nextY;

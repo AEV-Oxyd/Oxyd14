@@ -35,6 +35,28 @@ public readonly record struct ZCrossingResult(
     bool GoingUp);
 
 /// <summary>
+/// Describes a single deck-level horizontal segment of a linear 3D multi-Z trajectory,
+/// including the exact horizontal distance and world position where the trajectory crosses
+/// (or attempts to cross) into the next Z-level.
+/// </summary>
+public readonly record struct ZTrajectorySegment(
+    float StartDist,
+    float EndDist,
+    Vector2 StartWorldPos,
+    Vector2 EndWorldPos,
+    MapId MapId,
+    int Depth,
+    bool CrossesBoundary,
+    bool GoingUp,
+    Vector2 CrossWorldPos);
+
+/// <summary>
+/// Callback invoked for each deck-level segment during <see cref="SharedZBallisticSystem.TryTraceMultiZPath"/>.
+/// Returning false stops the trace immediately.
+/// </summary>
+public delegate bool MultiZSegmentVisitor(in ZTrajectorySegment segment);
+
+/// <summary>
 /// Unified distance-parameterized 3D ballistic trajectory, UI-free automatic dynamic Z-level aiming,
 /// cover &amp; standing/prone Z-checks, and deck floor/ceiling boundary crossing system.
 /// </summary>
@@ -620,6 +642,151 @@ public sealed partial class SharedZBallisticSystem : EntitySystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Computes the exact horizontal distance along a linear 3D trajectory (<c>z(s) = originZ + zDeltaPerMeter * s</c>)
+    /// at which the trajectory next intersects an integer Z-level floor/ceiling plane within
+    /// <c>(currentDist, maxDist - boundaryMargin)</c>.
+    /// </summary>
+    public static bool TryGetNextZBoundaryDistance(
+        float originZ,
+        float zDeltaPerMeter,
+        float currentDist,
+        float maxDist,
+        out float crossingDist,
+        out bool goingUp,
+        out float boundaryPlaneZ,
+        float boundaryMargin = 0.05f)
+    {
+        crossingDist = maxDist;
+        goingUp = false;
+        boundaryPlaneZ = 0f;
+
+        if (MathF.Abs(zDeltaPerMeter) <= 1e-5f)
+            return false;
+
+        goingUp = zDeltaPerMeter > 0f;
+        var zNow = originZ + zDeltaPerMeter * currentDist;
+        var nextPlane = goingUp ? MathF.Floor(zNow) + 1f : MathF.Floor(zNow);
+        if (!goingUp && MathF.Abs(zNow - nextPlane) < 1e-4f)
+            nextPlane -= 1f;
+
+        var sBoundary = (nextPlane - originZ) / zDeltaPerMeter;
+        if (sBoundary > currentDist + 1e-4f && sBoundary < maxDist - boundaryMargin)
+        {
+            crossingDist = sBoundary;
+            boundaryPlaneZ = nextPlane;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Precomputes all deck-level trajectory segments and exact Z-move crossing positions along a 3D ray
+    /// starting at <paramref name="originPos"/> on <paramref name="startMapId"/>.
+    /// Returns true if all encountered Z-level crossings pass through open deck boundaries, or false if a
+    /// solid floor/ceiling hull blocks a crossing (segments up to the blocked boundary are still populated).
+    /// </summary>
+    public bool ComputeZTrajectorySegments(
+        MapId startMapId,
+        Vector2 originPos,
+        Vector2 dir,
+        float totalDist,
+        float originZ,
+        float zDeltaPerMeter,
+        bool hasZTrajectory,
+        List<ZTrajectorySegment> segments,
+        int maxSlices = 12,
+        float endTolerance = 0.05f)
+    {
+        segments.Clear();
+        return TryTraceMultiZPath(
+            startMapId,
+            originPos,
+            dir,
+            totalDist,
+            originZ,
+            zDeltaPerMeter,
+            hasZTrajectory,
+            (in ZTrajectorySegment seg) =>
+            {
+                segments.Add(seg);
+                return true;
+            },
+            maxSlices,
+            endTolerance);
+    }
+
+    /// <summary>
+    /// Generic multi-Z path tracer usable across ballistics, lasers, sensors, throwing, and 3D LOS checks.
+    /// Splits a linear 3D trajectory into per-deck horizontal segments at every integer Z floor/ceiling crossing,
+    /// invokes <paramref name="visitor"/> on each segment, and verifies each deck crossing via
+    /// <see cref="IsDeckBoundaryOpen"/> before advancing onto the adjacent Z-map.
+    /// </summary>
+    public bool TryTraceMultiZPath(
+        MapId startMapId,
+        Vector2 originPos,
+        Vector2 dir,
+        float totalDist,
+        float originZ,
+        float zDeltaPerMeter,
+        bool hasZTrajectory,
+        MultiZSegmentVisitor visitor,
+        int maxSlices = 12,
+        float endTolerance = 0.05f)
+    {
+        var curMapId = startMapId;
+        var curDepth = _zLevels.GetDepth(curMapId);
+        var sCur = 0f;
+
+        for (var slice = 0; slice < maxSlices && sCur < totalDist - endTolerance; slice++)
+        {
+            var sEnd = totalDist;
+            var goingUp = false;
+            var crossesBoundary = hasZTrajectory &&
+                                  TryGetNextZBoundaryDistance(
+                                      originZ,
+                                      zDeltaPerMeter,
+                                      sCur,
+                                      totalDist,
+                                      out sEnd,
+                                      out goingUp,
+                                      out _,
+                                      endTolerance);
+
+            if (!crossesBoundary)
+                sEnd = totalDist;
+
+            var segStart = originPos + dir * sCur;
+            var segEnd = originPos + dir * sEnd;
+            var segment = new ZTrajectorySegment(
+                sCur,
+                sEnd,
+                segStart,
+                segEnd,
+                curMapId,
+                curDepth,
+                crossesBoundary,
+                goingUp,
+                segEnd);
+
+            if (!visitor(in segment))
+                return false;
+
+            sCur = sEnd;
+            if (!crossesBoundary)
+                break;
+
+            if (!IsDeckBoundaryOpen(curMapId, curDepth, segEnd, goingUp, out var nextMapId, out _, out _))
+                return false;
+
+            curMapId = nextMapId;
+            curDepth = _zLevels.GetDepth(curMapId);
+        }
+
+        return true;
     }
 
     /// <summary>

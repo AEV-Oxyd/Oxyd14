@@ -1014,6 +1014,36 @@ public abstract partial class SharedOxydGunSystem
     }
 
     [SubscribeLocalEvent]
+    public void LaserProviderHasAmmo(Entity<OxydGunLaserProviderComponent> gun, ref GunHasAmmoEvent args)
+    {
+        if (!gun.Comp.providers.TryGetValue(args.providerId, out var data) || string.IsNullOrEmpty(data.laser.Id))
+            return;
+
+        args.hasAmmo = data.cost <= 0f || hasDischargeAmount(gun.Owner, data.cost);
+    }
+
+    [SubscribeLocalEvent]
+    public void LaserProviderGetAmmo(Entity<OxydGunLaserProviderComponent> gun, ref GunTryGetAmmoEvent args)
+    {
+        if (!gun.Comp.providers.TryGetValue(args.providerId, out var data) || string.IsNullOrEmpty(data.laser.Id))
+            return;
+
+        if (data.cost > 0f)
+        {
+            if (!tryDischargeAmount(gun.Owner, data.cost, out var battery))
+                return;
+
+            args.ammo = battery.Value;
+        }
+        else
+        {
+            args.ammo = gun.Owner;
+        }
+
+        args.projectile = data.laser;
+    }
+
+    [SubscribeLocalEvent]
     public void MagazineAltVerbs(Entity<OxydMagazineChamberComponent> gun, ref GetVerbsEvent<AlternativeVerb> args)
     {
         if (!args.CanAccess || !args.CanInteract || args.Hands == null)

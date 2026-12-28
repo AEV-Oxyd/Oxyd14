@@ -1,11 +1,11 @@
 using Content.Server._Oxyd.Guns;
+using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared._Oxyd.Supermatter;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
 using Robust.Server.GameObjects;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
@@ -14,35 +14,35 @@ namespace Content.Server._Oxyd.Supermatter;
 /// <summary>
 /// Server simulation for <see cref="SupermatterEmitterComponent"/>:
 /// activates/deactivates via <see cref="OperatingStateChanged"/> and fires frequency-tuned
-/// <see cref="Content.Shared._Oxyd.OxydGunSystem.OxydProjectileComponent"/> beams.
+/// beams through <see cref="ServerOxydGunSystem"/> using the emitter's configured
+/// <see cref="OxydGunComponent"/> and <see cref="OxydGunLaserProviderComponent"/>.
 /// </summary>
 public sealed partial class SupermatterEmitterSystem : SharedSupermatterEmitterSystem
 {
     // 1. EntitySystem dependencies
     [Dependency] private PointLightSystem _pointLight = default!;
-    [Dependency] private ServerOxydProjectileSystem _projectiles = default!;
-    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private ServerOxydGunSystem _oxydGun = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    // 3. Constant prototype IDs
-    private static readonly EntProtoId BeamPurpleProto = "SupermatterEmitterBeamPurple";
-    private static readonly EntProtoId BeamBlueProto = "SupermatterEmitterBeamBlue";
-    private static readonly EntProtoId BeamYellowProto = "SupermatterEmitterBeamYellow";
-    private static readonly EntProtoId BeamOrangeProto = "SupermatterEmitterBeamOrange";
-    private static readonly EntProtoId BeamRedProto = "SupermatterEmitterBeamRed";
-    private static readonly EntProtoId BeamBrownProto = "SupermatterEmitterBeamBrown";
+    // 2. EntityQuery dependencies
+    [Dependency] private EntityQuery<OxydGunComponent> _gunQuery = default!;
+    [Dependency] private EntityQuery<PowerStateComponent> _powerStateQuery = default!;
 
+    // 3. Constant prototype IDs
     private static readonly ProtoId<SinkPortPrototype> OnPort = "On";
     private static readonly ProtoId<SinkPortPrototype> OffPort = "Off";
     private static readonly ProtoId<SinkPortPrototype> TogglePort = "Toggle";
+
+    // 4. Constant values
+    private const float MuzzleOffsetMeters = 0.5f;
 
     // 6. Overrides
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        var query = EntityQueryEnumerator<ActiveSupermatterEmitterComponent, SupermatterEmitterComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out var comp, out var xform))
+        var query = EntityQueryEnumerator<ActiveSupermatterEmitterComponent, SupermatterEmitterComponent, OxydGunComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var comp, out var gun, out var xform))
         {
             if (TerminatingOrDeleted(uid) || !xform.Anchored || xform.MapID == MapId.Nullspace)
                 continue;
@@ -52,13 +52,14 @@ public sealed partial class SupermatterEmitterSystem : SharedSupermatterEmitterS
                 continue;
 
             comp.FireAccumulator -= comp.FireInterval;
-            FireFrequencyBeam((uid, comp), xform);
+            FireFrequencyBeam((uid, comp), (uid, gun), xform);
         }
     }
 
     protected override void OnFrequencyChanged(Entity<SupermatterEmitterComponent> ent)
     {
         base.OnFrequencyChanged(ent);
+        SyncGunFiremodeToFrequency(ent);
         UpdateEmitterLight(ent);
     }
 
@@ -66,8 +67,9 @@ public sealed partial class SupermatterEmitterSystem : SharedSupermatterEmitterS
     [SubscribeLocalEvent]
     private void OnStartup(Entity<SupermatterEmitterComponent> ent, ref ComponentStartup args)
     {
+        SyncGunFiremodeToFrequency(ent);
         UpdateEmitterLight(ent);
-        if (TryComp<PowerStateComponent>(ent.Owner, out var powerState) && powerState.IsOperating)
+        if (_powerStateQuery.TryComp(ent.Owner, out var powerState) && powerState.IsOperating)
             EnsureComp<ActiveSupermatterEmitterComponent>(ent.Owner);
     }
 
@@ -90,7 +92,7 @@ public sealed partial class SupermatterEmitterSystem : SharedSupermatterEmitterS
     [SubscribeLocalEvent]
     private void OnAnchorChanged(Entity<SupermatterEmitterComponent> ent, ref AnchorStateChangedEvent args)
     {
-        if (!args.Anchored && TryComp<PowerStateComponent>(ent.Owner, out var powerState) && powerState.IsTurnedOn)
+        if (!args.Anchored && _powerStateQuery.TryComp(ent.Owner, out var powerState) && powerState.IsTurnedOn)
         {
             _powerState.SetWorkingState((ent.Owner, powerState), false);
         }
@@ -99,7 +101,7 @@ public sealed partial class SupermatterEmitterSystem : SharedSupermatterEmitterS
     [SubscribeLocalEvent]
     private void OnSignalReceived(Entity<SupermatterEmitterComponent> ent, ref SignalReceivedEvent args)
     {
-        if (!TryComp<PowerStateComponent>(ent.Owner, out var powerState))
+        if (!_powerStateQuery.TryComp(ent.Owner, out var powerState))
             return;
 
         if (args.Port == OnPort)
@@ -119,22 +121,35 @@ public sealed partial class SupermatterEmitterSystem : SharedSupermatterEmitterS
         }
     }
 
-    private void FireFrequencyBeam(Entity<SupermatterEmitterComponent> ent, TransformComponent xform)
+    private void SyncGunFiremodeToFrequency(Entity<SupermatterEmitterComponent> ent)
     {
+        if (!_gunQuery.TryComp(ent.Owner, out var gun) || gun.InstanciatedFiremodes.Count == 0)
+            return;
+
+        var targetIndex = Math.Clamp((int) ent.Comp.Frequency, 0, gun.InstanciatedFiremodes.Count - 1);
+        if (gun.selectedFiremodeIndex != targetIndex)
+        {
+            gun.selectedFiremodeIndex = targetIndex;
+            Dirty(ent.Owner, gun);
+        }
+    }
+
+    private void FireFrequencyBeam(
+        Entity<SupermatterEmitterComponent> ent,
+        Entity<OxydGunComponent> gun,
+        TransformComponent xform)
+    {
+        if (gun.Comp.InstanciatedFiremodes.Count == 0)
+            return;
+
+        SyncGunFiremodeToFrequency(ent);
+
         var origin = _transform.GetMapCoordinates(ent.Owner, xform);
         var dir = _transform.GetWorldRotation(xform).ToWorldVec();
-        var spawnPos = new MapCoordinates(origin.Position + dir * 0.5f, origin.MapId);
-        var beamProto = GetBeamPrototype(ent.Comp.Frequency);
+        var spawnPos = new MapCoordinates(origin.Position + dir * MuzzleOffsetMeters, origin.MapId);
+        var targetPos = new MapCoordinates(spawnPos.Position + dir, origin.MapId);
 
-        _projectiles.SpawnServerProjectile(
-            beamProto,
-            spawnPos,
-            dir,
-            ent.Comp.ProjectileSpeed,
-            ent.Owner,
-            ent.Owner);
-
-        _audio.PlayPvs(ent.Comp.FireSound, ent.Owner);
+        _oxydGun.TryFireGunAt(gun, ent.Owner, targetPos, spawnPos, shots: 1);
     }
 
     private void UpdateEmitterLight(Entity<SupermatterEmitterComponent> ent)
@@ -142,22 +157,8 @@ public sealed partial class SupermatterEmitterSystem : SharedSupermatterEmitterS
         if (!_pointLight.TryGetLight(ent.Owner, out var light))
             return;
 
-        var isOperating = TryComp<PowerStateComponent>(ent.Owner, out var ps) && ps.IsOperating;
+        var isOperating = _powerStateQuery.TryComp(ent.Owner, out var ps) && ps.IsOperating;
         _pointLight.SetColor(ent.Owner, GetFrequencyColor(ent.Comp.Frequency), light);
         _pointLight.SetEnabled(ent.Owner, isOperating, light);
-    }
-
-    private static EntProtoId GetBeamPrototype(SupermatterFrequency frequency)
-    {
-        return frequency switch
-        {
-            SupermatterFrequency.Purple => BeamPurpleProto,
-            SupermatterFrequency.Blue => BeamBlueProto,
-            SupermatterFrequency.Yellow => BeamYellowProto,
-            SupermatterFrequency.Orange => BeamOrangeProto,
-            SupermatterFrequency.Red => BeamRedProto,
-            SupermatterFrequency.Brown => BeamBrownProto,
-            _ => BeamYellowProto,
-        };
     }
 }

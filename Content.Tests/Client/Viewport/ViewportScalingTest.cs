@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Reflection;
+using System.Threading.Tasks;
 using Content.Client.Light;
 using Content.Client.UserInterface.Controls;
 using Content.Client.Viewport;
@@ -10,6 +12,7 @@ using NUnit.Framework;
 using Robust.Client.UserInterface;
 using Robust.Shared.IoC;
 using Robust.Shared.Maths;
+using Robust.Shared.Threading;
 using Robust.UnitTesting;
 
 namespace Content.Tests.Client.Viewport;
@@ -493,5 +496,179 @@ public sealed class ViewportScalingTest : RobustUnitTest
             Assert.That(uvScale.X, Is.EqualTo(128f / 192f).Within(1e-5f));
             Assert.That(uvScale.Y, Is.EqualTo(128f / 192f).Within(1e-5f));
         });
+    }
+
+    [Test]
+    public void StairPortal_ParallelRayMarchJobMatchesSerialAcrossMultiplePortalsAndNegativeChunks()
+    {
+        static ZOpeningCacheComponent MakeCache(IEnumerable<Vector2i> occludedTiles)
+        {
+            var cache = new ZOpeningCacheComponent();
+            foreach (var tile in occludedTiles)
+            {
+                var chunkCoord = ZOpeningCacheComponent.TileToChunk(tile);
+                var local = ZOpeningCacheComponent.TileToLocal(tile, chunkCoord);
+                var bit = 1UL << ZOpeningCacheComponent.LocalToBitIndex(local.X, local.Y);
+                cache.Chunks.TryGetValue(chunkCoord, out var chunk);
+                chunk.OccluderMask |= bit;
+                cache.Chunks[chunkCoord] = chunk;
+            }
+
+            return cache;
+        }
+
+        // Deck A spans negative and positive chunk boundaries (-16..15) with walls, corners, and doorways.
+        var deckATiles = new List<Vector2i>();
+        for (var x = -12; x <= 12; x++)
+        {
+            if (x == -1 || x == 0 || x == 7)
+                continue; // Open doorways straddling chunk seams (-1|0 and 7|8)
+
+            deckATiles.Add(new Vector2i(x, -9));
+            deckATiles.Add(new Vector2i(x, 8));
+        }
+
+        for (var y = -9; y <= 8; y++)
+        {
+            if (y == 0)
+                continue;
+
+            deckATiles.Add(new Vector2i(-8, y));
+            deckATiles.Add(new Vector2i(8, y));
+        }
+
+        var deckACache = MakeCache(deckATiles);
+
+        // Deck B has a 2-tile thick wall and diagonal pinch in negative coordinates.
+        var deckBTiles = new List<Vector2i>();
+        for (var x = -18; x <= -4; x++)
+        {
+            deckBTiles.Add(new Vector2i(x, -16));
+            deckBTiles.Add(new Vector2i(x, -17));
+        }
+
+        deckBTiles.Add(new Vector2i(-10, -12));
+        deckBTiles.Add(new Vector2i(-9, -11));
+        var deckBCache = MakeCache(deckBTiles);
+
+        static ScalingViewport.StairPortalRayJobDesc MakePortal(
+            ref int offset,
+            int slices,
+            Vector2 origin,
+            Vector2 forward,
+            float halfWidth,
+            float leftAngle,
+            float rightAngle,
+            float maxRange,
+            ZOpeningCacheComponent cache,
+            Matrix3x2 invMatrix,
+            bool isUpward)
+        {
+            var right = new Vector2(forward.Y, -forward.X);
+            var nearLeft = origin - right * halfWidth;
+            var nearRight = origin + right * halfWidth;
+            var leftDir = forward * MathF.Cos(leftAngle) + right * MathF.Sin(leftAngle);
+            var rightDir = forward * MathF.Cos(rightAngle) + right * MathF.Sin(rightAngle);
+            var leftNorm = new Vector2(leftDir.Y, -leftDir.X);
+            var rightNorm = new Vector2(-rightDir.Y, rightDir.X);
+            var sampleCount = slices + 1;
+
+            var desc = new ScalingViewport.StairPortalRayJobDesc(
+                offset,
+                sampleCount,
+                slices,
+                1f / slices,
+                origin,
+                right,
+                forward,
+                halfWidth,
+                leftAngle,
+                rightAngle,
+                maxRange,
+                0.95f,
+                nearLeft,
+                nearRight,
+                leftNorm,
+                rightNorm,
+                cache,
+                invMatrix,
+                1f,
+                isUpward);
+
+            offset += sampleCount;
+            return desc;
+        }
+
+        var totalSamples = 0;
+        var rotatedInv = Matrix3x2.CreateRotation(0.35f) * Matrix3x2.CreateTranslation(new Vector2(-2.25f, 1.5f));
+        var portals = new List<ScalingViewport.StairPortalRayJobDesc>
+        {
+            MakePortal(ref totalSamples, 128, new Vector2(-0.5f, -3.5f), Vector2.UnitY, 0.495f, -0.72f, 0.72f, 14f, deckACache, Matrix3x2.Identity, true),
+            MakePortal(ref totalSamples, 176, new Vector2(2.5f, 2.2f), -Vector2.UnitY, 0.995f, -0.68f, 0.65f, 14f, deckACache, Matrix3x2.Identity, true),
+            MakePortal(ref totalSamples, 128, new Vector2(-9.5f, -9.5f), Vector2.Normalize(new Vector2(-0.2f, -1f)), 0.495f, -0.70f, 0.70f, 12f, deckBCache, rotatedInv, false),
+            MakePortal(ref totalSamples, 64, new Vector2(0f, 0f), Vector2.UnitX, 0.495f, -0.50f, 0.50f, 8f, null, Matrix3x2.Identity, false),
+        };
+
+        var serialSamples = new ScalingViewport.StairPortalRaySample[totalSamples];
+        var serialJob = new ScalingViewport.StairPortalRayMarchJob
+        {
+            Portals = portals,
+            PortalCount = portals.Count,
+            Samples = serialSamples,
+        };
+        serialJob.ExecuteRange(0, totalSamples);
+
+        // Execute across multiple worker threads concurrently with overlapping chunk reads and portal boundaries.
+        var parallelSamples = new ScalingViewport.StairPortalRaySample[totalSamples];
+        var batchSize = ScalingViewport.ComputeStairRayBatchSize(totalSamples, parallelProcessCount: 8);
+        var parallelJob = new ScalingViewport.StairPortalRayMarchJob
+        {
+            BatchSize = batchSize,
+            Portals = portals,
+            PortalCount = portals.Count,
+            Samples = parallelSamples,
+        };
+
+        var batchCount = (totalSamples + batchSize - 1) / batchSize;
+        Parallel.For(0, batchCount, batchIdx =>
+        {
+            var start = batchIdx * batchSize;
+            var end = Math.Min(start + batchSize, totalSamples);
+            parallelJob.ExecuteRange(start, end);
+        });
+
+        // Also exercise IParallelManager.ProcessNow end-to-end.
+        var managerSamples = new ScalingViewport.StairPortalRaySample[totalSamples];
+        var managerJob = new ScalingViewport.StairPortalRayMarchJob
+        {
+            BatchSize = batchSize,
+            Portals = portals,
+            PortalCount = portals.Count,
+            Samples = managerSamples,
+        };
+        IoCManager.Resolve<IParallelManager>().ProcessNow(managerJob, totalSamples);
+
+        for (var i = 0; i < totalSamples; i++)
+        {
+            Assert.That(parallelSamples[i], Is.EqualTo(serialSamples[i]),
+                $"Parallel worker sample {i} diverged from serial DDA result.");
+            Assert.That(managerSamples[i], Is.EqualTo(serialSamples[i]),
+                $"IParallelManager sample {i} diverged from serial DDA result.");
+        }
+
+        // Verify reused chunk cache also matches fresh single-ray calls across negative chunk seams.
+        var reusedCache = StairOccluderChunkCache.Create();
+        for (var i = 0; i <= 64; i++)
+        {
+            var angle = MathHelper.Lerp(-0.75f, 0.75f, i / 64f);
+            var dir = Vector2.Normalize(new Vector2(MathF.Sin(angle), -MathF.Cos(angle)));
+            var origin = new Vector2(-0.4f, -2.5f);
+
+            var freshDist = SharedZStairSystem.RayCastTargetDeckWallLocal(deckACache, 1f, origin, dir, 14f, out var freshHit);
+            var cachedDist = SharedZStairSystem.RayCastTargetDeckWallLocal(deckACache, 1f, origin, dir, 14f, ref reusedCache, out var cachedHit);
+
+            Assert.That(cachedHit, Is.EqualTo(freshHit), $"Ray {i} hitWall mismatch.");
+            Assert.That(cachedDist, Is.EqualTo(freshDist), $"Ray {i} distance mismatch.");
+        }
     }
 }

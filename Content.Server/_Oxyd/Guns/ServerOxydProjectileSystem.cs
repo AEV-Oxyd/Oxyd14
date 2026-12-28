@@ -735,58 +735,43 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
         }
 
         var wallsEncountered = 0;
-        var curMapId = startMapId;
-        var curDepth = _zLevels.GetDepth(curMapId);
-        var sCur = 0f;
+        var startDepth = _zLevels.GetDepth(startMapId);
         var zSlope = projComp.HasZTrajectory ? projComp.ZDeltaPerMeter : 0f;
-        var originZ = projComp.HasZTrajectory ? projComp.OriginZ : curDepth + SharedZBallisticSystem.StandingMuzzleLocalZ;
+        var originZ = projComp.HasZTrajectory ? projComp.OriginZ : startDepth + SharedZBallisticSystem.StandingMuzzleLocalZ;
 
-        for (var slice = 0; slice < 12 && sCur < totalDist - 0.05f; slice++)
+        var wallFilter = new QueryFilter
         {
-            var sEnd = totalDist;
-            var crossesBoundary = false;
-            var goingUp = false;
+            MaskBits = mask,
+            LayerBits = 0,
+            IsIgnored = uid =>
+                uid == bulletUid ||
+                uid == shooter ||
+                uid == target ||
+                _stairQuery.HasComp(uid) ||
+                _stairStepQuery.HasComp(uid) ||
+                !_physQuery.TryComp(uid, out var p) ||
+                p.BodyType != BodyType.Static,
+        };
 
-            if (projComp.HasZTrajectory && MathF.Abs(zSlope) > 1e-5f)
+        return _zBallistic.TryTraceMultiZPath(
+            startMapId,
+            originPos,
+            dir,
+            totalDist,
+            originZ,
+            zSlope,
+            projComp.HasZTrajectory,
+            (in ZTrajectorySegment seg) =>
             {
-                goingUp = zSlope > 0f;
-                var zNow = originZ + zSlope * sCur;
-                var nextPlane = goingUp ? MathF.Floor(zNow) + 1f : MathF.Floor(zNow);
-                if (!goingUp && MathF.Abs(zNow - nextPlane) < 1e-4f)
-                    nextPlane -= 1f;
+                var segLen = seg.EndDist - seg.StartDist;
+                var segDelta = dir * segLen;
+                var wallRay = _rayCastSystem.CastRay(seg.MapId, seg.StartWorldPos, segDelta, wallFilter);
+                if (!wallRay.Hit)
+                    return true;
 
-                var sBoundary = (nextPlane - originZ) / zSlope;
-                if (sBoundary > sCur + 1e-4f && sBoundary < sEnd - 0.05f)
-                {
-                    sEnd = sBoundary;
-                    crossesBoundary = true;
-                }
-            }
-
-            var segStart = originPos + dir * sCur;
-            var segLen = sEnd - sCur;
-            var segDelta = dir * segLen;
-
-            var wallFilter = new QueryFilter
-            {
-                MaskBits = mask,
-                LayerBits = 0,
-                IsIgnored = uid =>
-                    uid == bulletUid ||
-                    uid == shooter ||
-                    uid == target ||
-                    _stairQuery.HasComp(uid) ||
-                    _stairStepQuery.HasComp(uid) ||
-                    !_physQuery.TryComp(uid, out var p) ||
-                    p.BodyType != BodyType.Static,
-            };
-
-            var wallRay = _rayCastSystem.CastRay(curMapId, segStart, segDelta, wallFilter);
-            if (wallRay.Hit)
-            {
                 foreach (var hit in wallRay.Results)
                 {
-                    var hitS = sCur + hit.Fraction * segLen;
+                    var hitS = seg.StartDist + hit.Fraction * segLen;
                     if (hitS >= totalDist - 0.1f)
                         break;
 
@@ -809,21 +794,9 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
 
                     return false;
                 }
-            }
 
-            sCur = sEnd;
-            if (!crossesBoundary)
-                break;
-
-            var crossWorld = originPos + dir * sCur;
-            if (!_zBallistic.IsDeckBoundaryOpen(curMapId, curDepth, crossWorld, goingUp, out var nextMapId, out _, out _))
-                return false;
-
-            curMapId = nextMapId;
-            curDepth = _zLevels.GetDepth(curMapId);
-        }
-
-        return true;
+                return true;
+            });
     }
 
     private void EnterDormantLinger(

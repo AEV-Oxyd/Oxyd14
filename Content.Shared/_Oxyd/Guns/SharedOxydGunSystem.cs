@@ -417,6 +417,11 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
                 Dirty(projectile, pen);
             }
         }
+        else if (TryComp<OxydGunLaserProviderComponent>(gun.Owner, out var laserProv) &&
+                 laserProv.providers.TryGetValue(firemode.providerId, out var laserData))
+        {
+            projectileComp.initialMovement = new Vector2(laserData.speed, laserData.speed);
+        }
         outputComp = (projectile, projectileComp);
         used = ammoEnt;
         return true;

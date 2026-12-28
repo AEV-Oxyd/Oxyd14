@@ -506,91 +506,61 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                 return;
         }
 
-        var minChunkX = ZOpeningCacheComponent.FloorDiv(minTileX, ZOpeningCacheComponent.ChunkSize);
-        var minChunkY = ZOpeningCacheComponent.FloorDiv(minTileY, ZOpeningCacheComponent.ChunkSize);
-        var maxChunkX = ZOpeningCacheComponent.FloorDiv(maxTileX, ZOpeningCacheComponent.ChunkSize);
-        var maxChunkY = ZOpeningCacheComponent.FloorDiv(maxTileY, ZOpeningCacheComponent.ChunkSize);
-
-        for (var cy = minChunkY; cy <= maxChunkY; cy++)
+        var chunkEnum = primaryCache.EnumerateChunksInTileRange(minTileX, minTileY, maxTileX, maxTileY, includeMissingChunks: includeUnallocatedChunks);
+        while (chunkEnum.MoveNext(out var slice))
         {
-            var chunkBaseY = cy * ZOpeningCacheComponent.ChunkSize;
-            var ly0 = Math.Max(0, minTileY - chunkBaseY);
-            var ly1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileY - chunkBaseY);
+            var openMask = slice.Exists ? slice.Chunk.OpenTileMask : ulong.MaxValue;
+            if (openMask == 0UL)
+                continue;
 
-            for (var cx = minChunkX; cx <= maxChunkX; cx++)
+            for (var c = 0; c < intersectCaches.Count; c++)
             {
-                var chunkCoords = new Vector2i(cx, cy);
-                ulong openMask;
-                if (primaryCache.Chunks.TryGetValue(chunkCoords, out var chunk))
+                if (intersectCaches[c].Chunks.TryGetValue(slice.ChunkCoords, out var midChunk))
                 {
-                    openMask = chunk.OpenTileMask;
+                    openMask &= midChunk.OpenTileMask;
+                    if (openMask == 0UL)
+                        break;
                 }
-                else
-                {
-                    if (!includeUnallocatedChunks)
-                        continue;
+            }
 
-                    openMask = ulong.MaxValue;
-                }
+            if (openMask == 0UL)
+                continue;
 
-                if (openMask == 0UL)
+            if (openMask == ulong.MaxValue)
+            {
+                var x0 = (slice.ChunkBaseX + slice.Lx0) * tileSize;
+                var y0 = (slice.ChunkBaseY + slice.Ly0) * tileSize;
+                var x1 = (slice.ChunkBaseX + slice.Lx1 + 1) * tileSize;
+                var y1 = (slice.ChunkBaseY + slice.Ly1 + 1) * tileSize;
+                EmitLocalRectQuad(x0, y0, x1, y1, gridMatrix, targetWorldToLocal, sourceWorldToLocal, sourceLightSize);
+                continue;
+            }
+
+            for (var ly = slice.Ly0; ly <= slice.Ly1; ly++)
+            {
+                var rowBits = ZOpeningChunk.GetRowBits(openMask, ly, slice.Lx0, slice.Lx1);
+                if (rowBits == 0u)
                     continue;
 
-                for (var c = 0; c < intersectCaches.Count; c++)
+                var y0 = (slice.ChunkBaseY + ly) * tileSize;
+                var y1 = y0 + tileSize;
+
+                var x = slice.Lx0;
+                while (x <= slice.Lx1)
                 {
-                    if (intersectCaches[c].Chunks.TryGetValue(chunkCoords, out var midChunk))
+                    if ((rowBits & (1u << x)) == 0u)
                     {
-                        openMask &= midChunk.OpenTileMask;
-                        if (openMask == 0UL)
-                            break;
+                        x++;
+                        continue;
                     }
-                }
 
-                if (openMask == 0UL)
-                    continue;
+                    var runStart = x;
+                    while (x <= slice.Lx1 && (rowBits & (1u << x)) != 0u)
+                        x++;
 
-                var chunkBaseX = cx * ZOpeningCacheComponent.ChunkSize;
-                var lx0 = Math.Max(0, minTileX - chunkBaseX);
-                var lx1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileX - chunkBaseX);
-
-                if (openMask == ulong.MaxValue)
-                {
-                    var x0 = (chunkBaseX + lx0) * tileSize;
-                    var y0 = (chunkBaseY + ly0) * tileSize;
-                    var x1 = (chunkBaseX + lx1 + 1) * tileSize;
-                    var y1 = (chunkBaseY + ly1 + 1) * tileSize;
+                    var x0 = (slice.ChunkBaseX + runStart) * tileSize;
+                    var x1 = (slice.ChunkBaseX + x) * tileSize;
                     EmitLocalRectQuad(x0, y0, x1, y1, gridMatrix, targetWorldToLocal, sourceWorldToLocal, sourceLightSize);
-                    continue;
-                }
-
-                // Horizontal run-length batching per row (identical to RoofOverlay)
-                var rowClampMask = ((1u << (lx1 - lx0 + 1)) - 1u) << lx0;
-                for (var ly = ly0; ly <= ly1; ly++)
-                {
-                    var rowBits = (uint) ((openMask >> (ly << 3)) & 0xFFUL) & rowClampMask;
-                    if (rowBits == 0u)
-                        continue;
-
-                    var y0 = (chunkBaseY + ly) * tileSize;
-                    var y1 = y0 + tileSize;
-
-                    var x = lx0;
-                    while (x <= lx1)
-                    {
-                        if ((rowBits & (1u << x)) == 0u)
-                        {
-                            x++;
-                            continue;
-                        }
-
-                        var runStart = x;
-                        while (x <= lx1 && (rowBits & (1u << x)) != 0u)
-                            x++;
-
-                        var x0 = (chunkBaseX + runStart) * tileSize;
-                        var x1 = (chunkBaseX + x) * tileSize;
-                        EmitLocalRectQuad(x0, y0, x1, y1, gridMatrix, targetWorldToLocal, sourceWorldToLocal, sourceLightSize);
-                    }
                 }
             }
         }
@@ -639,13 +609,6 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             var (_, _, gridMatrix, gridInvMatrix) = _xformSystem.GetWorldPositionRotationMatrixWithInv(curGrid.Owner);
             var localBounds = gridInvMatrix.TransformBox(expandedWorldBounds);
 
-            var minTileX = Math.Max((int) MathF.Floor(localBounds.Left / tileSize), curCache.GridTileBounds.Left);
-            var minTileY = Math.Max((int) MathF.Floor(localBounds.Bottom / tileSize), curCache.GridTileBounds.Bottom);
-            var maxTileX = Math.Min((int) MathF.Floor(localBounds.Right / tileSize), curCache.GridTileBounds.Right - 1);
-            var maxTileY = Math.Min((int) MathF.Floor(localBounds.Top / tileSize), curCache.GridTileBounds.Top - 1);
-            if (minTileX > maxTileX || minTileY > maxTileY)
-                continue;
-
             // Collect exact tiles on curGrid that have non-empty floor/walls under an open/transparent tile on GridAbove
             _overheadOpenTilesScratch.Clear();
             var openMinX = int.MaxValue;
@@ -653,55 +616,38 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             var openMaxX = int.MinValue;
             var openMaxY = int.MinValue;
 
-            var minChunkX = ZOpeningCacheComponent.FloorDiv(minTileX, ZOpeningCacheComponent.ChunkSize);
-            var minChunkY = ZOpeningCacheComponent.FloorDiv(minTileY, ZOpeningCacheComponent.ChunkSize);
-            var maxChunkX = ZOpeningCacheComponent.FloorDiv(maxTileX, ZOpeningCacheComponent.ChunkSize);
-            var maxChunkY = ZOpeningCacheComponent.FloorDiv(maxTileY, ZOpeningCacheComponent.ChunkSize);
-
-            for (var cy = minChunkY; cy <= maxChunkY; cy++)
+            var chunkEnum = curCache.EnumerateChunksInLocalBounds(localBounds, tileSize, clampToGridBounds: true, includeMissingChunks: false);
+            while (chunkEnum.MoveNext(out var slice))
             {
-                var chunkBaseY = cy * ZOpeningCacheComponent.ChunkSize;
-                var ly0 = Math.Max(0, minTileY - chunkBaseY);
-                var ly1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileY - chunkBaseY);
+                if (slice.Chunk.NonEmptyMask == 0UL)
+                    continue;
 
-                for (var cx = minChunkX; cx <= maxChunkX; cx++)
+                var aboveOpenMask = aboveCache.Chunks.TryGetValue(slice.ChunkCoords, out var aboveChunk)
+                    ? aboveChunk.OpenTileMask
+                    : ulong.MaxValue;
+
+                var openAboveMask = slice.Chunk.NonEmptyMask & aboveOpenMask;
+                if (openAboveMask == 0UL)
+                    continue;
+
+                for (var ly = slice.Ly0; ly <= slice.Ly1; ly++)
                 {
-                    var chunkCoords = new Vector2i(cx, cy);
-                    if (!curCache.Chunks.TryGetValue(chunkCoords, out var curChunk) || curChunk.NonEmptyMask == 0UL)
+                    var rowBits = ZOpeningChunk.GetRowBits(openAboveMask, ly, slice.Lx0, slice.Lx1);
+                    if (rowBits == 0u)
                         continue;
 
-                    var aboveOpenMask = aboveCache.Chunks.TryGetValue(chunkCoords, out var aboveChunk)
-                        ? aboveChunk.OpenTileMask
-                        : ulong.MaxValue;
-
-                    var openAboveMask = curChunk.NonEmptyMask & aboveOpenMask;
-                    if (openAboveMask == 0UL)
-                        continue;
-
-                    var chunkBaseX = cx * ZOpeningCacheComponent.ChunkSize;
-                    var lx0 = Math.Max(0, minTileX - chunkBaseX);
-                    var lx1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileX - chunkBaseX);
-
-                    var rowClampMask = ((1u << (lx1 - lx0 + 1)) - 1u) << lx0;
-                    for (var ly = ly0; ly <= ly1; ly++)
+                    var ty = slice.ChunkBaseY + ly;
+                    for (var lx = slice.Lx0; lx <= slice.Lx1; lx++)
                     {
-                        var rowBits = (uint) ((openAboveMask >> (ly << 3)) & 0xFFUL) & rowClampMask;
-                        if (rowBits == 0u)
+                        if ((rowBits & (1u << lx)) == 0u)
                             continue;
 
-                        var ty = chunkBaseY + ly;
-                        for (var lx = lx0; lx <= lx1; lx++)
-                        {
-                            if ((rowBits & (1u << lx)) == 0u)
-                                continue;
-
-                            var tx = chunkBaseX + lx;
-                            _overheadOpenTilesScratch.Add(new Vector2i(tx, ty));
-                            if (tx < openMinX) openMinX = tx;
-                            if (ty < openMinY) openMinY = ty;
-                            if (tx > openMaxX) openMaxX = tx;
-                            if (ty > openMaxY) openMaxY = ty;
-                        }
+                        var tx = slice.ChunkBaseX + lx;
+                        _overheadOpenTilesScratch.Add(new Vector2i(tx, ty));
+                        if (tx < openMinX) openMinX = tx;
+                        if (ty < openMinY) openMinY = ty;
+                        if (tx > openMaxX) openMaxX = tx;
+                        if (ty > openMaxY) openMaxY = ty;
                     }
                 }
             }

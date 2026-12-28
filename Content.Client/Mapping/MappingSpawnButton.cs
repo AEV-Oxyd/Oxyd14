@@ -1,7 +1,10 @@
 using System.Numerics;
+using Content.Client.Resources;
 using Content.Client.UserInterface.Controls;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
 using Robust.Shared.Maths;
 
@@ -25,6 +28,9 @@ public sealed record MappingTreeEntry(
 public sealed class MappingSpawnButton : ContentControl
 {
     private const float IndentPerLevel = 14f;
+    private const string CollapsedIconPath = "/Textures/Interface/Nano/triangle_right.png";
+    private const string ExpandedIconPath = "/Textures/Interface/Nano/inverted_triangle.svg.png";
+    private const string RemoveIconPath = "/Textures/Interface/Nano/cross.svg.png";
 
     private static readonly StyleBoxFlat StyleNormal = new()
     {
@@ -57,6 +63,9 @@ public sealed class MappingSpawnButton : ContentControl
     private readonly ContentPanelContainer _bgPanel;
     private readonly ContentControl _indentSpacer;
     private readonly ContentControl _collapsePlaceholder;
+    private readonly TextureRect _collapseIcon;
+    private readonly Texture? _collapsedTex;
+    private readonly Texture? _expandedTex;
 
     private bool _hovered;
     private bool _selected;
@@ -122,7 +131,12 @@ public sealed class MappingSpawnButton : ContentControl
             MouseFilter = MouseFilterMode.Ignore,
         };
 
-        CollapseButton = new ContentButton("▶")
+        var resCache = IoCManager.Resolve<IResourceCache>();
+        _collapsedTex = resCache.GetTexture(CollapsedIconPath);
+        _expandedTex = resCache.GetTexture(ExpandedIconPath);
+        var removeTex = resCache.GetTexture(RemoveIconPath);
+
+        CollapseButton = new ContentButton
         {
             ToggleMode = true,
             Borderless = true,
@@ -131,7 +145,18 @@ public sealed class MappingSpawnButton : ContentControl
             VerticalAlignment = VAlignment.Center,
             Visible = false,
         };
-        CollapseButton.Label.Margin = new Thickness(0);
+        CollapseButton.Label.Visible = false;
+        _collapseIcon = new TextureRect
+        {
+            Texture = _collapsedTex,
+            Stretch = TextureRect.StretchMode.KeepAspectCentered,
+            MinSize = new Vector2(12, 12),
+            MaxSize = new Vector2(12, 12),
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MouseFilter = MouseFilterMode.Ignore,
+        };
+        CollapseButton.AddChild(_collapseIcon);
         CollapseButton.OnToggled += _ => OnCollapseToggled?.Invoke(this);
 
         _collapsePlaceholder = new ContentControl
@@ -163,7 +188,7 @@ public sealed class MappingSpawnButton : ContentControl
             MouseFilter = MouseFilterMode.Ignore,
         };
 
-        RemoveButton = new ContentButton("×")
+        RemoveButton = new ContentButton
         {
             Borderless = true,
             MinSize = new Vector2(22, 22),
@@ -173,7 +198,17 @@ public sealed class MappingSpawnButton : ContentControl
             ToolTip = "Remove from category",
             TooltipDelay = 0.1f,
         };
-        RemoveButton.Label.Margin = new Thickness(0);
+        RemoveButton.Label.Visible = false;
+        RemoveButton.AddChild(new TextureRect
+        {
+            Texture = removeTex,
+            Stretch = TextureRect.StretchMode.KeepAspectCentered,
+            MinSize = new Vector2(12, 12),
+            MaxSize = new Vector2(12, 12),
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MouseFilter = MouseFilterMode.Ignore,
+        });
         RemoveButton.OnPressed += _ => OnRemoveClicked?.Invoke(this);
 
         row.AddChild(_indentSpacer);
@@ -207,7 +242,7 @@ public sealed class MappingSpawnButton : ContentControl
         {
             CollapseButton.Visible = true;
             CollapseButton.Pressed = expanded;
-            CollapseButton.Text = expanded ? "▼" : "▶";
+            _collapseIcon.Texture = expanded ? _expandedTex : _collapsedTex;
             _collapsePlaceholder.Visible = false;
         }
         else

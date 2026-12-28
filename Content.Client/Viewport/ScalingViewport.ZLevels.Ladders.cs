@@ -132,6 +132,8 @@ public sealed partial class ScalingViewport
             var maxY = info.LadderWorldPos.Y;
 
             var shootRadiusWorld = SharedZLadderSystem.LadderShootRadius * tileSize;
+            var chunkCache = StairOccluderChunkCache.Create();
+            var originLocal = targetCache != null ? Vector2.Transform(info.LadderWorldPos, targetInvMatrix) : Vector2.Zero;
 
             const float angleStep = MathF.Tau / ZLadderPreviewRays;
             for (var i = 0; i < ZLadderPreviewRays; i++)
@@ -143,7 +145,6 @@ public sealed partial class ScalingViewport
                 var hitWall = false;
                 if (targetCache != null)
                 {
-                    var originLocal = Vector2.Transform(info.LadderWorldPos, targetInvMatrix);
                     var dirLocal = Vector2.TransformNormal(dirWorld, targetInvMatrix);
                     var len = dirLocal.Length();
                     if (len > 1e-6f)
@@ -155,6 +156,7 @@ public sealed partial class ScalingViewport
                             originLocal,
                             dirLocal,
                             info.Radius,
+                            ref chunkCache,
                             out hitWall);
                     }
                 }

@@ -12,23 +12,17 @@ namespace Content.Server._Oxyd.ZLevels.Atmos;
 /// </summary>
 public sealed partial class VerticalPipeSystem : EntitySystem
 {
+    // 1. EntitySystem dependencies
     [Dependency] private NodeGroupSystem _nodeGroup = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
-    private EntityQuery<NodeContainerComponent> _nodeQuery;
-    private EntityQuery<MapGridComponent> _gridQuery;
-    private EntityQuery<TransformComponent> _xformQuery;
+    // 2. EntityQuery dependencies
+    [Dependency] private EntityQuery<NodeContainerComponent> _nodeQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        _nodeQuery = GetEntityQuery<NodeContainerComponent>();
-        _gridQuery = GetEntityQuery<MapGridComponent>();
-        _xformQuery = GetEntityQuery<TransformComponent>();
-    }
-
+    // 7. Methods
     [SubscribeLocalEvent]
     private void OnTileChanged(ref TileChangedEvent args)
     {

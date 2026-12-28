@@ -13,25 +13,24 @@ namespace Content.Shared._Oxyd.ZLevels.LookUp;
 /// </summary>
 public abstract partial class SharedZLookUpSystem : EntitySystem
 {
+    // 1. EntitySystem dependencies
     [Dependency] protected SharedActionsSystem Actions = default!;
     [Dependency] protected SharedZLevelsSystem ZLevels = default!;
     [Dependency] protected IConfigurationManager Cfg = default!;
 
-    protected EntityQuery<ZLookUpComponent> LookUpQuery;
-    protected EntityQuery<GhostComponent> GhostQuery;
-    protected EntityQuery<MapComponent> MapQuery;
-    protected EntityQuery<TransformComponent> XformQuery;
+    // 2. EntityQuery dependencies
+    [Dependency] protected EntityQuery<ZLookUpComponent> LookUpQuery = default!;
+    [Dependency] protected EntityQuery<GhostComponent> GhostQuery = default!;
+    [Dependency] protected EntityQuery<MapComponent> MapQuery = default!;
+    [Dependency] protected EntityQuery<TransformComponent> XformQuery = default!;
 
+    // 5. Variables and fields
     public ZLookUpMode CurrentMode { get; private set; } = ZLookUpMode.Overlay;
 
+    // 6. Overrides
     public override void Initialize()
     {
         base.Initialize();
-
-        LookUpQuery = GetEntityQuery<ZLookUpComponent>();
-        GhostQuery = GetEntityQuery<GhostComponent>();
-        MapQuery = GetEntityQuery<MapComponent>();
-        XformQuery = GetEntityQuery<TransformComponent>();
 
         Subs.CVar(Cfg, OxydCvars.ZLookUpMode, OnLookUpModeChanged, true);
     }

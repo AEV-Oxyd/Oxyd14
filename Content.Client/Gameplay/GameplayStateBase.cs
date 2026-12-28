@@ -173,41 +173,11 @@ namespace Content.Client.Gameplay
                 }
             }
 
-            // When visualizing the other side through an active ladder see-through overlay, the overlay covers
-            // the local player's own sprite on the ladder tile. Prioritize the local ladder over self/overlay
-            // clicks across the entire 1x1 ladder tile (outside combat/mapping mode) so clicking the ladder
-            // through its see-through reliably climbs up/down.
-            EntityUid? prioritizedLadder = null;
-            if (this is not MappingState &&
-                _playerManager.LocalEntity is { Valid: true } localPlayer &&
-                (!_entityManager.TryGetComponent<CombatModeComponent>(localPlayer, out var combatMode) || !combatMode.IsInCombatMode) &&
-                _entityManager.TryGetComponent<TransformComponent>(localPlayer, out var localXform) &&
-                localXform.MapID == coordinates.MapId &&
-                _entityManager.EntitySysManager.TryGetEntitySystem<SharedZLadderSystem>(out var ladderSys) &&
-                ladderSys.TryGetActiveLadderPreview(localPlayer, out var ladderPreview) &&
-                ladderSys.IsPointOnLadderTile(ladderPreview, coordinates.Position))
-            {
-                prioritizedLadder = ladderPreview.LadderUid;
-            }
-
             if (foundEntities.Count == 0)
-                return prioritizedLadder is { Valid: true } fallbackLadder ? new[] { fallbackLadder } : Array.Empty<EntityUid>();
+                return Array.Empty<EntityUid>();
 
             // Do drawdepth & y-sorting. First index is the top-most sprite (opposite of normal render order).
             foundEntities.Sort(_comparer);
-
-            if (prioritizedLadder is { Valid: true } ladderUid)
-            {
-                var ordered = new List<EntityUid>(foundEntities.Count + 1) { ladderUid };
-                for (var i = 0; i < foundEntities.Count; i++)
-                {
-                    var uid = foundEntities[i].Item1;
-                    if (uid != ladderUid)
-                        ordered.Add(uid);
-                }
-
-                return ordered;
-            }
 
             return foundEntities.Select(a => a.Item1);
         }

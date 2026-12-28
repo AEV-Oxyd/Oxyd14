@@ -56,7 +56,7 @@ public sealed partial class OxydGunComponent : Component
     // as they depend on linearity of execution. This is used for late-message recoil &
     // other features if they might get added and depend on past values for catching up
     public GameTick simulateAsTick;
-    [ViewVariables, AutoNetworkedField]
+    [DataField, ViewVariables, AutoNetworkedField]
     public bool safety = true;
 
     [ViewVariables, AutoNetworkedField] public bool bolted = true;
@@ -242,6 +242,8 @@ public sealed partial class LaserData
     [DataField]
     public float cost = default!;
 
+    [DataField]
+    public float speed = 24f;
 }
 
 [RegisterComponent, NetworkedComponent]

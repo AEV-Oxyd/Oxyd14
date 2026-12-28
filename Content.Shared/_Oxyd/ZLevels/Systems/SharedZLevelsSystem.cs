@@ -286,7 +286,10 @@ public abstract partial class SharedZLevelsSystem : EntitySystem
         if (xform.MapUid is not { } mapUid || !TryGetMapOffset(mapUid, deltaZ, out var targetMapUid))
             return false;
 
-        var targetMapId = Comp<MapComponent>(targetMapUid).MapId;
+        if (!TryComp<MapComponent>(targetMapUid, out var targetMapComp))
+            return false;
+
+        var targetMapId = targetMapComp.MapId;
         var worldPos = MapSys.GridTileToWorldPos(gridUid, grid, tileIndices);
 
         if (!MapSys.TryFindGridAt(targetMapId, worldPos, out var foundGridUid, out var foundGrid))

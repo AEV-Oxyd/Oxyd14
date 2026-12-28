@@ -206,106 +206,69 @@ public sealed partial class RoofOverlay : Overlay
         var (_, _, deckMatrix, deckInvMatrix) = _xformSystem.GetWorldPositionRotationMatrixWithInv(grid.Owner);
         var localBounds = deckInvMatrix.TransformBox(bounds);
 
-        var minTileX = (int) MathF.Floor(localBounds.Left / tileSize);
-        var minTileY = (int) MathF.Floor(localBounds.Bottom / tileSize);
-        var maxTileX = (int) MathF.Floor(localBounds.Right / tileSize);
-        var maxTileY = (int) MathF.Floor(localBounds.Top / tileSize);
-
-        if (currentCache.HasAnyTiles)
-        {
-            var gBounds = currentCache.GridTileBounds;
-            minTileX = Math.Max(minTileX, gBounds.Left);
-            minTileY = Math.Max(minTileY, gBounds.Bottom);
-            maxTileX = Math.Min(maxTileX, gBounds.Right - 1);
-            maxTileY = Math.Min(maxTileY, gBounds.Top - 1);
-            if (minTileX > maxTileX || minTileY > maxTileY)
-                return;
-        }
-
-        var minChunkX = ZOpeningCacheComponent.FloorDiv(minTileX, ZOpeningCacheComponent.ChunkSize);
-        var minChunkY = ZOpeningCacheComponent.FloorDiv(minTileY, ZOpeningCacheComponent.ChunkSize);
-        var maxChunkX = ZOpeningCacheComponent.FloorDiv(maxTileX, ZOpeningCacheComponent.ChunkSize);
-        var maxChunkY = ZOpeningCacheComponent.FloorDiv(maxTileY, ZOpeningCacheComponent.ChunkSize);
-
         _roofRects.Clear();
 
-        for (var cy = minChunkY; cy <= maxChunkY; cy++)
+        var chunkEnum = currentCache.EnumerateChunksInLocalBounds(localBounds, tileSize, clampToGridBounds: true, includeMissingChunks: false);
+        while (chunkEnum.MoveNext(out var slice))
         {
-            var chunkBaseY = cy * ZOpeningCacheComponent.ChunkSize;
-            var ly0 = Math.Max(0, minTileY - chunkBaseY);
-            var ly1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileY - chunkBaseY);
+            var curChunk = slice.Chunk;
+            if (curChunk.NonSpaceMask == 0UL)
+                continue;
 
-            for (var cx = minChunkX; cx <= maxChunkX; cx++)
+            ulong opaqueAboveMask = 0UL;
+            if (!isSpaceLightMap)
             {
-                var chunkCoords = new Vector2i(cx, cy);
-                if (!currentCache.Chunks.TryGetValue(chunkCoords, out var curChunk) || curChunk.NonSpaceMask == 0UL)
-                    continue;
-
-                ulong opaqueAboveMask = 0UL;
-                if (!isSpaceLightMap)
+                for (var u = 0; u < _upperDeckCaches.Count; u++)
                 {
-                    for (var u = 0; u < _upperDeckCaches.Count; u++)
+                    if (_upperDeckCaches[u].Chunks.TryGetValue(slice.ChunkCoords, out var upperChunk))
                     {
-                        if (_upperDeckCaches[u].Chunks.TryGetValue(chunkCoords, out var upperChunk))
-                        {
-                            opaqueAboveMask |= ~upperChunk.OpenTileMask;
-                            if (opaqueAboveMask == ulong.MaxValue)
-                                break;
-                        }
+                        opaqueAboveMask |= ~upperChunk.OpenTileMask;
+                        if (opaqueAboveMask == ulong.MaxValue)
+                            break;
                     }
                 }
+            }
 
-                var shadedMask = ComputeMultiZRoofShadedMask(curChunk.NonSpaceMask, opaqueAboveMask, isSpaceLightMap);
-                if (shadedMask == 0UL)
+            var shadedMask = ComputeMultiZRoofShadedMask(curChunk.NonSpaceMask, opaqueAboveMask, isSpaceLightMap);
+            if (shadedMask == 0UL)
+                continue;
+
+            // Entire 8x8 chunk is solid non-space and shaded by opaque floor above -> emit cached ChunkLocalBounds!
+            if (shadedMask == ulong.MaxValue && slice.CoversFullChunk)
+            {
+                _roofRects.Add(new WorldRect(curChunk.ChunkLocalBounds, Color.Black));
+                continue;
+            }
+
+            // Horizontal run-length batching per row using readable ZOpeningChunk helpers
+            for (var ly = slice.Ly0; ly <= slice.Ly1; ly++)
+            {
+                var rowBits = ZOpeningChunk.GetRowBits(shadedMask, ly, slice.Lx0, slice.Lx1);
+                if (rowBits == 0u)
                     continue;
 
-                var chunkBaseX = cx * ZOpeningCacheComponent.ChunkSize;
-                var lx0 = Math.Max(0, minTileX - chunkBaseX);
-                var lx1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileX - chunkBaseX);
+                var tileY0 = (slice.ChunkBaseY + ly) * tileSize;
+                var tileY1 = tileY0 + tileSize;
 
-                // Entire 8x8 chunk is solid non-space and shaded by opaque floor above -> emit 1 rect instead of 64
-                if (shadedMask == ulong.MaxValue && lx0 == 0 && ly0 == 0 && lx1 == 7 && ly1 == 7)
+                var x = slice.Lx0;
+                while (x <= slice.Lx1)
                 {
-                    var rect = new Box2(
-                        chunkBaseX * tileSize,
-                        chunkBaseY * tileSize,
-                        (chunkBaseX + ZOpeningCacheComponent.ChunkSize) * tileSize,
-                        (chunkBaseY + ZOpeningCacheComponent.ChunkSize) * tileSize);
-                    _roofRects.Add(new WorldRect(rect, Color.Black));
-                    continue;
-                }
-
-                // Horizontal run-length batching per row
-                var rowClampMask = ((1u << (lx1 - lx0 + 1)) - 1u) << lx0;
-                for (var ly = ly0; ly <= ly1; ly++)
-                {
-                    var rowBits = (uint) ((shadedMask >> (ly << 3)) & 0xFFUL) & rowClampMask;
-                    if (rowBits == 0u)
+                    if ((rowBits & (1u << x)) == 0u)
+                    {
+                        x++;
                         continue;
-
-                    var tileY0 = (chunkBaseY + ly) * tileSize;
-                    var tileY1 = tileY0 + tileSize;
-
-                    var x = lx0;
-                    while (x <= lx1)
-                    {
-                        if ((rowBits & (1u << x)) == 0u)
-                        {
-                            x++;
-                            continue;
-                        }
-
-                        var runStart = x;
-                        while (x <= lx1 && (rowBits & (1u << x)) != 0u)
-                            x++;
-
-                        var rect = new Box2(
-                            (chunkBaseX + runStart) * tileSize,
-                            tileY0,
-                            (chunkBaseX + x) * tileSize,
-                            tileY1);
-                        _roofRects.Add(new WorldRect(rect, Color.Black));
                     }
+
+                    var runStart = x;
+                    while (x <= slice.Lx1 && (rowBits & (1u << x)) != 0u)
+                        x++;
+
+                    var rect = new Box2(
+                        (slice.ChunkBaseX + runStart) * tileSize,
+                        tileY0,
+                        (slice.ChunkBaseX + x) * tileSize,
+                        tileY1);
+                    _roofRects.Add(new WorldRect(rect, Color.Black));
                 }
             }
         }

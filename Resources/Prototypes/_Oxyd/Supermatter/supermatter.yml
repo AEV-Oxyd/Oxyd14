@@ -107,6 +107,100 @@
     sound:
       path: /Audio/Effects/Grenades/Supermatter/supermatter_loop.ogg
   - type: SupermatterCrystal
+    gasTickInterval: 1.0
+    laserSpeed: 24
+    maxLaserZSlope: 0.45
+    stage5FlashInterval: 0.25
+    ashSpawnDistance: 1.0
+    stageDurations: [ 0, 300, 300, 180, 180, 120 ]
+    frequencyGasMap:
+      Purple: Frezon
+      Blue: Oxygen
+      Yellow: Nitrogen
+      Orange: Plasma
+      Red: Tritium
+      Brown: NitrousOxide
+    laserLowPowerProto: SupermatterLaserLowPower
+    laserStage1Proto: SupermatterLaserStage1
+    laserStage3Proto: SupermatterLaserStage3
+    laserStage5Proto: SupermatterLaserStage5
+    ashProto: Ash
+    explosionProto: SupermatterOvercharged
+    explosionTotalIntensity: 4000
+    explosionSlope: 3
+    explosionMaxTileIntensity: 35
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodePurple
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: purple
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeBlue
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: blue
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeYellow
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: yellow
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeOrange
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: orange
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeRed
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: red
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeBrown
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: brown
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
 
 - type: entity
   parent: [ SmallConstructibleMachine, StructureHealthMachineStrong ]
@@ -151,6 +245,42 @@
     radius: 2.5
     energy: 2.0
   - type: SupermatterEmitter
+  - type: OxydGun
+    hasSafety: false
+    safety: false
+    firemodes:
+    - SupermatterEmitterFiremodePurple
+    - SupermatterEmitterFiremodeBlue
+    - SupermatterEmitterFiremodeYellow
+    - SupermatterEmitterFiremodeOrange
+    - SupermatterEmitterFiremodeRed
+    - SupermatterEmitterFiremodeBrown
+  - type: OxydGunLaserProvider
+    providers:
+      purple:
+        laser: SupermatterEmitterBeamPurple
+        cost: 0
+        speed: 24
+      blue:
+        laser: SupermatterEmitterBeamBlue
+        cost: 0
+        speed: 24
+      yellow:
+        laser: SupermatterEmitterBeamYellow
+        cost: 0
+        speed: 24
+      orange:
+        laser: SupermatterEmitterBeamOrange
+        cost: 0
+        speed: 24
+      red:
+        laser: SupermatterEmitterBeamRed
+        cost: 0
+        speed: 24
+      brown:
+        laser: SupermatterEmitterBeamBrown
+        cost: 0
+        speed: 24
   - type: PowerState
     idlePowerDraw: 5
     workingPowerDraw: 600

@@ -1,10 +1,13 @@
 using System.Numerics;
 using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Shared._Oxyd;
+using Content.Shared._Oxyd.Visibility;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared._Oxyd.ZLevels.Ladders;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Decals;
+using Content.Shared.Ghost.Components;
 using Robust.Server.GameObjects;
 using Robust.Server.GameStates;
 using Robust.Server.Player;
@@ -13,6 +16,7 @@ using Robust.Shared.Enums;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Map.Events;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -20,18 +24,19 @@ namespace Content.Server._Oxyd.ZLevels.Pvs;
 
 /// <summary>
 /// Chunk-verified, visibility-gated multi-Z PVS controller (zero <c>RobustToolbox/</c> modifications):
-/// 1. Consumes sparse 16x16 <see cref="ZLevelChunkComponent"/> bitmasks and stair sets stored on
-///    <c>ChunkEntitySystem</c> chunks (1:1 with <c>PvsSystem.ChunkSize = 16</c>).
-/// 2. Verifies downward deck visibility via O(chunk) 256-bit bitwise cascades across aligned decks
+/// 1. Consumes the unified shared 8x8 <see cref="ZOpeningCacheComponent"/> bitmasks and stair sets
+///    maintained by <see cref="ZOpeningCacheSystem"/>.
+/// 2. Verifies downward deck visibility via O(chunk) 64-bit bitwise cascades across aligned decks
 ///    (and stair chunks for Deck +1 / -1), with zero per-tile shadowcasting and zero airlock dirty storms.
 /// 3. Streams at most ONE full-PVS (<c>PvsScale &gt;= 1.0f</c>) grid-parented pooled eye per visible Z-level,
-///    eliminating 16x16 chunk-edge LOD drops, multi-eye <c>GasTileOverlay</c>/<c>PvsSystem</c> amplification,
+///    eliminating chunk-edge LOD drops, multi-eye <c>GasTileOverlay</c>/<c>PvsSystem</c> amplification,
 ///    and moving-ship drift, with a movement deadband, hysteresis timer, and hidden visibility layer.
 /// </summary>
 public sealed partial class ZVisibilityPvsSystem : EntitySystem
 {
+    // 1. EntitySystem dependencies
     [Dependency] private ServerZLevelsSystem _zLevels = default!;
-    [Dependency] private ServerZLevelChunkSystem _zChunks = default!;
+    [Dependency] private ZOpeningCacheSystem _openingCache = default!;
     [Dependency] private ViewSubscriberSystem _viewSubscriber = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -43,15 +48,18 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    private EntityQuery<ActiveZViewerPvsComponent> _viewerQuery;
-    private EntityQuery<EyeComponent> _eyeQuery;
-    private EntityQuery<TransformComponent> _xformQuery;
-    private EntityQuery<MapGridComponent> _gridQuery;
-    private EntityQuery<MapComponent> _mapQuery;
-    private EntityQuery<MultiZGridDeckComponent> _deckQuery;
-    private EntityQuery<DecalChunkComponent> _decalChunkQuery;
-    private EntityQuery<ZLadderComponent> _ladderQuery;
+    // 2. EntityQuery dependencies
+    [Dependency] private EntityQuery<ActiveZViewerPvsComponent> _viewerQuery = default!;
+    [Dependency] private EntityQuery<EyeComponent> _eyeQuery = default!;
+    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<MapComponent> _mapQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridDeckComponent> _deckQuery = default!;
+    [Dependency] private EntityQuery<DecalChunkComponent> _decalChunkQuery = default!;
+    [Dependency] private EntityQuery<ZLadderComponent> _ladderQuery = default!;
+    [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
 
+    // 4. Constant values
     public const int ViewRadiusTiles = 15;
     public const ushort ReservedDeckEyeVisibilityLayer = 1 << 15;
 
@@ -66,6 +74,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private const LookupFlags LowerPvsContentFlags =
         LookupFlags.Approximate | LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Sundries;
 
+    // 5. Variables and fields
     private int _maxBelow = OxydCvars.ZPvsMaxBelow.DefaultValue;
     private float _updateInterval = 1f / OxydCvars.ZPvsUpdateHz.DefaultValue;
     private TimeSpan _hysteresis = TimeSpan.FromSeconds(OxydCvars.ZPvsHysteresisSeconds.DefaultValue);
@@ -81,18 +90,10 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private readonly bool[] _lowerVisibleScratch = new bool[MaxSupportedDepthOffset + 1];
     private readonly bool[] _lowerNeedsFallbackScratch = new bool[MaxSupportedDepthOffset + 1];
 
+    // 6. Overrides
     public override void Initialize()
     {
         base.Initialize();
-
-        _viewerQuery = GetEntityQuery<ActiveZViewerPvsComponent>();
-        _eyeQuery = GetEntityQuery<EyeComponent>();
-        _xformQuery = GetEntityQuery<TransformComponent>();
-        _gridQuery = GetEntityQuery<MapGridComponent>();
-        _mapQuery = GetEntityQuery<MapComponent>();
-        _deckQuery = GetEntityQuery<MultiZGridDeckComponent>();
-        _decalChunkQuery = GetEntityQuery<DecalChunkComponent>();
-        _ladderQuery = GetEntityQuery<ZLadderComponent>();
 
         Subs.CVar(_cfg, OxydCvars.ZPvsMaxBelow, v => _maxBelow = Math.Clamp(v, 0, MaxSupportedDepthOffset), true);
         Subs.CVar(_cfg, OxydCvars.ZPvsUpdateHz, v => _updateInterval = 1f / Math.Clamp(v, 0.5f, 30f), true);
@@ -183,7 +184,23 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnZLevelChunkChanged(ref ZLevelChunkChangedEvent args)
+    private void OnGridSplit(ref PostGridSplitEvent args)
+    {
+        if (_gridQuery.TryComp(args.Grid, out var newGrid))
+        {
+            var newCache = EnsureComp<ZOpeningCacheComponent>(args.Grid);
+            _openingCache.RebuildGridCache(args.Grid, newGrid, newCache);
+        }
+
+        if (_gridQuery.TryComp(args.OldGrid, out var oldGrid))
+        {
+            var oldCache = EnsureComp<ZOpeningCacheComponent>(args.OldGrid);
+            _openingCache.RebuildGridCache(args.OldGrid, oldGrid, oldCache);
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnZOpeningCacheChanged(ref ZOpeningCacheChangedEvent args)
     {
         var changedHasDeck = _deckQuery.TryComp(args.GridUid, out var changedDeck);
         EntityUid? changedMapUid = _xformQuery.TryComp(args.GridUid, out var changedXform)
@@ -217,8 +234,8 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
                 if (!relevantGrid)
                     continue;
 
-                var dx = Math.Abs(args.ChunkIndices.X - viewer.LastChunkIndices.X);
-                var dy = Math.Abs(args.ChunkIndices.Y - viewer.LastChunkIndices.Y);
+                var dx = Math.Abs(args.ChunkCoords.X - viewer.LastChunkIndices.X);
+                var dy = Math.Abs(args.ChunkCoords.Y - viewer.LastChunkIndices.Y);
                 if (dx <= viewer.LastChunkViewRadius && dy <= viewer.LastChunkViewRadius)
                     viewer.ForceDirty = true;
             }
@@ -468,7 +485,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         if (gridUid is { } gUid && _gridQuery.TryComp(gUid, out grid))
         {
             anchorTile = _map.LocalToTile(gUid, grid, anchorXform.Coordinates);
-            anchorChunk = SharedMapSystem.GetChunkIndices(anchorTile, ZChunkBitMask256.ChunkSize);
+            anchorChunk = ZOpeningCacheComponent.TileToChunk(anchorTile);
         }
         else
         {
@@ -476,7 +493,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             // around a map repositions lower-deck PVS eyes and streams lower-deck entities properly.
             var worldPos = _transform.GetWorldPosition(anchorXform);
             anchorTile = new Vector2i((int) MathF.Floor(worldPos.X), (int) MathF.Floor(worldPos.Y));
-            anchorChunk = SharedMapSystem.GetChunkIndices(anchorTile, ZChunkBitMask256.ChunkSize);
+            anchorChunk = ZOpeningCacheComponent.TileToChunk(anchorTile);
         }
 
         var movedTile = anchorTile != viewer.LastAnchorTile;
@@ -495,7 +512,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         viewer.LastGridUid = gridUid;
         viewer.LastAnchorTile = anchorTile;
         viewer.LastChunkIndices = anchorChunk;
-        viewer.LastChunkViewRadius = (viewRadius + ZChunkBitMask256.ChunkSize - 1) / ZChunkBitMask256.ChunkSize + 1;
+        viewer.LastChunkViewRadius = (viewRadius + ZOpeningCacheComponent.ChunkSize - 1) / ZOpeningCacheComponent.ChunkSize + 1;
         viewer.LastAnchorPvsScale = anchorEyeScale;
         viewer.LastLookUpActive = viewer.LookUpActive;
         viewer.NextEvalTime = curTime + TimeSpan.FromSeconds(_updateInterval);
@@ -516,6 +533,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         {
             EvaluateGridViewer(
                 session,
+                viewerUid,
                 viewer,
                 activeGridUid,
                 grid,
@@ -537,6 +555,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
 
     private void EvaluateGridViewer(
         ICommonSession session,
+        EntityUid viewerUid,
         ActiveZViewerPvsComponent viewer,
         EntityUid gridUid,
         MapGridComponent grid,
@@ -554,9 +573,10 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
                           _mapQuery.TryComp(upperMapUid, out upperMapComp);
         var upperMapId = hasUpperMap ? upperMapComp!.MapId : MapId.Nullspace;
         EntityUid? upperSiblingGrid = null;
+        MapGridComponent? upperSiblingGridComp = null;
         if (hasUpperMap &&
             _zLevels.TryGetDeckGridOffset(gridUid, 1, out var resolvedUpperGrid) &&
-            _gridQuery.HasComp(resolvedUpperGrid))
+            _gridQuery.TryComp(resolvedUpperGrid, out upperSiblingGridComp))
         {
             upperSiblingGrid = resolvedUpperGrid;
         }
@@ -599,10 +619,28 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
         var maxTileX = anchorTile.X + viewRadius;
         var maxTileY = anchorTile.Y + viewRadius;
 
-        var minChunk = SharedMapSystem.GetChunkIndices(new Vector2i(minTileX, minTileY), ZChunkBitMask256.ChunkSize);
-        var maxChunk = SharedMapSystem.GetChunkIndices(new Vector2i(maxTileX, maxTileY), ZChunkBitMask256.ChunkSize);
-
-        var seesUpperDeck = viewer.LookUpActive && hasUpperMap;
+        var seesUpperDeck = false;
+        if (viewer.LookUpActive && hasUpperMap)
+        {
+            // Normal players looking up only stream Deck +1 when there is at least one open/uncovered
+            // tile on Deck +1 within view range (ghosts/observers with FOV off always stream Deck +1).
+            var bypassLookUpOcclusion = _ghostQuery.HasComp(viewerUid) ||
+                                        (_eyeQuery.TryComp(viewerUid, out var vEye) && !vEye.DrawFov);
+            if (bypassLookUpOcclusion || upperSiblingGrid is not { } uGridUid || upperSiblingGridComp == null)
+            {
+                seesUpperDeck = true;
+            }
+            else
+            {
+                var tileSize = upperSiblingGridComp.TileSize > 0f ? upperSiblingGridComp.TileSize : 1f;
+                var upperLocalBox = new Box2(
+                    minTileX * tileSize,
+                    minTileY * tileSize,
+                    (maxTileX + 1) * tileSize,
+                    (maxTileY + 1) * tileSize);
+                seesUpperDeck = _openingCache.HasAnyOpeningInLocalBounds(uGridUid, upperSiblingGridComp, upperLocalBox);
+            }
+        }
 
         // Ladder 3-tile peeking PVS: if viewer is standing on/adjacent to a linked ladder,
         // stream the linked adjacent deck(s) cleanly without leaking outside ladder proximity.
@@ -628,76 +666,64 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             }
         }
 
-        // Single pass over the 4..9 16x16 chunks intersecting the player's view range
-        for (var cy = minChunk.Y; cy <= maxChunk.Y; cy++)
+        // Single pass over the 8x8 chunks intersecting the player's view range via ZOpeningCacheComponent
+        var cache0 = _openingCache.EnsureCache(gridUid, grid);
+        var chunkEnum = cache0.EnumerateChunksInTileRange(minTileX, minTileY, maxTileX, maxTileY, includeMissingChunks: true);
+        while (chunkEnum.MoveNext(out var slice))
         {
-            var baseY = cy * ZChunkBitMask256.ChunkSize;
-            var ly0 = Math.Max(0, minTileY - baseY);
-            var ly1 = Math.Min(ZChunkBitMask256.ChunkSize - 1, maxTileY - baseY);
+            var chunkIdx = slice.ChunkCoords;
 
-            for (var cx = minChunk.X; cx <= maxChunk.X; cx++)
+            // 1) Check chunk-indexed stairs (O(1) sparse skip!)
+            if (slice.Exists && ((!seesUpperDeck && hasUpperMap) || (maxSteps >= 1 && !_lowerVisibleScratch[1])))
             {
-                var chunkIdx = new Vector2i(cx, cy);
-
-                // 1) Check ChunkEntity-indexed stairs in this 16x16 chunk (O(1) sparse skip!)
-                if ((!seesUpperDeck && hasUpperMap) || (maxSteps >= 1 && !_lowerVisibleScratch[1]))
+                if (hasUpperMap && !seesUpperDeck && slice.Chunk.HasLowerStairs &&
+                    HasAnyStairInTileBox(gridUid, grid, cache0, anchorTile, slice.Chunk.LowerStairs!, minTileX, minTileY, maxTileX, maxTileY))
                 {
-                    if (_zChunks.TryGetZChunk(gridUid, chunkIdx, out var zChunk0) && zChunk0 != null)
-                    {
-                        if (hasUpperMap && !seesUpperDeck && zChunk0.HasLowerStairs &&
-                            HasAnyStairInTileBox(gridUid, grid, zChunk0.LowerStairs, minTileX, minTileY, maxTileX, maxTileY))
-                        {
-                            seesUpperDeck = true;
-                        }
-
-                        if (maxSteps >= 1 && !_lowerVisibleScratch[1] && zChunk0.HasUpperStairs &&
-                            HasAnyStairInTileBox(gridUid, grid, zChunk0.UpperStairs, minTileX, minTileY, maxTileX, maxTileY))
-                        {
-                            _lowerVisibleScratch[1] = true;
-                        }
-                    }
+                    seesUpperDeck = true;
                 }
 
-                // 2) Bitwise 256-bit downward opening cascade through aligned lower decks
-                if (maxSteps == 0)
-                    continue;
-
-                _zChunks.GetChunkMasks(gridUid, grid, chunkIdx, out var openMask0, out _);
-                if (openMask0.IsZero)
-                    continue;
-
-                var baseX = cx * ZChunkBitMask256.ChunkSize;
-                var lx0 = Math.Max(0, minTileX - baseX);
-                var lx1 = Math.Min(ZChunkBitMask256.ChunkSize - 1, maxTileX - baseX);
-
-                var viewMask = ZChunkBitMask256.CreateRectMask(lx0, ly0, lx1, ly1);
-                var activeOpen = openMask0 & viewMask;
-                if (activeOpen.IsZero)
-                    continue;
-
-                for (var step = 1; step <= maxSteps; step++)
+                if (maxSteps >= 1 && !_lowerVisibleScratch[1] && slice.Chunk.HasUpperStairs &&
+                    HasAnyStairInTileBox(gridUid, grid, cache0, anchorTile, slice.Chunk.UpperStairs!, minTileX, minTileY, maxTileX, maxTileY))
                 {
-                    if (_lowerSiblingGridCompScratch[step] is { } sibGrid)
-                    {
-                        var sibGridUid = _lowerSiblingGridScratch[step];
-                        _zChunks.GetChunkMasks(sibGridUid, sibGrid, chunkIdx, out var sibOpen, out var sibNonEmpty);
+                    _lowerVisibleScratch[1] = true;
+                }
+            }
 
-                        if (!_lowerVisibleScratch[step])
-                        {
-                            if (!(activeOpen & sibNonEmpty).IsZero)
-                                _lowerVisibleScratch[step] = true;
-                            else
-                                _lowerNeedsFallbackScratch[step] = true;
-                        }
+            // 2) Bitwise 64-bit downward opening cascade through aligned lower decks
+            if (maxSteps == 0)
+                continue;
 
-                        activeOpen &= sibOpen;
-                        if (activeOpen.IsZero)
-                            break; // Solid floor on Deck -step covers 100% of visible openings in this chunk
-                    }
-                    else
+            var openMask0 = slice.Exists ? slice.Chunk.OpenTileMask : ulong.MaxValue;
+            if (openMask0 == 0UL)
+                continue;
+
+            var viewMask = ZOpeningChunk.CreateRectMask(slice.Lx0, slice.Ly0, slice.Lx1, slice.Ly1);
+            var activeOpen = openMask0 & viewMask;
+            if (activeOpen == 0UL)
+                continue;
+
+            for (var step = 1; step <= maxSteps; step++)
+            {
+                if (_lowerSiblingGridCompScratch[step] is { } sibGrid)
+                {
+                    var sibGridUid = _lowerSiblingGridScratch[step];
+                    _openingCache.GetChunkMasks(sibGridUid, sibGrid, chunkIdx, out var sibOpen, out var sibNonEmpty);
+
+                    if (!_lowerVisibleScratch[step])
                     {
-                        _lowerNeedsFallbackScratch[step] = true;
+                        if ((activeOpen & sibNonEmpty) != 0UL)
+                            _lowerVisibleScratch[step] = true;
+                        else
+                            _lowerNeedsFallbackScratch[step] = true;
                     }
+
+                    activeOpen &= sibOpen;
+                    if (activeOpen == 0UL)
+                        break; // Solid floor on Deck -step covers 100% of visible openings in this chunk
+                }
+                else
+                {
+                    _lowerNeedsFallbackScratch[step] = true;
                 }
             }
         }
@@ -924,12 +950,15 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
     private bool HasAnyStairInTileBox(
         EntityUid gridUid,
         MapGridComponent grid,
+        ZOpeningCacheComponent cache,
+        Vector2i anchorTile,
         HashSet<EntityUid> stairs,
         int minTileX,
         int minTileY,
         int maxTileX,
         int maxTileY)
     {
+        var anchorCenter = new Vector2(anchorTile.X + 0.5f, anchorTile.Y + 0.5f);
         foreach (var stairUid in stairs)
         {
             if (TerminatingOrDeleted(stairUid) || !_xformQuery.TryComp(stairUid, out var stairXform))
@@ -937,7 +966,8 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
 
             var tile = _map.LocalToTile(gridUid, grid, stairXform.Coordinates);
             if (tile.X >= minTileX && tile.X <= maxTileX &&
-                tile.Y >= minTileY && tile.Y <= maxTileY)
+                tile.Y >= minTileY && tile.Y <= maxTileY &&
+                TileVisibilitySystem.HasLineOfSightTileCoords(cache, anchorCenter, new Vector2(tile.X + 0.5f, tile.Y + 0.5f)))
             {
                 return true;
             }
@@ -971,7 +1001,7 @@ public sealed partial class ZVisibilityPvsSystem : EntitySystem
             {
                 var inv = _transform.GetInvWorldMatrix(gridEnt.Owner);
                 var localBox = TransformBox(worldBox, inv);
-                if (!_zChunks.HasAnyOpeningInLocalBounds(gridEnt.Owner, gridEnt.Comp, localBox))
+                if (!_openingCache.HasAnyOpeningInLocalBounds(gridEnt.Owner, gridEnt.Comp, localBox))
                     blockedFurtherCascade = true;
             }
         }

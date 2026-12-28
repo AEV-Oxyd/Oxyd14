@@ -9,19 +9,14 @@ namespace Content.Server._Oxyd.ZLevels.Ladders;
 /// </summary>
 public sealed partial class ServerZLadderSystem : EntitySystem
 {
+    // 1. EntitySystem dependencies
     [Dependency] private PathfindingSystem _pathfinding = default!;
 
-    private EntityQuery<ZLadderComponent> _ladderQuery;
-    private EntityQuery<TransformComponent> _xformQuery;
+    // 2. EntityQuery dependencies
+    [Dependency] private EntityQuery<ZLadderComponent> _ladderQuery = default!;
+    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        _ladderQuery = GetEntityQuery<ZLadderComponent>();
-        _xformQuery = GetEntityQuery<TransformComponent>();
-    }
-
+    // 7. Methods
     [SubscribeLocalEvent]
     private void OnLadderLinkChanged(ref ZLadderLinkChangedEvent args)
     {

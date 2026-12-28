@@ -1,12 +1,15 @@
+using Content.Shared.Atmos;
+using Content.Shared.Explosion;
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Oxyd.Supermatter;
 
 /// <summary>
 /// Supermatter crystal core: absorbs frequency-tuned light beams, releases corresponding gases,
 /// emits universal-frequency lasers when charged, progresses through 5 cracking stages when all
-/// frequencies exceed 110% of max, and annihilates unprotected entities on contact.
+/// frequencies exceed the crack threshold, and annihilates unprotected entities on contact.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class SupermatterCrystalComponent : Component
@@ -42,6 +45,12 @@ public sealed partial class SupermatterCrystalComponent : Component
     public float DecayPerSecond = 0.6f;
 
     /// <summary>
+    /// Interval in seconds between periodic gas releases.
+    /// </summary>
+    [DataField]
+    public float GasTickInterval = 1.0f;
+
+    /// <summary>
     /// Base moles of gas released per second at 100% frequency charge.
     /// </summary>
     [DataField]
@@ -52,6 +61,104 @@ public sealed partial class SupermatterCrystalComponent : Component
     /// </summary>
     [DataField]
     public float GasReleaseTemperature = 340f;
+
+    /// <summary>
+    /// Mapping from each charged <see cref="SupermatterFrequency"/> to the <see cref="Gas"/> released.
+    /// </summary>
+    [DataField]
+    public Dictionary<SupermatterFrequency, Gas> FrequencyGasMap = new()
+    {
+        [SupermatterFrequency.Purple] = Gas.Frezon,
+        [SupermatterFrequency.Blue] = Gas.Oxygen,
+        [SupermatterFrequency.Yellow] = Gas.Nitrogen,
+        [SupermatterFrequency.Orange] = Gas.Plasma,
+        [SupermatterFrequency.Red] = Gas.Tritium,
+        [SupermatterFrequency.Brown] = Gas.NitrousOxide,
+    };
+
+    /// <summary>
+    /// Duration in seconds of each cracking stage (indexed by stage 1..5; index 0 is unused).
+    /// </summary>
+    [DataField]
+    public float[] StageDurations = { 0f, 300f, 300f, 180f, 180f, 120f };
+
+    /// <summary>
+    /// Flash toggle interval in seconds for the Stage 5 blue-violet point light.
+    /// </summary>
+    [DataField]
+    public float Stage5FlashInterval = 0.25f;
+
+    /// <summary>
+    /// Projectile speed (meters/second) for emitted universal-frequency lasers.
+    /// </summary>
+    [DataField]
+    public float LaserSpeed = 24f;
+
+    /// <summary>
+    /// Maximum vertical Z-slope magnitude applied to emitted lasers.
+    /// </summary>
+    [DataField]
+    public float MaxLaserZSlope = 0.45f;
+
+    /// <summary>
+    /// Minimum horizontal offset distance at which ash spawns after contact annihilation.
+    /// </summary>
+    [DataField]
+    public float AshSpawnDistance = 1.0f;
+
+    /// <summary>
+    /// Projectile prototype emitted during normal high-charge operation (stage 0).
+    /// </summary>
+    [DataField]
+    public EntProtoId LaserLowPowerProto = "SupermatterLaserLowPower";
+
+    /// <summary>
+    /// Projectile prototype emitted during cracking stages 1 and 2.
+    /// </summary>
+    [DataField]
+    public EntProtoId LaserStage1Proto = "SupermatterLaserStage1";
+
+    /// <summary>
+    /// Projectile prototype emitted during cracking stages 3 and 4.
+    /// </summary>
+    [DataField]
+    public EntProtoId LaserStage3Proto = "SupermatterLaserStage3";
+
+    /// <summary>
+    /// Projectile prototype emitted during cracking stage 5.
+    /// </summary>
+    [DataField]
+    public EntProtoId LaserStage5Proto = "SupermatterLaserStage5";
+
+    /// <summary>
+    /// Entity prototype spawned when an entity is annihilated on contact.
+    /// </summary>
+    [DataField]
+    public EntProtoId AshProto = "Ash";
+
+    /// <summary>
+    /// Explosion prototype triggered when Stage 5 completes.
+    /// </summary>
+    [DataField]
+    public ProtoId<ExplosionPrototype> ExplosionProto = "SupermatterOvercharged";
+
+    /// <summary>
+    /// Total explosion intensity on Stage 5 detonation.
+    /// </summary>
+    [DataField]
+    public float ExplosionTotalIntensity = 4000f;
+
+    /// <summary>
+    /// Explosion intensity slope on Stage 5 detonation.
+    /// </summary>
+    [DataField]
+    public float ExplosionSlope = 3f;
+
+    /// <summary>
+    /// Maximum tile explosion intensity on Stage 5 detonation.
+    /// </summary>
+    [DataField]
+    public float ExplosionMaxTileIntensity = 35f;
 
     /// <summary>
     /// Charge levels indexed by (int)SupermatterFrequency (0..5: Purple, Blue, Yellow, Orange, Red, Brown).
@@ -105,6 +212,17 @@ public sealed partial class SupermatterCrystalComponent : Component
     {
         Params = AudioParams.Default.WithVolume(-4f),
     };
+
+    public float GetStageDuration(int stage)
+    {
+        if (StageDurations.Length == 0)
+            return 300f;
+
+        if (stage < 1 || stage >= StageDurations.Length)
+            return StageDurations[Math.Clamp(1, 0, StageDurations.Length - 1)];
+
+        return StageDurations[stage];
+    }
 
     public float GetOverallRatio()
     {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Content.Client.Light;
 using Content.Client._Oxyd.ZLevels.Rendering;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Robust.Client.Graphics;
@@ -10,6 +11,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Threading;
 
 namespace Content.Client.Viewport;
 
@@ -19,6 +21,9 @@ public sealed partial class ScalingViewport
     private const int ZStairPortalSlices = 128;
     private const int ZStairPortalMaxSlices = 256;
     private const int ZStairPortalExtraSlicesPerMergedStair = 48;
+    private const int ZStairParallelMinRays = 64;
+    private const int ZStairParallelMinBatchSize = 24;
+    private const int ZStairParallelMaxBatchSize = 48;
     private const float ZStairPortalWorldBoxMargin = 1.0f;
     private const float ZStairRayOriginHalfTileMargin = 0.495f;
     private const float ZStairHighlightNearRampDist = 0.28f;
@@ -47,7 +52,9 @@ public sealed partial class ScalingViewport
     private readonly List<Entity<ZStairComponent>> _stairUpCandidates = new();
     private readonly List<Entity<ZStairComponent>> _stairDownCandidates = new();
     private readonly List<StairPortalFrustum> _compoundStairFrustums = new();
-    private readonly List<StairPortalRaySample> _zStairRaySamples = new(512);
+    private readonly List<StairPortalRayJobDesc> _stairPortalJobDescs = new(8);
+    private readonly StairPortalRayMarchJob _stairPortalRayJob = new();
+    private StairPortalRaySample[] _zStairRaySamples = Array.Empty<StairPortalRaySample>();
     private readonly List<StairHighlightPoint> _zStairHighlightPolyline = new(160);
     private DrawVertexUV2DColor[] _zStairPortalVertices = Array.Empty<DrawVertexUV2DColor>();
     private DrawVertexUV2DColor[] _zStairHighlightVertices = Array.Empty<DrawVertexUV2DColor>();
@@ -75,13 +82,157 @@ public sealed partial class ScalingViewport
     private int _stairCacheRevisionHash;
     private readonly List<EntityUid> _stairCacheWatchedGrids = new(4);
 
-    private readonly record struct StairPortalRaySample(
+    internal readonly record struct StairPortalRaySample(
         Vector2 NearWorld,
         Vector2 FarWorld,
         float RayLength,
         float NearDistToSide,
         float FarDistToSide,
         float OpenAirEnd);
+
+    internal readonly record struct StairPortalRayJobDesc(
+        int SampleOffset,
+        int SampleCount,
+        int Slices,
+        float InvSlices,
+        Vector2 OriginWorld,
+        Vector2 RightWorld,
+        Vector2 ForwardWorld,
+        float EffectiveHalfWidth,
+        float LeftAngle,
+        float RightAngle,
+        float MaxRange,
+        float VisibilityAlpha,
+        Vector2 NearLeftWorld,
+        Vector2 NearRightWorld,
+        Vector2 LeftInwardNormal,
+        Vector2 RightInwardNormal,
+        ZOpeningCacheComponent? TargetCache,
+        Matrix3x2 TargetInvMatrix,
+        float TileSize,
+        bool IsUpward);
+
+    internal sealed class StairPortalRayMarchJob : IParallelBulkRobustJob
+    {
+        public int MinimumBatchParallel => 1;
+        public int BatchSize { get; set; } = ZStairParallelMinBatchSize;
+
+        public List<StairPortalRayJobDesc> Portals = default!;
+        public int PortalCount;
+        public StairPortalRaySample[] Samples = Array.Empty<StairPortalRaySample>();
+
+        public void ExecuteRange(int startIndex, int endIndex)
+        {
+            if (startIndex >= endIndex || PortalCount <= 0)
+                return;
+
+            var portalIdx = 0;
+            while (portalIdx < PortalCount &&
+                   startIndex >= Portals[portalIdx].SampleOffset + Portals[portalIdx].SampleCount)
+            {
+                portalIdx++;
+            }
+
+            var chunkCache = StairOccluderChunkCache.Create();
+            ZOpeningCacheComponent? cachedTargetCache = null;
+
+            var idx = startIndex;
+            while (idx < endIndex && portalIdx < PortalCount)
+            {
+                var portal = Portals[portalIdx];
+                var portalEnd = portal.SampleOffset + portal.SampleCount;
+                var segEnd = Math.Min(endIndex, portalEnd);
+
+                var targetCache = portal.TargetCache;
+                if (!ReferenceEquals(targetCache, cachedTargetCache))
+                {
+                    chunkCache = StairOccluderChunkCache.Create();
+                    cachedTargetCache = targetCache;
+                }
+
+                var invSlices = portal.InvSlices;
+                var slices = portal.Slices;
+                var leftAngle = portal.LeftAngle;
+                var rightAngle = portal.RightAngle;
+                var originWorld = portal.OriginWorld;
+                var rightWorld = portal.RightWorld;
+                var forwardWorld = portal.ForwardWorld;
+                var effectiveHalfWidth = portal.EffectiveHalfWidth;
+                var maxRange = portal.MaxRange;
+                var nearLeftWorld = portal.NearLeftWorld;
+                var nearRightWorld = portal.NearRightWorld;
+                var leftInwardNormal = portal.LeftInwardNormal;
+                var rightInwardNormal = portal.RightInwardNormal;
+                var targetInvMatrix = portal.TargetInvMatrix;
+                var tileSize = portal.TileSize;
+                var samples = Samples;
+
+                for (var globalIdx = idx; globalIdx < segEnd; globalIdx++)
+                {
+                    var localIdx = globalIdx - portal.SampleOffset;
+                    var u = localIdx * invSlices;
+                    var sideParam = 2f * u - 1f;
+                    var angle = MathHelper.Lerp(leftAngle, rightAngle, u);
+                    var cosA = MathF.Cos(angle);
+                    var sinA = MathF.Sin(angle);
+
+                    var nearWorld = originWorld + rightWorld * (sideParam * effectiveHalfWidth);
+                    var rayDirWorld = forwardWorld * cosA + rightWorld * sinA;
+
+                    var rayDist = maxRange;
+                    var hitWall = false;
+                    if (targetCache != null)
+                    {
+                        var originLocal = Vector2.Transform(nearWorld, targetInvMatrix);
+                        var dirLocal = Vector2.TransformNormal(rayDirWorld, targetInvMatrix);
+                        var dirLen = dirLocal.Length();
+                        if (dirLen > 1e-6f)
+                        {
+                            dirLocal /= dirLen;
+                            rayDist = SharedZStairSystem.RayCastTargetDeckWallLocal(
+                                targetCache,
+                                tileSize,
+                                originLocal,
+                                dirLocal,
+                                maxRange,
+                                ref chunkCache,
+                                out hitWall);
+                        }
+                    }
+
+                    var farWorld = nearWorld + rayDirWorld * rayDist;
+
+                    float nearDistToSide;
+                    float farDistToSide;
+                    if (localIdx == 0 || localIdx == slices)
+                    {
+                        nearDistToSide = 0f;
+                        farDistToSide = 0f;
+                    }
+                    else
+                    {
+                        nearDistToSide = MathF.Max(0f, MathF.Min(
+                            Vector2.Dot(nearWorld - nearLeftWorld, leftInwardNormal),
+                            Vector2.Dot(nearWorld - nearRightWorld, rightInwardNormal)));
+                        farDistToSide = MathF.Max(0f, MathF.Min(
+                            Vector2.Dot(farWorld - nearLeftWorld, leftInwardNormal),
+                            Vector2.Dot(farWorld - nearRightWorld, rightInwardNormal)));
+                    }
+
+                    samples[globalIdx] = new StairPortalRaySample(
+                        nearWorld,
+                        farWorld,
+                        rayDist,
+                        nearDistToSide,
+                        farDistToSide,
+                        hitWall ? 0f : 1f);
+                }
+
+                idx = segEnd;
+                portalIdx++;
+            }
+        }
+    }
 
     private readonly record struct StairHighlightPoint(
         Vector2 WorldPos,
@@ -107,7 +258,9 @@ public sealed partial class ScalingViewport
         _stairUpCandidates.Clear();
         _stairDownCandidates.Clear();
         _compoundStairFrustums.Clear();
-        _zStairRaySamples.Clear();
+        _stairPortalJobDescs.Clear();
+        _stairPortalRayJob.PortalCount = 0;
+        _stairPortalRayJob.Samples = Array.Empty<StairPortalRaySample>();
         _zStairHighlightPolyline.Clear();
         _stairCacheMapUid = EntityUid.Invalid;
         _stairCacheWatchedGrids.Clear();
@@ -162,7 +315,6 @@ public sealed partial class ScalingViewport
         {
             _visibleUpwardPortals.Clear();
             _visibleDownwardPortals.Clear();
-            _zStairRaySamples.Clear();
             _stairCacheMapUid = EntityUid.Invalid;
             return;
         }
@@ -172,7 +324,6 @@ public sealed partial class ScalingViewport
         {
             _visibleUpwardPortals.Clear();
             _visibleDownwardPortals.Clear();
-            _zStairRaySamples.Clear();
             _stairCacheMapUid = EntityUid.Invalid;
             return;
         }
@@ -196,7 +347,7 @@ public sealed partial class ScalingViewport
 
         _visibleUpwardPortals.Clear();
         _visibleDownwardPortals.Clear();
-        _zStairRaySamples.Clear();
+        _stairPortalJobDescs.Clear();
         _stairCacheWatchedGrids.Clear();
         _cachedUpperStairMapUid = EntityUid.Invalid;
         _cachedUpperStairMapId = MapId.Nullspace;
@@ -241,14 +392,17 @@ public sealed partial class ScalingViewport
 
         EntityUid eyeGridUid = default;
         MapGridComponent? eyeGrid = null;
+        ZOpeningCacheComponent? eyeCache = null;
         Vector2i eyeTile = default;
         var hasEyeGrid = checkOcclusion && mapSys.TryFindGridAt(currentMapId, eyeWorldPos, out eyeGridUid, out eyeGrid);
         if (hasEyeGrid)
         {
             eyeTile = mapSys.WorldToTile(eyeGridUid, eyeGrid!, eyeWorldPos);
+            eyeCache = openingCache.EnsureCache(eyeGridUid, eyeGrid!);
             TrackStairCacheGrid(eyeGridUid);
         }
 
+        var eyeChunkCache = StairOccluderChunkCache.Create();
         _stairUpCandidates.Clear();
         _stairDownCandidates.Clear();
 
@@ -273,10 +427,10 @@ public sealed partial class ScalingViewport
                 continue;
 
             // Skip stairs hidden behind Deck 0 opaque walls (occluders) when FOV is active
-            if (hasEyeGrid && xform.GridUid == eyeGridUid)
+            if (hasEyeGrid && eyeCache != null && xform.GridUid == eyeGridUid)
             {
                 var stairTile = mapSys.LocalToTile(eyeGridUid, eyeGrid!, xform.Coordinates);
-                if (!IsTileVisibleOnDeck(openingCache, eyeGridUid, eyeTile, stairTile))
+                if (!IsTileVisibleOnDeck(eyeCache, ref eyeChunkCache, eyeTile, stairTile))
                     continue;
             }
 
@@ -288,6 +442,10 @@ public sealed partial class ScalingViewport
 
         // Compound adjacent co-planar same-facing staircases into single extended vision polygons
         // so side-by-side stairs merge cleanly without overlapping renders or crossing highlights.
+        // Stage all upward + downward portals into one flat parallel ray-march batch so every frame
+        // during movement pays at most a single worker dispatch across all visible staircases.
+        var totalSamples = 0;
+
         if (_stairUpCandidates.Count > 0)
         {
             stairSys.BuildCompoundStairFrustums(_stairUpCandidates, eyeWorldPos, _compoundStairFrustums);
@@ -298,9 +456,7 @@ public sealed partial class ScalingViewport
                     continue;
 
                 TrackStairCacheGrid(frustum.TargetGridUid);
-                var portalDraw = BuildClippedStairPortalDraw(frustum, openingCache, xformSys);
-                if (portalDraw.SampleCount >= 2)
-                    _visibleUpwardPortals.Add(portalDraw);
+                StageStairPortalJobDesc(frustum, openingCache, xformSys, isUpward: true, ref totalSamples);
             }
         }
 
@@ -314,10 +470,63 @@ public sealed partial class ScalingViewport
                     continue;
 
                 TrackStairCacheGrid(frustum.TargetGridUid);
-                var portalDraw = BuildClippedStairPortalDraw(frustum, openingCache, xformSys);
-                if (portalDraw.SampleCount >= 2)
+                StageStairPortalJobDesc(frustum, openingCache, xformSys, isUpward: false, ref totalSamples);
+            }
+        }
+
+        if (totalSamples > 0)
+        {
+            if (_zStairRaySamples.Length < totalSamples)
+                _zStairRaySamples = new StairPortalRaySample[Math.Max(totalSamples, Math.Max(512, _zStairRaySamples.Length * 2))];
+
+            _stairPortalRayJob.Portals = _stairPortalJobDescs;
+            _stairPortalRayJob.PortalCount = _stairPortalJobDescs.Count;
+            _stairPortalRayJob.Samples = _zStairRaySamples;
+
+            var workerCount = _parallel.ParallelProcessCount;
+            if (workerCount > 1 && totalSamples >= ZStairParallelMinRays)
+            {
+                _stairPortalRayJob.BatchSize = ComputeStairRayBatchSize(totalSamples, workerCount);
+                _parallel.ProcessNow(_stairPortalRayJob, totalSamples);
+            }
+            else
+            {
+                _stairPortalRayJob.ExecuteRange(0, totalSamples);
+            }
+
+            for (var i = 0; i < _stairPortalJobDescs.Count; i++)
+            {
+                var desc = _stairPortalJobDescs[i];
+                if (desc.SampleCount < 2)
+                    continue;
+
+                var minX = float.PositiveInfinity;
+                var minY = float.PositiveInfinity;
+                var maxX = float.NegativeInfinity;
+                var maxY = float.NegativeInfinity;
+
+                var end = desc.SampleOffset + desc.SampleCount;
+                for (var s = desc.SampleOffset; s < end; s++)
+                {
+                    var sample = _zStairRaySamples[s];
+                    AccumulatePoint(sample.NearWorld, ref minX, ref minY, ref maxX, ref maxY);
+                    AccumulatePoint(sample.FarWorld, ref minX, ref minY, ref maxX, ref maxY);
+                }
+
+                var portalDraw = new StairPortalDraw(
+                    desc.SampleOffset,
+                    desc.SampleCount,
+                    desc.VisibilityAlpha,
+                    new Box2(minX, minY, maxX, maxY));
+
+                if (desc.IsUpward)
+                    _visibleUpwardPortals.Add(portalDraw);
+                else
                     _visibleDownwardPortals.Add(portalDraw);
             }
+
+            _stairPortalJobDescs.Clear();
+            _stairPortalRayJob.PortalCount = 0;
         }
 
         _stairCacheMapUid = currentMapUid;
@@ -330,12 +539,21 @@ public sealed partial class ScalingViewport
         _stairGeometryVersion++;
     }
 
-    private StairPortalDraw BuildClippedStairPortalDraw(
+    internal static int ComputeStairRayBatchSize(int totalSamples, int parallelProcessCount)
+    {
+        var workers = Math.Max(1, parallelProcessCount);
+        var targetBatch = (totalSamples + workers - 1) / workers;
+        return Math.Clamp(targetBatch, ZStairParallelMinBatchSize, ZStairParallelMaxBatchSize);
+    }
+
+    private void StageStairPortalJobDesc(
         in StairPortalFrustum frustum,
         ZOpeningCacheSystem openingCache,
-        SharedTransformSystem xformSys)
+        SharedTransformSystem xformSys,
+        bool isUpward,
+        ref int totalSamples)
     {
-        var sampleOffset = _zStairRaySamples.Count;
+        var sampleOffset = totalSamples;
         var slices = Math.Clamp(
             ZStairPortalSlices + Math.Max(0, frustum.StairCount - 1) * ZStairPortalExtraSlicesPerMergedStair,
             ZStairPortalSlices,
@@ -365,74 +583,29 @@ public sealed partial class ScalingViewport
         var leftInwardNormal = new Vector2(leftEdgeDir.Y, -leftEdgeDir.X);
         var rightInwardNormal = new Vector2(-rightEdgeDir.Y, rightEdgeDir.X);
 
-        var minX = float.PositiveInfinity;
-        var minY = float.PositiveInfinity;
-        var maxX = float.NegativeInfinity;
-        var maxY = float.NegativeInfinity;
-
-        var invSlices = 1f / slices;
-        for (var i = 0; i < sampleCount; i++)
-        {
-            var u = i * invSlices;
-            var sideParam = 2f * u - 1f;
-            var angle = MathHelper.Lerp(frustum.LeftAngle, frustum.RightAngle, u);
-            var cosA = MathF.Cos(angle);
-            var sinA = MathF.Sin(angle);
-
-            var nearWorld = frustum.OriginWorld + frustum.RightWorld * (sideParam * effectiveHalfWidth);
-            var rayDirWorld = frustum.ForwardWorld * cosA + frustum.RightWorld * sinA;
-
-            var rayDist = frustum.MaxRange;
-            var hitWall = false;
-            if (targetCache != null)
-            {
-                var originLocal = Vector2.Transform(nearWorld, targetInvMatrix);
-                var dirLocal = Vector2.TransformNormal(rayDirWorld, targetInvMatrix);
-                var dirLen = dirLocal.Length();
-                if (dirLen > 1e-6f)
-                {
-                    dirLocal /= dirLen;
-                    rayDist = SharedZStairSystem.RayCastTargetDeckWallLocal(
-                        targetCache,
-                        tileSize,
-                        originLocal,
-                        dirLocal,
-                        frustum.MaxRange,
-                        out hitWall);
-                }
-            }
-
-            var farWorld = nearWorld + rayDirWorld * rayDist;
-
-            var nearDistToSide = MathF.Max(0f, MathF.Min(
-                Vector2.Dot(nearWorld - nearLeftWorld, leftInwardNormal),
-                Vector2.Dot(nearWorld - nearRightWorld, rightInwardNormal)));
-            var farDistToSide = MathF.Max(0f, MathF.Min(
-                Vector2.Dot(farWorld - nearLeftWorld, leftInwardNormal),
-                Vector2.Dot(farWorld - nearRightWorld, rightInwardNormal)));
-            if (i == 0 || i == slices)
-            {
-                nearDistToSide = 0f;
-                farDistToSide = 0f;
-            }
-
-            AccumulatePoint(nearWorld, ref minX, ref minY, ref maxX, ref maxY);
-            AccumulatePoint(farWorld, ref minX, ref minY, ref maxX, ref maxY);
-
-            _zStairRaySamples.Add(new StairPortalRaySample(
-                nearWorld,
-                farWorld,
-                rayDist,
-                nearDistToSide,
-                farDistToSide,
-                hitWall ? 0f : 1f));
-        }
-
-        return new StairPortalDraw(
+        _stairPortalJobDescs.Add(new StairPortalRayJobDesc(
             sampleOffset,
             sampleCount,
+            slices,
+            1f / slices,
+            frustum.OriginWorld,
+            frustum.RightWorld,
+            frustum.ForwardWorld,
+            effectiveHalfWidth,
+            frustum.LeftAngle,
+            frustum.RightAngle,
+            frustum.MaxRange,
             frustum.VisibilityAlpha,
-            new Box2(minX, minY, maxX, maxY));
+            nearLeftWorld,
+            nearRightWorld,
+            leftInwardNormal,
+            rightInwardNormal,
+            targetCache,
+            targetInvMatrix,
+            tileSize,
+            isUpward));
+
+        totalSamples += sampleCount;
     }
 
     partial void ExtendWorldBoxWithDownwardStairPortals(ref Box2 worldBox)
@@ -1041,8 +1214,16 @@ public sealed partial class ScalingViewport
         if (pt.Y > maxY) maxY = pt.Y;
     }
 
-    private static bool IsTileVisibleOnDeck(ZOpeningCacheSystem openingCache, EntityUid gridUid, Vector2i fromTile, Vector2i toTile)
+    private static bool IsTileVisibleOnDeck(
+        ZOpeningCacheComponent cache,
+        ref StairOccluderChunkCache chunkCache,
+        Vector2i fromTile,
+        Vector2i toTile)
     {
+        var chunks = cache.Chunks;
+        if (chunks.Count == 0)
+            return true;
+
         var x0 = fromTile.X;
         var y0 = fromTile.Y;
         var x1 = toTile.X;
@@ -1057,7 +1238,7 @@ public sealed partial class ScalingViewport
         while (x0 != x1 || y0 != y1)
         {
             if ((x0 != fromTile.X || y0 != fromTile.Y) &&
-                openingCache.IsTileOccluded(gridUid, new Vector2i(x0, y0)))
+                chunkCache.IsTileOccluded(chunks, x0, y0))
             {
                 return false;
             }

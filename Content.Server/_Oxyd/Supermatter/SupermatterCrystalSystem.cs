@@ -9,7 +9,6 @@ using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Atmos;
 using Content.Shared.DoAfter;
 using Content.Shared.Examine;
-using Content.Shared.Explosion;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Gibbing;
 using Content.Shared.Interaction;
@@ -23,7 +22,6 @@ using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Events;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Server._Oxyd.Supermatter;
@@ -51,74 +49,20 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
 
     // 2. EntityQuery dependencies
-    private EntityQuery<SupermatterLaserFrequencyComponent> _laserFreqQuery;
-    private EntityQuery<SupermatterProofComponent> _proofQuery;
-    private EntityQuery<OxydProjectileComponent> _oxydProjQuery;
-    private EntityQuery<GhostComponent> _ghostQuery;
-    private EntityQuery<MobStateComponent> _mobStateQuery;
-    private EntityQuery<ItemComponent> _itemQuery;
-    private EntityQuery<PhysicsComponent> _physicsQuery;
-    private EntityQuery<MetaDataComponent> _metaQuery;
-
-    // 3. Constant prototype IDs
-    private static readonly EntProtoId LaserLowPowerProto = "SupermatterLaserLowPower";
-    private static readonly EntProtoId LaserStage1Proto = "SupermatterLaserStage1";
-    private static readonly EntProtoId LaserStage3Proto = "SupermatterLaserStage3";
-    private static readonly EntProtoId LaserStage5Proto = "SupermatterLaserStage5";
-    private static readonly EntProtoId AshProto = "Ash";
-    private static readonly ProtoId<ExplosionPrototype> SupermatterExplosionProto = "SupermatterOvercharged";
-
-    // 4. Constant values
-    private const float GasTickInterval = 1.0f;
-    private const float LaserSpeed = 24f;
-    private const float MaxLaserZSlope = 0.45f;
-    private const float Stage1Duration = 300f; // 5 minutes
-    private const float Stage2Duration = 300f; // 5 minutes
-    private const float Stage3Duration = 180f; // 3 minutes
-    private const float Stage4Duration = 180f; // 3 minutes
-    private const float Stage5Duration = 120f; // 2 minutes
-    private const float Stage5FlashInterval = 0.25f;
-    private const float AshSpawnDistance = 1.0f;
+    [Dependency] private EntityQuery<SupermatterLaserFrequencyComponent> _laserFreqQuery = default!;
+    [Dependency] private EntityQuery<SupermatterProofComponent> _proofQuery = default!;
+    [Dependency] private EntityQuery<OxydProjectileComponent> _oxydProjQuery = default!;
+    [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
+    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
+    [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+    [Dependency] private EntityQuery<MetaDataComponent> _metaQuery = default!;
 
     // 5. Variables and fields
-    private static readonly Gas[] FrequencyGasMap =
-    {
-        Gas.Frezon,       // Purple
-        Gas.Oxygen,       // Blue
-        Gas.Nitrogen,     // Yellow
-        Gas.Plasma,       // Orange
-        Gas.Tritium,      // Red
-        Gas.NitrousOxide, // Brown
-    };
-
-    private static readonly float[] StageDurations =
-    {
-        0f,
-        Stage1Duration,
-        Stage2Duration,
-        Stage3Duration,
-        Stage4Duration,
-        Stage5Duration,
-    };
-
     private readonly List<EntityUid> _toDeactivate = new();
     private readonly List<EntityUid> _toDetonate = new();
 
     // 6. Overrides
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        _laserFreqQuery = GetEntityQuery<SupermatterLaserFrequencyComponent>();
-        _proofQuery = GetEntityQuery<SupermatterProofComponent>();
-        _oxydProjQuery = GetEntityQuery<OxydProjectileComponent>();
-        _ghostQuery = GetEntityQuery<GhostComponent>();
-        _mobStateQuery = GetEntityQuery<MobStateComponent>();
-        _itemQuery = GetEntityQuery<ItemComponent>();
-        _physicsQuery = GetEntityQuery<PhysicsComponent>();
-        _metaQuery = GetEntityQuery<MetaDataComponent>();
-    }
-
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -160,7 +104,7 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
             else
             {
                 comp.CrackStageElapsed += frameTime;
-                var stageLimit = GetStageDuration(comp.CrackStage);
+                var stageLimit = comp.GetStageDuration(comp.CrackStage);
                 if (comp.CrackStageElapsed >= stageLimit)
                 {
                     comp.CrackStageElapsed -= stageLimit;
@@ -180,9 +124,9 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
                 if (comp.CrackStage == 5)
                 {
                     comp.LightFlashAccumulator += frameTime;
-                    if (comp.LightFlashAccumulator >= Stage5FlashInterval)
+                    if (comp.LightFlashAccumulator >= comp.Stage5FlashInterval)
                     {
-                        comp.LightFlashAccumulator -= Stage5FlashInterval;
+                        comp.LightFlashAccumulator -= comp.Stage5FlashInterval;
                         comp.LightFlashToggle = !comp.LightFlashToggle;
                         UpdateCrystalLight(ent);
                     }
@@ -191,7 +135,7 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
 
             // 3. Periodic gas release proportional to each frequency's charge
             comp.GasAccumulator += frameTime;
-            if (comp.GasAccumulator >= GasTickInterval)
+            if (comp.GasAccumulator >= comp.GasTickInterval)
             {
                 var gasDt = comp.GasAccumulator;
                 comp.GasAccumulator = 0f;
@@ -242,7 +186,7 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
         if (_oxydProjQuery.HasComp(other) || _proofQuery.HasComp(other) || _ghostQuery.HasComp(other))
             return;
 
-        if (IsAsh(other))
+        if (IsAsh(ent.Comp, other))
         {
             QueueDel(other);
             return;
@@ -362,7 +306,7 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
                 remainingHeal -= ent.Comp.CrackStageElapsed;
                 var prevStage = ent.Comp.CrackStage - 1;
                 SetCrackStage(ent, prevStage, playSound: false);
-                ent.Comp.CrackStageElapsed = prevStage > 0 ? GetStageDuration(prevStage) : 0f;
+                ent.Comp.CrackStageElapsed = prevStage > 0 ? ent.Comp.GetStageDuration(prevStage) : 0f;
             }
         }
 
@@ -459,10 +403,14 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
         };
 
         var anyAdded = false;
-        for (var i = 0; i < comp.FrequencyCharges.Length && i < FrequencyGasMap.Length; i++)
+        for (var i = 0; i < comp.FrequencyCharges.Length; i++)
         {
             var charge = comp.FrequencyCharges[i];
             if (charge <= 0.1f)
+                continue;
+
+            var freq = (SupermatterFrequency) i;
+            if (!comp.FrequencyGasMap.TryGetValue(freq, out var gas))
                 continue;
 
             var ratio = charge / max;
@@ -470,7 +418,7 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
             if (moles <= 0f)
                 continue;
 
-            addedMixture.AdjustMoles(FrequencyGasMap[i], moles);
+            addedMixture.AdjustMoles(gas, moles);
             anyAdded = true;
         }
 
@@ -483,8 +431,6 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
         var comp = ent.Comp;
         var overallRatio = comp.GetOverallRatio();
 
-        // Normal state: no emissions below 30% overall charge.
-        // Cracking stages 1..5: ALWAYS fire universal-frequency lasers.
         if (comp.CrackStage == 0 && overallRatio < comp.MinEmissionOverallRatio)
             return;
 
@@ -507,10 +453,10 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
 
         var laserProto = comp.CrackStage switch
         {
-            0 => LaserLowPowerProto,
-            1 or 2 => LaserStage1Proto,
-            3 or 4 => LaserStage3Proto,
-            _ => LaserStage5Proto,
+            0 => comp.LaserLowPowerProto,
+            1 or 2 => comp.LaserStage1Proto,
+            3 or 4 => comp.LaserStage3Proto,
+            _ => comp.LaserStage5Proto,
         };
 
         var beamCount = comp.CrackStage switch
@@ -527,13 +473,13 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
         {
             var angle = _random.NextAngle();
             var dir = angle.ToVec();
-            var zSlope = _random.NextFloat(-MaxLaserZSlope, MaxLaserZSlope);
+            var zSlope = _random.NextFloat(-comp.MaxLaserZSlope, comp.MaxLaserZSlope);
             var spawnPos = new MapCoordinates(origin.Position + dir * 0.6f, origin.MapId);
             _projectiles.SpawnServerProjectile(
                 laserProto,
                 spawnPos,
                 dir,
-                LaserSpeed,
+                comp.LaserSpeed,
                 ent.Owner,
                 ent.Owner,
                 originZ: originZ,
@@ -590,10 +536,10 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
         _audio.PlayPvs(ent.Comp.AnnihilateSound, ent.Owner);
         _explosion.QueueExplosion(
             ent.Owner,
-            SupermatterExplosionProto,
-            totalIntensity: 4000f,
-            slope: 3f,
-            maxTileIntensity: 35f,
+            ent.Comp.ExplosionProto,
+            totalIntensity: ent.Comp.ExplosionTotalIntensity,
+            slope: ent.Comp.ExplosionSlope,
+            maxTileIntensity: ent.Comp.ExplosionMaxTileIntensity,
             canCreateVacuum: true);
         QueueDel(ent.Owner);
     }
@@ -606,14 +552,14 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
         return _inventory.TryGetSlotEntity(user, "gloves", out var gloves) && _proofQuery.HasComp(gloves);
     }
 
-    private bool IsAsh(EntityUid uid)
+    private bool IsAsh(SupermatterCrystalComponent comp, EntityUid uid)
     {
-        return _metaQuery.TryComp(uid, out var meta) && meta.EntityPrototype?.ID == AshProto.Id;
+        return _metaQuery.TryComp(uid, out var meta) && meta.EntityPrototype?.ID == comp.AshProto.Id;
     }
 
     private void AnnihilateEntity(Entity<SupermatterCrystalComponent> crystal, EntityUid target)
     {
-        if (TerminatingOrDeleted(target) || _ghostQuery.HasComp(target) || _proofQuery.HasComp(target) || IsAsh(target))
+        if (TerminatingOrDeleted(target) || _ghostQuery.HasComp(target) || _proofQuery.HasComp(target) || IsAsh(crystal.Comp, target))
             return;
 
         var crystalPos = _transform.GetMapCoordinates(crystal.Owner);
@@ -621,7 +567,7 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
         var offset = targetPos.Position - crystalPos.Position;
         var dist = offset.Length();
         var dir = dist > 0.001f ? offset / dist : _random.NextAngle().ToVec();
-        var ashCoords = new MapCoordinates(crystalPos.Position + dir * MathF.Max(dist, AshSpawnDistance), crystalPos.MapId);
+        var ashCoords = new MapCoordinates(crystalPos.Position + dir * MathF.Max(dist, crystal.Comp.AshSpawnDistance), crystalPos.MapId);
 
         _audio.PlayPvs(crystal.Comp.AnnihilateSound, crystal.Owner);
         _popup.PopupEntity(Loc.GetString("supermatter-annihilated", ("target", target)), crystal.Owner, PopupType.LargeCaution);
@@ -635,14 +581,6 @@ public sealed partial class SupermatterCrystalSystem : EntitySystem
             QueueDel(target);
         }
 
-        Spawn(AshProto, ashCoords);
-    }
-
-    private static float GetStageDuration(int stage)
-    {
-        if (stage < 1 || stage >= StageDurations.Length)
-            return Stage1Duration;
-
-        return StageDurations[stage];
+        Spawn(crystal.Comp.AshProto, ashCoords);
     }
 }

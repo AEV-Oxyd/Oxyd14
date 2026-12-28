@@ -85,103 +85,18 @@ public sealed partial class GridStencilSystem : EntitySystem
                     _rects.Clear();
 
                     var cache = _openingCache.EnsureCache(grid.Owner, grid.Comp);
-                    if (!cache.HasAnyTiles || cache.Chunks.Count == 0)
-                        continue;
-
                     var localBounds = gridInvMatrix.TransformBox(worldBounds);
-                    var minTileX = Math.Max((int) MathF.Floor(localBounds.Left / tileSize), cache.GridTileBounds.Left);
-                    var minTileY = Math.Max((int) MathF.Floor(localBounds.Bottom / tileSize), cache.GridTileBounds.Bottom);
-                    var maxTileX = Math.Min((int) MathF.Floor(localBounds.Right / tileSize), cache.GridTileBounds.Right - 1);
-                    var maxTileY = Math.Min((int) MathF.Floor(localBounds.Top / tileSize), cache.GridTileBounds.Top - 1);
-                    if (minTileX > maxTileX || minTileY > maxTileY)
-                        continue;
+                    var chunkEnum = cache.EnumerateChunksInLocalBounds(localBounds, tileSize, clampToGridBounds: true, includeMissingChunks: false);
 
-                    var minChunkX = ZOpeningCacheComponent.FloorDiv(minTileX, ZOpeningCacheComponent.ChunkSize);
-                    var minChunkY = ZOpeningCacheComponent.FloorDiv(minTileY, ZOpeningCacheComponent.ChunkSize);
-                    var maxChunkX = ZOpeningCacheComponent.FloorDiv(maxTileX, ZOpeningCacheComponent.ChunkSize);
-                    var maxChunkY = ZOpeningCacheComponent.FloorDiv(maxTileY, ZOpeningCacheComponent.ChunkSize);
-
-                    for (var cy = minChunkY; cy <= maxChunkY; cy++)
+                    while (chunkEnum.MoveNext(out var slice))
                     {
-                        var chunkBaseY = cy * ZOpeningCacheComponent.ChunkSize;
-                        var ly0 = Math.Max(0, minTileY - chunkBaseY);
-                        var ly1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileY - chunkBaseY);
+                        var solidRects = slice.Chunk.SolidNonSpaceRects;
+                        if (solidRects == null || solidRects.Length == 0)
+                            continue;
 
-                        for (var cx = minChunkX; cx <= maxChunkX; cx++)
+                        for (var r = 0; r < solidRects.Length; r++)
                         {
-                            if (!cache.Chunks.TryGetValue(new Vector2i(cx, cy), out var chunk))
-                                continue;
-
-                            // Fast path: chunk has no transparent-Z tiles inside NonSpaceMask -> NonSpaceMask is exact.
-                            // Only for chunks with FloorGlass / Lattice / StairwellOpen / OpenSpace bits, test those bits via IsTileOpenFloorZ.
-                            var solidMask = chunk.NonSpaceMask;
-                            var ambiguousMask = chunk.NonSpaceMask & chunk.OpenTileMask;
-                            if (ambiguousMask != 0UL)
-                            {
-                                var baseX = cx * ZOpeningCacheComponent.ChunkSize;
-                                var baseY = cy * ZOpeningCacheComponent.ChunkSize;
-                                var probe = ambiguousMask;
-                                while (probe != 0UL)
-                                {
-                                    var bitIdx = System.Numerics.BitOperations.TrailingZeroCount(probe);
-                                    probe &= probe - 1UL;
-                                    var tx = baseX + (bitIdx & 7);
-                                    var ty = baseY + (bitIdx >> 3);
-                                    if (_map.TryGetTile(grid.Comp, new Vector2i(tx, ty), out var tile) &&
-                                        _turf.IsTileOpenFloorZ(tile))
-                                    {
-                                        solidMask &= ~(1UL << bitIdx);
-                                    }
-                                }
-                            }
-                            if (solidMask == 0UL)
-                                continue;
-
-                            var chunkBaseX = cx * ZOpeningCacheComponent.ChunkSize;
-                            var lx0 = Math.Max(0, minTileX - chunkBaseX);
-                            var lx1 = Math.Min(ZOpeningCacheComponent.ChunkSize - 1, maxTileX - chunkBaseX);
-
-                            if (solidMask == ulong.MaxValue && lx0 == 0 && ly0 == 0 && lx1 == 7 && ly1 == 7)
-                            {
-                                var rect = new Box2(
-                                    chunkBaseX * tileSize,
-                                    chunkBaseY * tileSize,
-                                    (chunkBaseX + ZOpeningCacheComponent.ChunkSize) * tileSize,
-                                    (chunkBaseY + ZOpeningCacheComponent.ChunkSize) * tileSize);
-                                _rects.Add(new WorldRect(rect, Color.White));
-                                continue;
-                            }
-
-                            var rowClampMask = ((1u << (lx1 - lx0 + 1)) - 1u) << lx0;
-                            for (var ly = ly0; ly <= ly1; ly++)
-                            {
-                                var rowBits = (uint) ((solidMask >> (ly << 3)) & 0xFFUL) & rowClampMask;
-                                if (rowBits == 0u)
-                                    continue;
-
-                                var tileY0 = (chunkBaseY + ly) * tileSize;
-                                var tileY1 = tileY0 + tileSize;
-                                var x = lx0;
-                                while (x <= lx1)
-                                {
-                                    if ((rowBits & (1u << x)) == 0u)
-                                    {
-                                        x++;
-                                        continue;
-                                    }
-
-                                    var runStart = x;
-                                    while (x <= lx1 && (rowBits & (1u << x)) != 0u)
-                                        x++;
-
-                                    var rect = new Box2(
-                                        (chunkBaseX + runStart) * tileSize,
-                                        tileY0,
-                                        (chunkBaseX + x) * tileSize,
-                                        tileY1);
-                                    _rects.Add(new WorldRect(rect, Color.White));
-                                }
-                            }
+                            _rects.Add(new WorldRect(solidRects[r], Color.White));
                         }
                     }
 

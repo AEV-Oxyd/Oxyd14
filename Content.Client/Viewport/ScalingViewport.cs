@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Systems;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.CCVar;
 using Robust.Client.Graphics;
@@ -14,6 +15,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Threading;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using Robust.Shared.ViewVariables;
@@ -33,6 +35,7 @@ namespace Content.Client.Viewport
         [Dependency] private IConfigurationManager _cfg = default!;
         [Dependency] private ILightManager _lightManager = default!;
         [Dependency] private IOverlayManager _overlayManager = default!;
+        [Dependency] private IParallelManager _parallel = default!;
         [Dependency] private IPlayerManager _playerManager = default!;
 
         // Internal viewport creation is deferred.
@@ -451,46 +454,9 @@ namespace Content.Client.Viewport
 
             var mapCoords = _viewport!.LocalToWorld(ev.VisiblePosition);
 
-            var localPlayer = _playerManager.LocalEntity;
-            var isInCombatMode = localPlayer is { Valid: true } combatEnt &&
-                                 _entityManager.TryGetComponent<Content.Shared.CombatMode.CombatModeComponent>(combatEnt, out var combatComp) &&
-                                 combatComp.IsInCombatMode;
-
-            // 0) Standing on/at a linked ladder outside combat mode: clicking anywhere on the ladder's own tile
-            // must stay on the current deck (even through the ladder see-through preview or Look-Up Overlay)
-            // so left-click, Alt-click, E, and context menus reliably climb up/down.
-            if (!isInCombatMode &&
-                localPlayer is { Valid: true } ladderPlayer &&
-                _entityManager.EntitySysManager.TryGetEntitySystem<Content.Shared._Oxyd.ZLevels.Ladders.SharedZLadderSystem>(out var ladderSysDirect) &&
-                ladderSysDirect.TryGetActiveLadderPreview(ladderPlayer, out var activeLadder) &&
-                ladderSysDirect.IsPointOnLadderTile(activeLadder, mapCoords.Position))
-            {
-                return mapCoords;
-            }
-
-            // 1) Look-Up Overlay mode: clicks target Deck +1 cleanly (matching Eye-Above mode for climbing/examining/building).
-            if (_entityManager.EntitySysManager.TryGetEntitySystem<Content.Client._Oxyd.ZLevels.LookUp.ClientZLookUpSystem>(out var lookUpSys) &&
-                lookUpSys.TryGetLocalLookUpOverlay(out _, out var upperLookUpMapId, out _))
-            {
-                return new MapCoordinates(mapCoords.Position, upperLookUpMapId);
-            }
-
-            // 2) Ladder 3-tile preview: clicking within the visible preview ring targets Deck ±1 for shooting/throwing.
-            if (localPlayer is { Valid: true } previewPlayer &&
-                _entityManager.EntitySysManager.TryGetEntitySystem<Content.Shared._Oxyd.ZLevels.Ladders.SharedZLadderSystem>(out var ladderSys) &&
-                ladderSys.TryResolveCursorThroughLadderPreview(previewPlayer, mapCoords, out var ladderTargetCoords, allowLadderTileTarget: isInCombatMode))
-            {
-                return ladderTargetCoords;
-            }
-
-            // 3) Upward stair portal cone: clicking inside the stair portal resolves onto Deck +1.
-            if (_entityManager.EntitySysManager.TryGetEntitySystem<Content.Shared._Oxyd.ZLevels.Stairs.SharedZStairSystem>(out var stairSys) &&
-                stairSys.TryResolveCursorThroughUpwardStairPortal(mapCoords, _eye.Position.Position, out var upperCoords))
-            {
-                return upperCoords;
-            }
-
-            return mapCoords;
+            var resolveEv = new ResolveViewportMapCoordsEvent(mapCoords, _eye);
+            _entityManager.EventBus.RaiseEvent(EventSource.Local, ref resolveEv);
+            return resolveEv.MapCoords;
         }
 
         public Vector2 WorldToScreen(Vector2 map)
