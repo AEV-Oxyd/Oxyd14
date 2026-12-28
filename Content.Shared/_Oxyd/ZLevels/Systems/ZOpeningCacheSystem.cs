@@ -66,8 +66,19 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     private int _cachedDeck0NearEdgeMask;
     private Box2i _cachedDeck0Clamp;
     private int _cachedDeck0Revision = -1;
+    private int _cachedDeck0OpeningsCount;
+    private int _cachedDeck0OpeningsHash;
+    private int _visibleDeck0OpeningsVersion;
     private readonly List<Vector2i> _cachedDeck0OpenTiles = new(128);
     private Box2 _cachedDeck0ApertureLocalBox;
+
+    /// <summary>
+    /// Monotonically incremented whenever the set of 2D-visible Deck 0 openings actually changes
+    /// (e.g. stepping past a corner or doorframe to uncover new openings, or opening a door).
+    /// Used by <c>ScalingViewport</c> to invalidate cached lower-deck renders immediately when new
+    /// openings enter Deck 0's FOV so downward light transmission never lags behind for several frames.
+    /// </summary>
+    public int VisibleDeck0OpeningsVersion => _visibleDeck0OpeningsVersion;
 
     // Same-tick lower-deck cascade cache (eliminates redundant multi-deck cascade work on intermediate 120+ FPS frames)
     private bool _cachedCascadeValid;
@@ -104,6 +115,9 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     {
         _cachedDeck0GridUid = EntityUid.Invalid;
         _cachedDeck0Revision = -1;
+        _cachedDeck0OpeningsCount = 0;
+        _cachedDeck0OpeningsHash = 0;
+        _visibleDeck0OpeningsVersion++;
         _cachedDeck0OpenTiles.Clear();
         _cachedDeck0ApertureLocalBox = default;
         _cachedCascadeValid = false;
@@ -748,7 +762,22 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
             _cachedDeck0Revision != cache0.Revision)
         {
             var visibleTiles = _tileVisibility.GetVisibleTiles(grid0Uid, cache0, eyeTile, nearEdgeMask, radius, localTileClamp);
-            FilterOpenTilesFromVisible(cache0, visibleTiles, tileSize, _cachedDeck0OpenTiles, out _cachedDeck0ApertureLocalBox);
+            FilterOpenTilesFromVisible(
+                cache0,
+                visibleTiles,
+                tileSize,
+                _cachedDeck0OpenTiles,
+                out _cachedDeck0ApertureLocalBox,
+                out var openHash);
+
+            if (_cachedDeck0GridUid != grid0Uid ||
+                _cachedDeck0OpeningsCount != _cachedDeck0OpenTiles.Count ||
+                _cachedDeck0OpeningsHash != openHash)
+            {
+                _cachedDeck0OpeningsCount = _cachedDeck0OpenTiles.Count;
+                _cachedDeck0OpeningsHash = openHash;
+                _visibleDeck0OpeningsVersion++;
+            }
 
             _cachedDeck0GridUid = grid0Uid;
             _cachedDeck0EyeTile = eyeTile;
@@ -934,10 +963,12 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         IReadOnlyList<Vector2i> visibleTiles,
         float tileSize,
         List<Vector2i> openResults,
-        out Box2 apertureLocalBox)
+        out Box2 apertureLocalBox,
+        out int orderIndependentHash)
     {
         openResults.Clear();
         apertureLocalBox = default;
+        orderIndependentHash = 0;
 
         var minX = int.MaxValue;
         var minY = int.MaxValue;
@@ -951,6 +982,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
                 continue;
 
             openResults.Add(tile);
+            orderIndependentHash ^= HashCode.Combine(tile.X, tile.Y);
             if (tile.X < minX) minX = tile.X;
             if (tile.Y < minY) minY = tile.Y;
             if (tile.X > maxX) maxX = tile.X;

@@ -39,6 +39,7 @@ public sealed partial class MultiZClientRegressionTests : GameTest
     private static readonly ProtoId<ShaderPrototype> ZDeckLowerCompositeId = "ZDeckLowerComposite";
     private static readonly ProtoId<ShaderPrototype> ZDeckCopyId = "ZDeckCopy";
     private static readonly ProtoId<ShaderPrototype> ZStairPortalCompositeId = "ZStairPortalComposite";
+    private static readonly ProtoId<ShaderPrototype> ZLookUpOverlayCompositeId = "ZLookUpOverlayComposite";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitId = "ZLightTransmit";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitPointId = "ZLightTransmitPoint";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitAddId = "ZLightTransmitAdd";
@@ -129,10 +130,19 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                 Assert.That(stairShaderProto!.InstanceUnique(), Is.Not.Null,
                     "ZStairPortalComposite shader must instantiate cleanly.");
 
+                Assert.That(protoMan.TryIndex(ZLookUpOverlayCompositeId, out var lookUpShaderProto), Is.True,
+                    "ZLookUpOverlayComposite shader prototype must exist.");
+                Assert.That(lookUpShaderProto!.InstanceUnique(), Is.Not.Null,
+                    "ZLookUpOverlayComposite shader must instantiate cleanly.");
+
                 Assert.That(protoMan.TryIndex(ZLightTransmitId, out var zLightTransmitProto), Is.True,
                     "ZLightTransmit shader prototype must exist.");
-                Assert.That(zLightTransmitProto!.InstanceUnique(), Is.Not.Null,
+                var zLightTransmitInst = zLightTransmitProto!.InstanceUnique();
+                Assert.That(zLightTransmitInst, Is.Not.Null,
                     "ZLightTransmit shader must instantiate cleanly.");
+                Assert.DoesNotThrow(() => zLightTransmitInst.SetParameter("clampOverscan", 1f),
+                    "ZLightTransmit shader must accept clampOverscan parameter for overscanned downward aux viewports.");
+                zLightTransmitInst.Dispose();
 
                 Assert.That(protoMan.TryIndex(ZLightTransmitPointId, out var zLightTransmitPointProto), Is.True,
                     "ZLightTransmitPoint shader prototype must exist.");
@@ -160,6 +170,8 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                     "zdeck_copy.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zstair_portal_composite.swsl")), Is.True,
                     "zstair_portal_composite.swsl must exist in client content resources.");
+                Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlookup_overlay.swsl")), Is.True,
+                    "zlookup_overlay.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlight_transmit.swsl")), Is.True,
                     "zlight_transmit.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlight_transmit_point.swsl")), Is.True,
@@ -372,6 +384,32 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                 Assert.That(visibleWithBounds[1].MapUid, Is.EqualTo(mapNeg2.Owner));
                 Assert.That(visibleWithBounds[1].Depth, Is.EqualTo(-2));
             });
+
+            // 7) Verify VisibleDeck0OpeningsVersion stays stable when moving inside the same visible opening footprint
+            //    (preserving 60 Hz lower-deck cache hits) and increments immediately when stepping past an occluder
+            //    uncovers a previously FOV-hidden opening (so downward lighting refreshes without lag).
+            var versionBeforeMove = openingCache.VisibleDeck0OpeningsVersion;
+            openingCache.CollectVisibleLowerDecks(
+                map0.Owner,
+                map0Id,
+                new Vector2(8.6f, 10.5f),
+                new Box2(2f, 4f, 14f, 16f),
+                drawFov: true,
+                maxBelowRender: 5,
+                visibleWithBounds);
+            Assert.That(openingCache.VisibleDeck0OpeningsVersion, Is.EqualTo(versionBeforeMove),
+                "Sub-tile movement without changing visible Deck 0 openings must not invalidate the lower-deck cache.");
+
+            openingCache.CollectVisibleLowerDecks(
+                map0.Owner,
+                map0Id,
+                new Vector2(12.5f, 10.5f),
+                new Box2(2f, 4f, 15.5f, 16f),
+                drawFov: true,
+                maxBelowRender: 5,
+                visibleWithBounds);
+            Assert.That(openingCache.VisibleDeck0OpeningsVersion, Is.GreaterThan(versionBeforeMove),
+                "Uncovering a previously wall-occluded opening on Deck 0 must increment VisibleDeck0OpeningsVersion.");
         });
     }
 

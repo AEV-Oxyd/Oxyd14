@@ -122,7 +122,6 @@ public sealed class ViewportScalingTest : RobustUnitTest
                         var leftPx = ScalingViewport.ComputeAlignedCropOrigin(
                             center,
                             coverW,
-                            vpW,
                             minLeftForSpan,
                             maxRightPx,
                             d,
@@ -134,6 +133,72 @@ public sealed class ViewportScalingTest : RobustUnitTest
                                 $"d={d} vpW={vpW} phase={phase} span=[{clampedMin},{clampedMax}] leftPx={leftPx}");
                             Assert.That(leftPx, Is.LessThanOrEqualTo(clampedMin));
                             Assert.That(leftPx + coverW, Is.GreaterThanOrEqualTo(clampedMax));
+
+                            var copyLeft = Math.Max(0, leftPx);
+                            var copyRight = Math.Min(vpW, leftPx + coverW);
+                            Assert.That(copyLeft, Is.GreaterThanOrEqualTo(0));
+                            Assert.That(copyRight, Is.LessThanOrEqualTo(vpW));
+                            Assert.That(copyRight - copyLeft, Is.GreaterThan(0));
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void ZCropAlignment_OverscanExtendsPastViewportBordersWithExactPhaseAndMargin()
+    {
+        const int bucketPx = 64;
+        var vpExtents = new[] { 544, 1088, 1632, 1920 };
+        var spans = new (float Min, float Max)[]
+        {
+            (0f, 120f),
+            (400.3f, 610.7f),
+            (0f, 1920f),
+        };
+
+        foreach (var d in new[] { 1, 2, 3, 4 })
+        {
+            var overscanPx = 48f * d; // 1.5 tiles at 32px/tile
+            var maxOverscanAux = (int) MathF.Ceiling(overscanPx / d);
+
+            foreach (var vpW in vpExtents)
+            {
+                var maxAuxW = Math.Max(1, (vpW + d - 1) / d + 2 * maxOverscanAux + (d > 1 ? 1 : 0));
+
+                for (var phase = 0; phase < d; phase++)
+                {
+                    foreach (var (rawMin, rawMax) in spans)
+                    {
+                        var visMin = MathF.Max(0f, MathF.Min(rawMin, vpW - 1));
+                        var visMax = MathF.Min(vpW, MathF.Max(rawMax, visMin + 1f));
+                        var desiredMin = visMin - overscanPx;
+                        var desiredMax = visMax + overscanPx;
+
+                        var minLeftForSpan = ScalingViewport.AlignDownToPhase((int) MathF.Floor(desiredMin), d, phase);
+                        var maxRightPx = (int) MathF.Ceiling(desiredMax);
+                        var reqAuxW = Math.Clamp((maxRightPx - minLeftForSpan + d - 1) / d, 1, maxAuxW);
+                        var bucketW = Math.Min(maxAuxW, Math.Max(bucketPx, ((reqAuxW + bucketPx - 1) / bucketPx) * bucketPx));
+                        var coverW = bucketW * d;
+                        var center = (visMin + visMax) * 0.5f;
+
+                        var leftPx = ScalingViewport.ComputeAlignedCropOrigin(
+                            center,
+                            coverW,
+                            minLeftForSpan,
+                            maxRightPx,
+                            d,
+                            phase);
+
+                        Assert.Multiple(() =>
+                        {
+                            Assert.That(ScalingViewport.PositiveMod(leftPx, d), Is.EqualTo(phase),
+                                $"d={d} vpW={vpW} phase={phase} overscan leftPx={leftPx}");
+                            Assert.That(leftPx, Is.LessThanOrEqualTo(desiredMin),
+                                $"Overscan must cover left margin ({desiredMin}) even when touching viewport edge.");
+                            Assert.That(leftPx + coverW, Is.GreaterThanOrEqualTo(desiredMax),
+                                $"Overscan must cover right margin ({desiredMax}) even when touching viewport edge.");
 
                             var copyLeft = Math.Max(0, leftPx);
                             var copyRight = Math.Min(vpW, leftPx + coverW);

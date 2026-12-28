@@ -85,7 +85,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
     private int _quadVertexCount;
 
     private ShaderInstance? _transmitShader;
-    private ShaderInstance? _transmitPointShader;
+    private readonly ShaderInstance?[] _transmitPointShaders = new ShaderInstance?[MaxOverheadLights];
     private ShaderInstance? _transmitMaxShader;
     private ShaderInstance? _copyShader;
     private float _maxLightRadius = 16f;
@@ -213,6 +213,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                 _transmitShader.SetParameter("hasAmbientMap", source.AmbientLightTexture != null ? 1f : 0f);
                 _transmitShader.SetParameter("ambientUvOffset", source.AmbientUvOffset);
                 _transmitShader.SetParameter("ambientUvScale", source.AmbientUvScale);
+                _transmitShader.SetParameter("clampOverscan", source.IsDownwardFromAbove ? 1f : 0f);
                 _transmitShader.SetParameter("transmitScale", transmitScale);
                 _transmitShader.SetParameter("maxSourceLuminance", MaxSourceLuminance);
 
@@ -293,8 +294,11 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         _cfg.UnsubValueChanged(CVars.MaxLightRadius, OnMaxLightRadiusChanged);
         _transmitShader?.Dispose();
         _transmitShader = null;
-        _transmitPointShader?.Dispose();
-        _transmitPointShader = null;
+        for (var i = 0; i < _transmitPointShaders.Length; i++)
+        {
+            _transmitPointShaders[i]?.Dispose();
+            _transmitPointShaders[i] = null;
+        }
         _transmitMaxShader?.Dispose();
         _transmitMaxShader = null;
         _copyShader = null;
@@ -756,19 +760,22 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                 continue;
 
             EnsureScratchTargets(res, lightSize);
-            _transmitPointShader ??= _proto.Index(TransmitPointShaderId).InstanceUnique();
-            var pointShader = _transmitPointShader;
             var screen = args.RenderHandle.DrawingHandleScreen;
             Color? clearCol = clearedTarget ? null : Color.Black;
             clearedTarget = true;
 
+            // Clyde defers DrawPrimitives commands until RenderInRenderTarget flushes at callback exit,
+            // storing only the ShaderInstance handle per batch. Use a distinct pooled ShaderInstance per
+            // overhead light so earlier batches' uniforms are never overwritten by later lights in the loop.
+            var pointShaderProto = _proto.Index(TransmitPointShaderId);
             args.WorldHandle.RenderInRenderTarget(res.TransmittedTarget!, () =>
             {
-                for (var b = 0; b < _overheadBatchesScratch.Count; b++)
+                for (var b = 0; b < _overheadBatchesScratch.Count && b < _transmitPointShaders.Length; b++)
                 {
                     var (lightIdx, vertOffset, vertCount) = _overheadBatchesScratch[b];
                     var light = _overheadLightsScratch[lightIdx];
                     var linearColor = Color.FromSrgb(light.Color);
+                    var pointShader = _transmitPointShaders[b] ??= pointShaderProto.InstanceUnique();
                     pointShader.SetParameter("lightColor", new Vector3(linearColor.R, linearColor.G, linearColor.B));
                     pointShader.SetParameter("lightCenter", light.Position);
                     pointShader.SetParameter("lightRange", light.Radius);

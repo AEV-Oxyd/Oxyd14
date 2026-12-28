@@ -31,6 +31,12 @@ public sealed partial class PerfFpsTelemetrySystem : EntitySystem
     internal static int VpLowerDeckSum;
     internal static int VpStairUpSum;
     internal static int VpStairDnSum;
+    internal static int VpLowerHit;
+    internal static int VpLowerMiss;
+    internal static int VpStairHit;
+    internal static int VpStairMiss;
+    internal static int VpLookUpHit;
+    internal static int VpLookUpMiss;
 
     private float _logInterval;
     private float _elapsedSinceLog;
@@ -130,6 +136,12 @@ public sealed partial class PerfFpsTelemetrySystem : EntitySystem
         VpLowerDeckSum = 0;
         VpStairUpSum = 0;
         VpStairDnSum = 0;
+        VpLowerHit = 0;
+        VpLowerMiss = 0;
+        VpStairHit = 0;
+        VpStairMiss = 0;
+        VpLookUpHit = 0;
+        VpLookUpMiss = 0;
     }
 
     private void FlushWindow()
@@ -180,7 +192,7 @@ public sealed partial class PerfFpsTelemetrySystem : EntitySystem
         var avgStairDn = VpFrames > 0 ? (float) VpStairDnSum / VpFrames : 0f;
 
         Log.Info(
-            $"[PERF_FPS] conn_s={connSec:F1} attached={hasEnt} frames={count} avg={avgFps:F1} p5={p5LowFps:F1} p1={p1LowFps:F1} min={minFps:F1} max={maxFps:F1} under80={dipsUnder80} | tick={_tickFrames}({tickAvgMs:F2}ms,max={_tickTimeMax * 1000f:F1}) nonTick={_nonTickFrames}({nonTickAvgMs:F2}ms,max={_nonTickTimeMax * 1000f:F1}) | vp={vpAvgMs:F2}ms(col={collectMs:F2},d0={deck0Ms:F2},low={lowerMs:F2},st={stairMs:F2},lad={ladderMs:F2},lu={lookUpMs:F2}) decks={avgLower:F1} stU={avgStairUp:F1} stD={avgStairDn:F1}");
+            $"[PERF_FPS] conn_s={connSec:F1} attached={hasEnt} frames={count} avg={avgFps:F1} p5={p5LowFps:F1} p1={p1LowFps:F1} min={minFps:F1} max={maxFps:F1} under80={dipsUnder80} | tick={_tickFrames}({tickAvgMs:F2}ms,max={_tickTimeMax * 1000f:F1}) nonTick={_nonTickFrames}({nonTickAvgMs:F2}ms,max={_nonTickTimeMax * 1000f:F1}) | vp={vpAvgMs:F2}ms(col={collectMs:F2},d0={deck0Ms:F2},low={lowerMs:F2},st={stairMs:F2},lad={ladderMs:F2},lu={lookUpMs:F2}) decks={avgLower:F1} stU={avgStairUp:F1} stD={avgStairDn:F1} auxHit=L:{VpLowerHit}/{VpLowerMiss},S:{VpStairHit}/{VpStairMiss},U:{VpLookUpHit}/{VpLookUpMiss}");
 
         _frameTimes.Clear();
         _elapsedSinceLog = 0f;

@@ -377,6 +377,7 @@ public sealed partial class ScalingViewport
         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
         {
             var screen = handle.DrawingHandleScreen;
+            screen.SetTransform(Matrix3x2.Identity);
             screen.UseShader(activeShader);
             screen.DrawPrimitives(
                 DrawPrimitiveTopology.TriangleList,

@@ -27,10 +27,10 @@ public sealed partial class ScalingViewport
     private const string ZDeckCopyShaderId = "ZDeckCopy";
     private const string ZLookUpOverlayShaderId = "ZLookUpOverlayComposite";
     private const float ZCropPaddingPx = 16f;
+    private const float ZCropOverscanTiles = 1.5f;
+    private const int ZCropMaxOverscanAuxPx = 96;
     private const int ZAuxBucketPx = 64;
     private const int ZCopyTargetBucketPx = 128;
-    private const double ZAuxMaxFps = 60.0;
-    private const double ZAuxMinRenderIntervalSeconds = 1.0 / ZAuxMaxFps;
     private const double ZCropShrinkHysteresisSeconds = 1.5;
 
     private enum ZStairAuxCacheKind : byte
@@ -66,6 +66,7 @@ public sealed partial class ScalingViewport
     private float _zDarkenAlpha = OxydCvars.ZDarkenAlphaPerLevel.DefaultValue;
     private int _zMaxBelowRender = OxydCvars.ZMaxBelowRender.DefaultValue;
     private float _zLookUpOverlayAlpha = OxydCvars.ZLookUpOverlayAlpha.DefaultValue;
+    private double _zAuxMinRenderIntervalSeconds = 1.0 / OxydCvars.ZAuxMaxFps.DefaultValue;
 
     private bool _zHasPrevLowerLight;
     private EntityUid _zPrevLowerLightMapUid = EntityUid.Invalid;
@@ -80,6 +81,7 @@ public sealed partial class ScalingViewport
     private EntityUid _zLowerCacheCurrentMapUid = EntityUid.Invalid;
     private int _zLowerCacheDeckCount;
     private int _zLowerCacheDeckHash;
+    private int _zLowerCacheOpeningsVersion;
     private Angle _zLowerCacheEyeRot;
     private Vector2 _zLowerCacheEyeZoom;
     private Vector2i _zLowerCacheVpSize;
@@ -107,15 +109,19 @@ public sealed partial class ScalingViewport
     private Vector2i _zStairAuxCacheAuxSize;
     private Vector2 _zStairAuxCacheAuxRenderScale;
 
-    // 60 Hz look-up overlay aux viewport cache
+    // World-space reprojected look-up overlay aux viewport cache
     private bool _zLookUpCacheValid;
     private double _zLookUpCacheTime;
     private MapId _zLookUpCacheMapId = MapId.Nullspace;
-    private Vector2 _zLookUpCacheEyePos;
     private Angle _zLookUpCacheEyeRot;
     private Vector2 _zLookUpCacheEyeZoom;
     private Vector2i _zLookUpCacheVpSize;
     private Vector2 _zLookUpCacheVpScale;
+    private Vector2 _zLookUpCacheCenterWorld;
+    private int _zLookUpCacheCoverW;
+    private int _zLookUpCacheCoverH;
+    private Vector2i _zLookUpCacheAuxSize;
+    private Vector2 _zLookUpCacheAuxRenderScale;
 
     // Cached 3D view-angle Look-Up visibility tiles & batched quad buffers
     private EntityUid _zLookUpVisLowerGrid;
@@ -134,6 +140,7 @@ public sealed partial class ScalingViewport
     // Crop shrink hysteresis timers (prevents permanent high-water-mark full-screen lock)
     private double _zLowerShrinkStartTime = -1.0;
     private double _zStairShrinkStartTime = -1.0;
+    private double _zLookUpShrinkStartTime = -1.0;
     private double _zCopyShrinkStartTime = -1.0;
 
     private readonly record struct ZCropRegion(
@@ -159,6 +166,7 @@ public sealed partial class ScalingViewport
         _cfg.OnValueChanged(OxydCvars.ZDarkenAlphaPerLevel, v => _zDarkenAlpha = Math.Clamp(v, 0.05f, 0.85f), true);
         _cfg.OnValueChanged(OxydCvars.ZMaxBelowRender, v => _zMaxBelowRender = Math.Clamp(v, 0, 10), true);
         _cfg.OnValueChanged(OxydCvars.ZLookUpOverlayAlpha, v => _zLookUpOverlayAlpha = Math.Clamp(v, 0.15f, 1.0f), true);
+        _cfg.OnValueChanged(OxydCvars.ZAuxMaxFps, v => _zAuxMinRenderIntervalSeconds = 1.0 / Math.Clamp(v, 10f, 240f), true);
     }
 
     private void DisposeZLevelViewports()
@@ -202,6 +210,7 @@ public sealed partial class ScalingViewport
         _zLookUpOccludedRuns.Clear();
         _zLowerShrinkStartTime = -1.0;
         _zStairShrinkStartTime = -1.0;
+        _zLookUpShrinkStartTime = -1.0;
         _zCopyShrinkStartTime = -1.0;
 
         ResetPrevLowerLightCache();
@@ -460,11 +469,13 @@ public sealed partial class ScalingViewport
 
         var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
         var deckHash = ComputeVisibleLowerDecksHash();
+        var openingsVersion = openingCache.VisibleDeck0OpeningsVersion;
         var canReuseLowerCache = TryReuseCachedLowerStack(
             nowSec,
             currentMapUid,
             lowerApertureWorld,
             deckHash,
+            openingsVersion,
             out var lowerCrop);
 
         if (!canReuseLowerCache)
@@ -598,6 +609,7 @@ public sealed partial class ScalingViewport
         handle.RenderInRenderTarget(deck0Copy, () =>
         {
             var screen = handle.DrawingHandleScreen;
+            screen.SetTransform(Matrix3x2.Identity);
             screen.UseShader(_zDeckCopyShader);
             screen.DrawTextureRectRegion(_viewport.RenderTarget.Texture, copyLocalRect, subRegion: copyRect);
             screen.UseShader(null);
@@ -608,6 +620,7 @@ public sealed partial class ScalingViewport
         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
         {
             var screen = handle.DrawingHandleScreen;
+            screen.SetTransform(Matrix3x2.Identity);
             screen.UseShader(_zDeckCopyShader);
             screen.DrawRect(copyRect, Color.Black);
             screen.UseShader(null);
@@ -628,7 +641,10 @@ public sealed partial class ScalingViewport
         var lowerCompositeShader = _zDeckLowerCompositeShader;
         if (canReuseLowerCache)
         {
-            // 60 Hz cache hit: composite the world-space reprojected lower-deck texture + saved Deck 0 aperture
+            if (prof)
+                PerfFpsTelemetrySystem.VpLowerHit++;
+
+            // Cached lower-deck hit: composite the world-space reprojected lower-deck texture + saved Deck 0 aperture
             // in a single pass with zero auxiliary viewport renders.
             var useStackTex = _zLowerCacheUsesStackTarget;
             var cachedLowerTex = useStackTex
@@ -644,6 +660,7 @@ public sealed partial class ScalingViewport
             {
                 handle.SetScissor(copyScissor);
                 var screen = handle.DrawingHandleScreen;
+                screen.SetTransform(Matrix3x2.Identity);
                 screen.UseShader(useStackTex ? _zDeckCompositeShader : lowerCompositeShader);
                 screen.DrawTextureRect(cachedLowerTex, destRect);
                 handle.SetScissor(null);
@@ -655,6 +672,9 @@ public sealed partial class ScalingViewport
         }
         else
         {
+            if (prof)
+                PerfFpsTelemetrySystem.VpLowerMiss++;
+
             var auxViewport = EnsureZAuxViewport(ref _zAuxViewport, lowerCrop.AuxSize, lowerCrop.AuxRenderScale, "zlevels-lower-aux");
 
             // Multi-pass painter's algorithm inside ONLY the cropped 1x-scale aux viewport:
@@ -776,6 +796,7 @@ public sealed partial class ScalingViewport
                     handle.RenderInRenderTarget(stackTarget!, () =>
                     {
                         var screen = handle.DrawingHandleScreen;
+                        screen.SetTransform(Matrix3x2.Identity);
                         screen.UseShader(lowerCompositeShader);
                         screen.DrawTextureRect(auxViewport.RenderTarget.Texture, stackLocalRect);
                         screen.UseShader(null);
@@ -785,9 +806,13 @@ public sealed partial class ScalingViewport
                     {
                         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
                         {
+                            handle.SetScissor(copyScissor);
                             var screen = handle.DrawingHandleScreen;
+                            screen.SetTransform(Matrix3x2.Identity);
                             screen.UseShader(_zDeckCompositeShader);
                             screen.DrawTextureRect(stackTarget!.Texture, destRect);
+                            handle.SetScissor(null);
+
                             screen.DrawTextureRectRegion(deck0Copy.Texture, copyRect, subRegion: copyLocalRect);
                             screen.UseShader(null);
                         }, clearColor: null);
@@ -798,9 +823,12 @@ public sealed partial class ScalingViewport
                     // Single lower deck: composite directly onto _viewport with Deck 0 in one pass (no extra FBO).
                     handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
                     {
+                        handle.SetScissor(copyScissor);
                         var screen = handle.DrawingHandleScreen;
+                        screen.SetTransform(Matrix3x2.Identity);
                         screen.UseShader(lowerCompositeShader);
                         screen.DrawTextureRect(auxViewport.RenderTarget.Texture, destRect);
+                        handle.SetScissor(null);
 
                         if (isFinalLowerPass)
                         {
@@ -820,6 +848,7 @@ public sealed partial class ScalingViewport
             _zLowerCacheCurrentMapUid = currentMapUid;
             _zLowerCacheDeckCount = _visibleLowerDecks.Count;
             _zLowerCacheDeckHash = deckHash;
+            _zLowerCacheOpeningsVersion = openingsVersion;
             _zLowerCacheEyeRot = savedEye.Rotation;
             _zLowerCacheEyeZoom = savedEye.Zoom;
             _zLowerCacheVpSize = _viewport.Size;
@@ -972,23 +1001,28 @@ public sealed partial class ScalingViewport
 
         // Only render upperAux when at least one upper-deck tile is actually visible from the player's view angle
         IClydeViewport? upperAux = null;
+        ZCropRegion lookUpCrop = default;
         if (_zLookUpVisibleRuns.Count > 0)
-            upperAux = RenderOrReuseLookUpAuxViewport(upperMapId, upperDepth);
+            upperAux = RenderOrReuseLookUpAuxViewport(upperMapId, upperDepth, worldBounds, out lookUpCrop);
 
         var gridToViewport = Matrix3x2.Multiply(refMatrix, _viewport.GetWorldToLocalMatrix());
         var invVpW = 1f / Math.Max(1, _viewport.Size.X);
         var invVpH = 1f / Math.Max(1, _viewport.Size.Y);
 
         var occVertCount = BuildScreenQuadVertices(_zLookUpOccludedRuns, gridToViewport, invVpW, invVpH, Color.Black, ref _zLookUpOccVerts);
-        var visVertCount = upperAux != null
+        var visVertCount = upperAux != null && lookUpCrop.CoverWidthPx > 0 && lookUpCrop.CoverHeightPx > 0
             ? BuildScreenQuadVertices(_zLookUpVisibleRuns, gridToViewport, invVpW, invVpH, Color.White, ref _zLookUpVisVerts)
             : 0;
 
         ShaderInstance? activeShader = null;
         if (visVertCount > 0)
         {
+            var glOriginX = (float) lookUpCrop.LeftPx;
+            var glOriginY = (float) (_viewport.Size.Y - (lookUpCrop.TopPx + lookUpCrop.CoverHeightPx));
             _zLookUpOverlayShader ??= _prototypeManager.Index<ShaderPrototype>(ZLookUpOverlayShaderId).InstanceUnique();
             _zLookUpOverlayShader.SetParameter("invViewportSize", new Vector2(invVpW, invVpH));
+            _zLookUpOverlayShader.SetParameter("auxTexOriginPx", new Vector2(glOriginX, glOriginY));
+            _zLookUpOverlayShader.SetParameter("invAuxTexSize", new Vector2(1f / lookUpCrop.CoverWidthPx, 1f / lookUpCrop.CoverHeightPx));
             _zLookUpOverlayShader.SetParameter("overlayAlpha", _zLookUpOverlayAlpha);
             _zLookUpOverlayShader.SetParameter("tintColor", ZLookUpOverlayTint);
             activeShader = _zLookUpOverlayShader;
@@ -997,6 +1031,7 @@ public sealed partial class ScalingViewport
         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
         {
             var screen = handle.DrawingHandleScreen;
+            screen.SetTransform(Matrix3x2.Identity);
 
             // 1. Fully black out roof-blocked, wall-blocked, and close/steep-angle occluded tiles
             if (occVertCount > 0)
@@ -1023,62 +1058,129 @@ public sealed partial class ScalingViewport
 
     private void RenderUnoccludedLookUpOverlay(IRenderHandle handle, MapId upperMapId, int upperDepth)
     {
-        var upperAux = RenderOrReuseLookUpAuxViewport(upperMapId, upperDepth);
+        var worldBounds = ComputeViewportWorldBox(_eye!, _viewport!);
+        var upperAux = RenderOrReuseLookUpAuxViewport(upperMapId, upperDepth, worldBounds, out var lookUpCrop);
+        if (upperAux == null || lookUpCrop.CoverWidthPx <= 0 || lookUpCrop.CoverHeightPx <= 0)
+            return;
 
+        var glOriginX = (float) lookUpCrop.LeftPx;
+        var glOriginY = (float) (_viewport!.Size.Y - (lookUpCrop.TopPx + lookUpCrop.CoverHeightPx));
         _zLookUpOverlayShader ??= _prototypeManager.Index<ShaderPrototype>(ZLookUpOverlayShaderId).InstanceUnique();
-        _zLookUpOverlayShader.SetParameter("invViewportSize", new Vector2(1f / Math.Max(1, _viewport!.Size.X), 1f / Math.Max(1, _viewport.Size.Y)));
+        _zLookUpOverlayShader.SetParameter("invViewportSize", new Vector2(1f / Math.Max(1, _viewport.Size.X), 1f / Math.Max(1, _viewport.Size.Y)));
+        _zLookUpOverlayShader.SetParameter("auxTexOriginPx", new Vector2(glOriginX, glOriginY));
+        _zLookUpOverlayShader.SetParameter("invAuxTexSize", new Vector2(1f / lookUpCrop.CoverWidthPx, 1f / lookUpCrop.CoverHeightPx));
         _zLookUpOverlayShader.SetParameter("overlayAlpha", _zLookUpOverlayAlpha);
         _zLookUpOverlayShader.SetParameter("tintColor", ZLookUpOverlayTint);
 
-        var fullRect = UIBox2.FromDimensions(Vector2.Zero, _viewport!.Size);
+        var fullRect = UIBox2.FromDimensions(Vector2.Zero, _viewport.Size);
         var activeShader = _zLookUpOverlayShader;
         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
         {
             var screen = handle.DrawingHandleScreen;
+            screen.SetTransform(Matrix3x2.Identity);
             screen.UseShader(activeShader);
             screen.DrawTextureRect(upperAux.RenderTarget.Texture, fullRect);
             screen.UseShader(null);
         }, clearColor: null);
     }
 
-    private IClydeViewport RenderOrReuseLookUpAuxViewport(MapId upperMapId, int upperDepth)
+    private IClydeViewport? RenderOrReuseLookUpAuxViewport(
+        MapId upperMapId,
+        int upperDepth,
+        Box2 worldBounds,
+        out ZCropRegion lookUpCrop)
     {
-        var downscale = ComputeAuxDownscaleFactor();
-        var auxW = Math.Max(1, _viewport!.Size.X / downscale);
-        var auxH = Math.Max(1, _viewport.Size.Y / downscale);
-        var auxScale = _viewport.RenderScale / downscale;
-        var upperAux = EnsureZAuxViewport(ref _zUpperAuxViewport, new Vector2i(auxW, auxH), auxScale, "zlevels-lookup-upper-aux");
-
-        var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
-        var canReuseLookUp = _zLookUpCacheValid &&
-                             nowSec - _zLookUpCacheTime < ZAuxMinRenderIntervalSeconds &&
-                             _zLookUpCacheMapId == upperMapId &&
-                             Vector2.DistanceSquared(_eye!.Position.Position, _zLookUpCacheEyePos) < 1e-6f &&
-                             MathF.Abs((float) (_eye.Rotation - _zLookUpCacheEyeRot)) < 1e-4f &&
-                             Vector2.DistanceSquared(_eye.Zoom, _zLookUpCacheEyeZoom) < 1e-6f &&
-                             _zLookUpCacheVpSize == _viewport.Size &&
-                             _zLookUpCacheVpScale == _viewport.RenderScale;
-
-        if (!canReuseLookUp)
+        if (TryReuseCachedLookUpAux(upperMapId, out lookUpCrop))
         {
-            _zAuxEye.CopyAlignedFrom(_eye!, upperMapId, upperDepth, isPrimary: false, drawParallax: false);
-            upperAux.ClearColor = new Color(0f, 0f, 0f, 0f);
-            upperAux.Eye = _zAuxEye;
+            if (PerfFpsTelemetrySystem.Enabled)
+                PerfFpsTelemetrySystem.VpLookUpHit++;
 
-            ZLevelRenderContext.ActiveLightSource = null;
-            upperAux.Render();
-
-            _zLookUpCacheValid = true;
-            _zLookUpCacheTime = nowSec;
-            _zLookUpCacheMapId = upperMapId;
-            _zLookUpCacheEyePos = _eye!.Position.Position;
-            _zLookUpCacheEyeRot = _eye.Rotation;
-            _zLookUpCacheEyeZoom = _eye.Zoom;
-            _zLookUpCacheVpSize = _viewport.Size;
-            _zLookUpCacheVpScale = _viewport.RenderScale;
+            return _zUpperAuxViewport!;
         }
 
+        if (PerfFpsTelemetrySystem.Enabled)
+            PerfFpsTelemetrySystem.VpLookUpMiss++;
+
+        var downscale = ComputeAuxDownscaleFactor();
+        if (!TryComputeZCropRegion(worldBounds, downscale, _zUpperAuxViewport?.Size ?? Vector2i.Zero, ref _zLookUpShrinkStartTime, out lookUpCrop))
+            return null;
+
+        var upperAux = EnsureZAuxViewport(ref _zUpperAuxViewport, lookUpCrop.AuxSize, lookUpCrop.AuxRenderScale, "zlevels-lookup-upper-aux");
+        _zAuxEye.CopyAlignedCroppedFrom(
+            _eye!,
+            upperMapId,
+            upperDepth,
+            lookUpCrop.CropCenterWorld,
+            isPrimary: false,
+            drawParallax: false);
+        upperAux.ClearColor = new Color(0f, 0f, 0f, 0f);
+        upperAux.Eye = _zAuxEye;
+
+        ZLevelRenderContext.ActiveLightSource = null;
+        upperAux.Render();
+
+        _zLookUpCacheValid = true;
+        _zLookUpCacheTime = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        _zLookUpCacheMapId = upperMapId;
+        _zLookUpCacheEyeRot = _eye!.Rotation;
+        _zLookUpCacheEyeZoom = _eye.Zoom;
+        _zLookUpCacheVpSize = _viewport!.Size;
+        _zLookUpCacheVpScale = _viewport.RenderScale;
+        _zLookUpCacheCenterWorld = lookUpCrop.CropCenterWorld;
+        _zLookUpCacheCoverW = lookUpCrop.CoverWidthPx;
+        _zLookUpCacheCoverH = lookUpCrop.CoverHeightPx;
+        _zLookUpCacheAuxSize = lookUpCrop.AuxSize;
+        _zLookUpCacheAuxRenderScale = lookUpCrop.AuxRenderScale;
+
         return upperAux;
+    }
+
+    private bool TryReuseCachedLookUpAux(MapId upperMapId, out ZCropRegion reprojCrop)
+    {
+        reprojCrop = default;
+        if (!_zLookUpCacheValid || _viewport == null || _eye == null || _zUpperAuxViewport == null)
+            return false;
+
+        var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
+        if (nowSec - _zLookUpCacheTime >= _zAuxMinRenderIntervalSeconds)
+            return false;
+
+        if (_zLookUpCacheMapId != upperMapId ||
+            MathF.Abs((float) (_eye.Rotation - _zLookUpCacheEyeRot)) >= 1e-4f ||
+            Vector2.DistanceSquared(_eye.Zoom, _zLookUpCacheEyeZoom) >= 1e-6f ||
+            _zLookUpCacheVpSize != _viewport.Size ||
+            _zLookUpCacheVpScale != _viewport.RenderScale)
+        {
+            return false;
+        }
+
+        var curCenterPx = _viewport.WorldToLocal(_zLookUpCacheCenterWorld);
+        var leftPx = (int) MathF.Round(curCenterPx.X - _zLookUpCacheCoverW * 0.5f);
+        var topPx = (int) MathF.Round(curCenterPx.Y - _zLookUpCacheCoverH * 0.5f);
+
+        var vpW = _viewport.Size.X;
+        var vpH = _viewport.Size.Y;
+        if (leftPx > 0 ||
+            topPx > 0 ||
+            leftPx + _zLookUpCacheCoverW < vpW ||
+            topPx + _zLookUpCacheCoverH < vpH)
+        {
+            return false;
+        }
+
+        reprojCrop = new ZCropRegion(
+            leftPx,
+            topPx,
+            _zLookUpCacheCoverW,
+            _zLookUpCacheCoverH,
+            0,
+            0,
+            vpW,
+            vpH,
+            _zLookUpCacheAuxSize,
+            _zLookUpCacheAuxRenderScale,
+            _zLookUpCacheCenterWorld);
+        return true;
     }
 
     private static void BuildLookUpTileRuns(List<Vector2i> sortedTiles, float tileSize, List<Box2> output)
@@ -1213,6 +1315,7 @@ public sealed partial class ScalingViewport
         EntityUid currentMapUid,
         Box2 lowerApertureWorld,
         int deckHash,
+        int openingsVersion,
         out ZCropRegion reprojCrop)
     {
         reprojCrop = default;
@@ -1222,12 +1325,13 @@ public sealed partial class ScalingViewport
         if (_zLowerCacheUsesStackTarget && _zLowerStackCache == null)
             return false;
 
-        if (nowSec - _zLowerCacheTime >= ZAuxMinRenderIntervalSeconds)
+        if (nowSec - _zLowerCacheTime >= _zAuxMinRenderIntervalSeconds)
             return false;
 
         if (_zLowerCacheCurrentMapUid != currentMapUid ||
             _zLowerCacheDeckCount != _visibleLowerDecks.Count ||
             _zLowerCacheDeckHash != deckHash ||
+            _zLowerCacheOpeningsVersion != openingsVersion ||
             MathF.Abs((float) (_eye.Rotation - _zLowerCacheEyeRot)) >= 1e-4f ||
             Vector2.DistanceSquared(_eye.Zoom, _zLowerCacheEyeZoom) >= 1e-6f ||
             _zLowerCacheVpSize != _viewport.Size ||
@@ -1289,7 +1393,7 @@ public sealed partial class ScalingViewport
             return false;
 
         var nowSec = _zAuxThrottleWatch.Elapsed.TotalSeconds;
-        if (nowSec - _zStairAuxCacheTime >= ZAuxMinRenderIntervalSeconds)
+        if (nowSec - _zStairAuxCacheTime >= _zAuxMinRenderIntervalSeconds)
             return false;
 
         if (_zStairAuxCacheMapId != targetMapId ||
@@ -1339,6 +1443,8 @@ public sealed partial class ScalingViewport
             _zStairAuxCacheAuxSize,
             _zStairAuxCacheAuxRenderScale,
             _zStairAuxCacheCenterWorld);
+        if (PerfFpsTelemetrySystem.Enabled)
+            PerfFpsTelemetrySystem.VpStairHit++;
         return true;
     }
 
@@ -1346,6 +1452,9 @@ public sealed partial class ScalingViewport
     {
         if (_viewport == null || _eye == null)
             return;
+
+        if (PerfFpsTelemetrySystem.Enabled)
+            PerfFpsTelemetrySystem.VpStairMiss++;
 
         _zStairAuxCacheKind = kind;
         _zStairAuxCacheTime = _zAuxThrottleWatch.Elapsed.TotalSeconds;
@@ -1394,18 +1503,29 @@ public sealed partial class ScalingViewport
         if (clampedMaxX <= clampedMinX || clampedMaxY <= clampedMinY)
             return false;
 
+        // Extend the visible screen region by a world-space overscan margin on ALL 4 sides — including
+        // past viewport borders — so world-space reprojection stays a cache hit across smooth movement frames
+        // instead of missing every frame whenever an opening or exterior space touches a screen edge.
+        ComputeOverscanPixels(d, out var overscanPxX, out var overscanPxY);
+        var desiredMinX = clampedMinX - overscanPxX;
+        var desiredMinY = clampedMinY - overscanPxY;
+        var desiredMaxX = clampedMaxX + overscanPxX;
+        var desiredMaxY = clampedMaxY + overscanPxY;
+
         var phaseX = 0;
         var phaseY = 0;
         if (d > 1)
             ComputeGridSnapPhase(d, out phaseX, out phaseY);
 
-        var maxAuxW = Math.Max(1, (vpW + d - 1) / d + (d > 1 ? 1 : 0));
-        var maxAuxH = Math.Max(1, (vpH + d - 1) / d + (d > 1 ? 1 : 0));
+        var maxOverscanAuxX = (int) MathF.Ceiling(overscanPxX / d);
+        var maxOverscanAuxY = (int) MathF.Ceiling(overscanPxY / d);
+        var maxAuxW = Math.Max(1, (vpW + d - 1) / d + 2 * maxOverscanAuxX + (d > 1 ? 1 : 0));
+        var maxAuxH = Math.Max(1, (vpH + d - 1) / d + 2 * maxOverscanAuxY + (d > 1 ? 1 : 0));
 
-        var minLeftForSpan = AlignDownToPhase((int) MathF.Floor(clampedMinX), d, phaseX);
-        var minTopForSpan = AlignDownToPhase((int) MathF.Floor(clampedMinY), d, phaseY);
-        var maxRightPx = (int) MathF.Ceiling(clampedMaxX);
-        var maxBottomPx = (int) MathF.Ceiling(clampedMaxY);
+        var minLeftForSpan = AlignDownToPhase((int) MathF.Floor(desiredMinX), d, phaseX);
+        var minTopForSpan = AlignDownToPhase((int) MathF.Floor(desiredMinY), d, phaseY);
+        var maxRightPx = (int) MathF.Ceiling(desiredMaxX);
+        var maxBottomPx = (int) MathF.Ceiling(desiredMaxY);
 
         var reqAuxW = Math.Clamp((maxRightPx - minLeftForSpan + d - 1) / d, 1, maxAuxW);
         var reqAuxH = Math.Clamp((maxBottomPx - minTopForSpan + d - 1) / d, 1, maxAuxH);
@@ -1450,8 +1570,8 @@ public sealed partial class ScalingViewport
         var centerX = (clampedMinX + clampedMaxX) * 0.5f;
         var centerY = (clampedMinY + clampedMaxY) * 0.5f;
 
-        var leftPx = ComputeAlignedCropOrigin(centerX, coverW, vpW, minLeftForSpan, maxRightPx, d, phaseX);
-        var topPx = ComputeAlignedCropOrigin(centerY, coverH, vpH, minTopForSpan, maxBottomPx, d, phaseY);
+        var leftPx = ComputeAlignedCropOrigin(centerX, coverW, minLeftForSpan, maxRightPx, d, phaseX);
+        var topPx = ComputeAlignedCropOrigin(centerY, coverH, minTopForSpan, maxBottomPx, d, phaseY);
 
         var copyLeft = Math.Max(0, leftPx);
         var copyTop = Math.Max(0, topPx);
@@ -1510,10 +1630,29 @@ public sealed partial class ScalingViewport
         phaseY = PositiveMod((int) MathF.Round(refLocal.Y), downscaleFactor);
     }
 
+    private void ComputeOverscanPixels(int downscaleFactor, out float overscanPxX, out float overscanPxY)
+    {
+        var d = Math.Max(1, downscaleFactor);
+        var maxOverscanPx = ZCropMaxOverscanAuxPx * (float) d;
+        if (_viewport == null || _eye == null)
+        {
+            overscanPxX = ZCropPaddingPx;
+            overscanPxY = ZCropPaddingPx;
+            return;
+        }
+
+        var zoomX = MathF.Max(0.1f, MathF.Abs(_eye.Zoom.X));
+        var zoomY = MathF.Max(0.1f, MathF.Abs(_eye.Zoom.Y));
+        var pxPerMeterX = (_viewport.RenderScale.X * EyeManager.PixelsPerMeter) / zoomX;
+        var pxPerMeterY = (_viewport.RenderScale.Y * EyeManager.PixelsPerMeter) / zoomY;
+
+        overscanPxX = Math.Clamp(ZCropOverscanTiles * pxPerMeterX, ZCropPaddingPx, maxOverscanPx);
+        overscanPxY = Math.Clamp(ZCropOverscanTiles * pxPerMeterY, ZCropPaddingPx, maxOverscanPx);
+    }
+
     internal static int ComputeAlignedCropOrigin(
         float center,
         int cover,
-        int vpExtent,
         int maxAllowedOrigin,
         int maxCoveredEdge,
         int d,
@@ -1523,10 +1662,9 @@ public sealed partial class ScalingViewport
         if (minAllowedOrigin > maxAllowedOrigin)
             minAllowedOrigin = maxAllowedOrigin;
 
-        var maxWithinVp = Math.Max(0, vpExtent - cover);
-        var centered = Math.Clamp((int) MathF.Floor(center - cover * 0.5f), 0, maxWithinVp);
+        var centered = (int) MathF.Floor(center - cover * 0.5f);
         var aligned = AlignDownToPhase(centered, d, phase);
-        if (aligned < 0 && aligned + d <= maxAllowedOrigin)
+        if (aligned < minAllowedOrigin && aligned + d <= maxAllowedOrigin)
             aligned += d;
 
         return Math.Clamp(aligned, minAllowedOrigin, maxAllowedOrigin);

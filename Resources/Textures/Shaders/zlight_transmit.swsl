@@ -12,22 +12,31 @@ uniform highp float hasSubtractMap;
 uniform highp float hasAmbientMap;
 uniform highp vec2 ambientUvOffset;
 uniform highp vec2 ambientUvScale;
+uniform highp float clampOverscan;
 uniform highp float transmitScale;
 uniform highp float maxSourceLuminance;
 
 void fragment() {
-    if (UV.x < 0.0 || UV.x > 1.0 || UV.y < 0.0 || UV.y > 1.0) {
-        discard;
+    highp vec2 sampleUv = UV;
+    if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) {
+        if (clampOverscan < 0.5) {
+            discard;
+        }
+
+        // For overscanned downward aux viewports, clamp slightly out-of-viewport UVs to the primary
+        // lightmap border instead of discarding to black so smooth cached movement never slides an unlit
+        // edge band onto screen for several frames before the aux cache refreshes.
+        sampleUv = clamp(sampleUv, vec2(0.0), vec2(1.0));
     }
 
-    highp vec3 src = texture2D(sourceLightMap, UV).rgb;
+    highp vec3 src = texture2D(sourceLightMap, sampleUv).rgb;
     if (hasSubtractMap > 0.5) {
-        highp vec3 sub = texture2D(subtractLightMap, UV).rgb;
+        highp vec3 sub = texture2D(subtractLightMap, sampleUv).rgb;
         src = max(vec3(0.0), src - sub);
     }
 
     if (hasAmbientMap > 0.5) {
-        highp vec2 ambUv = ambientUvOffset + UV * ambientUvScale;
+        highp vec2 ambUv = ambientUvOffset + sampleUv * ambientUvScale;
         highp vec3 amb = texture2D(ambientLightMap, ambUv).rgb;
         src = max(vec3(0.0), src - amb);
     }

@@ -50,6 +50,13 @@ public sealed class OxydCvars
         CVarDef.Create("oxyd.zlevels.max_below_render", 5, CVar.CLIENTONLY | CVar.ARCHIVE);
 
     /// <summary>
+    /// Maximum refresh rate (Hz) for auxiliary Z-level viewport renders (lower decks, stair portals, Look-Up overlay).
+    /// Intermediate display frames reuse the overscanned auxiliary render via world-space reprojection for smooth movement.
+    /// </summary>
+    public static readonly CVarDef<float> ZAuxMaxFps =
+        CVarDef.Create("oxyd.zlevels.aux_max_fps", 60f, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
     /// Maximum number of Z-levels below a viewer evaluated by chunk-verified multi-Z PVS.
     /// </summary>
     public static readonly CVarDef<int> ZPvsMaxBelow =
