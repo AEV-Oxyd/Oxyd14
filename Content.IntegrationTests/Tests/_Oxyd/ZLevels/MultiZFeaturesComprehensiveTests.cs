@@ -243,13 +243,13 @@ public sealed partial class MultiZFeaturesComprehensiveTests : GameTest
             for (var x = 0; x < 8; x++)
                 for (var y = 0; y < 8; y++)
                     mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(x, y), new Tile(platingId));
-            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(4, 6), new Tile(stairwellId));
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(4, 5), new Tile(stairwellId));
 
-            // Spawn 4-entity offset stairs:
+            // Spawn 4-entity stacked stairs:
             //   Deck 0: ZStairStepUp (4, 4) + ZStairLower (4, 5) facing South (0°)
-            //   Deck +1: ZStairUpper (4, 6) + ZStairStepDown (4, 7) facing North (180°)
+            //   Deck +1: ZStairUpper (4, 5) + ZStairStepDown (4, 6) facing North (180°)
             var stairLow = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0.Owner, new Vector2(4.5f, 5.5f)), rotation: Angle.Zero);
-            var stairHigh = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 6.5f)), rotation: Angle.FromDegrees(180));
+            var stairHigh = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 5.5f)), rotation: Angle.FromDegrees(180));
             entMan.SpawnEntity("ZLadder", new EntityCoordinates(grid0.Owner, new Vector2(2.5f, 2.5f)));
             entMan.SpawnEntity("ZLadder", new EntityCoordinates(grid1Uid, new Vector2(2.5f, 2.5f)));
 
@@ -845,13 +845,15 @@ public sealed partial class MultiZFeaturesComprehensiveTests : GameTest
                         mapSys.SetTile(g.Owner, g.Comp, new Vector2i(x, y), new Tile(platingId));
             }
 
-            // Double-wide side-by-side offset staircases:
+            // Double-wide side-by-side stacked staircases:
             //   Deck 0: ZStairStepUp (5..6, 5) + ZStairLower (5..6, 6)
-            //   Deck +1: ZStairUpper (5..6, 7) + ZStairStepDown (5..6, 8)
-            // Isolated offset staircase at x=10: (10, 5..6) on Deck 0 -> (10, 7..8) on Deck +1
-            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(5, 7), new Tile(stairwellId));
-            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(6, 7), new Tile(stairwellId));
-            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(10, 7), new Tile(stairwellId));
+            //   Deck +1: ZStairUpper (5..6, 6) [StairwellOpen] + ZStairStepDown (5..6, 7)
+            // Isolated stacked staircase at x=10: (10, 5..6) on Deck 0 <-> (10, 6..7) on Deck +1
+            // East-ascending stacked staircase at (3, 12)
+            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(5, 6), new Tile(stairwellId));
+            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(6, 6), new Tile(stairwellId));
+            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(10, 6), new Tile(stairwellId));
+            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(3, 12), new Tile(stairwellId));
 
             var asm = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "CompoundStairStation");
             zLevels.AttachDeckGrid(asm.Owner, grid0Uid, 0, makeMaster: true);
@@ -861,19 +863,19 @@ public sealed partial class MultiZFeaturesComprehensiveTests : GameTest
             var stairRight = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 6.5f)), rotation: Angle.Zero);
             var stairIsolated = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(10.5f, 6.5f)), rotation: Angle.Zero);
 
-            var stairLeftUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(5.5f, 7.5f)), rotation: Angle.FromDegrees(180));
-            var stairRightUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 7.5f)), rotation: Angle.FromDegrees(180));
-            var stairIsolatedUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(10.5f, 7.5f)), rotation: Angle.FromDegrees(180));
+            var stairLeftUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(5.5f, 6.5f)), rotation: Angle.FromDegrees(180));
+            var stairRightUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 6.5f)), rotation: Angle.FromDegrees(180));
+            var stairIsolatedUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(10.5f, 6.5f)), rotation: Angle.FromDegrees(180));
 
-            // Directly stacked (non-offset) pair at (13, 6) on both decks MUST NOT link!
-            var stackedLower = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(13.5f, 6.5f)), rotation: Angle.Zero);
-            var stackedUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(13.5f, 6.5f)), rotation: Angle.FromDegrees(180));
+            // Stacked pair at (13, 6) WITHOUT an open tile between them (solid plating on Deck +1) MUST NOT link!
+            var blockedLower = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(13.5f, 6.5f)), rotation: Angle.Zero);
+            var blockedUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(13.5f, 6.5f)), rotation: Angle.FromDegrees(180));
 
-            // East-ascending offset staircase: lower entered from West (270°) at (3, 12) -> upper entered from East (90°) at (4, 12)
+            // East-ascending stacked staircase: lower entered from West (270°) at (3, 12) <-> upper entered from East (90°) at (3, 12)
             var eastLower = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(3.5f, 12.5f)), rotation: Angle.FromDegrees(270));
-            var eastUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 12.5f)), rotation: Angle.FromDegrees(90));
+            var eastUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(3.5f, 12.5f)), rotation: Angle.FromDegrees(90));
 
-            // --- Part A: 4-entity offset staircase structure, entry-direction sprite rotation & offset linking ---
+            // --- Part A: 4-entity stacked staircase structure, entry-direction sprite rotation & open-tile linking ---
             var leftComp = entMan.GetComponent<ZStairComponent>(stairLeft);
             var leftUpperComp = entMan.GetComponent<ZStairComponent>(stairLeftUpper);
             var eastLowerComp = entMan.GetComponent<ZStairComponent>(eastLower);
@@ -881,14 +883,18 @@ public sealed partial class MultiZFeaturesComprehensiveTests : GameTest
             Assert.Multiple(() =>
             {
                 Assert.That(leftComp.PairedStair, Is.EqualTo(stairLeftUpper),
-                    "ZStairLower at (5, 6, Z=0) must pair with ZStairUpper at (5, 7, Z=1) (+1 Z, +1 tile North).");
+                    "ZStairLower at (5, 6, Z=0) must pair with stacked ZStairUpper at (5, 6, Z=1) over open tile.");
                 Assert.That(leftUpperComp.PairedStair, Is.EqualTo(stairLeft),
-                    "ZStairUpper at (5, 7, Z=1) must pair back to ZStairLower at (5, 6, Z=0).");
+                    "ZStairUpper at (5, 6, Z=1) must pair back to ZStairLower at (5, 6, Z=0).");
 
-                Assert.That(entMan.GetComponent<ZStairComponent>(stackedLower).PairedStair, Is.Null,
-                    "Directly stacked tele tiles at (13, 6, Z=0) and (13, 6, Z=1) must NOT pair.");
-                Assert.That(entMan.GetComponent<ZStairComponent>(stackedUpper).PairedStair, Is.Null,
-                    "Directly stacked upper tele tile right on top of lower tele tile must NOT pair.");
+                Assert.That(entMan.GetComponent<ZStairComponent>(blockedLower).PairedStair, Is.Null,
+                    "Stacked stairs at (13, 6) separated by solid plating MUST NOT pair.");
+                Assert.That(entMan.GetComponent<ZStairComponent>(blockedUpper).PairedStair, Is.Null,
+                    "Upper stair over solid plating MUST NOT pair.");
+                Assert.That(stairSys.TryGetUpwardStairPortal(
+                    (blockedLower, entMan.GetComponent<ZStairComponent>(blockedLower)),
+                    out _, out _, out _, out _, out _, out _), Is.False,
+                    "Stair blocked by solid plating must not open an upward portal view.");
 
                 Assert.That(leftComp.ApproachSteps.Count, Is.EqualTo(1),
                     "ZStairLower must automatically spawn 1 ZStairStepUp tile at -1 tile.");
@@ -899,32 +905,32 @@ public sealed partial class MultiZFeaturesComprehensiveTests : GameTest
                 var stepDownTile = mapSys.LocalToTile(grid1Uid, g1.Comp, entMan.GetComponent<TransformComponent>(leftUpperComp.ApproachSteps[0]).Coordinates);
                 Assert.That(stepUpTile, Is.EqualTo(new Vector2i(5, 5)),
                     "ZStairStepUp for North-ascending stair at (5, 6) must occupy (5, 5) on Deck 0.");
-                Assert.That(stepDownTile, Is.EqualTo(new Vector2i(5, 8)),
-                    "ZStairStepDown for North-ascending upper stair at (5, 7) must occupy (5, 8) on Deck +1.");
+                Assert.That(stepDownTile, Is.EqualTo(new Vector2i(5, 7)),
+                    "ZStairStepDown for North-ascending upper stair at (5, 6) must occupy (5, 7) on Deck +1.");
                 Assert.That(entMan.GetComponent<TransformComponent>(leftComp.ApproachSteps[0]).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.South));
                 Assert.That(entMan.GetComponent<TransformComponent>(leftUpperComp.ApproachSteps[0]).LocalRotation.GetCardinalDir(), Is.EqualTo(Direction.North));
 
                 // East-ascending staircase checks (entered from West on Deck 0, entered from East on Deck +1)
                 Assert.That(eastLowerComp.PairedStair, Is.EqualTo(eastUpper),
-                    "East-ascending ZStairLower (entered West 270°) at (3, 12) must pair with ZStairUpper (entered East 90°) at (4, 12).");
+                    "East-ascending ZStairLower (entered West 270°) at (3, 12) must pair with stacked ZStairUpper (entered East 90°) at (3, 12).");
                 Assert.That(eastUpperComp.PairedStair, Is.EqualTo(eastLower));
                 Assert.That(eastLowerComp.ApproachSteps.Count, Is.EqualTo(1));
                 Assert.That(eastUpperComp.ApproachSteps.Count, Is.EqualTo(1));
                 Assert.That(mapSys.LocalToTile(grid0Uid, g0.Comp, entMan.GetComponent<TransformComponent>(eastLowerComp.ApproachSteps[0]).Coordinates),
                     Is.EqualTo(new Vector2i(2, 12)));
                 Assert.That(mapSys.LocalToTile(grid1Uid, g1.Comp, entMan.GetComponent<TransformComponent>(eastUpperComp.ApproachSteps[0]).Coordinates),
-                    Is.EqualTo(new Vector2i(5, 12)));
+                    Is.EqualTo(new Vector2i(4, 12)));
                 Assert.That(entMan.GetComponent<TransformComponent>(eastLowerComp.ApproachSteps[0]).LocalRotation.GetCardinalDir(),
                     Is.EqualTo(Direction.West), "East-ascending ZStairStepUp sprite must face West (its entry direction).");
                 Assert.That(entMan.GetComponent<TransformComponent>(eastUpperComp.ApproachSteps[0]).LocalRotation.GetCardinalDir(),
                     Is.EqualTo(Direction.East), "East-ascending ZStairStepDown sprite must face East (its entry direction).");
             });
 
-            // Stand mob on ZStairStepUp (5, 5) on Deck 0 and another on ZStairStepDown (5, 8) on Deck +1:
+            // Stand mob on ZStairStepUp (5, 5) on Deck 0 and another on ZStairStepDown (5, 7) on Deck +1:
             // neither non-teleport step may teleport entities early!
             walkerOnStepUp = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(5.5f, 5.8f)));
             entMan.EnsureComponent<ActiveZPhysicsComponent>(walkerOnStepUp);
-            walkerOnStepDown = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid1Uid, new Vector2(5.5f, 8.2f)));
+            walkerOnStepDown = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid1Uid, new Vector2(5.5f, 7.2f)));
             entMan.EnsureComponent<ActiveZPhysicsComponent>(walkerOnStepDown);
 
             // --- Part B: Req 12 (Adjacent stairs compound cleanly into ONE extended vision polygon) ---

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Text;
@@ -27,6 +28,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Enums;
+using Robust.Shared.Input;
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
@@ -100,6 +102,11 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
     private bool _isPlacingOpenSpace;
 
     private (TimeSpan At, string PathKey)? _lastClicked;
+    private (NetEntity Anchor, string NodeName)? _lastSelectedAtmosKey;
+    private NetEntity _lastSelectedRouterEntity;
+    private NetEntity _lastSelectedMachineEntity;
+    private MappingMachineInspectDataEvent? _lastRenderedMachineInspect;
+    private readonly List<(MappingMachineFieldEntry Field, Func<MappingMachineFieldUpdate?> ReadValue)> _machineFieldBindings = new();
     private bool _updatePlacement;
     private bool _updateEraseDecal;
 
@@ -174,6 +181,12 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.PowerOverlayButton.OnToggled += OnPowerOverlayToggled;
         Screen.AtmosOverlayButton.OnToggled += OnAtmosOverlayToggled;
         Screen.RouterOverlayButton.OnToggled += OnRouterOverlayToggled;
+        Screen.MachineOverlayButton.OnToggled += OnMachineOverlayToggled;
+        Screen.OverlaySelectionCloseButton.OnPressed += OnOverlaySelectionClosePressed;
+        Screen.AtmosApplyColorButton.OnPressed += OnAtmosApplyColorPressed;
+        Screen.OnAtmosPresetColorSelected += OnAtmosPresetColorSelected;
+        Screen.RouterApplyConfigButton.OnPressed += OnRouterApplyConfigPressed;
+        Screen.MachineApplyConfigButton.OnPressed += OnMachineApplyConfigPressed;
 
         Screen.EntityReplaceButton.OnToggled += OnEntityReplacePressed;
         Screen.EntityPlacementMode.OnSelected += OnEntityPlacementSelected;
@@ -194,8 +207,10 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
         _placement.PlacementChanged += OnPlacementChanged;
         _networkOverlays.SnapshotUpdated += OnOverlaySnapshotUpdated;
+        _networkOverlays.SelectionChanged += OnOverlaySelectionChanged;
 
         CommandBinds.Builder
+            .Bind(EngineKeyFunctions.Use, new PointerInputCmdHandler(HandleOverlayClick, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MappingUnselect, new PointerInputCmdHandler(HandleMappingUnselect, outsidePrediction: true))
             .Bind(ContentKeyFunctions.SaveMap, new PointerInputCmdHandler(HandleSaveMap, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MappingEnablePick, new PointerStateInputCmdHandler(HandleEnablePick, HandleDisablePick, outsidePrediction: true))
@@ -215,6 +230,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         RefreshCategoryTargetDropdown();
         SetBrowseMode(_browseMode);
         UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
+        UpdateOverlaySelectionPanel();
     }
 
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs obj)
@@ -254,6 +270,9 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
         _networkOverlays.ClearAllOverlays();
         _networkOverlays.SnapshotUpdated -= OnOverlaySnapshotUpdated;
+        _networkOverlays.SelectionChanged -= OnOverlaySelectionChanged;
+        _lastSelectedAtmosKey = null;
+        _lastSelectedRouterEntity = NetEntity.Invalid;
 
         Screen.CategoryAddButton.OnPressed -= OnCategoryAddPressed;
         Screen.CategoryRenameButton.OnPressed -= OnCategoryRenamePressed;
@@ -276,6 +295,12 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.PowerOverlayButton.OnToggled -= OnPowerOverlayToggled;
         Screen.AtmosOverlayButton.OnToggled -= OnAtmosOverlayToggled;
         Screen.RouterOverlayButton.OnToggled -= OnRouterOverlayToggled;
+        Screen.MachineOverlayButton.OnToggled -= OnMachineOverlayToggled;
+        Screen.OverlaySelectionCloseButton.OnPressed -= OnOverlaySelectionClosePressed;
+        Screen.AtmosApplyColorButton.OnPressed -= OnAtmosApplyColorPressed;
+        Screen.OnAtmosPresetColorSelected -= OnAtmosPresetColorSelected;
+        Screen.RouterApplyConfigButton.OnPressed -= OnRouterApplyConfigPressed;
+        Screen.MachineApplyConfigButton.OnPressed -= OnMachineApplyConfigPressed;
 
         Screen.EntityReplaceButton.OnToggled -= OnEntityReplacePressed;
         Screen.EntityPlacementMode.OnSelected -= OnEntityPlacementSelected;
@@ -441,6 +466,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.ModeDecalsButton.Pressed = mode == MappingBrowseMode.Decals;
 
         Screen.CategoryManagePanel.Visible = mode == MappingBrowseMode.Categories;
+        Screen.Prototypes.AllowGridView = mode is MappingBrowseMode.Tiles or MappingBrowseMode.Decals;
         Screen.Prototypes.SearchBar.PlaceHolder = mode switch
         {
             MappingBrowseMode.Categories => "Search categories & items...",
@@ -1085,12 +1111,440 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
     }
 
+    private void OnMachineOverlayToggled(ButtonToggledEventArgs args)
+    {
+        _networkOverlays.SetFlag(MappingNetworkOverlayFlags.Machines, args.Pressed);
+        UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
+    }
+
     private void OnOverlaySnapshotUpdated(MappingNetworkOverlaySnapshotEvent? snapshot)
     {
         if (UserInterfaceManager.ActiveScreen is not MappingScreen)
             return;
 
         UpdateOverlayStatsHud(snapshot);
+    }
+
+    private void OnOverlaySelectionChanged()
+    {
+        if (UserInterfaceManager.ActiveScreen is not MappingScreen)
+            return;
+
+        UpdateOverlaySelectionPanel();
+    }
+
+    private void OnOverlaySelectionClosePressed(ButtonEventArgs args)
+    {
+        _networkOverlays.ClearSelection();
+    }
+
+    private void OnAtmosApplyColorPressed(ButtonEventArgs args)
+    {
+        _networkOverlays.ColorSelectedAtmosNet(Screen.AtmosPipeColorPicker.Color);
+    }
+
+    private void OnAtmosPresetColorSelected(Color color)
+    {
+        _networkOverlays.ColorSelectedAtmosNet(color);
+    }
+
+    private void OnRouterApplyConfigPressed(ButtonEventArgs args)
+    {
+        _networkOverlays.ConfigureSelectedRouter(
+            Screen.RouterGuidInput.Text,
+            Screen.RouterSsidInput.Text,
+            Screen.RouterPasswordInput.Text);
+    }
+
+    private void OnMachineApplyConfigPressed(ButtonEventArgs args)
+    {
+        if (_machineFieldBindings.Count == 0)
+            return;
+
+        var updates = new List<MappingMachineFieldUpdate>(_machineFieldBindings.Count);
+        foreach (var (_, reader) in _machineFieldBindings)
+        {
+            if (reader() is { } upd)
+                updates.Add(upd);
+        }
+
+        _networkOverlays.UpdateSelectedMachineConfig(updates);
+    }
+
+    private bool HandleOverlayClick(in PointerInputCmdArgs args)
+    {
+        if ((_networkOverlays.ActiveFlags &
+             (MappingNetworkOverlayFlags.Power | MappingNetworkOverlayFlags.Atmos | MappingNetworkOverlayFlags.Router | MappingNetworkOverlayFlags.Machines)) == 0)
+        {
+            return false;
+        }
+
+        if (State != CursorState.None ||
+            _placement.IsActive ||
+            _placement.Eraser ||
+            _decal.GetActiveDecal().Decal != null ||
+            Screen.EraseDecalButton.Pressed)
+        {
+            return false;
+        }
+
+        var mapCoords = _transform.ToMapCoordinates(args.Coordinates);
+        if (mapCoords.MapId == MapId.Nullspace)
+            return false;
+
+        return _networkOverlays.TrySelectAtWorldPos(mapCoords.MapId, mapCoords.Position);
+    }
+
+    private void UpdateOverlaySelectionPanel()
+    {
+        if (_networkOverlays.SelectedAtmosNet is { } atmosNet)
+        {
+            _lastSelectedRouterEntity = NetEntity.Invalid;
+            var key = (atmosNet.AnchorEntity, atmosNet.AnchorNodeName);
+            if (_lastSelectedAtmosKey != key)
+            {
+                _lastSelectedAtmosKey = key;
+                Screen.AtmosPipeColorPicker.Color = atmosNet.PipeColor ?? Color.White;
+            }
+
+            Screen.OverlaySelectionTitle.Text = $"Atmos Pipe Net #{atmosNet.NetId}";
+            Screen.OverlaySelectionDetails.Text =
+                $"Pipes: {atmosNet.PipeWorldPositions.Count} ({atmosNet.ColorablePipeCount} paintable) | Vents: {atmosNet.VentCount} | Scrubbers: {atmosNet.ScrubberCount}";
+            Screen.AtmosColorToolsContainer.Visible = true;
+            Screen.PowerConsumersContainer.Visible = false;
+            Screen.RouterConfigContainer.Visible = false;
+            Screen.MachineConfigContainer.Visible = false;
+            Screen.OverlaySelectionPanel.Visible = true;
+            return;
+        }
+
+        _lastSelectedAtmosKey = null;
+
+        if (_networkOverlays.SelectedPowerNet is { } powerNet)
+        {
+            _lastSelectedRouterEntity = NetEntity.Invalid;
+            var apcCount = 0;
+            var smesCount = 0;
+            var genCount = 0;
+
+            foreach (var dev in powerNet.HighlightDevices)
+            {
+                switch (dev.Kind)
+                {
+                    case MappingPowerDeviceKind.Apc:
+                        apcCount++;
+                        break;
+                    case MappingPowerDeviceKind.Smes:
+                        smesCount++;
+                        break;
+                    case MappingPowerDeviceKind.Generator:
+                        genCount++;
+                        break;
+                }
+            }
+
+            Screen.OverlaySelectionTitle.Text = $"Power {powerNet.Voltage} Net #{powerNet.NetId}";
+            Screen.OverlaySelectionDetails.Text =
+                $"Max Supply: {MappingNetworkOverlay.FormatPower(powerNet.MaxSupplyW)}\n" +
+                $"Current Load: {MappingNetworkOverlay.FormatPower(powerNet.ConsumptionW)} | Potential (All On): {MappingNetworkOverlay.FormatPower(powerNet.PotentialConsumptionW)}\n" +
+                $"APCs: {apcCount} (Cyan) | SMES: {smesCount} (Magenta) | Gen: {genCount} (Green)";
+
+            Screen.PowerConsumersHeader.Text = $"Consumers ({powerNet.Consumers.Count}) — Amber/Coral:";
+            Screen.PowerConsumersList.RemoveAllChildren();
+            if (powerNet.Consumers.Count == 0)
+            {
+                Screen.PowerConsumersList.AddChild(new ContentLabel
+                {
+                    Text = "(No consumers on this net)",
+                    WordWrap = false,
+                    Selectable = false,
+                    FontColorOverride = Color.FromHex("#8AA4B8"),
+                });
+            }
+            else
+            {
+                foreach (var consumer in powerNet.Consumers)
+                {
+                    var offTag = consumer.IsEnabled ? string.Empty : " [OFF]";
+                    Screen.PowerConsumersList.AddChild(new ContentLabel
+                    {
+                        Text = $"• {consumer.Name}: {MappingNetworkOverlay.FormatPower(consumer.PotentialLoadW)}{offTag}",
+                        WordWrap = true,
+                        Selectable = false,
+                        FontColorOverride = consumer.IsEnabled
+                            ? Color.FromHex("#FFE0B2")
+                            : Color.FromHex("#FFAB91"),
+                    });
+                }
+            }
+
+            Screen.AtmosColorToolsContainer.Visible = false;
+            Screen.PowerConsumersContainer.Visible = true;
+            Screen.RouterConfigContainer.Visible = false;
+            Screen.MachineConfigContainer.Visible = false;
+            Screen.OverlaySelectionPanel.Visible = true;
+            return;
+        }
+
+        if (_networkOverlays.SelectedRouter is { } router)
+        {
+            if (_lastSelectedRouterEntity != router.RouterEntity)
+            {
+                _lastSelectedRouterEntity = router.RouterEntity;
+                Screen.RouterGuidInput.Text = router.DeviceGuid;
+                Screen.RouterSsidInput.Text = router.RouterSsid;
+                Screen.RouterPasswordInput.Text = router.RouterPassword;
+            }
+
+            var status = router.Operational ? $"Online (Net #{router.NetworkId})" : "Paused / Offline";
+            var security = string.IsNullOrEmpty(router.RouterPassword) ? "Open" : "Password-Protected";
+            Screen.OverlaySelectionTitle.Text = $"Router: {router.Label}";
+            Screen.OverlaySelectionDetails.Text =
+                $"GUID: {router.DeviceGuid} | {status}\n" +
+                $"Security: {security} | Range: {router.Range:0.#} tiles\n" +
+                $"Predicted Devices: {router.PredictedDeviceCount} (Cached: {router.CachedDeviceCount})";
+
+            if (!string.IsNullOrEmpty(_networkOverlays.RouterConfigStatus))
+            {
+                Screen.RouterConfigStatusLabel.Text = _networkOverlays.RouterConfigStatus;
+                Screen.RouterConfigStatusLabel.FontColorOverride = _networkOverlays.RouterConfigSuccess
+                    ? Color.FromHex("#A5D6A7")
+                    : Color.FromHex("#EF9A9A");
+                Screen.RouterConfigStatusLabel.Visible = true;
+            }
+            else
+            {
+                Screen.RouterConfigStatusLabel.Visible = false;
+            }
+
+            Screen.AtmosColorToolsContainer.Visible = false;
+            Screen.PowerConsumersContainer.Visible = false;
+            Screen.RouterConfigContainer.Visible = true;
+            Screen.MachineConfigContainer.Visible = false;
+            Screen.OverlaySelectionPanel.Visible = true;
+            return;
+        }
+
+        if (_networkOverlays.SelectedMachine is { } machine)
+        {
+            _lastSelectedRouterEntity = NetEntity.Invalid;
+            var inspect = _networkOverlays.SelectedMachineInspect;
+
+            Screen.OverlaySelectionTitle.Text = $"Machine: {machine.Name}";
+            Screen.OverlaySelectionDetails.Text = inspect != null
+                ? $"Prototype: {inspect.PrototypeId} | Editable fields: {inspect.Fields.Count}"
+                : "Loading machine components...";
+
+            if (_lastSelectedMachineEntity != machine.Entity || !ReferenceEquals(_lastRenderedMachineInspect, inspect))
+            {
+                _lastSelectedMachineEntity = machine.Entity;
+                _lastRenderedMachineInspect = inspect;
+                RebuildMachineConfigFields(inspect);
+            }
+
+            if (!string.IsNullOrEmpty(_networkOverlays.MachineConfigStatus))
+            {
+                Screen.MachineConfigStatusLabel.Text = _networkOverlays.MachineConfigStatus;
+                Screen.MachineConfigStatusLabel.FontColorOverride = _networkOverlays.MachineConfigSuccess
+                    ? Color.FromHex("#A5D6A7")
+                    : Color.FromHex("#EF9A9A");
+                Screen.MachineConfigStatusLabel.Visible = true;
+            }
+            else
+            {
+                Screen.MachineConfigStatusLabel.Visible = false;
+            }
+
+            Screen.AtmosColorToolsContainer.Visible = false;
+            Screen.PowerConsumersContainer.Visible = false;
+            Screen.RouterConfigContainer.Visible = false;
+            Screen.MachineConfigContainer.Visible = true;
+            Screen.OverlaySelectionPanel.Visible = true;
+            return;
+        }
+
+        _lastSelectedRouterEntity = NetEntity.Invalid;
+        _lastSelectedMachineEntity = NetEntity.Invalid;
+        _lastRenderedMachineInspect = null;
+        _machineFieldBindings.Clear();
+        Screen.AtmosColorToolsContainer.Visible = false;
+        Screen.PowerConsumersContainer.Visible = false;
+        Screen.RouterConfigContainer.Visible = false;
+        Screen.MachineConfigContainer.Visible = false;
+        Screen.OverlaySelectionPanel.Visible = false;
+    }
+
+    private void RebuildMachineConfigFields(MappingMachineInspectDataEvent? inspect)
+    {
+        Screen.MachineConfigFieldsList.RemoveAllChildren();
+        _machineFieldBindings.Clear();
+
+        if (inspect == null || inspect.Fields.Count == 0)
+        {
+            Screen.MachineConfigFieldsList.AddChild(new ContentLabel
+            {
+                Text = inspect == null ? "Loading..." : "(No editable generic components found)",
+                WordWrap = true,
+                Selectable = false,
+                FontColorOverride = Color.FromHex("#8AA4B8"),
+            });
+            return;
+        }
+
+        string? lastSection = null;
+        foreach (var field in inspect.Fields)
+        {
+            if (!string.Equals(lastSection, field.Section, StringComparison.Ordinal))
+            {
+                lastSection = field.Section;
+                Screen.MachineConfigFieldsList.AddChild(new ContentLabel
+                {
+                    Text = $"— {field.Section} —",
+                    WordWrap = false,
+                    Selectable = false,
+                    FontColorOverride = Color.FromHex("#FFCC80"),
+                    Margin = new Thickness(0, 4, 0, 1),
+                });
+            }
+
+            switch (field.Kind)
+            {
+                case MappingMachineFieldKind.Bool:
+                {
+                    var cb = new ContentCheckBox
+                    {
+                        Text = field.Label,
+                        Pressed = field.BoolValue,
+                        MinHeight = 24,
+                        HorizontalExpand = true,
+                    };
+                    Screen.MachineConfigFieldsList.AddChild(cb);
+                    _machineFieldBindings.Add((field, () => new MappingMachineFieldUpdate
+                    {
+                        Key = field.Key,
+                        Kind = field.Kind,
+                        BoolValue = cb.Pressed,
+                    }));
+                    break;
+                }
+                case MappingMachineFieldKind.Float:
+                {
+                    var row = new ContentBoxContainer
+                    {
+                        Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                        SeparationOverride = 6,
+                        HorizontalExpand = true,
+                    };
+                    row.AddChild(new ContentLabel
+                    {
+                        Text = field.Label,
+                        WordWrap = false,
+                        Selectable = false,
+                        VerticalAlignment = Control.VAlignment.Center,
+                        MinWidth = 135,
+                        FontColorOverride = Color.FromHex("#C8D6E5"),
+                    });
+                    var edit = new ContentLineEdit
+                    {
+                        Text = field.FloatValue.ToString("0.###", CultureInfo.InvariantCulture),
+                        MinHeight = 24,
+                        HorizontalExpand = true,
+                    };
+                    row.AddChild(edit);
+                    Screen.MachineConfigFieldsList.AddChild(row);
+                    _machineFieldBindings.Add((field, () =>
+                    {
+                        if (!float.TryParse(edit.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                            return null;
+
+                        return new MappingMachineFieldUpdate
+                        {
+                            Key = field.Key,
+                            Kind = field.Kind,
+                            FloatValue = parsed,
+                        };
+                    }));
+                    break;
+                }
+                case MappingMachineFieldKind.String:
+                case MappingMachineFieldKind.ColorHex:
+                {
+                    var row = new ContentBoxContainer
+                    {
+                        Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                        SeparationOverride = 6,
+                        HorizontalExpand = true,
+                    };
+                    row.AddChild(new ContentLabel
+                    {
+                        Text = field.Label,
+                        WordWrap = false,
+                        Selectable = false,
+                        VerticalAlignment = Control.VAlignment.Center,
+                        MinWidth = 110,
+                        FontColorOverride = Color.FromHex("#C8D6E5"),
+                    });
+                    var edit = new ContentLineEdit
+                    {
+                        Text = field.StringValue,
+                        MinHeight = 24,
+                        HorizontalExpand = true,
+                    };
+                    row.AddChild(edit);
+                    Screen.MachineConfigFieldsList.AddChild(row);
+                    _machineFieldBindings.Add((field, () => new MappingMachineFieldUpdate
+                    {
+                        Key = field.Key,
+                        Kind = field.Kind,
+                        StringValue = edit.Text,
+                    }));
+                    break;
+                }
+                case MappingMachineFieldKind.Enum:
+                {
+                    var options = field.EnumOptions is { Count: > 0 }
+                        ? field.EnumOptions
+                        : new List<string> { field.StringValue };
+                    var currentIdx = Math.Max(0, options.FindIndex(o => string.Equals(o, field.StringValue, StringComparison.OrdinalIgnoreCase)));
+                    var row = new ContentBoxContainer
+                    {
+                        Orientation = ContentBoxContainer.LayoutOrientation.Horizontal,
+                        SeparationOverride = 6,
+                        HorizontalExpand = true,
+                    };
+                    row.AddChild(new ContentLabel
+                    {
+                        Text = field.Label,
+                        WordWrap = false,
+                        Selectable = false,
+                        VerticalAlignment = Control.VAlignment.Center,
+                        MinWidth = 110,
+                        FontColorOverride = Color.FromHex("#C8D6E5"),
+                    });
+                    var cycleBtn = new ContentButton
+                    {
+                        Text = options[currentIdx],
+                        MinHeight = 24,
+                        HorizontalExpand = true,
+                        ToolTip = "Click to cycle value",
+                    };
+                    cycleBtn.OnPressed += _ =>
+                    {
+                        currentIdx = (currentIdx + 1) % options.Count;
+                        cycleBtn.Text = options[currentIdx];
+                    };
+                    row.AddChild(cycleBtn);
+                    Screen.MachineConfigFieldsList.AddChild(row);
+                    _machineFieldBindings.Add((field, () => new MappingMachineFieldUpdate
+                    {
+                        Key = field.Key,
+                        Kind = field.Kind,
+                        StringValue = options[currentIdx],
+                    }));
+                    break;
+                }
+            }
+        }
     }
 
     private void UpdateOverlayStatsHud(MappingNetworkOverlaySnapshotEvent? snapshot)
@@ -1109,7 +1563,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
             if (snapshot != null)
             {
                 sb.AppendLine(
-                    $"Power: {snapshot.PowerNets.Count} grid(s) | Max Supply: {MappingNetworkOverlay.FormatPower(snapshot.TotalPowerMaxSupplyW)} | Load: {MappingNetworkOverlay.FormatPower(snapshot.TotalPowerConsumptionW)}");
+                    $"Power: {snapshot.PowerNets.Count} grid(s) | Max Supply: {MappingNetworkOverlay.FormatPower(snapshot.TotalPowerMaxSupplyW)} | Load: {MappingNetworkOverlay.FormatPower(snapshot.TotalPowerConsumptionW)} | Potential (All On): {MappingNetworkOverlay.FormatPower(snapshot.TotalPowerPotentialConsumptionW)}");
             }
             else
             {
@@ -1134,13 +1588,38 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         {
             if (snapshot != null)
             {
+                var connectedDevices = 0;
+                for (var i = 0; i < snapshot.RouterDeviceLinks.Count; i++)
+                {
+                    if (snapshot.RouterDeviceLinks[i].HasRouter)
+                        connectedDevices++;
+                }
+
+                var uncoveredDevices = snapshot.RouterDeviceLinks.Count - connectedDevices;
                 sb.AppendLine(
-                    $"Router: {snapshot.TotalRouterNetworks} net(s) | Routers: {snapshot.Routers.Count} | Links: {snapshot.RouterLinks.Count}");
+                    $"Router: {snapshot.TotalRouterNetworks} net(s) | Routers: {snapshot.Routers.Count} | Links: {snapshot.RouterLinks.Count} | Devices: {connectedDevices} linked, {uncoveredDevices} uncovered");
             }
             else
             {
                 sb.AppendLine("Router: Loading...");
             }
+        }
+
+        if ((flags & MappingNetworkOverlayFlags.Machines) != 0)
+        {
+            if (snapshot != null)
+            {
+                sb.AppendLine($"Machines: {snapshot.Machines.Count} configurable machine(s) on map");
+            }
+            else
+            {
+                sb.AppendLine("Machines: Loading...");
+            }
+        }
+
+        if ((flags & (MappingNetworkOverlayFlags.Power | MappingNetworkOverlayFlags.Atmos | MappingNetworkOverlayFlags.Router | MappingNetworkOverlayFlags.Machines)) != 0)
+        {
+            sb.AppendLine("Click a pipe net to recolor, a cable net to inspect consumers, a router to configure, or a machine to edit components.");
         }
 
         Screen.OverlayStatsLabel.Text = sb.ToString().TrimEnd();

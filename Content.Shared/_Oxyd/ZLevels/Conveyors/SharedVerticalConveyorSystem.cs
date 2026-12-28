@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Conveyor;
 using Robust.Shared.Containers;
@@ -35,6 +36,7 @@ public sealed partial class SharedVerticalConveyorSystem : EntitySystem
     private EntityQuery<ZPhysicsComponent> _zPhysQuery;
     private EntityQuery<PhysicsComponent> _physQuery;
     private EntityQuery<MapGridComponent> _gridQuery;
+    private EntityQuery<MetaDataComponent> _metaQuery;
     private EntityQuery<TransformComponent> _xformQuery;
 
     private readonly List<EntityUid> _finishedCargo = new();
@@ -49,15 +51,13 @@ public sealed partial class SharedVerticalConveyorSystem : EntitySystem
         _zPhysQuery = GetEntityQuery<ZPhysicsComponent>();
         _physQuery = GetEntityQuery<PhysicsComponent>();
         _gridQuery = GetEntityQuery<MapGridComponent>();
+        _metaQuery = GetEntityQuery<MetaDataComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
     }
 
     [SubscribeLocalEvent]
     private void OnVerticalConveyorCollide(Entity<VerticalConveyorComponent> ent, ref StartCollideEvent args)
     {
-        if (_timing.ApplyingState)
-            return;
-
         if (!args.OtherFixture.Hard || args.OtherBody.BodyType == BodyType.Static)
             return;
 
@@ -77,6 +77,7 @@ public sealed partial class SharedVerticalConveyorSystem : EntitySystem
         active.VerticalOffset = ent.Comp.VerticalOffset;
         active.Elapsed = 0f;
         active.Duration = 1f / MathF.Max(0.25f, ent.Comp.LiftSpeed);
+        Dirty(cargoUid, active);
     }
 
     public override void Update(float frameTime)
@@ -124,14 +125,34 @@ public sealed partial class SharedVerticalConveyorSystem : EntitySystem
             if (active.Elapsed < active.Duration)
                 continue;
 
-            if (_net.IsServer)
+            if (_net.IsServer || CanPredictCargoTransition(uid, targetXform))
             {
+                var oldMapUid = xform.MapUid;
+                var newMapUid = targetXform.MapUid;
+                var canRaiseZEvents = oldMapUid != null && newMapUid != null;
+                var oldDepth = canRaiseZEvents ? _zLevels.GetDepth(oldMapUid!.Value) : 0;
+                var newDepth = canRaiseZEvents ? _zLevels.GetDepth(newMapUid!.Value) : 0;
+
+                if (canRaiseZEvents)
+                {
+                    var beforeEv = new ZLevelBeforeMapMoveEvent(oldMapUid!.Value, newMapUid!.Value, oldDepth, newDepth);
+                    RaiseLocalEvent(uid, ref beforeEv);
+                    if (beforeEv.Cancelled)
+                    {
+                        _finishedCargo.Add(uid);
+                        continue;
+                    }
+                }
+
                 _transform.SetCoordinates(uid, xform, targetXform.Coordinates, xform.LocalRotation);
                 if (_zPhysQuery.TryComp(uid, out var landedZ))
                 {
                     landedZ.LocalPosition = 0f;
                     landedZ.Velocity = 0f;
                     landedZ.DecksFallen = 0;
+                    landedZ.LastGridUid = targetXform.GridUid;
+                    if (targetXform.GridUid is { Valid: true } gUid && _gridQuery.TryComp(gUid, out var grid))
+                        landedZ.LastTileIndices = _map.LocalToTile(gUid, grid, xform.Coordinates);
                     Dirty(uid, landedZ);
                 }
 
@@ -142,6 +163,12 @@ public sealed partial class SharedVerticalConveyorSystem : EntitySystem
                 }
 
                 EnsureComp<ConveyedComponent>(uid);
+
+                if (canRaiseZEvents)
+                {
+                    var afterEv = new ZLevelAfterMapMoveEvent(oldMapUid!.Value, newMapUid!.Value, oldDepth, newDepth);
+                    RaiseLocalEvent(uid, ref afterEv);
+                }
             }
 
             _finishedCargo.Add(uid);
@@ -155,6 +182,29 @@ public sealed partial class SharedVerticalConveyorSystem : EntitySystem
         }
 
         _finishedCargo.Clear();
+    }
+
+    private bool CanPredictCargoTransition(EntityUid uid, TransformComponent targetXform)
+    {
+        if (!_physQuery.TryComp(uid, out var body) || !body.Predict)
+            return false;
+
+        if (targetXform.MapID == MapId.Nullspace)
+            return false;
+
+        if (targetXform.GridUid is { Valid: true } dstGrid && targetXform.ParentUid == dstGrid)
+        {
+            if (TerminatingOrDeleted(dstGrid) ||
+                !_xformQuery.TryComp(dstGrid, out var dstGridXform) ||
+                dstGridXform.MapID == MapId.Nullspace ||
+                !_metaQuery.TryComp(dstGrid, out var dstMeta) ||
+                (dstMeta.Flags & MetaDataFlags.Detached) != 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private bool CanLift(Entity<VerticalConveyorComponent> ent)
@@ -188,6 +238,9 @@ public sealed partial class SharedVerticalConveyorSystem : EntitySystem
         }
 
         var tile = _map.LocalToTile(gridUid, grid, xform.Coordinates);
+        if (!_zLevels.IsVerticalPassageOpen(gridUid, grid, tile, ent.Comp.VerticalOffset))
+            return false;
+
         if (!_zLevels.TryResolveAlignedTile(gridUid, tile, ent.Comp.VerticalOffset, out var targetGridUid, out var targetGrid, out var targetTile))
             return false;
 

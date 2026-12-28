@@ -402,6 +402,13 @@
                                                         MinHeight="28"
                                                         MinWidth="60"
                                                         ToolTip="Toggle colored Router Network overlay (Coverage &amp; Links)" />
+                                <controls:ContentButton Name="MachineOverlayButton"
+                                                        Access="Public"
+                                                        ToggleMode="True"
+                                                        Text="Machines"
+                                                        MinHeight="28"
+                                                        MinWidth="70"
+                                                        ToolTip="Toggle Machine Configuration overlay (click any machine to inspect &amp; edit components)" />
                             </controls:ContentBoxContainer>
                             <controls:ContentPanelContainer MinSize="1 24" MaxSize="1 24" Margin="4 3" MouseFilter="Ignore">
                                 <controls:ContentPanelContainer.PanelOverride>
@@ -513,6 +520,175 @@
                                                WordWrap="False"
                                                Selectable="False"
                                                FontColorOverride="#D8EEF8" />
+                    </controls:ContentPanelContainer>
+
+                    <!-- Interactive Network Selection Panel (Atmos pipe recolor / Power device highlight) -->
+                    <controls:ContentPanelContainer Name="OverlaySelectionPanel"
+                                                    Access="Public"
+                                                    Visible="False"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    MaxWidth="320"
+                                                    MinWidth="260"
+                                                    MouseFilter="Stop">
+                        <controls:ContentPanelContainer.PanelOverride>
+                            <graphics:StyleBoxFlat BackgroundColor="#0E1724EE"
+                                                   BorderColor="#3D6B8C"
+                                                   BorderThickness="1"
+                                                   ContentMarginTopOverride="8"
+                                                   ContentMarginBottomOverride="8"
+                                                   ContentMarginLeftOverride="10"
+                                                   ContentMarginRightOverride="10" />
+                        </controls:ContentPanelContainer.PanelOverride>
+                        <controls:ContentBoxContainer Orientation="Vertical"
+                                                      SeparationOverride="6"
+                                                      HorizontalExpand="True">
+                            <controls:ContentBoxContainer Orientation="Horizontal"
+                                                          SeparationOverride="6"
+                                                          HorizontalExpand="True">
+                                <controls:ContentLabel Name="OverlaySelectionTitle"
+                                                       Access="Public"
+                                                       Text=""
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       VerticalAlignment="Center"
+                                                       HorizontalExpand="True"
+                                                       FontColorOverride="#7CE7FF" />
+                                <controls:ContentButton Name="OverlaySelectionCloseButton"
+                                                        Access="Public"
+                                                        Text="X"
+                                                        MinWidth="26"
+                                                        MinHeight="24"
+                                                        ToolTip="Clear selected network" />
+                            </controls:ContentBoxContainer>
+                            <controls:ContentLabel Name="OverlaySelectionDetails"
+                                                   Access="Public"
+                                                   Text=""
+                                                   WordWrap="True"
+                                                   Selectable="False"
+                                                   FontColorOverride="#D6EEF8" />
+                            <controls:ContentBoxContainer Name="AtmosColorToolsContainer"
+                                                          Access="Public"
+                                                          Visible="False"
+                                                          Orientation="Vertical"
+                                                          SeparationOverride="6"
+                                                          HorizontalExpand="True">
+                                <controls:ContentWrapContainer Name="AtmosColorPresetsWrap"
+                                                               Access="Public"
+                                                               HorizontalSeparation="4"
+                                                               VerticalSeparation="4"
+                                                               HorizontalExpand="True" />
+                                <mapping:MappingDecalColorPicker Name="AtmosPipeColorPicker"
+                                                                 Access="Public"
+                                                                 HorizontalExpand="True" />
+                                <controls:ContentButton Name="AtmosApplyColorButton"
+                                                        Access="Public"
+                                                        MinHeight="28"
+                                                        HorizontalExpand="True"
+                                                        Text="Apply Color to All Pipes"
+                                                        ToolTip="Paint all colorable pipes in the selected atmos network" />
+                            </controls:ContentBoxContainer>
+                            <controls:ContentBoxContainer Name="PowerConsumersContainer"
+                                                          Access="Public"
+                                                          Visible="False"
+                                                          Orientation="Vertical"
+                                                          SeparationOverride="4"
+                                                          HorizontalExpand="True">
+                                <controls:ContentLabel Name="PowerConsumersHeader"
+                                                       Access="Public"
+                                                       Text="Consumers:"
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       FontColorOverride="#FFCC80" />
+                                <controls:ContentScrollContainer HScrollEnabled="False"
+                                                                 VScrollEnabled="True"
+                                                                 HorizontalExpand="True"
+                                                                 MaxHeight="200">
+                                    <controls:ContentBoxContainer Name="PowerConsumersList"
+                                                                  Access="Public"
+                                                                  Orientation="Vertical"
+                                                                  SeparationOverride="2"
+                                                                  HorizontalExpand="True" />
+                                </controls:ContentScrollContainer>
+                            </controls:ContentBoxContainer>
+                            <controls:ContentBoxContainer Name="RouterConfigContainer"
+                                                          Access="Public"
+                                                          Visible="False"
+                                                          Orientation="Vertical"
+                                                          SeparationOverride="5"
+                                                          HorizontalExpand="True">
+                                <controls:ContentLabel Text="Router GUID:"
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       FontColorOverride="#A8C4D8" />
+                                <controls:ContentLineEdit Name="RouterGuidInput"
+                                                          Access="Public"
+                                                          MinHeight="26"
+                                                          HorizontalExpand="True"
+                                                          PlaceHolder="Router GUID (e.g. A1B2C3D4)..." />
+                                <controls:ContentLabel Text="Network ID (SSID):"
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       FontColorOverride="#A8C4D8" />
+                                <controls:ContentLineEdit Name="RouterSsidInput"
+                                                          Access="Public"
+                                                          MinHeight="26"
+                                                          HorizontalExpand="True"
+                                                          PlaceHolder="Network ID / SSID (blank = Open)..." />
+                                <controls:ContentLabel Text="Network Password:"
+                                                       WordWrap="False"
+                                                       Selectable="False"
+                                                       FontColorOverride="#A8C4D8" />
+                                <controls:ContentLineEdit Name="RouterPasswordInput"
+                                                          Access="Public"
+                                                          MinHeight="26"
+                                                          HorizontalExpand="True"
+                                                          PlaceHolder="Password (blank = None)..." />
+                                <controls:ContentButton Name="RouterApplyConfigButton"
+                                                        Access="Public"
+                                                        MinHeight="28"
+                                                        HorizontalExpand="True"
+                                                        Text="Apply Router Config"
+                                                        ToolTip="Save Router GUID, Network ID (SSID), and Password" />
+                                <controls:ContentLabel Name="RouterConfigStatusLabel"
+                                                       Access="Public"
+                                                       Visible="False"
+                                                       Text=""
+                                                       WordWrap="True"
+                                                       Selectable="False"
+                                                       FontColorOverride="#A5D6A7" />
+                            </controls:ContentBoxContainer>
+                            <controls:ContentBoxContainer Name="MachineConfigContainer"
+                                                          Access="Public"
+                                                          Visible="False"
+                                                          Orientation="Vertical"
+                                                          SeparationOverride="5"
+                                                          HorizontalExpand="True">
+                                <controls:ContentScrollContainer HScrollEnabled="False"
+                                                                 VScrollEnabled="True"
+                                                                 HorizontalExpand="True"
+                                                                 MaxHeight="300">
+                                    <controls:ContentBoxContainer Name="MachineConfigFieldsList"
+                                                                  Access="Public"
+                                                                  Orientation="Vertical"
+                                                                  SeparationOverride="4"
+                                                                  HorizontalExpand="True" />
+                                </controls:ContentScrollContainer>
+                                <controls:ContentButton Name="MachineApplyConfigButton"
+                                                        Access="Public"
+                                                        MinHeight="28"
+                                                        HorizontalExpand="True"
+                                                        Text="Apply Machine Config"
+                                                        ToolTip="Apply modified component values to the selected machine" />
+                                <controls:ContentLabel Name="MachineConfigStatusLabel"
+                                                       Access="Public"
+                                                       Visible="False"
+                                                       Text=""
+                                                       WordWrap="True"
+                                                       Selectable="False"
+                                                       FontColorOverride="#A5D6A7" />
+                            </controls:ContentBoxContainer>
+                        </controls:ContentBoxContainer>
                     </controls:ContentPanelContainer>
 
                     <controls:ContentControl VerticalExpand="True" MouseFilter="Ignore" />

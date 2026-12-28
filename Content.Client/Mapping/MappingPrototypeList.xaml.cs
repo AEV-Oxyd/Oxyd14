@@ -11,17 +11,48 @@ namespace Content.Client.Mapping;
 [GenerateTypedNameReferences]
 public sealed partial class MappingPrototypeList : ContentControl
 {
+    private const float ListRowHeight = 32f;
+    private const float GridTileSize = 52f;
+    private const float GridTileSeparation = 4f;
+
     private readonly List<MappingPrototype> _roots = new();
     private readonly List<MappingTreeEntry> _visibleEntries = new();
+    private readonly List<MappingPrototype> _lastSearchMatches = new();
     private readonly HashSet<string> _expandedPaths = new(StringComparer.Ordinal);
     private readonly Dictionary<IPrototype, IReadOnlyList<Texture>> _textureCache = new();
     private readonly List<Texture> _scratchTextures = new();
 
     private bool _isSearching;
+    private bool _allowGridView;
+    private bool _gridViewPreferred;
     private Color _decalTintColor = Color.White;
 
     public MappingPrototype? SelectedPrototype { get; private set; }
     public bool IsSearchActive => _isSearching;
+    public bool IsGridViewActive => _allowGridView && _gridViewPreferred;
+
+    public bool AllowGridView
+    {
+        get => _allowGridView;
+        set
+        {
+            if (_allowGridView == value)
+                return;
+
+            var wasActive = IsGridViewActive;
+            _allowGridView = value;
+            GridViewButton.Visible = value;
+            GridViewButton.Pressed = _gridViewPreferred;
+            GridViewButton.Text = _gridViewPreferred ? "List" : "Grid";
+            CollapseAllButton.Visible = !IsGridViewActive;
+
+            if (wasActive != IsGridViewActive)
+            {
+                ConfigureRecyclerForViewMode();
+                RebuildCurrentView(resetScroll: true);
+            }
+        }
+    }
 
     public Color DecalTintColor
     {
@@ -47,6 +78,44 @@ public sealed partial class MappingPrototypeList : ContentControl
 
         CollapseAllButton.Label.Margin = new Thickness(0);
         ClearSearchButton.Label.Margin = new Thickness(0);
+        GridViewButton.Label.Margin = new Thickness(0);
+        GridViewButton.OnToggled += args =>
+        {
+            _gridViewPreferred = args.Pressed;
+            GridViewButton.Text = _gridViewPreferred ? "List" : "Grid";
+            CollapseAllButton.Visible = !IsGridViewActive;
+            ConfigureRecyclerForViewMode();
+            RebuildCurrentView(resetScroll: false);
+        };
+    }
+
+    private void ConfigureRecyclerForViewMode()
+    {
+        // Clear recycled controls when switching between list rows and sprite-only grid tiles.
+        PrototypeRecycler.SetItems(0, BindItem, resetScroll: false);
+
+        if (IsGridViewActive)
+        {
+            PrototypeRecycler.MinColumnWidth = GridTileSize;
+            PrototypeRecycler.ItemHeight = GridTileSize;
+            PrototypeRecycler.ColumnSeparation = GridTileSeparation;
+            PrototypeRecycler.Separation = GridTileSeparation;
+        }
+        else
+        {
+            PrototypeRecycler.MinColumnWidth = null;
+            PrototypeRecycler.ItemHeight = ListRowHeight;
+            PrototypeRecycler.ColumnSeparation = 0f;
+            PrototypeRecycler.Separation = 2f;
+        }
+    }
+
+    private void RebuildCurrentView(bool resetScroll)
+    {
+        if (_isSearching)
+            Search(new List<MappingPrototype>(_lastSearchMatches));
+        else
+            RebuildTreeEntries(resetScroll);
     }
 
     public void ClearTextureCache()
@@ -69,15 +138,20 @@ public sealed partial class MappingPrototypeList : ContentControl
     public void Search(List<MappingPrototype> matches)
     {
         _isSearching = true;
+        _lastSearchMatches.Clear();
+        _lastSearchMatches.AddRange(matches);
         _visibleEntries.Clear();
 
         for (var i = 0; i < matches.Count; i++)
         {
+            if (IsGridViewActive && matches[i].Prototype == null)
+                continue;
+
             _visibleEntries.Add(new MappingTreeEntry(matches[i], 0, $"s/{i}", IsSearchResult: true));
         }
 
-        PrototypeRecycler.SetItems(_visibleEntries.Count, BindRow, resetScroll: true);
-        StatusLabel.Text = matches.Count == 1 ? "1 match" : $"{matches.Count} matches";
+        PrototypeRecycler.SetItems(_visibleEntries.Count, BindItem, resetScroll: true);
+        StatusLabel.Text = _visibleEntries.Count == 1 ? "1 match" : $"{_visibleEntries.Count} matches";
     }
 
     public void ClearSearch()
@@ -189,15 +263,33 @@ public sealed partial class MappingPrototypeList : ContentControl
     {
         _visibleEntries.Clear();
 
-        for (var i = 0; i < _roots.Count; i++)
+        if (IsGridViewActive)
         {
-            AppendNode(_roots[i], 0, i.ToString());
+            for (var i = 0; i < _roots.Count; i++)
+                AppendFlatLeaves(_roots[i], i.ToString());
+        }
+        else
+        {
+            for (var i = 0; i < _roots.Count; i++)
+                AppendNode(_roots[i], 0, i.ToString());
         }
 
-        PrototypeRecycler.SetItems(_visibleEntries.Count, BindRow, resetScroll);
+        PrototypeRecycler.SetItems(_visibleEntries.Count, BindItem, resetScroll);
         StatusLabel.Text = _visibleEntries.Count == 1
             ? "1 visible item"
             : $"{_visibleEntries.Count} visible items";
+    }
+
+    private void AppendFlatLeaves(MappingPrototype node, string pathKey)
+    {
+        if (node.Prototype != null)
+            _visibleEntries.Add(new MappingTreeEntry(node, 0, pathKey, IsSearchResult: true));
+
+        if (node.Children == null)
+            return;
+
+        for (var i = 0; i < node.Children.Count; i++)
+            AppendFlatLeaves(node.Children[i], $"{pathKey}/{i}");
     }
 
     private void AppendNode(MappingPrototype node, int depth, string pathKey)
@@ -213,6 +305,28 @@ public sealed partial class MappingPrototypeList : ContentControl
         {
             AppendNode(children[i], depth + 1, $"{pathKey}/{i}");
         }
+    }
+
+    private Control BindItem(int index, Control? recycled)
+    {
+        return IsGridViewActive ? BindTile(index, recycled) : BindRow(index, recycled);
+    }
+
+    private Control BindTile(int index, Control? recycled)
+    {
+        if (recycled is not MappingSpriteTile tile)
+        {
+            tile = new MappingSpriteTile();
+            tile.OnTileClicked += OnTileClicked;
+        }
+
+        var entry = _visibleEntries[index];
+        var textures = GetCachedTextures(entry.Prototype.Prototype);
+        var modulate = entry.Prototype.Prototype is DecalPrototype ? _decalTintColor : Color.White;
+        var selected = SelectedPrototype != null && ReferenceEquals(entry.Prototype, SelectedPrototype);
+
+        tile.Bind(entry, textures, modulate, selected);
+        return tile;
     }
 
     private Control BindRow(int index, Control? recycled)
@@ -248,6 +362,14 @@ public sealed partial class MappingPrototypeList : ContentControl
         var result = _scratchTextures.Count > 0 ? _scratchTextures.ToArray() : Array.Empty<Texture>();
         _textureCache[prototype] = result;
         return result;
+    }
+
+    private void OnTileClicked(MappingSpriteTile tile)
+    {
+        if (tile.Entry is not { } entry)
+            return;
+
+        EntryClicked?.Invoke(entry);
     }
 
     private void OnRowClicked(MappingSpawnButton row)

@@ -51,7 +51,7 @@ public sealed partial class ClientZMovementSystem : SharedZMovementSystem
         if (_player.LocalEntity is not { Valid: true })
             return;
 
-        RaiseNetworkEvent(new ZMoveRequestEvent(deltaZ));
+        RaisePredictiveEvent(new ZMoveRequestEvent(deltaZ));
     }
 
     private bool HandleLookUpSupportClimbClick(in PointerInputCmdHandler.PointerInputCmdArgs args)
@@ -71,7 +71,7 @@ public sealed partial class ClientZMovementSystem : SharedZMovementSystem
         if (!CanClimbUpOntoTile(user, args.Coordinates, out _, out _))
             return false;
 
-        RaiseNetworkEvent(new ZClimbUpTileRequestEvent(GetNetCoordinates(args.Coordinates)));
+        RaisePredictiveEvent(new ZClimbUpTileRequestEvent(GetNetCoordinates(args.Coordinates)));
         return true;
     }
 }

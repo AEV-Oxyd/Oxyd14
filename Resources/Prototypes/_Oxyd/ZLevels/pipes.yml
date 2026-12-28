@@ -16,9 +16,19 @@
         up: true
         down: true
   - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
     layers:
-    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+    - sprite: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
       state: pipeFourway
       map: [ "enum.PipeVisualLayers.Pipe" ]
+  - type: ZRiserVisualizer
+    upState: pipe_up
+    downState: pipe_down
+    usePipeColor: true
   - type: AtmosPipeLayers
     pipeLayer: 0
+    spriteLayersRsiPaths:
+      enum.PipeVisualLayers.Pipe:
+        Primary: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
+        Secondary: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
+        Tertiary: _Oxyd/Structures/ZLevels/pipe_vertical.rsi

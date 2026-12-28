@@ -233,6 +233,33 @@ public sealed partial class SharedZStairSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnTileChanged(ref TileChangedEvent args)
+    {
+        if (args.Changes.Length == 0 || Count<ZStairComponent>() == 0)
+            return;
+
+        var gridUid = args.Entity.Owner;
+        var grid = args.Entity.Comp;
+        for (var i = 0; i < args.Changes.Length; i++)
+        {
+            var tile = args.Changes[i].GridIndices;
+            RelinkStairsOnTile(gridUid, grid, tile);
+            if (_zLevels.TryResolveAlignedTile(gridUid, tile, -1, out var belowGridUid, out var belowGrid, out var belowTile))
+                RelinkStairsOnTile(belowGridUid, belowGrid, belowTile);
+        }
+    }
+
+    private void RelinkStairsOnTile(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+    {
+        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
+        while (anchored.MoveNext(out var candidate))
+        {
+            if (_stairQuery.TryComp(candidate.Value, out var stair))
+                TryAutoLink((candidate.Value, stair));
+        }
+    }
+
+    [SubscribeLocalEvent]
     private void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
     {
         var query = EntityQueryEnumerator<ZStairComponent, TransformComponent>();
@@ -277,10 +304,10 @@ public sealed partial class SharedZStairSystem : EntitySystem
     }
 
     /// <summary>
-    /// Attempts to pair <paramref name="ent"/> with its offset complementary teleport stair on <c>z ± 1</c>:
+    /// Attempts to pair <paramref name="ent"/> with its directly stacked complementary teleport stair on <c>z ± 1</c>:
     /// a lower teleport stair (<c>!IsUpper</c>) at <c>tile</c> on Deck <c>z</c> pairs ONLY with an opposite-facing
-    /// upper teleport stair (<c>IsUpper</c>, rotated 180° so its sprite faces its entry side) at
-    /// <c>tile + forwardDir</c> on Deck <c>z + 1</c> (1 level up + 1 tile ahead, never directly stacked on top).
+    /// upper teleport stair (<c>IsUpper</c>, rotated 180° so its sprite faces its entry side) directly above at
+    /// <c>tile</c> on Deck <c>z + 1</c>, AND only when the tile between them (on Deck <c>z + 1</c>) is open.
     /// </summary>
     public bool TryAutoLink(Entity<ZStairComponent> ent)
     {
@@ -297,11 +324,18 @@ public sealed partial class SharedZStairSystem : EntitySystem
 
         var deltaZ = ent.Comp.IsUpper ? -1 : 1;
         var tile = _map.LocalToTile(gridUid, grid, xform.Coordinates);
+
+        if (!_zLevels.IsVerticalPassageOpen(gridUid, grid, tile, deltaZ))
+        {
+            Unlink(ent);
+            return false;
+        }
+
         var forwardTileDir = GetLocalForwardTileDir(ent.Owner, xform);
 
-        // Both lower and upper teleport stairs look 1 tile ahead in their own travel direction (+forwardTileDir)
-        // on the adjacent deck, and require the partner to face back toward the shared seam (-forwardTileDir).
-        var partnerSearchTile = tile + forwardTileDir;
+        // Lower and upper teleport stairs are stacked directly above/below one another at the same tile,
+        // facing opposite directions (each entered from its own approach step side).
+        var partnerSearchTile = tile;
 
         if (!_zLevels.TryResolveAlignedTile(gridUid, partnerSearchTile, deltaZ, out var targetGridUid, out var targetGrid, out var targetTile))
         {
@@ -503,6 +537,13 @@ public sealed partial class SharedZStairSystem : EntitySystem
             return false;
 
         var deltaZ = stair.Comp.IsUpper ? -1 : 1;
+        if (xform.GridUid is { } gridUid &&
+            _gridQuery.TryComp(gridUid, out var grid) &&
+            !_zLevels.IsVerticalPassageOpen(gridUid, grid, _map.LocalToTile(gridUid, grid, xform.Coordinates), deltaZ))
+        {
+            return false;
+        }
+
         if (xform.MapUid is not { } sourceMapUid ||
             !_zLevels.TryGetMapOffset(sourceMapUid, deltaZ, out var targetMapUid) ||
             !TryComp<MapComponent>(targetMapUid, out var targetMapComp))
@@ -862,6 +903,13 @@ public sealed partial class SharedZStairSystem : EntitySystem
         if (lowerStair.Comp.IsUpper || !_xformQuery.TryComp(lowerStair.Owner, out var xform) || !xform.Anchored)
             return false;
 
+        if (xform.GridUid is { } gridUid &&
+            _gridQuery.TryComp(gridUid, out var grid) &&
+            !_zLevels.IsVerticalPassageOpen(gridUid, grid, _map.LocalToTile(gridUid, grid, xform.Coordinates), +1))
+        {
+            return false;
+        }
+
         if (xform.MapUid is not { } lowerMapUid ||
             !_zLevels.TryGetMapOffset(lowerMapUid, 1, out var upperMapUid) ||
             !TryComp<MapComponent>(upperMapUid, out var upperMapComp))
@@ -912,6 +960,13 @@ public sealed partial class SharedZStairSystem : EntitySystem
 
         if (!upperStair.Comp.IsUpper || !_xformQuery.TryComp(upperStair.Owner, out var xform) || !xform.Anchored)
             return false;
+
+        if (xform.GridUid is { } gridUid &&
+            _gridQuery.TryComp(gridUid, out var grid) &&
+            !_zLevels.IsVerticalPassageOpen(gridUid, grid, _map.LocalToTile(gridUid, grid, xform.Coordinates), -1))
+        {
+            return false;
+        }
 
         if (xform.MapUid is not { } upperMapUid ||
             !_zLevels.TryGetMapOffset(upperMapUid, -1, out var lowerMapUid) ||
@@ -1394,7 +1449,7 @@ public sealed partial class SharedZStairSystem : EntitySystem
         var along = Vector2.Dot(rel, pointingDir);
         var lateral = Math.Clamp(Vector2.Dot(rel, perp), -0.45f, 0.45f);
 
-        pairedMouthWorldPos = pairedWorldPos - pointingDir * StairPairedMouthInset + perp * lateral;
+        pairedMouthWorldPos = pairedWorldPos + pointingDir * StairPairedMouthInset + perp * lateral;
         var overshoot = MathF.Max(0f, along - StairSeamAdvanceOffset);
         destWorldPos = pairedMouthWorldPos + pointingDir * overshoot;
     }

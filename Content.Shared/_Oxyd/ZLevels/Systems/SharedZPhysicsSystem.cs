@@ -3,10 +3,13 @@ using Content.Shared._Oxyd.ZLevels.Combat;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
 using Content.Shared._Oxyd.ZLevels.Stairs;
+using Content.Shared.Conveyor;
 using Content.Shared.Gravity;
 using Content.Shared.Maps;
 using Content.Shared.Movement.Components;
 using Content.Shared.Physics;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -30,6 +33,7 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private INetManager _net = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedZLevelsSystem _zLevels = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -44,6 +48,7 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
     private EntityQuery<ZLevelHighGroundComponent> _highGroundQuery;
     private EntityQuery<ZStairComponent> _stairQuery;
     private EntityQuery<ZStairStepComponent> _stairStepQuery;
+    private EntityQuery<ConveyorComponent> _conveyorQuery;
     private EntityQuery<ZHeightBoundsComponent> _zHeightBoundsQuery;
     private EntityQuery<PhysicsComponent> _physicsQuery;
     private EntityQuery<FixturesComponent> _fixturesQuery;
@@ -90,6 +95,7 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
     private const int SolidFloorSupportLayers = (int) (CollisionGroup.Impassable | CollisionGroup.HighImpassable);
 
     private static readonly TimeSpan StairReentryGrace = TimeSpan.FromSeconds(0.25);
+    private static readonly SoundSpecifier FallThroughSound = new SoundPathSpecifier("/Audio/Effects/falling.ogg");
 
     private readonly List<EntityUid> _activeScratch = new();
     private readonly List<EntityUid> _toDeactivate = new();
@@ -105,6 +111,7 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
         _highGroundQuery = GetEntityQuery<ZLevelHighGroundComponent>();
         _stairQuery = GetEntityQuery<ZStairComponent>();
         _stairStepQuery = GetEntityQuery<ZStairStepComponent>();
+        _conveyorQuery = GetEntityQuery<ConveyorComponent>();
         _zHeightBoundsQuery = GetEntityQuery<ZHeightBoundsComponent>();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
         _fixturesQuery = GetEntityQuery<FixturesComponent>();
@@ -653,6 +660,13 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
                             zPhys.AscendingStair = false;
                             zPhys.DescendingStair = false;
                             zPhys.CachedStickyGround = false;
+
+                            var pitch = MathF.Max(0.75f, 1.0f - (zPhys.DecksFallen - 1) * 0.06f);
+                            _audio.PlayPredicted(
+                                FallThroughSound,
+                                uid,
+                                uid,
+                                AudioParams.Default.WithVolume(-3f).WithPitchScale(pitch).WithVariation(0.08f));
                         }
 
                         Dirty(uid, zPhys);
@@ -825,16 +839,18 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
 
                     if (deltaZ > 0)
                     {
-                        // Ascending from ZStairLower onto offset ZStairUpper (+1 tile ahead):
-                        // land smoothly on ZStairUpper's lower entry zone without pulling fast sprinters back.
-                        var destAlong = Math.Clamp(MathF.Max(alongInTarget, -0.20f), -0.20f, 0.40f);
+                        // Ascending from ZStairLower onto stacked ZStairUpper directly above:
+                        // land cleanly on ZStairUpper's upper exit half (upperDescentProgress <= 0.35 < 0.62)
+                        // so players never bounce back down.
+                        var destAlong = Math.Clamp(MathF.Max(alongInTarget, 0.15f), 0.15f, 0.42f);
                         destLocalPos = targetCenter + dir * destAlong + perp * lateral;
                     }
                     else
                     {
-                        // Descending from ZStairUpper onto offset ZStairLower (-1 tile back):
-                        // land smoothly on ZStairLower's upper ramp zone without pulling fast sprinters back.
-                        var destAlong = Math.Clamp(MathF.Min(alongInTarget, 0.20f), -0.40f, 0.20f);
+                        // Descending from ZStairUpper onto stacked ZStairLower directly below:
+                        // land cleanly on ZStairLower's lower ramp half (height <= 0.69 < 0.82)
+                        // so players never bounce back up.
+                        var destAlong = Math.Clamp(MathF.Min(alongInTarget, -0.12f), -0.42f, -0.12f);
                         destLocalPos = targetCenter + dir * destAlong + perp * lateral;
                     }
                 }
@@ -932,8 +948,9 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
             var tileCenterLocal = _map.GridTileToLocal(gridUid, grid, tileIndices).Position;
             var offsetFromCenter = xform.LocalPosition - tileCenterLocal;
 
-            // Check anchored high-ground / stair entities first
+            // Check anchored high-ground / stair / conveyor entities first
             var foundHighGround = false;
+            var hasConveyorSupport = false;
             var maxHeight = 0f;
             var upperAscentDir = Vector2.Zero;
             EntityUid? upperPairedLower = null;
@@ -941,6 +958,9 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
             var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tileIndices);
             while (anchored.MoveNext(out var anchoredUid))
             {
+                if (_conveyorQuery.HasComp(anchoredUid.Value))
+                    hasConveyorSupport = true;
+
                 if (_stairQuery.TryComp(anchoredUid.Value, out var upperStair) &&
                     upperStair.IsUpper &&
                     upperStair.IsTeleportTile &&
@@ -985,8 +1005,9 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
                     }
                     else
                     {
-                        // Non-stair high-ground ramp (e.g., VerticalConveyorUp)
-                        canTeleportUp = true;
+                        // Non-stair high-ground ramp (e.g., ConveyorRamp): requires an open tile above
+                        // so cargo cannot pass through solid plating.
+                        canTeleportUp = _zLevels.IsVerticalPassageOpen(gridUid, grid, tileIndices, +1);
                         pairedStairUid = null;
                     }
 
@@ -1012,6 +1033,9 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
                 pairedStairUid = upperPairedLower;
                 return true;
             }
+
+            if (hasConveyorSupport)
+                return true;
 
             if (HasSolidFloorAtTile(gridUid, grid, tileIndices))
                 return true;
@@ -1083,6 +1107,10 @@ public sealed partial class SharedZPhysicsSystem : EntitySystem
                         continue;
 
                     pairedUpperStair = pairedUpper;
+                }
+                else if (!_zLevels.IsVerticalPassageOpen(gridUid, grid, tileIndices, +1))
+                {
+                    continue;
                 }
             }
 

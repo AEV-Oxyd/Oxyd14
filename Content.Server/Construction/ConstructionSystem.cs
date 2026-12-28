@@ -1,3 +1,4 @@
+using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Server.Construction.Components;
 using Content.Server.Stack;
 using Content.Shared.Construction;
@@ -20,6 +21,7 @@ namespace Content.Server.Construction
         [Dependency] private ContainerSystem _container = default!;
         [Dependency] private StackSystem _stackSystem = default!;
         [Dependency] private SharedToolSystem _toolSystem = default!;
+        [Dependency] private ServerZLevelsSystem _zLevels = default!;
 
         public override void Initialize()
         {

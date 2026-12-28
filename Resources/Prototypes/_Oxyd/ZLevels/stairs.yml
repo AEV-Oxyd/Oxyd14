@@ -1,5 +1,5 @@
 # ==============================================================================
-# Multi-Z 4-Entity Offset Staircase Prototypes
+# Multi-Z 4-Entity Stacked-Center Staircase Prototypes
 # Transform LocalRotation on EVERY stair piece points toward its ENTRY side
 # (matching Structures/stairs.rsi 4-directional sprites natively):
 #   Angle.Zero (0 deg / South)   -> enter from South, travel North (+Y)
@@ -9,9 +9,9 @@
 #
 # Example North-ascending staircase (ascent D = +Y):
 #   1) ZStairStepUp   at (tile - D, Z = 0), rot = 0 deg   (enter South)
-#   2) ZStairLower    at (tile,     Z = 0), rot = 0 deg   (enter South, tele up)
-#   3) ZStairUpper    at (tile + D, Z = 1), rot = 180 deg (enter North, tele down)
-#   4) ZStairStepDown at (tile + 2D, Z = 1), rot = 180 deg (enter North)
+#   2) ZStairLower    at (tile,     Z = 0), rot = 0 deg   (enter South, tele up, below ZStairUpper)
+#   3) ZStairUpper    at (tile,     Z = 1), rot = 180 deg (enter North, tele down, above ZStairLower, open tile)
+#   4) ZStairStepDown at (tile + D, Z = 1), rot = 180 deg (enter North)
 # ==============================================================================
 
 - type: entity
@@ -48,7 +48,7 @@
   parent: BaseStructure
   id: ZStairLower
   name: stairs (up)
-  description: The ascending teleport stair tile leading to the deck above (+1 tile ahead).
+  description: The ascending teleport stair tile leading to the deck above (directly below the upper stair over an open tile).
   placement:
     mode: SnapgridCenter
   components:
@@ -101,7 +101,7 @@
   parent: BaseStructure
   id: ZStairUpper
   name: stairs (down)
-  description: The descending teleport stair tile leading to the deck below (+1 tile ahead in its travel direction).
+  description: The descending teleport stair tile leading to the deck below (directly above the lower stair over an open tile).
   placement:
     mode: SnapgridCenter
   components:

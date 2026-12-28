@@ -19,7 +19,10 @@ public sealed partial class DeviceGuidRegistryComponent : Component
 
 public sealed partial class DeviceGuidSystem : EntitySystem
 {
+    [Dependency] private SharedMapSystem _map = default!;
+
     [Dependency] private EntityQuery<EmbeddedComputerHostComponent> _hostQuery = default!;
+    [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
     private bool TryGetRegistry(out DeviceGuidRegistryComponent? registry)
     {
@@ -53,6 +56,20 @@ public sealed partial class DeviceGuidSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStartup(Entity<DeviceGuidComponent> ent, ref ComponentStartup args)
     {
+        // Avoid baking random GUIDs into uninitialized mapping maps on ComponentStartup.
+        // Pre-assigned GUIDs (from YAML or mapper config) are still validated & registered immediately,
+        // while blank GUIDs are generated once the map initializes (or on demand via GetGuid).
+        if (string.IsNullOrEmpty(ent.Comp.Guid))
+        {
+            if (LifeStage(ent.Owner) < EntityLifeStage.MapInitialized &&
+                (!_xformQuery.TryComp(ent.Owner, out var xform) ||
+                 xform.MapID == MapId.Nullspace ||
+                 !_map.IsInitialized(xform.MapID)))
+            {
+                return;
+            }
+        }
+
         EnsureGuid(ent.Owner, ent.Comp);
     }
 
@@ -80,7 +97,21 @@ public sealed partial class DeviceGuidSystem : EntitySystem
     public void EnsureGuid(EntityUid uid, DeviceGuidComponent comp)
     {
         var map = GetRegistryMap();
-        if (string.IsNullOrEmpty(comp.Guid))
+        var needsGeneration = string.IsNullOrEmpty(comp.Guid);
+
+        if (!needsGeneration &&
+            map.TryGetValue(comp.Guid, out var existing) &&
+            existing != uid &&
+            Exists(existing) &&
+            !TerminatingOrDeleted(existing))
+        {
+            // A pre-assigned/saved GUID collided with another live entity (e.g. duplicated shuttle/ruin
+            // or copy-pasted entity). Regenerate a unique GUID so neither device is orphaned in the registry.
+            Log.Warning($"Duplicate DeviceGuid '{comp.Guid}' on {ToPrettyString(uid)} (already owned by {ToPrettyString(existing)}); regenerating.");
+            needsGeneration = true;
+        }
+
+        if (needsGeneration)
         {
             string candidate;
             do
@@ -107,6 +138,63 @@ public sealed partial class DeviceGuidSystem : EntitySystem
             EnsureGuid(uid, comp);
 
         return comp.Guid;
+    }
+
+    public bool TrySetGuid(EntityUid uid, string newGuid, out string error)
+    {
+        error = string.Empty;
+
+        // Resolve through the embedded computer entity when called with a host machine, matching GetGuid.
+        if (_hostQuery.TryComp(uid, out var host) && host.ComputerEntity is { Valid: true } compUid && Exists(compUid))
+            uid = compUid;
+
+        if (!Exists(uid) || TerminatingOrDeleted(uid))
+        {
+            error = "ERROR: Target entity no longer exists.";
+            return false;
+        }
+
+        var clean = newGuid.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(clean))
+        {
+            error = "ERROR: GUID cannot be empty.";
+            return false;
+        }
+
+        if (clean.Length > 16)
+            clean = clean[..16];
+
+        for (var i = 0; i < clean.Length; i++)
+        {
+            var c = clean[i];
+            if (!char.IsLetterOrDigit(c) && c != '-' && c != '_')
+            {
+                error = "ERROR: GUID may only contain letters, digits, '-' or '_'.";
+                return false;
+            }
+        }
+
+        var map = GetRegistryMap();
+        if (map.TryGetValue(clean, out var existing) &&
+            existing != uid &&
+            Exists(existing) &&
+            !TerminatingOrDeleted(existing))
+        {
+            error = $"ERROR: GUID '{clean}' is already in use by another device.";
+            return false;
+        }
+
+        var comp = EnsureComp<DeviceGuidComponent>(uid);
+        if (!string.IsNullOrEmpty(comp.Guid) &&
+            map.TryGetValue(comp.Guid, out var oldOwner) &&
+            oldOwner == uid)
+        {
+            map.Remove(comp.Guid);
+        }
+
+        comp.Guid = clean;
+        map[clean] = uid;
+        return true;
     }
 
     public bool TryGetEntityByGuid(string guid, [NotNullWhen(true)] out EntityUid? entity)

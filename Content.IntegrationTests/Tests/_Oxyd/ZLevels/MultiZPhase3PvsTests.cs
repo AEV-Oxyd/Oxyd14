@@ -484,8 +484,9 @@ public sealed partial class MultiZPhase3PvsTests : GameTest
             sZLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
             sZLevels.AttachDeckGrid(assembly.Owner, gridPos1Uid, 1);
 
+            sMapSys.SetTile(gridPos1Uid, gridPos1.Comp, new Vector2i(22, 20), new Tile(openSpaceId));
             sEntMan.SpawnAtPosition("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(22.5f, 20.5f)));
-            sEntMan.SpawnAtPosition("ZStairUpper", new EntityCoordinates(gridPos1Uid, new Vector2(22.5f, 21.5f)), Angle.FromDegrees(180));
+            sEntMan.SpawnAtPosition("ZStairUpper", new EntityCoordinates(gridPos1Uid, new Vector2(22.5f, 20.5f)), Angle.FromDegrees(180));
 
             // Place decals in distant chunks on Deck -1 and Deck +1 (15 tiles away, beyond deadband edge)
             Assert.That(sDecals.TryAddDecal("WoodTrimThinBox", new EntityCoordinates(gridNeg1Uid, new Vector2(6, 20)), out _), Is.True);

@@ -1,6 +1,7 @@
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Network;
 
 namespace Content.Shared._Oxyd.ZLevels.Systems;
 
@@ -10,6 +11,8 @@ namespace Content.Shared._Oxyd.ZLevels.Systems;
 /// </summary>
 public sealed partial class SharedZNetworkRiserSystem : EntitySystem
 {
+    [Dependency] private INetManager _net = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
@@ -39,7 +42,7 @@ public sealed partial class SharedZNetworkRiserSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnRiserShutdown(Entity<ZNetworkRiserComponent> ent, ref ComponentShutdown args)
     {
-        InvalidateRiserTopology(ent.Owner);
+        InvalidateRiserTopology(ent.Owner, excludedUid: ent.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -55,9 +58,54 @@ public sealed partial class SharedZNetworkRiserSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnTileChanged(ref TileChangedEvent args)
+    {
+        if (args.Changes.Length == 0 || Count<ZNetworkRiserComponent>() == 0)
+            return;
+
+        var gridUid = args.Entity.Owner;
+        var grid = args.Entity.Comp;
+        var affected = false;
+
+        for (var i = 0; i < args.Changes.Length; i++)
+        {
+            var tile = args.Changes[i].GridIndices;
+            if (HasRiserOnTile(gridUid, grid, tile) ||
+                (_zLevels.TryResolveAlignedTile(gridUid, tile, -1, out var belowGridUid, out var belowGrid, out var belowTile) &&
+                 HasRiserOnTile(belowGridUid, belowGrid, belowTile)))
+            {
+                affected = true;
+                break;
+            }
+        }
+
+        if (!affected)
+            return;
+
+        _cacheDirty = true;
+        UpdateAllRiserVisuals();
+        EntityUid? assemblyUid = _zLevels.TryGetMultiZAssembly(gridUid, out var assembly) ? assembly.Owner : null;
+        var ev = new ZNetworkRiserTopologyChangedEvent(gridUid, assemblyUid);
+        RaiseLocalEvent(ref ev);
+    }
+
+    private bool HasRiserOnTile(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+    {
+        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tile);
+        while (anchored.MoveNext(out var candidate))
+        {
+            if (_riserQuery.HasComp(candidate.Value))
+                return true;
+        }
+
+        return false;
+    }
+
+    [SubscribeLocalEvent]
     private void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
     {
         _cacheDirty = true;
+        UpdateAllRiserVisuals();
         var ev = new ZNetworkRiserTopologyChangedEvent(args.DeckGridUid, args.AssemblyUid);
         RaiseLocalEvent(ref ev);
     }
@@ -160,9 +208,10 @@ public sealed partial class SharedZNetworkRiserSystem : EntitySystem
         }
     }
 
-    private void InvalidateRiserTopology(EntityUid riserUid, EntityUid? fallbackGridUid = null)
+    private void InvalidateRiserTopology(EntityUid riserUid, EntityUid? fallbackGridUid = null, EntityUid? excludedUid = null)
     {
         _cacheDirty = true;
+        UpdateAllRiserVisuals(excludedUid);
 
         EntityUid gridUid = EntityUid.Invalid;
         if (_xformQuery.TryComp(riserUid, out var xform) && xform.GridUid is { Valid: true } g)
@@ -176,6 +225,76 @@ public sealed partial class SharedZNetworkRiserSystem : EntitySystem
 
         var ev = new ZNetworkRiserTopologyChangedEvent(gridUid, assemblyUid);
         RaiseLocalEvent(ref ev);
+    }
+
+    private void UpdateAllRiserVisuals(EntityUid? excludedUid = null)
+    {
+        if (_net.IsClient)
+            return;
+
+        var query = EntityQueryEnumerator<ZNetworkRiserComponent, TransformComponent, AppearanceComponent>();
+        while (query.MoveNext(out var uid, out var riser, out var xform, out var appearance))
+        {
+            if (uid == excludedUid || TerminatingOrDeleted(uid))
+                continue;
+
+            var flags = ComputeRiserConnections(uid, riser, xform, excludedUid);
+            _appearance.SetData(uid, ZRiserVisuals.ConnectedDirections, flags, appearance);
+        }
+    }
+
+    private ZRiserConnectionFlags ComputeRiserConnections(
+        EntityUid uid,
+        ZNetworkRiserComponent riser,
+        TransformComponent xform,
+        EntityUid? excludedUid)
+    {
+        if (!riser.Intact || !xform.Anchored)
+            return ZRiserConnectionFlags.None;
+
+        if (xform.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var grid))
+            return ZRiserConnectionFlags.None;
+
+        var tile = _map.LocalToTile(gridUid, grid, xform.Coordinates);
+        var flags = ZRiserConnectionFlags.None;
+
+        if (riser.Up && HasComplementaryRiser(uid, gridUid, grid, tile, +1, excludedUid))
+            flags |= ZRiserConnectionFlags.Up;
+
+        if (riser.Down && HasComplementaryRiser(uid, gridUid, grid, tile, -1, excludedUid))
+            flags |= ZRiserConnectionFlags.Down;
+
+        return flags;
+    }
+
+    private bool HasComplementaryRiser(
+        EntityUid sourceUid,
+        EntityUid gridUid,
+        MapGridComponent grid,
+        Vector2i tile,
+        int deltaZ,
+        EntityUid? excludedUid)
+    {
+        if (!_zLevels.IsVerticalPassageOpen(gridUid, grid, tile, deltaZ))
+            return false;
+
+        if (!_zLevels.TryResolveAlignedTile(gridUid, tile, deltaZ, out var targetGridUid, out var targetGrid, out var targetTile))
+            return false;
+
+        foreach (var candidate in _map.GetAnchoredEntities(targetGridUid, targetGrid, targetTile))
+        {
+            if (candidate == sourceUid || candidate == excludedUid || TerminatingOrDeleted(candidate))
+                continue;
+
+            if (!_riserQuery.TryComp(candidate, out var other) || !other.Intact)
+                continue;
+
+            var complementary = deltaZ > 0 ? other.Down : other.Up;
+            if (complementary)
+                return true;
+        }
+
+        return false;
     }
 
     private void EnsureCacheBuilt()
@@ -198,14 +317,17 @@ public sealed partial class SharedZNetworkRiserSystem : EntitySystem
             var tile = _map.LocalToTile(gridUid, grid, xform.Coordinates);
 
             if (riser.Up)
-                TryRegisterPair(uid, gridUid, tile, +1);
+                TryRegisterPair(uid, gridUid, grid, tile, +1);
             if (riser.Down)
-                TryRegisterPair(uid, gridUid, tile, -1);
+                TryRegisterPair(uid, gridUid, grid, tile, -1);
         }
     }
 
-    private void TryRegisterPair(EntityUid sourceUid, EntityUid gridUid, Vector2i tile, int deltaZ)
+    private void TryRegisterPair(EntityUid sourceUid, EntityUid gridUid, MapGridComponent grid, Vector2i tile, int deltaZ)
     {
+        if (!_zLevels.IsVerticalPassageOpen(gridUid, grid, tile, deltaZ))
+            return;
+
         if (!_zLevels.TryResolveAlignedTile(gridUid, tile, deltaZ, out var targetGridUid, out var targetGrid, out var targetTile))
             return;
 

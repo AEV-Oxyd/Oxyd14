@@ -24,7 +24,7 @@ public sealed partial class VerticalConveyorComponent : Component
     /// <summary>
     /// Whether the underlying <c>ConveyorComponent</c> must be powered and active to lift cargo.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public bool RequirePower = true;
 }
 
@@ -32,12 +32,21 @@ public sealed partial class VerticalConveyorComponent : Component
 /// Active component marker attached to cargo currently riding a <see cref="VerticalConveyorComponent"/>
 /// between decks. Strictly follows the Active Component pattern (zero polling of idle conveyors).
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class ActiveVerticalConveyorCargoComponent : Component
 {
+    [AutoNetworkedField]
     public EntityUid SourceConveyor;
+
+    [AutoNetworkedField]
     public EntityUid TargetConveyor;
+
+    [AutoNetworkedField]
     public int VerticalOffset;
+
+    [AutoNetworkedField]
     public float Elapsed;
+
+    [AutoNetworkedField]
     public float Duration;
 }

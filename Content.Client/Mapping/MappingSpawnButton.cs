@@ -290,3 +290,169 @@ public sealed class MappingSpawnButton : ContentControl
         }
     }
 }
+
+/// <summary>
+/// Recycled sprite-only grid cell control for <see cref="MappingPrototypeList"/> when browsing
+/// decals or floor tiles in grid view, built strictly from Content controls.
+/// </summary>
+public sealed class MappingSpriteTile : ContentControl
+{
+    private static readonly StyleBoxFlat StyleNormal = new()
+    {
+        BackgroundColor = Color.FromHex("#151D28"),
+        BorderColor = Color.FromHex("#243244"),
+        BorderThickness = new Thickness(1),
+    };
+
+    private static readonly StyleBoxFlat StyleHover = new()
+    {
+        BackgroundColor = Color.FromHex("#1C2F44"),
+        BorderColor = Color.FromHex("#00B8DE"),
+        BorderThickness = new Thickness(1),
+    };
+
+    private static readonly StyleBoxFlat StyleSelected = new()
+    {
+        BackgroundColor = Color.FromHex("#00D4FF38"),
+        BorderColor = Color.FromHex("#00D4FF"),
+        BorderThickness = new Thickness(2),
+    };
+
+    private readonly ContentPanelContainer _bgPanel;
+    private bool _hovered;
+    private bool _selected;
+
+    public MappingTreeEntry? Entry;
+    public ContentLayeredTextureRect Texture { get; }
+    public ContentLabel FallbackLabel { get; }
+
+    public event Action<MappingSpriteTile>? OnTileClicked;
+
+    public MappingSpriteTile()
+    {
+        HorizontalExpand = true;
+        VerticalExpand = true;
+        RectClipContent = true;
+        MouseFilter = MouseFilterMode.Stop;
+        TooltipDelay = 0.2f;
+
+        _bgPanel = new ContentPanelContainer
+        {
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            RectClipContent = true,
+            MouseFilter = MouseFilterMode.Ignore,
+            PanelOverride = StyleNormal,
+        };
+
+        var center = new ContentBoxContainer
+        {
+            Orientation = ContentBoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            Margin = new Thickness(3),
+            RectClipContent = true,
+            MouseFilter = MouseFilterMode.Ignore,
+        };
+
+        Texture = new ContentLayeredTextureRect
+        {
+            DisplaySize = new Vector2(40, 40),
+            MinSize = new Vector2(40, 40),
+            MaxSize = new Vector2(40, 40),
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false,
+        };
+
+        FallbackLabel = new ContentLabel
+        {
+            WordWrap = true,
+            ClipText = true,
+            Selectable = false,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            HorizontalAlignment = HAlignment.Center,
+            VerticalAlignment = VAlignment.Center,
+            FontColorOverride = Color.FromHex("#A8C4D8"),
+            MouseFilter = MouseFilterMode.Ignore,
+            Visible = false,
+        };
+
+        center.AddChild(Texture);
+        center.AddChild(FallbackLabel);
+        _bgPanel.AddChild(center);
+        AddChild(_bgPanel);
+    }
+
+    public void Bind(
+        MappingTreeEntry entry,
+        IReadOnlyList<Texture>? textures,
+        Color textureModulate,
+        bool selected)
+    {
+        Entry = entry;
+        _selected = selected;
+
+        if (textures is { Count: > 0 })
+        {
+            Texture.Visible = true;
+            Texture.TextureModulate = textureModulate;
+            Texture.SetTextures(textures);
+            FallbackLabel.Visible = false;
+        }
+        else
+        {
+            Texture.Visible = false;
+            Texture.TextureModulate = Color.White;
+            Texture.ClearTextures();
+            FallbackLabel.Text = entry.Prototype.Name;
+            FallbackLabel.Visible = true;
+        }
+
+        ToolTip = entry.Prototype.Prototype != null
+            ? $"{entry.Prototype.Name}\n{entry.Prototype.Prototype.ID}"
+            : entry.Prototype.Name;
+
+        UpdateVisualState();
+    }
+
+    protected override void MouseEntered()
+    {
+        base.MouseEntered();
+        _hovered = true;
+        UpdateVisualState();
+    }
+
+    protected override void MouseExited()
+    {
+        base.MouseExited();
+        _hovered = false;
+        UpdateVisualState();
+    }
+
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindDown(args);
+
+        if (args.Handled || args.Function != EngineKeyFunctions.UIClick)
+            return;
+
+        UserInterfaceManager.ClickSound();
+        OnTileClicked?.Invoke(this);
+        args.Handle();
+    }
+
+    private void UpdateVisualState()
+    {
+        if (_selected)
+            _bgPanel.PanelOverride = StyleSelected;
+        else if (_hovered)
+            _bgPanel.PanelOverride = StyleHover;
+        else
+            _bgPanel.PanelOverride = StyleNormal;
+    }
+}

@@ -190,8 +190,12 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
         // 4) Railings around NW Open-Floor Void Pit (25..26, 9..11)
         SpawnPitRailings(gridUid, 25, 26, 9, 11, leaveSouthGapX: null);
 
-        // 5) Stairs UP to Deck 0 at (37, 10) ascending North (0 deg)
+        // 5) Stacked stairs UP to Deck 0:
+        //    - 1x wide at (37, 10) ascending North (0 deg)
+        //    - 2x wide at (30..31, 2) ascending North (0 deg)
         SpawnOnTile(gridUid, "ZStairLower", 37, 10, Angle.Zero, "stairs up (to Deck 0)");
+        SpawnOnTile(gridUid, "ZStairLower", 30, 2, Angle.Zero, "2x wide stairs up (to Deck 0)");
+        SpawnOnTile(gridUid, "ZStairLower", 31, 2, Angle.Zero, "2x wide stairs up (to Deck 0)");
 
         // 6) 3-Deck Ladders at (32, 12) and East Wing (41, 12)
         SpawnOnTile(gridUid, "ZLadder", 32, 12, Angle.Zero, "central ladder (Deck -1 -> Deck 0)");
@@ -253,12 +257,12 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
         {
             for (var y = MinY + 1; y <= MaxY - 1; y++)
             {
-                if (IsMainOpenPit(x, y))
+                if (IsMainOpenPit(x, y) || IsMainRiserOpenTile(x, y))
                 {
                     ClearEntitiesOnTile(gridUid, grid, new Vector2i(x, y), removeAirlocks: false, removeLights: true);
                     _map.SetTile(gridUid, grid, new Vector2i(x, y), new Tile(openSpace));
                 }
-                else if (x == 37 && y == 11)
+                else if (IsMainStairwellOpenTile(x, y))
                 {
                     ClearEntitiesOnTile(gridUid, grid, new Vector2i(x, y), removeAirlocks: false, removeLights: true);
                     _map.SetTile(gridUid, grid, new Vector2i(x, y), new Tile(stairwellOpen));
@@ -298,11 +302,18 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
         // 5) Railings around NW Open-Floor Space Pit (25..26, 9..11)
         SpawnPitRailings(gridUid, 25, 26, 9, 11, leaveSouthGapX: null);
 
-        // 6) Offset 4-entity stairs (each piece's sprite faces its entry side):
-        //    - UP to Deck +1: ZStairStepUp (30,9) & ZStairLower (30,10) face South (0°) -> ZStairUpper (30,11) & ZStairStepDown (30,12) face North (180°)
-        //    - DOWN to Deck -1: ZStairStepDown (37,12) & ZStairUpper (37,11) face North (180°) -> ZStairLower (37,10) & ZStairStepUp (37,9) face South (0°)
+        // 6) Stacked 4-entity stairs (ZStairUpper directly above ZStairLower over StairwellOpen):
+        //    - 1x UP to Deck +1: (30, 10) facing South (0°) <-> Deck +1 (30, 10) facing North (180°)
+        //    - 1x DOWN to Deck -1: (37, 10) facing North (180°) <-> Deck -1 (37, 10) facing South (0°)
+        //    - 2x wide DOWN to Deck -1: (30..31, 2) facing North (180°) <-> Deck -1 (30..31, 2) facing South (0°)
+        //    - 3x wide UP to Deck +1: (33..35, 10) facing South (0°) <-> Deck +1 (33..35, 10) facing North (180°)
         SpawnOnTile(gridUid, "ZStairLower", 30, 10, Angle.Zero, "stairs up (to Deck +1 Atrium)");
-        SpawnOnTile(gridUid, "ZStairUpper", 37, 11, Angle.FromDegrees(180), "stairs down (to Deck -1 Sublevel)");
+        SpawnOnTile(gridUid, "ZStairUpper", 37, 10, Angle.FromDegrees(180), "stairs down (to Deck -1 Sublevel)");
+        SpawnOnTile(gridUid, "ZStairUpper", 30, 2, Angle.FromDegrees(180), "2x wide stairs down (to Deck -1 Sublevel)");
+        SpawnOnTile(gridUid, "ZStairUpper", 31, 2, Angle.FromDegrees(180), "2x wide stairs down (to Deck -1 Sublevel)");
+        SpawnOnTile(gridUid, "ZStairLower", 33, 10, Angle.Zero, "3x wide stairs up (to Deck +1 Atrium)");
+        SpawnOnTile(gridUid, "ZStairLower", 34, 10, Angle.Zero, "3x wide stairs up (to Deck +1 Atrium)");
+        SpawnOnTile(gridUid, "ZStairLower", 35, 10, Angle.Zero, "3x wide stairs up (to Deck +1 Atrium)");
 
         // 7) 3-Deck Ladders at (32, 12) and East Wing (41, 12)
         SpawnOnTile(gridUid, "ZLadder", 32, 12, Angle.Zero, "central ladder (Deck -1 <-> Deck 0 <-> Deck +1)");
@@ -389,9 +400,9 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
             for (var y = MinY; y <= MaxY; y++)
             {
                 ushort tileId;
-                if (x == 30 && y == 11)
+                if (IsUpperStairwellOpenTile(x, y))
                     tileId = stairwellOpen;
-                else if (IsUpperAtriumOpening(x, y) || IsUpperWestOpenPit(x, y) || IsUpperSkylightOpening(x, y))
+                else if (IsUpperAtriumOpening(x, y) || IsUpperWestOpenPit(x, y) || IsUpperSkylightOpening(x, y) || IsUpperRiserOpenTile(x, y))
                     tileId = openSpace;
                 else if (IsGlassWindowTile(x, y))
                     tileId = floorGlass;
@@ -433,8 +444,13 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
         SpawnPitRailings(gridUid, 25, 26, 9, 11, leaveSouthGapX: null);
         SpawnPitRailings(gridUid, 25, 26, 3, 4, leaveSouthGapX: null);
 
-        // 5) Offset upper stair tile DOWN to Deck 0 at (30, 11), rotated 180° to face its North entry side
-        SpawnOnTile(gridUid, "ZStairUpper", 30, 11, Angle.FromDegrees(180), "stairs down (to Deck 0)");
+        // 5) Stacked upper stair tiles DOWN to Deck 0 directly above their lower counterparts:
+        //    - 1x wide at (30, 10), rotated 180° to face its North entry side
+        //    - 3x wide at (33..35, 10), rotated 180° to face its North entry side
+        SpawnOnTile(gridUid, "ZStairUpper", 30, 10, Angle.FromDegrees(180), "stairs down (to Deck 0)");
+        SpawnOnTile(gridUid, "ZStairUpper", 33, 10, Angle.FromDegrees(180), "3x wide stairs down (to Deck 0)");
+        SpawnOnTile(gridUid, "ZStairUpper", 34, 10, Angle.FromDegrees(180), "3x wide stairs down (to Deck 0)");
+        SpawnOnTile(gridUid, "ZStairUpper", 35, 10, Angle.FromDegrees(180), "3x wide stairs down (to Deck 0)");
 
         // 6) Ladders at (32, 12) (3-deck) and East Wing (41, 12) (4-deck up to Deck +2 Exterior Roof)
         SpawnOnTile(gridUid, "ZLadder", 32, 12, Angle.Zero, "central ladder (Deck +1 -> Deck 0)");
@@ -442,8 +458,8 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
 
         // 7) High-ground shooting range pistol overlooking Deck 0 cover + EVA hardsuit locker right by unroofed airlocks
         SpawnOnTile(gridUid, "LockerAtmosphericsFilledHardsuit", 29, 12);
-        SpawnOnTile(gridUid, "Table", 34, 9);
-        SpawnOnTile(gridUid, "WeaponPistolMk58", 34, 9);
+        SpawnOnTile(gridUid, "Table", 36, 9);
+        SpawnOnTile(gridUid, "WeaponPistolMk58", 36, 9);
 
         // 8) Multi-Z Utility Risers at X=38 & Roofed Sealed Server Room
         SpawnOnTile(gridUid, "CableHVVertical", 38, 2);
@@ -619,6 +635,10 @@ public sealed partial class ServerMultiZDebugMapSystem : EntitySystem
     private static bool IsUpperSkylightOpening(int x, int y) => x is >= 25 and <= 26 && y is >= 3 and <= 4;
     private static bool IsUpperAtriumOpening(int x, int y) => x is >= 31 and <= 35 && y is >= 5 and <= 7;
     private static bool IsGlassWindowTile(int x, int y) => x is >= 33 and <= 35 && y is >= 2 and <= 3;
+    private static bool IsMainStairwellOpenTile(int x, int y) => (x == 37 && y == 10) || (x is 30 or 31 && y == 2);
+    private static bool IsUpperStairwellOpenTile(int x, int y) => (x == 30 || x is >= 33 and <= 35) && y == 10;
+    private static bool IsMainRiserOpenTile(int x, int y) => x == 38 && y is 2 or 3 or 4 or 6;
+    private static bool IsUpperRiserOpenTile(int x, int y) => x == 38 && y is 2 or 3 or 4 or 6 or 8;
 
     private void BuildPerimeterWalls(EntityUid gridUid, bool skipNorthDoor, bool skipEastDoor)
     {

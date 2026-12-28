@@ -227,7 +227,7 @@ public sealed partial class MultiZPhase4AtmosTests : GameTest
                 {
                     mapSys.SetTile(grid0Uid, grid0.Comp, new Vector2i(x, y), new Tile(platingId));
                     mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(x, y),
-                        x == 2 && y == 2 ? new Tile(openSpaceId) : new Tile(platingId));
+                        (x == 2 && y == 2) || (x == 1 && y == 1) ? new Tile(openSpaceId) : new Tile(platingId));
 
                     if (!(x == 2 && y == 2))
                         mapSys.SetTile(grid2Uid, grid2.Comp, new Vector2i(x, y), new Tile(platingId));

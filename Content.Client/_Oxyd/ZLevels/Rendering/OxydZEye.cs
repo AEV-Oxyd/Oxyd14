@@ -94,6 +94,24 @@ public static class ZLevelRenderContext
     public static bool SuppressParallax { get; set; }
 
     /// <summary>
+    /// Optional viewport-local scissor rectangle to leave transparent (unfilled by parallax)
+    /// during the primary Deck 0 render pass when lower decks only occupy a cropped sub-region
+    /// of the screen. Parallax is drawn everywhere outside this rectangle so space tiles outside
+    /// the lower-deck crop never turn black.
+    /// </summary>
+    public static UIBox2i? ParallaxHoleRect { get; set; }
+
+    /// <summary>
+    /// Bottom-most visible lower map used for seamless space parallax outside <see cref="ParallaxHoleRect"/>.
+    /// </summary>
+    public static EntityUid ParallaxOverrideMapUid { get; set; } = EntityUid.Invalid;
+
+    /// <summary>
+    /// Map ID corresponding to <see cref="ParallaxOverrideMapUid"/>.
+    /// </summary>
+    public static MapId ParallaxOverrideMapId { get; set; } = MapId.Nullspace;
+
+    /// <summary>
     /// Active adjacent-deck lightmap source for the currently executing <c>IClydeViewport.Render()</c> pass.
     /// Set by <c>ScalingViewport</c> immediately before rendering a deck and reset in a <c>finally</c> block.
     /// </summary>

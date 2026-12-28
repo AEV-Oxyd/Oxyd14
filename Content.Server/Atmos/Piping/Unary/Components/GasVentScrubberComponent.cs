@@ -1,12 +1,13 @@
 using System.Linq;
 using Content.Server.Atmos.Piping.Unary.EntitySystems;
+using Content.Server.Mapping;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Piping.Unary.Components;
 
 namespace Content.Server.Atmos.Piping.Unary.Components
 {
     [RegisterComponent]
-    [Access(typeof(GasVentScrubberSystem))]
+    [Access(typeof(GasVentScrubberSystem), typeof(ServerMappingNetworkOverlaySystem))]
     public sealed partial class GasVentScrubberComponent : Component
     {
         /// <summary>

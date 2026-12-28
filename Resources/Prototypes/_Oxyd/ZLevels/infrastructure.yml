@@ -10,6 +10,13 @@
   name: HV vertical power riser
   description: A high-voltage vertical power conduit bridging adjacent decks.
   components:
+  - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/hv_cable_vertical.rsi
+    state: hvcable_0
+    drawdepth: ThickWire
+  - type: Icon
+    sprite: _Oxyd/Structures/ZLevels/hv_cable_vertical.rsi
+    state: hvcable_4
   - type: NodeContainer
     nodes:
       power:
@@ -17,6 +24,11 @@
         nodeGroupID: HVPower
         up: true
         down: true
+  - type: ZRiserVisualizer
+    upState: cable_up
+    downState: cable_down
+    upColor: "#FF7A29"
+    downColor: "#FF7A29"
 
 - type: entity
   parent: CableMV
@@ -24,6 +36,15 @@
   name: MV vertical power riser
   description: A medium-voltage vertical power conduit bridging adjacent decks.
   components:
+  - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/mv_cable_vertical.rsi
+    layers:
+    - state: mvcable_0
+      color: "#FFD24A"
+    - state: mvstripes_0
+  - type: Icon
+    sprite: _Oxyd/Structures/ZLevels/mv_cable_vertical.rsi
+    state: mvcable_4
   - type: NodeContainer
     nodes:
       power:
@@ -31,6 +52,11 @@
         nodeGroupID: MVPower
         up: true
         down: true
+  - type: ZRiserVisualizer
+    upState: cable_up
+    downState: cable_down
+    upColor: "#FFE040"
+    downColor: "#FFE040"
 
 - type: entity
   parent: CableApcExtension
@@ -38,6 +64,13 @@
   name: LV vertical power riser
   description: A low-voltage vertical power conduit bridging adjacent decks.
   components:
+  - type: Sprite
+    color: White
+    sprite: _Oxyd/Structures/ZLevels/lv_cable_vertical.rsi
+    state: lvcable_0
+  - type: Icon
+    sprite: _Oxyd/Structures/ZLevels/lv_cable_vertical.rsi
+    state: lvcable_4
   - type: NodeContainer
     nodes:
       power:
@@ -45,6 +78,9 @@
         nodeGroupID: Apc
         up: true
         down: true
+  - type: ZRiserVisualizer
+    upState: cable_up
+    downState: cable_down
 
 # --- Physical Cross-Deck Fiber Optic Backbone Riser ---
 
@@ -64,12 +100,15 @@
   - type: InteractionOutline
   - type: Visibility
     layer: 1
+  - type: Appearance
   - type: SubFloorHide
   - type: Sprite
-    sprite: Structures/Power/Cables/hv_cable.rsi
-    state: hvcable_4
-    color: "#00D4FF"
+    sprite: _Oxyd/Structures/ZLevels/network_fiber_riser.rsi
+    state: fiber_riser
     drawdepth: ThickWire
+  - type: ZRiserVisualizer
+    upState: fiber_up
+    downState: fiber_down
   - type: Physics
     bodyType: Static
     canCollide: false
@@ -98,6 +137,7 @@
   description: A pneumatic disposal elbow directing cargo vertically upward to the deck above.
   components:
   - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/disposal_vertical.rsi
     layers:
     - map: [ "pipe" ]
       state: conpipe-j1
@@ -115,6 +155,7 @@
   description: A pneumatic disposal elbow directing cargo vertically downward to the deck below.
   components:
   - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/disposal_vertical.rsi
     layers:
     - map: [ "pipe" ]
       state: conpipe-j2
@@ -132,6 +173,7 @@
   description: A straight vertical pneumatic disposal shaft passing cargo directly through intermediate decks.
   components:
   - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/disposal_vertical.rsi
     layers:
     - map: [ "pipe" ]
       state: conpipe-s
@@ -151,6 +193,10 @@
   name: inclined conveyor ramp
   description: A sloped conveyor belt transporting items smoothly up to the next deck.
   components:
+  - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/conveyor_ramp.rsi
+    state: conveyor_stopped
+    drawdepth: HighFloorObjects
   - type: ZLevelHighGround
     heightCurve: [ 1.0, 0.5, 0.0 ]
     stick: true
@@ -161,6 +207,10 @@
   name: vertical cargo lift (up)
   description: A compact powered vertical belt elevating items to the deck above.
   components:
+  - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/conveyor_vertical_up.rsi
+    state: conveyor_stopped
+    drawdepth: HighFloorObjects
   - type: VerticalConveyor
     verticalOffset: 1
     liftSpeed: 2.0
@@ -172,6 +222,10 @@
   name: vertical cargo lift (down)
   description: A compact powered vertical belt lowering items to the deck below.
   components:
+  - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/conveyor_vertical_down.rsi
+    state: conveyor_stopped
+    drawdepth: HighFloorObjects
   - type: VerticalConveyor
     verticalOffset: -1
     liftSpeed: 2.0

@@ -32,6 +32,8 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
 
     private readonly OverlayResourceCache<CachedResources> _resources = new();
 
+    private bool _clearLightTargetToBlackOnly;
+
     public Box2Rotated EnlargedBounds;
 
     /// <summary>
@@ -64,12 +66,14 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
     {
         var hasMapLight = _mapLightQuery.HasComp(args.MapUid);
         var hasTileEmission = _entManager.Count<TileEmissionComponent>() > 0;
-        IsActiveForCurrentPass = args.Viewport.Eye != null && (hasMapLight || hasTileEmission);
+        var active = args.Viewport.Eye != null && (hasMapLight || hasTileEmission);
+        _clearLightTargetToBlackOnly = false;
 
         // On space-lit Multi-Z maps with zero tile emitters, if a MultiZGridDeckComponent completely covers
         // EnlargedBounds with non-space floor tiles, RoofOverlay would paint 100% of EnlargedLightTarget solid black.
-        // Skip the entire 10-pass starlight blur/clamp chain cleanly with pixel-identical output.
-        if (IsActiveForCurrentPass &&
+        // Skip the 10-pass starlight blur/clamp chain and clear LightRenderTarget directly to black instead
+        // (Clyde pre-clears LightRenderTarget to MapLightComponent.AmbientLightColor = starlight before overlays run).
+        if (active &&
             hasMapLight &&
             !hasTileEmission &&
             _spaceLightQuery.HasComp(args.MapUid))
@@ -85,8 +89,13 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
             var enlarged = args.WorldBounds.Enlarged(worldSkirting);
 
             if (IsSpaceAreaFullyCoveredByDeck(args.MapId, enlarged))
-                IsActiveForCurrentPass = false;
+            {
+                active = false;
+                _clearLightTargetToBlackOnly = true;
+            }
         }
+
+        IsActiveForCurrentPass = active;
 
         if (!IsActiveForCurrentPass)
         {
@@ -95,7 +104,7 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
             res.LastRenderedMapId = args.MapId;
         }
 
-        return IsActiveForCurrentPass;
+        return IsActiveForCurrentPass || _clearLightTargetToBlackOnly;
     }
 
     private bool IsSpaceAreaFullyCoveredByDeck(MapId mapId, in Box2Rotated enlargedBounds)
@@ -124,6 +133,12 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
 
     protected override void Draw(in OverlayDrawArgs args)
     {
+        if (_clearLightTargetToBlackOnly)
+        {
+            args.WorldHandle.RenderInRenderTarget(args.Viewport.LightRenderTarget, static () => { }, Color.Black);
+            return;
+        }
+
         // Code is weird but I don't think engine should be enlarging the lighting render target arbitrarily either, maybe via cvar?
         // The problem is the blur has no knowledge of pixels outside the viewport so with a large enough blur radius you get sampling issues.
         var viewport = args.Viewport;

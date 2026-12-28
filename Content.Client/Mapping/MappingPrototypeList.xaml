@@ -33,6 +33,15 @@
                                     MaxSize="28 28"
                                     ToolTip="Clear Search"
                                     TooltipDelay="0" />
+            <controls:ContentButton Name="GridViewButton"
+                                    Access="Public"
+                                    ToggleMode="True"
+                                    Text="Grid"
+                                    MinSize="44 28"
+                                    MaxSize="52 28"
+                                    Visible="False"
+                                    ToolTip="Toggle sprite-only grid view"
+                                    TooltipDelay="0" />
         </controls:ContentBoxContainer>
         <controls:ContentPanelContainer HorizontalExpand="True"
                                         VerticalExpand="True"

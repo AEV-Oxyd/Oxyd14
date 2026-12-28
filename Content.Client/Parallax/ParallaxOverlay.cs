@@ -38,6 +38,13 @@ public sealed partial class ParallaxOverlay : Overlay
         if (ZLevelRenderContext.SuppressParallax || args.Viewport.Eye is OxydZEye { DrawParallax: false })
             return false;
 
+        if (ZLevelRenderContext.ParallaxHoleRect != null)
+        {
+            return CanDrawForMap(
+                ZLevelRenderContext.ParallaxOverrideMapUid,
+                ZLevelRenderContext.ParallaxOverrideMapId);
+        }
+
         if (args.MapId == MapId.Nullspace || _entManager.HasComponent<BiomeComponent>(_mapSystem.GetMapOrInvalid(args.MapId)))
             return false;
 
@@ -64,6 +71,61 @@ public sealed partial class ParallaxOverlay : Overlay
             return;
 
         var position = args.Viewport.Eye?.Position.Position ?? Vector2.Zero;
+
+        if (ZLevelRenderContext.ParallaxHoleRect is { } hole)
+        {
+            var mapId = ZLevelRenderContext.ParallaxOverrideMapId;
+            if (mapId == MapId.Nullspace)
+                return;
+
+            var vpSize = args.Viewport.Size;
+            var left = Math.Clamp(hole.Left, 0, vpSize.X);
+            var top = Math.Clamp(hole.Top, 0, vpSize.Y);
+            var right = Math.Clamp(hole.Right, left, vpSize.X);
+            var bottom = Math.Clamp(hole.Bottom, top, vpSize.Y);
+
+            var handle = args.RenderHandle;
+            var world = args.WorldHandle;
+
+            // Fill only the up-to-4 disjoint border strips outside the lower-deck composite box with
+            // opaque black + space parallax, keeping `hole` at alpha=0 so Deck 0 openings remain transparent.
+            if (top > 0)
+            {
+                handle.SetScissor(new UIBox2i(0, 0, vpSize.X, top));
+                world.UseShader(null);
+                world.DrawRect(args.WorldAABB, Color.Black);
+                DrawBackground(world, mapId, position, args.WorldAABB);
+            }
+
+            if (bottom < vpSize.Y)
+            {
+                handle.SetScissor(new UIBox2i(0, bottom, vpSize.X, vpSize.Y));
+                world.UseShader(null);
+                world.DrawRect(args.WorldAABB, Color.Black);
+                DrawBackground(world, mapId, position, args.WorldAABB);
+            }
+
+            if (left > 0 && bottom > top)
+            {
+                handle.SetScissor(new UIBox2i(0, top, left, bottom));
+                world.UseShader(null);
+                world.DrawRect(args.WorldAABB, Color.Black);
+                DrawBackground(world, mapId, position, args.WorldAABB);
+            }
+
+            if (right < vpSize.X && bottom > top)
+            {
+                handle.SetScissor(new UIBox2i(right, top, vpSize.X, bottom));
+                world.UseShader(null);
+                world.DrawRect(args.WorldAABB, Color.Black);
+                DrawBackground(world, mapId, position, args.WorldAABB);
+            }
+
+            world.UseShader(null);
+            handle.SetScissor(null);
+            return;
+        }
+
         DrawBackground(args.WorldHandle, args.MapId, position, args.WorldAABB);
     }
 

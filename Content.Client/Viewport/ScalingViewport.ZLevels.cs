@@ -485,9 +485,36 @@ public sealed partial class ScalingViewport
                 IsDownwardFromAbove: false);
         }
 
+        var bottomIndex = _visibleLowerDecks.Count - 1;
+        var bottom = _visibleLowerDecks[bottomIndex];
+        var copyScissor = new UIBox2i(
+            lowerCrop.CopyLeftPx,
+            lowerCrop.CopyTopPx,
+            lowerCrop.CopyLeftPx + lowerCrop.CopyWidthPx,
+            lowerCrop.CopyTopPx + lowerCrop.CopyHeightPx);
+        var cropCoversFullViewport = copyScissor.Left <= 0 &&
+                                     copyScissor.Top <= 0 &&
+                                     copyScissor.Right >= _viewport.Size.X &&
+                                     copyScissor.Bottom >= _viewport.Size.Y;
+
         var tDeck0Start = prof ? sw.Elapsed.TotalMilliseconds : 0.0;
         _viewport.ClearColor = new Color(0f, 0f, 0f, 0f);
-        ZLevelRenderContext.SuppressParallax = true;
+        if (cropCoversFullViewport)
+        {
+            ZLevelRenderContext.SuppressParallax = true;
+            ZLevelRenderContext.ParallaxHoleRect = null;
+        }
+        else
+        {
+            // Keep copyScissor transparent (alpha=0) so Deck 0's snapshot exposes lower decks underneath,
+            // while still drawing seamless space parallax everywhere outside copyScissor so space tiles
+            // outside the cropped lower-deck aperture never turn black as the crop shifts or shrinks.
+            ZLevelRenderContext.SuppressParallax = false;
+            ZLevelRenderContext.ParallaxHoleRect = copyScissor;
+            ZLevelRenderContext.ParallaxOverrideMapUid = bottom.MapUid;
+            ZLevelRenderContext.ParallaxOverrideMapId = bottom.MapId;
+        }
+
         ZLevelRenderContext.ActiveLightSource = upwardLightSource;
         try
         {
@@ -497,6 +524,9 @@ public sealed partial class ScalingViewport
         {
             ZLevelRenderContext.ActiveLightSource = null;
             ZLevelRenderContext.SuppressParallax = false;
+            ZLevelRenderContext.ParallaxHoleRect = null;
+            ZLevelRenderContext.ParallaxOverrideMapUid = EntityUid.Invalid;
+            ZLevelRenderContext.ParallaxOverrideMapId = MapId.Nullspace;
             _viewport.ClearColor = Color.Black;
         }
 
@@ -510,11 +540,6 @@ public sealed partial class ScalingViewport
         var copyLocalRect = UIBox2.FromDimensions(Vector2.Zero, new Vector2(lowerCrop.CopyWidthPx, lowerCrop.CopyHeightPx));
         var copyRect = lowerCrop.CopyRect;
         var destRect = lowerCrop.DestRect;
-        var copyScissor = new UIBox2i(
-            lowerCrop.CopyLeftPx,
-            lowerCrop.CopyTopPx,
-            lowerCrop.CopyLeftPx + lowerCrop.CopyWidthPx,
-            lowerCrop.CopyTopPx + lowerCrop.CopyHeightPx);
 
         // Snapshot ONLY the cropped aperture of Deck 0 into a lightweight FBO (no depth/stencil, lossless blend_mode none)
         handle.RenderInRenderTarget(deck0Copy, () =>
@@ -527,8 +552,6 @@ public sealed partial class ScalingViewport
 
         // Reset copyRect to opaque black + unshaded space parallax so outer space stays crisp and unshaded
         // while every lower-deck tile/entity composited on top gets depth blackening without crushing its lighting.
-        var bottomIndex = _visibleLowerDecks.Count - 1;
-        var bottom = _visibleLowerDecks[bottomIndex];
         handle.RenderInRenderTarget(_viewport.RenderTarget, () =>
         {
             var screen = handle.DrawingHandleScreen;

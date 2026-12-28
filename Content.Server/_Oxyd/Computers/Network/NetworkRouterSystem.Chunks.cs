@@ -5,11 +5,13 @@ using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Servers;
 using Content.Shared.SurveillanceCamera.Components;
+using Robust.Shared.EntitySerialization;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Map.Enumerators;
+using Robust.Shared.Map.Events;
 
 namespace Content.Server._Oxyd.Computers.Network;
 
@@ -27,8 +29,115 @@ public sealed partial class NetworkRouterSystem
         if (LifeStage(gridUid) < EntityLifeStage.Initialized)
             return true;
 
+        // While deserializing a map YAML that contains saved ChunkEntities (e.g. decal or Z-level chunks),
+        // grid child entities start up before saved ChunkEntities finish OnChunkStartup().
+        // Calling GetOrCreateChunk before SavedChunkCount <= ChunkCount creates duplicate ChunkEntities.
+        if (!_chunkContainerQuery.TryComp(gridUid, out var container) ||
+            container.SavedChunkCount > container.ChunkCount)
+        {
+            return true;
+        }
+
         return LifeStage(gridUid) < EntityLifeStage.MapInitialized &&
                !_mapSystem.IsInitialized(xform.MapID);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnChunkEntityAdded(ref ChunkEntityAddedEvent args)
+    {
+        if (!_chunkContainerQuery.TryComp(args.Root, out var container) ||
+            container.SavedChunkCount > container.ChunkCount)
+        {
+            return;
+        }
+
+        ProcessPendingChunkIndexes();
+    }
+
+    private void OnBeforeSerialization(BeforeSerializationEvent ev)
+    {
+        if (ev.Category is not (FileCategory.Map or FileCategory.Grid))
+            return;
+
+        // Prune transient NetworkChunkComponent entries before ChunkEntitySystem collects ChunkEntities
+        // for YAML serialization so router-only ChunkEntities are not baked into saved maps.
+        // Affected routers and endpoints are queued for re-indexing on the next Update tick.
+        HashSet<EntityUid>? affectedRouters = null;
+        HashSet<EntityUid>? affectedEndpoints = null;
+
+        foreach (var ent in ev.Entities)
+        {
+            if (!_chunkContainerQuery.TryComp(ent, out var container) || container.Chunks.Count == 0)
+                continue;
+
+            List<EntityUid>? chunksToPrune = null;
+            foreach (var chunkUid in container.Chunks.Values)
+            {
+                if (_netChunkQuery.HasComp(chunkUid))
+                {
+                    chunksToPrune ??= new List<EntityUid>();
+                    chunksToPrune.Add(chunkUid);
+                }
+            }
+
+            if (chunksToPrune == null)
+                continue;
+
+            foreach (var chunkUid in chunksToPrune)
+            {
+                if (!_netChunkQuery.TryComp(chunkUid, out var netChunk))
+                    continue;
+
+                foreach (var routerUid in netChunk.StaticRouters)
+                {
+                    affectedRouters ??= new HashSet<EntityUid>();
+                    affectedRouters.Add(routerUid);
+                }
+
+                foreach (var devUid in netChunk.StaticDevices)
+                {
+                    affectedEndpoints ??= new HashSet<EntityUid>();
+                    affectedEndpoints.Add(devUid);
+                }
+
+                netChunk.StaticRouters.Clear();
+                netChunk.StaticDevices.Clear();
+                RemComp<NetworkChunkComponent>(chunkUid);
+
+                if (_chunkEntityQuery.TryComp(chunkUid, out var ce))
+                    _chunkEntities.TryRemoveChunk((chunkUid, ce, MetaData(chunkUid)));
+            }
+        }
+
+        if (affectedRouters != null)
+        {
+            foreach (var routerUid in affectedRouters)
+            {
+                if (TerminatingOrDeleted(routerUid))
+                    continue;
+
+                if (_regRouterQuery.TryComp(routerUid, out var regRouter))
+                    regRouter.Chunks.Clear();
+
+                var pending = EnsureComp<PendingNetworkChunkIndexComponent>(routerUid);
+                pending.IsRouter = true;
+            }
+        }
+
+        if (affectedEndpoints != null)
+        {
+            foreach (var devUid in affectedEndpoints)
+            {
+                if (TerminatingOrDeleted(devUid))
+                    continue;
+
+                if (_regEndpointQuery.TryComp(devUid, out var regEndpoint))
+                    regEndpoint.GridUid = EntityUid.Invalid;
+
+                var pending = EnsureComp<PendingNetworkChunkIndexComponent>(devUid);
+                pending.IsEndpoint = true;
+            }
+        }
     }
 
     private void ProcessPendingChunkIndexes()

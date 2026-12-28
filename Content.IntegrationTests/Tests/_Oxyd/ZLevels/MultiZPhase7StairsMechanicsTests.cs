@@ -100,8 +100,8 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
                 }
             }
 
-            // Offset stairwell cutout on Deck +1 at (4, 5), solid wall blocking Deck +1 at (4, 7) to test portal clamping!
-            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(4, 5), new Tile(stairwellId));
+            // Stacked stairwell cutout on Deck +1 at (4, 4), solid wall blocking Deck +1 at (4, 7) to test portal clamping!
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(4, 4), new Tile(stairwellId));
             entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 7.5f)));
 
             // Open drop pit on Deck 0 at (10..12, 4) for Z-throwing arc test
@@ -128,9 +128,9 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
                     "Assembly-wide GravityGenerator on Deck -1 must power gravity on Deck +1.");
             });
 
-            // 2) Offset 4-Entity Stair Pair: Deck 0 (4, 4) facing South (0°) -> Deck +1 (4, 5) facing North (180°)
+            // 2) Stacked 4-Entity Stair Pair: Deck 0 (4, 4) facing South (0°) <-> Deck +1 (4, 4) facing North (180°)
             stairLower = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(4.5f, 4.5f)), rotation: Angle.Zero);
-            stairUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 5.5f)), rotation: Angle.FromDegrees(180));
+            stairUpper = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 4.5f)), rotation: Angle.FromDegrees(180));
 
             var lowerComp = entMan.GetComponent<ZStairComponent>(stairLower);
             var upperComp = entMan.GetComponent<ZStairComponent>(stairUpper);
@@ -138,9 +138,9 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
             Assert.Multiple(() =>
             {
                 Assert.That(lowerComp.PairedStair, Is.EqualTo(stairUpper),
-                    "ZStairLower must auto-link to offset (+1 tile) ZStairUpper on Deck +1.");
+                    "ZStairLower must auto-link to stacked ZStairUpper directly above on Deck +1.");
                 Assert.That(upperComp.PairedStair, Is.EqualTo(stairLower),
-                    "ZStairUpper must auto-link back to offset (-1 tile) ZStairLower on Deck 0.");
+                    "ZStairUpper must auto-link back to stacked ZStairLower directly below on Deck 0.");
                 Assert.That(lowerComp.PathPortalHandle, Is.GreaterThanOrEqualTo(0),
                     "Linked stair pair must register a bidirectional cross-Z NPC PathPortal.");
             });
@@ -302,15 +302,15 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
                 }
             }
 
-            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(6, 7), new Tile(stairwellId));
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(6, 6), new Tile(stairwellId));
 
             var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "StairWallTest");
             zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
             zLevels.AttachDeckGrid(assembly.Owner, grid1Uid, 1);
 
-            // Ascending North (+Y): ZStairLower at (6, 6) facing South (0°) -> offset ZStairUpper at (6, 7) facing North (180°)
+            // Ascending North (+Y): ZStairLower at (6, 6) facing South (0°) <-> stacked ZStairUpper at (6, 6) facing North (180°)
             entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 6.5f)), rotation: Angle.Zero);
-            entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 7.5f)), rotation: Angle.FromDegrees(180));
+            entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 6.5f)), rotation: Angle.FromDegrees(180));
 
             // 1) Try entering ZStairLower from BEHIND (North, Y > 7.0) heading South -> must be blocked!
             mob = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 7.45f)));
@@ -387,7 +387,7 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
             Assert.That(xform.MapUid, Is.EqualTo(map1Uid),
                 $"Walking up ZStairLower from its South entrance must smoothly ascend onto Deck +1 without snagging on the back wall (pos={xform.LocalPosition}).");
 
-            // 5) On Deck +1, try entering ZStairUpper (6, 7) from BEHIND (South, Y < 7.0) heading North -> must be blocked!
+            // 5) On Deck +1, try entering ZStairUpper (6, 6) from BEHIND (South, Y < 6.0) heading North -> must be blocked!
             var zPhys = entMan.GetComponent<ZPhysicsComponent>(mob);
             zPhys.LocalPosition = 0f;
             zPhys.Velocity = 0f;
@@ -395,7 +395,7 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
             zPhys.AscendingStair = false;
             zPhys.DescendingStair = false;
 
-            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 6.55f)));
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 5.55f)));
         });
 
         for (var i = 0; i < 6; i++)
@@ -411,12 +411,12 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
             {
                 Assert.That(xform.MapUid, Is.EqualTo(map1Uid),
                     "Approaching ZStairUpper from behind (South) must not fall into the stairwell.");
-                Assert.That(xform.LocalPosition.Y, Is.LessThan(6.85f),
+                Assert.That(xform.LocalPosition.Y, Is.LessThan(5.85f),
                     "ZStairUpper directional back wall must block entry from behind (South).");
             });
 
-            // 6) Entering ZStairUpper (6, 7) from the North ZStairStepDown landing (6, 8) -> descends smoothly back onto Deck 0!
-            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 8.35f)));
+            // 6) Entering ZStairUpper (6, 6) from the North ZStairStepDown landing (6, 7) -> descends smoothly back onto Deck 0!
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 7.35f)));
         });
 
         for (var i = 0; i < 8; i++)
@@ -488,15 +488,15 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
                 }
             }
 
-            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(6, 7), new Tile(stairwellId));
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(6, 6), new Tile(stairwellId));
 
             var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "FastStairStation");
             zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
             zLevels.AttachDeckGrid(assembly.Owner, grid1Uid, 1);
 
-            // Ascending North (+Y): ZStairLower at (6, 6) facing South (0°) -> offset ZStairUpper at (6, 7) facing North (180°)
+            // Ascending North (+Y): ZStairLower at (6, 6) facing South (0°) <-> stacked ZStairUpper at (6, 6) facing North (180°)
             entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 6.5f)), rotation: Angle.Zero);
-            entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 7.5f)), rotation: Angle.FromDegrees(180));
+            entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 6.5f)), rotation: Angle.FromDegrees(180));
 
             mob = entMan.SpawnAtPosition("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(6.5f, 5.2f)));
             entMan.EnsureComponent<ZPhysicsComponent>(mob);
@@ -528,8 +528,8 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
             {
                 Assert.That(xform.MapUid, Is.EqualTo(map1Uid),
                     $"Sprinting fast up stairs must land and stay on Deck +1 without teleporting back (pos={xform.LocalPosition}).");
-                Assert.That(xform.LocalPosition.Y, Is.GreaterThanOrEqualTo(7.0f),
-                    "After fast ascent, player should be cleanly past the stairwell on Deck +1.");
+                Assert.That(xform.LocalPosition.Y, Is.GreaterThanOrEqualTo(6.5f),
+                    "After fast ascent, player should be cleanly on the upper half of the stacked stairwell on Deck +1.");
             });
         });
 
@@ -541,10 +541,10 @@ public sealed partial class MultiZPhase7StairsMechanicsTests : GameTest
                 "Client must agree that the predicted player entity ascended onto Deck +1.");
         });
 
-        // 2) Sprint FAST DOWN (-10 m/s south) straight across ZStairStepDown (6, 8) & ZStairUpper (6, 7) -> must descend to Deck 0 and NOT bounce back up!
+        // 2) Sprint FAST DOWN (-10 m/s south) straight across ZStairStepDown (6, 7) & ZStairUpper (6, 6) -> must descend to Deck 0 and NOT bounce back up!
         await server.WaitAssertion(() =>
         {
-            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 8.6f)));
+            xformSys.SetCoordinates(mob, new EntityCoordinates(grid1Uid, new Vector2(6.5f, 7.6f)));
             physSys.SetLinearVelocity(mob, Vector2.Zero);
         });
 

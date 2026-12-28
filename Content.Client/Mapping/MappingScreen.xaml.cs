@@ -41,7 +41,24 @@ public sealed partial class MappingScreen : InGameScreen
     public MappingNumericStepper DecalRotationStepper { get; }
     public MappingNumericStepper DecalZIndexStepper { get; }
 
+    private static readonly (string Name, Color Color)[] AtmosPipeColorPresets =
+    [
+        ("Distro", Color.FromHex("#0055CC")),
+        ("Waste", Color.FromHex("#990000")),
+        ("Air", Color.FromHex("#03FCD3")),
+        ("Mix", Color.FromHex("#947507")),
+        ("O2", Color.FromHex("#2887E8")),
+        ("N2", Color.FromHex("#CC3333")),
+        ("Plasma", Color.FromHex("#FF00FF")),
+        ("Green", Color.FromHex("#3AB334")),
+        ("Yellow", Color.FromHex("#B3A234")),
+        ("White", Color.FromHex("#FFFFFF")),
+    ];
+
     private PaletteColorPicker? _picker;
+    private PaletteColorPicker? _atmosPalettePicker;
+
+    public event Action<Color>? OnAtmosPresetColorSelected;
 
     private ProtoId<DecalPrototype>? _id;
     private Color _decalColor = Color.White;
@@ -129,6 +146,9 @@ public sealed partial class MappingScreen : InGameScreen
         DecalColorPicker.OnColorChanged += OnDecalColorPicked;
         DecalColorPicker.PaletteButton.OnPressed += OnDecalPickerOpenPressed;
 
+        AtmosPipeColorPicker.PaletteButton.OnPressed += OnAtmosPaletteOpenPressed;
+        PopulateAtmosPipeColorPresets();
+
         DecalRotationStepper.OnValueChanged += value =>
         {
             _decalRotation = value;
@@ -179,6 +199,14 @@ public sealed partial class MappingScreen : InGameScreen
                 _picker.Close();
             _picker.Orphan();
             _picker = null;
+        }
+
+        if (_atmosPalettePicker != null)
+        {
+            if (_atmosPalettePicker.IsOpen)
+                _atmosPalettePicker.Close();
+            _atmosPalettePicker.Orphan();
+            _atmosPalettePicker = null;
         }
 
         EntityPlacementMode.CloseMenu();
@@ -323,6 +351,53 @@ public sealed partial class MappingScreen : InGameScreen
             _picker.Close();
         else
             _picker.Open();
+    }
+
+    private void PopulateAtmosPipeColorPresets()
+    {
+        foreach (var (name, color) in AtmosPipeColorPresets)
+        {
+            var presetColor = color;
+            var btn = new ContentButton(name)
+            {
+                MinHeight = 22,
+                MinWidth = 48,
+                ToolTip = $"{name} ({presetColor.ToHexNoAlpha()})",
+                ModulateSelfOverride = Color.InterpolateBetween(Color.White, presetColor, 0.45f),
+            };
+            btn.OnPressed += _ =>
+            {
+                AtmosPipeColorPicker.Color = presetColor;
+                OnAtmosPresetColorSelected?.Invoke(presetColor);
+            };
+            AtmosColorPresetsWrap.AddChild(btn);
+        }
+    }
+
+    private void OnAtmosPaletteOpenPressed(ButtonEventArgs obj)
+    {
+        if (_atmosPalettePicker == null || _atmosPalettePicker.Disposed)
+        {
+            _atmosPalettePicker = new PaletteColorPicker();
+            _atmosPalettePicker.OpenCentered();
+            _atmosPalettePicker.PaletteList.OnItemSelected += args =>
+            {
+                var selected = args.ItemList.GetSelected().FirstOrDefault();
+                if (selected?.Metadata is Color color)
+                {
+                    var opaque = color.WithAlpha(1f);
+                    AtmosPipeColorPicker.Color = opaque;
+                    OnAtmosPresetColorSelected?.Invoke(opaque);
+                }
+            };
+
+            return;
+        }
+
+        if (_atmosPalettePicker.IsOpen)
+            _atmosPalettePicker.Close();
+        else
+            _atmosPalettePicker.Open();
     }
 
     private void UpdateDecal()

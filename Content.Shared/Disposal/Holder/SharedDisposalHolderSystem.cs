@@ -335,6 +335,9 @@ public abstract partial class SharedDisposalHolderSystem : EntitySystem
         }
 
         var tileIdx = _map.LocalToTile(srcGridUid, srcGrid, srcXform.Coordinates);
+        if (!_zLevels.IsVerticalPassageOpen(srcGridUid, srcGrid, tileIdx, deltaZ))
+            return false;
+
         if (!_zLevels.TryResolveAlignedTile(srcGridUid, tileIdx, deltaZ, out var targetGridUid, out var targetGrid, out var targetTile))
             return false;
 

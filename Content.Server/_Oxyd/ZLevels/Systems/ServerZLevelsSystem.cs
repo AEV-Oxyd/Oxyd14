@@ -1,13 +1,20 @@
 using System.Numerics;
+using Content.Server._Oxyd.ZLevels.Atmos;
+using Content.Server._Oxyd.ZLevels.Power;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Light.EntitySystems;
 using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Conveyors;
 using Content.Shared._Oxyd.ZLevels.Events;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared._Oxyd.ZLevels.Prototypes;
+using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Disposal.Tube;
 using Content.Shared.Gravity;
 using Content.Shared.Light.Components;
+using Content.Shared.NodeContainer;
 using Content.Shared.Parallax;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Station.Components;
@@ -19,6 +26,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Placement;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
@@ -38,14 +46,31 @@ public sealed partial class ServerZLevelsSystem : SharedZLevelsSystem
     [Dependency] private SpaceLightSystem _spaceLight = default!;
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private ITileDefinitionManager _tileDefs = default!;
 
     private EntityQuery<ZUnsavedTransientComponent> _unsavedTransientQuery;
+    private EntityQuery<ZNetworkRiserComponent> _riserQuery;
+    private EntityQuery<DisposalVerticalTubeComponent> _disposalVerticalQuery;
+    private EntityQuery<VerticalConveyorComponent> _verticalConveyorQuery;
+    private EntityQuery<ZStairComponent> _stairQuery;
+    private EntityQuery<ZLadderComponent> _ladderQuery;
+    private EntityQuery<ZLevelHighGroundComponent> _highGroundQuery;
+    private EntityQuery<NodeContainerComponent> _nodeContainerQuery;
+
+    private const string OpenSpaceTileId = "OpenSpace";
 
     public override void Initialize()
     {
         base.Initialize();
 
         _unsavedTransientQuery = GetEntityQuery<ZUnsavedTransientComponent>();
+        _riserQuery = GetEntityQuery<ZNetworkRiserComponent>();
+        _disposalVerticalQuery = GetEntityQuery<DisposalVerticalTubeComponent>();
+        _verticalConveyorQuery = GetEntityQuery<VerticalConveyorComponent>();
+        _stairQuery = GetEntityQuery<ZStairComponent>();
+        _ladderQuery = GetEntityQuery<ZLadderComponent>();
+        _highGroundQuery = GetEntityQuery<ZLevelHighGroundComponent>();
+        _nodeContainerQuery = GetEntityQuery<NodeContainerComponent>();
         _mapLoader.OnIsSerializable += OnCheckSerializable;
 
         InitializeGameMap();
@@ -557,5 +582,94 @@ public sealed partial class ServerZLevelsSystem : SharedZLevelsSystem
             deck.GridBelow = assembly.Decks.TryGetValue(depth - 1, out var below) ? below : null;
             Dirty(gridUid, deck);
         }
+    }
+
+    /// <summary>
+    /// Ensures an <c>OpenSpace</c> tile is stamped on demand when placing a riser, connector, or edge-allowed
+    /// structure onto a never-tiled edge adjacent to a solid floor (or aligned with an adjacent Multi-Z deck).
+    /// Existing non-empty tiles (including <c>Lattice</c> or solid plating) are left untouched.
+    /// </summary>
+    public bool TryStampOpenSpaceOnDemand(
+        EntityCoordinates location,
+        out EntityCoordinates snappedGridCoords,
+        bool allowVerticalDeckSupport = false)
+    {
+        snappedGridCoords = location;
+
+        if (!TryFindAdjacentGridForEdgePlacement(
+                location,
+                out var gridUid,
+                out var grid,
+                out var tileIdx,
+                allowVerticalDeckSupport))
+        {
+            return false;
+        }
+
+        if (!MapSys.TryGetTile(grid, tileIdx, out var existing) || existing.IsEmpty)
+        {
+            if (!_tileDefs.TryGetDefinition(OpenSpaceTileId, out var openSpaceDef))
+                return false;
+
+            MapSys.SetTile(gridUid, grid, tileIdx, new Tile(openSpaceDef.TileId));
+        }
+
+        snappedGridCoords = MapSys.GridTileToLocal(gridUid, grid, tileIdx);
+        return true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPlacementEntity(PlacementEntityEvent ev)
+    {
+        if (ev.PlacementEventAction != PlacementEventAction.Create)
+            return;
+
+        var entity = ev.EditedEntity;
+        if (TerminatingOrDeleted(entity) || !IsZConnectorEntity(entity))
+            return;
+
+        if (!XformQuery.TryComp(entity, out var xform))
+            return;
+
+        // Already anchored on an existing non-empty tile -> nothing to stamp.
+        if (xform.Anchored &&
+            xform.GridUid is { Valid: true } curGridUid &&
+            GridQuery.TryComp(curGridUid, out var curGrid) &&
+            MapSys.TryGetTile(curGrid, MapSys.LocalToTile(curGridUid, curGrid, xform.Coordinates), out var curTile) &&
+            !curTile.IsEmpty)
+        {
+            return;
+        }
+
+        if (!TryStampOpenSpaceOnDemand(ev.Coordinates, out var snappedCoords, allowVerticalDeckSupport: true))
+            return;
+
+        TransformSys.SetCoordinates(entity, xform, snappedCoords, xform.LocalRotation);
+        if (!xform.Anchored)
+            TransformSys.AnchorEntity(entity, xform);
+    }
+
+    private bool IsZConnectorEntity(EntityUid uid)
+    {
+        if (_riserQuery.HasComp(uid) ||
+            _disposalVerticalQuery.HasComp(uid) ||
+            _verticalConveyorQuery.HasComp(uid) ||
+            _stairQuery.HasComp(uid) ||
+            _ladderQuery.HasComp(uid) ||
+            _highGroundQuery.HasComp(uid))
+        {
+            return true;
+        }
+
+        if (_nodeContainerQuery.TryComp(uid, out var container))
+        {
+            foreach (var node in container.Nodes.Values)
+            {
+                if (node is VerticalCableNode or VerticalPipeNode)
+                    return true;
+            }
+        }
+
+        return false;
     }
 }

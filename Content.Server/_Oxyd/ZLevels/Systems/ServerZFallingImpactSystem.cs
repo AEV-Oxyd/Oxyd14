@@ -5,6 +5,7 @@ using Content.Shared._Oxyd.Limbs;
 using Content.Shared._Oxyd.OxydGunSystem;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Events;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Armor;
 using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Chemistry.EntitySystems;
@@ -108,6 +109,7 @@ public sealed partial class ServerZFallingImpactSystem : EntitySystem
 
     private readonly SoundSpecifier _mediumHitSound = new SoundPathSpecifier("/Audio/Weapons/smash.ogg");
     private readonly SoundSpecifier _heavyCrushSound = new SoundPathSpecifier("/Audio/Effects/clang.ogg");
+    private readonly SoundSpecifier _mobFallLandSound = new SoundPathSpecifier("/Audio/Effects/bodyfall1.ogg");
     private readonly HashSet<Entity<MobStateComponent>> _victimScratch = new();
 
     public override void Initialize()
@@ -140,9 +142,12 @@ public sealed partial class ServerZFallingImpactSystem : EntitySystem
         if (_containers.IsEntityInContainer(ent.Owner))
             return;
 
-        // Mobs falling on other mobs are not treated as falling items/tanks here.
+        // Mobs falling take scaling blunt damage distributed across their entire body.
         if (_mobStateQuery.HasComp(ent.Owner))
+        {
+            ApplyMobSelfFallDamage(ent.Owner, args.DecksFallen, args.ImpactSpeed);
             return;
+        }
 
         var effectiveMass = ComputeEffectiveFallingMassKg(ent.Owner);
         if (effectiveMass < MinCrushMassKg)
@@ -435,5 +440,69 @@ public sealed partial class ServerZFallingImpactSystem : EntitySystem
                 victimUid,
                 PopupType.SmallCaution);
         }
+    }
+
+    /// <summary>
+    /// Computes total whole-body blunt damage for a mob falling <paramref name="decksFallen"/> Z-levels.
+    /// Scales quadratically with decks fallen (18 / 54 / 108 / 180 for 1 / 2 / 3 / 4 decks).
+    /// </summary>
+    public static float ComputeMobFallDamage(int decksFallen, float impactSpeed)
+    {
+        if (decksFallen <= 0)
+            return 0f;
+
+        var baseDamage = 18f * decksFallen + 9f * decksFallen * (decksFallen - 1);
+        var speedBonus = MathF.Max(0f, impactSpeed - SharedZPhysicsSystem.FallImpactSpeedThreshold) * 1.5f;
+        return baseDamage + speedBonus;
+    }
+
+    private void ApplyMobSelfFallDamage(EntityUid mobUid, int decksFallen, float impactSpeed)
+    {
+        var totalDamage = ComputeMobFallDamage(decksFallen, impactSpeed);
+        if (totalDamage <= 0f)
+            return;
+
+        if (_oxydDamageableQuery.HasComp(mobUid))
+        {
+            var armorPen = Math.Clamp((decksFallen - 1) * 5f, 0f, 25f);
+            Span<OxydDamage> damages =
+            [
+                new OxydDamage(
+                    OxydDamageType.Blunt,
+                    [new OxydDamageEntry(totalDamage, armorPen)]),
+            ];
+
+            _oxydDamage.TryApplyDamage(
+                mobUid,
+                damages,
+                OxydLimb.All,
+                OxydMultiLimbMode.SplitEqually,
+                origin: mobUid,
+                source: mobUid);
+        }
+        else if (_damageableQuery.HasComp(mobUid) &&
+                 _proto.TryIndex(BluntDamageType, out var bluntProto))
+        {
+            var spec = new DamageSpecifier(bluntProto, totalDamage);
+            _damageable.TryChangeDamage(mobUid, spec, origin: mobUid);
+        }
+
+        var stunSeconds = Math.Clamp(0.75f + 1.25f * (decksFallen - 1), 0.75f, 5.0f);
+        _stun.TryUpdateParalyzeDuration(mobUid, TimeSpan.FromSeconds(stunSeconds), visualized: true);
+
+        _audio.PlayPvs(_mobFallLandSound, mobUid, AudioParams.Default.WithVariation(0.15f));
+
+        var popupType = decksFallen >= 3
+            ? PopupType.LargeCaution
+            : decksFallen >= 2
+                ? PopupType.MediumCaution
+                : PopupType.SmallCaution;
+
+        _popup.PopupEntity(
+            decksFallen >= 2
+                ? $"{Name(mobUid)} slams hard into the deck below!"
+                : $"{Name(mobUid)} hits the deck below!",
+            mobUid,
+            popupType);
     }
 }

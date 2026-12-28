@@ -474,4 +474,169 @@ public abstract partial class SharedZLevelsSystem : EntitySystem
 
         return true;
     }
+
+    /// <summary>
+    /// Returns true if <paramref name="tile"/> permits vertical risers, conveyors, chutes, stairs, and ramps
+    /// to pass through: empty space, open cutouts (<see cref="TurfSystem.IsTileOpenFloorZ"/>),
+    /// or non-airtight / non-solid floors such as <c>Lattice</c>.
+    /// </summary>
+    public bool IsVerticalPassageTileOpen(Tile tile)
+    {
+        return tile.IsEmpty || TurfSys.IsTileOpenFloorZ(tile) || !TurfSys.IsTileAirtightFloor(tile);
+    }
+
+    /// <summary>
+    /// Returns true if the vertical passage between <paramref name="tileIndices"/> on <paramref name="gridUid"/>
+    /// and the aligned tile on deck <c>z + deltaZ</c> is unobstructed by solid airtight floor plating.
+    /// Open cutouts, empty space, and non-solid floors (e.g. <c>Lattice</c>) all permit vertical passage.
+    /// For <c>deltaZ &gt; 0</c>, the dividing floor is the aligned tile on deck <c>z + 1</c>;
+    /// for <c>deltaZ &lt; 0</c>, the dividing floor is <paramref name="tileIndices"/> on <paramref name="gridUid"/>.
+    /// </summary>
+    public bool IsVerticalPassageOpen(EntityUid gridUid, MapGridComponent grid, Vector2i tileIndices, int deltaZ)
+    {
+        if (deltaZ == 0)
+            return false;
+
+        if (deltaZ > 0)
+        {
+            if (!TryResolveAlignedTile(gridUid, tileIndices, deltaZ, out _, out var upperGrid, out var upperTile))
+                return false;
+
+            if (!MapSys.TryGetTile(upperGrid, upperTile, out var upperTileVal))
+                return true;
+
+            return IsVerticalPassageTileOpen(upperTileVal);
+        }
+
+        if (!MapSys.TryGetTile(grid, tileIndices, out var currentTileVal))
+            return true;
+
+        return IsVerticalPassageTileOpen(currentTileVal);
+    }
+
+    /// <summary>
+    /// Returns true if <paramref name="tileIndices"/> on <paramref name="gridUid"/> is a solid (non-open) floor tile.
+    /// </summary>
+    public bool IsSolidFloorTile(MapGridComponent grid, Vector2i tileIndices)
+    {
+        return MapSys.TryGetTile(grid, tileIndices, out var tile) &&
+               !tile.IsEmpty &&
+               !TurfSys.IsTileOpenFloorZ(tile);
+    }
+
+    /// <summary>
+    /// Returns true if <paramref name="tileIndices"/> on <paramref name="gridUid"/> is either a solid floor tile
+    /// or an open/empty tile cardinally adjacent to at least one solid tile.
+    /// </summary>
+    public bool CanPlaceOnOpenOrSolidTile(EntityUid gridUid, MapGridComponent grid, Vector2i tileIndices)
+    {
+        if (IsSolidFloorTile(grid, tileIndices))
+            return true;
+
+        return IsSolidFloorTile(grid, tileIndices + new Vector2i(1, 0)) ||
+               IsSolidFloorTile(grid, tileIndices + new Vector2i(-1, 0)) ||
+               IsSolidFloorTile(grid, tileIndices + new Vector2i(0, 1)) ||
+               IsSolidFloorTile(grid, tileIndices + new Vector2i(0, -1));
+    }
+
+    /// <summary>
+    /// Returns true if an aligned deck immediately above or below <paramref name="gridUid"/> has a non-empty tile
+    /// at <paramref name="tileIndices"/>, allowing vertical risers/connectors to stack over/under another deck's edge.
+    /// </summary>
+    public bool HasVerticalDeckSupport(EntityUid gridUid, Vector2i tileIndices)
+    {
+        return (TryResolveAlignedTile(gridUid, tileIndices, -1, out _, out var belowGrid, out var belowTile) &&
+                MapSys.TryGetTile(belowGrid, belowTile, out var belowVal) && !belowVal.IsEmpty) ||
+               (TryResolveAlignedTile(gridUid, tileIndices, +1, out _, out var aboveGrid, out var aboveTile) &&
+                MapSys.TryGetTile(aboveGrid, aboveTile, out var aboveVal) && !aboveVal.IsEmpty);
+    }
+
+    /// <summary>
+    /// Resolves a grid and tile index for placing an entity on an open or never-tiled edge tile
+    /// cardinally adjacent to a solid floor tile (or, when <paramref name="allowVerticalDeckSupport"/> is true,
+    /// vertically aligned with a non-empty tile on an adjacent Multi-Z deck).
+    /// </summary>
+    public bool TryFindAdjacentGridForEdgePlacement(
+        EntityCoordinates coordinates,
+        out EntityUid gridUid,
+        [NotNullWhen(true)] out MapGridComponent? grid,
+        out Vector2i tileIndices,
+        bool allowVerticalDeckSupport = false)
+    {
+        gridUid = EntityUid.Invalid;
+        grid = null;
+        tileIndices = default;
+
+        if (!coordinates.IsValid(EntityManager))
+            return false;
+
+        if (GridQuery.TryComp(coordinates.EntityId, out var directGrid))
+        {
+            var directTile = MapSys.LocalToTile(coordinates.EntityId, directGrid, coordinates);
+            if (CanPlaceOnOpenOrSolidTile(coordinates.EntityId, directGrid, directTile) ||
+                (allowVerticalDeckSupport && HasVerticalDeckSupport(coordinates.EntityId, directTile)))
+            {
+                gridUid = coordinates.EntityId;
+                grid = directGrid;
+                tileIndices = directTile;
+                return true;
+            }
+        }
+
+        var mapPos = TransformSys.ToMapCoordinates(coordinates);
+        if (mapPos.MapId == MapId.Nullspace)
+            return false;
+
+        var grids = new List<Entity<MapGridComponent>>(4);
+        var searchBox = new Box2(
+            mapPos.Position - new Vector2(1.1f, 1.1f),
+            mapPos.Position + new Vector2(1.1f, 1.1f));
+        MapSys.FindGridsIntersecting(mapPos.MapId, searchBox, ref grids, approx: true);
+
+        for (var i = 0; i < grids.Count; i++)
+        {
+            var (candUid, candGrid) = grids[i];
+            var candTile = MapSys.WorldToTile(candUid, candGrid, mapPos.Position);
+            if (CanPlaceOnOpenOrSolidTile(candUid, candGrid, candTile) ||
+                (allowVerticalDeckSupport && HasVerticalDeckSupport(candUid, candTile)))
+            {
+                gridUid = candUid;
+                grid = candGrid;
+                tileIndices = candTile;
+                return true;
+            }
+        }
+
+        if (!allowVerticalDeckSupport)
+            return false;
+
+        var mapUid = MapSys.GetMapOrInvalid(mapPos.MapId);
+        if (!mapUid.IsValid())
+            return false;
+
+        for (var deltaZ = -1; deltaZ <= 1; deltaZ += 2)
+        {
+            if (!TryGetMapOffset(mapUid, deltaZ, out var adjMapUid) ||
+                !TryComp<MapComponent>(adjMapUid, out var adjMapComp))
+            {
+                continue;
+            }
+
+            if (!MapSys.TryFindGridAt(adjMapComp.MapId, mapPos.Position, out var adjGridUid, out var adjGrid))
+                continue;
+
+            if (!TryGetDeckGridOffset(adjGridUid, -deltaZ, out var siblingGridUid) ||
+                !GridQuery.TryComp(siblingGridUid, out var siblingGrid))
+            {
+                continue;
+            }
+
+            gridUid = siblingGridUid;
+            grid = siblingGrid;
+            tileIndices = MapSys.WorldToTile(adjGridUid, adjGrid, mapPos.Position);
+            return true;
+        }
+
+        return false;
+    }
 }

@@ -56,6 +56,7 @@ public sealed partial class SharedZLadderSystem : EntitySystem
     private EntityQuery<PhysicsComponent> _physQuery;
     private EntityQuery<MapGridComponent> _gridQuery;
     private EntityQuery<MapComponent> _mapQuery;
+    private EntityQuery<MetaDataComponent> _metaQuery;
     private EntityQuery<TransformComponent> _xformQuery;
     private EntityQuery<GhostComponent> _ghostQuery;
 
@@ -78,6 +79,7 @@ public sealed partial class SharedZLadderSystem : EntitySystem
         _physQuery = GetEntityQuery<PhysicsComponent>();
         _gridQuery = GetEntityQuery<MapGridComponent>();
         _mapQuery = GetEntityQuery<MapComponent>();
+        _metaQuery = GetEntityQuery<MetaDataComponent>();
         _xformQuery = GetEntityQuery<TransformComponent>();
         _ghostQuery = GetEntityQuery<GhostComponent>();
     }
@@ -282,7 +284,7 @@ public sealed partial class SharedZLadderSystem : EntitySystem
         var oldDepth = _zLevels.GetDepth(oldMapUid);
         var newDepth = _zLevels.GetDepth(newMapUid);
 
-        if (_net.IsServer)
+        if (_net.IsServer || CanPredictLadderClimb(user, dstXform))
         {
             var beforeEv = new ZLevelBeforeMapMoveEvent(oldMapUid, newMapUid, oldDepth, newDepth);
             RaiseLocalEvent(user, ref beforeEv);
@@ -322,6 +324,29 @@ public sealed partial class SharedZLadderSystem : EntitySystem
             _audio.PlayPredicted(ladder.Comp.ClimbSound, targetLadderUid, user, AudioParams.Default.WithVariation(0.15f));
 
         _popup.PopupPredicted(deltaZ > 0 ? "You climb up the ladder." : "You climb down the ladder.", user, user);
+        return true;
+    }
+
+    private bool CanPredictLadderClimb(EntityUid user, TransformComponent dstXform)
+    {
+        if (!_physQuery.TryComp(user, out var body) || !body.Predict)
+            return false;
+
+        if (dstXform.MapID == MapId.Nullspace)
+            return false;
+
+        if (dstXform.GridUid is { } dstGrid && dstXform.ParentUid == dstGrid)
+        {
+            if (TerminatingOrDeleted(dstGrid) ||
+                !_xformQuery.TryComp(dstGrid, out var dstGridXform) ||
+                dstGridXform.MapID == MapId.Nullspace ||
+                !_metaQuery.TryComp(dstGrid, out var dstMeta) ||
+                (dstMeta.Flags & MetaDataFlags.Detached) != 0)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

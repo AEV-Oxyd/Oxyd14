@@ -492,12 +492,12 @@ public sealed partial class MultiZClientRegressionTests : GameTest
 
             mapSys.SetTiles(gridNeg1.Owner, gridNeg1.Comp, tiles);
             mapSys.SetTiles(grid0.Owner, grid0.Comp, tiles);
-            mapSys.SetTile(grid0.Owner, grid0.Comp, new Vector2i(10, 11), new Tile(stairwellOpenId));
+            mapSys.SetTile(grid0.Owner, grid0.Comp, new Vector2i(10, 10), new Tile(stairwellOpenId));
 
-            // Paired offset lower ascending North (+Y, entered from South 0°) on Deck -1 at (10, 10)
-            // and upper descending South (-Y, entered from North 180°) on Deck 0 at (10, 11)
+            // Paired stacked lower ascending North (+Y, entered from South 0°) on Deck -1 at (10, 10)
+            // and upper descending South (-Y, entered from North 180°) directly above on Deck 0 at (10, 10)
             var lowerUid = entMan.SpawnAttachedTo("ZStairLower", new EntityCoordinates(gridNeg1.Owner, new Vector2(10.5f, 10.5f)), rotation: Angle.Zero);
-            var upperUid = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid0.Owner, new Vector2(10.5f, 11.5f)), rotation: Angle.FromDegrees(180));
+            var upperUid = entMan.SpawnAttachedTo("ZStairUpper", new EntityCoordinates(grid0.Owner, new Vector2(10.5f, 10.5f)), rotation: Angle.FromDegrees(180));
             var lowerComp = entMan.GetComponent<ZStairComponent>(lowerUid);
             var upperComp = entMan.GetComponent<ZStairComponent>(upperUid);
 
@@ -617,7 +617,7 @@ public sealed partial class MultiZClientRegressionTests : GameTest
 
                 Assert.That(stairSys.TryComputeStairPortalFrustum(
                     (upperUid, upperComp),
-                    new Vector2(10.5f, 9.0f),
+                    new Vector2(10.5f, 8.0f),
                     out _), Is.False, "Standing behind ZStairUpper (South) must close the downward portal.");
             });
 

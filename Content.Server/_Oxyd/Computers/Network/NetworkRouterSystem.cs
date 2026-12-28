@@ -30,6 +30,7 @@ using Content.Shared.Medical.Cryogenics;
 using Content.Shared.Power;
 using Content.Shared.Research.Components;
 using Content.Shared.SurveillanceCamera.Components;
+using Robust.Shared.EntitySerialization;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
@@ -92,6 +93,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private EntityQuery<CrossGridRouterComponent> _crossGridRouterQuery = default!;
     [Dependency] private EntityQuery<MobileRouterComponent> _mobileRouterQuery = default!;
     [Dependency] private EntityQuery<NetworkChunkComponent> _netChunkQuery = default!;
+    [Dependency] private EntityQuery<ChunkContainerComponent> _chunkContainerQuery = default!;
+    [Dependency] private EntityQuery<ChunkEntityComponent> _chunkEntityQuery = default!;
     [Dependency] private EntityQuery<RegisteredRouterChunksComponent> _regRouterQuery = default!;
     [Dependency] private EntityQuery<RegisteredEndpointChunkComponent> _regEndpointQuery = default!;
     [Dependency] private EntityQuery<PendingNetworkChunkIndexComponent> _pendingChunkIndexQuery = default!;
@@ -140,6 +143,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+
+        SubscribeLocalEvent<BeforeSerializationEvent>(OnBeforeSerialization, before: [typeof(ChunkEntitySystem)]);
 
 #if DEBUG
         EntityManager.BeforeEntityFlush += OnBeforeEntityFlush;

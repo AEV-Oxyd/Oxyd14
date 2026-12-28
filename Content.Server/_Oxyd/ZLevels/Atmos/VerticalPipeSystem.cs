@@ -30,6 +30,22 @@ public sealed partial class VerticalPipeSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnTileChanged(ref TileChangedEvent args)
+    {
+        if (args.Changes.Length == 0)
+            return;
+
+        var gridUid = args.Entity.Owner;
+        var grid = args.Entity.Comp;
+        for (var i = 0; i < args.Changes.Length; i++)
+        {
+            var tile = args.Changes[i].GridIndices;
+            RefloodTile(gridUid, grid, tile);
+            RefloodDirection(gridUid, tile, -1);
+        }
+    }
+
+    [SubscribeLocalEvent]
     private void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
     {
         if (!_gridQuery.TryComp(args.DeckGridUid, out var grid))
@@ -72,7 +88,12 @@ public sealed partial class VerticalPipeSystem : EntitySystem
         if (!_zLevels.TryResolveAlignedTile(gridUid, tile, deltaZ, out var targetGridUid, out var targetGrid, out var targetTile))
             return;
 
-        foreach (var neighbor in _map.GetAnchoredEntities(targetGridUid, targetGrid, targetTile))
+        RefloodTile(targetGridUid, targetGrid, targetTile);
+    }
+
+    private void RefloodTile(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+    {
+        foreach (var neighbor in _map.GetAnchoredEntities(gridUid, grid, tile))
         {
             if (!_nodeQuery.TryComp(neighbor, out var container))
                 continue;

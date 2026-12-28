@@ -47,25 +47,29 @@ public sealed partial class VerticalCableNode : CableNode
 
         if (Up)
         {
-            foreach (var node in GetVerticalNeighbors(gridEnt.Owner, tileIdx, +1, nodeQuery, mapSystem, zLevels))
+            foreach (var node in GetVerticalNeighbors(gridEnt.Owner, gridEnt.Comp, tileIdx, +1, nodeQuery, mapSystem, zLevels))
                 yield return node;
         }
 
         if (Down)
         {
-            foreach (var node in GetVerticalNeighbors(gridEnt.Owner, tileIdx, -1, nodeQuery, mapSystem, zLevels))
+            foreach (var node in GetVerticalNeighbors(gridEnt.Owner, gridEnt.Comp, tileIdx, -1, nodeQuery, mapSystem, zLevels))
                 yield return node;
         }
     }
 
     private IEnumerable<VerticalCableNode> GetVerticalNeighbors(
         EntityUid gridUid,
+        MapGridComponent grid,
         Vector2i tileIdx,
         int deltaZ,
         EntityQuery<NodeContainerComponent> nodeQuery,
         SharedMapSystem mapSystem,
         SharedZLevelsSystem zLevels)
     {
+        if (!zLevels.IsVerticalPassageOpen(gridUid, grid, tileIdx, deltaZ))
+            yield break;
+
         if (!zLevels.TryResolveAlignedTile(gridUid, tileIdx, deltaZ, out var targetGridUid, out var targetGrid, out var targetTile))
             yield break;
 

@@ -13,6 +13,8 @@ using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Conveyors;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Conveyor;
+using Content.Shared.Construction.Components;
+using Content.Shared.Construction.Conditions;
 using Content.Shared.DeviceNetwork;
 using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.Disposal.Holder;
@@ -24,6 +26,8 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Network;
+using Robust.Shared.Placement;
 
 namespace Content.IntegrationTests.Tests._Oxyd.ZLevels;
 
@@ -64,6 +68,7 @@ public sealed partial class MultiZPhase5InfraTests : GameTest
         await server.WaitAssertion(() =>
         {
             var platingId = tileDefMan["Plating"].TileId;
+            var openSpaceId = tileDefMan["OpenSpace"].TileId;
 
             var net = zLevels.CreateZNetwork();
             var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "Deck 0");
@@ -82,6 +87,10 @@ public sealed partial class MultiZPhase5InfraTests : GameTest
                     mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(x, y), new Tile(platingId));
                 }
             }
+
+            // Open Deck +1 riser shaft tiles at (2, 2) and (6, 6) so risers can bridge Deck 0 <-> Deck +1
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(2, 2), new Tile(openSpaceId));
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(6, 6), new Tile(openSpaceId));
 
             var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "InfraStation");
             zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
@@ -247,7 +256,10 @@ public sealed partial class MultiZPhase5InfraTests : GameTest
                 }
             }
 
-            // Open floor above ConveyorRamp on Deck +1 so ramp cargo ascends cleanly into Deck +1
+            // Open floor tiles for vertical disposal shaft (2, 2), vertical lift (4, 5), and ConveyorRamp (6, 5)
+            mapSys.SetTile(grid0Uid, grid0.Comp, new Vector2i(2, 2), new Tile(openSpaceId));
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(2, 2), new Tile(openSpaceId));
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(4, 5), new Tile(openSpaceId));
             mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(6, 5), new Tile(openSpaceId));
 
             var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "LogisticsStation");
@@ -311,6 +323,365 @@ public sealed partial class MultiZPhase5InfraTests : GameTest
                     "1x1 VerticalConveyorUp must elevate cargo cleanly from Deck 0 to Deck +1.");
                 Assert.That(rampXform.MapUid, Is.EqualTo(map1Uid),
                     $"Inclined ConveyorRamp must carry cargo smoothly up sticky ramp from Deck 0 onto Deck +1 (pos={rampXform.Coordinates}, z={rampZ.LocalPosition}).");
+            });
+        });
+    }
+
+    [Test]
+    public async Task TestRisersRequireOpenTileAndAdjacentSolidPlacement()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var xformSys = server.System<SharedTransformSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var zRisers = server.System<SharedZNetworkRiserSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        EntityUid grid0Uid = default;
+        EntityUid grid1Uid = default;
+        EntityUid cable0 = default;
+        EntityUid cable1 = default;
+        EntityUid pipe0 = default;
+        EntityUid pipe1 = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+            var openSpaceId = tileDefMan["OpenSpace"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "OpenReq Deck 0");
+            var map1 = zLevels.EnsureMapAtDepth(net.Owner, 1, "OpenReq Deck +1");
+
+            var grid0 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map0.Owner).MapId);
+            var grid1 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map1.Owner).MapId);
+            grid0Uid = grid0.Owner;
+            grid1Uid = grid1.Owner;
+
+            for (var x = 0; x < 10; x++)
+            {
+                for (var y = 0; y < 10; y++)
+                {
+                    mapSys.SetTile(grid0Uid, grid0.Comp, new Vector2i(x, y), new Tile(platingId));
+                    mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(x, y), new Tile(platingId));
+                }
+            }
+
+            // Carve a 3x3 open void at (5..7, 5..7) on Deck +1:
+            //   (5, 5) is open and ADJACENT to solid plating (4, 5)/(5, 4) -> placement allowed!
+            //   (6, 6) is open and SURROUNDED by open tiles (no solid neighbor) -> placement rejected!
+            for (var x = 5; x <= 7; x++)
+                for (var y = 5; y <= 7; y++)
+                    mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(x, y), new Tile(openSpaceId));
+
+            var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "OpenTileStation");
+            zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(assembly.Owner, grid1Uid, 1);
+
+            // Spawn paired Power, Atmos, and Fiber risers separated by SOLID plating on Deck +1 at (1, 1), (2, 1), (3, 1)
+            cable0 = entMan.SpawnEntity("CableHVVertical", new EntityCoordinates(grid0Uid, new Vector2(1.5f, 1.5f)));
+            cable1 = entMan.SpawnEntity("CableHVVertical", new EntityCoordinates(grid1Uid, new Vector2(1.5f, 1.5f)));
+            pipe0 = entMan.SpawnEntity("GasPipeVertical", new EntityCoordinates(grid0Uid, new Vector2(2.5f, 1.5f)));
+            pipe1 = entMan.SpawnEntity("GasPipeVertical", new EntityCoordinates(grid1Uid, new Vector2(2.5f, 1.5f)));
+            entMan.SpawnEntity("NetworkFiberRiser", new EntityCoordinates(grid0Uid, new Vector2(3.5f, 1.5f)));
+            entMan.SpawnEntity("NetworkFiberRiser", new EntityCoordinates(grid1Uid, new Vector2(3.5f, 1.5f)));
+
+            // Verify adjacent-to-solid open tile placement check via AnchorAttemptEvent
+            var dummyUser = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 5.5f)));
+            var convAdjacent = entMan.SpawnEntity("ConveyorBelt", new EntityCoordinates(grid1Uid, new Vector2(5.5f, 5.5f)));
+            xformSys.Unanchor(convAdjacent);
+            var evAdjacent = new AnchorAttemptEvent(dummyUser, convAdjacent);
+            entMan.EventBus.RaiseLocalEvent(convAdjacent, evAdjacent);
+
+            var convIsolated = entMan.SpawnEntity("ConveyorBelt", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 6.5f)));
+            xformSys.Unanchor(convIsolated);
+            var evIsolated = new AnchorAttemptEvent(dummyUser, convIsolated);
+            entMan.EventBus.RaiseLocalEvent(convIsolated, evIsolated);
+
+            var riserIsolated = entMan.SpawnEntity("NetworkFiberRiser", new EntityCoordinates(grid1Uid, new Vector2(6.5f, 6.5f)));
+            xformSys.Unanchor(riserIsolated);
+            var evRiserIsolated = new AnchorAttemptEvent(dummyUser, riserIsolated);
+            entMan.EventBus.RaiseLocalEvent(riserIsolated, evRiserIsolated);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(evAdjacent.Cancelled, Is.False,
+                    "ConveyorBelt must be allowed to anchor on an open tile adjacent to a solid tile.");
+                Assert.That(evIsolated.Cancelled, Is.True,
+                    "ConveyorBelt must NOT anchor on an open tile with no adjacent solid tile.");
+                Assert.That(evRiserIsolated.Cancelled, Is.True,
+                    "Multi-Z riser must NOT anchor on an open tile with no adjacent solid tile.");
+            });
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            var c0 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable0).Nodes["power"];
+            var c1 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable1).Nodes["power"];
+            var p0 = entMan.GetComponent<NodeContainerComponent>(pipe0).Nodes["pipe"];
+            var p1 = entMan.GetComponent<NodeContainerComponent>(pipe1).Nodes["pipe"];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(c1.NodeGroup, Is.Not.EqualTo(c0.NodeGroup),
+                    "Vertical power risers must NOT connect through solid plating.");
+                Assert.That(p1.NodeGroup, Is.Not.EqualTo(p0.NodeGroup),
+                    "Vertical gas pipes must NOT connect through solid plating.");
+                Assert.That(zRisers.AreDecksFiberConnected(grid0Uid, grid1Uid), Is.False,
+                    "Vertical fiber risers must NOT connect through solid plating.");
+            });
+
+            // Now open Deck +1 tiles (1, 1), (2, 1), (3, 1) -> all three must immediately connect!
+            var openSpaceId = tileDefMan["OpenSpace"].TileId;
+            var grid1Comp = entMan.GetComponent<MapGridComponent>(grid1Uid);
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(1, 1), new Tile(openSpaceId));
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(2, 1), new Tile(openSpaceId));
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(3, 1), new Tile(openSpaceId));
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            var c0 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable0).Nodes["power"];
+            var c1 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable1).Nodes["power"];
+            var p0 = entMan.GetComponent<NodeContainerComponent>(pipe0).Nodes["pipe"];
+            var p1 = entMan.GetComponent<NodeContainerComponent>(pipe1).Nodes["pipe"];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(c1.NodeGroup, Is.EqualTo(c0.NodeGroup),
+                    "Opening Deck +1 tile must immediately connect vertical power risers.");
+                Assert.That(p1.NodeGroup, Is.EqualTo(p0.NodeGroup),
+                    "Opening Deck +1 tile must immediately connect vertical gas pipes.");
+                Assert.That(zRisers.AreDecksFiberConnected(grid0Uid, grid1Uid), Is.True,
+                    "Opening Deck +1 tile must immediately connect vertical fiber risers.");
+            });
+        });
+    }
+
+    [Test]
+    public async Task TestRisersConnectThroughLatticeAndNonSolidFloors()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var zRisers = server.System<SharedZNetworkRiserSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        EntityUid grid0Uid = default;
+        EntityUid grid1Uid = default;
+        EntityUid cable0 = default;
+        EntityUid cable1 = default;
+        EntityUid pipe0 = default;
+        EntityUid pipe1 = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+            var glassId = tileDefMan["FloorGlass"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "Lattice Deck 0");
+            var map1 = zLevels.EnsureMapAtDepth(net.Owner, 1, "Lattice Deck +1");
+
+            var grid0 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map0.Owner).MapId);
+            var grid1 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map1.Owner).MapId);
+            grid0Uid = grid0.Owner;
+            grid1Uid = grid1.Owner;
+
+            for (var x = 0; x < 6; x++)
+            {
+                for (var y = 0; y < 6; y++)
+                {
+                    mapSys.SetTile(grid0Uid, grid0.Comp, new Vector2i(x, y), new Tile(platingId));
+                    mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(x, y), new Tile(platingId));
+                }
+            }
+
+            // Glass floor is airtight/solid -> risers must still be blocked by it.
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(1, 1), new Tile(glassId));
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(2, 1), new Tile(glassId));
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(3, 1), new Tile(glassId));
+
+            var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "LatticeStation");
+            zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(assembly.Owner, grid1Uid, 1);
+
+            cable0 = entMan.SpawnEntity("CableHVVertical", new EntityCoordinates(grid0Uid, new Vector2(1.5f, 1.5f)));
+            cable1 = entMan.SpawnEntity("CableHVVertical", new EntityCoordinates(grid1Uid, new Vector2(1.5f, 1.5f)));
+            pipe0 = entMan.SpawnEntity("GasPipeVertical", new EntityCoordinates(grid0Uid, new Vector2(2.5f, 1.5f)));
+            pipe1 = entMan.SpawnEntity("GasPipeVertical", new EntityCoordinates(grid1Uid, new Vector2(2.5f, 1.5f)));
+            entMan.SpawnEntity("NetworkFiberRiser", new EntityCoordinates(grid0Uid, new Vector2(3.5f, 1.5f)));
+            entMan.SpawnEntity("NetworkFiberRiser", new EntityCoordinates(grid1Uid, new Vector2(3.5f, 1.5f)));
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            var c0 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable0).Nodes["power"];
+            var c1 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable1).Nodes["power"];
+            var p0 = entMan.GetComponent<NodeContainerComponent>(pipe0).Nodes["pipe"];
+            var p1 = entMan.GetComponent<NodeContainerComponent>(pipe1).Nodes["pipe"];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(c1.NodeGroup, Is.Not.EqualTo(c0.NodeGroup),
+                    "Vertical power risers must NOT connect through solid airtight FloorGlass.");
+                Assert.That(p1.NodeGroup, Is.Not.EqualTo(p0.NodeGroup),
+                    "Vertical gas pipes must NOT connect through solid airtight FloorGlass.");
+                Assert.That(zRisers.AreDecksFiberConnected(grid0Uid, grid1Uid), Is.False,
+                    "Vertical fiber risers must NOT connect through solid airtight FloorGlass.");
+            });
+
+            // Replace Deck +1 tiles with Lattice (non-solid, non-airtight floor) -> all risers must connect!
+            var latticeId = tileDefMan["Lattice"].TileId;
+            var grid1Comp = entMan.GetComponent<MapGridComponent>(grid1Uid);
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(1, 1), new Tile(latticeId));
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(2, 1), new Tile(latticeId));
+            mapSys.SetTile(grid1Uid, grid1Comp, new Vector2i(3, 1), new Tile(latticeId));
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            var c0 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable0).Nodes["power"];
+            var c1 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable1).Nodes["power"];
+            var p0 = entMan.GetComponent<NodeContainerComponent>(pipe0).Nodes["pipe"];
+            var p1 = entMan.GetComponent<NodeContainerComponent>(pipe1).Nodes["pipe"];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(c1.NodeGroup, Is.EqualTo(c0.NodeGroup),
+                    "Vertical power risers must connect through Lattice.");
+                Assert.That(p1.NodeGroup, Is.EqualTo(p0.NodeGroup),
+                    "Vertical gas pipes must connect through Lattice.");
+                Assert.That(zRisers.AreDecksFiberConnected(grid0Uid, grid1Uid), Is.True,
+                    "Vertical fiber risers must connect through Lattice.");
+            });
+        });
+    }
+
+    [Test]
+    public async Task TestOnDemandOpenSpaceStampOnNeverTiledEdges()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var zRisers = server.System<SharedZNetworkRiserSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        EntityUid map1Uid = default;
+        EntityUid grid0Uid = default;
+        EntityUid grid1Uid = default;
+        EntityUid cable0 = default;
+        EntityUid cable1 = default;
+        EntityUid fiber1 = default;
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+            var latticeId = tileDefMan["Lattice"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "Edge Deck 0");
+            var map1 = zLevels.EnsureMapAtDepth(net.Owner, 1, "Edge Deck +1");
+            map1Uid = map1.Owner;
+
+            var grid0 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map0.Owner).MapId);
+            var grid1 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map1.Owner).MapId);
+            grid0Uid = grid0.Owner;
+            grid1Uid = grid1.Owner;
+
+            // Deck 0 covers x=0..5, y=0..5; Deck +1 covers only x=0..4, y=0..5 so x=5 on Deck +1 never had a tile!
+            for (var x = 0; x <= 5; x++)
+                for (var y = 0; y <= 5; y++)
+                    mapSys.SetTile(grid0Uid, grid0.Comp, new Vector2i(x, y), new Tile(platingId));
+
+            for (var x = 0; x <= 4; x++)
+                for (var y = 0; y <= 5; y++)
+                    mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(x, y), new Tile(platingId));
+
+            // Place Lattice at (4, 0) on Deck +1 to verify TileNotBlocked allows Lattice when allowOpenFloorAdjacentToSolid is enabled.
+            mapSys.SetTile(grid1Uid, grid1.Comp, new Vector2i(4, 0), new Tile(latticeId));
+
+            var assembly = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "EdgeStampStation");
+            zLevels.AttachDeckGrid(assembly.Owner, grid0Uid, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(assembly.Owner, grid1Uid, 1);
+
+            // Spawn Deck 0 risers at (5, 2) and (5, 3)
+            cable0 = entMan.SpawnEntity("CableHVVertical", new EntityCoordinates(grid0Uid, new Vector2(5.5f, 2.5f)));
+            entMan.SpawnEntity("NetworkFiberRiser", new EntityCoordinates(grid0Uid, new Vector2(5.5f, 3.5f)));
+
+            // Simulate mapping placement onto never-tiled Deck +1 edge coordinates (attached to map1Uid, just like PlacementManager in space)
+            var edgeCableCoords = new EntityCoordinates(map1Uid, new Vector2(5.5f, 2.5f));
+            cable1 = entMan.SpawnAttachedTo("CableHVVertical", edgeCableCoords);
+            entMan.EventBus.RaiseEvent(EventSource.Local, new PlacementEntityEvent(cable1, edgeCableCoords, PlacementEventAction.Create, default(NetUserId)));
+
+            var edgeFiberCoords = new EntityCoordinates(map1Uid, new Vector2(5.5f, 3.5f));
+            fiber1 = entMan.SpawnAttachedTo("NetworkFiberRiser", edgeFiberCoords);
+            entMan.EventBus.RaiseEvent(EventSource.Local, new PlacementEntityEvent(fiber1, edgeFiberCoords, PlacementEventAction.Create, default(NetUserId)));
+
+            // Verify TileNotBlocked with allowOpenFloorAdjacentToSolid accepts both never-tiled edge (5, 1) and Lattice (4, 0)
+            var dummyUser = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid1Uid, new Vector2(4.5f, 1.5f)));
+            var edgeCheck = zLevels.TryFindAdjacentGridForEdgePlacement(
+                new EntityCoordinates(map1Uid, new Vector2(5.5f, 1.5f)),
+                out var foundGridUid,
+                out _,
+                out var foundTileIdx);
+            var latticeTile = mapSys.GetTileRef(grid1Uid, grid1.Comp, new Vector2i(4, 0));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(edgeCheck, Is.True,
+                    "Never-tiled edge tile (5, 1) adjacent to solid (4, 1) must resolve to grid1 for edge placement.");
+                Assert.That(foundGridUid, Is.EqualTo(grid1Uid));
+                Assert.That(foundTileIdx, Is.EqualTo(new Vector2i(5, 1)));
+                Assert.That(zLevels.IsVerticalPassageTileOpen(latticeTile.Tile), Is.True,
+                    "Lattice must be considered open for vertical passage.");
+                Assert.That(dummyUser.IsValid(), Is.True);
+            });
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            var openSpaceId = tileDefMan["OpenSpace"].TileId;
+            var grid1Comp = entMan.GetComponent<MapGridComponent>(grid1Uid);
+
+            var stampedCableTile = mapSys.TryGetTile(grid1Comp, new Vector2i(5, 2), out var cableTileVal);
+            var stampedFiberTile = mapSys.TryGetTile(grid1Comp, new Vector2i(5, 3), out var fiberTileVal);
+            var untouchedEdgeHasTile = mapSys.TryGetTile(grid1Comp, new Vector2i(5, 4), out var untouchedVal) && !untouchedVal.IsEmpty;
+
+            var c0 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable0).Nodes["power"];
+            var c1 = (CableNode) entMan.GetComponent<NodeContainerComponent>(cable1).Nodes["power"];
+            var cable1Xform = entMan.GetComponent<TransformComponent>(cable1);
+            var fiber1Xform = entMan.GetComponent<TransformComponent>(fiber1);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(stampedCableTile && cableTileVal.TypeId == openSpaceId, Is.True,
+                    "Placing a vertical cable riser on a never-tiled edge must stamp OpenSpace on demand.");
+                Assert.That(stampedFiberTile && fiberTileVal.TypeId == openSpaceId, Is.True,
+                    "Placing a fiber riser on a never-tiled edge must stamp OpenSpace on demand.");
+                Assert.That(untouchedEdgeHasTile, Is.False,
+                    "Untouched edge tile (5, 4) must remain empty (no global OpenSpace halo).");
+                Assert.That(cable1Xform.Anchored && cable1Xform.GridUid == grid1Uid, Is.True,
+                    "Edge-placed cable riser must snap and anchor onto grid1.");
+                Assert.That(fiber1Xform.Anchored && fiber1Xform.GridUid == grid1Uid, Is.True,
+                    "Edge-placed fiber riser must snap and anchor onto grid1.");
+                Assert.That(c1.NodeGroup, Is.EqualTo(c0.NodeGroup),
+                    "Edge-placed vertical power riser must connect to Deck 0 PowerNet.");
+                Assert.That(zRisers.AreDecksFiberConnected(grid0Uid, grid1Uid), Is.True,
+                    "Edge-placed fiber riser must connect Deck 0 and Deck +1.");
             });
         });
     }
