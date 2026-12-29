@@ -236,6 +236,12 @@ public sealed partial class DeviceListSystem : EntitySystem
         }
     }
 
+    public void EnsureDeviceLimit(Entity<DeviceListComponent> ent, int minLimit)
+    {
+        if (ent.Comp.DeviceLimit < minLimit)
+            ent.Comp.DeviceLimit = minLimit;
+    }
+
     /// <summary>
     /// Updates the device list stored on this entity.
     /// </summary>

@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Shared.Atmos;
+using Content.Shared.Atmos.Piping.Unary.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Serialization;
 
@@ -13,6 +15,7 @@ public enum MappingNetworkOverlayFlags : byte
     Atmos = 1 << 1,
     Router = 1 << 2,
     Machines = 1 << 3,
+    AtmosGas = 1 << 4,
 }
 
 [Flags]
@@ -137,9 +140,12 @@ public enum MappingPowerDeviceKind : byte
 [Serializable, NetSerializable]
 public sealed class MappingPowerDeviceData
 {
+    public NetEntity Entity;
     public MappingPowerDeviceKind Kind;
     public string Name = string.Empty;
     public Vector2 WorldPosition;
+    public bool IsOnCurrentMap = true;
+    public int ZDepth;
 }
 
 [Serializable, NetSerializable]
@@ -150,6 +156,8 @@ public sealed class MappingPowerConsumerData
     public float CurrentLoadW;
     public float PotentialLoadW;
     public bool IsEnabled;
+    public bool IsOnCurrentMap = true;
+    public int ZDepth;
 }
 
 [Serializable, NetSerializable]
@@ -219,6 +227,7 @@ public sealed class MappingPowerNetData
 {
     public int NetId;
     public NetEntity AnchorEntity;
+    public string AnchorNodeName = string.Empty;
     public MappingPowerVoltage Voltage;
     public float MaxSupplyW;
     public float CurrentSupplyW;
@@ -226,8 +235,136 @@ public sealed class MappingPowerNetData
     public float PotentialConsumptionW;
     public Vector2 LabelWorldPosition;
     public List<Vector2> NodeWorldPositions = new();
+    public List<Vector2> DeviceWorldPositions = new();
+    public List<Vector2> ConnectionSegments = new();
     public List<MappingPowerDeviceData> HighlightDevices = new();
     public List<MappingPowerConsumerData> Consumers = new();
+}
+
+[Serializable, NetSerializable]
+public enum MappingAtmosDeviceKind : byte
+{
+    Vent = 0,
+    Scrubber = 1,
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingAtmosVentSettings
+{
+    public bool Enabled = true;
+    public VentPumpDirection PumpDirection = VentPumpDirection.Releasing;
+    public VentPressureBound PressureChecks = VentPressureBound.ExternalBound;
+    public float ExternalPressureBound = Atmospherics.OneAtmosphere;
+    public float InternalPressureBound = 0f;
+    public bool PressureLockoutOverride = false;
+    public float MaxPressure = Atmospherics.MaxOutputPressure;
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingAtmosScrubberSettings
+{
+    public bool Enabled = true;
+    public ScrubberPumpDirection PumpDirection = ScrubberPumpDirection.Scrubbing;
+    public bool WideNet = false;
+    public float TransferRate = Atmospherics.MaxTransferRate;
+    public float MaxTransferRate = Atmospherics.MaxTransferRate;
+    public List<Gas> FilterGases = new();
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingAtmosDeviceData
+{
+    public NetEntity Entity;
+    public MappingAtmosDeviceKind Kind;
+    public string Name = string.Empty;
+    public Vector2 WorldPosition;
+    public int PipeNetId;
+    public List<int> PipeNetIds = new();
+    public bool IsOnCurrentMap = true;
+    public int ZDepth;
+    public MappingAtmosVentSettings? Vent;
+    public MappingAtmosScrubberSettings? Scrubber;
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingAtmosVentPatch
+{
+    public bool? Enabled;
+    public VentPumpDirection? PumpDirection;
+    public bool? ExternalBoundEnabled;
+    public bool? InternalBoundEnabled;
+    public float? ExternalPressureBound;
+    public float? InternalPressureBound;
+    public bool? PressureLockoutOverride;
+
+    public bool HasAnyField =>
+        Enabled.HasValue ||
+        PumpDirection.HasValue ||
+        ExternalBoundEnabled.HasValue ||
+        InternalBoundEnabled.HasValue ||
+        ExternalPressureBound.HasValue ||
+        InternalPressureBound.HasValue ||
+        PressureLockoutOverride.HasValue;
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingAtmosScrubberPatch
+{
+    public bool? Enabled;
+    public ScrubberPumpDirection? PumpDirection;
+    public bool? WideNet;
+    public float? TransferRate;
+    public List<Gas>? FilterGases;
+    public List<Gas>? AddFilterGases;
+    public List<Gas>? RemoveFilterGases;
+
+    public bool HasAnyField =>
+        Enabled.HasValue ||
+        PumpDirection.HasValue ||
+        WideNet.HasValue ||
+        TransferRate.HasValue ||
+        FilterGases != null ||
+        (AddFilterGases != null && AddFilterGases.Count > 0) ||
+        (RemoveFilterGases != null && RemoveFilterGases.Count > 0);
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingConfigureAtmosDevicesEvent : EntityEventArgs
+{
+    public List<NetEntity> Entities { get; }
+    public MappingAtmosVentPatch? VentPatch { get; }
+    public MappingAtmosScrubberPatch? ScrubberPatch { get; }
+
+    public MappingConfigureAtmosDevicesEvent(
+        List<NetEntity> entities,
+        MappingAtmosVentPatch? ventPatch = null,
+        MappingAtmosScrubberPatch? scrubberPatch = null)
+    {
+        Entities = entities;
+        VentPatch = ventPatch;
+        ScrubberPatch = scrubberPatch;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingConfigureAtmosDevicesResultEvent : EntityEventArgs
+{
+    public bool Success { get; }
+    public int UpdatedVents { get; }
+    public int UpdatedScrubbers { get; }
+    public string Message { get; }
+
+    public MappingConfigureAtmosDevicesResultEvent(
+        bool success,
+        int updatedVents,
+        int updatedScrubbers,
+        string message)
+    {
+        Success = success;
+        UpdatedVents = updatedVents;
+        UpdatedScrubbers = updatedScrubbers;
+        Message = message;
+    }
 }
 
 [Serializable, NetSerializable]
@@ -238,12 +375,129 @@ public sealed class MappingAtmosNetData
     public string AnchorNodeName = string.Empty;
     public Color? PipeColor;
     public int ColorablePipeCount;
+    public int TotalPipeCount;
     public int ScrubberCount;
     public int VentCount;
+    public int CurrentMapScrubberCount;
+    public int CurrentMapVentCount;
     public Vector2 LabelWorldPosition;
     public List<Vector2> PipeWorldPositions = new();
+    public List<Vector2> DeviceWorldPositions = new();
+    public List<Vector2> ConnectionSegments = new();
     public List<Vector2> VentWorldPositions = new();
     public List<Vector2> ScrubberWorldPositions = new();
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingAirAlarmData
+{
+    public NetEntity Entity;
+    public string Name = string.Empty;
+    public Vector2 WorldPosition;
+    public int LinkedDeviceCount;
+    public bool Locked;
+    public bool Powered;
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingGasTileData
+{
+    public NetEntity GridEntity;
+    public Vector2i TileIndices;
+    public Vector2 WorldCenter;
+    public Color Color;
+    public float PressureKpa;
+    public float TemperatureK;
+    public float TotalMoles;
+    public float[]? Moles;
+    public bool IsVacuum;
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingLinkAtmosDevicesToAlarmEvent : EntityEventArgs
+{
+    public NetEntity AlarmEntity { get; }
+    public List<NetEntity>? DeviceEntities { get; }
+    public NetEntity? PipeNetAnchor { get; }
+    public string? PipeNetAnchorNodeName { get; }
+    public bool ReplaceExisting { get; }
+
+    public MappingLinkAtmosDevicesToAlarmEvent(
+        NetEntity alarmEntity,
+        List<NetEntity>? deviceEntities = null,
+        NetEntity? pipeNetAnchor = null,
+        string? pipeNetAnchorNodeName = null,
+        bool replaceExisting = false)
+    {
+        AlarmEntity = alarmEntity;
+        DeviceEntities = deviceEntities;
+        PipeNetAnchor = pipeNetAnchor;
+        PipeNetAnchorNodeName = pipeNetAnchorNodeName;
+        ReplaceExisting = replaceExisting;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingLinkAtmosDevicesToAlarmResultEvent : EntityEventArgs
+{
+    public NetEntity AlarmEntity { get; }
+    public bool Success { get; }
+    public int LinkedCount { get; }
+    public string Message { get; }
+
+    public MappingLinkAtmosDevicesToAlarmResultEvent(
+        NetEntity alarmEntity,
+        bool success,
+        int linkedCount,
+        string message)
+    {
+        AlarmEntity = alarmEntity;
+        Success = success;
+        LinkedCount = linkedCount;
+        Message = message;
+    }
+}
+
+[Serializable, NetSerializable]
+public readonly record struct MappingGasTileTarget(NetEntity GridEntity, Vector2i TileIndices);
+
+[Serializable, NetSerializable]
+public sealed class MappingSetTileGasEvent : EntityEventArgs
+{
+    public MapId MapId { get; }
+    public List<MappingGasTileTarget> Tiles { get; }
+    public float TemperatureK { get; }
+    public float[] Moles { get; }
+    public bool Replace { get; }
+
+    public MappingSetTileGasEvent(
+        MapId mapId,
+        List<MappingGasTileTarget> tiles,
+        float temperatureK,
+        float[] moles,
+        bool replace)
+    {
+        MapId = mapId;
+        Tiles = tiles;
+        TemperatureK = temperatureK;
+        Moles = moles;
+        Replace = replace;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class MappingSetTileGasResultEvent : EntityEventArgs
+{
+    public bool Success { get; }
+    public int UpdatedTiles { get; }
+    public string Message { get; }
+
+    public MappingSetTileGasResultEvent(bool success, int updatedTiles, string message)
+    {
+        Success = success;
+        UpdatedTiles = updatedTiles;
+        Message = message;
+    }
 }
 
 [Serializable, NetSerializable]
@@ -294,6 +548,9 @@ public sealed class MappingNetworkOverlaySnapshotEvent : EntityEventArgs
     public float TotalPowerPotentialConsumptionW;
 
     public List<MappingAtmosNetData> AtmosNets = new();
+    public List<MappingAtmosDeviceData> AtmosDevices = new();
+    public List<MappingAirAlarmData> AirAlarms = new();
+    public List<MappingGasTileData> GasTiles = new();
     public int TotalAtmosScrubbers;
     public int TotalAtmosVents;
 

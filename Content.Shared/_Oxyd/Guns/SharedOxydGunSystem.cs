@@ -14,6 +14,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
+using Content.Shared.Projectiles;
 using Content.Shared.Random.Helpers;
 using Content.Shared.Stacks;
 using Robust.Shared.Audio;
@@ -447,7 +448,7 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         Entity<OxydGunComponent> gun,
         MapCoordinates shootingFrom,
         MapCoordinates targetPos,
-        int shots,
+        int shots = 1,
         uint baseProjectileId = 0,
         OxydLimb targetLimb = OxydLimb.Chest,
         EntityUid? aimedEntity = null)
@@ -509,7 +510,6 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
             projectile.Comp.CurrentZ = originZ;
             projectile.Comp.DistanceTraveled = 0f;
             projectile.Comp.HasZTrajectory = true;
-            _transformSystem.SetWorldRotationNoLerp(projectile.Owner, projectile.Comp.initialMovement.ToAngle());
             projectile.Comp.aimedPosition = resolvedTargetPos;
             Dirty(projectile);
             projectiles.Add(projectile);

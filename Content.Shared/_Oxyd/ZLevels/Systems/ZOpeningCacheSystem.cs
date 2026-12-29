@@ -50,6 +50,7 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         LookupFlags.Approximate | LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Sundries;
 
     // 5. Variables and fields
+    private readonly Dictionary<EntityUid, (EntityUid GridUid, Vector2i Tile)> _trackedOccluders = new();
     private readonly List<Vector2i> _rebuildKeysScratch = new(64);
     private readonly List<Box2> _solidRectScratch = new(32);
     private readonly HashSet<Vector2i> _dirtyOpenChunksScratch = new(16);
@@ -95,10 +96,18 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
     private readonly List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> _cachedCascadeDecks = new(8);
 
     // 6. Overrides
+    public override void Initialize()
+    {
+        base.Initialize();
+        EntityManager.EntityInitialized += OnEntityInitialized;
+    }
+
     public override void Shutdown()
     {
+        EntityManager.EntityInitialized -= OnEntityInitialized;
         base.Shutdown();
         InvalidateClientVisibilityCache();
+        _trackedOccluders.Clear();
         _rebuildKeysScratch.Clear();
         _solidRectScratch.Clear();
         _dirtyOpenChunksScratch.Clear();
@@ -236,15 +245,19 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
             RefreshStairIndex((args.StairUid, stair));
     }
 
+    private void OnEntityInitialized(Entity<MetaDataComponent> ent)
+    {
+        // On the client, PVS-streamed anchored walls run Transform.OnHandleState before Transform.OnCompInit
+        // adds them to the grid snap cell (and OnCompInit suppresses AnchorStateChangedEvent because
+        // xform.Running is false). Handling EntityInitialized catches every spawned/streamed occluder right
+        // after Transform.OnCompInit without duplicating OccluderSystem's ComponentStartup subscription.
+        if (_occluderQuery.TryComp(ent.Owner, out var occ))
+            UpdateOccluderForEntity(ent.Owner, occ, forceRemoved: false);
+    }
+
     [SubscribeLocalEvent]
     private void OnOccluderParentChanged(Entity<OccluderComponent> ent, ref EntParentChangedMessage args)
     {
-        if (args.OldParent is { } oldParent && _gridQuery.TryComp(oldParent, out var oldGrid))
-        {
-            var oldTile = _map.LocalToTile(oldParent, oldGrid, args.Transform.Coordinates);
-            RecomputeOccluderBitAtTile(oldParent, oldGrid, oldTile, excludeUid: ent.Owner);
-        }
-
         UpdateOccluderForEntity(ent.Owner, ent.Comp, forceRemoved: false);
     }
 
@@ -304,16 +317,18 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
             // Check anchored enabled occluders on this tile (excluding ZStair entities whose partial
             // back-edge occluders block same-deck 2D FOV without occluding cross-deck stair portals).
             var hasOccluder = false;
+            var isClient = _net.IsClient;
             var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, indices);
             while (anchored.MoveNext(out var anchoredUid))
             {
                 if (_stairQuery.HasComp(anchoredUid.Value))
                     continue;
 
-                if (_occluderQuery.TryComp(anchoredUid.Value, out var occ) && occ.Enabled)
+                if (_occluderQuery.TryComp(anchoredUid.Value, out var occ))
                 {
-                    hasOccluder = true;
-                    break;
+                    _trackedOccluders[anchoredUid.Value] = (gridUid, indices);
+                    if (occ.Enabled && !(isClient && _doorQuery.TryComp(anchoredUid.Value, out var door) && door.State == DoorState.Opening))
+                        hasOccluder = true;
                 }
             }
 
@@ -518,24 +533,65 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
 
     /// <summary>
     /// Updates the <see cref="ZOpeningChunk.OccluderMask"/> bit for an entity's tile whenever an occluder
-    /// starts, updates network state, shuts down, anchors/unanchors, or changes door open/closed state.
+    /// starts, updates network state, shuts down, anchors/unanchors, reparents, or changes door open/closed state.
     /// </summary>
     public void UpdateOccluderForEntity(EntityUid uid, OccluderComponent occluder, bool forceRemoved)
     {
         if (_stairQuery.HasComp(uid))
             return;
 
-        if (!_xformQuery.TryComp(uid, out var xform))
-            return;
+        var hadOld = _trackedOccluders.TryGetValue(uid, out var oldEntry);
 
-        if (xform.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var grid))
-            return;
+        if (forceRemoved ||
+            TerminatingOrDeleted(uid) ||
+            !_xformQuery.TryComp(uid, out var xform) ||
+            !xform.Anchored ||
+            xform.GridUid is not { } gridUid ||
+            TerminatingOrDeleted(gridUid) ||
+            !_gridQuery.TryComp(gridUid, out var grid))
+        {
+            if (hadOld)
+            {
+                _trackedOccluders.Remove(uid);
+                if (Exists(oldEntry.GridUid) &&
+                    !TerminatingOrDeleted(oldEntry.GridUid) &&
+                    _gridQuery.TryComp(oldEntry.GridUid, out var oldGrid))
+                {
+                    RecomputeOccluderBitAtTile(oldEntry.GridUid, oldGrid, oldEntry.Tile, excludeUid: uid);
+                }
+            }
+            else if (_xformQuery.TryComp(uid, out var fallbackXform) &&
+                     fallbackXform.GridUid is { } fallbackGridUid &&
+                     !TerminatingOrDeleted(fallbackGridUid) &&
+                     _gridQuery.TryComp(fallbackGridUid, out var fallbackGrid))
+            {
+                var fallbackTile = _map.LocalToTile(fallbackGridUid, fallbackGrid, fallbackXform.Coordinates);
+                RecomputeOccluderBitAtTile(fallbackGridUid, fallbackGrid, fallbackTile, excludeUid: uid);
+            }
 
-        if (!forceRemoved && !xform.Anchored)
             return;
+        }
 
         var tileIndices = _map.LocalToTile(gridUid, grid, xform.Coordinates);
-        RecomputeOccluderBitAtTile(gridUid, grid, tileIndices, forceRemoved ? uid : null);
+        _trackedOccluders[uid] = (gridUid, tileIndices);
+
+        if (hadOld && (oldEntry.GridUid != gridUid || oldEntry.Tile != tileIndices))
+        {
+            if (Exists(oldEntry.GridUid) &&
+                !TerminatingOrDeleted(oldEntry.GridUid) &&
+                _gridQuery.TryComp(oldEntry.GridUid, out var oldGrid))
+            {
+                RecomputeOccluderBitAtTile(oldEntry.GridUid, oldGrid, oldEntry.Tile, excludeUid: uid);
+            }
+        }
+
+        var isSelfActiveOccluder = occluder.Enabled &&
+                                   !(_net.IsClient && _doorQuery.TryComp(uid, out var door) && door.State == DoorState.Opening);
+        RecomputeOccluderBitAtTile(
+            gridUid,
+            grid,
+            tileIndices,
+            knownActiveOccluderUid: isSelfActiveOccluder ? uid : null);
     }
 
     /// <summary>
@@ -545,31 +601,35 @@ public sealed partial class ZOpeningCacheSystem : EntitySystem
         EntityUid gridUid,
         MapGridComponent grid,
         Vector2i tileIndices,
-        EntityUid? excludeUid = null)
+        EntityUid? excludeUid = null,
+        EntityUid? knownActiveOccluderUid = null)
     {
         var cache = EnsureCache(gridUid, grid);
 
         var chunkCoords = ZOpeningCacheComponent.TileToChunk(tileIndices);
         var local = ZOpeningCacheComponent.TileToLocal(tileIndices, chunkCoords);
 
-        var hasEnabledOccluder = false;
-        var isClient = _net.IsClient;
-        var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tileIndices);
-        while (anchored.MoveNext(out var anchoredUid))
+        var hasEnabledOccluder = knownActiveOccluderUid != null && knownActiveOccluderUid != excludeUid;
+        if (!hasEnabledOccluder)
         {
-            if (anchoredUid.Value == excludeUid || _stairQuery.HasComp(anchoredUid.Value))
-                continue;
-
-            if (_occluderQuery.TryComp(anchoredUid.Value, out var occ) && occ.Enabled)
+            var isClient = _net.IsClient;
+            var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, tileIndices);
+            while (anchored.MoveNext(out var anchoredUid))
             {
-                // On client, SharedDoorSystem disables OccluderComponent mid-open without raising another
-                // DoorStateChangedEvent until DoorState.Open; treat actively opening doors as non-occluding
-                // so lower decks behind opening airlocks never flicker black during the open animation.
-                if (isClient && _doorQuery.TryComp(anchoredUid.Value, out var door) && door.State == DoorState.Opening)
+                if (anchoredUid.Value == excludeUid || _stairQuery.HasComp(anchoredUid.Value))
                     continue;
 
-                hasEnabledOccluder = true;
-                break;
+                if (_occluderQuery.TryComp(anchoredUid.Value, out var occ) && occ.Enabled)
+                {
+                    // On client, SharedDoorSystem disables OccluderComponent mid-open without raising another
+                    // DoorStateChangedEvent until DoorState.Open; treat actively opening doors as non-occluding
+                    // so lower decks behind opening airlocks never flicker black during the open animation.
+                    if (isClient && _doorQuery.TryComp(anchoredUid.Value, out var door) && door.State == DoorState.Opening)
+                        continue;
+
+                    hasEnabledOccluder = true;
+                    break;
+                }
             }
         }
 

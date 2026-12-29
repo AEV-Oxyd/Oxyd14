@@ -4,13 +4,18 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.MainMenu;
 using Content.Client.Mapping;
+using Content.Client._Oxyd.ZLevels.LookUp;
+using Content.Client._Oxyd.ZLevels.Systems;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Light.EntitySystems;
+using Content.Server._Oxyd.ZLevels.LookUp;
 using Content.Server._Oxyd.ZLevels.Pvs;
 using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Shared._Oxyd;
+using Content.Shared._Oxyd.Visibility;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Ladders;
+using Content.Shared._Oxyd.ZLevels.LookUp;
 using Content.Shared._Oxyd.ZLevels.Stairs;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Light.Components;
@@ -21,6 +26,7 @@ using Robust.Client.UserInterface;
 using Robust.Server.Player;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -40,6 +46,7 @@ public sealed partial class MultiZClientRegressionTests : GameTest
     private static readonly ProtoId<ShaderPrototype> ZDeckCopyId = "ZDeckCopy";
     private static readonly ProtoId<ShaderPrototype> ZStairPortalCompositeId = "ZStairPortalComposite";
     private static readonly ProtoId<ShaderPrototype> ZLookUpOverlayCompositeId = "ZLookUpOverlayComposite";
+    private static readonly ProtoId<ShaderPrototype> ZLookUpOcclusionFadeId = "ZLookUpOcclusionFade";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitId = "ZLightTransmit";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitPointId = "ZLightTransmitPoint";
     private static readonly ProtoId<ShaderPrototype> ZLightTransmitAddId = "ZLightTransmitAdd";
@@ -132,8 +139,23 @@ public sealed partial class MultiZClientRegressionTests : GameTest
 
                 Assert.That(protoMan.TryIndex(ZLookUpOverlayCompositeId, out var lookUpShaderProto), Is.True,
                     "ZLookUpOverlayComposite shader prototype must exist.");
-                Assert.That(lookUpShaderProto!.InstanceUnique(), Is.Not.Null,
+                var lookUpShaderInst = lookUpShaderProto!.InstanceUnique();
+                Assert.That(lookUpShaderInst, Is.Not.Null,
                     "ZLookUpOverlayComposite shader must instantiate cleanly.");
+                Assert.DoesNotThrow(() => lookUpShaderInst.SetParameter("useVisibilityMask", 1f),
+                    "ZLookUpOverlayComposite shader must accept useVisibilityMask parameter.");
+                Assert.DoesNotThrow(() => lookUpShaderInst.SetParameter("visibilityMask", Texture.White),
+                    "ZLookUpOverlayComposite shader must accept visibilityMask sampler parameter.");
+                lookUpShaderInst.Dispose();
+
+                Assert.That(protoMan.TryIndex(ZLookUpOcclusionFadeId, out var lookUpFadeShaderProto), Is.True,
+                    "ZLookUpOcclusionFade shader prototype must exist.");
+                var lookUpFadeInst = lookUpFadeShaderProto!.InstanceUnique();
+                Assert.That(lookUpFadeInst, Is.Not.Null,
+                    "ZLookUpOcclusionFade shader must instantiate cleanly.");
+                Assert.DoesNotThrow(() => lookUpFadeInst.SetParameter("fadeStrength", 1f),
+                    "ZLookUpOcclusionFade shader must accept fadeStrength parameter.");
+                lookUpFadeInst.Dispose();
 
                 Assert.That(protoMan.TryIndex(ZLightTransmitId, out var zLightTransmitProto), Is.True,
                     "ZLightTransmit shader prototype must exist.");
@@ -161,8 +183,14 @@ public sealed partial class MultiZClientRegressionTests : GameTest
 
                 Assert.That(protoMan.TryIndex(ZLightStarlightMaxId, out var zLightStarlightMaxProto), Is.True,
                     "ZLightStarlightMax shader prototype must exist.");
-                Assert.That(zLightStarlightMaxProto!.InstanceUnique(), Is.Not.Null,
+                var zLightStarlightMaxInst = zLightStarlightMaxProto!.InstanceUnique();
+                Assert.That(zLightStarlightMaxInst, Is.Not.Null,
                     "ZLightStarlightMax shader must instantiate cleanly.");
+                Assert.DoesNotThrow(() => zLightStarlightMaxInst.SetParameter("transmittedLightMap", Texture.White),
+                    "ZLightStarlightMax shader must accept transmittedLightMap sampler parameter.");
+                Assert.DoesNotThrow(() => zLightStarlightMaxInst.SetParameter("hasTransmittedMap", 1f),
+                    "ZLightStarlightMax shader must accept hasTransmittedMap parameter.");
+                zLightStarlightMaxInst.Dispose();
 
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zdeck_lower_composite.swsl")), Is.True,
                     "zdeck_lower_composite.swsl must exist in client content resources.");
@@ -172,6 +200,8 @@ public sealed partial class MultiZClientRegressionTests : GameTest
                     "zstair_portal_composite.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlookup_overlay.swsl")), Is.True,
                     "zlookup_overlay.swsl must exist in client content resources.");
+                Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlookup_occlusion_fade.swsl")), Is.True,
+                    "zlookup_occlusion_fade.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlight_transmit.swsl")), Is.True,
                     "zlight_transmit.swsl must exist in client content resources.");
                 Assert.That(resMan.ContentFileExists(new ResPath("/Textures/Shaders/zlight_transmit_point.swsl")), Is.True,
@@ -839,6 +869,395 @@ public sealed partial class MultiZClientRegressionTests : GameTest
             Assert.That(screen.ZLevelLabel.Text, Does.Contain("+1"),
                 "Re-entering MappingState on the same map must refresh ZLevelLabel instead of staying stuck at Z: 0.");
             Assert.DoesNotThrow(() => stateMan.RequestStateChange<MainScreen>());
+        });
+    }
+
+    [Test]
+    public async Task TestLookUpClientOccluderVisibilityAndPreviewSuppression()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var lookUpSys = server.System<ServerZLookUpSystem>();
+        var playerMan = server.ResolveDependency<IPlayerManager>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        EntityUid playerUid = default;
+        EntityUid grid0Uid = default;
+        EntityUid grid1Uid = default;
+        MapId map0Id = default;
+        MapId map1Id = default;
+        NetEntity netGrid0 = default;
+        NetEntity netGrid1 = default;
+
+        await server.WaitAssertion(() =>
+        {
+            server.CfgMan.SetCVar(OxydCvars.ZLookUpMode, (int) ZLookUpMode.Overlay);
+            var platingId = tileDefMan["Plating"].TileId;
+            var openSpaceId = tileDefMan["OpenSpace"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "LookUp Deck 0");
+            var map1 = zLevels.EnsureMapAtDepth(net.Owner, 1, "LookUp Deck +1");
+            map0Id = entMan.GetComponent<MapComponent>(map0.Owner).MapId;
+            map1Id = entMan.GetComponent<MapComponent>(map1.Owner).MapId;
+
+            var g0 = mapSys.CreateGridEntity(map0Id);
+            var g1 = mapSys.CreateGridEntity(map1Id);
+            grid0Uid = g0.Owner;
+            grid1Uid = g1.Owner;
+            netGrid0 = entMan.GetNetEntity(grid0Uid);
+            netGrid1 = entMan.GetNetEntity(grid1Uid);
+
+            var asm = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "LookUpVisibilityStation");
+            zLevels.AttachDeckGrid(asm.Owner, grid0Uid, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(asm.Owner, grid1Uid, 1);
+
+            // 11x11 station decks [0..10] x [0..10]; everything outside x > 10 is exterior empty space!
+            var deck0Tiles = new List<(Vector2i, Tile)>(11 * 11);
+            var deck1Tiles = new List<(Vector2i, Tile)>(11 * 11);
+            for (var x = 0; x <= 10; x++)
+            {
+                for (var y = 0; y <= 10; y++)
+                {
+                    deck0Tiles.Add((new Vector2i(x, y), new Tile(platingId)));
+                    deck1Tiles.Add((new Vector2i(x, y), new Tile(platingId)));
+                }
+            }
+
+            mapSys.SetTiles(grid0Uid, g0.Comp, deck0Tiles);
+            mapSys.SetTiles(grid1Uid, g1.Comp, deck1Tiles);
+
+            // Solid interior wall barrier on Deck 0 at x=7 (y=0..10) and outer hull wall at x=10 (y=0..10)
+            for (var y = 0; y <= 10; y++)
+            {
+                entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid0Uid, new Vector2(7.5f, y + 0.5f)));
+                entMan.SpawnEntity("WallSolid", new EntityCoordinates(grid0Uid, new Vector2(10.5f, y + 0.5f)));
+            }
+
+            // Skylight at (5, 5) in direct LOS of player at (3.5, 5.5), plus an OpenSpace cutout at (8, 5) BEHIND wall x=7!
+            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(5, 5), new Tile(openSpaceId));
+            mapSys.SetTile(grid1Uid, g1.Comp, new Vector2i(8, 5), new Tile(openSpaceId));
+
+            // Linked ladder right at player's feet (3, 5) to test preview suppression while looking up!
+            entMan.SpawnEntity("ZLadder", new EntityCoordinates(grid0Uid, new Vector2(3.5f, 5.5f)));
+            entMan.SpawnEntity("ZLadder", new EntityCoordinates(grid1Uid, new Vector2(3.5f, 5.5f)));
+
+            playerUid = entMan.SpawnEntity("MobHumanOxyd", new EntityCoordinates(grid0Uid, new Vector2(3.5f, 5.5f)));
+            var session = Pair.Player ?? playerMan.Sessions.First();
+            playerMan.SetAttachedEntity(session, playerUid);
+        });
+
+        await Pair.RunTicksSync(12);
+
+        // 1) Verify client-side PVS walls actually populated ZOpeningCacheComponent.OccluderMask and
+        //    that Look-Up visibility blocks ALL open/space tiles behind Deck 0 walls while keeping skylights visible.
+        await client.WaitAssertion(() =>
+        {
+            var cEntMan = client.EntMan;
+            var cOpeningCache = client.System<ZOpeningCacheSystem>();
+            var cTileVis = client.System<TileVisibilitySystem>();
+            var cLookUp = client.System<ClientZLookUpSystem>();
+            var cGrid0 = cEntMan.GetEntity(netGrid0);
+            var cGrid1 = cEntMan.GetEntity(netGrid1);
+            var cGrid0Comp = cEntMan.GetComponent<MapGridComponent>(cGrid0);
+            var cGrid1Comp = cEntMan.GetComponent<MapGridComponent>(cGrid1);
+            var lowerCache = cOpeningCache.EnsureCache(cGrid0, cGrid0Comp);
+            var upperCache = cOpeningCache.EnsureCache(cGrid1, cGrid1Comp);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(ZOpeningCacheSystem.IsTileOccluded(lowerCache, new Vector2i(7, 5)), Is.True,
+                    "PVS-streamed interior Deck 0 WallSolid at (7, 5) must populate client OccluderMask.");
+                Assert.That(ZOpeningCacheSystem.IsTileOccluded(lowerCache, new Vector2i(10, 5)), Is.True,
+                    "PVS-streamed exterior Deck 0 WallSolid at (10, 5) must populate client OccluderMask.");
+            });
+
+            var eyeLocal = new Vector2(3.5f, 5.5f);
+            var bounds = new Box2i(0, 0, 15, 11);
+            var visibleTiles = new List<Vector2i>();
+            var occludedTiles = new List<Vector2i>();
+            cTileVis.ComputeLookUpVisibility(cGrid0, lowerCache, upperCache, eyeLocal, bounds, visibleTiles, occludedTiles);
+
+            var weights = new float[bounds.Width * bounds.Height];
+            cTileVis.ComputeLookUpVisibilityWeights(cGrid0, lowerCache, upperCache, eyeLocal, bounds, weights, out var hasAnyVisible);
+            float WeightAt(int tx, int ty) => weights[(ty - bounds.Bottom) * bounds.Width + (tx - bounds.Left)];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(hasAnyVisible, Is.True);
+
+                // Solid roof directly above player -> occluded
+                Assert.That(visibleTiles, Does.Not.Contain(new Vector2i(3, 5)), "Solid roof directly overhead must be occluded.");
+                Assert.That(WeightAt(3, 5), Is.EqualTo(0f));
+
+                // Open skylight in direct Deck 0 LOS -> fully visible
+                Assert.That(visibleTiles, Does.Contain(new Vector2i(5, 5)), "Unblocked skylight (5, 5) must be visible.");
+                Assert.That(WeightAt(5, 5), Is.EqualTo(1f));
+
+                // Solid Deck +1 tile (6, 5) viewed at obtuse angle through skylight (5, 5) -> visible
+                Assert.That(visibleTiles, Does.Contain(new Vector2i(6, 5)), "Obtuse-angle Deck +1 floor past skylight must be visible.");
+                Assert.That(WeightAt(6, 5), Is.GreaterThan(0f));
+
+                // OpenSpace cutout (8, 5) BEHIND Deck 0 WallSolid (7, 5) -> strictly occluded!
+                Assert.That(visibleTiles, Does.Not.Contain(new Vector2i(8, 5)),
+                    "OpenSpace tile on Deck +1 behind a Deck 0 solid wall must be occluded.");
+                Assert.That(WeightAt(8, 5), Is.EqualTo(0f));
+
+                // Exterior space tiles (12, 5) and (13, 5) BEHIND Deck 0 solid walls -> strictly occluded!
+                Assert.That(visibleTiles, Does.Not.Contain(new Vector2i(12, 5)),
+                    "Exterior space tile on Deck +1 behind a Deck 0 solid wall must be occluded.");
+                Assert.That(WeightAt(12, 5), Is.EqualTo(0f));
+                Assert.That(WeightAt(13, 5), Is.EqualTo(0f));
+
+                // World-space click gating must also block clicking behind the Deck 0 wall
+                Assert.That(cTileVis.IsWorldPosVisibleLookingUp(map0Id, map1Id, eyeLocal, new Vector2(12.5f, 5.5f)), Is.False,
+                    "Click visibility must block space tiles behind Deck 0 walls.");
+                Assert.That(cTileVis.IsWorldPosVisibleLookingUp(map0Id, map1Id, eyeLocal, new Vector2(5.5f, 5.5f)), Is.True,
+                    "Click visibility must allow unblocked skylight tiles.");
+
+                // While NOT looking up, IsViewportLookingUp is false and ladder preview cursor resolution works
+                Assert.That(cLookUp.IsViewportLookingUp(map0Id), Is.False);
+                var eye = new Robust.Shared.Graphics.Eye { Position = new MapCoordinates(eyeLocal, map0Id), DrawFov = true };
+                var ladderClickEv = new ResolveViewportMapCoordsEvent(new MapCoordinates(new Vector2(4.5f, 5.5f), map0Id), eye);
+                cEntMan.EventBus.RaiseEvent(EventSource.Local, ref ladderClickEv);
+                Assert.That(ladderClickEv.MapCoords.MapId, Is.EqualTo(map1Id),
+                    "While not looking up, clicking inside the ladder preview ring should remap onto Deck +1.");
+            });
+        });
+
+        // 2) Enable Look-Up in Overlay mode -> IsViewportLookingUp must be true and hidden ladder preview
+        //    must NOT intercept clicks on occluded tiles (e.g. (4.5, 5.5) under solid roof!).
+        await server.WaitAssertion(() =>
+        {
+            var lookUpComp = entMan.GetComponent<ZLookUpComponent>(playerUid);
+            Assert.That(lookUpSys.SetLookUp((playerUid, lookUpComp), true, notify: false), Is.True);
+        });
+
+        await Pair.RunTicksSync(6);
+
+        await client.WaitAssertion(() =>
+        {
+            var cEntMan = client.EntMan;
+            var cLookUp = client.System<ClientZLookUpSystem>();
+            var eye = new Robust.Shared.Graphics.Eye { Position = new MapCoordinates(new Vector2(3.5f, 5.5f), map0Id), DrawFov = true };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(cLookUp.IsViewportLookingUp(map0Id), Is.True,
+                    "IsViewportLookingUp must be true on Deck 0 while Overlay Look-Up is active.");
+                Assert.That(cLookUp.IsViewportLookingUp(map1Id), Is.False,
+                    "IsViewportLookingUp must be false for non-active viewport maps in Overlay mode.");
+
+                // (4.5, 5.5) is inside the 3-tile ladder preview ring, but under a solid Deck +1 roof -> must NOT remap!
+                var occludedClickEv = new ResolveViewportMapCoordsEvent(new MapCoordinates(new Vector2(4.5f, 5.5f), map0Id), eye);
+                cEntMan.EventBus.RaiseEvent(EventSource.Local, ref occludedClickEv);
+                Assert.That(occludedClickEv.MapCoords.MapId, Is.EqualTo(map0Id),
+                    "Hidden ladder preview must NOT remap occluded clicks while Look-Up is active.");
+
+                // (5.5, 5.5) is the visible skylight -> still resolves onto Deck +1!
+                var visibleClickEv = new ResolveViewportMapCoordsEvent(new MapCoordinates(new Vector2(5.5f, 5.5f), map0Id), eye);
+                cEntMan.EventBus.RaiseEvent(EventSource.Local, ref visibleClickEv);
+                Assert.That(visibleClickEv.MapCoords.MapId, Is.EqualTo(map1Id),
+                    "Visible skylight tile must still resolve onto Deck +1 while Look-Up Overlay is active.");
+            });
+        });
+
+        // 3) Switch to EyeAbove mode -> IsViewportLookingUp must be true on Deck +1 (suppressing upper-deck stair/ladder previews).
+        await server.WaitAssertion(() =>
+        {
+            server.CfgMan.SetCVar(OxydCvars.ZLookUpMode, (int) ZLookUpMode.EyeAbove);
+        });
+
+        await Pair.RunTicksSync(6);
+
+        await client.WaitAssertion(() =>
+        {
+            var cLookUp = client.System<ClientZLookUpSystem>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(cLookUp.IsViewportLookingUp(map1Id), Is.True,
+                    "IsViewportLookingUp must be true on Deck +1 while EyeAbove Look-Up is active.");
+                Assert.That(cLookUp.IsViewportLookingUp(map0Id), Is.False);
+            });
+        });
+    }
+
+    [Test]
+    public async Task TestLookUpOneTileStairwellAndOpeningContiguity()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var mapSys = server.System<SharedMapSystem>();
+        var zLevels = server.System<ServerZLevelsSystem>();
+        var openingCache = server.System<ZOpeningCacheSystem>();
+        var tileDefMan = server.ResolveDependency<ITileDefinitionManager>();
+
+        await server.WaitAssertion(() =>
+        {
+            var platingId = tileDefMan["Plating"].TileId;
+            var stairwellOpenId = tileDefMan["StairwellOpen"].TileId;
+
+            var net = zLevels.CreateZNetwork();
+            var map0 = zLevels.EnsureMapAtDepth(net.Owner, 0, "StairLookUp Deck 0");
+            var map1 = zLevels.EnsureMapAtDepth(net.Owner, 1, "StairLookUp Deck +1");
+            var g0 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map0.Owner).MapId);
+            var g1 = mapSys.CreateGridEntity(entMan.GetComponent<MapComponent>(map1.Owner).MapId);
+
+            var asm = zLevels.CreateMultiZGridAssembly(net.Owner, isShip: false, name: "StairLookUpStation");
+            zLevels.AttachDeckGrid(asm.Owner, g0.Owner, 0, makeMaster: true);
+            zLevels.AttachDeckGrid(asm.Owner, g1.Owner, 1);
+
+            var tiles = new List<(Vector2i, Tile)>(24 * 24);
+            for (var x = 0; x < 24; x++)
+            {
+                for (var y = 0; y < 24; y++)
+                    tiles.Add((new Vector2i(x, y), new Tile(platingId)));
+            }
+
+            mapSys.SetTiles(g0.Owner, g0.Comp, tiles);
+            mapSys.SetTiles(g1.Owner, g1.Comp, tiles);
+
+            // 1) Single-tile StairwellOpen at (10, 10) surrounded by solid Deck +1 floor
+            mapSys.SetTile(g1.Owner, g1.Comp, new Vector2i(10, 10), new Tile(stairwellOpenId));
+            var lowerCache = openingCache.EnsureCache(g0.Owner, g0.Comp);
+            var upperCache = openingCache.EnsureCache(g1.Owner, g1.Comp);
+
+            Assert.Multiple(() =>
+            {
+                // Sweep axial & off-center approach distances (including the previously broken d=2.5 at y=7.5 where
+                // tile (10, 12) was visible while the intermediate tile (10, 11) was occluded!)
+                float[] xSamples = { 10.5f, 10.2f, 10.8f };
+                for (var xi = 0; xi < xSamples.Length; xi++)
+                {
+                    var eyeX = xSamples[xi];
+                    for (var step = 0; step <= 22; step++)
+                    {
+                        var eyeY = 10.5f - step * 0.25f;
+                        var eye = new Vector2(eyeX, eyeY);
+
+                        var sawOccluded = false;
+                        var prevWeight = float.PositiveInfinity;
+                        for (var dy = 0; dy <= 5; dy++)
+                        {
+                            var tile = new Vector2i(10, 10 + dy);
+                            var vis = TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, eye, tile);
+                            var weight = TileVisibilitySystem.ComputeLookUpTileVisibility(lowerCache, upperCache, eye, tile);
+
+                            if (sawOccluded)
+                            {
+                                Assert.That(vis, Is.False,
+                                    $"1-tile stairwell contiguity violated from eye ({eyeX:F2}, {eyeY:F2}): tile {tile} was visible after an occluded intermediate tile.");
+                            }
+                            else if (!vis)
+                            {
+                                sawOccluded = true;
+                            }
+
+                            Assert.That(weight, Is.LessThanOrEqualTo(prevWeight + 1e-4f),
+                                $"1-tile stairwell visibility weight must decrease monotonically past opening from eye ({eyeX:F2}, {eyeY:F2}) at tile {tile}.");
+                            prevWeight = weight;
+                        }
+                    }
+                }
+
+                // Specifically verify standing 1-2 tiles before the stairwell sees both the opening (10, 10)
+                // and the immediate upper landing (10, 11), while never creating a gap at y=7.5 or y=8.0.
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, new Vector2(10.5f, 9.5f), new Vector2i(10, 11)), Is.True,
+                    "Standing 1 tile before the 1-tile stairwell must see the immediate landing (10, 11).");
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, new Vector2(10.5f, 8.5f), new Vector2i(10, 11)), Is.True,
+                    "Standing 2 tiles before the 1-tile stairwell must see the immediate landing (10, 11).");
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, new Vector2(10.5f, 7.5f), new Vector2i(10, 12)), Is.False,
+                    "Standing 3 tiles before a 1-tile stairwell must not light a detached tile 2 units past the opening.");
+
+                // Sweep diagonal approaches toward (10, 10) and verify diagonal ray contiguity (10,10)->(11,11)->(12,12)->(13,13)
+                for (var step = 1; step <= 16; step++)
+                {
+                    var offset = step * 0.25f;
+                    var eye = new Vector2(10.5f - offset, 10.5f - offset);
+                    var sawOccluded = false;
+                    var prevWeight = float.PositiveInfinity;
+                    for (var d = 0; d <= 4; d++)
+                    {
+                        var tile = new Vector2i(10 + d, 10 + d);
+                        var vis = TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, eye, tile);
+                        var weight = TileVisibilitySystem.ComputeLookUpTileVisibility(lowerCache, upperCache, eye, tile);
+
+                        if (sawOccluded)
+                        {
+                            Assert.That(vis, Is.False,
+                                $"Diagonal 1-tile opening contiguity violated from eye ({eye.X:F2}, {eye.Y:F2}) at tile {tile}.");
+                        }
+                        else if (!vis)
+                        {
+                            sawOccluded = true;
+                        }
+
+                        Assert.That(weight, Is.LessThanOrEqualTo(prevWeight + 1e-4f),
+                            $"Diagonal 1-tile opening weight must decrease monotonically from eye ({eye.X:F2}, {eye.Y:F2}) at tile {tile}.");
+                        prevWeight = weight;
+                    }
+                }
+            });
+
+            // 2) 2-tile wide opening [(10, 10), (10, 11)]: stepping back reveals (10, 12) then (10, 13) contiguously
+            mapSys.SetTile(g1.Owner, g1.Comp, new Vector2i(10, 11), new Tile(stairwellOpenId));
+            Assert.Multiple(() =>
+            {
+                for (var step = 0; step <= 28; step++)
+                {
+                    var eye = new Vector2(10.5f, 10.5f - step * 0.25f);
+                    var sawOccluded = false;
+                    var prevWeight = float.PositiveInfinity;
+                    for (var dy = 1; dy <= 6; dy++)
+                    {
+                        var tile = new Vector2i(10, 11 + dy);
+                        var vis = TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, eye, tile);
+                        var weight = TileVisibilitySystem.ComputeLookUpTileVisibility(lowerCache, upperCache, eye, tile);
+
+                        if (sawOccluded)
+                        {
+                            Assert.That(vis, Is.False,
+                                $"2-tile opening contiguity violated from eye ({eye.X:F2}, {eye.Y:F2}) at tile {tile}.");
+                        }
+                        else if (!vis)
+                        {
+                            sawOccluded = true;
+                        }
+
+                        Assert.That(weight, Is.LessThanOrEqualTo(prevWeight + 1e-4f),
+                            $"2-tile opening weight must decrease monotonically from eye ({eye.X:F2}, {eye.Y:F2}) at tile {tile}.");
+                        prevWeight = weight;
+                    }
+                }
+
+                // Stepping 2.5 tiles back from the 2-tile opening reveals BOTH (10, 12) and (10, 13) contiguously!
+                var steppedBackEye = new Vector2(10.5f, 7.5f);
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, steppedBackEye, new Vector2i(10, 12)), Is.True);
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, steppedBackEye, new Vector2i(10, 13)), Is.True);
+            });
+
+            // 3) Deck 0 wall supporting a solid 2nd-story floor at (10, 12) does not block viewing the 2nd story
+            //    above it through the open tiles [(10, 10), (10, 11)], whereas a Deck +1 wall at (10, 12) DOES block (10, 13).
+            entMan.SpawnEntity("WallSolid", new EntityCoordinates(g0.Owner, new Vector2(10.5f, 12.5f)));
+            var viewOverWallEye = new Vector2(10.5f, 7.5f);
+            Assert.Multiple(() =>
+            {
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, viewOverWallEye, new Vector2i(10, 12)), Is.True,
+                    "Solid 2nd-story floor above a 1st-story supporting wall must remain visible through the opening in front of it.");
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, viewOverWallEye, new Vector2i(10, 13)), Is.True);
+            });
+
+            entMan.SpawnEntity("WallSolid", new EntityCoordinates(g1.Owner, new Vector2(10.5f, 12.5f)));
+            Assert.Multiple(() =>
+            {
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, viewOverWallEye, new Vector2i(10, 12)), Is.True,
+                    "Front face of a Deck +1 wall at (10, 12) must remain visible.");
+                Assert.That(TileVisibilitySystem.IsLookUpTileVisible(lowerCache, upperCache, viewOverWallEye, new Vector2i(10, 13)), Is.False,
+                    "Deck +1 wall at (10, 12) must block tiles behind it.");
+            });
         });
     }
 }

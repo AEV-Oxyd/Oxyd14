@@ -105,7 +105,18 @@ public sealed partial class ZLowerDeckStarlightClampOverlay : Overlay
             screen.UseShader(null);
         }, clearColor: null);
 
+        Texture? transmittedTex = null;
+        if (_overlayManager.TryGetOverlay<ZLightTransmissionOverlay>(out var zLightOverlay) &&
+            zLightOverlay.TryGetTransmittedTexture(viewport, args.MapId, requireUpwardOnly: false, out var candidateTex) &&
+            candidateTex != null &&
+            candidateTex.Size == lightSize)
+        {
+            transmittedTex = candidateTex;
+        }
+
         maxShader.SetParameter("ambientLightMap", ambientTex);
+        maxShader.SetParameter("transmittedLightMap", transmittedTex ?? res.CombinedCopy.Texture);
+        maxShader.SetParameter("hasTransmittedMap", transmittedTex != null ? 1f : 0f);
         maxShader.SetParameter("ambientUvOffset", ambientUvOffset);
         maxShader.SetParameter("ambientUvScale", ambientUvScale);
 
@@ -115,6 +126,19 @@ public sealed partial class ZLowerDeckStarlightClampOverlay : Overlay
             screen.DrawTextureRect(res.CombinedCopy.Texture, fullLightRect);
             screen.UseShader(null);
         }, clearColor: null);
+    }
+
+    internal static Vector3 ComputeStarlightClampedLight(
+        Vector3 combined,
+        Vector3 ambient,
+        Vector3 transmitted,
+        bool hasTransmitted)
+    {
+        var effTransmitted = hasTransmitted ? transmitted : Vector3.Zero;
+        var prePointBase = Vector3.Max(ambient, effTransmitted);
+        var pointLights = Vector3.Max(Vector3.Zero, combined - prePointBase);
+        var excessStarlight = Vector3.Min(Vector3.Max(Vector3.Zero, ambient - effTransmitted), pointLights);
+        return Vector3.Max(Vector3.Zero, combined - excessStarlight);
     }
 
     protected override void DisposeBehavior()

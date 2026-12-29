@@ -1195,6 +1195,7 @@ public sealed partial class ServerOxydProjectileSystem : SharedOxydProjectileSys
             }
 
             _transform.SetMapCoordinates(projectile.Owner, initPos);
+            _transform.SetWorldRotationNoLerp(projectile.Owner, projectile.Comp.initialMovement.ToWorldAngle());
             if (!HasComp<OxydHitscanProjectileComponent>(projectile.Owner))
             {
                 var phys = Comp<PhysicsComponent>(projectile.Owner);

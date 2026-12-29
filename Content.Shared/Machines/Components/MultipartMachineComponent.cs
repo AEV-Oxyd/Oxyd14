@@ -74,6 +74,12 @@ public sealed partial class MachinePart
     public Angle Rotation = Angle.Zero;
 
     /// <summary>
+    /// Whether this part may also be rotated 180 degrees from <see cref="Rotation"/>.
+    /// </summary>
+    [DataField]
+    public bool AllowFlippedRotation;
+
+    /// <summary>
     /// Network entity, used to inform clients and update their side of the component
     /// locally.
     /// Use the Entity attribute if you wish to get which entity is actually bound to this part.

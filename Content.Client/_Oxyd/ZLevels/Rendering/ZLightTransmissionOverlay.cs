@@ -57,6 +57,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
     private static readonly ProtoId<ShaderPrototype> TransmitShaderId = "ZLightTransmit";
     private static readonly ProtoId<ShaderPrototype> TransmitPointShaderId = "ZLightTransmitPoint";
+    private static readonly ProtoId<ShaderPrototype> TransmitAddShaderId = "ZLightTransmitAdd";
     private static readonly ProtoId<ShaderPrototype> TransmitMaxShaderId = "ZLightTransmitMax";
     private static readonly ProtoId<ShaderPrototype> CopyShaderId = "ZDeckCopy";
 
@@ -77,15 +78,19 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
     private readonly OverlayResourceCache<CachedResources> _resources = new();
     private List<Entity<MapGridComponent>> _gridsScratch = new(8);
+    private List<Entity<MapGridComponent>> _midGridsScratch = new(8);
     private readonly List<ZOpeningCacheComponent> _intermediateCachesScratch = new(4);
     private readonly List<OverheadLightEntry> _overheadLightsScratch = new(32);
     private readonly List<Vector2i> _overheadOpenTilesScratch = new(128);
     private readonly List<(int LightIndex, int VertOffset, int VertCount)> _overheadBatchesScratch = new(32);
     private DrawVertexUV2DColor[] _quadVertices = new DrawVertexUV2DColor[512];
     private int _quadVertexCount;
+    private DrawVertexUV2DColor[] _opaqueMaskVertices = new DrawVertexUV2DColor[512];
+    private int _opaqueMaskVertexCount;
 
     private ShaderInstance? _transmitShader;
     private readonly ShaderInstance?[] _transmitPointShaders = new ShaderInstance?[MaxOverheadLights];
+    private ShaderInstance? _transmitAddShader;
     private ShaderInstance? _transmitMaxShader;
     private ShaderInstance? _copyShader;
     private float _maxLightRadius = 16f;
@@ -131,6 +136,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             var res = _resources.GetForViewport(args.Viewport, static _ => new CachedResources());
             res.HasTransmittedThisFrame = false;
             res.HasUpwardTransmittedThisFrame = false;
+            res.UseUpwardOnlyTarget = false;
             res.LastRenderedMapId = args.MapId;
             return false;
         }
@@ -148,6 +154,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         var res = _resources.GetForViewport(viewport, static _ => new CachedResources());
         res.HasTransmittedThisFrame = false;
         res.HasUpwardTransmittedThisFrame = false;
+        res.UseUpwardOnlyTarget = false;
         res.LastRenderedMapId = args.MapId;
 
         var lightSize = viewport.LightRenderTarget.Size;
@@ -164,6 +171,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         var activeSource = ZLevelRenderContext.ActiveLightSource;
 
         var wroteAnyLight = false;
+        var wroteUpwardLight = false;
 
         // 1) Lightmap-based transmission from ScalingViewport's active adjacent deck:
         //    - Downward (Deck 0 -> Deck -n) on lower aux passes
@@ -173,6 +181,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             source.SourceLightSize.Y > 0)
         {
             _quadVertexCount = 0;
+            _opaqueMaskVertexCount = 0;
 
             if (source.IsDownwardFromAbove)
             {
@@ -219,6 +228,11 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
                 var shader = _transmitShader;
                 var vertCount = _quadVertexCount;
+                var opaqueMaskVertCount = _opaqueMaskVertexCount;
+                ShaderInstance? maskShader = null;
+                if (opaqueMaskVertCount > 0)
+                    maskShader = _copyShader ??= _proto.Index(CopyShaderId).Instance();
+
                 var screen = args.RenderHandle.DrawingHandleScreen;
                 args.WorldHandle.RenderInRenderTarget(res.TransmittedTarget!, () =>
                 {
@@ -227,18 +241,30 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                         DrawPrimitiveTopology.TriangleList,
                         Texture.White,
                         _quadVertices.AsSpan(0, vertCount));
+                    if (opaqueMaskVertCount > 0 && maskShader != null)
+                    {
+                        screen.UseShader(maskShader);
+                        screen.DrawPrimitives(
+                            DrawPrimitiveTopology.TriangleList,
+                            Texture.White,
+                            _opaqueMaskVertices.AsSpan(0, opaqueMaskVertCount));
+                    }
                     screen.UseShader(null);
                 }, Color.Black);
 
                 wroteAnyLight = true;
                 if (!source.IsDownwardFromAbove)
+                {
+                    wroteUpwardLight = true;
                     res.HasUpwardTransmittedThisFrame = true;
+                }
             }
         }
 
         // 2) Overhead PointLight transmission from MapAbove -> Current Deck (primary viewport only):
         //    Works even when _visibleLowerDecks is empty (e.g. standing on Deck -1 or under a Deck +1 skylight/atrium)
         //    with zero extra Viewport.Render() passes and tile-LOS wall occlusion on MapAbove!
+        var separatedUpwardTarget = false;
         if (!isAuxLowerPass &&
             _zLevels.TryGetMapOffset(args.MapUid, 1, out var mapAboveUid) &&
             _mapQuery.TryComp(mapAboveUid, out var mapAboveComp) &&
@@ -252,7 +278,8 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                 expandedWorldBounds,
                 expandedWorldAabb,
                 targetWorldToLocal,
-                alreadyClearedTarget: wroteAnyLight);
+                hasUpwardLight: wroteUpwardLight,
+                out separatedUpwardTarget);
         }
 
         if (!wroteAnyLight)
@@ -269,6 +296,23 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         var maxShader = _transmitMaxShader;
         var fullLightRect = UIBox2.FromDimensions(Vector2.Zero, lightSize);
         var blitScreen = args.RenderHandle.DrawingHandleScreen;
+
+        // When both Deck -1 upward light and Deck +1 overhead point lights are present on Deck 0,
+        // UpwardOnlyTarget holds the blurred Deck -1 upward light alone (so Deck -1 only subtracts its own
+        // upward contribution, never Deck +1's overhead lights). Combine them into TransmittedTarget now.
+        if (separatedUpwardTarget && res.UpwardOnlyTarget != null)
+        {
+            _transmitAddShader ??= _proto.Index(TransmitAddShaderId).Instance();
+            var addShader = _transmitAddShader;
+            args.WorldHandle.RenderInRenderTarget(res.TransmittedTarget!, () =>
+            {
+                blitScreen.UseShader(addShader);
+                blitScreen.DrawTextureRect(res.UpwardOnlyTarget.Texture, fullLightRect);
+                blitScreen.UseShader(null);
+            }, clearColor: null);
+
+            res.UseUpwardOnlyTarget = true;
+        }
 
         // Snapshot current LightRenderTarget into BlurTarget (now unused after blur) to avoid feedback loop.
         args.WorldHandle.RenderInRenderTarget(res.BlurTarget!, () =>
@@ -299,11 +343,13 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             _transmitPointShaders[i]?.Dispose();
             _transmitPointShaders[i] = null;
         }
+        _transmitAddShader = null;
         _transmitMaxShader?.Dispose();
         _transmitMaxShader = null;
         _copyShader = null;
         _resources.Dispose();
         _gridsScratch.Clear();
+        _midGridsScratch.Clear();
         _intermediateCachesScratch.Clear();
         _overheadLightsScratch.Clear();
         _overheadOpenTilesScratch.Clear();
@@ -325,11 +371,45 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         if (!res.HasTransmittedThisFrame || res.LastRenderedMapId != expectedMapId || res.TransmittedTarget == null)
             return false;
 
-        if (requireUpwardOnly && !res.HasUpwardTransmittedThisFrame)
-            return false;
+        if (requireUpwardOnly)
+        {
+            if (!res.HasUpwardTransmittedThisFrame)
+                return false;
+
+            texture = res.UseUpwardOnlyTarget
+                ? res.UpwardOnlyTarget?.Texture
+                : res.TransmittedTarget.Texture;
+            return texture != null;
+        }
 
         texture = res.TransmittedTarget.Texture;
         return true;
+    }
+
+    internal static Vector3 ComputeTransmittedSourceLight(
+        Vector3 src,
+        Vector3 subtract,
+        bool hasSubtract,
+        Vector3 ambient,
+        bool hasAmbient,
+        float transmitScale,
+        float maxSourceLuminance)
+    {
+        var baseBg = Vector3.Zero;
+        if (hasSubtract)
+            baseBg = Vector3.Max(baseBg, subtract);
+
+        if (hasAmbient)
+            baseBg = Vector3.Max(baseBg, ambient);
+
+        var effective = Vector3.Max(Vector3.Zero, src - baseBg);
+        effective = Vector3.Min(effective, new Vector3(maxSourceLuminance));
+        return effective * transmitScale;
+    }
+
+    internal static bool ShouldUseSingleGridFastPath(int upperGridCount, bool intermediatesAlignedSingleGrid)
+    {
+        return upperGridCount == 1 && intermediatesAlignedSingleGrid;
     }
 
     private void OnMaxLightRadiusChanged(float value)
@@ -352,6 +432,15 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         }
     }
 
+    private void EnsureUpwardOnlyTarget(CachedResources res, Vector2i size)
+    {
+        if (res.UpwardOnlyTarget == null || res.UpwardOnlyTarget.Size != size)
+        {
+            res.UpwardOnlyTarget?.Dispose();
+            res.UpwardOnlyTarget = _clyde.CreateLightRenderTarget(size, "zlight-transmit-upward-only", depthStencil: false);
+        }
+    }
+
     private void CollectOpenTileQuadsForDownwardTransmission(
         EntityUid upperMapUid,
         MapId upperMapId,
@@ -362,46 +451,73 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         in Matrix3x2 sourceWorldToLocal,
         Vector2i sourceLightSize)
     {
+        _opaqueMaskVertexCount = 0;
         _gridsScratch.Clear();
         _mapSystem.FindGridsIntersecting(upperMapId, worldAabb, ref _gridsScratch, approx: true);
 
-        var startStep = 0;
-        if (_gridsScratch.Count == 0 && depthSteps >= 2)
+        // Fast exact single-grid path: upper map has 1 intersecting grid and all intermediate decks
+        // have at most its aligned sibling MultiZGridDeckComponent grid. Emits only disjoint open tiles
+        // so sealed rooms exit with 0 vertices and skip FBO/blur work altogether.
+        if (_gridsScratch.Count == 1 &&
+            TryCollectAlignedSingleGridIntermediateCaches(
+                upperMapUid,
+                _gridsScratch[0].Owner,
+                depthSteps,
+                worldAabb,
+                _intermediateCachesScratch))
         {
-            // Upper deck has no grid inside the aperture (e.g., viewing over an unroofed deck edge);
-            // still check intermediate decks so solid floors on Deck -1 block Deck 0 light from reaching Deck -2.
-            for (var step = 1; step < depthSteps; step++)
+            var upperGrid = _gridsScratch[0];
+            var tileSize = upperGrid.Comp.TileSize;
+            if (tileSize > 0f)
             {
-                if (!_zLevels.TryGetMapOffset(upperMapUid, -step, out var midMapUid) ||
-                    !_mapQuery.TryComp(midMapUid, out var midMapComp))
-                {
-                    break;
-                }
-
-                _mapSystem.FindGridsIntersecting(midMapComp.MapId, worldAabb, ref _gridsScratch, approx: true);
-                if (_gridsScratch.Count > 0)
-                {
-                    startStep = step;
-                    break;
-                }
+                var upperCache = _openingCache.EnsureCache(upperGrid.Owner, upperGrid.Comp);
+                EmitOpenTileQuadsForGrid(
+                    upperGrid.Owner,
+                    upperCache,
+                    _intermediateCachesScratch,
+                    tileSize,
+                    worldBounds,
+                    includeUnallocatedChunks: true,
+                    targetWorldToLocal,
+                    sourceWorldToLocal,
+                    sourceLightSize);
             }
-        }
 
-        if (_gridsScratch.Count == 0)
-        {
-            // No grid on Deck 0 or any intermediate deck inside the aperture: transmit full aperture box.
-            EmitWorldQuad(
-                worldBounds.BottomLeft,
-                worldBounds.BottomRight,
-                worldBounds.TopRight,
-                worldBounds.TopLeft,
-                targetWorldToLocal,
-                sourceWorldToLocal,
-                sourceLightSize);
+            _gridsScratch.Clear();
+            _intermediateCachesScratch.Clear();
             return;
         }
 
-        var remainingSteps = depthSteps - startStep;
+        // Early-out if any single blocking grid on upperMapId completely seals worldBounds with opaque tiles.
+        for (var g = 0; g < _gridsScratch.Count; g++)
+        {
+            var upperGrid = _gridsScratch[g];
+            if (upperGrid.Comp.TileSize <= 0f)
+                continue;
+
+            var localBounds = _xformSystem.GetInvWorldMatrix(upperGrid.Owner).TransformBox(worldBounds);
+            if (!_openingCache.HasAnyOpeningInLocalBounds(upperGrid.Owner, upperGrid.Comp, localBounds))
+            {
+                _gridsScratch.Clear();
+                _intermediateCachesScratch.Clear();
+                return;
+            }
+        }
+
+        // General multi-grid / unaligned-deck path:
+        // Downward openness across multiple grids is an intersection (open iff NO grid on upperMapId
+        // or any intermediate deck has an opaque tile there), never an additive sum over each grid's
+        // unallocated space. Emit one full-aperture transmission quad, then punch out opaque tiles
+        // (~OpenTileMask) for every intersecting grid on upperMapId and every intermediate deck.
+        EmitWorldQuad(
+            worldBounds.BottomLeft,
+            worldBounds.BottomRight,
+            worldBounds.TopRight,
+            worldBounds.TopLeft,
+            targetWorldToLocal,
+            sourceWorldToLocal,
+            sourceLightSize);
+
         for (var g = 0; g < _gridsScratch.Count; g++)
         {
             var upperGrid = _gridsScratch[g];
@@ -410,36 +526,185 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
                 continue;
 
             var upperCache = _openingCache.EnsureCache(upperGrid.Owner, upperGrid.Comp);
+            EmitOpaqueTileMaskQuadsForGrid(upperGrid.Owner, upperCache, tileSize, worldBounds, targetWorldToLocal);
+        }
 
-            // For multi-deck drops, intersect the highest intersecting grid's open mask with deeper
-            // intermediate decks' open masks so solid floors block overhead light from skipping through them.
-            _intermediateCachesScratch.Clear();
-            if (remainingSteps >= 2 && _deckQuery.HasComp(upperGrid.Owner))
+        for (var step = 1; step < depthSteps; step++)
+        {
+            if (!_zLevels.TryGetMapOffset(upperMapUid, -step, out var midMapUid) ||
+                !_mapQuery.TryComp(midMapUid, out var midMapComp))
             {
-                for (var step = 1; step < remainingSteps; step++)
-                {
-                    if (_zLevels.TryGetDeckGridOffset(upperGrid.Owner, -step, out var midGridUid) &&
-                        _gridQuery.TryComp(midGridUid, out var midGrid))
-                    {
-                        _intermediateCachesScratch.Add(_openingCache.EnsureCache(midGridUid, midGrid));
-                    }
-                }
+                break;
             }
 
-            EmitOpenTileQuadsForGrid(
-                upperGrid.Owner,
-                upperCache,
-                _intermediateCachesScratch,
-                tileSize,
-                worldBounds,
-                includeUnallocatedChunks: true,
-                targetWorldToLocal,
-                sourceWorldToLocal,
-                sourceLightSize);
+            _midGridsScratch.Clear();
+            _mapSystem.FindGridsIntersecting(midMapComp.MapId, worldAabb, ref _midGridsScratch, approx: true);
+            for (var g = 0; g < _midGridsScratch.Count; g++)
+            {
+                var midGrid = _midGridsScratch[g];
+                var tileSize = midGrid.Comp.TileSize;
+                if (tileSize <= 0f)
+                    continue;
+
+                var localBounds = _xformSystem.GetInvWorldMatrix(midGrid.Owner).TransformBox(worldBounds);
+                if (!_openingCache.HasAnyOpeningInLocalBounds(midGrid.Owner, midGrid.Comp, localBounds))
+                {
+                    // An intermediate deck grid completely seals worldBounds: zero downward transmission reaches this depth.
+                    _quadVertexCount = 0;
+                    _opaqueMaskVertexCount = 0;
+                    _gridsScratch.Clear();
+                    _midGridsScratch.Clear();
+                    _intermediateCachesScratch.Clear();
+                    return;
+                }
+
+                var midCache = _openingCache.EnsureCache(midGrid.Owner, midGrid.Comp);
+                EmitOpaqueTileMaskQuadsForGrid(midGrid.Owner, midCache, tileSize, worldBounds, targetWorldToLocal);
+            }
         }
 
         _gridsScratch.Clear();
+        _midGridsScratch.Clear();
         _intermediateCachesScratch.Clear();
+    }
+
+    private bool TryCollectAlignedSingleGridIntermediateCaches(
+        EntityUid upperMapUid,
+        EntityUid upperGridUid,
+        int depthSteps,
+        in Box2 worldAabb,
+        List<ZOpeningCacheComponent> intermediateCaches)
+    {
+        intermediateCaches.Clear();
+        if (depthSteps < 2)
+            return true;
+
+        var hasDeck = _deckQuery.HasComp(upperGridUid);
+        for (var step = 1; step < depthSteps; step++)
+        {
+            if (!_zLevels.TryGetMapOffset(upperMapUid, -step, out var midMapUid) ||
+                !_mapQuery.TryComp(midMapUid, out var midMapComp))
+            {
+                break;
+            }
+
+            _midGridsScratch.Clear();
+            _mapSystem.FindGridsIntersecting(midMapComp.MapId, worldAabb, ref _midGridsScratch, approx: true);
+            if (_midGridsScratch.Count == 0)
+                continue;
+
+            if (!hasDeck ||
+                _midGridsScratch.Count > 1 ||
+                !_zLevels.TryGetDeckGridOffset(upperGridUid, -step, out var expectedSiblingUid) ||
+                _midGridsScratch[0].Owner != expectedSiblingUid)
+            {
+                _midGridsScratch.Clear();
+                intermediateCaches.Clear();
+                return false;
+            }
+
+            intermediateCaches.Add(_openingCache.EnsureCache(_midGridsScratch[0].Owner, _midGridsScratch[0].Comp));
+        }
+
+        _midGridsScratch.Clear();
+        return true;
+    }
+
+    private void EmitOpaqueTileMaskQuadsForGrid(
+        EntityUid gridUid,
+        ZOpeningCacheComponent cache,
+        float tileSize,
+        in Box2Rotated worldBounds,
+        in Matrix3x2 targetWorldToLocal)
+    {
+        if (!cache.HasAnyTiles || cache.Chunks.Count == 0)
+            return;
+
+        var (_, _, gridMatrix, gridInvMatrix) = _xformSystem.GetWorldPositionRotationMatrixWithInv(gridUid);
+        var localBounds = gridInvMatrix.TransformBox(worldBounds);
+
+        var chunkEnum = cache.EnumerateChunksInLocalBounds(localBounds, tileSize, clampToGridBounds: true, includeMissingChunks: false);
+        while (chunkEnum.MoveNext(out var slice))
+        {
+            var opaqueMask = ~slice.Chunk.OpenTileMask;
+            if (opaqueMask == 0UL)
+                continue;
+
+            if (opaqueMask == ulong.MaxValue)
+            {
+                var x0 = (slice.ChunkBaseX + slice.Lx0) * tileSize;
+                var y0 = (slice.ChunkBaseY + slice.Ly0) * tileSize;
+                var x1 = (slice.ChunkBaseX + slice.Lx1 + 1) * tileSize;
+                var y1 = (slice.ChunkBaseY + slice.Ly1 + 1) * tileSize;
+                EmitOpaqueMaskLocalRectQuad(x0, y0, x1, y1, gridMatrix, targetWorldToLocal);
+                continue;
+            }
+
+            for (var ly = slice.Ly0; ly <= slice.Ly1; ly++)
+            {
+                var rowBits = ZOpeningChunk.GetRowBits(opaqueMask, ly, slice.Lx0, slice.Lx1);
+                if (rowBits == 0u)
+                    continue;
+
+                var y0 = (slice.ChunkBaseY + ly) * tileSize;
+                var y1 = y0 + tileSize;
+
+                var x = slice.Lx0;
+                while (x <= slice.Lx1)
+                {
+                    if ((rowBits & (1u << x)) == 0u)
+                    {
+                        x++;
+                        continue;
+                    }
+
+                    var runStart = x;
+                    while (x <= slice.Lx1 && (rowBits & (1u << x)) != 0u)
+                        x++;
+
+                    var x0 = (slice.ChunkBaseX + runStart) * tileSize;
+                    var x1 = (slice.ChunkBaseX + x) * tileSize;
+                    EmitOpaqueMaskLocalRectQuad(x0, y0, x1, y1, gridMatrix, targetWorldToLocal);
+                }
+            }
+        }
+    }
+
+    private void EmitOpaqueMaskLocalRectQuad(
+        float x0,
+        float y0,
+        float x1,
+        float y1,
+        in Matrix3x2 gridMatrix,
+        in Matrix3x2 targetWorldToLocal)
+    {
+        EnsureOpaqueMaskCapacity(_opaqueMaskVertexCount + 6);
+
+        var p0 = Vector2.Transform(Vector2.Transform(new Vector2(x0, y0), gridMatrix), targetWorldToLocal);
+        var p1 = Vector2.Transform(Vector2.Transform(new Vector2(x1, y0), gridMatrix), targetWorldToLocal);
+        var p2 = Vector2.Transform(Vector2.Transform(new Vector2(x1, y1), gridMatrix), targetWorldToLocal);
+        var p3 = Vector2.Transform(Vector2.Transform(new Vector2(x0, y1), gridMatrix), targetWorldToLocal);
+
+        var v0 = new DrawVertexUV2DColor(p0, Vector2.Zero, Color.Black);
+        var v1 = new DrawVertexUV2DColor(p1, Vector2.Zero, Color.Black);
+        var v2 = new DrawVertexUV2DColor(p2, Vector2.Zero, Color.Black);
+        var v3 = new DrawVertexUV2DColor(p3, Vector2.Zero, Color.Black);
+
+        _opaqueMaskVertices[_opaqueMaskVertexCount++] = v0;
+        _opaqueMaskVertices[_opaqueMaskVertexCount++] = v1;
+        _opaqueMaskVertices[_opaqueMaskVertexCount++] = v2;
+        _opaqueMaskVertices[_opaqueMaskVertexCount++] = v0;
+        _opaqueMaskVertices[_opaqueMaskVertexCount++] = v2;
+        _opaqueMaskVertices[_opaqueMaskVertexCount++] = v3;
+    }
+
+    private void EnsureOpaqueMaskCapacity(int required)
+    {
+        if (_opaqueMaskVertices.Length >= required)
+            return;
+
+        var newLen = Math.Max(required, _opaqueMaskVertices.Length * 2);
+        Array.Resize(ref _opaqueMaskVertices, newLen);
     }
 
     private void CollectOpenTileQuadsForUpwardTransmission(
@@ -578,8 +843,10 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
         in Box2Rotated expandedWorldBounds,
         in Box2 expandedWorldAabb,
         in Matrix3x2 targetWorldToLocal,
-        bool alreadyClearedTarget)
+        bool hasUpwardLight,
+        out bool separatedUpwardTarget)
     {
+        separatedUpwardTarget = false;
         if (!_lightTree.IsAvailable)
             return false;
 
@@ -589,7 +856,7 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
             return false;
 
         var wroteAny = false;
-        var clearedTarget = alreadyClearedTarget;
+        var clearedTarget = false;
 
         for (var g = 0; g < _gridsScratch.Count; g++)
         {
@@ -761,6 +1028,27 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
 
             EnsureScratchTargets(res, lightSize);
             var screen = args.RenderHandle.DrawingHandleScreen;
+
+            // Preserve upward-transmitted light in UpwardOnlyTarget (blurred once) before overwriting
+            // TransmittedTarget with Deck +1 overhead point lights so Deck -1 never subtracts Deck +1's lights.
+            if (hasUpwardLight && !separatedUpwardTarget)
+            {
+                _clyde.BlurRenderTarget(args.Viewport, res.TransmittedTarget!, res.BlurTarget!, args.Viewport.Eye!, SpreadBlurMultiplier);
+                EnsureUpwardOnlyTarget(res, lightSize);
+                _copyShader ??= _proto.Index(CopyShaderId).Instance();
+                var copyShader = _copyShader;
+                var fullLightRect = UIBox2.FromDimensions(Vector2.Zero, lightSize);
+                args.WorldHandle.RenderInRenderTarget(res.UpwardOnlyTarget!, () =>
+                {
+                    screen.UseShader(copyShader);
+                    screen.DrawTextureRect(res.TransmittedTarget!.Texture, fullLightRect);
+                    screen.UseShader(null);
+                }, clearColor: null);
+
+                separatedUpwardTarget = true;
+                clearedTarget = false;
+            }
+
             Color? clearCol = clearedTarget ? null : Color.Black;
             clearedTarget = true;
 
@@ -977,14 +1265,17 @@ public sealed partial class ZLightTransmissionOverlay : Overlay
     private sealed class CachedResources : IDisposable
     {
         public IRenderTexture? TransmittedTarget;
+        public IRenderTexture? UpwardOnlyTarget;
         public IRenderTexture? BlurTarget;
         public bool HasTransmittedThisFrame;
         public bool HasUpwardTransmittedThisFrame;
+        public bool UseUpwardOnlyTarget;
         public MapId LastRenderedMapId;
 
         public void Dispose()
         {
             TransmittedTarget?.Dispose();
+            UpwardOnlyTarget?.Dispose();
             BlurTarget?.Dispose();
         }
     }

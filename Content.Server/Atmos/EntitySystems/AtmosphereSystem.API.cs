@@ -269,6 +269,58 @@ public partial class AtmosphereSystem
         return mixtures;
     }
 
+    /// <summary>
+    /// Sets or adds gas moles and temperature on a specific grid tile for mapping tools,
+    /// ensuring <see cref="GridAtmosphereComponent"/> and a mutable <see cref="GasMixture"/>
+    /// exist even on paused or freshly created mapping grids.
+    /// </summary>
+    [PublicAPI]
+    public bool SetMappingTileGas(
+        EntityUid gridUid,
+        Vector2i tileIdx,
+        float temperatureK,
+        ReadOnlySpan<float> moles,
+        bool replace)
+    {
+        if (!_mapGridQuery.TryComp(gridUid, out var gridComp))
+            return false;
+
+        if (!_map.TryGetTileRef(gridUid, gridComp, tileIdx, out var tileRef) || tileRef.Tile.IsEmpty)
+            return false;
+
+        var gridAtmos = EnsureComp<GridAtmosphereComponent>(gridUid);
+        var tile = GetOrNewTile(gridUid, gridAtmos, tileIdx, invalidateNew: true);
+        tile.Space = false;
+        tile.NoGridTile = false;
+        tile.MapAtmosphere = false;
+
+        if (tile.Air == null || tile.Air.Immutable)
+            tile.Air = new GasMixture(Atmospherics.CellVolume) { Temperature = temperatureK };
+
+        var mixture = tile.Air;
+        if (replace)
+            mixture.Clear();
+
+        var count = Math.Min(moles.Length, Atmospherics.TotalNumberOfGases);
+        for (var g = 0; g < count; g++)
+        {
+            var amt = moles[g];
+            if (!float.IsFinite(amt) || amt < 0f)
+                continue;
+
+            if (replace)
+                mixture.SetMoles(g, amt);
+            else if (amt > 0f)
+                mixture.AdjustMoles(g, amt);
+        }
+
+        mixture.Temperature = temperatureK;
+        AddActiveTile(gridAtmos, tile);
+        InvalidateTile((gridUid, gridAtmos), tileIdx);
+        InvalidateVisuals(gridUid, tileIdx);
+        return true;
+    }
+
     [PublicAPI]
     public GasMixture? GetTileMixture(
         Entity<GridAtmosphereComponent?, GasTileOverlayComponent?>? grid,

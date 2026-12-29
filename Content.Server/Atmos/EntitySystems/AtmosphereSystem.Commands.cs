@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Server.Administration;
 using Content.Server.Atmos.Components;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared.Administration;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
@@ -19,8 +20,8 @@ public sealed partial class AtmosphereSystem
     {
         // Fix Grid Atmos command.
         _consoleHost.RegisterCommand("fixgridatmos",
-            "Makes every tile on a grid have a roundstart gas mix.",
-            "fixgridatmos <grid Ids>",
+            "Makes every tile on a grid (and all aligned decks of a Multi-Z assembly) have a roundstart gas mix.",
+            "fixgridatmos <grid or Multi-Z assembly Ids>",
             FixGridAtmosCommand,
             FixGridAtmosCommandCompletions);
     }
@@ -39,6 +40,8 @@ public sealed partial class AtmosphereSystem
             return;
         }
 
+        var processedGrids = new HashSet<EntityUid>();
+
         foreach (var arg in args)
         {
             if (!NetEntity.TryParse(arg, out var netEntity) || !TryGetEntity(netEntity, out var euid))
@@ -47,11 +50,42 @@ public sealed partial class AtmosphereSystem
                 return;
             }
 
+            if (_zLevels.TryGetMultiZAssembly(euid.Value, out var assembly))
+            {
+                var decksToRebuild = new List<(int Depth, EntityUid GridUid, GridAtmosphereComponent Atmos, MapGridComponent Grid)>();
+                foreach (var (depth, deckUid) in assembly.Comp.Decks.OrderBy(kv => kv.Key))
+                {
+                    if (TerminatingOrDeleted(deckUid) || !processedGrids.Add(deckUid))
+                        continue;
+
+                    if (!TryComp(deckUid, out MapGridComponent? deckGrid))
+                        continue;
+
+                    if (!TryComp(deckUid, out GridAtmosphereComponent? deckAtmos))
+                    {
+                        shell.WriteError($"Deck grid \"{deckUid}\" (Z={depth}) has no atmosphere component, try addatmos.");
+                        continue;
+                    }
+
+                    decksToRebuild.Add((depth, deckUid, deckAtmos, deckGrid));
+                }
+
+                if (decksToRebuild.Count == 0)
+                    continue;
+
+                RebuildMultiZGridAtmosphere(assembly, decksToRebuild);
+                shell.WriteLine($"Rebuilt atmosphere on {decksToRebuild.Count} Multi-Z deck grid(s) in assembly {ToPrettyString(assembly.Owner)}.");
+                continue;
+            }
+
             if (!TryComp(euid, out MapGridComponent? gridComp))
             {
                 shell.WriteError($"Euid '{euid}' does not exist or is not a grid.");
                 return;
             }
+
+            if (!processedGrids.Add(euid.Value))
+                continue;
 
             if (!TryComp(euid, out GridAtmosphereComponent? gridAtmosphere))
             {
@@ -60,6 +94,36 @@ public sealed partial class AtmosphereSystem
             }
 
             RebuildGridAtmosphere((euid.Value, gridAtmosphere, gridComp));
+        }
+    }
+
+    private void RebuildMultiZGridAtmosphere(
+        Entity<MultiZGridComponent> assembly,
+        List<(int Depth, EntityUid GridUid, GridAtmosphereComponent Atmos, MapGridComponent Grid)> decks)
+    {
+        // Clear scheduler-level Multi-Z caches on MasterDeck before rebuilding individual decks.
+        if (assembly.Comp.MasterDeck.IsValid() &&
+            TryComp(assembly.Comp.MasterDeck, out GridAtmosphereComponent? masterAtmos))
+        {
+            masterAtmos.MultiZInvalidatedCoords.Clear();
+            masterAtmos.VerticalBoundaryTiles.Clear();
+        }
+
+        foreach (var (depth, deckUid, deckAtmos, deckGrid) in decks)
+        {
+            EnsureComp<GasTileOverlayComponent>(deckUid);
+            RebuildGridAtmosphere((deckUid, deckAtmos, deckGrid));
+
+            foreach (var tile in deckAtmos.Tiles.Values)
+            {
+                tile.DeckZ = depth;
+            }
+        }
+
+        if (assembly.Comp.MasterDeck.IsValid() &&
+            TryComp(assembly.Comp.MasterDeck, out GridAtmosphereComponent? masterScheduler))
+        {
+            InvalidateAllMultiZDecks(assembly.Comp, masterScheduler);
         }
     }
 
@@ -189,7 +253,11 @@ public sealed partial class AtmosphereSystem
             if (!TryComp(uid, out TransformComponent? gridXform))
                 continue;
 
-            options.Add(new CompletionOption(uid.ToString(), $"{MetaData(uid).EntityName} - Map {gridXform.MapID}"));
+            var multiZTag = _zLevels.TryGetMultiZAssembly(uid, out var assembly)
+                ? $" [Multi-Z: {assembly.Comp.Decks.Count} decks]"
+                : string.Empty;
+
+            options.Add(new CompletionOption(uid.ToString(), $"{MetaData(uid).EntityName} - Map {gridXform.MapID}{multiZTag}"));
         }
 
         return CompletionResult.FromOptions(options);

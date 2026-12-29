@@ -122,10 +122,4 @@ public static class ZLevelRenderContext
     /// Set by <c>ScalingViewport</c> immediately before rendering a deck and reset in a <c>finally</c> block.
     /// </summary>
     public static ZLightTransmissionSource? ActiveLightSource { get; set; }
-
-    /// <summary>
-    /// True during the primary viewport pass when a normal player is looking up in <c>EyeAbove</c> mode,
-    /// instructing <see cref="ZLookUpOcclusionOverlay"/> to black out roof-blocked and angle-occluded Deck +1 tiles.
-    /// </summary>
-    public static bool LookUpEyeAboveOccluded { get; set; }
 }

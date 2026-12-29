@@ -317,8 +317,11 @@ public sealed partial class MultipartMachineSystem : SharedMultipartMachineSyste
                 continue;
             }
 
-            if (!query.TryGetComponent(entity, out var comp) ||
-                !Transform(entity).LocalRotation.EqualsApprox(expectedRotation.Theta))
+            var localRotation = Transform(entity).LocalRotation;
+            var matchesRotation = localRotation.EqualsApprox(expectedRotation.Theta) ||
+                (part.AllowFlippedRotation && localRotation.EqualsApprox(expectedRotation.Opposite().Theta));
+
+            if (!query.TryGetComponent(entity, out var comp) || !matchesRotation)
             {
                 // Either has no transform, or doesn't match the rotation
                 continue;

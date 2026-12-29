@@ -37,11 +37,16 @@ public sealed partial class ClientZLevelsSystem : SharedZLevelsSystem
         if (mapCoords.MapId == MapId.Nullspace)
             return;
 
-        // 1) Look-Up Overlay mode: clicks on visible Deck +1 tiles resolve onto Deck +1.
-        if (_lookUp.TryGetLocalLookUpOverlay(out _, out var upperLookUpMapId, out _) &&
-            _lookUp.IsLookUpClickVisible(mapCoords, upperLookUpMapId, args.Eye.Position.Position, args.Eye))
+        // 1) Look-Up active (Overlay or EyeAbove): suppress ladder/stair preview cursor remapping while looking up.
+        // In Overlay mode, clicks on visible Deck +1 tiles resolve onto Deck +1; occluded clicks stay un-remapped.
+        if (_lookUp.IsViewportLookingUp(mapCoords.MapId))
         {
-            args.MapCoords = new MapCoordinates(mapCoords.Position, upperLookUpMapId);
+            if (_lookUp.TryGetLocalLookUpOverlay(out _, out var upperLookUpMapId, out _) &&
+                _lookUp.IsLookUpClickVisible(mapCoords, upperLookUpMapId, args.Eye.Position.Position, args.Eye))
+            {
+                args.MapCoords = new MapCoordinates(mapCoords.Position, upperLookUpMapId);
+            }
+
             return;
         }
 

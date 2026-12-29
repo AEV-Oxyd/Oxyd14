@@ -3,6 +3,7 @@ using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 
 namespace Content.Shared._Oxyd.Visibility;
 
@@ -16,6 +17,7 @@ public sealed partial class TileVisibilitySystem : EntitySystem
     // 1. EntitySystem dependencies
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
     [Dependency] private ZOpeningCacheSystem _openingCache = default!;
 
     // 2. EntityQuery dependencies
@@ -28,19 +30,36 @@ public sealed partial class TileVisibilitySystem : EntitySystem
 
     /// <summary>
     /// Normalized 3D Look-Up geometry constants (deck height = 1.0 tile):
-    /// eye sits at Z = 0.40 on Deck 0, ceiling slab occupies Z in [0.95, 1.05],
-    /// and upper-deck features (mobs, furniture, floor rims) are sampled at Z = 1.40.
-    /// Produces crossing fractions t_bot = 0.55 and t_top = 0.65 along the 3D ray so:
-    /// - standing close to an overhang edge blocks tiles behind the lip (fully blacked out);
+    /// eye sits at Z = 0.40 on Deck 0, ceiling slab occupies Z in [0.90, 1.10],
+    /// and upper-deck features (floor, furniture, walls, mobs) occupy Z in [1.10, 1.40].
+    /// Along any sightline, an open ceiling interval [r_near, r_far] admits upward ray slopes
+    /// s in [s_min, s_max] where s_min = (Z_top - Z_eye) / r_far and s_max = (Z_bot - Z_eye) / r_near.
+    /// Evaluating visibility across the full vertical target band [Z_top, Z_target_max] guarantees:
+    /// - strict monotonicity along every ray past an opening (visible tiles always form one contiguous
+    ///   span starting at the opening edge, never skipping an intermediate tile to illuminate a further one);
+    /// - standing close to an overhang edge blocks tiles behind the lip;
     /// - stepping back to a more obtuse view angle progressively reveals deeper upper-deck tiles;
-    /// - ceiling slab thickness prevents impossible grazing rays through distant 1-tile pinholes.
+    /// - ceiling slab thickness cleanly closes off grazing rays through distant 1-tile pinholes.
     /// </summary>
     public const float LookUpEyeHeightZ = 0.40f;
-    public const float LookUpCeilingSlabBottomZ = 0.95f;
-    public const float LookUpCeilingSlabTopZ = 1.05f;
+    public const float LookUpCeilingSlabBottomZ = 0.90f;
+    public const float LookUpCeilingSlabTopZ = 1.10f;
     public const float LookUpTargetHeightZ = 1.40f;
     public const float LookUpCeilingCrossMinT = (LookUpCeilingSlabBottomZ - LookUpEyeHeightZ) / (LookUpTargetHeightZ - LookUpEyeHeightZ);
     public const float LookUpCeilingCrossMaxT = (LookUpCeilingSlabTopZ - LookUpEyeHeightZ) / (LookUpTargetHeightZ - LookUpEyeHeightZ);
+
+    private const float LookUpFullApertureRatio = 0.25f;
+    private const float LookUpFullHeightClearance = 0.35f;
+    private const float LookUpVisibleThreshold = 0.05f;
+    private const float LookUpMinOutputWeight = 0.01f;
+
+    private static readonly Vector2[] SubTileSampleOffsets =
+    {
+        new(0.25f, 0.25f),
+        new(0.75f, 0.25f),
+        new(0.25f, 0.75f),
+        new(0.75f, 0.75f),
+    };
 
     private static readonly (int XX, int XY, int YX, int YY)[] Octants =
     {
@@ -424,6 +443,268 @@ public sealed partial class TileVisibilitySystem : EntitySystem
     }
 
     /// <summary>
+    /// Evaluates continuous visibility in <c>[0..1]</c> for a solid Deck <c>+1</c> target at horizontal
+    /// distance <paramref name="targetDist"/> viewed through a single contiguous open ceiling interval
+    /// <c>[rNear, rFar]</c> along the sightline.
+    /// Both the aperture factor (constant in <paramref name="targetDist"/>) and the vertical clearance factor
+    /// (linearly decreasing in <paramref name="targetDist"/>) ensure visibility is monotonically non-increasing
+    /// past <paramref name="rFar"/>, eliminating detached visible islands beyond 1-tile openings.
+    /// </summary>
+    private static float EvaluateCeilingOpeningVisibility(float rNear, float rFar, float targetDist)
+    {
+        if (rFar <= 1e-5f)
+            return 0f;
+
+        const float eyeToBot = LookUpCeilingSlabBottomZ - LookUpEyeHeightZ;
+        const float eyeToTop = LookUpCeilingSlabTopZ - LookUpEyeHeightZ;
+        const float targetBand = LookUpTargetHeightZ - LookUpCeilingSlabTopZ;
+
+        var sMin = eyeToTop / rFar;
+
+        float apertureFactor;
+        if (rNear <= 1e-5f)
+        {
+            apertureFactor = 1f;
+        }
+        else
+        {
+            var sMax = eyeToBot / rNear;
+            if (sMax <= sMin)
+                return 0f;
+
+            var apertureRatio = (sMax - sMin) / sMin;
+            apertureFactor = MathF.Min(1f, apertureRatio / LookUpFullApertureRatio);
+        }
+
+        if (targetDist <= rFar)
+            return apertureFactor;
+
+        var zMin = LookUpEyeHeightZ + sMin * targetDist;
+        if (zMin >= LookUpTargetHeightZ)
+            return 0f;
+
+        var heightClearance = (LookUpTargetHeightZ - zMin) / targetBand;
+        var heightFactor = MathF.Min(1f, heightClearance / LookUpFullHeightClearance);
+
+        return apertureFactor * heightFactor;
+    }
+
+    /// <summary>
+    /// Evaluates continuous Look-Up visibility in <c>[0..1]</c> for a single Deck <c>+1</c> target point
+    /// <paramref name="targetPos"/> inside <paramref name="targetTile"/> as seen by a normal player looking up
+    /// from <paramref name="eyeTilePos"/> on Deck <c>0</c>.
+    /// </summary>
+    private static float EvaluateLookUpPointVisibility(
+        ZOpeningCacheComponent? lowerCache,
+        ZOpeningCacheComponent? upperCache,
+        Vector2 eyeTilePos,
+        Vector2i targetTile,
+        Vector2 targetPos,
+        bool targetIsOpen,
+        IReadOnlySet<Vector2i>? deck0VisibleSet)
+    {
+        // Case 1: Target tile on Deck +1 is itself an open/transparent ceiling tile (OpenSpace, FloorGlass, Lattice,
+        // StairwellOpen, or exterior space). Strictly requires exact Deck 0 2D LOS (solid Deck 0 walls block both
+        // their own tile and every open/space tile behind them).
+        if (targetIsOpen)
+        {
+            if (lowerCache == null)
+                return 1f;
+
+            if (ZOpeningCacheSystem.IsTileOccluded(lowerCache, targetTile))
+                return 0f;
+
+            if (deck0VisibleSet != null && !deck0VisibleSet.Contains(targetTile))
+                return 0f;
+
+            return HasLineOfSightTileCoords(lowerCache, eyeTilePos, targetPos, ignoreStartTile: true, ignoreEndTile: false)
+                ? 1f
+                : 0f;
+        }
+
+        // Case 2: Target tile on Deck +1 has a solid floor/roof.
+        // Trace a single exact Amanatides-Woo DDA from eyeTilePos to targetPos, collecting every contiguous
+        // open ceiling span reachable on Deck 0 before hitting any Deck 0 wall, evaluating its 3D slab-clearance
+        // visibility against the vertical target band [LookUpCeilingSlabTopZ, LookUpTargetHeightZ], and enforcing
+        // Deck +1 wall occlusion on all intermediate tiles between the opening and targetTile.
+        var rayVec = targetPos - eyeTilePos;
+        var totalDistSq = rayVec.LengthSquared();
+        if (totalDistSq < 1e-6f)
+            return 0f; // Directly overhead solid roof -> blocked!
+
+        var startTile = new Vector2i((int) MathF.Floor(eyeTilePos.X), (int) MathF.Floor(eyeTilePos.Y));
+        var endTile = new Vector2i((int) MathF.Floor(targetPos.X), (int) MathF.Floor(targetPos.Y));
+        if (startTile == endTile)
+            return 0f; // Standing directly beneath the same solid roof tile -> blocked!
+
+        var totalDist = MathF.Sqrt(totalDistSq);
+        var stepX = rayVec.X > 0f ? 1 : (rayVec.X < 0f ? -1 : 0);
+        var stepY = rayVec.Y > 0f ? 1 : (rayVec.Y < 0f ? -1 : 0);
+
+        var tDeltaX = stepX != 0 ? MathF.Abs(1f / rayVec.X) : float.PositiveInfinity;
+        var tDeltaY = stepY != 0 ? MathF.Abs(1f / rayVec.Y) : float.PositiveInfinity;
+
+        var nextBoundaryX = stepX > 0 ? startTile.X + 1f : startTile.X;
+        var nextBoundaryY = stepY > 0 ? startTile.Y + 1f : startTile.Y;
+
+        var tMaxX = stepX != 0 ? MathF.Abs((nextBoundaryX - eyeTilePos.X) / rayVec.X) : float.PositiveInfinity;
+        var tMaxY = stepY != 0 ? MathF.Abs((nextBoundaryY - eyeTilePos.Y) / rayVec.Y) : float.PositiveInfinity;
+
+        var x = startTile.X;
+        var y = startTile.Y;
+        var tCur = 0f;
+
+        var deck0Blocked = false;
+        var inOpenSpan = false;
+        var spanStartT = 0f;
+        var spanEndT = 0f;
+        var bestVis = 0f;
+
+        var maxSteps = Math.Abs(endTile.X - startTile.X) + Math.Abs(endTile.Y - startTile.Y) + 2;
+        for (var i = 0; i < maxSteps; i++)
+        {
+            var cur = new Vector2i(x, y);
+            if (cur == endTile)
+            {
+                if (inOpenSpan && spanEndT > spanStartT + 1e-5f)
+                {
+                    var vis = EvaluateCeilingOpeningVisibility(spanStartT * totalDist, spanEndT * totalDist, totalDist);
+                    if (vis > bestVis)
+                        bestVis = vis;
+                }
+
+                break;
+            }
+
+            var tNext = MathF.Min(MathF.Min(tMaxX, tMaxY), 1f);
+            var isStart = i == 0;
+            var lowerOccluded = !isStart && lowerCache != null && ZOpeningCacheSystem.IsTileOccluded(lowerCache, cur);
+            var upperOccluded = ZOpeningCacheSystem.IsTileOccluded(upperCache!, cur);
+            var isOpen = ZOpeningCacheSystem.IsTileOpenDownward(upperCache!, cur);
+
+            if (lowerOccluded)
+                deck0Blocked = true;
+
+            if (upperOccluded)
+            {
+                // Intermediate Deck +1 wall blocks all rays that already emerged onto Deck +1 from earlier openings
+                inOpenSpan = false;
+                bestVis = 0f;
+                if (deck0Blocked)
+                    return 0f;
+            }
+            else if (isOpen && !deck0Blocked)
+            {
+                // Valid Deck 0-reachable open ceiling tile: extend or start current open span
+                if (!inOpenSpan)
+                {
+                    inOpenSpan = true;
+                    spanStartT = tCur;
+                }
+
+                spanEndT = tNext;
+            }
+            else
+            {
+                // Close any active open ceiling span before entering solid roof (or a Deck 0-blocked tile)
+                if (inOpenSpan)
+                {
+                    if (spanEndT > spanStartT + 1e-5f)
+                    {
+                        var vis = EvaluateCeilingOpeningVisibility(spanStartT * totalDist, spanEndT * totalDist, totalDist);
+                        if (vis > bestVis)
+                            bestVis = vis;
+                    }
+
+                    inOpenSpan = false;
+                }
+
+                // Never jump over a Deck 0-blocked open tile (which Case 1 masks dark) to light solid tiles behind it
+                if (isOpen && deck0Blocked)
+                    return 0f;
+
+                if (deck0Blocked && bestVis <= 0f)
+                    return 0f;
+            }
+
+            if (tNext >= 1f)
+                break;
+
+            // Advance DDA to next tile, enforcing corner seals on exact vertex crossings
+            if (MathF.Abs(tMaxX - tMaxY) < 1e-6f)
+            {
+                var flankX = new Vector2i(x + stepX, y);
+                var flankY = new Vector2i(x, y + stepY);
+
+                if (lowerCache != null &&
+                    ZOpeningCacheSystem.IsTileOccluded(lowerCache, flankX) &&
+                    ZOpeningCacheSystem.IsTileOccluded(lowerCache, flankY))
+                {
+                    if (inOpenSpan)
+                    {
+                        if (spanEndT > spanStartT + 1e-5f)
+                        {
+                            var vis = EvaluateCeilingOpeningVisibility(spanStartT * totalDist, spanEndT * totalDist, totalDist);
+                            if (vis > bestVis)
+                                bestVis = vis;
+                        }
+
+                        inOpenSpan = false;
+                    }
+
+                    deck0Blocked = true;
+                    if (bestVis <= 0f)
+                        return 0f;
+                }
+
+                if (ZOpeningCacheSystem.IsTileOccluded(upperCache!, flankX) &&
+                    ZOpeningCacheSystem.IsTileOccluded(upperCache!, flankY))
+                {
+                    inOpenSpan = false;
+                    bestVis = 0f;
+                    if (deck0Blocked)
+                        return 0f;
+                }
+
+                // Prevent checkerboard diagonal openings touching only at a 0-width corner vertex from merging
+                if (inOpenSpan &&
+                    !ZOpeningCacheSystem.IsTileOpenDownward(upperCache!, flankX) &&
+                    !ZOpeningCacheSystem.IsTileOpenDownward(upperCache!, flankY))
+                {
+                    if (spanEndT > spanStartT + 1e-5f)
+                    {
+                        var vis = EvaluateCeilingOpeningVisibility(spanStartT * totalDist, spanEndT * totalDist, totalDist);
+                        if (vis > bestVis)
+                            bestVis = vis;
+                    }
+
+                    inOpenSpan = false;
+                }
+
+                x += stepX;
+                y += stepY;
+                tCur = tNext;
+                tMaxX += tDeltaX;
+                tMaxY += tDeltaY;
+            }
+            else if (tMaxX < tMaxY)
+            {
+                x += stepX;
+                tCur = tMaxX;
+                tMaxX += tDeltaX;
+            }
+            else
+            {
+                y += stepY;
+                tCur = tMaxY;
+                tMaxY += tDeltaY;
+            }
+        }
+
+        return bestVis;
+    }
+
+    /// <summary>
     /// Evaluates whether tile <paramref name="targetTile"/> on Deck <c>+1</c> is physically visible to a normal
     /// player looking up from continuous tile-space position <paramref name="eyeTilePos"/> on Deck <c>0</c>.
     /// Takes into account:
@@ -431,8 +712,9 @@ public sealed partial class TileVisibilitySystem : EntitySystem
     ///   <item>Deck <c>0</c> 2D walls/occluders (<paramref name="lowerCache"/>).</item>
     ///   <item>Deck <c>+1</c> roof/floor blockage vs open/transparent tiles (<paramref name="upperCache"/>).</item>
     ///   <item>3D view-angle geometry: looking straight up under a solid roof blocks it, nearby open tiles remain visible,
-    ///         standing close to an overhang blocks upper-deck tiles behind the lip, and stepping back to a more obtuse
-    ///         viewing angle reveals deeper tiles on Deck <c>+1</c>.</item>
+    ///         standing close to an overhang blocks upper-deck tiles behind the lip, stepping back to a more obtuse
+    ///         viewing angle reveals deeper tiles contiguously from the opening edge, and slab thickness prevents
+    ///         grazing leaks through distant 1-tile pinholes.</item>
     ///   <item>Deck <c>+1</c> walls/occluders blocking sightlines once the ray emerges above the ceiling plane.</item>
     /// </list>
     /// </summary>
@@ -444,55 +726,47 @@ public sealed partial class TileVisibilitySystem : EntitySystem
         IReadOnlySet<Vector2i>? deck0VisibleSet = null)
     {
         var targetCenter = new Vector2(targetTile.X + 0.5f, targetTile.Y + 0.5f);
+        var targetIsOpen = upperCache == null || ZOpeningCacheSystem.IsTileOpenDownward(upperCache, targetTile);
+        return EvaluateLookUpPointVisibility(lowerCache, upperCache, eyeTilePos, targetTile, targetCenter, targetIsOpen, deck0VisibleSet) >= LookUpVisibleThreshold;
+    }
 
-        // Case 1: Target tile on Deck +1 is itself an open/transparent ceiling tile (OpenSpace, FloorGlass, Lattice,
-        // StairwellOpen, or exterior space). Reachable iff Deck 0 2D LOS reaches it.
+    /// <summary>
+    /// Evaluates continuous sub-tile Look-Up visibility in <c>[0..1]</c> for <paramref name="targetTile"/>
+    /// using a 2x2 sub-tile sample grid so overhang boundaries, stairwell openings, and doorway corners
+    /// transition smoothly as the player moves instead of popping one full tile at a time.
+    /// </summary>
+    public static float ComputeLookUpTileVisibility(
+        ZOpeningCacheComponent? lowerCache,
+        ZOpeningCacheComponent? upperCache,
+        Vector2 eyeTilePos,
+        Vector2i targetTile,
+        IReadOnlySet<Vector2i>? deck0VisibleSet = null)
+    {
         var targetIsOpen = upperCache == null || ZOpeningCacheSystem.IsTileOpenDownward(upperCache, targetTile);
         if (targetIsOpen)
         {
-            if (deck0VisibleSet != null)
-                return deck0VisibleSet.Contains(targetTile);
+            if (lowerCache == null)
+                return 1f;
 
-            return HasLineOfSightTileCoords(lowerCache, eyeTilePos, targetCenter, ignoreStartTile: true, ignoreEndTile: false);
+            if (ZOpeningCacheSystem.IsTileOccluded(lowerCache, targetTile))
+                return 0f;
+
+            if (deck0VisibleSet != null && !deck0VisibleSet.Contains(targetTile))
+                return 0f;
         }
 
-        // Case 2: Target tile on Deck +1 has a solid floor/roof.
-        // Trace the 3D ray from (eyeTilePos, LookUpEyeHeightZ) to (targetCenter, LookUpTargetHeightZ).
-        // The ray must pass cleanly through open ceiling tiles across the ceiling slab [LookUpCeilingSlabBottomZ..TopZ],
-        // stay unoccluded on Deck 0 up to the ceiling crossing, and stay unoccluded on Deck +1 after emerging.
-        var rayVec = targetCenter - eyeTilePos;
-        if (rayVec.LengthSquared() < 1e-6f)
-            return false; // Directly overhead solid roof -> blocked!
-
-        var ceilBottomPos = eyeTilePos + rayVec * LookUpCeilingCrossMinT;
-        var ceilTopPos = eyeTilePos + rayVec * LookUpCeilingCrossMaxT;
-
-        var ceilBottomTile = new Vector2i((int) MathF.Floor(ceilBottomPos.X), (int) MathF.Floor(ceilBottomPos.Y));
-        var ceilTopTile = new Vector2i((int) MathF.Floor(ceilTopPos.X), (int) MathF.Floor(ceilTopPos.Y));
-
-        // Both ceiling-slab entry and exit must be open on Deck +1 (solid roof or overhang blocks the view angle!)
-        if (!ZOpeningCacheSystem.IsTileOpenDownward(upperCache!, ceilBottomTile))
-            return false;
-
-        if (ceilTopTile != ceilBottomTile && !ZOpeningCacheSystem.IsTileOpenDownward(upperCache!, ceilTopTile))
-            return false;
-
-        // Deck 0 LOS check: player's view to the ceiling opening must not be blocked by Deck 0 walls
-        if (lowerCache != null)
+        var sum = 0f;
+        var baseX = (float) targetTile.X;
+        var baseY = (float) targetTile.Y;
+        for (var i = 0; i < SubTileSampleOffsets.Length; i++)
         {
-            if (deck0VisibleSet != null && !deck0VisibleSet.Contains(ceilBottomTile))
-                return false;
-
-            if (!HasLineOfSightTileCoords(lowerCache, eyeTilePos, ceilBottomPos, ignoreStartTile: true, ignoreEndTile: false))
-                return false;
+            var offset = SubTileSampleOffsets[i];
+            var samplePos = new Vector2(baseX + offset.X, baseY + offset.Y);
+            sum += EvaluateLookUpPointVisibility(lowerCache, upperCache, eyeTilePos, targetTile, samplePos, targetIsOpen, deck0VisibleSet);
         }
 
-        // Deck +1 LOS check: after emerging above the ceiling opening, Deck +1 walls block anything behind them
-        // (ignoreEndTile: true so the front face of a Deck +1 wall itself is still visible!)
-        if (!HasLineOfSightTileCoords(upperCache, ceilTopPos, targetCenter, ignoreStartTile: true, ignoreEndTile: true))
-            return false;
-
-        return true;
+        var avg = sum * 0.25f;
+        return avg < LookUpMinOutputWeight ? 0f : avg;
     }
 
     /// <summary>
@@ -511,19 +785,7 @@ public sealed partial class TileVisibilitySystem : EntitySystem
         visibleTiles.Clear();
         occludedTiles?.Clear();
 
-        IReadOnlySet<Vector2i>? deck0VisibleSet = null;
-        if (lowerGridUid is { Valid: true } lGrid && lowerCache != null)
-        {
-            var eyeTile = new Vector2i((int) MathF.Floor(eyeTilePos.X), (int) MathF.Floor(eyeTilePos.Y));
-            var maxDx = Math.Max(Math.Abs(eyeTile.X - tileBounds.Left), Math.Abs(tileBounds.Right - 1 - eyeTile.X));
-            var maxDy = Math.Max(Math.Abs(eyeTile.Y - tileBounds.Bottom), Math.Abs(tileBounds.Top - 1 - eyeTile.Y));
-            var radius = Math.Max(maxDx, maxDy) + 1;
-            if (radius <= MaxShadowcastRadius)
-            {
-                var nearEdgeMask = ComputeNearEdgeMask(eyeTilePos.X, eyeTilePos.Y, eyeTile);
-                deck0VisibleSet = GetVisibleTileSet(lGrid, lowerCache, eyeTile, nearEdgeMask, radius, tileBounds);
-            }
-        }
+        var deck0VisibleSet = ResolveDeck0VisibleSet(lowerGridUid, lowerCache, eyeTilePos, tileBounds);
 
         for (var ty = tileBounds.Bottom; ty < tileBounds.Top; ty++)
         {
@@ -543,6 +805,61 @@ public sealed partial class TileVisibilitySystem : EntitySystem
     }
 
     /// <summary>
+    /// Computes continuous row-major <c>[0..1]</c> Look-Up visibility weights for every tile in
+    /// <paramref name="tileBounds"/> into <paramref name="weightsOut"/> (length at least
+    /// <c>tileBounds.Width * tileBounds.Height</c>), enabling smooth blurred fade-to-black rendering.
+    /// </summary>
+    public void ComputeLookUpVisibilityWeights(
+        EntityUid? lowerGridUid,
+        ZOpeningCacheComponent? lowerCache,
+        ZOpeningCacheComponent? upperCache,
+        Vector2 eyeTilePos,
+        Box2i tileBounds,
+        Span<float> weightsOut,
+        out bool hasAnyVisible)
+    {
+        hasAnyVisible = false;
+        var width = tileBounds.Width;
+        var height = tileBounds.Height;
+        if (width <= 0 || height <= 0 || weightsOut.Length < width * height)
+            return;
+
+        var deck0VisibleSet = ResolveDeck0VisibleSet(lowerGridUid, lowerCache, eyeTilePos, tileBounds);
+
+        var idx = 0;
+        for (var ty = tileBounds.Bottom; ty < tileBounds.Top; ty++)
+        {
+            for (var tx = tileBounds.Left; tx < tileBounds.Right; tx++)
+            {
+                var weight = ComputeLookUpTileVisibility(lowerCache, upperCache, eyeTilePos, new Vector2i(tx, ty), deck0VisibleSet);
+                weightsOut[idx++] = weight;
+                if (weight > 0f)
+                    hasAnyVisible = true;
+            }
+        }
+    }
+
+    private IReadOnlySet<Vector2i>? ResolveDeck0VisibleSet(
+        EntityUid? lowerGridUid,
+        ZOpeningCacheComponent? lowerCache,
+        Vector2 eyeTilePos,
+        Box2i tileBounds)
+    {
+        if (lowerGridUid is not { Valid: true } lGrid || lowerCache == null)
+            return null;
+
+        var eyeTile = new Vector2i((int) MathF.Floor(eyeTilePos.X), (int) MathF.Floor(eyeTilePos.Y));
+        var maxDx = Math.Max(Math.Abs(eyeTile.X - tileBounds.Left), Math.Abs(tileBounds.Right - 1 - eyeTile.X));
+        var maxDy = Math.Max(Math.Abs(eyeTile.Y - tileBounds.Bottom), Math.Abs(tileBounds.Top - 1 - eyeTile.Y));
+        var radius = Math.Max(maxDx, maxDy) + 1;
+        if (radius > MaxShadowcastRadius)
+            return null;
+
+        var nearEdgeMask = ComputeNearEdgeMask(eyeTilePos.X, eyeTilePos.Y, eyeTile);
+        return GetVisibleTileSet(lGrid, lowerCache, eyeTile, nearEdgeMask, radius, tileBounds);
+    }
+
+    /// <summary>
     /// Convenience world-space check for click/interaction gating during Look-Up: returns true iff
     /// <paramref name="targetWorldPos"/> on Deck <c>+1</c> is visible to a normal viewer at
     /// <paramref name="eyeWorldPos"/> on Deck <c>0</c>.
@@ -558,18 +875,38 @@ public sealed partial class TileVisibilitySystem : EntitySystem
         if (_map.TryFindGridAt(lowerMapId, eyeWorldPos, out var lowerGridUid, out lowerGrid) && lowerGrid.TileSize > 0f)
             lowerCache = _openingCache.EnsureCache(lowerGridUid, lowerGrid);
 
+        EntityUid upperGridUid = EntityUid.Invalid;
         MapGridComponent? upperGrid = null;
         ZOpeningCacheComponent? upperCache = null;
-        if (_map.TryFindGridAt(upperMapId, targetWorldPos, out var upperGridUid, out upperGrid) && upperGrid.TileSize > 0f)
+        if (lowerGridUid.IsValid() &&
+            _zLevels.TryGetDeckGridOffset(lowerGridUid, +1, out var sibUpperUid) &&
+            _gridQuery.TryComp(sibUpperUid, out upperGrid) &&
+            upperGrid.TileSize > 0f)
+        {
+            upperGridUid = sibUpperUid;
             upperCache = _openingCache.EnsureCache(upperGridUid, upperGrid);
-        else if (lowerGridUid.IsValid() &&
-                 _gridQuery.TryComp(lowerGridUid, out _) &&
-                 _map.TryFindGridAt(upperMapId, eyeWorldPos, out var fallbackUpperUid, out var fallbackUpperGrid) &&
+        }
+        else if (_map.TryFindGridAt(upperMapId, targetWorldPos, out var foundUpperUid, out upperGrid) && upperGrid.TileSize > 0f)
+        {
+            upperGridUid = foundUpperUid;
+            upperCache = _openingCache.EnsureCache(upperGridUid, upperGrid);
+        }
+        else if (_map.TryFindGridAt(upperMapId, eyeWorldPos, out var fallbackUpperUid, out var fallbackUpperGrid) &&
                  fallbackUpperGrid.TileSize > 0f)
         {
             upperGridUid = fallbackUpperUid;
             upperGrid = fallbackUpperGrid;
             upperCache = _openingCache.EnsureCache(upperGridUid, upperGrid);
+        }
+
+        if (!lowerGridUid.IsValid() &&
+            upperGridUid.IsValid() &&
+            _zLevels.TryGetDeckGridOffset(upperGridUid, -1, out var sibLowerUid) &&
+            _gridQuery.TryComp(sibLowerUid, out lowerGrid) &&
+            lowerGrid.TileSize > 0f)
+        {
+            lowerGridUid = sibLowerUid;
+            lowerCache = _openingCache.EnsureCache(lowerGridUid, lowerGrid);
         }
 
         // Reference frame: prefer upperGrid (or lowerGrid if upper is empty space)
@@ -584,14 +921,16 @@ public sealed partial class TileVisibilitySystem : EntitySystem
         var targetLocal = Vector2.Transform(targetWorldPos, invMatrix) / tileSize;
         var targetTile = new Vector2i((int) MathF.Floor(targetLocal.X), (int) MathF.Floor(targetLocal.Y));
 
-        // If lower and upper grids are NOT aligned siblings, don't mix their local coordinates on lowerCache
-        var alignedLowerCache = lowerCache != null && lowerGridUid == refGridUid
+        // If lower and upper grids are NOT aligned siblings/co-located, don't mix their local coordinates on lowerCache
+        var alignedLowerCache = lowerCache != null &&
+                                (lowerGridUid == refGridUid ||
+                                 (upperGrid != null &&
+                                  ((_zLevels.TryGetDeckGridOffset(lowerGridUid, +1, out var checkUpper) && checkUpper == upperGridUid) ||
+                                   (MathF.Abs(lowerGrid!.TileSize - refGrid.TileSize) < 1e-4f &&
+                                    Vector2.DistanceSquared(_transform.GetWorldPosition(lowerGridUid), _transform.GetWorldPosition(refGridUid)) < 1e-3f &&
+                                    MathF.Abs((float) Angle.ShortestDistance(_transform.GetWorldRotation(lowerGridUid), _transform.GetWorldRotation(refGridUid))) < 1e-3f))))
             ? lowerCache
-            : (lowerCache != null && upperGrid != null &&
-               Vector2.DistanceSquared(_transform.GetWorldPosition(lowerGridUid), _transform.GetWorldPosition(upperGridUid)) < 1e-3f &&
-               MathF.Abs((float) (_transform.GetWorldRotation(lowerGridUid) - _transform.GetWorldRotation(upperGridUid))) < 1e-3f
-                ? lowerCache
-                : null);
+            : null;
 
         return IsLookUpTileVisible(alignedLowerCache, upperCache, eyeLocal, targetTile);
     }

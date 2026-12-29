@@ -254,6 +254,31 @@ public sealed partial class DecalSystem : SharedDecalSystem
     public bool RemoveDecal(EntityUid gridId, Vector2i chunkIndices, ushort decalId)
         => RemoveDecalInternal(gridId, chunkIndices, decalId, out _);
 
+    /// <summary>
+    /// Removes all server-generated <see cref="TileBorderDecals"/> decals on <paramref name="gridUid"/>,
+    /// cleaning up any decal chunks that become empty while preserving mapper-placed decals.
+    /// </summary>
+    public void RemoveGeneratedTileBorders(EntityUid gridUid)
+    {
+        var toRemove = new List<DecalIndex>();
+        foreach (var chunk in ChunkEntities.GetChunks(gridUid))
+        {
+            if (!DecalChunkQuery.TryComp(chunk.Owner, out var decalChunk))
+                continue;
+
+            foreach (var (id, decal) in decalChunk.Decals)
+            {
+                if (TileBorderDecals.IsGenerated(decal.Id))
+                    toRemove.Add(new DecalIndex(chunk.Comp.Chunk, id));
+            }
+        }
+
+        foreach (var index in toRemove)
+        {
+            RemoveDecal(gridUid, index);
+        }
+    }
+
     private bool RemoveDecalInternal(EntityUid gridId, DecalIndex decal, out Decal? removed)
         => RemoveDecalInternal(gridId, decal.Chunk, decal.Id, out removed);
 

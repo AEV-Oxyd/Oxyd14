@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server._Oxyd.Computers.Network;
 using Content.Server.Administration.Managers;
+using Content.Server.Atmos.Monitor.Systems;
 using Content.Server.Atmos.Piping.Components;
 using Content.Server.Atmos.Piping.EntitySystems;
 using Content.Server.Atmos.Piping.Unary.Components;
@@ -9,8 +10,11 @@ using Content.Server.Power.EntitySystems;
 using Content.Server.Power.NodeGroups;
 using Content.Server.Power.SMES;
 using Content.Shared._Oxyd.Computers.Network;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Administration;
 using Content.Shared.APC;
+using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.Mapping;
 using Content.Shared.NodeContainer;
 using Content.Shared.NodeContainer.NodeGroups;
@@ -34,17 +38,24 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
     [Dependency] private IAdminManager _admin = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPlayerManager _players = default!;
+    [Dependency] private AirAlarmSystem _airAlarm = default!;
     [Dependency] private AtmosPipeColorSystem _pipeColor = default!;
     [Dependency] private DeviceGuidSystem _deviceGuid = default!;
     [Dependency] private NetworkRouterSystem _router = default!;
     [Dependency] private PowerNetSystem _powerNet = default!;
+    [Dependency] private SharedMapSystem _maps = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
     [Dependency] private EntityQuery<ApcComponent> _apcQuery = default!;
     [Dependency] private EntityQuery<ApcPowerProviderComponent> _apcProviderQuery = default!;
+    [Dependency] private EntityQuery<AtmosDeviceComponent> _atmosDeviceQuery = default!;
     [Dependency] private EntityQuery<AtmosPipeColorComponent> _pipeColorQuery = default!;
     [Dependency] private EntityQuery<BatteryChargerComponent> _chargerQuery = default!;
     [Dependency] private EntityQuery<BatteryDischargerComponent> _dischargerQuery = default!;
+    [Dependency] private EntityQuery<CableComponent> _cableQuery = default!;
+    [Dependency] private EntityQuery<GasPipeSensorComponent> _pipeSensorQuery = default!;
+    [Dependency] private EntityQuery<GasValveComponent> _gasValveQuery = default!;
     [Dependency] private EntityQuery<GasVentPumpComponent> _ventQuery = default!;
     [Dependency] private EntityQuery<GasVentScrubberComponent> _scrubberQuery = default!;
     [Dependency] private EntityQuery<MetaDataComponent> _metaQuery = default!;
@@ -275,6 +286,9 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
         if ((flags & MappingNetworkOverlayFlags.Atmos) != 0)
             PopulateAtmosData(mapId, snapshot);
 
+        if ((flags & MappingNetworkOverlayFlags.AtmosGas) != 0)
+            PopulateAtmosGasTiles(mapId, attached, snapshot);
+
         if ((flags & MappingNetworkOverlayFlags.Router) != 0)
             PopulateRouterData(mapId, snapshot);
 
@@ -291,13 +305,14 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
         var directLoadPerNet = new Dictionary<IBasePowerNet, float>();
         var seenEntitiesPerNet = new Dictionary<IBasePowerNet, HashSet<EntityUid>>();
         var seenConsumersPerNet = new Dictionary<IBasePowerNet, HashSet<EntityUid>>();
-        var anchorPerNet = new Dictionary<IBasePowerNet, EntityUid>();
+        var seenEdgesPerNet = new Dictionary<IBasePowerNet, HashSet<(int, int)>>();
+        var anchorPerNet = new Dictionary<IBasePowerNet, (EntityUid Uid, string NodeName, bool IsCable)>();
 
         // Fallback groups for power nodes that don't yet have a NodeGroup (e.g. freshly placed on paused mapping grids)
         var ungroupedByVoltage = new Dictionary<MappingPowerVoltage, MappingPowerNetData>();
         var seenUngroupedByVoltage = new Dictionary<MappingPowerVoltage, HashSet<EntityUid>>();
         var seenUngroupedConsumersByVoltage = new Dictionary<MappingPowerVoltage, HashSet<EntityUid>>();
-        var anchorUngroupedByVoltage = new Dictionary<MappingPowerVoltage, EntityUid>();
+        var anchorUngroupedByVoltage = new Dictionary<MappingPowerVoltage, (EntityUid Uid, string NodeName, bool IsCable)>();
 
         var nextNetId = 1;
 
@@ -307,7 +322,10 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
             if (xform.MapID != mapId)
                 continue;
 
-            foreach (var node in container.Nodes.Values)
+            var worldPos = _transform.GetWorldPosition(xform);
+            var isCable = _cableQuery.HasComp(uid);
+
+            foreach (var (nodeName, node) in container.Nodes)
             {
                 var isPowerGroupId = node.NodeGroupID is NodeGroupID.HVPower or NodeGroupID.MVPower or NodeGroupID.Apc;
                 if (!isPowerGroupId && node.NodeGroup is not IBasePowerNet)
@@ -339,20 +357,27 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                         directLoadPerNet[powerNet] = 0f;
                         seenEntitiesPerNet[powerNet] = new HashSet<EntityUid>();
                         seenConsumersPerNet[powerNet] = new HashSet<EntityUid>();
-                        anchorPerNet[powerNet] = uid;
+                        seenEdgesPerNet[powerNet] = new HashSet<(int, int)>();
+                        anchorPerNet[powerNet] = (uid, nodeName, isCable);
                     }
-                    else if (uid.Id < anchorPerNet[powerNet].Id)
+                    else
                     {
-                        anchorPerNet[powerNet] = uid;
+                        var currentAnchor = anchorPerNet[powerNet];
+                        if (ShouldReplacePowerAnchor(currentAnchor, uid, nodeName, isCable))
+                            anchorPerNet[powerNet] = (uid, nodeName, isCable);
                     }
 
                     if (seenEntitiesPerNet[powerNet].Add(uid))
                     {
-                        var worldPos = _transform.GetWorldPosition(xform);
                         data.NodeWorldPositions.Add(worldPos);
+                        if (!isCable)
+                            data.DeviceWorldPositions.Add(worldPos);
+
                         AccumulatePowerNodeMetrics(
                             uid,
                             worldPos,
+                            mapId,
+                            isOnCurrentMap: true,
                             voltage,
                             powerNet,
                             data,
@@ -361,8 +386,16 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                             out var entLoad);
                         directMaxSupplyPerNet[powerNet] += entMaxSupply;
                         directLoadPerNet[powerNet] += entLoad;
-                        TryAddPowerHighlightDevice(uid, worldPos, data.HighlightDevices);
+                        TryAddPowerHighlightDevice(uid, worldPos, isOnCurrentMap: true, _zLevels.GetDepth(mapId), data.HighlightDevices);
                     }
+
+                    CollectNodeConnectionSegments(
+                        uid,
+                        worldPos,
+                        mapId,
+                        node,
+                        seenEdgesPerNet[powerNet],
+                        data.ConnectionSegments);
                 }
                 else
                 {
@@ -376,20 +409,26 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                         ungroupedByVoltage[voltage] = fallbackData;
                         seenUngroupedByVoltage[voltage] = new HashSet<EntityUid>();
                         seenUngroupedConsumersByVoltage[voltage] = new HashSet<EntityUid>();
-                        anchorUngroupedByVoltage[voltage] = uid;
+                        anchorUngroupedByVoltage[voltage] = (uid, nodeName, isCable);
                     }
-                    else if (uid.Id < anchorUngroupedByVoltage[voltage].Id)
+                    else
                     {
-                        anchorUngroupedByVoltage[voltage] = uid;
+                        var currentAnchor = anchorUngroupedByVoltage[voltage];
+                        if (ShouldReplacePowerAnchor(currentAnchor, uid, nodeName, isCable))
+                            anchorUngroupedByVoltage[voltage] = (uid, nodeName, isCable);
                     }
 
                     if (seenUngroupedByVoltage[voltage].Add(uid))
                     {
-                        var worldPos = _transform.GetWorldPosition(xform);
                         fallbackData.NodeWorldPositions.Add(worldPos);
+                        if (!isCable)
+                            fallbackData.DeviceWorldPositions.Add(worldPos);
+
                         AccumulatePowerNodeMetrics(
                             uid,
                             worldPos,
+                            mapId,
+                            isOnCurrentMap: true,
                             voltage,
                             powerNet: null,
                             fallbackData,
@@ -398,9 +437,49 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                             out var entLoad);
                         fallbackData.MaxSupplyW += entMaxSupply;
                         fallbackData.ConsumptionW += entLoad;
-                        TryAddPowerHighlightDevice(uid, worldPos, fallbackData.HighlightDevices);
+                        TryAddPowerHighlightDevice(uid, worldPos, isOnCurrentMap: true, _zLevels.GetDepth(mapId), fallbackData.HighlightDevices);
                     }
                 }
+            }
+        }
+
+        // Include cross-Z-level members of each discovered PowerNet in counts/totals/lists
+        // while marking IsOnCurrentMap = false so the client never draws them on the wrong Z-level.
+        foreach (var (powerNet, data) in powerGroups)
+        {
+            if (powerNet is not INodeGroup nodeGroup)
+                continue;
+
+            var seenEntities = seenEntitiesPerNet[powerNet];
+            var seenConsumers = seenConsumersPerNet[powerNet];
+
+            foreach (var memberNode in nodeGroup.Nodes)
+            {
+                var memberUid = memberNode.Owner;
+                if (TerminatingOrDeleted(memberUid) || !seenEntities.Add(memberUid))
+                    continue;
+
+                if (!_xformQuery.TryComp(memberUid, out var memberXform))
+                    continue;
+
+                var onCurrentMap = memberXform.MapID == mapId;
+                var memberPos = onCurrentMap ? _transform.GetWorldPosition(memberXform) : Vector2.Zero;
+                var memberDepth = _zLevels.GetDepth(memberXform.MapID);
+
+                AccumulatePowerNodeMetrics(
+                    memberUid,
+                    memberPos,
+                    mapId,
+                    onCurrentMap,
+                    data.Voltage,
+                    powerNet,
+                    data,
+                    seenConsumers,
+                    out var entMaxSupply,
+                    out var entLoad);
+                directMaxSupplyPerNet[powerNet] += entMaxSupply;
+                directLoadPerNet[powerNet] += entLoad;
+                TryAddPowerHighlightDevice(memberUid, memberPos, onCurrentMap, memberDepth, data.HighlightDevices);
             }
         }
 
@@ -410,7 +489,9 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                 continue;
 
             // On paused mapping maps, Pow3r statistics can be 0 until unpaused; fall back to direct component totals
-            data.AnchorEntity = GetNetEntity(anchorPerNet[powerNet]);
+            var anchor = anchorPerNet[powerNet];
+            data.AnchorEntity = GetNetEntity(anchor.Uid);
+            data.AnchorNodeName = anchor.NodeName;
             data.MaxSupplyW = MathF.Max(data.MaxSupplyW, directMaxSupplyPerNet[powerNet]);
             data.ConsumptionW = MathF.Max(data.ConsumptionW, directLoadPerNet[powerNet]);
             data.PotentialConsumptionW = MathF.Max(data.PotentialConsumptionW, data.ConsumptionW);
@@ -428,7 +509,10 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
             if (data.NodeWorldPositions.Count == 0)
                 continue;
 
-            data.AnchorEntity = GetNetEntity(anchorUngroupedByVoltage[voltage]);
+            var anchor = anchorUngroupedByVoltage[voltage];
+            data.AnchorEntity = GetNetEntity(anchor.Uid);
+            data.AnchorNodeName = anchor.NodeName;
+            PopulateAdjacentFallbackSegments(data.NodeWorldPositions, data.ConnectionSegments);
             data.PotentialConsumptionW = MathF.Max(data.PotentialConsumptionW, data.ConsumptionW);
             SortConsumers(data.Consumers);
             data.LabelWorldPosition = ComputeCentroid(data.NodeWorldPositions);
@@ -439,9 +523,28 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
         }
     }
 
+    private static bool ShouldReplacePowerAnchor(
+        (EntityUid Uid, string NodeName, bool IsCable) current,
+        EntityUid candidateUid,
+        string candidateNodeName,
+        bool candidateIsCable)
+    {
+        // Prefer single-network cable nodes over multi-network devices (APCs, Substations, SMES)
+        // so the anchor uniquely represents this network even before node-name disambiguation.
+        if (candidateIsCable != current.IsCable)
+            return candidateIsCable;
+
+        if (candidateUid.Id != current.Uid.Id)
+            return candidateUid.Id < current.Uid.Id;
+
+        return string.CompareOrdinal(candidateNodeName, current.NodeName) < 0;
+    }
+
     private void TryAddPowerHighlightDevice(
         EntityUid uid,
         Vector2 worldPos,
+        bool isOnCurrentMap,
+        int zDepth,
         List<MappingPowerDeviceData> devices)
     {
         if (!TryClassifyPowerDevice(uid, out var kind))
@@ -450,9 +553,12 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
         var name = _metaQuery.TryComp(uid, out var meta) ? meta.EntityName : kind.ToString();
         devices.Add(new MappingPowerDeviceData
         {
+            Entity = GetNetEntity(uid),
             Kind = kind,
             Name = name,
             WorldPosition = worldPos,
+            IsOnCurrentMap = isOnCurrentMap,
+            ZDepth = zDepth,
         });
     }
 
@@ -502,6 +608,8 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
     private void AccumulatePowerNodeMetrics(
         EntityUid uid,
         Vector2 worldPos,
+        MapId currentMapId,
+        bool isOnCurrentMap,
         MappingPowerVoltage voltage,
         IBasePowerNet? powerNet,
         MappingPowerNetData data,
@@ -526,6 +634,8 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
             maxSupplyW += dischargeBattery.MaxSupply;
         }
 
+        var zDepth = _xformQuery.TryComp(uid, out var selfXform) ? _zLevels.GetDepth(selfXform.MapID) : 0;
+
         // Direct HV/MV/LV wire consumers (e.g. thrusters, gravity gen, emitters)
         if (_consumerQuery.TryComp(uid, out var consumer) &&
             (powerNet == null || ReferenceEquals(consumer.Net, powerNet)))
@@ -543,6 +653,8 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                     CurrentLoadW = current,
                     PotentialLoadW = potential,
                     IsEnabled = consumer.NetworkLoad.Enabled,
+                    IsOnCurrentMap = isOnCurrentMap,
+                    ZDepth = zDepth,
                 });
             }
         }
@@ -565,6 +677,8 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                     CurrentLoadW = current,
                     PotentialLoadW = potential,
                     IsEnabled = chargeBattery.Enabled && chargeBattery.CanCharge,
+                    IsOnCurrentMap = isOnCurrentMap,
+                    ZDepth = zDepth,
                 });
             }
         }
@@ -587,9 +701,10 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                 loadW += current;
                 data.PotentialConsumptionW += potential;
 
-                var rPos = _xformQuery.TryComp(rUid, out var rxform)
-                    ? _transform.GetWorldPosition(rxform)
-                    : worldPos;
+                var hasRxform = _xformQuery.TryComp(rUid, out var rxform);
+                var rOnCurrentMap = hasRxform && rxform!.MapID == currentMapId;
+                var rDepth = hasRxform ? _zLevels.GetDepth(rxform!.MapID) : zDepth;
+                var rPos = rOnCurrentMap ? _transform.GetWorldPosition(rxform!) : Vector2.Zero;
 
                 data.Consumers.Add(new MappingPowerConsumerData
                 {
@@ -598,6 +713,8 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                     CurrentLoadW = current,
                     PotentialLoadW = potential,
                     IsEnabled = !receiver.PowerDisabled,
+                    IsOnCurrentMap = rOnCurrentMap,
+                    ZDepth = rDepth,
                 });
             }
         }
@@ -636,17 +753,39 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
     {
         var atmosGroups = new Dictionary<IPipeNet, MappingAtmosNetData>();
         var seenEntitiesPerNet = new Dictionary<IPipeNet, HashSet<EntityUid>>();
+        var seenEdgesPerNet = new Dictionary<IPipeNet, HashSet<(int, int)>>();
         var anchorPerNet = new Dictionary<IPipeNet, (EntityUid Uid, string NodeName)>();
+        var devicePipeNets = new Dictionary<EntityUid, List<int>>();
         MappingAtmosNetData? ungroupedPipes = null;
         HashSet<EntityUid>? seenUngrouped = null;
         (EntityUid Uid, string NodeName)? ungroupedAnchor = null;
         var nextNetId = 1;
+
+        void RecordDevicePipeNet(EntityUid deviceUid, int netId)
+        {
+            if (!devicePipeNets.TryGetValue(deviceUid, out var netIds))
+            {
+                netIds = new List<int>(2);
+                devicePipeNets[deviceUid] = netIds;
+            }
+
+            if (!netIds.Contains(netId))
+                netIds.Add(netId);
+        }
 
         var query = AllEntityQuery<NodeContainerComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var container, out var xform))
         {
             if (xform.MapID != mapId)
                 continue;
+
+            var worldPos = _transform.GetWorldPosition(xform);
+            var isVent = _ventQuery.HasComp(uid);
+            var isScrubber = _scrubberQuery.HasComp(uid);
+            var isAtmosBoxDevice = !isVent && !isScrubber &&
+                                   (_atmosDeviceQuery.HasComp(uid) ||
+                                    _gasValveQuery.HasComp(uid) ||
+                                    _pipeSensorQuery.HasComp(uid));
 
             foreach (var (nodeName, node) in container.Nodes)
             {
@@ -655,6 +794,7 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
 
                 MappingAtmosNetData data;
                 HashSet<EntityUid> seenSet;
+                HashSet<(int, int)>? seenEdges = null;
 
                 if (node.NodeGroup is IPipeNet pipeNet)
                 {
@@ -664,11 +804,14 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                         atmosGroups[pipeNet] = data;
                         seenSet = new HashSet<EntityUid>();
                         seenEntitiesPerNet[pipeNet] = seenSet;
+                        seenEdges = new HashSet<(int, int)>();
+                        seenEdgesPerNet[pipeNet] = seenEdges;
                         anchorPerNet[pipeNet] = (uid, nodeName);
                     }
                     else
                     {
                         seenSet = seenEntitiesPerNet[pipeNet];
+                        seenEdges = seenEdgesPerNet[pipeNet];
                         if (uid.Id < anchorPerNet[pipeNet].Uid.Id)
                             anchorPerNet[pipeNet] = (uid, nodeName);
                     }
@@ -683,11 +826,16 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                     seenSet = seenUngrouped;
                 }
 
+                if (seenEdges != null)
+                    CollectNodeConnectionSegments(uid, worldPos, mapId, node, seenEdges, data.ConnectionSegments);
+
                 if (!seenSet.Add(uid))
                     continue;
 
-                var worldPos = _transform.GetWorldPosition(xform);
                 data.PipeWorldPositions.Add(worldPos);
+                data.TotalPipeCount++;
+                if (isAtmosBoxDevice)
+                    data.DeviceWorldPositions.Add(worldPos);
 
                 if (_pipeColorQuery.TryComp(uid, out var pipeColorComp))
                 {
@@ -695,18 +843,52 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
                     data.PipeColor ??= pipeColorComp.Color;
                 }
 
-                if (_ventQuery.HasComp(uid))
+                if (isVent)
                 {
                     data.VentCount++;
+                    data.CurrentMapVentCount++;
                     data.VentWorldPositions.Add(worldPos);
-                    snapshot.TotalAtmosVents++;
+                    RecordDevicePipeNet(uid, data.NetId);
                 }
 
-                if (_scrubberQuery.HasComp(uid))
+                if (isScrubber)
                 {
                     data.ScrubberCount++;
+                    data.CurrentMapScrubberCount++;
                     data.ScrubberWorldPositions.Add(worldPos);
-                    snapshot.TotalAtmosScrubbers++;
+                    RecordDevicePipeNet(uid, data.NetId);
+                }
+            }
+        }
+
+        // Count cross-Z-level members of each discovered IPipeNet so totals (pipes, vents, scrubbers)
+        // include all connected Z-levels without ever adding off-map positions to draw lists.
+        foreach (var (pipeNet, data) in atmosGroups)
+        {
+            var seenSet = seenEntitiesPerNet[pipeNet];
+            foreach (var memberNode in pipeNet.Nodes)
+            {
+                var memberUid = memberNode.Owner;
+                if (TerminatingOrDeleted(memberUid) || !seenSet.Add(memberUid))
+                    continue;
+
+                data.TotalPipeCount++;
+                if (_pipeColorQuery.TryComp(memberUid, out var pipeColorComp))
+                {
+                    data.ColorablePipeCount++;
+                    data.PipeColor ??= pipeColorComp.Color;
+                }
+
+                if (_ventQuery.HasComp(memberUid))
+                {
+                    data.VentCount++;
+                    RecordDevicePipeNet(memberUid, data.NetId);
+                }
+
+                if (_scrubberQuery.HasComp(memberUid))
+                {
+                    data.ScrubberCount++;
+                    RecordDevicePipeNet(memberUid, data.NetId);
                 }
             }
         }
@@ -727,8 +909,72 @@ public sealed partial class ServerMappingNetworkOverlaySystem : EntitySystem
         {
             ungroupedPipes.AnchorEntity = GetNetEntity(ungroupedAnchor.Value.Uid);
             ungroupedPipes.AnchorNodeName = ungroupedAnchor.Value.NodeName;
+            PopulateAdjacentFallbackSegments(ungroupedPipes.PipeWorldPositions, ungroupedPipes.ConnectionSegments);
             ungroupedPipes.LabelWorldPosition = ComputeCentroid(ungroupedPipes.PipeWorldPositions);
             snapshot.AtmosNets.Add(ungroupedPipes);
+        }
+
+        PopulateAtmosDevices(mapId, snapshot, devicePipeNets);
+        PopulateAirAlarms(mapId, snapshot);
+    }
+
+    private void CollectNodeConnectionSegments(
+        EntityUid uid,
+        Vector2 worldPos,
+        MapId mapId,
+        Node node,
+        HashSet<(int, int)> seenEdges,
+        List<Vector2> segments)
+    {
+        if (node.NodeGroup == null || node.ReachableNodes.Count == 0)
+            return;
+
+        foreach (var reachable in node.ReachableNodes)
+        {
+            if (!ReferenceEquals(reachable.NodeGroup, node.NodeGroup))
+                continue;
+
+            var otherUid = reachable.Owner;
+            if (otherUid == uid || TerminatingOrDeleted(otherUid))
+                continue;
+
+            var edgeKey = uid.Id < otherUid.Id ? (uid.Id, otherUid.Id) : (otherUid.Id, uid.Id);
+            if (!seenEdges.Add(edgeKey))
+                continue;
+
+            if (!_xformQuery.TryComp(otherUid, out var otherXform) || otherXform.MapID != mapId)
+                continue;
+
+            var otherPos = _transform.GetWorldPosition(otherXform);
+            if ((otherPos - worldPos).LengthSquared() < 0.0001f)
+                continue;
+
+            segments.Add(worldPos);
+            segments.Add(otherPos);
+        }
+    }
+
+    private static void PopulateAdjacentFallbackSegments(List<Vector2> positions, List<Vector2> segments)
+    {
+        const float maxDistSq = 1.05f * 1.05f;
+        for (var i = 0; i < positions.Count; i++)
+        {
+            var a = positions[i];
+            for (var j = i + 1; j < positions.Count; j++)
+            {
+                var b = positions[j];
+                var dx = MathF.Abs(a.X - b.X);
+                var dy = MathF.Abs(a.Y - b.Y);
+                var distSq = dx * dx + dy * dy;
+                if (distSq < 0.01f || distSq > maxDistSq)
+                    continue;
+
+                if (MathF.Min(dx, dy) > 0.25f)
+                    continue;
+
+                segments.Add(a);
+                segments.Add(b);
+            }
         }
     }
 

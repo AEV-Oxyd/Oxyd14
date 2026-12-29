@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Content.Client.Light;
 using Content.Client.UserInterface.Controls;
 using Content.Client.Viewport;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Stairs;
 using NUnit.Framework;
@@ -735,5 +736,111 @@ public sealed class ViewportScalingTest : RobustUnitTest
             Assert.That(cachedHit, Is.EqualTo(freshHit), $"Ray {i} hitWall mismatch.");
             Assert.That(cachedDist, Is.EqualTo(freshDist), $"Ray {i} distance mismatch.");
         }
+    }
+
+    [Test]
+    public void ZLightTransmission_BackgroundSubtractionUsesMaxNotSum()
+    {
+        const float scale = 0.62f;
+        const float maxLum = 1.35f;
+
+        var amb = new Vector3(0.25f, 0.25f, 0.70f);
+        var sub = new Vector3(0.30f, 0.10f, 0.20f);
+        var local = new Vector3(0.50f, 0.40f, 0.15f);
+
+        // LightRenderTarget holds max(ambient, upward) + localLights after Clyde's additive PointLight pass.
+        var combinedWithLocal = Vector3.Max(amb, sub) + local;
+        var combinedZeroLocal = Vector3.Max(amb, sub);
+
+        var transmittedWithLocal = ZLightTransmissionOverlay.ComputeTransmittedSourceLight(
+            combinedWithLocal,
+            sub,
+            hasSubtract: true,
+            amb,
+            hasAmbient: true,
+            scale,
+            maxLum);
+
+        var transmittedZeroLocal = ZLightTransmissionOverlay.ComputeTransmittedSourceLight(
+            combinedZeroLocal,
+            sub,
+            hasSubtract: true,
+            amb,
+            hasAmbient: true,
+            scale,
+            maxLum);
+
+        // Must recover exact local * scale without double-subtracting min(amb, sub), and transmit 0 when local == 0.
+        Assert.Multiple(() =>
+        {
+            Assert.That(transmittedWithLocal.X, Is.EqualTo(local.X * scale).Within(1e-5f));
+            Assert.That(transmittedWithLocal.Y, Is.EqualTo(local.Y * scale).Within(1e-5f));
+            Assert.That(transmittedWithLocal.Z, Is.EqualTo(local.Z * scale).Within(1e-5f));
+            Assert.That(transmittedZeroLocal, Is.EqualTo(Vector3.Zero));
+
+            Assert.That(ZLightTransmissionOverlay.ShouldUseSingleGridFastPath(upperGridCount: 1, intermediatesAlignedSingleGrid: true), Is.True);
+            Assert.That(ZLightTransmissionOverlay.ShouldUseSingleGridFastPath(upperGridCount: 2, intermediatesAlignedSingleGrid: true), Is.False,
+                "Multiple upper grids intersecting the aperture must use the single full-quad + opaque-mask path instead of additive per-grid open-tile emission.");
+            Assert.That(ZLightTransmissionOverlay.ShouldUseSingleGridFastPath(upperGridCount: 0, intermediatesAlignedSingleGrid: true), Is.False);
+            Assert.That(ZLightTransmissionOverlay.ShouldUseSingleGridFastPath(upperGridCount: 1, intermediatesAlignedSingleGrid: false), Is.False);
+        });
+    }
+
+    [Test]
+    public void ZLowerDeckStarlightClamp_PreservesTransmittedAndIndoorLightAcrossSpaceCoverageToggle()
+    {
+        static void AssertVec3Equal(Vector3 actual, Vector3 expected, string message)
+        {
+            Assert.That(actual.X, Is.EqualTo(expected.X).Within(1e-5f), $"{message} (X)");
+            Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(1e-5f), $"{message} (Y)");
+            Assert.That(actual.Z, Is.EqualTo(expected.Z).Within(1e-5f), $"{message} (Z)");
+        }
+
+        var amb = new Vector3(0.25f, 0.25f, 0.60f);
+
+        // 1) Indoor pixel (ambient == 0): must match combined bit-for-bit so toggling IsSpaceAreaFullyCoveredByDeck never flips brightness.
+        var indoorCombined = new Vector3(0.38f, 0.38f, 0.38f);
+        var indoorTransmitted = new Vector3(0.40f, 0.40f, 0.40f);
+        AssertVec3Equal(
+            ZLowerDeckStarlightClampOverlay.ComputeStarlightClampedLight(indoorCombined, Vector3.Zero, indoorTransmitted, hasTransmitted: true),
+            indoorCombined,
+            "Indoor pixel with ambient=0 must stay untouched even if blur lowers combined slightly below transmitted.");
+
+        // 2) Zero point lights with transmitted > ambient: must NOT double-subtract ambient from transmitted.
+        var brightTransmitted = new Vector3(0.40f, 0.40f, 0.80f);
+        var combinedNoPoints = Vector3.Max(amb, brightTransmitted);
+        AssertVec3Equal(
+            ZLowerDeckStarlightClampOverlay.ComputeStarlightClampedLight(combinedNoPoints, amb, brightTransmitted, hasTransmitted: true),
+            brightTransmitted,
+            "Zero point lights with transmitted > ambient must preserve full transmitted light.");
+
+        // 3) Zero point lights with transmitted < ambient: preserves starlight ambient cleanly.
+        var dimTransmitted = new Vector3(0.10f, 0.10f, 0.20f);
+        AssertVec3Equal(
+            ZLowerDeckStarlightClampOverlay.ComputeStarlightClampedLight(Vector3.Max(amb, dimTransmitted), amb, dimTransmitted, hasTransmitted: true),
+            amb,
+            "Zero point lights with transmitted < ambient must keep ambient.");
+
+        // 4) Pure point lights (no transmission): replaces ambient + pointLights with max(ambient, pointLights).
+        var ptsLow = new Vector3(0.10f, 0.10f, 0.20f);
+        var ptsHigh = new Vector3(0.50f, 0.40f, 0.90f);
+        AssertVec3Equal(
+            ZLowerDeckStarlightClampOverlay.ComputeStarlightClampedLight(amb + ptsLow, amb, Vector3.Zero, hasTransmitted: false),
+            amb,
+            "Weak point lights over starlight must clamp to starlight.");
+        AssertVec3Equal(
+            ZLowerDeckStarlightClampOverlay.ComputeStarlightClampedLight(amb + ptsHigh, amb, Vector3.Zero, hasTransmitted: false),
+            ptsHigh,
+            "Strong point lights over starlight must remove only starlight overlap.");
+
+        // 5) Mixed transmitted + point lights: final must equal max(ambient, transmitted + pointLights).
+        var transMid = new Vector3(0.15f, 0.40f, 0.20f);
+        var ptsMid = new Vector3(0.30f, 0.20f, 0.10f);
+        var combinedMixed = Vector3.Max(amb, transMid) + ptsMid;
+        var expectedMixed = Vector3.Max(amb, transMid + ptsMid);
+        AssertVec3Equal(
+            ZLowerDeckStarlightClampOverlay.ComputeStarlightClampedLight(combinedMixed, amb, transMid, hasTransmitted: true),
+            expectedMixed,
+            "Mixed transmitted + pointLights must resolve to max(ambient, transmitted + pointLights) per channel.");
     }
 }

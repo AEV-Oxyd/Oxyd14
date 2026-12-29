@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.LookUp;
 using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared._Oxyd.ZLevels.Stairs;
@@ -87,6 +88,10 @@ public sealed partial class ScalingViewport
         ZCropRegion reusableDeckNeg1Crop)
     {
         if (_viewport == null || _eye == null || _eye.Position.MapId == MapId.Nullspace)
+            return;
+
+        var lookUpSys = _zLookUpSys ??= _entityManager.System<ClientZLookUpSystem>();
+        if (lookUpSys.IsViewportLookingUp(_eye.Position.MapId))
             return;
 
         if (_entityManager.Count<ZLadderComponent>() == 0)

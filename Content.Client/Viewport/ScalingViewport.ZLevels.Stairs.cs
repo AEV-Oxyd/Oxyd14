@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Content.Client.Light;
+using Content.Client._Oxyd.ZLevels.LookUp;
 using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared._Oxyd.ZLevels.Stairs;
@@ -301,6 +302,13 @@ public sealed partial class ScalingViewport
         }
 
         _stairCacheWatchedGrids.Add(gridUid);
+    }
+
+    partial void ClearVisibleStairPortals()
+    {
+        _visibleUpwardPortals.Clear();
+        _visibleDownwardPortals.Clear();
+        _stairCacheMapUid = EntityUid.Invalid;
     }
 
     /// <summary>
@@ -630,6 +638,10 @@ public sealed partial class ScalingViewport
         ZCropRegion reusableDeckNeg1Crop)
     {
         if (_viewport == null || _eye == null || _eye.Position.MapId == MapId.Nullspace)
+            return;
+
+        var lookUpSys = _zLookUpSys ??= _entityManager.System<ClientZLookUpSystem>();
+        if (lookUpSys.IsViewportLookingUp(_eye.Position.MapId))
             return;
 
         if (_entityManager.Count<ZStairComponent>() == 0)

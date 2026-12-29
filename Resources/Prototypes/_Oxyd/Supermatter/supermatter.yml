@@ -386,7 +386,6 @@
   components:
   - type: Sprite
     noRot: false
-    rotation: -90
     sprite: Structures/Power/Generation/Singularity/emitter.rsi
     layers:
     - state: projectile
@@ -417,10 +416,28 @@
   - type: OxydProjectileApplyDamage
     damage:
       proto: SupermatterLaserLowDamage
+      
+- type: entity
+  abstract: true
+  id: SupermatterLaserBaseEmitter
+  parent: SupermatterLaserBase
+  name: supermatter light beam
+  categories: [ HideSpawnMenu ]
+  components:
+    - type: Fixtures
+      fixtures:
+        oxyd:
+          shape:
+            !type:PhysShapeAabb
+            bounds: "-0.15,-0.15,0.15,0.15"
+          hard: false
+          mask:
+            - Opaque
+          friction: 0
 
 # 6 Frequency Emitter Beams
 - type: entity
-  parent: SupermatterLaserBase
+  parent: SupermatterLaserBaseEmitter
   id: SupermatterEmitterBeamPurple
   name: purple frequency beam
   components:
@@ -431,7 +448,7 @@
     chargeAmount: 14
 
 - type: entity
-  parent: SupermatterLaserBase
+  parent: SupermatterLaserBaseEmitter
   id: SupermatterEmitterBeamBlue
   name: blue frequency beam
   components:
@@ -442,7 +459,7 @@
     chargeAmount: 14
 
 - type: entity
-  parent: SupermatterLaserBase
+  parent: SupermatterLaserBaseEmitter
   id: SupermatterEmitterBeamYellow
   name: yellow frequency beam
   components:
@@ -453,7 +470,7 @@
     chargeAmount: 14
 
 - type: entity
-  parent: SupermatterLaserBase
+  parent: SupermatterLaserBaseEmitter
   id: SupermatterEmitterBeamOrange
   name: orange frequency beam
   components:
@@ -464,7 +481,7 @@
     chargeAmount: 14
 
 - type: entity
-  parent: SupermatterLaserBase
+  parent: SupermatterLaserBaseEmitter
   id: SupermatterEmitterBeamRed
   name: red frequency beam
   components:
@@ -475,7 +492,7 @@
     chargeAmount: 14
 
 - type: entity
-  parent: SupermatterLaserBase
+  parent: SupermatterLaserBaseEmitter
   id: SupermatterEmitterBeamBrown
   name: brown frequency beam
   components:

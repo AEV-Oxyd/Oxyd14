@@ -94,10 +94,13 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
     private readonly List<MappingPrototype> _categoryRoots = new();
     private readonly List<MappingPrototype> _entityRoots = new();
     private readonly List<MappingPrototype> _tileRoots = new();
+    private readonly List<MappingPrototype> _tileModeRoots = new();
     private readonly List<MappingPrototype> _decalRoots = new();
+    private readonly Dictionary<string, string> _categoryTargetDisplayToPath = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _categoryTargetPathToDisplay = new(StringComparer.OrdinalIgnoreCase);
 
     private MappingBrowseMode _browseMode = MappingBrowseMode.Categories;
-    private string? _selectedCategoryName;
+    private string? _selectedCategoryPath;
     private bool _isRemovingTile;
     private bool _isPlacingOpenSpace;
 
@@ -126,7 +129,13 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
     protected override void Startup()
     {
+        var alreadySetup = _setup;
         EnsureSetup();
+        if (alreadySetup)
+        {
+            _categoryStore.LoadOrInitialize(_prototypeManager);
+            RebuildCategoryRoots();
+        }
         base.Startup();
 
         _lastZLabelMapUid = EntityUid.Invalid;
@@ -160,7 +169,12 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.ModeTilesButton.OnPressed += _ => SetBrowseMode(MappingBrowseMode.Tiles);
         Screen.ModeDecalsButton.OnPressed += _ => SetBrowseMode(MappingBrowseMode.Decals);
 
+        Screen.CategoryConfigToggleButton.OnToggled += OnCategoryConfigToggled;
         Screen.CategoryAddButton.OnPressed += OnCategoryAddPressed;
+        Screen.CategoryAddSubButton.OnPressed += OnCategoryAddSubPressed;
+        Screen.CategoryMoveUpButton.OnPressed += OnCategoryMoveUpPressed;
+        Screen.CategoryMoveDownButton.OnPressed += OnCategoryMoveDownPressed;
+        Screen.CategoryTileModeButton.OnToggled += OnCategoryTileModeToggled;
         Screen.CategoryRenameButton.OnPressed += OnCategoryRenamePressed;
         Screen.CategoryDeleteButton.OnPressed += OnCategoryDeletePressed;
         Screen.CategoryResetButton.OnPressed += OnCategoryResetPressed;
@@ -173,6 +187,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.Prototypes.EntryClicked += OnEntryClicked;
         Screen.Prototypes.CollapseToggled += OnCollapseToggled;
         Screen.Prototypes.EntryRemoveRequested += OnCategoryEntryRemoveRequested;
+        Screen.Prototypes.CategoryDropRequested += OnCategoryDropRequested;
 
         Screen.Pick.OnPressed += OnPickPressed;
         Screen.Delete.OnPressed += OnDeletePressed;
@@ -180,6 +195,8 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
         Screen.PowerOverlayButton.OnToggled += OnPowerOverlayToggled;
         Screen.AtmosOverlayButton.OnToggled += OnAtmosOverlayToggled;
+        Screen.AtmosGasOverlayButton.OnToggled += OnAtmosGasOverlayToggled;
+        Screen.AtmosGasEditButton.OnToggled += OnAtmosGasEditToggled;
         Screen.RouterOverlayButton.OnToggled += OnRouterOverlayToggled;
         Screen.MachineOverlayButton.OnToggled += OnMachineOverlayToggled;
         Screen.OverlaySelectionCloseButton.OnPressed += OnOverlaySelectionClosePressed;
@@ -187,6 +204,8 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.OnAtmosPresetColorSelected += OnAtmosPresetColorSelected;
         Screen.RouterApplyConfigButton.OnPressed += OnRouterApplyConfigPressed;
         Screen.MachineApplyConfigButton.OnPressed += OnMachineApplyConfigPressed;
+        InitializeAtmosDeviceControls();
+        InitializeAtmosGasAndAlarmControls();
 
         Screen.EntityReplaceButton.OnToggled += OnEntityReplacePressed;
         Screen.EntityPlacementMode.OnSelected += OnEntityPlacementSelected;
@@ -210,7 +229,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         _networkOverlays.SelectionChanged += OnOverlaySelectionChanged;
 
         CommandBinds.Builder
-            .Bind(EngineKeyFunctions.Use, new PointerInputCmdHandler(HandleOverlayClick, outsidePrediction: true))
+            .Bind(EngineKeyFunctions.Use, new PointerInputCmdHandler(HandleOverlayUse, ignoreUp: false, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MappingUnselect, new PointerInputCmdHandler(HandleMappingUnselect, outsidePrediction: true))
             .Bind(ContentKeyFunctions.SaveMap, new PointerInputCmdHandler(HandleSaveMap, outsidePrediction: true))
             .Bind(ContentKeyFunctions.MappingEnablePick, new PointerStateInputCmdHandler(HandleEnablePick, HandleDisablePick, outsidePrediction: true))
@@ -273,8 +292,15 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         _networkOverlays.SelectionChanged -= OnOverlaySelectionChanged;
         _lastSelectedAtmosKey = null;
         _lastSelectedRouterEntity = NetEntity.Invalid;
+        ShutdownAtmosDeviceControls();
+        ShutdownAtmosGasAndAlarmControls();
 
+        Screen.CategoryConfigToggleButton.OnToggled -= OnCategoryConfigToggled;
         Screen.CategoryAddButton.OnPressed -= OnCategoryAddPressed;
+        Screen.CategoryAddSubButton.OnPressed -= OnCategoryAddSubPressed;
+        Screen.CategoryMoveUpButton.OnPressed -= OnCategoryMoveUpPressed;
+        Screen.CategoryMoveDownButton.OnPressed -= OnCategoryMoveDownPressed;
+        Screen.CategoryTileModeButton.OnToggled -= OnCategoryTileModeToggled;
         Screen.CategoryRenameButton.OnPressed -= OnCategoryRenamePressed;
         Screen.CategoryDeleteButton.OnPressed -= OnCategoryDeletePressed;
         Screen.CategoryResetButton.OnPressed -= OnCategoryResetPressed;
@@ -287,6 +313,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.Prototypes.EntryClicked -= OnEntryClicked;
         Screen.Prototypes.CollapseToggled -= OnCollapseToggled;
         Screen.Prototypes.EntryRemoveRequested -= OnCategoryEntryRemoveRequested;
+        Screen.Prototypes.CategoryDropRequested -= OnCategoryDropRequested;
 
         Screen.Pick.OnPressed -= OnPickPressed;
         Screen.Delete.OnPressed -= OnDeletePressed;
@@ -294,6 +321,8 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
         Screen.PowerOverlayButton.OnToggled -= OnPowerOverlayToggled;
         Screen.AtmosOverlayButton.OnToggled -= OnAtmosOverlayToggled;
+        Screen.AtmosGasOverlayButton.OnToggled -= OnAtmosGasOverlayToggled;
+        Screen.AtmosGasEditButton.OnToggled -= OnAtmosGasEditToggled;
         Screen.RouterOverlayButton.OnToggled -= OnRouterOverlayToggled;
         Screen.MachineOverlayButton.OnToggled -= OnMachineOverlayToggled;
         Screen.OverlaySelectionCloseButton.OnPressed -= OnOverlaySelectionClosePressed;
@@ -413,47 +442,159 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
     private void RebuildCategoryRoots()
     {
         _categoryRoots.Clear();
+        _tileModeRoots.Clear();
 
-        foreach (var category in _categoryStore.Categories)
+        for (var i = 0; i < _categoryStore.Categories.Count; i++)
         {
-            var catNode = new MappingPrototype(null, $"{category.Name} ({category.Items.Count})")
+            var cat = _categoryStore.Categories[i];
+            var rootNode = BuildCategoryTreeNode(cat, parentPath: null, parentNode: null, tilesOnly: false);
+            _categoryRoots.Add(rootNode);
+
+            if (HasAnyTileInTileModeSubtree(cat, inheritedTileMode: false))
             {
-                CategoryName = category.Name,
-                Children = new List<MappingPrototype>(),
+                var tileCatNode = BuildCategoryTreeNode(cat, parentPath: null, parentNode: null, tilesOnly: true);
+                if (tileCatNode.Children is { Count: > 0 })
+                    _tileModeRoots.Add(tileCatNode);
+            }
+        }
+
+        if (_tileModeRoots.Count > 0 && _tileRoots.Count > 0)
+        {
+            var allTilesNode = new MappingPrototype(null, $"All Tiles ({_tilePrototypesFlat.Count})")
+            {
+                CategoryPath = "__all_tiles__",
+                ShowInTileMode = true,
+                Children = new List<MappingPrototype>(_tileRoots),
+            };
+            _tileModeRoots.Add(allTilesNode);
+        }
+        else
+        {
+            _tileModeRoots.AddRange(_tileRoots);
+        }
+    }
+
+    private bool HasAnyTileInTileModeSubtree(MappingCategory category, bool inheritedTileMode)
+    {
+        var effectiveTileMode = category.ShowInTileMode || inheritedTileMode;
+        if (effectiveTileMode)
+        {
+            for (var i = 0; i < category.Items.Count; i++)
+            {
+                if (category.Items[i].Kind == MappingCategoryItemKind.Tile &&
+                    _prototypeManager.HasIndex<ContentTileDefinition>(category.Items[i].Id))
+                {
+                    return true;
+                }
+            }
+        }
+
+        for (var i = 0; i < category.Subcategories.Count; i++)
+        {
+            if (HasAnyTileInTileModeSubtree(category.Subcategories[i], effectiveTileMode))
+                return true;
+        }
+
+        return false;
+    }
+
+    private MappingPrototype BuildCategoryTreeNode(
+        MappingCategory category,
+        string? parentPath,
+        MappingPrototype? parentNode,
+        bool tilesOnly)
+    {
+        var path = MappingCategoryStore.BuildPath(parentPath, category.Name);
+        var children = new List<MappingPrototype>();
+
+        var catNode = new MappingPrototype(null, category.Name)
+        {
+            CategoryName = category.Name,
+            CategoryPath = path,
+            ShowInTileMode = tilesOnly || category.ShowInTileMode,
+            Children = children,
+            Parents = parentNode != null ? new List<MappingPrototype> { parentNode } : null,
+        };
+
+        // Add subcategories first in their exact ShowOrder
+        for (var i = 0; i < category.Subcategories.Count; i++)
+        {
+            var sub = category.Subcategories[i];
+            if (tilesOnly && !HasAnyTileInTileModeSubtree(sub, category.ShowInTileMode))
+                continue;
+
+            var subNode = BuildCategoryTreeNode(sub, path, catNode, tilesOnly);
+            if (!tilesOnly || subNode.Children is { Count: > 0 })
+                children.Add(subNode);
+        }
+
+        // Then direct items in their saved order
+        foreach (var item in category.Items)
+        {
+            if (tilesOnly && item.Kind != MappingCategoryItemKind.Tile)
+                continue;
+
+            IPrototype? proto = item.Kind switch
+            {
+                MappingCategoryItemKind.Entity when _prototypeManager.TryIndex<EntityPrototype>(item.Id, out var e) => e,
+                MappingCategoryItemKind.Tile when _prototypeManager.TryIndex<ContentTileDefinition>(item.Id, out var t) => t,
+                MappingCategoryItemKind.Decal when _prototypeManager.TryIndex<DecalPrototype>(item.Id, out var d) => d,
+                _ => null,
             };
 
-            foreach (var item in category.Items)
+            if (proto == null)
+                continue;
+
+            var displayName = proto switch
             {
-                IPrototype? proto = item.Kind switch
-                {
-                    MappingCategoryItemKind.Entity when _prototypeManager.TryIndex<EntityPrototype>(item.Id, out var e) => e,
-                    MappingCategoryItemKind.Tile when _prototypeManager.TryIndex<ContentTileDefinition>(item.Id, out var t) => t,
-                    MappingCategoryItemKind.Decal when _prototypeManager.TryIndex<DecalPrototype>(item.Id, out var d) => d,
-                    _ => null,
-                };
+                EntityPrototype ent => string.IsNullOrWhiteSpace(ent.EditorSuffix)
+                    ? ent.Name
+                    : $"{ent.Name} [{ent.EditorSuffix}]",
+                ContentTileDefinition tile => $"{Loc.GetString(tile.Name)} ({tile.ID})",
+                _ => proto.ID,
+            };
 
-                if (proto == null)
-                    continue;
-
-                var displayName = proto switch
-                {
-                    EntityPrototype ent => string.IsNullOrWhiteSpace(ent.EditorSuffix)
-                        ? ent.Name
-                        : $"{ent.Name} [{ent.EditorSuffix}]",
-                    ContentTileDefinition tile => $"{Loc.GetString(tile.Name)} ({tile.ID})",
-                    _ => proto.ID,
-                };
-
-                var child = new MappingPrototype(proto, displayName)
-                {
-                    OwnerCategoryName = category.Name,
-                    Parents = new List<MappingPrototype> { catNode },
-                };
-                catNode.Children.Add(child);
-            }
-
-            _categoryRoots.Add(catNode);
+            var child = new MappingPrototype(proto, displayName)
+            {
+                OwnerCategoryPath = tilesOnly ? null : path,
+                Parents = new List<MappingPrototype> { catNode },
+            };
+            children.Add(child);
         }
+
+        var count = CountLeafPrototypes(catNode);
+        var label = $"{category.Name} ({count})";
+        var namedNode = new MappingPrototype(null, label)
+        {
+            CategoryName = category.Name,
+            CategoryPath = path,
+            ShowInTileMode = tilesOnly || category.ShowInTileMode,
+            Children = children,
+            Parents = catNode.Parents,
+        };
+
+        for (var i = 0; i < children.Count; i++)
+        {
+            if (children[i].Parents != null && children[i].Parents!.Count > 0)
+                children[i].Parents![0] = namedNode;
+        }
+
+        return namedNode;
+    }
+
+    private static int CountLeafPrototypes(MappingPrototype node)
+    {
+        if (node.Prototype != null)
+            return 1;
+
+        if (node.Children == null)
+            return 0;
+
+        var total = 0;
+        for (var i = 0; i < node.Children.Count; i++)
+            total += CountLeafPrototypes(node.Children[i]);
+
+        return total;
     }
 
     private void SetBrowseMode(MappingBrowseMode mode)
@@ -465,7 +606,10 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         Screen.ModeTilesButton.Pressed = mode == MappingBrowseMode.Tiles;
         Screen.ModeDecalsButton.Pressed = mode == MappingBrowseMode.Decals;
 
-        Screen.CategoryManagePanel.Visible = mode == MappingBrowseMode.Categories;
+        var inCategories = mode == MappingBrowseMode.Categories;
+        Screen.CategoryConfigToggleButton.Visible = inCategories;
+        Screen.CategoryManagePanel.Visible = inCategories && Screen.CategoryConfigToggleButton.Pressed;
+        Screen.Prototypes.AllowCategoryDragDrop = inCategories;
         Screen.Prototypes.AllowGridView = mode is MappingBrowseMode.Tiles or MappingBrowseMode.Decals;
         Screen.Prototypes.SearchBar.PlaceHolder = mode switch
         {
@@ -499,7 +643,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         {
             MappingBrowseMode.Categories => _categoryRoots,
             MappingBrowseMode.Entities => _entityRoots,
-            MappingBrowseMode.Tiles => _tileRoots,
+            MappingBrowseMode.Tiles => _tileModeRoots,
             MappingBrowseMode.Decals => _decalRoots,
             _ => _entityRoots,
         };
@@ -509,18 +653,157 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
     private void RefreshCategoryTargetDropdown()
     {
-        var names = _categoryStore.Categories.Select(c => c.Name).ToList();
-        var prev = Screen.CategoryTargetDropdown.SelectedKey;
-        Screen.CategoryTargetDropdown.SetOptions(names);
+        var allPaths = _categoryStore.EnumerateAllCategoryPaths();
+        var prevDisplay = Screen.CategoryTargetDropdown.SelectedKey;
+        string? prevPath = null;
+        if (!string.IsNullOrEmpty(prevDisplay) && _categoryTargetDisplayToPath.TryGetValue(prevDisplay, out var mappedPrev))
+            prevPath = mappedPrev;
 
-        if (!string.IsNullOrEmpty(prev) && names.Contains(prev))
-            Screen.CategoryTargetDropdown.SetSelected(prev);
-        else if (!string.IsNullOrEmpty(_selectedCategoryName) && names.Contains(_selectedCategoryName))
-            Screen.CategoryTargetDropdown.SetSelected(_selectedCategoryName);
-        else if (names.Count > 0)
-            Screen.CategoryTargetDropdown.SetSelected(names[0]);
+        _categoryTargetDisplayToPath.Clear();
+        _categoryTargetPathToDisplay.Clear();
 
+        var options = new List<string>(allPaths.Count);
+        foreach (var (path, display, _) in allPaths)
+        {
+            options.Add(display);
+            _categoryTargetDisplayToPath[display] = path;
+            _categoryTargetPathToDisplay[path] = display;
+        }
+
+        Screen.CategoryTargetDropdown.SetOptions(options);
+
+        if (!string.IsNullOrEmpty(_selectedCategoryPath) &&
+            _categoryTargetPathToDisplay.TryGetValue(_selectedCategoryPath, out var selDisplay))
+        {
+            Screen.CategoryTargetDropdown.SetSelected(selDisplay);
+        }
+        else if (!string.IsNullOrEmpty(prevPath) &&
+                 _categoryTargetPathToDisplay.TryGetValue(prevPath, out var prevMappedDisplay))
+        {
+            Screen.CategoryTargetDropdown.SetSelected(prevMappedDisplay);
+        }
+        else if (options.Count > 0)
+        {
+            Screen.CategoryTargetDropdown.SetSelected(options[0]);
+        }
+
+        UpdateCategoryManageControls();
         UpdateContextualPanels();
+    }
+
+    private void UpdateCategoryManageControls()
+    {
+        var selected = _categoryStore.FindCategory(_selectedCategoryPath);
+        if (selected == null || string.IsNullOrEmpty(_selectedCategoryPath))
+        {
+            _selectedCategoryPath = null;
+            Screen.CategorySelectedLabel.Text = "Selected: (click a category or subcategory)";
+            Screen.CategoryAddSubButton.Disabled = true;
+            Screen.CategoryMoveUpButton.Disabled = true;
+            Screen.CategoryMoveDownButton.Disabled = true;
+            Screen.CategoryTileModeButton.Disabled = true;
+            Screen.CategoryTileModeButton.Pressed = false;
+            Screen.CategoryRenameButton.Disabled = true;
+            Screen.CategoryDeleteButton.Disabled = true;
+            return;
+        }
+
+        Screen.CategorySelectedLabel.Text = $"Selected: {MappingCategoryStore.FormatDisplayPath(_selectedCategoryPath)}";
+        Screen.CategoryAddSubButton.Disabled = false;
+        Screen.CategoryMoveUpButton.Disabled = !_categoryStore.CanMoveCategory(_selectedCategoryPath, -1);
+        Screen.CategoryMoveDownButton.Disabled = !_categoryStore.CanMoveCategory(_selectedCategoryPath, 1);
+        Screen.CategoryTileModeButton.Disabled = false;
+        Screen.CategoryTileModeButton.Pressed = selected.ShowInTileMode;
+        Screen.CategoryRenameButton.Disabled = false;
+        Screen.CategoryDeleteButton.Disabled = false;
+    }
+
+    private void OnCategoryConfigToggled(ButtonToggledEventArgs args)
+    {
+        Screen.CategoryManagePanel.Visible = _browseMode == MappingBrowseMode.Categories && args.Pressed;
+        Screen.CategoryConfigToggleButton.Text = args.Pressed ? "Hide Category Config" : "Configure Categories";
+    }
+
+    private void OnCategoryDropRequested(
+        MappingTreeEntry source,
+        MappingTreeEntry target,
+        MappingCategoryDropZone zone)
+    {
+        if (_browseMode != MappingBrowseMode.Categories)
+            return;
+
+        // Dragging a category/subcategory
+        if (source.Prototype.Prototype == null && !string.IsNullOrEmpty(source.Prototype.CategoryPath))
+        {
+            var sourcePath = source.Prototype.CategoryPath;
+            string? targetParentPath = null;
+            int? insertIndex = null;
+
+            if (target.Prototype.Prototype == null && !string.IsNullOrEmpty(target.Prototype.CategoryPath))
+            {
+                var targetCatPath = target.Prototype.CategoryPath;
+                if (zone == MappingCategoryDropZone.Inside)
+                {
+                    targetParentPath = targetCatPath;
+                    insertIndex = null;
+                }
+                else if (_categoryStore.TryGetSiblingIndex(targetCatPath, out var tParent, out var tIdx))
+                {
+                    targetParentPath = tParent;
+                    insertIndex = zone == MappingCategoryDropZone.Before ? tIdx : tIdx + 1;
+                }
+            }
+            else if (!string.IsNullOrEmpty(target.Prototype.OwnerCategoryPath))
+            {
+                targetParentPath = target.Prototype.OwnerCategoryPath;
+                insertIndex = null;
+            }
+
+            if (_categoryStore.ReparentOrReorderCategory(sourcePath, targetParentPath, insertIndex) is { } newPath)
+            {
+                _selectedCategoryPath = newPath;
+                if (!string.IsNullOrEmpty(targetParentPath))
+                    Screen.Prototypes.ExpandCategoryPath(targetParentPath);
+                RebuildCategoryRoots();
+                RefreshCategoryTargetDropdown();
+                RefreshCurrentModeList(preserveExpanded: true);
+            }
+
+            return;
+        }
+
+        // Dragging an item inside/across categories
+        if (source.Prototype.Prototype != null &&
+            !string.IsNullOrEmpty(source.Prototype.OwnerCategoryPath) &&
+            MappingCategoryStore.TryGetItemForPrototype(source.Prototype.Prototype, out var draggedItem))
+        {
+            string? targetCatPath = null;
+            int? insertIndex = null;
+
+            if (target.Prototype.Prototype == null && !string.IsNullOrEmpty(target.Prototype.CategoryPath))
+            {
+                targetCatPath = target.Prototype.CategoryPath;
+            }
+            else if (!string.IsNullOrEmpty(target.Prototype.OwnerCategoryPath))
+            {
+                targetCatPath = target.Prototype.OwnerCategoryPath;
+                if (MappingCategoryStore.TryGetItemForPrototype(target.Prototype.Prototype, out var targetItem) &&
+                    _categoryStore.FindCategory(targetCatPath) is { } cat)
+                {
+                    var idx = cat.Items.IndexOf(targetItem);
+                    if (idx >= 0)
+                        insertIndex = zone == MappingCategoryDropZone.Before ? idx : idx + 1;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(targetCatPath) &&
+                _categoryStore.MoveItemToCategory(source.Prototype.OwnerCategoryPath, draggedItem, targetCatPath, insertIndex))
+            {
+                Screen.Prototypes.ExpandCategoryPath(targetCatPath);
+                RebuildCategoryRoots();
+                RefreshCurrentModeList(preserveExpanded: true);
+            }
+        }
     }
 
     private void OnCategoryAddPressed(ButtonEventArgs args)
@@ -529,38 +812,100 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         if (string.IsNullOrEmpty(name))
             return;
 
-        if (_categoryStore.AddCategory(name) is { } created)
+        if (_categoryStore.AddCategory(name) is { } createdPath)
         {
-            _selectedCategoryName = created.Name;
+            _selectedCategoryPath = createdPath;
             RebuildCategoryRoots();
             RefreshCategoryTargetDropdown();
-            if (_browseMode == MappingBrowseMode.Categories)
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private void OnCategoryAddSubPressed(ButtonEventArgs args)
+    {
+        if (string.IsNullOrEmpty(_selectedCategoryPath))
+            return;
+
+        var name = Screen.CategoryNameInput.Text.Trim();
+        if (string.IsNullOrEmpty(name))
+            return;
+
+        if (_categoryStore.AddCategory(name, parentPath: _selectedCategoryPath) is { } createdPath)
+        {
+            Screen.Prototypes.ExpandCategoryPath(_selectedCategoryPath);
+            _selectedCategoryPath = createdPath;
+            RebuildCategoryRoots();
+            RefreshCategoryTargetDropdown();
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private void OnCategoryMoveUpPressed(ButtonEventArgs args)
+    {
+        if (string.IsNullOrEmpty(_selectedCategoryPath))
+            return;
+
+        if (_categoryStore.MoveCategory(_selectedCategoryPath, -1))
+        {
+            RebuildCategoryRoots();
+            RefreshCategoryTargetDropdown();
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private void OnCategoryMoveDownPressed(ButtonEventArgs args)
+    {
+        if (string.IsNullOrEmpty(_selectedCategoryPath))
+            return;
+
+        if (_categoryStore.MoveCategory(_selectedCategoryPath, 1))
+        {
+            RebuildCategoryRoots();
+            RefreshCategoryTargetDropdown();
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    private void OnCategoryTileModeToggled(ButtonToggledEventArgs args)
+    {
+        if (string.IsNullOrEmpty(_selectedCategoryPath))
+            return;
+
+        if (_categoryStore.SetCategoryTileMode(_selectedCategoryPath, args.Pressed))
+        {
+            RebuildCategoryRoots();
+            RefreshCategoryTargetDropdown();
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
                 RefreshCurrentModeList(preserveExpanded: true);
         }
     }
 
     private void OnCategoryRenamePressed(ButtonEventArgs args)
     {
-        if (string.IsNullOrEmpty(_selectedCategoryName))
+        if (string.IsNullOrEmpty(_selectedCategoryPath))
             return;
 
         var newName = Screen.CategoryNameInput.Text.Trim();
         if (string.IsNullOrEmpty(newName))
             return;
 
-        if (_categoryStore.RenameCategory(_selectedCategoryName, newName))
+        if (_categoryStore.RenameCategory(_selectedCategoryPath, newName) is { } newPath)
         {
-            _selectedCategoryName = newName;
+            _selectedCategoryPath = newPath;
             RebuildCategoryRoots();
             RefreshCategoryTargetDropdown();
-            if (_browseMode == MappingBrowseMode.Categories)
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
                 RefreshCurrentModeList(preserveExpanded: true);
         }
     }
 
     private void OnCategoryDeletePressed(ButtonEventArgs args)
     {
-        var target = _selectedCategoryName;
+        var target = _selectedCategoryPath;
         if (string.IsNullOrEmpty(target))
             target = Screen.CategoryNameInput.Text.Trim();
 
@@ -569,57 +914,73 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
         if (_categoryStore.DeleteCategory(target))
         {
-            _selectedCategoryName = null;
+            _selectedCategoryPath = null;
             Screen.CategoryNameInput.Clear();
             RebuildCategoryRoots();
             RefreshCategoryTargetDropdown();
-            if (_browseMode == MappingBrowseMode.Categories)
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
+                RefreshCurrentModeList(preserveExpanded: true);
+        }
+    }
+
+    public int ResetCategoriesToDefaults()
+    {
+        _categoryStore.ResetToDefaults(_prototypeManager);
+        _selectedCategoryPath = null;
+        if (UserInterfaceManager.ActiveScreen is MappingScreen screen)
+            screen.CategoryNameInput.Clear();
+
+        RebuildCategoryRoots();
+        if (UserInterfaceManager.ActiveScreen is MappingScreen)
+        {
+            RefreshCategoryTargetDropdown();
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
                 RefreshCurrentModeList(preserveExpanded: false);
         }
+
+        return _categoryStore.Categories.Count;
     }
 
     private void OnCategoryResetPressed(ButtonEventArgs args)
     {
-        _categoryStore.ResetToDefaults(_prototypeManager);
-        _selectedCategoryName = null;
-        Screen.CategoryNameInput.Clear();
-        RebuildCategoryRoots();
-        RefreshCategoryTargetDropdown();
-        if (_browseMode == MappingBrowseMode.Categories)
-            RefreshCurrentModeList(preserveExpanded: false);
+        ResetCategoriesToDefaults();
     }
 
     private void OnAddSelectedToCategoryPressed(ButtonEventArgs args)
     {
         var selected = Screen.Prototypes.SelectedPrototype?.Prototype;
-        var targetCategory = Screen.CategoryTargetDropdown.SelectedKey;
-        if (selected == null || string.IsNullOrEmpty(targetCategory))
+        var targetDisplay = Screen.CategoryTargetDropdown.SelectedKey;
+        if (selected == null ||
+            string.IsNullOrEmpty(targetDisplay) ||
+            !_categoryTargetDisplayToPath.TryGetValue(targetDisplay, out var targetCategoryPath))
+        {
             return;
+        }
 
         if (!MappingCategoryStore.TryGetItemForPrototype(selected, out var item))
             return;
 
-        if (_categoryStore.AddItem(targetCategory, item))
+        if (_categoryStore.AddItem(targetCategoryPath, item))
         {
             RebuildCategoryRoots();
-            if (_browseMode == MappingBrowseMode.Categories)
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
                 RefreshCurrentModeList(preserveExpanded: true);
         }
     }
 
     private void OnCategoryEntryRemoveRequested(MappingTreeEntry entry)
     {
-        var catName = entry.Prototype.OwnerCategoryName;
-        if (string.IsNullOrEmpty(catName))
+        var catPath = entry.Prototype.OwnerCategoryPath;
+        if (string.IsNullOrEmpty(catPath))
             return;
 
         if (!MappingCategoryStore.TryGetItemForPrototype(entry.Prototype.Prototype, out var item))
             return;
 
-        if (_categoryStore.RemoveItem(catName, item))
+        if (_categoryStore.RemoveItem(catPath, item))
         {
             RebuildCategoryRoots();
-            if (_browseMode == MappingBrowseMode.Categories)
+            if (_browseMode is MappingBrowseMode.Categories or MappingBrowseMode.Tiles)
                 RefreshCurrentModeList(preserveExpanded: true);
         }
     }
@@ -838,13 +1199,26 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
     private IEnumerable<MappingPrototype> EnumerateCategorySearchPool()
     {
-        foreach (var cat in _categoryRoots)
+        var seen = new HashSet<IPrototype>();
+        var stack = new Stack<MappingPrototype>();
+        for (var i = _categoryRoots.Count - 1; i >= 0; i--)
+            stack.Push(_categoryRoots[i]);
+
+        while (stack.Count > 0)
         {
-            if (cat.Children == null)
+            var node = stack.Pop();
+            if (node.Prototype != null)
+            {
+                if (seen.Add(node.Prototype))
+                    yield return node;
+                continue;
+            }
+
+            if (node.Children == null)
                 continue;
 
-            foreach (var child in cat.Children)
-                yield return child;
+            for (var i = node.Children.Count - 1; i >= 0; i--)
+                stack.Push(node.Children[i]);
         }
     }
 
@@ -895,8 +1269,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
                 textures.Add(_sprite.Frame0(decal.Sprite));
                 break;
             case ContentTileDefinition tile:
-                if (tile.Sprite?.ToString() is { } sprite)
-                    textures.Add(_resources.GetResource<TextureResource>(sprite).Texture);
+                TilePreviewHelper.PopulatePreviewTextures(tile, _resources, _sprite, textures);
                 break;
         }
     }
@@ -930,11 +1303,13 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         // Category/abstract rows expand or collapse directly on click.
         if (mapping.Prototype == null)
         {
-            if (!string.IsNullOrEmpty(mapping.CategoryName))
+            if (!string.IsNullOrEmpty(mapping.CategoryPath) && _categoryStore.FindCategory(mapping.CategoryPath) != null)
             {
-                _selectedCategoryName = mapping.CategoryName;
-                Screen.CategoryNameInput.Text = mapping.CategoryName;
-                Screen.CategoryTargetDropdown.SetSelected(mapping.CategoryName);
+                _selectedCategoryPath = mapping.CategoryPath;
+                Screen.CategoryNameInput.Text = mapping.CategoryName ?? string.Empty;
+                if (_categoryTargetPathToDisplay.TryGetValue(mapping.CategoryPath, out var targetDisplay))
+                    Screen.CategoryTargetDropdown.SetSelected(targetDisplay);
+                UpdateCategoryManageControls();
             }
 
             if (entry.HasChildren)
@@ -1101,7 +1476,31 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
     private void OnAtmosOverlayToggled(ButtonToggledEventArgs args)
     {
+        if (!args.Pressed)
+        {
+            CancelAtmosBoxDrag();
+            Screen.AtmosGasOverlayButton.Pressed = false;
+            Screen.AtmosGasEditButton.Pressed = false;
+            _networkOverlays.SetGasEditMode(false);
+        }
+
+        Screen.AtmosSubToolsContainer.Visible = args.Pressed;
         _networkOverlays.SetFlag(MappingNetworkOverlayFlags.Atmos, args.Pressed);
+        UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
+    }
+
+    private void OnAtmosGasOverlayToggled(ButtonToggledEventArgs args)
+    {
+        _networkOverlays.SetFlag(MappingNetworkOverlayFlags.AtmosGas, args.Pressed);
+        UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
+    }
+
+    private void OnAtmosGasEditToggled(ButtonToggledEventArgs args)
+    {
+        _networkOverlays.SetGasEditMode(args.Pressed);
+        if (args.Pressed)
+            Screen.AtmosGasOverlayButton.Pressed = true;
+        UpdateOverlaySelectionPanel();
         UpdateOverlayStatsHud(_networkOverlays.LatestSnapshot);
     }
 
@@ -1135,6 +1534,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
 
     private void OnOverlaySelectionClosePressed(ButtonEventArgs args)
     {
+        Screen.AtmosGasEditButton.Pressed = false;
         _networkOverlays.ClearSelection();
     }
 
@@ -1171,32 +1571,94 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         _networkOverlays.UpdateSelectedMachineConfig(updates);
     }
 
-    private bool HandleOverlayClick(in PointerInputCmdArgs args)
+    private bool HandleOverlayUse(in PointerInputCmdArgs args)
     {
         if ((_networkOverlays.ActiveFlags &
              (MappingNetworkOverlayFlags.Power | MappingNetworkOverlayFlags.Atmos | MappingNetworkOverlayFlags.Router | MappingNetworkOverlayFlags.Machines)) == 0)
         {
+            CancelAtmosBoxDrag();
             return false;
         }
 
-        if (State != CursorState.None ||
-            _placement.IsActive ||
-            _placement.Eraser ||
-            _decal.GetActiveDecal().Decal != null ||
-            Screen.EraseDecalButton.Pressed)
+        if (IsMappingToolActive())
         {
+            CancelAtmosBoxDrag();
             return false;
         }
 
-        var mapCoords = _transform.ToMapCoordinates(args.Coordinates);
-        if (mapCoords.MapId == MapId.Nullspace)
-            return false;
+        if (args.State == BoundKeyState.Down)
+        {
+            var mapCoords = _transform.ToMapCoordinates(args.Coordinates);
+            if (mapCoords.MapId == MapId.Nullspace)
+                return false;
 
-        return _networkOverlays.TrySelectAtWorldPos(mapCoords.MapId, mapCoords.Position);
+            var additive = _input.IsKeyDown(Keyboard.Key.Shift) || _input.IsKeyDown(Keyboard.Key.Control);
+
+            if ((_networkOverlays.ActiveFlags & MappingNetworkOverlayFlags.Atmos) != 0)
+            {
+                BeginAtmosBoxDrag(mapCoords.MapId, mapCoords.Position, args.ScreenCoordinates.Position, additive);
+                return true;
+            }
+
+            return _networkOverlays.TrySelectAtWorldPos(mapCoords.MapId, mapCoords.Position, additive);
+        }
+
+        if (args.State == BoundKeyState.Up)
+        {
+            return CompleteAtmosBoxDrag(args);
+        }
+
+        return false;
+    }
+
+    private bool IsMappingToolActive()
+    {
+        return State != CursorState.None ||
+               _placement.IsActive ||
+               _placement.Eraser ||
+               _decal.GetActiveDecal().Decal != null ||
+               Screen.EraseDecalButton.Pressed;
     }
 
     private void UpdateOverlaySelectionPanel()
     {
+        if (_networkOverlays.GasEditModeActive)
+        {
+            _lastSelectedAtmosKey = null;
+            _lastSelectedRouterEntity = NetEntity.Invalid;
+            _lastSelectedMachineEntity = NetEntity.Invalid;
+            _lastRenderedMachineInspect = null;
+            _machineFieldBindings.Clear();
+            ResetAtmosDevicePanelTracking();
+            UpdateAtmosGasEditorPanel();
+            return;
+        }
+
+        if (_networkOverlays.SelectedAirAlarm is { } airAlarm)
+        {
+            _lastSelectedAtmosKey = null;
+            _lastSelectedRouterEntity = NetEntity.Invalid;
+            _lastSelectedMachineEntity = NetEntity.Invalid;
+            _lastRenderedMachineInspect = null;
+            _machineFieldBindings.Clear();
+            ResetAtmosDevicePanelTracking();
+            UpdateAirAlarmSelectionPanel(airAlarm);
+            return;
+        }
+
+        if (_networkOverlays.HasSelectedAtmosDevices)
+        {
+            _lastSelectedAtmosKey = null;
+            _lastSelectedRouterEntity = NetEntity.Invalid;
+            _lastSelectedMachineEntity = NetEntity.Invalid;
+            _lastRenderedMachineInspect = null;
+            _machineFieldBindings.Clear();
+            UpdateAtmosDeviceSelectionPanel();
+            return;
+        }
+
+        ResetAtmosDevicePanelTracking();
+
         if (_networkOverlays.SelectedAtmosNet is { } atmosNet)
         {
             _lastSelectedRouterEntity = NetEntity.Invalid;
@@ -1207,10 +1669,21 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
                 Screen.AtmosPipeColorPicker.Color = atmosNet.PipeColor ?? Color.White;
             }
 
+            var totalPipes = Math.Max(atmosNet.TotalPipeCount, atmosNet.PipeWorldPositions.Count);
+            var otherZVent = Math.Max(0, atmosNet.VentCount - atmosNet.CurrentMapVentCount);
+            var otherZScrub = Math.Max(0, atmosNet.ScrubberCount - atmosNet.CurrentMapScrubberCount);
+            var ventText = otherZVent > 0 ? $"{atmosNet.VentCount} ({otherZVent} other Z)" : atmosNet.VentCount.ToString();
+            var scrubText = otherZScrub > 0 ? $"{atmosNet.ScrubberCount} ({otherZScrub} other Z)" : atmosNet.ScrubberCount.ToString();
+
             Screen.OverlaySelectionTitle.Text = $"Atmos Pipe Net #{atmosNet.NetId}";
             Screen.OverlaySelectionDetails.Text =
-                $"Pipes: {atmosNet.PipeWorldPositions.Count} ({atmosNet.ColorablePipeCount} paintable) | Vents: {atmosNet.VentCount} | Scrubbers: {atmosNet.ScrubberCount}";
+                $"Pipes: {totalPipes} ({atmosNet.ColorablePipeCount} paintable) | Vents: {ventText} | Scrubbers: {scrubText}";
+            UpdateAtmosNetDeviceSelectButtons(atmosNet);
+            UpdateAtmosNetAlarmLinkButtons(atmosNet);
             Screen.AtmosColorToolsContainer.Visible = true;
+            Screen.AirAlarmSelectionContainer.Visible = false;
+            Screen.AtmosGasEditorContainer.Visible = false;
+            Screen.AtmosDeviceConfigContainer.Visible = false;
             Screen.PowerConsumersContainer.Visible = false;
             Screen.RouterConfigContainer.Visible = false;
             Screen.MachineConfigContainer.Visible = false;
@@ -1266,9 +1739,10 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
                 foreach (var consumer in powerNet.Consumers)
                 {
                     var offTag = consumer.IsEnabled ? string.Empty : " [OFF]";
+                    var zTag = consumer.IsOnCurrentMap ? string.Empty : $" [Z{(consumer.ZDepth > 0 ? $"+{consumer.ZDepth}" : consumer.ZDepth.ToString())}]";
                     Screen.PowerConsumersList.AddChild(new ContentLabel
                     {
-                        Text = $"• {consumer.Name}: {MappingNetworkOverlay.FormatPower(consumer.PotentialLoadW)}{offTag}",
+                        Text = $"• {consumer.Name}: {MappingNetworkOverlay.FormatPower(consumer.PotentialLoadW)}{offTag}{zTag}",
                         WordWrap = true,
                         Selectable = false,
                         FontColorOverride = consumer.IsEnabled
@@ -1279,6 +1753,9 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
             }
 
             Screen.AtmosColorToolsContainer.Visible = false;
+            Screen.AirAlarmSelectionContainer.Visible = false;
+            Screen.AtmosGasEditorContainer.Visible = false;
+            Screen.AtmosDeviceConfigContainer.Visible = false;
             Screen.PowerConsumersContainer.Visible = true;
             Screen.RouterConfigContainer.Visible = false;
             Screen.MachineConfigContainer.Visible = false;
@@ -1318,6 +1795,9 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
             }
 
             Screen.AtmosColorToolsContainer.Visible = false;
+            Screen.AirAlarmSelectionContainer.Visible = false;
+            Screen.AtmosGasEditorContainer.Visible = false;
+            Screen.AtmosDeviceConfigContainer.Visible = false;
             Screen.PowerConsumersContainer.Visible = false;
             Screen.RouterConfigContainer.Visible = true;
             Screen.MachineConfigContainer.Visible = false;
@@ -1356,6 +1836,9 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
             }
 
             Screen.AtmosColorToolsContainer.Visible = false;
+            Screen.AirAlarmSelectionContainer.Visible = false;
+            Screen.AtmosGasEditorContainer.Visible = false;
+            Screen.AtmosDeviceConfigContainer.Visible = false;
             Screen.PowerConsumersContainer.Visible = false;
             Screen.RouterConfigContainer.Visible = false;
             Screen.MachineConfigContainer.Visible = true;
@@ -1368,6 +1851,9 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         _lastRenderedMachineInspect = null;
         _machineFieldBindings.Clear();
         Screen.AtmosColorToolsContainer.Visible = false;
+        Screen.AirAlarmSelectionContainer.Visible = false;
+        Screen.AtmosGasEditorContainer.Visible = false;
+        Screen.AtmosDeviceConfigContainer.Visible = false;
         Screen.PowerConsumersContainer.Visible = false;
         Screen.RouterConfigContainer.Visible = false;
         Screen.MachineConfigContainer.Visible = false;
@@ -1617,9 +2103,13 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
             }
         }
 
-        if ((flags & (MappingNetworkOverlayFlags.Power | MappingNetworkOverlayFlags.Atmos | MappingNetworkOverlayFlags.Router | MappingNetworkOverlayFlags.Machines)) != 0)
+        if ((flags & MappingNetworkOverlayFlags.Atmos) != 0)
         {
-            sb.AppendLine("Click a pipe net to recolor, a cable net to inspect consumers, a router to configure, or a machine to edit components.");
+            sb.AppendLine("Atmos: Click a pipe to recolor; click, Shift+click, or drag a box over vents/scrubbers to configure.");
+        }
+        else if ((flags & (MappingNetworkOverlayFlags.Power | MappingNetworkOverlayFlags.Router | MappingNetworkOverlayFlags.Machines)) != 0)
+        {
+            sb.AppendLine("Click a cable net to inspect consumers, a router to configure, or a machine to edit components.");
         }
 
         Screen.OverlayStatsLabel.Text = sb.ToString().TrimEnd();
@@ -2024,13 +2514,12 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
         if (_zLevels.TryGetZNetwork(mapUid, out _))
         {
             var depth = _zLevels.GetDepth(mapUid);
-            var label = _zLevels.GetDeckLabel(mapUid);
-            Screen.ZLevelLabel.Text = $"Z: {(depth > 0 ? $"+{depth}" : depth.ToString())} ({label}) [MZ]";
+            Screen.ZLevelLabel.Text = $"Z: {(depth > 0 ? $"+{depth}" : depth.ToString())} [MZ]";
             Screen.ZLevelLabel.ToolTip = "Multi-Z map active. Save with: mz_savemap <folderPath> or mz_save <entity> <folderPath>";
         }
         else
         {
-            Screen.ZLevelLabel.Text = "Z: 0 (Single)";
+            Screen.ZLevelLabel.Text = "Z: 0";
             Screen.ZLevelLabel.ToolTip = null;
         }
     }
@@ -2038,6 +2527,7 @@ public sealed partial class MappingState : GameplayStateBase, IMainViewportState
     public override void FrameUpdate(FrameEventArgs e)
     {
         UpdateZLevelStatusLabel();
+        UpdateAtmosBoxDrag();
         Screen.Fullbright.Disabled = _lightManager.LockConsoleAccess;
         Screen.Fullbright.Pressed = !_lightManager.Enabled;
 

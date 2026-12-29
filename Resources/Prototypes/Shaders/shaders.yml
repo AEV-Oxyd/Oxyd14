@@ -195,3 +195,8 @@
   id: ZLookUpOverlayComposite
   kind: source
   path: "/Textures/Shaders/zlookup_overlay.swsl"
+
+- type: shader
+  id: ZLookUpOcclusionFade
+  kind: source
+  path: "/Textures/Shaders/zlookup_occlusion_fade.swsl"

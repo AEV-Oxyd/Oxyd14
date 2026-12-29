@@ -1,9 +1,18 @@
+using System.Globalization;
 using System.Numerics;
+using System.Text;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Resources;
+using Content.Shared.Atmos;
+using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Mapping;
 using Robust.Client.Graphics;
+using Robust.Client.Input;
 using Robust.Client.ResourceManagement;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Enums;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -46,8 +55,10 @@ public sealed partial class MappingNetworkOverlay : Overlay
         Color.FromHex("#40C4FF"),
     ];
 
+    [Dependency] private IInputManager _input = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private IResourceCache _resources = default!;
+    [Dependency] private IUserInterfaceManager _ui = default!;
 
     private readonly ClientMappingNetworkOverlaySystem _system;
     private readonly ShaderInstance _shader;
@@ -64,8 +75,23 @@ public sealed partial class MappingNetworkOverlay : Overlay
         _font = _resources.GetFont("/Fonts/NotoSans/NotoSans-Regular.ttf", 11);
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        if (args.MapId == MapId.Nullspace || args.Viewport.Eye is OxydZEye { IsPrimary: false })
+            return false;
+
+        var snapshot = _system.LatestSnapshot;
+        if (snapshot == null || snapshot.MapId != args.MapId)
+            return false;
+
+        return base.BeforeDraw(in args);
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
+        if (args.Viewport.Eye is OxydZEye { IsPrimary: false })
+            return;
+
         var snapshot = _system.LatestSnapshot;
         if (snapshot == null || snapshot.MapId != args.MapId)
             return;
@@ -88,11 +114,14 @@ public sealed partial class MappingNetworkOverlay : Overlay
 
         var flags = _system.ActiveFlags;
 
+        if ((flags & MappingNetworkOverlayFlags.AtmosGas) != 0)
+            DrawAtmosGasWorld(handle, args.WorldBounds, args.MapId, snapshot, _system);
+
         if ((flags & MappingNetworkOverlayFlags.Power) != 0)
             DrawPowerWorld(handle, args.WorldBounds, snapshot, _system.SelectedPowerNet);
 
         if ((flags & MappingNetworkOverlayFlags.Atmos) != 0)
-            DrawAtmosWorld(handle, args.WorldBounds, snapshot, _system.SelectedAtmosNet);
+            DrawAtmosWorld(handle, args.WorldBounds, args.MapId, snapshot, _system);
 
         if ((flags & MappingNetworkOverlayFlags.Router) != 0)
             DrawRouterWorld(handle, args.WorldBounds, snapshot, _system.SelectedRouter);
@@ -101,6 +130,49 @@ public sealed partial class MappingNetworkOverlay : Overlay
             DrawMachinesWorld(handle, args.WorldBounds, snapshot, _system.SelectedMachine);
 
         handle.UseShader(null);
+    }
+
+    private static void DrawAtmosGasWorld(
+        DrawingHandleWorld handle,
+        Box2Rotated worldBounds,
+        MapId mapId,
+        MappingNetworkOverlaySnapshotEvent snapshot,
+        ClientMappingNetworkOverlaySystem system)
+    {
+        var bounds = worldBounds.CalcBoundingBox().Enlarged(1.5f);
+
+        for (var i = 0; i < snapshot.GasTiles.Count; i++)
+        {
+            var tile = snapshot.GasTiles[i];
+            if (!bounds.Contains(tile.WorldCenter))
+                continue;
+
+            var rect = Box2.CenteredAround(tile.WorldCenter, new Vector2(0.96f, 0.96f));
+            handle.DrawRect(rect, tile.Color, filled: true);
+            if (tile.IsVacuum)
+                handle.DrawRect(rect, Color.FromHex("#7E57C288"), filled: false);
+        }
+
+        if (system.GasEditModeActive)
+        {
+            var selected = system.SelectedGasTileCenters;
+            for (var i = 0; i < selected.Count; i++)
+            {
+                var pos = selected[i];
+                if (!bounds.Contains(pos))
+                    continue;
+
+                var rect = Box2.CenteredAround(pos, new Vector2(0.98f, 0.98f));
+                handle.DrawRect(rect, Color.FromHex("#FFD54F38"), filled: true);
+                handle.DrawRect(rect, Color.FromHex("#FFD54FF0"), filled: false);
+            }
+
+            if (system.AtmosDragMapId == mapId && system.AtmosDragWorldBox is { } dragBox)
+            {
+                handle.DrawRect(dragBox, Color.FromHex("#4FC3F728"), filled: true);
+                handle.DrawRect(dragBox, Color.FromHex("#FFD54FF0"), filled: false);
+            }
+        }
     }
 
     private static void DrawMachinesWorld(
@@ -155,25 +227,88 @@ public sealed partial class MappingNetworkOverlay : Overlay
     {
         var bounds = worldBounds.CalcBoundingBox().Enlarged(1.5f);
 
-        foreach (var net in snapshot.PowerNets)
+        // Draw unselected nets in HV -> MV -> LV order so overlapping trunks stay legible,
+        // then draw the selected net on top.
+        for (var pass = 0; pass < 4; pass++)
         {
-            var isSelected = ReferenceEquals(net, selectedPower);
-            var dimmed = selectedPower != null && !isSelected;
-
-            var baseColor = GetPowerColor(net.Voltage, net.NetId);
-            var fill = baseColor.WithAlpha(dimmed ? 0.10f : (isSelected ? 0.44f : 0.32f));
-            var border = isSelected
-                ? Color.White.WithAlpha(0.95f)
-                : baseColor.WithAlpha(dimmed ? 0.25f : 0.85f);
-
-            foreach (var pos in net.NodeWorldPositions)
+            foreach (var net in snapshot.PowerNets)
             {
-                if (!bounds.Contains(pos))
-                    continue;
+                var isSelected = ReferenceEquals(net, selectedPower);
+                if (pass < 3)
+                {
+                    if (isSelected)
+                        continue;
 
-                var rect = Box2.CenteredAround(pos, new Vector2(0.82f, 0.82f));
-                handle.DrawRect(rect, fill);
-                handle.DrawRect(rect, border, filled: false);
+                    var targetVoltage = pass switch
+                    {
+                        0 => MappingPowerVoltage.HV,
+                        1 => MappingPowerVoltage.MV,
+                        _ => MappingPowerVoltage.LV,
+                    };
+
+                    if (net.Voltage != targetVoltage)
+                        continue;
+                }
+                else if (!isSelected)
+                {
+                    continue;
+                }
+
+                var dimmed = selectedPower != null && !isSelected;
+                var baseColor = GetPowerColor(net.Voltage, net.NetId);
+                var lineWidth = GetPowerLineWidth(net.Voltage, isSelected, dimmed);
+
+                // Draw cable/node connection lines
+                var segments = net.ConnectionSegments;
+                if (segments.Count >= 2)
+                {
+                    var lineColor = baseColor.WithAlpha(dimmed ? 0.24f : (isSelected ? 0.96f : 0.86f));
+                    var highlightColor = Color.White.WithAlpha(0.85f);
+
+                    for (var i = 0; i + 1 < segments.Count; i += 2)
+                    {
+                        var a = segments[i];
+                        var b = segments[i + 1];
+                        if (!SegmentIntersectsBounds(bounds, a, b))
+                            continue;
+
+                        if (isSelected)
+                            DrawThickLine(handle, a, b, lineWidth + 0.08f, highlightColor, extendCaps: true);
+
+                        DrawThickLine(handle, a, b, lineWidth, lineColor, extendCaps: !dimmed);
+                    }
+                }
+                else if (net.DeviceWorldPositions.Count == 0)
+                {
+                    // Isolated single cable with no neighbors: show a small node dot instead of a box
+                    var dotColor = baseColor.WithAlpha(dimmed ? 0.25f : 0.90f);
+                    foreach (var pos in net.NodeWorldPositions)
+                    {
+                        if (!bounds.Contains(pos))
+                            continue;
+
+                        handle.DrawCircle(pos, isSelected ? 0.16f : 0.12f, dotColor);
+                        if (isSelected)
+                            handle.DrawCircle(pos, 0.21f, Color.White.WithAlpha(0.92f), filled: false);
+                    }
+                }
+
+                // Draw boxes ONLY for real power devices/machines (APCs, SMES, substations, generators, consumers)
+                var boxFill = baseColor.WithAlpha(dimmed ? 0.10f : (isSelected ? 0.42f : 0.28f));
+                var boxBorder = isSelected
+                    ? Color.White.WithAlpha(0.96f)
+                    : baseColor.WithAlpha(dimmed ? 0.28f : 0.90f);
+                var boxSize = isSelected ? 0.76f : 0.68f;
+
+                foreach (var pos in net.DeviceWorldPositions)
+                {
+                    if (!bounds.Contains(pos))
+                        continue;
+
+                    var rect = Box2.CenteredAround(pos, new Vector2(boxSize, boxSize));
+                    handle.DrawRect(rect, boxFill);
+                    handle.DrawRect(rect, boxBorder, filled: false);
+                }
             }
         }
 
@@ -182,7 +317,7 @@ public sealed partial class MappingNetworkOverlay : Overlay
 
         foreach (var consumer in selectedPower.Consumers)
         {
-            if (!bounds.Contains(consumer.WorldPosition))
+            if (!consumer.IsOnCurrentMap || !bounds.Contains(consumer.WorldPosition))
                 continue;
 
             var color = consumer.IsEnabled ? ConsumerHighlightColor : ConsumerDisabledColor;
@@ -193,7 +328,7 @@ public sealed partial class MappingNetworkOverlay : Overlay
 
         foreach (var device in selectedPower.HighlightDevices)
         {
-            if (!bounds.Contains(device.WorldPosition))
+            if (!device.IsOnCurrentMap || !bounds.Contains(device.WorldPosition))
                 continue;
 
             var color = GetPowerDeviceColor(device.Kind);
@@ -207,63 +342,185 @@ public sealed partial class MappingNetworkOverlay : Overlay
     private static void DrawAtmosWorld(
         DrawingHandleWorld handle,
         Box2Rotated worldBounds,
+        MapId mapId,
         MappingNetworkOverlaySnapshotEvent snapshot,
-        MappingAtmosNetData? selectedAtmos)
+        ClientMappingNetworkOverlaySystem system)
     {
         var bounds = worldBounds.CalcBoundingBox().Enlarged(1.5f);
+        var selectedAtmos = system.SelectedAtmosNet;
+        var hasSelectedDevices = system.HasSelectedAtmosDevices;
+        var dragBox = system.AtmosDragMapId == mapId ? system.AtmosDragWorldBox : null;
 
-        foreach (var net in snapshot.AtmosNets)
+        // Draw unselected pipe nets first, then the selected pipe net on top
+        for (var pass = 0; pass < 2; pass++)
         {
-            var isSelected = ReferenceEquals(net, selectedAtmos);
-            var dimmed = selectedAtmos != null && !isSelected;
-
-            var baseColor = AtmosPalette[Math.Abs(net.NetId - 1) % AtmosPalette.Length];
-            var fill = baseColor.WithAlpha(dimmed ? 0.10f : (isSelected ? 0.46f : 0.30f));
-            var border = isSelected
-                ? Color.White.WithAlpha(0.95f)
-                : baseColor.WithAlpha(dimmed ? 0.25f : 0.85f);
-
-            foreach (var pos in net.PipeWorldPositions)
+            foreach (var net in snapshot.AtmosNets)
             {
-                if (!bounds.Contains(pos))
+                var isSelected = ReferenceEquals(net, selectedAtmos);
+                if ((pass == 0 && isSelected) || (pass == 1 && !isSelected))
                     continue;
 
-                var rect = Box2.CenteredAround(pos, new Vector2(0.72f, 0.72f));
-                handle.DrawRect(rect, fill);
-                handle.DrawRect(rect, border, filled: false);
+                var dimmed = (selectedAtmos != null && !isSelected) || hasSelectedDevices;
+                var baseColor = AtmosPalette[Math.Abs(net.NetId - 1) % AtmosPalette.Length];
+                var lineWidth = isSelected ? 0.14f : (dimmed ? 0.08f : 0.115f);
+
+                // Draw pipe connection lines
+                var segments = net.ConnectionSegments;
+                if (segments.Count >= 2)
+                {
+                    var lineColor = baseColor.WithAlpha(dimmed ? 0.24f : (isSelected ? 0.96f : 0.86f));
+                    var highlightColor = Color.FromHex("#FFD54F").WithAlpha(0.90f);
+
+                    for (var i = 0; i + 1 < segments.Count; i += 2)
+                    {
+                        var a = segments[i];
+                        var b = segments[i + 1];
+                        if (!SegmentIntersectsBounds(bounds, a, b))
+                            continue;
+
+                        if (isSelected)
+                            DrawThickLine(handle, a, b, lineWidth + 0.08f, highlightColor, extendCaps: true);
+
+                        DrawThickLine(handle, a, b, lineWidth, lineColor, extendCaps: !dimmed);
+                    }
+                }
+                else if (net.DeviceWorldPositions.Count == 0 &&
+                         net.VentWorldPositions.Count == 0 &&
+                         net.ScrubberWorldPositions.Count == 0)
+                {
+                    // Isolated single pipe segment with no neighbors: small dot instead of a box
+                    var dotColor = baseColor.WithAlpha(dimmed ? 0.25f : 0.90f);
+                    foreach (var pos in net.PipeWorldPositions)
+                    {
+                        if (!bounds.Contains(pos))
+                            continue;
+
+                        handle.DrawCircle(pos, isSelected ? 0.16f : 0.12f, dotColor);
+                        if (isSelected)
+                            handle.DrawCircle(pos, 0.21f, Color.FromHex("#FFD54F").WithAlpha(0.92f), filled: false);
+                    }
+                }
+
+                // Draw boxes ONLY for real atmos devices/machines (pumps, valves, mixers, filters, sensors, thermo machines)
+                var boxFill = baseColor.WithAlpha(dimmed ? 0.10f : (isSelected ? 0.42f : 0.28f));
+                var boxBorder = isSelected
+                    ? Color.White.WithAlpha(0.95f)
+                    : baseColor.WithAlpha(dimmed ? 0.25f : 0.88f);
+
+                foreach (var pos in net.DeviceWorldPositions)
+                {
+                    if (!bounds.Contains(pos))
+                        continue;
+
+                    var rect = Box2.CenteredAround(pos, new Vector2(0.68f, 0.68f));
+                    handle.DrawRect(rect, boxFill);
+                    handle.DrawRect(rect, boxBorder, filled: false);
+
+                    if (isSelected)
+                    {
+                        var outer = Box2.CenteredAround(pos, new Vector2(0.80f, 0.80f));
+                        handle.DrawRect(outer, Color.FromHex("#FFD54F").WithAlpha(0.92f), filled: false);
+                    }
+                }
+            }
+        }
+
+        var ventColor = Color.FromHex("#00E5FF");
+        var scrubberColor = Color.FromHex("#FF5252");
+
+        if (snapshot.AtmosDevices.Count > 0)
+        {
+            foreach (var device in snapshot.AtmosDevices)
+            {
+                if (!device.IsOnCurrentMap || !bounds.Contains(device.WorldPosition))
+                    continue;
+
+                var isSelected = system.IsAtmosDeviceSelected(device.Entity);
+                var inDragBox = dragBox is { } box && box.Contains(device.WorldPosition);
+                var inSelectedNet = selectedAtmos != null && device.PipeNetIds.Contains(selectedAtmos.NetId);
+                var dimmed = (selectedAtmos != null && !inSelectedNet) ||
+                             (hasSelectedDevices && !isSelected && !inDragBox);
+
+                var accent = device.Kind == MappingAtmosDeviceKind.Vent ? ventColor : scrubberColor;
+                var radius = isSelected ? 0.38f : 0.34f;
+                var fillAlpha = isSelected ? 0.62f : (dimmed ? 0.20f : 0.45f);
+                var outlineAlpha = isSelected ? 1f : (dimmed ? 0.35f : 1f);
+
+                handle.DrawCircle(device.WorldPosition, radius, accent.WithAlpha(fillAlpha));
+                handle.DrawCircle(device.WorldPosition, radius, accent.WithAlpha(outlineAlpha), filled: false);
+
+                var isEnabled = device.Kind == MappingAtmosDeviceKind.Vent
+                    ? device.Vent?.Enabled ?? true
+                    : device.Scrubber?.Enabled ?? true;
+                if (!isEnabled)
+                {
+                    handle.DrawCircle(device.WorldPosition, 0.14f, Color.FromHex("#0B111AE8"));
+                    handle.DrawCircle(device.WorldPosition, 0.08f, Color.FromHex("#90A4AE").WithAlpha(dimmed ? 0.45f : 0.95f));
+                }
 
                 if (isSelected)
                 {
-                    var outer = Box2.CenteredAround(pos, new Vector2(0.86f, 0.86f));
-                    handle.DrawRect(outer, Color.FromHex("#FFD54F").WithAlpha(0.92f), filled: false);
+                    handle.DrawCircle(device.WorldPosition, 0.45f, Color.White.WithAlpha(0.98f), filled: false);
+                    handle.DrawCircle(device.WorldPosition, 0.56f, Color.FromHex("#FFD54F").WithAlpha(0.95f), filled: false);
+                }
+                else if (inDragBox)
+                {
+                    handle.DrawCircle(device.WorldPosition, 0.48f, Color.FromHex("#76FF03").WithAlpha(0.95f), filled: false);
                 }
             }
-
-            // Highlight Vents (bright cyan circle)
-            var ventColor = Color.FromHex("#00E5FF");
-            var ventAlpha = dimmed ? 0.20f : 0.45f;
-            var ventOutlineAlpha = dimmed ? 0.35f : 1f;
-            foreach (var pos in net.VentWorldPositions)
+        }
+        else
+        {
+            foreach (var net in snapshot.AtmosNets)
             {
-                if (!bounds.Contains(pos))
-                    continue;
+                var isSelected = ReferenceEquals(net, selectedAtmos);
+                var dimmed = (selectedAtmos != null && !isSelected) || hasSelectedDevices;
+                var alpha = dimmed ? 0.20f : 0.45f;
+                var outlineAlpha = dimmed ? 0.35f : 1f;
 
-                handle.DrawCircle(pos, 0.34f, ventColor.WithAlpha(ventAlpha));
-                handle.DrawCircle(pos, 0.34f, ventColor.WithAlpha(ventOutlineAlpha), filled: false);
+                foreach (var pos in net.VentWorldPositions)
+                {
+                    if (!bounds.Contains(pos))
+                        continue;
+
+                    handle.DrawCircle(pos, 0.34f, ventColor.WithAlpha(alpha));
+                    handle.DrawCircle(pos, 0.34f, ventColor.WithAlpha(outlineAlpha), filled: false);
+                }
+
+                foreach (var pos in net.ScrubberWorldPositions)
+                {
+                    if (!bounds.Contains(pos))
+                        continue;
+
+                    handle.DrawCircle(pos, 0.34f, scrubberColor.WithAlpha(alpha));
+                    handle.DrawCircle(pos, 0.34f, scrubberColor.WithAlpha(outlineAlpha), filled: false);
+                }
             }
+        }
 
-            // Highlight Scrubbers (bright red-orange circle)
-            var scrubberColor = Color.FromHex("#FF5252");
-            var scrubberAlpha = dimmed ? 0.20f : 0.45f;
-            var scrubberOutlineAlpha = dimmed ? 0.35f : 1f;
-            foreach (var pos in net.ScrubberWorldPositions)
+        // Draw Air Alarms so mappers can click them to open UI (bypassing power/lock) or link devices
+        var selectedAlarm = system.SelectedAirAlarm;
+        var alarmBaseColor = Color.FromHex("#76FF03");
+        foreach (var alarm in snapshot.AirAlarms)
+        {
+            if (!bounds.Contains(alarm.WorldPosition))
+                continue;
+
+            var isSelected = selectedAlarm != null && alarm.Entity == selectedAlarm.Entity;
+            var rect = Box2.CenteredAround(alarm.WorldPosition, new Vector2(isSelected ? 0.74f : 0.62f, isSelected ? 0.74f : 0.62f));
+            handle.DrawRect(rect, alarmBaseColor.WithAlpha(isSelected ? 0.45f : 0.25f), filled: true);
+            handle.DrawRect(rect, isSelected ? Color.White : alarmBaseColor.WithAlpha(0.95f), filled: false);
+            if (isSelected)
             {
-                if (!bounds.Contains(pos))
-                    continue;
-
-                handle.DrawCircle(pos, 0.34f, scrubberColor.WithAlpha(scrubberAlpha));
-                handle.DrawCircle(pos, 0.34f, scrubberColor.WithAlpha(scrubberOutlineAlpha), filled: false);
+                var outer = Box2.CenteredAround(alarm.WorldPosition, new Vector2(0.88f, 0.88f));
+                handle.DrawRect(outer, Color.FromHex("#FFD54F").WithAlpha(0.95f), filled: false);
             }
+        }
+
+        if (dragBox is { } activeDrag)
+        {
+            handle.DrawRect(activeDrag, Color.FromHex("#4FC3F7").WithAlpha(0.16f), filled: true);
+            handle.DrawRect(activeDrag, Color.FromHex("#FFD54F").WithAlpha(0.95f), filled: false);
         }
     }
 
@@ -394,7 +651,7 @@ public sealed partial class MappingNetworkOverlay : Overlay
             {
                 foreach (var consumer in selectedPower.Consumers)
                 {
-                    if (!worldBounds.Contains(consumer.WorldPosition))
+                    if (!consumer.IsOnCurrentMap || !worldBounds.Contains(consumer.WorldPosition))
                         continue;
 
                     var screenPos = viewport.WorldToScreen(consumer.WorldPosition);
@@ -406,7 +663,7 @@ public sealed partial class MappingNetworkOverlay : Overlay
 
                 foreach (var device in selectedPower.HighlightDevices)
                 {
-                    if (!worldBounds.Contains(device.WorldPosition))
+                    if (!device.IsOnCurrentMap || !worldBounds.Contains(device.WorldPosition))
                         continue;
 
                     var screenPos = viewport.WorldToScreen(device.WorldPosition);
@@ -422,21 +679,56 @@ public sealed partial class MappingNetworkOverlay : Overlay
 
         if ((flags & MappingNetworkOverlayFlags.Atmos) != 0)
         {
-            var selectedAtmos = _system.SelectedAtmosNet;
-            foreach (var net in snapshot.AtmosNets)
+            if (_system.HasSelectedAtmosDevices)
             {
-                if (!worldBounds.Contains(net.LabelWorldPosition))
+                var drawn = 0;
+                const int maxSelectedDeviceBadges = 24;
+                var selectedDevices = _system.SelectedAtmosDevices;
+                for (var i = 0; i < selectedDevices.Count && drawn < maxSelectedDeviceBadges; i++)
+                {
+                    var device = selectedDevices[i];
+                    if (!device.IsOnCurrentMap || !worldBounds.Contains(device.WorldPosition))
+                        continue;
+
+                    var screenPos = viewport.WorldToScreen(device.WorldPosition);
+                    var accent = device.Kind == MappingAtmosDeviceKind.Vent
+                        ? Color.FromHex("#00E5FF")
+                        : Color.FromHex("#FF5252");
+                    DrawBadge(handle, screenPos + new Vector2(0, -18), FormatAtmosDeviceBadge(device), accent);
+                    drawn++;
+                }
+            }
+            else
+            {
+                var selectedAtmos = _system.SelectedAtmosNet;
+                foreach (var net in snapshot.AtmosNets)
+                {
+                    if (!worldBounds.Contains(net.LabelWorldPosition))
+                        continue;
+
+                    if (selectedAtmos != null && !ReferenceEquals(net, selectedAtmos))
+                        continue;
+
+                    var screenPos = viewport.WorldToScreen(net.LabelWorldPosition);
+                    var text = $"Pipe #{net.NetId} | Vents: {net.VentCount} | Scrubbers: {net.ScrubberCount}";
+                    var color = AtmosPalette[Math.Abs(net.NetId - 1) % AtmosPalette.Length];
+                    DrawBadge(handle, screenPos + new Vector2(0, 18), text, color);
+                }
+            }
+
+            foreach (var alarm in snapshot.AirAlarms)
+            {
+                if (!worldBounds.Contains(alarm.WorldPosition))
                     continue;
 
-                if (selectedAtmos != null && !ReferenceEquals(net, selectedAtmos))
-                    continue;
-
-                var screenPos = viewport.WorldToScreen(net.LabelWorldPosition);
-                var text = $"Pipe #{net.NetId} | Vents: {net.VentCount} | Scrubbers: {net.ScrubberCount}";
-                var color = AtmosPalette[Math.Abs(net.NetId - 1) % AtmosPalette.Length];
-                DrawBadge(handle, screenPos + new Vector2(0, 18), text, color);
+                var screenPos = viewport.WorldToScreen(alarm.WorldPosition);
+                var text = $"[ALARM] {alarm.Name} ({alarm.LinkedDeviceCount})";
+                DrawBadge(handle, screenPos + new Vector2(0, -20), text, Color.FromHex("#76FF03"));
             }
         }
+
+        if ((flags & MappingNetworkOverlayFlags.AtmosGas) != 0)
+            DrawHoveredGasTooltip(handle, snapshot, args.MapId);
 
         if ((flags & MappingNetworkOverlayFlags.Router) != 0)
         {
@@ -487,8 +779,86 @@ public sealed partial class MappingNetworkOverlay : Overlay
         }
     }
 
+    private void DrawHoveredGasTooltip(
+        DrawingHandleScreen handle,
+        MappingNetworkOverlaySnapshotEvent snapshot,
+        MapId mapId)
+    {
+        if (snapshot.GasTiles.Count == 0)
+            return;
+
+        var mousePos = _input.MouseScreenPosition;
+        if (!mousePos.IsValid || _ui.MouseGetControl(mousePos) is not IViewportControl vpControl)
+            return;
+
+        var mapCoords = vpControl.PixelToMap(mousePos.Position);
+        if (mapCoords.MapId != mapId)
+            return;
+
+        MappingGasTileData? hovered = null;
+        var bestDistSq = 0.55f * 0.55f;
+        for (var i = 0; i < snapshot.GasTiles.Count; i++)
+        {
+            var tile = snapshot.GasTiles[i];
+            var dSq = (tile.WorldCenter - mapCoords.Position).LengthSquared();
+            if (dSq <= bestDistSq)
+            {
+                bestDistSq = dSq;
+                hovered = tile;
+            }
+        }
+
+        if (hovered == null)
+            return;
+
+        var sb = new StringBuilder();
+        if (hovered.IsVacuum)
+        {
+            sb.Append($"Vacuum | {hovered.TemperatureK:0.#} K");
+        }
+        else
+        {
+            var tempC = hovered.TemperatureK - Atmospherics.T0C;
+            sb.Append($"{hovered.PressureKpa:0.#} kPa | {hovered.TemperatureK:0.#} K ({tempC:0.#} C)");
+            if (hovered.Moles != null && hovered.TotalMoles > 0f)
+            {
+                for (var g = 0; g < hovered.Moles.Length && g < Atmospherics.TotalNumberOfGases; g++)
+                {
+                    var m = hovered.Moles[g];
+                    if (m <= Atmospherics.GasMinMoles)
+                        continue;
+
+                    var pct = m / hovered.TotalMoles * 100f;
+                    sb.Append($" | {FormatGasShort((Gas) g)}:{pct:0.#}%");
+                }
+            }
+        }
+
+        DrawBadge(handle, mousePos.Position + new Vector2(0, 24), sb.ToString(), Color.FromHex("#4FC3F7"));
+    }
+
+    private static string FormatGasShort(Gas gas)
+    {
+        return gas switch
+        {
+            Gas.Oxygen => "O2",
+            Gas.Nitrogen => "N2",
+            Gas.CarbonDioxide => "CO2",
+            Gas.Plasma => "PL",
+            Gas.Tritium => "TR",
+            Gas.WaterVapor => "H2O",
+            Gas.Ammonia => "NH3",
+            Gas.NitrousOxide => "N2O",
+            Gas.Frezon => "FRZ",
+            _ => gas.ToString(),
+        };
+    }
+
     private void DrawBadge(DrawingHandleScreen handle, Vector2 screenPos, string text, Color accent)
     {
+        if (!float.IsFinite(screenPos.X) || !float.IsFinite(screenPos.Y))
+            return;
+
         var size = handle.GetDimensions(_font, text, 1f);
         var pad = new Vector2(5f, 2f);
         var rect = UIBox2.FromDimensions(screenPos - new Vector2(size.X * 0.5f, size.Y * 0.5f) - pad, size + pad * 2f);
@@ -515,6 +885,79 @@ public sealed partial class MappingNetworkOverlay : Overlay
             MappingPowerDeviceKind.Smes => "SMES",
             _ => "GEN",
         };
+    }
+
+    private static float GetPowerLineWidth(MappingPowerVoltage voltage, bool isSelected, bool dimmed)
+    {
+        if (dimmed)
+        {
+            return voltage switch
+            {
+                MappingPowerVoltage.HV => 0.10f,
+                MappingPowerVoltage.MV => 0.08f,
+                _ => 0.06f,
+            };
+        }
+
+        if (isSelected)
+        {
+            return voltage switch
+            {
+                MappingPowerVoltage.HV => 0.18f,
+                MappingPowerVoltage.MV => 0.15f,
+                _ => 0.12f,
+            };
+        }
+
+        return voltage switch
+        {
+            MappingPowerVoltage.HV => 0.16f,
+            MappingPowerVoltage.MV => 0.12f,
+            _ => 0.085f,
+        };
+    }
+
+    private static bool SegmentIntersectsBounds(Box2 bounds, Vector2 a, Vector2 b)
+    {
+        if (bounds.Contains(a) || bounds.Contains(b))
+            return true;
+
+        var segBounds = new Box2(Vector2.Min(a, b), Vector2.Max(a, b));
+        return bounds.Intersects(segBounds);
+    }
+
+    private static void DrawThickLine(
+        DrawingHandleWorld handle,
+        Vector2 start,
+        Vector2 end,
+        float width,
+        Color color,
+        bool extendCaps)
+    {
+        var delta = end - start;
+        var lenSq = delta.LengthSquared();
+        if (lenSq < 0.00001f)
+            return;
+
+        var invLen = 1f / MathF.Sqrt(lenSq);
+        var dir = delta * invLen;
+        var halfWidth = width * 0.5f;
+        var perp = new Vector2(-dir.Y, dir.X) * halfWidth;
+
+        if (extendCaps)
+        {
+            start -= dir * halfWidth;
+            end += dir * halfWidth;
+        }
+
+        Vector2[] verts =
+        [
+            start - perp,
+            start + perp,
+            end - perp,
+            end + perp,
+        ];
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleStrip, verts, color);
     }
 
     private static Color GetPowerColor(MappingPowerVoltage voltage, int netId)
@@ -546,5 +989,43 @@ public sealed partial class MappingNetworkOverlay : Overlay
         if (abs >= 1_000f)
             return $"{watts / 1_000f:0.#} kW";
         return $"{watts:0} W";
+    }
+
+    private static string FormatAtmosDeviceBadge(MappingAtmosDeviceData device)
+    {
+        if (device.Kind == MappingAtmosDeviceKind.Vent && device.Vent is { } vent)
+        {
+            if (!vent.Enabled)
+                return "VENT [OFF]";
+
+            var dirTag = vent.PumpDirection == VentPumpDirection.Releasing ? "OUT" : "SIPHON";
+            var extBound = (vent.PressureChecks & VentPressureBound.ExternalBound) != 0;
+            var intBound = (vent.PressureChecks & VentPressureBound.InternalBound) != 0;
+            var boundTag = (extBound, intBound) switch
+            {
+                (true, true) => $"E:{vent.ExternalPressureBound.ToString("0.#", CultureInfo.InvariantCulture)} I:{vent.InternalPressureBound.ToString("0.#", CultureInfo.InvariantCulture)}",
+                (true, false) => $"{vent.ExternalPressureBound.ToString("0.#", CultureInfo.InvariantCulture)} kPa",
+                (false, true) => $"Int:{vent.InternalPressureBound.ToString("0.#", CultureInfo.InvariantCulture)} kPa",
+                _ => "NoBound",
+            };
+            var ovrTag = vent.PressureLockoutOverride ? " +OVR" : string.Empty;
+            return $"VENT [{dirTag} {boundTag}{ovrTag}]";
+        }
+
+        if (device.Kind == MappingAtmosDeviceKind.Scrubber && device.Scrubber is { } scrubber)
+        {
+            if (!scrubber.Enabled)
+                return "SCRUB [OFF]";
+
+            var modeTag = scrubber.PumpDirection == ScrubberPumpDirection.Siphoning
+                ? "SIPHON"
+                : (scrubber.WideNet ? "WIDE" : "SCRUB");
+            var rateText = scrubber.TransferRate.ToString("0.#", CultureInfo.InvariantCulture);
+            return scrubber.PumpDirection == ScrubberPumpDirection.Siphoning
+                ? $"SCRUB [{modeTag} {rateText} L/s]"
+                : $"SCRUB [{modeTag} {rateText} L/s | {scrubber.FilterGases.Count}g]";
+        }
+
+        return device.Name;
     }
 }

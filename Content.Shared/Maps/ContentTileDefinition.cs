@@ -49,6 +49,12 @@ public sealed partial class ContentTileDefinition : IPrototype, IInheritingProto
     [DataField] public ResPath? BorderSprites { get; private set; }
 
     /// <summary>
+    /// Optional editor/spawn-panel preview sprite shown only in mapping and tile-spawn UIs
+    /// (never used for world tilemap rendering). Useful for decal-only or transparent-base tiles.
+    /// </summary>
+    [DataField] public SpriteSpecifier? EditorSprite { get; private set; }
+
+    /// <summary>
     /// When true (default), rim art is rotation-canonical and oriented with Decal.Angle.
     /// When false (e.g. Eris lattices), bake states are absolute cardinal patterns — use
     /// cardinal dir_sum as the state key and leave Angle at zero.
