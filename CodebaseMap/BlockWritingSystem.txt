@@ -1,0 +1,7 @@
+# BlockWritingSystem | Paper
+Files:
+  [Shared] Content.Shared/Paper/BlockWritingSystem.cs
+Sub: [BlockWritingComponent] PaperWriteAttemptEvent->OnPaperWriteAttempt
+## Internals
+  void Initialize()
+  void OnPaperWriteAttempt(Entity<BlockWritingComponent> entity, ref PaperWriteAttemptEvent args)

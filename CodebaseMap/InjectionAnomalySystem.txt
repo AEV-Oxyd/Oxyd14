@@ -1,0 +1,11 @@
+# InjectionAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/InjectionAnomalySystem.cs
+Deps: EntityLookupSystem _lookup, SharedSolutionContainerSystem _solutionContainer, TransformSystem _transform
+Queries: InjectableSolutionComponent _injectableQuery
+Sub: [InjectionAnomalyComponent] AnomalyPulseEvent->OnPulse, [InjectionAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnPulse(Entity<InjectionAnomalyComponent> entity, ref AnomalyPulseEvent args)
+  void OnSupercritical(Entity<InjectionAnomalyComponent> entity, ref AnomalySupercriticalEvent args)
+  void PulseScalableEffect(Entity<InjectionAnomalyComponent> entity, float injectRadius, float maxInject)

@@ -1,0 +1,112 @@
+# StationAiSystem (SharedStationAiSystem, StationAiSystem) | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/StationAi/SharedStationAiSystem.{cs, Airlock.cs, Customization.cs, Held.cs, Light.cs}
+  [Server] Content.Server/Silicons/StationAi/StationAiSystem.cs
+  [Client] Content.Client/Silicons/StationAi/StationAiSystem.{cs, Airlock.cs, Light.cs}
+Deps: AccessReaderSystem _access, ActionBlockerSystem _blocker, AlertsSystem _alerts, ContainerSystem _container, DamageableSystem _damageable, DestructibleSystem _destructible, EntityLookupSystem _lookup, GhostSystem _ghost, IGameTiming _timing, INetManager _net, IOverlayManager _overlayMgr, IPlayerManager _player, ISharedAdminLogManager _adminLogger, ISharedAdminManager _admin, ItemSlotsSystem _slots, ItemToggleSystem _toggles, MetaDataSystem _metadata, MindSystem _mind, MobStateSystem _mobState, RoleSystem _roles, ServerStationJobsSystem _stationJobs, ServerStationSystem _station, SharedAirlockSystem _airlocks, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedBatterySystem _battery, SharedContainerSystem _containers, SharedDoAfterSystem _doAfter, SharedDoorSystem _doors, SharedElectrocutionSystem _electrify, SharedEyeSystem _eye, SharedMapSystem Maps, SharedMindSystem _mind, SharedMoverController _mover, SharedPopupSystem _popup/_popups, SharedPowerReceiverSystem PowerReceiver, SharedTransformSystem _xforms, SharedUserInterfaceSystem _uiSystem, SpriteSystem _sprite, StationAiVisionSystem _vision, ToggleableGhostRoleSystem _ghostrole
+Queries: BroadphaseComponent _broadphaseQuery, MapGridComponent _gridQuery
+Sub: ExpandICChatRecipientsEvent->OnExpandICChatRecipients, StationAiRadialMessage->OnRadialMessage, [AirlockComponent] GetStationAiRadialEvent->OnEmergencyAccessGetRadial, [AirlockComponent] StationAiEmergencyAccessEvent->OnAirlockEmergencyAccess, [DoorBoltComponent] GetStationAiRadialEvent->OnDoorBoltGetRadial, [DoorBoltComponent] StationAiBoltEvent->OnAirlockBolt, [ElectrifiedComponent] GetStationAiRadialEvent->OnDoorElectrifiedGetRadial, [ElectrifiedComponent] StationAiElectrifiedEvent->OnElectrified, [ItemTogglePointLightComponent] GetStationAiRadialEvent->OnLightGetRadial, [ItemTogglePointLightComponent] StationAiLightEvent->OnLight, [StationAiCoreComponent] AfterConstructionChangeEntityEvent->AfterConstructionChangeEntity, [StationAiCoreComponent] ApcPowerReceiverBatteryChangedEvent->OnApcBatteryChanged, [StationAiCoreComponent] AppearanceChangeEvent->OnAppearanceChange, [StationAiCoreComponent] BreakageEventArgs->OnBroken, [StationAiCoreComponent] ChargeChangedEvent->OnChargeChanged, [StationAiCoreComponent] ComponentShutdown->OnAiShutdown, [StationAiCoreComponent] ContainerSpawnEvent->OnContainerSpawn, [StationAiCoreComponent] DamageDealtEvent->OnDamageDealt, [StationAiCoreComponent] DestructionEventArgs->OnDestruction, [StationAiCoreComponent] EntInsertedIntoContainerMessage->OnAiInsert, [StationAiCoreComponent] EntRemovedFromContainerMessage->OnAiRemove, [StationAiCoreComponent] PowerChangedEvent->OnCorePower, [StationAiCoreComponent] RejuvenateEvent->OnRejuvenate, [StationAiCoreComponent] RepairedEvent->OnRepaired, [StationAiCoreComponent] StationAiCustomizationMessage->OnStationAiCustomization, [StationAiCustomizationComponent] MobStateChangedEvent->OnMobStateChanged, [StationAiCustomizationComponent] PlayerAttachedEvent->OnPlayerAttached, [StationAiCustomizationComponent] PlayerDetachedEvent->OnPlayerDetached, [StationAiHeldComponent] AttemptRelayActionComponentChangeEvent->OnHeldRelay, [StationAiHeldComponent] InteractionAttemptEvent->OnHeldInteraction, [StationAiHeldComponent] JumpToCoreEvent->OnCoreJump, [StationAiHeldComponent] TryGetIdentityShortInfoEvent->OnTryGetIdentityShortInfo, [StationAiHolderComponent] AfterInteractEvent->OnHolderInteract, [StationAiHolderComponent] ComponentInit->OnHolderInit, [StationAiHolderComponent] ComponentRemove->OnHolderRemove, [StationAiHolderComponent] EntInsertedIntoContainerMessage->OnHolderConInsert, [StationAiHolderComponent] EntRemovedFromContainerMessage->OnHolderConRemove, [StationAiHolderComponent] IntellicardDoAfterEvent->OnIntellicardDoAfter, [StationAiHolderComponent] MapInitEvent->OnHolderMapInit, [StationAiOverlayComponent] AccessibleOverrideEvent->OnAiAccessible, [StationAiOverlayComponent] ComponentInit->OnAiOverlayInit, [StationAiOverlayComponent] ComponentRemove->OnAiOverlayRemove, [StationAiOverlayComponent] InRangeOverrideEvent->OnAiInRange, [StationAiOverlayComponent] LocalPlayerAttachedEvent->OnAiAttached, [StationAiOverlayComponent] LocalPlayerDetachedEvent->OnAiDetached, [StationAiOverlayComponent] MenuVisibilityEvent->OnAiMenu, [StationAiTurretComponent] AmmoShotEvent->OnAmmoShot, [StationAiWhitelistComponent] BoundUserInterfaceCheckRangeEvent->OnAiBuiCheck, [StationAiWhitelistComponent] BoundUserInterfaceMessageAttempt->OnMessageAttempt
+Raise: ChatNotificationEvent, StationAiRemoteEntityReplacementEvent
+## Public
+[Shared]
+  [protected] void OnMobStateChanged(Entity<StationAiCustomizationComponent> ent, ref MobStateChangedEvent args)
+  bool TryGetCustomizedAppearanceData(Entity<StationAiCustomizationComponent> entity, [NotNullWhen(true)] out Dictionary<string, PrototypeLayerData>? layerData) // Returns a dictionary containing the station AI's appearance for different states.
+  bool TryGetHeld(Entity<StationAiHolderComponent?> entity, [NotNullWhen(true)] out EntityUid? held) // Tries to find an AI being held in by an entity using StationAiHolderComponent.
+  bool TryGetHeld(Entity<StationAiCoreComponent?> entity, [NotNullWhen(true)] out EntityUid? held) // Tries to find an AI being held in by an entity using StationAiCoreComponent.
+  bool TryGetCore(EntityUid entity, out Entity<StationAiCoreComponent?> core) // Tries to find the station AI core holding an AI.
+  void KillHeldAi(Entity<StationAiCoreComponent> ent)
+  void SwitchRemoteEntityMode(Entity<StationAiCoreComponent?> entity, bool isRemote)
+  [protected] void OnAiInsert(Entity<StationAiCoreComponent> ent, ref EntInsertedIntoContainerMessage args)
+  [protected] void OnAiRemove(Entity<StationAiCoreComponent> ent, ref EntRemovedFromContainerMessage args)
+  bool SetVisionEnabled(Entity<StationAiVisionComponent> entity, bool enabled, bool announce = false)
+  bool SetWhitelistEnabled(Entity<StationAiWhitelistComponent> entity, bool value, bool announce = false)
+  void AddAliveAis(HashSet<Entity<MindComponent>> aliveAis, EntityUid? exclude = null) // Gets all alive AI minds and adds them to the inputted hashset, excluding one optional mind
+[Server]
+  void KillHeldAi(Entity<StationAiCoreComponent> ent)
+  bool SetVisionEnabled(Entity<StationAiVisionComponent> entity, bool enabled, bool announce = false)
+  bool SetWhitelistEnabled(Entity<StationAiWhitelistComponent> entity, bool enabled, bool announce = false)
+  HashSet<EntityUid> GetStationAIs(EntityUid gridUid)
+## Internals
+[Shared]
+  void InitializeAirlock()
+  void OnAirlockBolt(EntityUid ent, DoorBoltComponent component, StationAiBoltEvent args)
+  void OnAirlockEmergencyAccess(EntityUid ent, AirlockComponent component, StationAiEmergencyAccessEvent args)
+  void OnElectrified(EntityUid ent, ElectrifiedComponent component, StationAiElectrifiedEvent args)
+  void InitializeCustomization()
+  void OnStationAiCustomization(Entity<StationAiCoreComponent> entity, ref StationAiCustomizationMessage args)
+  void OnPlayerAttached(Entity<StationAiCustomizationComponent> ent, ref PlayerAttachedEvent args)
+  void OnPlayerDetached(Entity<StationAiCustomizationComponent> ent, ref PlayerDetachedEvent args)
+  [protected] void SetStationAiState(Entity<StationAiCustomizationComponent> ent, StationAiState state)
+  void UpdateHolographicAvatar(Entity<StationAiCustomizationComponent> entity)
+  void CustomizeAppearance(Entity<StationAiCoreComponent> entity, StationAiState state)
+  void InitializeHeld()
+  void OnTryGetIdentityShortInfo(Entity<StationAiHeldComponent> ent, ref TryGetIdentityShortInfoEvent args)
+  void OnCoreJump(Entity<StationAiHeldComponent> ent, ref JumpToCoreEvent args)
+  void OnHeldRelay(Entity<StationAiHeldComponent> ent, ref AttemptRelayActionComponentChangeEvent args)
+  void OnRadialMessage(StationAiRadialMessage ev)
+  void OnMessageAttempt(Entity<StationAiWhitelistComponent> ent, ref BoundUserInterfaceMessageAttempt ev)
+  void OnHeldInteraction(Entity<StationAiHeldComponent> ent, ref InteractionAttemptEvent args)
+  void OnTargetVerbs(Entity<StationAiWhitelistComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void ShowDeviceNotRespondingPopup(EntityUid toEntity)
+  void ShowDeviceNoAccessPopup(EntityUid toEntity)
+  void InitializeLight()
+  void OnLight(EntityUid ent, ItemTogglePointLightComponent component, StationAiLightEvent args)
+  void Initialize()
+  void OnCoreVerbs(Entity<StationAiCoreComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnAiAccessible(Entity<StationAiOverlayComponent> ent, ref AccessibleOverrideEvent args)
+  void OnAiMenu(Entity<StationAiOverlayComponent> ent, ref MenuVisibilityEvent args)
+  void OnAiBuiCheck(Entity<StationAiWhitelistComponent> ent, ref BoundUserInterfaceCheckRangeEvent args)
+  void OnAiInRange(Entity<StationAiOverlayComponent> ent, ref InRangeOverrideEvent args)
+  void OnIntellicardDoAfter(Entity<StationAiHolderComponent> ent, ref IntellicardDoAfterEvent args)
+  void OnHolderInteract(Entity<StationAiHolderComponent> ent, ref AfterInteractEvent args)
+  void OnHolderInit(Entity<StationAiHolderComponent> ent, ref ComponentInit args)
+  void OnHolderRemove(Entity<StationAiHolderComponent> ent, ref ComponentRemove args)
+  void OnHolderConInsert(Entity<StationAiHolderComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnHolderConRemove(Entity<StationAiHolderComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnHolderMapInit(Entity<StationAiHolderComponent> ent, ref MapInitEvent args)
+  void OnAiShutdown(Entity<StationAiCoreComponent> ent, ref ComponentShutdown args)
+  void OnCorePower(Entity<StationAiCoreComponent> ent, ref PowerChangedEvent args)
+  void OnBroken(Entity<StationAiCoreComponent> ent, ref BreakageEventArgs args)
+  void OnRepaired(Entity<StationAiCoreComponent> ent, ref RepairedEvent args)
+  [protected] bool SetupEye(Entity<StationAiCoreComponent> ent, EntityCoordinates? coords = null)
+  [protected] void ClearEye(Entity<StationAiCoreComponent> ent)
+  [protected] void AttachEye(Entity<StationAiCoreComponent> ent)
+  EntityUid? GetInsertedAI(Entity<StationAiCoreComponent> ent)
+  [protected] void UpdateAppearance(Entity<StationAiHolderComponent?> entity)
+  bool ValidateAi(Entity<StationAiHeldComponent?> entity)
+[Server]
+  void Initialize()
+  void AfterConstructionChangeEntity(Entity<StationAiCoreComponent> ent, ref AfterConstructionChangeEntityEvent args)
+  void OnContainerSpawn(Entity<StationAiCoreComponent> ent, ref ContainerSpawnEvent args)
+  [protected] void OnAiInsert(Entity<StationAiCoreComponent> ent, ref EntInsertedIntoContainerMessage args)
+  [protected] void OnAiRemove(Entity<StationAiCoreComponent> ent, ref EntRemovedFromContainerMessage args)
+  [protected] void OnMobStateChanged(Entity<StationAiCustomizationComponent> ent, ref MobStateChangedEvent args)
+  void OnDestruction(Entity<StationAiCoreComponent> ent, ref DestructionEventArgs args)
+  void OnApcBatteryChanged(Entity<StationAiCoreComponent> ent, ref ApcPowerReceiverBatteryChangedEvent args)
+  void OnChargeChanged(Entity<StationAiCoreComponent> entity, ref ChargeChangedEvent args)
+  void OnDamageDealt(Entity<StationAiCoreComponent> entity, ref DamageDealtEvent args)
+  void UpdateDamagedAccent(Entity<StationAiCoreComponent> ent)
+  void UpdateBatteryAlert(Entity<StationAiCoreComponent> ent)
+  void UpdateCoreIntegrityAlert(Entity<StationAiCoreComponent> ent, bool damageIncreased = false)
+  void OnDoAfterAttempt(Entity<StationAiCoreComponent> ent, ref DoAfterAttemptEvent<IntellicardDoAfterEvent> args)
+  void OnRejuvenate(Entity<StationAiCoreComponent> ent, ref RejuvenateEvent args)
+  void OnExpandICChatRecipients(ExpandICChatRecipientsEvent ev)
+  void OnAmmoShot(Entity<StationAiTurretComponent> ent, ref AmmoShotEvent args)
+  void AnnounceSnip(EntityUid uid)
+  bool StationAiCanDetectWireSnipping(EntityUid uid)
+[Client]
+  void InitializeAirlock()
+  void OnDoorBoltGetRadial(Entity<DoorBoltComponent> ent, ref GetStationAiRadialEvent args)
+  void OnEmergencyAccessGetRadial(Entity<AirlockComponent> ent, ref GetStationAiRadialEvent args)
+  void OnDoorElectrifiedGetRadial(Entity<ElectrifiedComponent> ent, ref GetStationAiRadialEvent args)
+  void InitializePowerToggle()
+  void OnLightGetRadial(Entity<ItemTogglePointLightComponent> ent, ref GetStationAiRadialEvent args)
+  void Initialize()
+  void OnAiOverlayInit(Entity<StationAiOverlayComponent> ent, ref ComponentInit args)
+  void OnAiOverlayRemove(Entity<StationAiOverlayComponent> ent, ref ComponentRemove args)
+  void AddOverlay()
+  void RemoveOverlay()
+  void OnAiAttached(Entity<StationAiOverlayComponent> ent, ref LocalPlayerAttachedEvent args)
+  void OnAiDetached(Entity<StationAiOverlayComponent> ent, ref LocalPlayerDetachedEvent args)
+  void OnAppearanceChange(Entity<StationAiCoreComponent> entity, ref AppearanceChangeEvent args)
+  void Shutdown()

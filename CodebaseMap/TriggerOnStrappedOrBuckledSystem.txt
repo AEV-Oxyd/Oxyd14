@@ -1,0 +1,9 @@
+# TriggerOnStrappedOrBuckledSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnStrappedOrBuckledSystem.cs
+Sub: [TriggerOnBuckledComponent] BuckledEvent->OnBuckled, [TriggerOnStrappedComponent] StrappedEvent->OnStrapped, [TriggerOnUnbuckledComponent] UnbuckledEvent->OnUnbuckled, [TriggerOnUnstrappedComponent] UnstrappedEvent->OnUnstrapped
+## Internals
+  void Initialize()
+  void OnUnstrapped(Entity<TriggerOnUnstrappedComponent> ent, ref UnstrappedEvent args)
+  void OnBuckled(Entity<TriggerOnBuckledComponent> ent, ref BuckledEvent args)
+  void OnUnbuckled(Entity<TriggerOnUnbuckledComponent> ent, ref UnbuckledEvent args)

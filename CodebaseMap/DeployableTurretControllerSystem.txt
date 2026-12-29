@@ -1,0 +1,22 @@
+# DeployableTurretControllerSystem (DeployableTurretControllerSystem, SharedDeployableTurretControllerSystem) | TurretController
+Files:
+  [Shared] Content.Shared/TurretController/SharedDeployableTurretControllerSystem.cs
+  [Server] Content.Server/TurretController/DeployableTurretControllerSystem.cs
+Deps: AccessReaderSystem _accessreader, DeviceListSystem _deviceList, DeviceNetworkSystem _deviceNetwork, IAdminLogManager _adminLogger, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedUserInterfaceSystem _userInterfaceSystem, TurretTargetSettingsSystem _turretTargetingSettings, UserInterfaceSystem _userInterfaceSystem
+Sub: [DeployableTurretControllerComponent] BoundUIOpenedEvent->OnBUIOpened, [DeployableTurretControllerComponent] DeployableTurretArmamentSettingChangedMessage->OnArmamentSettingChanged, [DeployableTurretControllerComponent] DeployableTurretExemptAccessLevelChangedMessage->OnExemptAccessLevelsChanged, [DeployableTurretControllerComponent] DeviceListUpdateEvent->OnDeviceListUpdate, [DeployableTurretControllerComponent] DeviceNetworkPacketEvent<TurretStatePayload>->OnPacketReceived
+## Public
+  [protected] void ChangeArmamentSetting(Entity<DeployableTurretControllerComponent> ent, int armamentState, EntityUid? user = null)
+  [protected] void ChangeExemptAccessLevels(Entity<DeployableTurretControllerComponent> ent, HashSet<ProtoId<AccessLevelPrototype>> exemptions, bool enabled, EntityUid? user = null)
+  bool IsUserAllowedAccess(Entity<DeployableTurretControllerComponent> ent, EntityUid user)
+## Internals
+[Shared]
+  void Initialize()
+  void OnArmamentSettingChanged(Entity<DeployableTurretControllerComponent> ent, ref DeployableTurretArmamentSettingChangedMessage args)
+  void OnExemptAccessLevelsChanged(Entity<DeployableTurretControllerComponent> ent, ref DeployableTurretExemptAccessLevelChangedMessage args)
+[Server]
+  void OnBUIOpened(Entity<DeployableTurretControllerComponent> ent, ref BoundUIOpenedEvent args)
+  void OnDeviceListUpdate(Entity<DeployableTurretControllerComponent> ent, ref DeviceListUpdateEvent args)
+  void OnPacketReceived(Entity<DeployableTurretControllerComponent> ent, ref DeviceNetworkPacketEvent<TurretStatePayload> args)
+  [protected] void ChangeArmamentSetting(Entity<DeployableTurretControllerComponent> ent, int armamentState, EntityUid? user = null)
+  [protected] void ChangeExemptAccessLevels(Entity<DeployableTurretControllerComponent> ent, HashSet<ProtoId<AccessLevelPrototype>> exemptions, bool enabled, EntityUid? user = null)
+  void UpdateUIState(Entity<DeployableTurretControllerComponent> ent)

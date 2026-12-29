@@ -1,0 +1,10 @@
+# DamageOnAttackedSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamageOnAttackedSystem.cs
+Deps: DamageableSystem _damageableSystem, ISharedAdminLogManager _adminLogger, InventorySystem _inventorySystem, SharedAudioSystem _audioSystem, SharedHandsSystem _handsSystem, SharedPopupSystem _popupSystem
+Sub: [DamageOnAttackedComponent] AttackedEvent->OnAttacked
+## Public
+  void SetIsDamageActiveTo(Entity<DamageOnAttackedComponent> entity, bool mode)
+## Internals
+  void Initialize()
+  void OnAttacked(Entity<DamageOnAttackedComponent> entity, ref AttackedEvent args)

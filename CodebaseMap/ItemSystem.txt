@@ -1,0 +1,42 @@
+# ItemSystem (ItemSystem, SharedItemSystem) | Item
+Files:
+  [Shared] Content.Shared/Item/SharedItemSystem.cs
+  [Client] Content.Client/Items/Systems/ItemSystem.cs
+Deps: IResourceCache _resCache, SharedContainerSystem Container, SharedHandsSystem _handsSystem, SpriteSystem _sprite
+Sub: [ItemComponent] AfterAutoHandleStateEvent->OnItemAutoState, [ItemComponent] ExaminedEvent->OnExamine, [ItemComponent] GetInhandVisualsEvent->OnGetVisuals, [ItemComponent] InteractHandEvent->OnHandInteract, [ItemToggleSizeComponent] ItemToggledEvent->OnItemToggle, [SpriteComponent] GotEquippedEvent->OnEquipped, [SpriteComponent] GotUnequippedEvent->OnUnequipped
+Raise: GetInhandVisualsKeyEvent, ItemSizeChangedEvent, VisualsChangedEvent
+## Public
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void SetShape(EntityUid uid, List<Box2i>? shape, ItemComponent? component = null)
+  void SetStoredOffset(EntityUid uid, Vector2i newOffset, ItemComponent? component = null) // Sets the offset used for the item's sprite inside the storage UI. Dirties.
+  void SetHeldPrefix(EntityUid uid, string? heldPrefix, bool force = false, ItemComponent? component = null)
+  void CopyVisuals(EntityUid uid, ItemComponent otherItem, ItemComponent? item = null, bool notifyVisualsChanged = true) // Copy all item specific visuals from another item.
+  ItemSizePrototype GetSizePrototype(ProtoId<ItemSizePrototype> id)
+  ItemSizePrototype GetSmallestSize() // Returns the prototype of the smallest size
+  ItemSizePrototype GetLargestSize() // Returns the prototype of the largest size
+  ItemSizePrototype? GetSizeSmaller(ProtoId<ItemSizePrototype> size) // Returns a size prototype that is "one" smaller than the size prototype given
+  ItemSizePrototype? GetSizeBigger(ProtoId<ItemSizePrototype> size) // Returns a size prototype that is "one" bigger than the size prototype given
+  void VisualsChanged(EntityUid owner) // Notifies any entity that is holding or wearing this item that they may need to update t...
+  string GetItemSizeLocale(ProtoId<ItemSizePrototype> size)
+  int GetItemSizeWeight(ProtoId<ItemSizePrototype> size)
+  IReadOnlyList<Box2i> GetItemShape(Entity<ItemComponent?> uid) // Gets the default shape of an item.
+  IReadOnlyList<Box2i> GetItemShape(ItemComponent component) // Gets the default shape of an item.
+  IReadOnlyList<Box2i> GetAdjustedItemShape(Entity<ItemComponent?> entity, ItemStorageLocation location) // Gets the shape of an item, adjusting for rotation and offset.
+  IReadOnlyList<Box2i> GetAdjustedItemShape(Entity<ItemComponent?> entity, Angle rotation, Vector2i position) // Gets the shape of an item, adjusting for rotation and offset.
+  void GetAdjustedItemShape(List<Box2i> adjustedShapes, Entity<ItemComponent?> entity, Angle rotation, Vector2i position)
+  int CompareSize(EntProtoId a, EntProtoId b) // Sorts two protos by ItemComponent size, from smallest to largest.
+## Internals
+[Shared]
+  void Initialize()
+  void Shutdown()
+  void UpdatePrototypeCache()
+  void OnItemAutoState(EntityUid uid, ItemComponent component, ref AfterAutoHandleStateEvent args)
+  void AddPickupVerb(EntityUid uid, ItemComponent component, GetVerbsEvent<InteractionVerb> args)
+  void OnExamine(EntityUid uid, ItemComponent component, ExaminedEvent args)
+  void OnItemToggle(EntityUid uid, ItemToggleSizeComponent itemToggleSize, ItemToggledEvent args)
+[Client]
+  void Initialize()
+  void OnUnequipped(EntityUid uid, SpriteComponent component, GotUnequippedEvent args)
+  void OnEquipped(EntityUid uid, SpriteComponent component, GotEquippedEvent args)
+  void OnGetVisuals(EntityUid uid, ItemComponent item, GetInhandVisualsEvent args)
+  bool TryGetDefaultVisuals(EntityUid uid, ItemComponent item, string defaultKey, [NotNullWhen(true)] out List<PrototypeLayerData>? result)

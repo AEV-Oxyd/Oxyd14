@@ -1,0 +1,10 @@
+# BotanyHoeSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Items/Systems/BotanyHoeSystem.cs
+Deps: PlantTraySystem _plantTray, SharedPopupSystem _popup
+Queries: PlantTrayComponent _trayQuery
+Sub: [BotanyHoeComponent] AfterInteractEvent->OnAfterInteract, [PlantTrayComponent] TrayHoeAttemptEvent->OnTrayHoeAttempt
+Raise: TrayHoeAttemptEvent
+## Internals
+  void OnAfterInteract(Entity<BotanyHoeComponent> ent, ref AfterInteractEvent args)
+  void OnTrayHoeAttempt(Entity<PlantTrayComponent> ent, ref TrayHoeAttemptEvent args)

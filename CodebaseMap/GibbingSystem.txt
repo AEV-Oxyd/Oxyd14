@@ -1,0 +1,9 @@
+# GibbingSystem | Gibbing
+Files:
+  [Shared] Content.Shared/Gibbing/GibbingSystem.cs
+Deps: INetManager _net, IRobustRandom _random, SharedAudioSystem _audio, SharedDestructibleSystem _destructible, SharedPhysicsSystem _physics, SharedTransformSystem _transform
+Raise: BeingGibbedEvent, GibbedBeforeDeletionEvent
+## Public
+  HashSet<EntityUid> Gib(EntityUid ent, bool dropGiblets = true, EntityUid? user = null) // Attempts to gib an entity.
+## Internals
+  void FlingDroppedEntity(EntityUid target)

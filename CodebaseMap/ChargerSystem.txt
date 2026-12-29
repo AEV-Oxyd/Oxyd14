@@ -1,0 +1,21 @@
+# ChargerSystem | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/ChargerSystem.cs
+Deps: EntityWhitelistSystem _whitelist, IGameTiming _timing, PowerCellSystem _powerCell, SharedAppearanceSystem _appearance, SharedBatterySystem _battery, SharedContainerSystem _container, SharedPowerReceiverSystem _receiver
+Sub: [ChargerComponent] ComponentStartup->OnStartup, [ChargerComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt, [ChargerComponent] EmpDisabledRemovedEvent->OnEmpRemoved, [ChargerComponent] EmpPulseEvent->OnEmpPulse, [ChargerComponent] EntInsertedIntoContainerMessage->OnInserted, [ChargerComponent] EntRemovedFromContainerMessage->OnRemoved, [ChargerComponent] ExaminedEvent->OnChargerExamine, [ChargerComponent] InsertIntoEntityStorageAttemptEvent->OnEntityStorageInsertAttempt, [ChargerComponent] PowerChangedEvent->OnPowerChanged, [InsideChargerComponent] BatteryStateChangedEvent->OnStatusChanged, [InsideChargerComponent] RefreshChargeRateEvent->OnRefreshChargeRate
+## Internals
+  void Initialize()
+  void OnStartup(Entity<ChargerComponent> ent, ref ComponentStartup args)
+  void OnChargerExamine(EntityUid uid, ChargerComponent component, ExaminedEvent args)
+  void OnPowerChanged(Entity<ChargerComponent> ent, ref PowerChangedEvent args)
+  void OnInserted(Entity<ChargerComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnRemoved(Entity<ChargerComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnInsertAttempt(EntityUid uid, ChargerComponent component, ContainerIsInsertingAttemptEvent args)
+  void OnEntityStorageInsertAttempt(EntityUid uid, ChargerComponent component, ref InsertIntoEntityStorageAttemptEvent args)
+  void OnEmpPulse(Entity<ChargerComponent> ent, ref EmpPulseEvent args)
+  void OnEmpRemoved(Entity<ChargerComponent> ent, ref EmpDisabledRemovedEvent args)
+  void OnRefreshChargeRate(Entity<InsideChargerComponent> ent, ref RefreshChargeRateEvent args)
+  void OnStatusChanged(Entity<InsideChargerComponent> ent, ref BatteryStateChangedEvent args)
+  void RefreshAllBatteries(Entity<ChargerComponent> ent)
+  void UpdateStatus(Entity<ChargerComponent> ent)
+  CellChargerStatus GetStatus(Entity<ChargerComponent> ent)

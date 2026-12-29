@@ -1,0 +1,5 @@
+# ModifyLungGasEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/ModifyLungGasEntityEffectSystem.cs
+## Internals
+  [protected] void Effect(Entity<LungComponent> entity, ref EntityEffectEvent<ModifyLungGas> args)

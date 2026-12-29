@@ -1,0 +1,23 @@
+# ClockSystem (ClockSystem, SharedClockSystem) | Clock
+Files:
+  [Shared] Content.Shared/Clock/SharedClockSystem.cs
+  [Server] Content.Server/Clock/ClockSystem.cs
+  [Client] Content.Client/Clock/ClockSystem.cs
+Deps: GameTicker _ticker, IRobustRandom _robustRandom, PvsOverrideSystem _pvsOverride, SpriteSystem _sprite
+Sub: RoundStartingEvent->OnRoundStart, [ClockComponent] BreakageEventArgs->OnBreak, [ClockComponent] ExaminedEvent->OnExamined, [GlobalTimeManagerComponent] MapInitEvent->OnMapInit
+## Public
+  string GetClockTimeText(Entity<ClockComponent> ent)
+  TimeSpan GetStationTime()
+  TimeSpan GetClockTime(Entity<ClockComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamined(Entity<ClockComponent> ent, ref ExaminedEvent args)
+  TimeSpan GetGlobalTime()
+[Server]
+  void Initialize()
+  void OnRoundStart(RoundStartingEvent ev)
+  void OnMapInit(Entity<GlobalTimeManagerComponent> ent, ref MapInitEvent args)
+  void OnBreak(Entity<ClockComponent> ent, ref BreakageEventArgs args)
+[Client]
+  void Update(float frameTime)

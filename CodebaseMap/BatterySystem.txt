@@ -1,0 +1,47 @@
+# BatterySystem (BatterySystem, SharedBatterySystem) | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/SharedBatterySystem.{cs, API.cs}
+  [Server] Content.Server/Power/EntitySystems/BatterySystem.cs
+Deps: IGameTiming _timing, SharedAppearanceSystem _appearance
+Sub: NetworkBatteryPostSync->PostSync, NetworkBatteryPreSync->PreSync, [BatteryComponent] ChangeChargeEvent->OnChangeCharge, [BatteryComponent] ComponentStartup->OnStartup, [BatteryComponent] EmpPulseEvent->OnEmpPulse, [BatteryComponent] ExaminedEvent->OnExamine, [BatteryComponent] GetChargeEvent->OnGetCharge, [BatteryComponent] MapInitEvent->OnMapInit, [BatteryComponent] PriceCalculationEvent->CalculateBatteryPrice, [BatteryComponent] RejuvenateEvent->OnRejuvenate, [BatterySelfRechargerComponent] ComponentRemove->OnRechargerRemove, [BatterySelfRechargerComponent] ComponentStartup->OnRechargerStartup, [BatterySelfRechargerComponent] RefreshChargeRateEvent->OnRefreshChargeRate, [BatteryVisualsComponent] BatteryStateChangedEvent->OnVisualsStateChanged, [BatteryVisualsComponent] ChargeChangedEvent->OnVisualsChargeChanged, [PowerNetworkBatteryComponent] RejuvenateEvent->OnNetBatteryRejuvenate
+Raise: ChargeChangedEvent, GetChargeEvent, RefreshChargeRateEvent
+## Public
+  float ChangeCharge(EntityUid gun, float amount) // Changes the charge of this entity by raising the ChangeChargeEvent in hopes of finding...
+  float ChangeCharge(Entity<BatteryComponent?> ent, float amount) // Changes the battery's charge by the given amount and resets the self-recharge cooldown...
+  float UseCharge(Entity<BatteryComponent?> ent, float amount) // Removes the given amount of charge from the battery and resets the self-recharge cooldo...
+  bool TryUseCharge(Entity<BatteryComponent?> ent, float amount) // If sufficient charge is available on the battery, use it. Otherwise, don't. Resets the...
+  void SetCharge(Entity<BatteryComponent?> ent, float value) // Sets the battery's charge.
+  void SetMaxCharge(Entity<BatteryComponent?> ent, float value) // Sets the battery's maximum charge.
+  void UpdateState(Entity<BatteryComponent?> ent) // Updates the battery's charge state and sends an event if it changed.
+  (float Charge, float MaxCharge) GetCharge(EntityUid ent) // Gets the total battery charge from an entity that is available, including the min and max.
+  float GetCharge(Entity<BatteryComponent?> ent) // Gets the battery's current charge.
+  float GetChargeLevel(Entity<BatteryComponent?> ent) // Gets the fraction of charge remaining (0–1).
+  int GetRemainingUses(Entity<BatteryComponent?> ent, float cost) // Gets number of remaining uses for the given charge cost.
+  int GetMaxUses(Entity<BatteryComponent?> ent, float cost) // Gets number of maximum uses at full charge for the given charge cost.
+  float RefreshChargeRate(Entity<BatteryComponent?> ent) // Refreshes the battery's current charge rate by raising a RefreshChargeRateEvent. Subscr...
+  void TrySetChargeCooldown(Entity<BatterySelfRechargerComponent?> ent) // Checks if the entity has a self recharge and puts it on cooldown if applicable. Uses th...
+  void SetChargeCooldown(Entity<BatterySelfRechargerComponent?> ent, TimeSpan cooldown) // Puts the entity's self recharge on cooldown for the specified time.
+  bool IsFull(Entity<BatteryComponent?> ent) // Returns whether the battery is full.
+  [protected] void OnStartup(Entity<BatteryComponent> ent, ref ComponentStartup args)
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(Entity<BatteryComponent> ent, ref MapInitEvent args)
+  void OnRejuvenate(Entity<BatteryComponent> ent, ref RejuvenateEvent args)
+  void OnEmpPulse(Entity<BatteryComponent> ent, ref EmpPulseEvent args)
+  void OnExamine(Entity<BatteryComponent> ent, ref ExaminedEvent args)
+  void CalculateBatteryPrice(Entity<BatteryComponent> ent, ref PriceCalculationEvent args)
+  void OnChangeCharge(Entity<BatteryComponent> ent, ref ChangeChargeEvent args)
+  void OnGetCharge(Entity<BatteryComponent> ent, ref GetChargeEvent args)
+  void OnRefreshChargeRate(Entity<BatterySelfRechargerComponent> ent, ref RefreshChargeRateEvent args)
+  void Update(float frameTime)
+  void OnRechargerStartup(Entity<BatterySelfRechargerComponent> ent, ref ComponentStartup args)
+  void OnRechargerRemove(Entity<BatterySelfRechargerComponent> ent, ref ComponentRemove args)
+  void OnVisualsChargeChanged(Entity<BatteryVisualsComponent> ent, ref ChargeChangedEvent args)
+  void OnVisualsStateChanged(Entity<BatteryVisualsComponent> ent, ref BatteryStateChangedEvent args)
+[Server]
+  void Initialize()
+  [protected] void OnStartup(Entity<BatteryComponent> ent, ref ComponentStartup args)
+  void OnNetBatteryRejuvenate(Entity<PowerNetworkBatteryComponent> ent, ref RejuvenateEvent args)
+  void PreSync(NetworkBatteryPreSync ev)
+  void PostSync(NetworkBatteryPostSync ev)

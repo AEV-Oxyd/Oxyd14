@@ -1,0 +1,6 @@
+# GhostSpriteStateSystem | GhostTypes
+Files:
+  [Shared] Content.Shared/GhostTypes/GhostSpriteStateSystem.cs
+Deps: IGameTiming _timing, SharedAppearanceSystem _appearance
+## Public
+  void SetGhostSprite(Entity<GhostSpriteStateComponent?> ent, EntityUid mind) // It goes through an entity damage and assigns them a sprite according to the highest dam...

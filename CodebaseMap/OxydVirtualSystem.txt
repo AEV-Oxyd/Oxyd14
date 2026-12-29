@@ -1,0 +1,5 @@
+# OxydVirtualSystem | _Oxyd/Framework
+Files:
+  [Shared] Content.Shared/_Oxyd/Framework/VirtualEntity/OxydVirtualSystem.cs
+## Internals
+  void Initialize()

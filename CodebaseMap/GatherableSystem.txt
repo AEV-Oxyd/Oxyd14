@@ -1,0 +1,11 @@
+# GatherableSystem | Gatherable
+Files:
+  [Shared] Content.Shared/Gatherable/GatherableSystem.cs
+Deps: EntityTableSystem _entityTable, EntityWhitelistSystem _whitelistSystem, IGameTiming _timing, SharedAudioSystem _audio, SharedDestructibleSystem _destructible, TagSystem _tagSystem
+Sub: [GatherableComponent] ActivateInWorldEvent->OnActivate, [GatherableComponent] AttackedEvent->OnAttacked, [GatheringProjectileComponent] StartCollideEvent->OnProjectileCollide
+## Public
+  void Gather(Entity<GatherableComponent?> gathered, EntityUid? gatherer = null) // Destroys the gathered entity, plays a sound if it has SoundOnGatherComponent, and spawn...
+## Internals
+  void OnAttacked(Entity<GatherableComponent> gatherable, ref AttackedEvent args)
+  void OnActivate(Entity<GatherableComponent> gatherable, ref ActivateInWorldEvent args)
+  void OnProjectileCollide(Entity<GatheringProjectileComponent> gathering, ref StartCollideEvent args)

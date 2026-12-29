@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Systems;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.CCVar;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
+using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Configuration;
@@ -13,6 +15,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Threading;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using Robust.Shared.ViewVariables;
@@ -30,6 +33,10 @@ namespace Content.Client.Viewport
         [Dependency] private IInputManager _inputManager = default!;
         [Dependency] private IPrototypeManager _prototypeManager = default!;
         [Dependency] private IConfigurationManager _cfg = default!;
+        [Dependency] private ILightManager _lightManager = default!;
+        [Dependency] private IOverlayManager _overlayManager = default!;
+        [Dependency] private IParallelManager _parallel = default!;
+        [Dependency] private IPlayerManager _playerManager = default!;
 
         // Internal viewport creation is deferred.
         private IClydeViewport? _viewport;
@@ -69,7 +76,7 @@ namespace Content.Client.Viewport
         ///     When true, bypasses the post-process sharpness shader when drawing this viewport.
         /// </summary>
         [ViewVariables(VVAccess.ReadWrite)]
-        public bool SkipSharpness { get; set; }
+        public bool SkipSharpness { get; set; } = true;
 
         /// <summary>
         ///     When true, stretches the rendered viewport texture to fill the control's full pixel bounds.
@@ -119,6 +126,9 @@ namespace Content.Client.Viewport
             get => _viewportSize;
             set
             {
+                if (_viewportSize == value)
+                    return;
+
                 _viewportSize = value;
                 InvalidateViewport();
             }
@@ -134,6 +144,9 @@ namespace Content.Client.Viewport
             get => _stretchMode;
             set
             {
+                if (_stretchMode == value)
+                    return;
+
                 _stretchMode = value;
                 InvalidateViewport();
             }
@@ -145,6 +158,9 @@ namespace Content.Client.Viewport
             get => _renderScaleMode;
             set
             {
+                if (_renderScaleMode == value)
+                    return;
+
                 _renderScaleMode = value;
                 InvalidateViewport();
             }
@@ -156,6 +172,9 @@ namespace Content.Client.Viewport
             get => _fixedRenderScale;
             set
             {
+                if (_fixedRenderScale == value)
+                    return;
+
                 _fixedRenderScale = value;
                 InvalidateViewport();
             }
@@ -167,6 +186,9 @@ namespace Content.Client.Viewport
             get => _ignoreDimension;
             set
             {
+                if (_ignoreDimension == value)
+                    return;
+
                 _ignoreDimension = value;
                 InvalidateViewport();
             }
@@ -178,6 +200,7 @@ namespace Content.Client.Viewport
             RectClipContent = true;
 
             _cfg.OnValueChanged(CCVars.ViewportSharpnessStrength, OnSharpnessStrengthChanged, true);
+            InitializeZLevels();
         }
 
         private void OnSharpnessStrengthChanged(int value)
@@ -235,7 +258,7 @@ namespace Content.Client.Viewport
             var shouldRender = !DeferRender || _renderRequested || !_hasRenderedOnce || _queuedScreenshots.Count != 0;
             if (shouldRender)
             {
-                _viewport!.Render();
+                RenderViewportWithZLevels(handle);
                 _renderRequested = false;
                 _hasRenderedOnce = true;
             }
@@ -340,7 +363,12 @@ namespace Content.Client.Viewport
             var vpSizeBase = ViewportSize;
             var ourSize = PixelSize;
             var (ratioX, ratioY) = ourSize / (Vector2) vpSizeBase;
-            var ratio = Math.Min(ratioX, ratioY);
+            var ratio = _ignoreDimension switch
+            {
+                ScalingViewportIgnoreDimension.Vertical => ratioX,
+                ScalingViewportIgnoreDimension.Horizontal => ratioY,
+                _ => Math.Min(ratioX, ratioY),
+            };
             var renderScale = 1;
             switch (_renderScaleMode)
             {
@@ -390,6 +418,7 @@ namespace Content.Client.Viewport
 
         private void InvalidateViewport()
         {
+            DisposeZLevelViewports();
             _viewport?.Dispose();
             _viewport = null;
             _hasRenderedOnce = false;
@@ -423,7 +452,11 @@ namespace Content.Client.Viewport
             var ev = new PixelToMapEvent(coords, this, _viewport!);
             _entityManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
 
-            return _viewport!.LocalToWorld(ev.VisiblePosition);
+            var mapCoords = _viewport!.LocalToWorld(ev.VisiblePosition);
+
+            var resolveEv = new ResolveViewportMapCoordsEvent(mapCoords, _eye);
+            _entityManager.EventBus.RaiseEvent(EventSource.Local, ref resolveEv);
+            return resolveEv.MapCoords;
         }
 
         public Vector2 WorldToScreen(Vector2 map)

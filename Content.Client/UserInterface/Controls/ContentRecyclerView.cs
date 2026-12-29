@@ -15,17 +15,32 @@ public sealed class ContentRecyclerView : ContentScrollContainer
     private readonly VirtualListHost _host;
     private readonly ContentLabel _emptyLabel;
     private readonly Dictionary<int, Control> _active = new();
-    private readonly Stack<Control> _pool = new();
+    private readonly Dictionary<int, int> _activeViewTypes = new();
+    private readonly Dictionary<int, Stack<Control>> _pools = new();
 
     private Func<int, Control?, Control>? _bindItem;
     private int _itemCount;
     private int _currentColumns = 1;
     private string? _emptyText;
+    private float[] _rowTops = Array.Empty<float>();
+    private float[] _rowHeights = Array.Empty<float>();
+    private float _totalVariableHeight;
 
     /// <summary>
-    /// Fixed height of each row/item in logical pixels.
+    /// Fixed height of each row/item in logical pixels (used when <see cref="ItemHeightProvider"/> is null).
     /// </summary>
     public float ItemHeight { get; set; } = 32f;
+
+    /// <summary>
+    /// Optional per-index row height callback for single-column variable-height lists
+    /// (ignored when <see cref="MinColumnWidth"/> is set).
+    /// </summary>
+    public Func<int, float>? ItemHeightProvider { get; set; }
+
+    /// <summary>
+    /// Optional per-index view type ID used to segregate recycled controls into separate pools.
+    /// </summary>
+    public Func<int, int>? ItemViewTypeProvider { get; set; }
 
     /// <summary>
     /// Vertical separation between rows in logical pixels.
@@ -97,6 +112,7 @@ public sealed class ContentRecyclerView : ContentScrollContainer
     {
         _itemCount = Math.Max(0, count);
         _bindItem = bindItem;
+        RebuildVariableRowMetrics();
 
         if (resetScroll)
             ScrollOffsetY = 0f;
@@ -106,6 +122,15 @@ public sealed class ContentRecyclerView : ContentScrollContainer
         _host.InvalidateMeasure();
         InvalidateMeasure();
         InvalidateArrange();
+    }
+
+    /// <summary>
+    /// Drops all cached off-screen recycled controls (useful when switching between incompatible item control types).
+    /// </summary>
+    public void ClearPool()
+    {
+        RecycleAllActive();
+        _pools.Clear();
     }
 
     /// <summary>
@@ -125,16 +150,59 @@ public sealed class ContentRecyclerView : ContentScrollContainer
         if (_itemCount <= 0 || index < 0 || index >= _itemCount)
             return;
 
-        var cols = ComputeColumns(GetEffectiveViewportWidth());
-        var row = index / cols;
-        var stride = MathF.Max(1f, ItemHeight + Separation);
-        var targetY = row * stride;
         var viewH = GetEffectiveViewportHeight();
+        float targetY;
+        float itemH;
+
+        if (UseVariableHeights)
+        {
+            targetY = _rowTops[index];
+            itemH = _rowHeights[index];
+        }
+        else
+        {
+            var cols = ComputeColumns(GetEffectiveViewportWidth());
+            var row = index / cols;
+            var stride = MathF.Max(1f, ItemHeight + Separation);
+            targetY = row * stride;
+            itemH = ItemHeight;
+        }
 
         if (targetY < ScrollOffsetY)
             ScrollOffsetY = targetY;
-        else if (targetY + ItemHeight > ScrollOffsetY + viewH)
-            ScrollOffsetY = MathF.Max(0f, targetY + ItemHeight - viewH);
+        else if (targetY + itemH > ScrollOffsetY + viewH)
+            ScrollOffsetY = MathF.Max(0f, targetY + itemH - viewH);
+    }
+
+    private bool UseVariableHeights => ItemHeightProvider != null && MinColumnWidth == null;
+
+    private void RebuildVariableRowMetrics()
+    {
+        if (!UseVariableHeights || _itemCount <= 0)
+        {
+            _totalVariableHeight = 0f;
+            return;
+        }
+
+        if (_rowTops.Length < _itemCount)
+        {
+            _rowTops = new float[_itemCount];
+            _rowHeights = new float[_itemCount];
+        }
+
+        var y = 0f;
+        var provider = ItemHeightProvider!;
+        for (var i = 0; i < _itemCount; i++)
+        {
+            var h = MathF.Max(1f, provider(i));
+            _rowTops[i] = y;
+            _rowHeights[i] = h;
+            y += h;
+            if (i + 1 < _itemCount)
+                y += Separation;
+        }
+
+        _totalVariableHeight = y;
     }
 
     protected override void OnScrollOffsetChanged()
@@ -189,16 +257,35 @@ public sealed class ContentRecyclerView : ContentScrollContainer
             return;
         }
 
-        var stride = MathF.Max(1f, ItemHeight + Separation);
-        var totalRows = (_itemCount + cols - 1) / cols;
         var viewH = GetEffectiveViewportHeight();
-        var scrollY = Math.Max(0f, ScrollOffsetY);
+        int firstIdx;
+        int lastIdx;
 
-        var firstRow = Math.Max(0, (int) MathF.Floor(scrollY / stride) - OverscanRows);
-        var lastRow = Math.Min(totalRows - 1, (int) MathF.Ceiling((scrollY + viewH) / stride) + OverscanRows);
+        if (UseVariableHeights)
+        {
+            var maxScroll = MathF.Max(0f, _totalVariableHeight - viewH);
+            var scrollY = Math.Clamp(ScrollOffsetY, 0f, maxScroll);
+            var bottomY = scrollY + viewH;
 
-        var firstIdx = firstRow * cols;
-        var lastIdx = Math.Min(_itemCount - 1, (lastRow + 1) * cols - 1);
+            firstIdx = FindFirstVisibleVariableIndex(scrollY);
+            lastIdx = FindLastVisibleVariableIndex(bottomY, firstIdx);
+            firstIdx = Math.Max(0, firstIdx - OverscanRows);
+            lastIdx = Math.Min(_itemCount - 1, lastIdx + OverscanRows);
+        }
+        else
+        {
+            var stride = MathF.Max(1f, ItemHeight + Separation);
+            var totalRows = (_itemCount + cols - 1) / cols;
+            var totalH = totalRows <= 0 ? 0f : totalRows * ItemHeight + Math.Max(0, totalRows - 1) * Separation;
+            var maxScroll = MathF.Max(0f, totalH - viewH);
+            var scrollY = Math.Clamp(ScrollOffsetY, 0f, maxScroll);
+
+            var firstRow = Math.Max(0, (int) MathF.Floor(scrollY / stride) - OverscanRows);
+            var lastRow = Math.Min(totalRows - 1, (int) MathF.Ceiling((scrollY + viewH) / stride) + OverscanRows);
+
+            firstIdx = firstRow * cols;
+            lastIdx = Math.Min(_itemCount - 1, (lastRow + 1) * cols - 1);
+        }
 
         var toRecycle = new List<int>();
         foreach (var kv in _active)
@@ -210,31 +297,49 @@ public sealed class ContentRecyclerView : ContentScrollContainer
         foreach (var idx in toRecycle)
         {
             var ctrl = _active[idx];
+            var oldViewType = _activeViewTypes.GetValueOrDefault(idx);
             _active.Remove(idx);
+            _activeViewTypes.Remove(idx);
             _host.RemoveChild(ctrl);
-            _pool.Push(ctrl);
+            PushToPool(oldViewType, ctrl);
         }
 
         for (var idx = firstIdx; idx <= lastIdx; idx++)
         {
+            var viewType = ItemViewTypeProvider?.Invoke(idx) ?? 0;
             if (_active.TryGetValue(idx, out var existing))
             {
-                if (!forceRebind)
+                var existingViewType = _activeViewTypes.GetValueOrDefault(idx);
+                if (!forceRebind && existingViewType == viewType)
                     continue;
 
-                var rebound = _bindItem(idx, existing);
-                if (!ReferenceEquals(rebound, existing))
+                Control? candidate = existingViewType == viewType ? existing : PopFromPool(viewType);
+                if (existingViewType != viewType)
                 {
                     _host.RemoveChild(existing);
+                    PushToPool(existingViewType, existing);
+                }
+
+                var rebound = _bindItem(idx, candidate);
+                if (existingViewType != viewType || !ReferenceEquals(rebound, existing))
+                {
+                    if (existingViewType == viewType)
+                    {
+                        _host.RemoveChild(existing);
+                        PushToPool(existingViewType, existing);
+                    }
+
                     _active[idx] = rebound;
+                    _activeViewTypes[idx] = viewType;
                     _host.AddChild(rebound);
                 }
             }
             else
             {
-                var recycled = _pool.Count > 0 ? _pool.Pop() : null;
+                var recycled = PopFromPool(viewType);
                 var ctrl = _bindItem(idx, recycled);
                 _active[idx] = ctrl;
+                _activeViewTypes[idx] = viewType;
                 _host.AddChild(ctrl);
             }
         }
@@ -242,17 +347,70 @@ public sealed class ContentRecyclerView : ContentScrollContainer
         _host.InvalidateArrange();
     }
 
+    private int FindFirstVisibleVariableIndex(float scrollY)
+    {
+        var lo = 0;
+        var hi = _itemCount - 1;
+        while (lo < hi)
+        {
+            var mid = lo + ((hi - lo) >> 1);
+            if (_rowTops[mid] + _rowHeights[mid] < scrollY)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+
+        return lo;
+    }
+
+    private int FindLastVisibleVariableIndex(float bottomY, int startIdx)
+    {
+        var lo = startIdx;
+        var hi = _itemCount - 1;
+        while (lo < hi)
+        {
+            var mid = lo + ((hi - lo + 1) >> 1);
+            if (_rowTops[mid] <= bottomY)
+                lo = mid;
+            else
+                hi = mid - 1;
+        }
+
+        return lo;
+    }
+
+    private void PushToPool(int viewType, Control control)
+    {
+        if (!_pools.TryGetValue(viewType, out var stack))
+        {
+            stack = new Stack<Control>();
+            _pools[viewType] = stack;
+        }
+
+        stack.Push(control);
+    }
+
+    private Control? PopFromPool(int viewType)
+    {
+        return _pools.TryGetValue(viewType, out var stack) && stack.Count > 0
+            ? stack.Pop()
+            : null;
+    }
+
     private void RecycleAllActive()
     {
         if (_active.Count == 0)
             return;
 
-        foreach (var ctrl in _active.Values)
+        foreach (var (idx, ctrl) in _active)
         {
+            var viewType = _activeViewTypes.GetValueOrDefault(idx);
             _host.RemoveChild(ctrl);
-            _pool.Push(ctrl);
+            PushToPool(viewType, ctrl);
         }
+
         _active.Clear();
+        _activeViewTypes.Clear();
     }
 
     private sealed class VirtualListHost : Control
@@ -268,14 +426,25 @@ public sealed class ContentRecyclerView : ContentScrollContainer
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
             var availW = float.IsFinite(availableSize.X) ? availableSize.X : 300f;
-            var cols = _owner.ComputeColumns(availW);
-            var rows = _owner._itemCount <= 0
-                ? (_owner._emptyLabel.Visible ? 1 : 0)
-                : (_owner._itemCount + cols - 1) / cols;
+            float totalH;
 
-            var totalH = rows <= 0
-                ? 0f
-                : rows * _owner.ItemHeight + Math.Max(0, rows - 1) * _owner.Separation;
+            if (_owner.UseVariableHeights)
+            {
+                totalH = _owner._itemCount <= 0
+                    ? (_owner._emptyLabel.Visible ? _owner.ItemHeight : 0f)
+                    : _owner._totalVariableHeight;
+            }
+            else
+            {
+                var cols = _owner.ComputeColumns(availW);
+                var rows = _owner._itemCount <= 0
+                    ? (_owner._emptyLabel.Visible ? 1 : 0)
+                    : (_owner._itemCount + cols - 1) / cols;
+
+                totalH = rows <= 0
+                    ? 0f
+                    : rows * _owner.ItemHeight + Math.Max(0, rows - 1) * _owner.Separation;
+            }
 
             if (_owner._emptyLabel.Visible)
             {
@@ -291,12 +460,28 @@ public sealed class ContentRecyclerView : ContentScrollContainer
             if (_owner._emptyLabel.Visible)
                 _owner._emptyLabel.Arrange(new UIBox2(0f, 0f, finalSize.X, MathF.Max(28f, finalSize.Y)));
 
+            if (_owner.UseVariableHeights)
+            {
+                foreach (var (idx, ctrl) in _owner._active)
+                {
+                    if (idx < 0 || idx >= _owner._itemCount)
+                        continue;
+
+                    var y = _owner._rowTops[idx];
+                    var rowH = _owner._rowHeights[idx];
+                    ctrl.Measure(new Vector2(finalSize.X, rowH));
+                    ctrl.Arrange(new UIBox2(0f, y, finalSize.X, y + rowH));
+                }
+
+                return finalSize;
+            }
+
             var cols = _owner.ComputeColumns(finalSize.X);
             var colW = cols <= 1
                 ? finalSize.X
                 : MathF.Max(1f, (finalSize.X - (cols - 1) * _owner.ColumnSeparation) / cols);
-            var rowH = _owner.ItemHeight;
-            var stride = rowH + _owner.Separation;
+            var fixedRowH = _owner.ItemHeight;
+            var stride = fixedRowH + _owner.Separation;
 
             foreach (var (idx, ctrl) in _owner._active)
             {
@@ -304,8 +489,8 @@ public sealed class ContentRecyclerView : ContentScrollContainer
                 var col = idx % cols;
                 var x = col * (colW + _owner.ColumnSeparation);
                 var y = row * stride;
-                ctrl.Measure(new Vector2(colW, rowH));
-                ctrl.Arrange(new UIBox2(x, y, x + colW, y + rowH));
+                ctrl.Measure(new Vector2(colW, fixedRowH));
+                ctrl.Arrange(new UIBox2(x, y, x + colW, y + fixedRowH));
             }
 
             return finalSize;

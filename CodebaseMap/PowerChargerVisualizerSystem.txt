@@ -1,0 +1,5 @@
+# PowerChargerVisualizerSystem | PowerCell
+Files:
+  [Client] Content.Client/PowerCell/PowerChargerVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, PowerChargerVisualsComponent comp, ref AppearanceChangeEvent args)

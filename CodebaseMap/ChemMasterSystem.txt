@@ -1,0 +1,29 @@
+# ChemMasterSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/ChemMasterSystem.cs
+Deps: AudioSystem _audioSystem, DeviceLinkSystem _deviceLink, ISharedAdminLogManager _adminLogger, ItemSlotsSystem _itemSlotsSystem, LabelSystem _labelSystem, PopupSystem _popupSystem, SharedSolutionContainerSystem _solutionContainerSystem, StorageSystem _storageSystem, UserInterfaceSystem _userInterfaceSystem
+Sub: [ChemMasterComponent] BoundUIOpenedEvent->SubscribeUpdateUiState, [ChemMasterComponent] ChemMasterCreatePillsMessage->OnCreatePillsMessage, [ChemMasterComponent] ChemMasterOutputDrawSourceMessage->OnSetDrawSourceMessage, [ChemMasterComponent] ChemMasterOutputToBottleMessage->OnOutputToBottleMessage, [ChemMasterComponent] ChemMasterReagentAmountButtonMessage->OnReagentButtonMessage, [ChemMasterComponent] ChemMasterSetModeMessage->OnSetModeMessage, [ChemMasterComponent] ChemMasterSetPillTypeMessage->OnSetPillTypeMessage, [ChemMasterComponent] ChemMasterSortingTypeCycleMessage->OnCycleSortingTypeMessage, [ChemMasterComponent] ComponentStartup->SubscribeUpdateUiState, [ChemMasterComponent] DragDropTargetEvent->SubscribeUpdateUiState, [ChemMasterComponent] EntInsertedIntoContainerMessage->SubscribeUpdateUiState, [ChemMasterComponent] EntRemovedFromContainerMessage->SubscribeUpdateUiState, [ChemMasterComponent] SolutionChangedEvent->SubscribeUpdateUiState
+## Internals
+  void Initialize()
+  void SubscribeUpdateUiState<T>(Entity<ChemMasterComponent> ent, ref T ev)
+  void UpdateUiState(Entity<ChemMasterComponent> ent, bool updateLabel = false, string? statusFeedback = null)
+  void OnSetModeMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterSetModeMessage message)
+  void OnCycleSortingTypeMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterSortingTypeCycleMessage message)
+  void OnSetPillTypeMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterSetPillTypeMessage message)
+  void OnReagentButtonMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterReagentAmountButtonMessage message)
+  void OnSetDrawSourceMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterOutputDrawSourceMessage message)
+  void TransferReagents(Entity<ChemMasterComponent> chemMaster, ReagentId id, FixedPoint2 amount, bool fromBuffer)
+  void DiscardReagents(Entity<ChemMasterComponent> chemMaster, ReagentId id, FixedPoint2 amount, bool fromBuffer)
+  void OnCreatePillsMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterCreatePillsMessage message)
+  void OnOutputToBottleMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterOutputToBottleMessage message)
+  bool WithdrawFromSource(Entity<ChemMasterComponent> chemMaster, FixedPoint2 neededVolume, EntityUid? user, [NotNullWhen(returnValue: true)] out Solution? outputSolution, out string failReason)
+  void ClickSound(Entity<ChemMasterComponent> chemMaster)
+  ContainerInfo? BuildInputContainerInfo(EntityUid? container)
+  ContainerInfo? BuildOutputContainerInfo(EntityUid? container)
+  ContainerInfo BuildContainerInfo(string name, Solution solution)
+  void OnChemMasterDeviceLinkSignal(Entity<ChemMasterComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void OnChemMasterComputerPacket(Entity<ChemMasterComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  string HandleOutputToSyringe(Entity<ChemMasterComponent> chemMaster, uint dosage, string label, EntityUid user)
+  string HandleMixCombinePacket(Entity<ChemMasterComponent> chemMaster, ComputerPacket packet, EntityUid user)
+  void WithdrawSingleReagent(ReagentId reagent, FixedPoint2 amount, Solution? bufferSol, Solution? inputSol, Solution target)
+  void EmitChemMasterStatus(Entity<ChemMasterComponent> ent, Solution? bufferSolution = null, ContainerInfo? inputInfo = null, EntityUid? outputContainer = null, ContainerInfo? outputInfo = null, string? statusFeedback = null)

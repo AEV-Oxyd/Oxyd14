@@ -1,0 +1,7 @@
+# AnomalySpawnRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/AnomalySpawnRule.cs
+Deps: ServerAnomalySystem _anomaly
+## Internals
+  [protected] void Added(Entity<AnomalySpawnRuleComponent, GameRuleComponent> ent, ref GameRuleAddedEvent args)
+  [protected] void Started(Entity<AnomalySpawnRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

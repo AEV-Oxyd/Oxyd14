@@ -1,0 +1,5 @@
+# EntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/SharedEntityEffectsSystem.cs
+## Internals
+  void Initialize()

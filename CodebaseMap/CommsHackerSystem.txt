@@ -1,0 +1,16 @@
+# CommsHackerSystem (CommsHackerSystem, SharedCommsHackerSystem) | Communications
+Files:
+  [Shared] Content.Shared/Communications/SharedCommsHackerSystem.cs
+  [Server] Content.Server/Communications/CommsHackerSystem.cs
+Deps: ChatSystem _chat, GameTicker _gameTicker, IRobustRandom _random, NinjaGlovesSystem _gloves, SharedDoAfterSystem _doAfter
+Sub: [CommsHackerComponent] BeforeInteractHandEvent->OnBeforeInteractHand, [CommsHackerComponent] TerrorDoAfterEvent->OnDoAfter
+Raise: ThreatCalledInEvent
+## Public
+[Shared]
+  void SetThreats(EntityUid uid, string threats, CommsHackerComponent? comp = null) // Set the threats prototype to choose from when hacking a comms console.
+[Server]
+  void CallInThreat(NinjaHackingThreatPrototype ninjaHackingThreat) // Makes announcement and adds game rule of the threat.
+## Internals
+  void Initialize()
+  void OnBeforeInteractHand(EntityUid uid, CommsHackerComponent comp, BeforeInteractHandEvent args)
+  void OnDoAfter(EntityUid uid, CommsHackerComponent comp, TerrorDoAfterEvent args)

@@ -1,0 +1,11 @@
+# RandomGateSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/RandomGateSystem.cs
+Deps: DeviceLinkSystem _deviceLink, IGameTiming _timing, SharedUserInterfaceSystem _ui
+Sub: [RandomGateComponent] AfterActivatableUIOpenEvent->OnAfterActivatableUIOpen, [RandomGateComponent] RandomGateProbabilityChangedMessage->OnProbabilityChanged, [RandomGateComponent] SignalReceivedEvent->OnSignalReceived, [RandomGateComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived
+## Internals
+  void OnAfterActivatableUIOpen(Entity<RandomGateComponent> ent, ref AfterActivatableUIOpenEvent args)
+  void OnProbabilityChanged(Entity<RandomGateComponent> ent, ref RandomGateProbabilityChangedMessage args)
+  void OnSignalReceived(Entity<RandomGateComponent> ent, ref SignalReceivedEvent args)
+  void OnSignalReceived(Entity<RandomGateComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void UpdateUI(Entity<RandomGateComponent> ent)

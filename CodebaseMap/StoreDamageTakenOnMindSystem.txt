@@ -1,0 +1,13 @@
+# StoreDamageTakenOnMindSystem | GhostTypes
+Files:
+  [Shared] Content.Shared/GhostTypes/StoreDamageTakenOnMindSystem.cs
+Deps: DamageableSystem _damageable
+Sub: [StoreDamageTakenOnMindComponent] BeforeExplodeEvent->DeathByExplosion, [StoreDamageTakenOnMindComponent] DestructionEventArgs->SaveBodyOnGib, [StoreDamageTakenOnMindComponent] MobStateChangedEvent->SaveBodyOnThreshold
+## Internals
+  void Initialize()
+  void SaveBodyOnGib(Entity<StoreDamageTakenOnMindComponent> ent, ref DestructionEventArgs args)
+  void SaveBodyOnThreshold(Entity<StoreDamageTakenOnMindComponent> ent, ref MobStateChangedEvent args)
+  void DeathByExplosion(Entity<StoreDamageTakenOnMindComponent> ent, ref BeforeExplodeEvent args)
+  void SaveBody(EntityUid ent)
+  void SaveSpecialCauseOfDeath(EntityUid ent, ProtoId<SpecialCauseOfDeathPrototype> cause)
+  void ClearSpecialCause(EntityUid ent)

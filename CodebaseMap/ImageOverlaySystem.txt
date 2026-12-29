@@ -1,0 +1,10 @@
+# ImageOverlaySystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ImageOverlaySystem.cs
+Deps: IOverlayManager _overlayMan
+Sub: [ImageOverlayComponent] ItemMaskToggledEvent->OnItemToggled
+## Internals
+  void Initialize()
+  void OnItemToggled(Entity<ImageOverlayComponent> ent, ref ItemMaskToggledEvent args)
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<ImageOverlayComponent> component)
+  [protected] void DeactivateInternal()

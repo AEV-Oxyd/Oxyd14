@@ -1,0 +1,21 @@
+# EventManagerSystem | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/EventManagerSystem.cs
+Deps: EntityTableSystem _entityTable, IConfigurationManager _configurationManager, IPlayerManager _playerManager, IRobustRandom _random, RoundEndSystem _roundEnd, ServerGameTicker _gameTicker
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded
+## Public
+  void RunRandomEvent(EntityTableSelector limitedEventsTable) // Randomly runs an event from provided EntityTableSelector.
+  IEnumerable<(EntProtoId, double)> ListLimitedEvents(EntityTableSelector limitedEventsTable, TimeSpan? currentTime = null, int? playerCount = null) // Builds a list of all possible events and their probabilities.
+  bool TryBuildLimitedEvents(EntityTableSelector limitedEventsTable, [NotNullWhen(true)] out EventTable? limitedEvents, TimeSpan? currentTime = null, int? playerCount = null)
+  IEnumerable<(EntProtoId, double)> ListLimitedEvents(IEnumerable<(EntProtoId, double)> selectedEvents, TimeSpan? currentTime = null, int? playerCount = null)
+  bool TryBuildLimitedEvents(IEnumerable<EntProtoId> selectedEvents, [NotNullWhen(true)] out EventTable? limitedEvents, TimeSpan? currentTime = null, int? playerCount = null) // Builds a dictionary of valid event prototypes from a list of EntProtoId. Dictionary out...
+  string? PickRandomEvent() // Randomly picks a valid event.
+  string? FindEvent(EventTable events)
+  EventTable AvailableEvents(int? playerCountOverride = null, TimeSpan? currentTimeOverride = null) // Gets the events that have met their player count, time-until start, etc.
+  Dictionary<EntityPrototype, StationEventComponent> AllEvents() // Returns all events prototypes which exist. Prioritizes the cache.
+## Internals
+  void SetEnabled(bool value)
+  void Initialize()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  Dictionary<EntityPrototype, StationEventComponent> GetAllEvents()
+  bool CanRun(EntityPrototype prototype, StationEventComponent stationEvent, int playerCount, TimeSpan currentTime)

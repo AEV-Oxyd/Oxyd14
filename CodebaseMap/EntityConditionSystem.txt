@@ -1,0 +1,5 @@
+# EntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/SharedEntityConditionsSystem.cs
+## Internals
+  void Initialize()

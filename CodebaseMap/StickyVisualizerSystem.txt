@@ -1,0 +1,8 @@
+# StickyVisualizerSystem | Sticky
+Files:
+  [Client] Content.Client/Sticky/Visualizers/StickyVisualizerSystem.cs
+Queries: SpriteComponent _spriteQuery
+Sub: [StickyVisualizerComponent] ComponentInit->OnInit
+## Internals
+  void OnInit(Entity<StickyVisualizerComponent> ent, ref ComponentInit args)
+  [protected] void OnAppearanceChange(EntityUid uid, StickyVisualizerComponent comp, ref AppearanceChangeEvent args)

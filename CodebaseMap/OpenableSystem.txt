@@ -1,0 +1,8 @@
+# OpenableSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/OpenableSystem.cs
+Deps: LockSystem _lock, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPopupSystem _popup
+Sub: [OpenableComponent] ActivateInWorldEvent->OnActivated, [OpenableComponent] AfterInteractEvent->HandleIfClosed, [OpenableComponent] AttemptAddFizzinessEvent->OnAttemptAddFizziness, [OpenableComponent] AttemptShakeEvent->OnAttemptShake, [OpenableComponent] ComponentInit->OnInit, [OpenableComponent] ExaminedEvent->OnExamined, [OpenableComponent] LockToggleAttemptEvent->OnLockToggleAttempt, [OpenableComponent] MapInitEvent->OnMapInit, [OpenableComponent] MeleeHitEvent->HandleIfClosed, [OpenableComponent] SolutionTransferAttemptEvent->OnTransferAttempt, [OpenableComponent] UseInHandEvent->OnUse
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<OpenableComponent> ent, ref MapInitEvent args)

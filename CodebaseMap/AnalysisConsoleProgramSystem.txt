@@ -1,0 +1,29 @@
+# AnalysisConsoleProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/AnalysisConsoleProgramSystem.cs
+Deps: DeviceLinkSystem _deviceLink, NetworkRouterSystem _router, OxydComputerSystem _computer, PowerReceiverSystem _power, ResearchSystem _research, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui, XenoArtifactSystem _xenoArtifact
+Queries: AnalysisConsoleComponent _consoleQuery, ArtifactAnalyzerComponent _analyzerQuery, DeviceLinkSinkComponent _sinkQuery, DeviceLinkSourceComponent _sourceQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery, XenoArtifactComponent _artifactQuery
+Sub: ArtifactAnalyzerStateChangedEvent->OnAnalyzerStateChanged, ResearchServerUpdatedEvent->OnServerUpdated, [AnalysisConsoleProgramComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [AnalysisConsoleProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [AnalysisConsoleProgramComponent] ComputerOsAuthChangedEvent->OnOsAuthChanged, [AnalysisConsoleProgramComponent] NetworkServiceSubscriptionChangedEvent->OnServiceSubscriptionChanged, [AnalysisConsoleProgramComponent] ProgramActivatedEvent->OnActivated, [AnalysisConsoleProgramComponent] ProgramStartupEvent->OnStartup, [AnalysisConsoleProgramComponent] ProgramTerminatedEvent->OnTerminated, [ArtifactAnalyzerComponent] PowerChangedEvent->OnAnalyzerPowerChanged
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid compUid, AnalysisConsoleProgramComponent comp)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<AnalysisConsoleProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<AnalysisConsoleProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnHardwareChanged(Entity<AnalysisConsoleProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnTerminated(Entity<AnalysisConsoleProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnServiceSubscriptionChanged(Entity<AnalysisConsoleProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+  void OnCardReaderChanged(Entity<AnalysisConsoleProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnOsAuthChanged(Entity<AnalysisConsoleProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnServerUpdated(ref ResearchServerUpdatedEvent ev)
+  void OnAnalyzerStateChanged(ref ArtifactAnalyzerStateChangedEvent ev)
+  void OnAnalyzerPowerChanged(Entity<ArtifactAnalyzerComponent> ent, ref PowerChangedEvent args)
+  void OnBuiOpened(Entity<AnalysisConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnBuiClosed(Entity<AnalysisConsoleProgramComponent> ent, ref BoundUIClosedEvent args)
+  void OnUiAction(Entity<AnalysisConsoleProgramComponent> ent, ref AnalysisConsoleActionMessage args)
+  void HandleExtractPoints(EntityUid compUid, AnalysisConsoleProgramComponent comp, EntityUid actor)
+  bool TryResolveAnalyzer(EntityUid compUid, [NotNullWhen(true)] out Entity<ArtifactAnalyzerComponent>? analyzer, out bool isPowered)
+  bool TryResolveAnalyzerFromSource(EntityUid sourceUid, [NotNullWhen(true)] out Entity<ArtifactAnalyzerComponent>? analyzer, out bool isPowered)
+  List<(EntityUid ServerUid, ResearchServerComponent Server, string Guid, bool Online)> DiscoverResearchServers(EntityUid compUid)
+  bool TryResolveConnectedServer(EntityUid compUid, AnalysisConsoleProgramComponent comp, out EntityUid srvUid, [NotNullWhen(true)] out ResearchServerComponent? srvComp)
+  void RefreshLinkedConsolesForAnalyzer(EntityUid analyzerUid)

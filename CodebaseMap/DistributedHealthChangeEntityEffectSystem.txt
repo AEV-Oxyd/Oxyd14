@@ -1,0 +1,6 @@
+# DistributedHealthChangeEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Damage/DistributedHealthChangeEntityEffectSystem.cs
+Deps: DamageableSystem _damageable
+## Internals
+  [protected] void Effect(Entity<DamageableComponent> entity, ref EntityEffectEvent<DistributedHealthChange> args)

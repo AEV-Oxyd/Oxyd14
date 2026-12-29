@@ -1,0 +1,6 @@
+# TabletopDimensionEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Smite/TabletopDimensionEntityEffectSystem.cs
+Deps: SharedTransformSystem _transform, TabletopSystem _tabletop
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<TabletopDimension> args)

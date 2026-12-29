@@ -1,0 +1,9 @@
+# ContainerCompSystem | Containers
+Files:
+  [Shared] Content.Shared/Containers/ContainerCompSystem.cs
+Deps: IGameTiming _timing
+Sub: [ContainerCompComponent] EntInsertedIntoContainerMessage->OnConInsert, [ContainerCompComponent] EntRemovedFromContainerMessage->OnConRemove
+## Internals
+  void Initialize()
+  void OnConRemove(Entity<ContainerCompComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnConInsert(Entity<ContainerCompComponent> ent, ref EntInsertedIntoContainerMessage args)

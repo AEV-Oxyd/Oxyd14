@@ -1,0 +1,8 @@
+# BaseMechInstallSystem | Mech
+Files:
+  [Shared] Content.Shared/Mech/Systems/BaseMechInstallSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, MechSystem _mech, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, VehicleSystem _vehicle
+Queries: MechComponent _mechQuery
+## Internals
+  [protected] bool TryPrepareInstall(EntityUid user, EntityUid target, [NotNullWhen(true)] out MechComponent? mechComp)
+  [protected] void StartInstallDoAfter(EntityUid user, EntityUid item, EntityUid mech, float duration, SimpleDoAfterEvent installEvent, string popupMessage)

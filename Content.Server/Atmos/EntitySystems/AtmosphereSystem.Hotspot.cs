@@ -99,11 +99,12 @@ public sealed partial class AtmosphereSystem
 
         // This tile has now turned into a full-blown tile-fire.
         // Start applying fire effects and spreading to adjacent tiles.
+        var prevState = tile.Hotspot.State;
         if (tile.Hotspot.Bypassing)
         {
             tile.Hotspot.State = 3;
 
-            var gridUid = ent.Owner;
+            var gridUid = tile.GridIndex;
             var tilePos = tile.GridIndices;
 
             // Get the existing decals on the tile
@@ -135,24 +136,52 @@ public sealed partial class AtmosphereSystem
             if (tile.Air.Temperature > Atmospherics.FireMinimumTemperatureToSpread)
             {
                 var radiatedTemperature = tile.Air.Temperature * Atmospherics.FireSpreadRadiosityScale;
-                foreach (var otherTile in tile.AdjacentTiles)
+                for (var dirIdx = 0; dirIdx < tile.AdjacentTiles.Length; dirIdx++)
                 {
-                    // TODO ATMOS: This is sus. Suss this out.
-                    // Spread this fire to other tiles by exposing them to a hotspot if air can flow there.
-                    // Unsure as to why this is sus.
-                    if (otherTile == null)
+                    var otherTile = tile.AdjacentTiles[dirIdx];
+                    if (otherTile == null || otherTile.MapAtmosphere)
                         continue;
 
+                    // Hot gases and flames rise readily upward through open shafts/stairwells (index 4 = Up).
+                    var spreadTemp = dirIdx == 4
+                        ? MathF.Max(tile.Air.Temperature, tile.Hotspot.Temperature)
+                        : radiatedTemperature;
+
                     if (!otherTile.Hotspot.Valid)
-                        HotspotExpose(gridAtmosphere, otherTile, radiatedTemperature, Atmospherics.CellVolume / 4);
+                    {
+                        HotspotExpose(gridAtmosphere, otherTile, spreadTemp, Atmospherics.CellVolume / 4);
+                    }
+                    else if (dirIdx == 4)
+                    {
+                        HotspotExpose(gridAtmosphere, otherTile, spreadTemp, Atmospherics.CellVolume / 4, soh: true);
+                    }
                 }
+
+                SpreadFireCrossZ(gridAtmosphere, tile, MathF.Max(tile.Air.Temperature, tile.Hotspot.Temperature), radiatedTemperature);
             }
         }
         else
         {
             // Little baby fire. Set the sprite state based on the current size of the fire.
             tile.Hotspot.State = (byte)(tile.Hotspot.Volume > Atmospherics.CellVolume * 0.4f ? 2 : 1);
+
+            // Growing fires radiate heat upward into the deck directly above through open tiles.
+            if (tile.Hotspot.State >= 2 && tile.Hotspot.Temperature > Atmospherics.FireMinimumTemperatureToSpread)
+            {
+                var upwardTemp = tile.Hotspot.Temperature * Atmospherics.FireSpreadRadiosityScale;
+                if (tile.AdjacentTiles[4] is { MapAtmosphere: false } upTile && !upTile.Hotspot.Valid)
+                {
+                    HotspotExpose(gridAtmosphere, upTile, upwardTemp, Atmospherics.CellVolume / 4);
+                }
+                else
+                {
+                    TrySpreadFireCrossZDirection(tile, +1, upwardTemp);
+                }
+            }
         }
+
+        if (tile.Hotspot.State != prevState)
+            InvalidateVisuals(ent, tile);
 
         if (tile.Hotspot.Temperature > tile.MaxFireTemperatureSustained)
             tile.MaxFireTemperatureSustained = tile.Hotspot.Temperature;
@@ -198,7 +227,7 @@ public sealed partial class AtmosphereSystem
         bool soh = false,
         EntityUid? sparkSourceUid = null)
     {
-        if (tile.Air == null)
+        if (tile.Air == null || tile.MapAtmosphere || tile.Air.Immutable)
             return;
 
         if (!IsMixtureOxidizer(tile.Air))
@@ -241,7 +270,113 @@ public sealed partial class AtmosphereSystem
 
             AddActiveTile(gridAtmosphere, tile);
             gridAtmosphere.HotspotTiles.Add(tile);
+            InvalidateVisuals(tile.GridIndex, tile.GridIndices);
         }
+    }
+
+    /// <summary>
+    /// Handles cross-Z vertical fire effects:
+    /// 1) Rising flames through open tiles directly above heat/ignite entities standing over the opening.
+    /// 2) Standalone (non-MultiZGrid) stacked Z-map grids that do not share <see cref="TileAtmosphere.AdjacentTiles"/>
+    ///    links still spread fire vertically across aligned open floors.
+    /// </summary>
+    private void SpreadFireCrossZ(
+        GridAtmosphereComponent gridAtmosphere,
+        TileAtmosphere tile,
+        float upwardTemperature,
+        float downwardTemperature)
+    {
+        // Upward rising flame column into Deck(z + 1)
+        if (tile.AdjacentTiles[4] is { MapAtmosphere: false } upAdj)
+        {
+            ExposeRisingFlamesAbove(tile, upAdj.GridIndex, upAdj.GridIndices, upwardTemperature);
+        }
+        else
+        {
+            if (TrySpreadFireCrossZDirection(tile, +1, upwardTemperature, out var aboveGrid, out var aboveIdx))
+                ExposeRisingFlamesAbove(tile, aboveGrid, aboveIdx, upwardTemperature);
+        }
+
+        // Downward embers/radiation into Deck(z - 1) for standalone stacked grids
+        if (tile.AdjacentTiles[5] is not { MapAtmosphere: false })
+            TrySpreadFireCrossZDirection(tile, -1, downwardTemperature);
+    }
+
+    private void ExposeRisingFlamesAbove(TileAtmosphere sourceTile, EntityUid aboveGridUid, Vector2i aboveIdx, float upwardTemperature)
+    {
+        var risingTemp = upwardTemperature * Atmospherics.FireSpreadRadiosityScale;
+        if (risingTemp <= Atmospherics.FireMinimumTemperatureToExist)
+            return;
+
+        var risingFireEvent = new TileFireEvent(risingTemp, sourceTile.Hotspot.Volume * 0.75f);
+        _entSet.Clear();
+        _lookup.GetLocalEntitiesIntersecting(aboveGridUid, aboveIdx, _entSet, 0f);
+
+        foreach (var entity in _entSet)
+        {
+            RaiseLocalEvent(entity, ref risingFireEvent);
+        }
+    }
+
+    private bool TrySpreadFireCrossZDirection(TileAtmosphere tile, int deltaZ, float exposedTemperature)
+    {
+        return TrySpreadFireCrossZDirection(tile, deltaZ, exposedTemperature, out _, out _);
+    }
+
+    private bool TrySpreadFireCrossZDirection(
+        TileAtmosphere tile,
+        int deltaZ,
+        float exposedTemperature,
+        out EntityUid targetGridUid,
+        out Vector2i targetIdx)
+    {
+        targetGridUid = EntityUid.Invalid;
+        targetIdx = default;
+
+        if (deltaZ == 0 || !_mapGridQuery.TryComp(tile.GridIndex, out var srcGrid))
+            return false;
+
+        // Check vertical airflow isn't blocked on the source tile
+        var srcDir = deltaZ > 0 ? AtmosDirection.Up : AtmosDirection.Down;
+        if (tile.AirtightData.BlockedDirections.IsFlagSet(srcDir))
+            return false;
+
+        // Downward requires our own floor to be non-airtight
+        if (deltaZ < 0 &&
+            _map.TryGetTile(srcGrid, tile.GridIndices, out var srcTile) &&
+            _turf.IsTileAirtightFloor(srcTile))
+        {
+            return false;
+        }
+
+        if (!_zLevels.TryResolveAlignedTile(tile.GridIndex, tile.GridIndices, deltaZ, out targetGridUid, out var targetGrid, out targetIdx))
+            return false;
+
+        // Upward requires the upper deck's floor at targetIdx to be non-airtight
+        if (deltaZ > 0 &&
+            _map.TryGetTile(targetGrid, targetIdx, out var targetGTile) &&
+            _turf.IsTileAirtightFloor(targetGTile))
+        {
+            return false;
+        }
+
+        if (!_gridAtmosQuery.TryComp(targetGridUid, out var targetAtmos) ||
+            !targetAtmos.Tiles.TryGetValue(targetIdx, out var targetTile) ||
+            targetTile.MapAtmosphere)
+        {
+            return false;
+        }
+
+        var oppDir = deltaZ > 0 ? AtmosDirection.Down : AtmosDirection.Up;
+        if (targetTile.AirtightData.BlockedDirections.IsFlagSet(oppDir))
+            return false;
+
+        if (!targetTile.Hotspot.Valid)
+        {
+            HotspotExpose(ResolveSchedulerAtmosphere(targetAtmos), targetTile, exposedTemperature, Atmospherics.CellVolume / 4);
+        }
+
+        return true;
     }
 
     /// <summary>

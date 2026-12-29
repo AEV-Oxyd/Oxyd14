@@ -1,0 +1,21 @@
+# ClientComputerUiSystem | _Oxyd/Computers
+Files:
+  [Client] Content.Client/_Oxyd/Computers/UI/ClientComputerUiSystem.cs
+Deps: IPlayerManager _player, IUserInterfaceManager _uiManager, SharedUserInterfaceSystem _ui
+Sub: LocalPlayerDetachedEvent->OnLocalPlayerDetached, [DamageableComponent] DamageChangedEvent->OnLocalPlayerDamageChanged, [OxydComputerComponent] AfterAutoHandleStateEvent->OnComputerStateChanged, [OxydDamageableComponent] OxydDamageChangedEvent->OnLocalPlayerOxydDamageChanged, [ProgramComponent] AfterAutoHandleStateEvent->OnProgramStateChanged
+## Public
+  void CloseDockedDisplays()
+  void SetActiveProgram(EntityUid compUid, EntityUid? activeProgUid)
+  void RegisterDisplayHost(EntityUid compUid, IComputerDisplayHost host)
+  void UnregisterDisplayHost(EntityUid compUid, IComputerDisplayHost host)
+  void RegisterProgramUi(EntityUid compUid, EntityUid progUid, bool isBootProgram, ProgramUiControl control)
+  void UnregisterProgramUi(EntityUid compUid, EntityUid progUid, ProgramUiControl control)
+  ProgramUiControl? GetBootControl(EntityUid compUid)
+  ProgramUiControl? GetChildControl(EntityUid compUid, EntityUid progUid)
+## Internals
+  void OnComputerStateChanged(Entity<OxydComputerComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnProgramStateChanged(Entity<ProgramComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnLocalPlayerDamageChanged(Entity<DamageableComponent> ent, ref DamageChangedEvent args)
+  void OnLocalPlayerOxydDamageChanged(Entity<OxydDamageableComponent> ent, ref OxydDamageChangedEvent args)
+  void OnLocalPlayerDetached(LocalPlayerDetachedEvent args)
+  void SyncDisplayMount(EntityUid compUid)

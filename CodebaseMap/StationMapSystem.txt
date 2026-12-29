@@ -1,0 +1,14 @@
+# StationMapSystem | Pinpointer
+Files:
+  [Server] Content.Server/Pinpointer/StationMapSystem.cs
+Deps: PowerCellSystem _cell, ServerGameTicker _gameTicker, ServerStationSystem _station, SharedTransformSystem _xform, UserInterfaceSystem _ui
+Sub: NukeopsTargetStationSelectedEvent->OnNukeopsStationSelected, [NukeopsStationMapComponent] ChooseStationMapEvent->OnNukeOpsStationMap, [StationMapComponent] MapInitEvent->OnMapInit, [StationMapUserComponent] EntParentChangedMessage->OnUserParentChanged
+Raise: ChooseStationMapEvent
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<StationMapComponent> ent, ref MapInitEvent args)
+  void OnStationMapClosed(EntityUid uid, StationMapComponent component, BoundUIClosedEvent args)
+  void OnUserParentChanged(EntityUid uid, StationMapUserComponent component, ref EntParentChangedMessage args)
+  void OnStationMapOpened(EntityUid uid, StationMapComponent component, BoundUIOpenedEvent args)
+  void OnNukeOpsStationMap(Entity<NukeopsStationMapComponent> entity, ref ChooseStationMapEvent args)
+  void OnNukeopsStationSelected(ref NukeopsTargetStationSelectedEvent args)

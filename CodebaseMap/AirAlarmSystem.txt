@@ -1,0 +1,48 @@
+# AirAlarmSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Monitor/Systems/AirAlarmSystem.cs
+Deps: AccessReaderSystem _access, AtmosAlarmableSystem _atmosAlarmable, AtmosDeviceNetworkSystem _atmosDevNet, DeviceLinkSystem _deviceLink, DeviceListSystem _deviceList, DeviceNetworkSystem _deviceNet, ISharedAdminLogManager _adminLogger, LockSystem _lock, PopupSystem _popup, UserInterfaceSystem _ui
+Queries: DeviceNetworkComponent _deviceNetworkQuery
+Sub: [AirAlarmComponent] AtmosAlarmEvent->OnAtmosAlarm, [AirAlarmComponent] AtmosDeviceUpdateEvent->OnAtmosUpdate, [AirAlarmComponent] ComponentInit->OnInit, [AirAlarmComponent] DeviceListUpdateEvent->OnDeviceListUpdate, [AirAlarmComponent] DeviceNetworkPacketEvent<AirAlarmSetDataPayload>->OnSetData, [AirAlarmComponent] DeviceNetworkPacketEvent<AirAlarmSetModePayload>->OnSetMode, [AirAlarmComponent] LockToggledEvent->OnLockToggled, [AirAlarmComponent] MapInitEvent->OnMapInit, [AirAlarmComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  void SetData(EntityUid uid, DeviceAddress address, GasVentScrubberData payload)
+  float CalculatePressureAverage(AirAlarmComponent alarm)
+  float CalculateTemperatureAverage(AirAlarmComponent alarm)
+  float CalculateGasMolarConcentrationAverage(AirAlarmComponent alarm, Gas gas, out float percentage)
+  void UpdateUI(EntityUid uid, AirAlarmComponent? alarm = null, DeviceNetworkComponent? devNet = null, AtmosAlarmableComponent? alarmable = null)
+## Internals
+  void SetDeviceDataInternal(EntityUid uid, DeviceAddress address, IAtmosDeviceData payload)
+  void SyncAllDevices(EntityUid uid)
+  void SyncDevice(EntityUid uid, DeviceAddress address)
+  void SyncRegisterAllDevices(EntityUid uid)
+  void SyncAllSensors(EntityUid uid, AirAlarmComponent? monitor = null)
+  void SetThreshold(EntityUid uid, DeviceAddress address, AtmosMonitorThresholdType type, AtmosAlarmThreshold threshold, Gas? gas = null)
+  void SetAllThresholds(EntityUid uid, DeviceAddress address, AtmosMonitorData dataPayload)
+  void SyncMode(EntityUid uid, AirAlarmMode mode)
+  void OnComputerPacketSignal(Entity<AirAlarmComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void OnComputerDeviceLinkSignal(Entity<AirAlarmComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void HandleAirAlarmDeviceLinkCommand(Entity<AirAlarmComponent> ent, string? rawCmd, string rawArg, EntityUid? actor, ComputerPacket? packet)
+  bool IsDeviceLinkedToAlarm(EntityUid alarmUid, DeviceAddress targetAddr)
+  void UpdateCachedSensorThreshold(AirAlarmComponent alarm, DeviceAddress addr, AtmosMonitorThresholdType type, AtmosAlarmThreshold threshold, Gas? gas)
+  void EmitAirAlarmStatusPacket(EntityUid uid, AirAlarmComponent alarm)
+  void OnDeviceListUpdate(EntityUid uid, AirAlarmComponent component, ref DeviceListUpdateEvent args)
+  void OnPowerChanged(EntityUid uid, AirAlarmComponent component, ref PowerChangedEvent args)
+  void OnBoundUiOpened(EntityUid uid, AirAlarmComponent component, BoundUIOpenedEvent args)
+  void OnClose(EntityUid uid, AirAlarmComponent component, BoundUIClosedEvent args)
+  void OnInit(EntityUid uid, AirAlarmComponent comp, ComponentInit args)
+  void OnMapInit(EntityUid uid, AirAlarmComponent comp, MapInitEvent args)
+  void OnResyncAll(EntityUid uid, AirAlarmComponent component, AirAlarmResyncAllDevicesMessage args)
+  void OnUpdateAlarmMode(EntityUid uid, AirAlarmComponent component, AirAlarmUpdateAlarmModeMessage args)
+  void OnUpdateAutoMode(EntityUid uid, AirAlarmComponent component, AirAlarmUpdateAutoModeMessage args)
+  void OnUpdateThreshold(EntityUid uid, AirAlarmComponent component, AirAlarmUpdateAlarmThresholdMessage args)
+  void OnUpdateDeviceData(EntityUid uid, AirAlarmComponent component, AirAlarmUpdateDeviceDataMessage args)
+  void OnCopyDeviceData(EntityUid uid, AirAlarmComponent component, AirAlarmCopyDeviceDataMessage args)
+  void OnLockToggled(Entity<AirAlarmComponent> ent, ref LockToggledEvent args)
+  bool AccessCheck(EntityUid uid, EntityUid? user, AirAlarmComponent? component = null)
+  void OnAtmosAlarm(EntityUid uid, AirAlarmComponent component, AtmosAlarmEvent args)
+  string GetPort(AirAlarmComponent comp)
+  void SetDeviceData(EntityUid uid, DeviceAddress address, IAtmosDeviceData devData, AirAlarmComponent? controller = null)
+  void OnSetData(Entity<AirAlarmComponent> ent, ref DeviceNetworkPacketEvent<AirAlarmSetDataPayload> args)
+  void OnSetMode(Entity<AirAlarmComponent> ent, ref DeviceNetworkPacketEvent<AirAlarmSetModePayload> args)
+  void OnAtmosUpdate(EntityUid uid, AirAlarmComponent alarm, ref AtmosDeviceUpdateEvent args)
+  void Update(float frameTime)

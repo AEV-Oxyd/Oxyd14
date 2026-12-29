@@ -1,0 +1,13 @@
+# MaxTimeRestartRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/MaxTimeRestartRuleSystem.cs
+Deps: IChatManager _chatManager
+Sub: GameRunLevelChangedEvent->RunLevelChanged
+## Public
+  void RestartTimer(MaxTimeRestartRuleComponent component)
+  void StopTimer(MaxTimeRestartRuleComponent component)
+## Internals
+  [protected] void Started(Entity<MaxTimeRestartRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void Ended(Entity<MaxTimeRestartRuleComponent> rule, ref GameRuleEndedEvent args)
+  void TimerFired(MaxTimeRestartRuleComponent component)
+  void RunLevelChanged(GameRunLevelChangedEvent args)

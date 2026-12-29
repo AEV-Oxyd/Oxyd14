@@ -1,0 +1,11 @@
+# SuperBonkSystem | Administration
+Files:
+  [Server] Content.Server/Administration/Systems/SuperBonkSystem.cs
+Deps: ClimbSystem _climbSystem, IGameTiming _timing, MobStateSystem _mobState, SharedTransformSystem _transformSystem
+Queries: TransformComponent _transformQuery
+Sub: [SuperBonkComponent] ComponentStartup->OnStartup, [SuperBonkComponent] MobStateChangedEvent->OnMobStateChanged
+## Internals
+  void OnStartup(Entity<SuperBonkComponent> ent, ref ComponentStartup args)
+  void OnMobStateChanged(Entity<SuperBonkComponent> ent, ref MobStateChangedEvent args)
+  void Update(float frameTime)
+  bool TryBonk(EntityUid uid, EntityUid tableUid)

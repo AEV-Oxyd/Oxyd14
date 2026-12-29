@@ -1,0 +1,25 @@
+# AtmosAlertsComputerSystem (AtmosAlertsComputerSystem, SharedAtmosAlertsComputerSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Consoles/SharedAtmosAlertsComputerSystem.cs
+  [Server] Content.Server/Atmos/Consoles/AtmosAlertsComputerSystem.cs
+Deps: AirAlarmSystem _airAlarmSystem, AtmosDeviceNetworkSystem _atmosDevNet, DeviceListSystem _deviceListSystem, MapSystem _mapSystem, NavMapSystem _navMapSystem, SharedAppearanceSystem _appearance, TransformSystem _transformSystem, UserInterfaceSystem _userInterfaceSystem
+Sub: GridSplitEvent->OnGridSplit, [AtmosAlertsComputerComponent] AtmosAlertsComputerDeviceSilencedMessage->OnDeviceSilencedMessage, [AtmosAlertsComputerComponent] AtmosAlertsComputerFocusChangeMessage->OnFocusChangedMessage, [AtmosAlertsComputerComponent] ComponentInit->OnConsoleInit, [AtmosAlertsComputerComponent] EntParentChangedMessage->OnConsoleParentChanged, [AtmosAlertsDeviceComponent] AnchorStateChangedEvent->OnDeviceAnchorChanged, [AtmosAlertsDeviceComponent] EntityTerminatingEvent->OnDeviceTerminatingEvent
+## Public
+  void UpdateUIState(EntityUid uid, AtmosAlertsComputerEntry[] airAlarmStateData, AtmosAlertsComputerEntry[] fireAlarmStateData, AtmosAlertsComputerComponent component, TransformComponent xform)
+## Internals
+[Shared]
+  void Initialize()
+  void OnDeviceSilencedMessage(EntityUid uid, AtmosAlertsComputerComponent component, AtmosAlertsComputerDeviceSilencedMessage args)
+[Server]
+  void Initialize()
+  void OnConsoleParentChanged(EntityUid uid, AtmosAlertsComputerComponent component, EntParentChangedMessage args)
+  void OnFocusChangedMessage(EntityUid uid, AtmosAlertsComputerComponent component, AtmosAlertsComputerFocusChangeMessage args)
+  void OnGridSplit(ref GridSplitEvent args)
+  void OnDeviceAnchorChanged(EntityUid uid, AtmosAlertsDeviceComponent component, AnchorStateChangedEvent args)
+  void OnDeviceTerminatingEvent(EntityUid uid, AtmosAlertsDeviceComponent component, ref EntityTerminatingEvent args)
+  void OnDeviceAdditionOrRemoval(EntityUid uid, AtmosAlertsDeviceComponent component, bool isAdding)
+  List<AtmosAlertsComputerEntry> GetAlarmStateData(EntityUid gridUid, AtmosAlertsComputerGroup group)
+  AtmosAlertsFocusDeviceData? GetFocusAlarmData(EntityUid uid, EntityUid? focusDevice, EntityUid gridUid)
+  HashSet<AtmosAlertsDeviceNavMapData> GetAllAtmosDeviceNavMapData(EntityUid gridUid)
+  bool TryGetAtmosDeviceNavMapData(EntityUid uid, AtmosAlertsDeviceComponent component, TransformComponent xform, [NotNullWhen(true)] out AtmosAlertsDeviceNavMapData? output)
+  void InitalizeConsole(EntityUid uid, AtmosAlertsComputerComponent component)

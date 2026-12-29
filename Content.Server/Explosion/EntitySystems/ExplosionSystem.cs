@@ -287,6 +287,35 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
         bool canCreateVacuum = true,
         bool addLog = true)
     {
+        QueueExplosionInternal(
+            epicenter,
+            typeId,
+            totalIntensity,
+            slope,
+            maxTileIntensity,
+            cause,
+            tileBreakScale,
+            maxTileBreak,
+            canCreateVacuum,
+            addLog,
+            zPropagationDir: 0,
+            zPropagationDepth: 0);
+    }
+
+    private void QueueExplosionInternal(
+        MapCoordinates epicenter,
+        string typeId,
+        float totalIntensity,
+        float slope,
+        float maxTileIntensity,
+        EntityUid? cause,
+        float tileBreakScale,
+        int maxTileBreak,
+        bool canCreateVacuum,
+        bool addLog,
+        sbyte zPropagationDir,
+        int zPropagationDepth)
+    {
         if (totalIntensity <= 0 || slope <= 0)
             return;
 
@@ -313,6 +342,10 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
 
             // they are close enough to combine so just add total intensity and prevent queuing another one
             queued.TotalIntensity += totalIntensity;
+            queued.MaxTileIntensity = MathF.Max(queued.MaxTileIntensity, maxTileIntensity);
+            if (zPropagationDir == 0 || (queued.ZPropagationDir != 0 && queued.ZPropagationDir != zPropagationDir))
+                queued.ZPropagationDir = 0;
+            queued.ZPropagationDepth = Math.Min(queued.ZPropagationDepth, zPropagationDepth);
             return;
         }
 
@@ -325,7 +358,9 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
             TileBreakScale = tileBreakScale,
             MaxTileBreak = maxTileBreak,
             CanCreateVacuum = canCreateVacuum,
-            Cause = cause
+            Cause = cause,
+            ZPropagationDir = zPropagationDir,
+            ZPropagationDepth = zPropagationDepth,
         };
         _explosionQueue.Enqueue(boom);
         _queuedExplosions.Add(boom);
@@ -348,6 +383,8 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
             return null;
 
         var (area, iterationIntensity, spaceData, gridData, spaceMatrix) = results.Value;
+
+        TryPropagateCrossZExplosion(queued, spaceData, gridData, iterationIntensity, spaceMatrix);
 
         var visualEnt = CreateExplosionVisualEntity(pos, queued.Proto.ID, spaceMatrix, spaceData, gridData.Values, iterationIntensity);
 

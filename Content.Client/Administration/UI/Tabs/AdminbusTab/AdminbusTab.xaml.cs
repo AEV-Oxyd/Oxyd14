@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.UI;
 using Content.Client.Administration.Managers;
 using Content.Client.UserInterface.Systems.DecalPlacer;
 using Content.Shared.Administration;
@@ -13,8 +14,8 @@ namespace Content.Client.Administration.UI.Tabs.AdminbusTab
     [GenerateTypedNameReferences]
     public sealed partial class AdminbusTab : Control
     {
-        private readonly EntitySpawningUIController _entitySpawningController;
-        private readonly TileSpawningUIController _tileSpawningController;
+        private readonly OxydEntitySpawningUIController _entitySpawningController;
+        private readonly OxydTileSpawningUIController _tileSpawningController;
         private readonly DecalPlacerUIController _decalPlacerController;
 
         public AdminbusTab()
@@ -22,8 +23,8 @@ namespace Content.Client.Administration.UI.Tabs.AdminbusTab
             RobustXamlLoader.Load(this);
             IoCManager.InjectDependencies(this);
 
-            _entitySpawningController = UserInterfaceManager.GetUIController<EntitySpawningUIController>();
-            _tileSpawningController = UserInterfaceManager.GetUIController<TileSpawningUIController>();
+            _entitySpawningController = UserInterfaceManager.GetUIController<OxydEntitySpawningUIController>();
+            _tileSpawningController = UserInterfaceManager.GetUIController<OxydTileSpawningUIController>();
             _decalPlacerController = UserInterfaceManager.GetUIController<DecalPlacerUIController>();
 
             var adminManager = IoCManager.Resolve<IClientAdminManager>();

@@ -1,0 +1,8 @@
+# VariationPassSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/VariationPass/VariationPassSystem.cs
+Deps: IRobustRandom Random, ServerStationSystem Stations
+Sub: [T] StationVariationPassEvent->ApplyVariation
+## Internals
+  void Initialize()
+  [protected] bool IsMemberOfStation(Entity<TransformComponent> ent, ref StationVariationPassEvent args)

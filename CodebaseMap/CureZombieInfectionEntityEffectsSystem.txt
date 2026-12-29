@@ -1,0 +1,5 @@
+# CureZombieInfectionEntityEffectsSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/ZombieEntityEffectsSystem.cs
+## Internals
+  [protected] void Effect(Entity<MobStateComponent> entity, ref EntityEffectEvent<CureZombieInfection> args)

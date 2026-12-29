@@ -1,0 +1,37 @@
+# ServerAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/ServerAnomalySystem.{cs, Generator.cs, Vessel.cs}
+Deps: AmbientSoundSystem _ambient, AtmosphereSystem _atmosphere, ExplosionSystem _explosion, IConfigurationManager _configuration, IRobustRandom _random, MaterialStorageSystem _material, RadiationSystem _radiation, RadioSystem _radio, SharedAudioSystem _audio, SharedMapSystem _mapSystem, SharedPointLightSystem _pointLight, SharedTransformSystem _transform, StationSystem _station, UserInterfaceSystem _ui
+Queries: PhysicsComponent _physicsQuery
+Sub: AnomalyShutdownEvent->OnVesselAnomalyShutdown, AnomalyStabilityChangedEvent->OnVesselAnomalyStabilityChanged, [AnomalyComponent] ComponentShutdown->OnShutdown, [AnomalyComponent] MapInitEvent->OnMapInit, [AnomalyComponent] StartCollideEvent->OnStartCollide, [AnomalyGeneratorComponent] AnomalyGeneratorGenerateButtonPressedEvent->OnGenerateButtonPressed, [AnomalyGeneratorComponent] BoundUIOpenedEvent->OnGeneratorBUIOpened, [AnomalyGeneratorComponent] ComponentStartup->OnGeneratingStartup, [AnomalyGeneratorComponent] MaterialAmountChangedEvent->OnGeneratorMaterialAmountChanged, [AnomalyGeneratorComponent] PowerChangedEvent->OnGeneratorPowerChanged, [AnomalyVesselComponent] ComponentShutdown->OnVesselShutdown, [AnomalyVesselComponent] ExaminedEvent->OnExamined, [AnomalyVesselComponent] InteractUsingEvent->OnVesselInteractUsing, [AnomalyVesselComponent] MapInitEvent->OnVesselMapInit, [AnomalyVesselComponent] ResearchServerGetPointsPerSecondEvent->OnVesselGetPointsPerSecond
+Raise: AnomalyBehaviorChangedEvent
+## Public
+  void UpdateGeneratorUi(Entity<AnomalyGeneratorComponent> ent)
+  void TryGeneratorCreateAnomaly(Entity<AnomalyGeneratorComponent?> ent)
+  void SpawnOnRandomGridLocation(EntityUid grid, string toSpawn)
+  void UpdateVesselAppearance(EntityUid uid, AnomalyVesselComponent? component = null) // Updates the appearance of an anomaly vessel based on whether or not it has an anomaly
+  void ShuffleParticlesEffect(Entity<AnomalyComponent> anomaly)
+  int GetAnomalyPointValue(EntityUid anomaly, AnomalyComponent? component = null) // Gets the amount of research points generated per second for an anomaly.
+  string GetParticleLocale(AnomalousParticleType type) // Gets the localized name of a particle.
+## Internals
+  void OnGeneratorPowerChanged(Entity<AnomalyGeneratorComponent> ent, ref PowerChangedEvent args)
+  void OnGeneratorBUIOpened(Entity<AnomalyGeneratorComponent> ent, ref BoundUIOpenedEvent args)
+  void OnGeneratorMaterialAmountChanged(Entity<AnomalyGeneratorComponent> ent, ref MaterialAmountChangedEvent args)
+  void OnGenerateButtonPressed(Entity<AnomalyGeneratorComponent> ent, ref AnomalyGeneratorGenerateButtonPressedEvent args)
+  void OnGeneratingStartup(Entity<AnomalyGeneratorComponent> ent, ref ComponentStartup args)
+  void OnGeneratingFinished(EntityUid uid, AnomalyGeneratorComponent component)
+  void UpdateGenerator()
+  void OnExamined(Entity<AnomalyVesselComponent> ent, ref ExaminedEvent args)
+  void OnVesselShutdown(Entity<AnomalyVesselComponent> ent, ref ComponentShutdown args)
+  void OnVesselMapInit(Entity<AnomalyVesselComponent> ent, ref MapInitEvent args)
+  void OnVesselInteractUsing(Entity<AnomalyVesselComponent> ent, ref InteractUsingEvent args)
+  void OnVesselGetPointsPerSecond(Entity<AnomalyVesselComponent> ent, ref ResearchServerGetPointsPerSecondEvent args)
+  void OnVesselAnomalyShutdown(ref AnomalyShutdownEvent args)
+  void OnVesselAnomalyStabilityChanged(ref AnomalyStabilityChangedEvent args)
+  void UpdateVessels()
+  void OnMapInit(Entity<AnomalyComponent> anomaly, ref MapInitEvent args)
+  void OnShutdown(Entity<AnomalyComponent> anomaly, ref ComponentShutdown args)
+  void OnStartCollide(Entity<AnomalyComponent> anomaly, ref StartCollideEvent args)
+  void Update(float frameTime)
+  void SetBehavior(Entity<AnomalyComponent> anomaly, ProtoId<AnomalyBehaviorPrototype> behaviorProto)
+  void RemoveBehavior(Entity<AnomalyComponent> anomaly, ProtoId<AnomalyBehaviorPrototype> behaviorProto)

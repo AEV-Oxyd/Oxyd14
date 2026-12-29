@@ -1,0 +1,41 @@
+# AmbientSoundSystem (AmbientSoundSystem, SharedAmbientSoundSystem) | Audio
+Files:
+  [Shared] Content.Shared/Audio/SharedAmbientSoundSystem.cs
+  [Server] Content.Server/Audio/AmbientSoundSystem.cs
+  [Client] Content.Client/Audio/AmbientSoundSystem.cs
+Deps: AmbientSoundTreeSystem _treeSys, IConfigurationManager _cfg, IGameTiming _gameTiming, IOverlayManager _overlayManager, IPlayerManager _playerManager, IRobustRandom _random, PowerReceiverSystem _powerReceiver, SharedAudioSystem _audio, SharedTransformSystem _xformSystem
+Queries: AmbientSoundComponent _query
+Sub: [AmbientOnPoweredComponent] MapInitEvent->HandleMapInit, [AmbientOnPoweredComponent] PowerChangedEvent->HandlePowerChange, [AmbientOnPoweredComponent] PowerNetBatterySupplyEvent->HandlePowerSupply, [AmbientSoundComponent] ComponentGetState->GetCompState, [AmbientSoundComponent] ComponentHandleState->HandleCompState, [AmbientSoundComponent] ComponentShutdown->OnShutdown
+## Public
+[Shared]
+  void SetAmbience(EntityUid uid, bool value, AmbientSoundComponent? ambience = null)
+  void SetRange(EntityUid uid, float value, AmbientSoundComponent? ambience = null)
+  [protected] void QueueUpdate(EntityUid uid, AmbientSoundComponent ambience)
+  void SetVolume(EntityUid uid, float value, AmbientSoundComponent? ambience = null)
+  void SetSound(EntityUid uid, SoundSpecifier sound, AmbientSoundComponent? ambience = null)
+[Client]
+  bool IsActive(Entity<AmbientSoundComponent> component) // Is this AmbientSound actively playing right now?
+## Internals
+[Shared]
+  void Initialize()
+  void HandleCompState(EntityUid uid, AmbientSoundComponent component, ref ComponentHandleState args)
+  void GetCompState(EntityUid uid, AmbientSoundComponent component, ref ComponentGetState args)
+[Server]
+  void Initialize()
+  void HandleMapInit(EntityUid uid, AmbientOnPoweredComponent component, MapInitEvent args)
+  void HandlePowerSupply(EntityUid uid, AmbientOnPoweredComponent component, ref PowerNetBatterySupplyEvent args)
+  void HandlePowerChange(EntityUid uid, AmbientOnPoweredComponent component, ref PowerChangedEvent args)
+[Client]
+  [protected] void QueueUpdate(EntityUid uid, AmbientSoundComponent ambience)
+  void Initialize()
+  void OnShutdown(EntityUid uid, AmbientSoundComponent component, ref ComponentShutdown args)
+  void SetAmbienceGain(float value)
+  void SetCooldown(float value)
+  void SetAmbientCount(int value)
+  void SetAmbientRange(float value)
+  void Shutdown()
+  int PlayingCount(string countSound)
+  void Update(float frameTime)
+  void ClearSounds()
+  bool Callback(ref QueryState state, in ComponentTreeEntry<AmbientSoundComponent> value)
+  void ProcessNearbyAmbience(TransformComponent playerXform)

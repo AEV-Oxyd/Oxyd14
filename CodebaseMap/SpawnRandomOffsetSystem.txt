@@ -1,0 +1,8 @@
+# SpawnRandomOffsetSystem | Coordinates
+Files:
+  [Server] Content.Server/Coordinates/SpawnRandomOffsetSystem.cs
+Deps: RandomHelperSystem _randomHelper
+Sub: [SpawnRandomOffsetComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, SpawnRandomOffsetComponent component, MapInitEvent args)

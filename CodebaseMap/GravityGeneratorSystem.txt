@@ -1,0 +1,16 @@
+# GravityGeneratorSystem (GravityGeneratorSystem, SharedGravityGeneratorSystem) | Gravity
+Files:
+  [Shared] Content.Shared/Gravity/SharedGravityGeneratorSystem.cs
+  [Server] Content.Server/Gravity/GravityGeneratorSystem.cs
+Deps: GravitySystem _gravitySystem, SharedPointLightSystem _lights, SharedPopupSystem _popupSystem, SharedZLevelsSystem _zLevels
+Sub: [GravityGeneratorComponent] ChargedMachineActivatedEvent->OnActivated, [GravityGeneratorComponent] ChargedMachineDeactivatedEvent->OnDeactivated, [GravityGeneratorComponent] EntParentChangedMessage->OnParentChanged, [GravityGeneratorComponent] UnanchorAttemptEvent->OnUnanchorAttempt
+## Internals
+[Shared]
+  void Initialize()
+  void OnUnanchorAttempt(Entity<GravityGeneratorComponent> ent, ref UnanchorAttemptEvent args)
+[Server]
+  void Initialize()
+  void Update(float frameTime)
+  void OnActivated(Entity<GravityGeneratorComponent> ent, ref ChargedMachineActivatedEvent args)
+  void OnDeactivated(Entity<GravityGeneratorComponent> ent, ref ChargedMachineDeactivatedEvent args)
+  void OnParentChanged(EntityUid uid, GravityGeneratorComponent component, ref EntParentChangedMessage args)

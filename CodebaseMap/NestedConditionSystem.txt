@@ -1,0 +1,6 @@
+# NestedConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/NestedCondition.cs
+Deps: SharedEntityConditionsSystem _conditions
+## Internals
+  [protected] void Condition(Entity<TransformComponent> ent, ref EntityConditionEvent<NestedCondition> args)

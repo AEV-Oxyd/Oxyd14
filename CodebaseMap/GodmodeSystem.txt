@@ -1,0 +1,25 @@
+# GodmodeSystem (GodmodeSystem, SharedGodmodeSystem) | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/SharedGodmodeSystem.cs
+  [Server] Content.Server/Damage/Systems/GodmodeSystem.cs
+Sub: [GodmodeComponent] BeforeDamageChangedEvent->OnBeforeDamageChanged, [GodmodeComponent] BeforeOldStatusEffectAddedEvent->OnBeforeOldStatusEffect, [GodmodeComponent] BeforeStaminaDamageEvent->OnBeforeStaminaDamage, [GodmodeComponent] BeforeStatusEffectAddedEvent->OnBeforeStatusEffect, [GodmodeComponent] DestructionAttemptEvent->OnDestruction, [GodmodeComponent] GluedEffectAttemptEvent->OnGluedEffectAttemptEvent, [GodmodeComponent] IngestibleEvent->BeforeEdible, [GodmodeComponent] LubedEffectAttemptEvent->OnGluedEffectAttemptEvent, [GodmodeComponent] SlipAttemptEvent->OnSlipAttempt
+Raise: RejuvenateEvent
+## Public
+[Shared]
+  void EnableGodmode(EntityUid uid, GodmodeComponent? godmode = null)
+  void DisableGodmode(EntityUid uid, GodmodeComponent? godmode = null)
+  bool ToggleGodmode(EntityUid uid) // Toggles godmode for a given entity.
+[Server]
+  void EnableGodmode(EntityUid uid, GodmodeComponent? godmode = null)
+  void DisableGodmode(EntityUid uid, GodmodeComponent? godmode = null)
+## Internals
+  void Initialize()
+  void OnSlipAttempt(EntityUid uid, GodmodeComponent component, SlipAttemptEvent args)
+  void OnBeforeDamageChanged(EntityUid uid, GodmodeComponent component, ref BeforeDamageChangedEvent args)
+  void OnBeforeStatusEffect(EntityUid uid, GodmodeComponent component, ref BeforeStatusEffectAddedEvent args)
+  void OnBeforeOldStatusEffect(Entity<GodmodeComponent> ent, ref BeforeOldStatusEffectAddedEvent args)
+  void OnBeforeStaminaDamage(EntityUid uid, GodmodeComponent component, ref BeforeStaminaDamageEvent args)
+  void OnDestruction(Entity<GodmodeComponent> ent, ref DestructionAttemptEvent args)
+  void BeforeEdible(Entity<GodmodeComponent> ent, ref IngestibleEvent args)
+  void OnGluedEffectAttemptEvent(Entity<GodmodeComponent> entity, ref GluedEffectAttemptEvent args)
+  void OnGluedEffectAttemptEvent(Entity<GodmodeComponent> entity, ref LubedEffectAttemptEvent args)

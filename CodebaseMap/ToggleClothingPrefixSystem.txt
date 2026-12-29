@@ -1,0 +1,8 @@
+# ToggleClothingPrefixSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/ToggleClothingPrefixSystem.cs
+Deps: ClothingSystem _clothing
+Sub: [ToggleClothingPrefixComponent] ItemToggledEvent->OnToggled
+## Internals
+  void Initialize()
+  void OnToggled(Entity<ToggleClothingPrefixComponent> ent, ref ItemToggledEvent args)

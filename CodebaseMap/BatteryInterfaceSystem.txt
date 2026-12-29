@@ -1,0 +1,12 @@
+# BatteryInterfaceSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/BatteryInterfaceSystem.cs
+Deps: IAdminLogManager _adminLog, SharedBatterySystem _battery, UserInterfaceSystem _uiSystem
+## Internals
+  void Initialize()
+  void HandleSetInputBreaker(Entity<BatteryInterfaceComponent> ent, ref BatterySetInputBreakerMessage args)
+  void HandleSetOutputBreaker(Entity<BatteryInterfaceComponent> ent, ref BatterySetOutputBreakerMessage args)
+  void HandleSetChargeRate(Entity<BatteryInterfaceComponent> ent, ref BatterySetChargeRateMessage args)
+  void HandleSetDischargeRate(Entity<BatteryInterfaceComponent> ent, ref BatterySetDischargeRateMessage args)
+  void Update(float frameTime)
+  void UpdateUI(EntityUid uid, BatteryInterfaceComponent batteryInterface, BatteryComponent battery, PowerNetworkBatteryComponent netBattery)

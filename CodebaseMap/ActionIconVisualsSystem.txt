@@ -1,0 +1,5 @@
+# ActionIconVisualsSystem | Actions
+Files:
+  [Client] Content.Client/Actions/ActionIconVisualsSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, ActionComponent comp, ref AppearanceChangeEvent args)

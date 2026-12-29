@@ -1,0 +1,13 @@
+# DeathgaspSystem (DeathgaspSystem, SharedDeathgaspSystem) | Mobs
+Files:
+  [Shared] Content.Shared/Mobs/Systems/SharedDeathgaspSystem.cs
+  [Server] Content.Server/Mobs/DeathgaspSystem.cs
+Deps: ChatSystem _chat, StatusEffectsSystem _statusEffects
+Sub: [DeathgaspComponent] MobStateChangedEvent->OnMobStateChanged
+## Public
+[Shared]
+  bool Deathgasp(EntityUid uid, DeathgaspComponent? component = null) // Causes an entity to perform their deathgasp emote, if they have one. Returns true if su...
+[Server]
+  bool Deathgasp(EntityUid uid, DeathgaspComponent? component = null) // Causes an entity to perform their deathgasp emote, if they have one.
+## Internals
+  void OnMobStateChanged(Entity<DeathgaspComponent> ent, ref MobStateChangedEvent args)

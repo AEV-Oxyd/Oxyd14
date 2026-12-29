@@ -1,0 +1,6 @@
+# JitterEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/StatusEffects/JitterEntityEffectSystem.cs
+Deps: SharedJitteringSystem _jittering
+## Internals
+  [protected] void Effect(Entity<StatusEffectsComponent> entity, ref EntityEffectEvent<Jitter> args)

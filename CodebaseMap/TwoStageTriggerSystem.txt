@@ -1,0 +1,9 @@
+# TwoStageTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TwoStageTriggerSystem.cs
+Deps: IGameTiming _timing, TriggerSystem _triggerSystem
+Sub: [TwoStageTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<TwoStageTriggerComponent> ent, ref TriggerEvent args)
+  void Update(float frameTime)

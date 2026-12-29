@@ -42,6 +42,7 @@ public struct ClientHitClaimEntry
     public NetEntity Target;
     public MapCoordinates ClaimedHitPosition;
     public GameTick TargetTick;
+    public int ClaimedMapDepth;
 }
 
 [Serializable, NetSerializable]
@@ -54,6 +55,7 @@ public sealed class FiremodeClientsideFiredEvent : EntityEventArgs
     public GameTick clientTick;
     public uint firstProjectileId;
     public OxydLimb targetLimb = OxydLimb.Chest;
+    public NetEntity? AimedEntity;
     public List<ClientHitClaimEntry>? ImmediateHitscanClaims;
 }
 
@@ -70,6 +72,7 @@ public sealed class ClientProjectileHitClaimEvent : EntityEventArgs
     public MapCoordinates ClaimedHitPosition;
     public OxydLimb TargetLimb = OxydLimb.Chest;
     public GameTick TargetTick;
+    public int ClaimedMapDepth;
 }
 
 [Serializable, NetSerializable]

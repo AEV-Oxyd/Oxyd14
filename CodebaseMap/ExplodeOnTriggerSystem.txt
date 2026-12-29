@@ -1,0 +1,6 @@
+# ExplodeOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/ExplodeOnTriggerSystem.cs
+Deps: SharedExplosionSystem _explosion
+## Internals
+  [protected] void OnTrigger(Entity<ExplodeOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

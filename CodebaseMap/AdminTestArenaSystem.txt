@@ -1,0 +1,6 @@
+# AdminTestArenaSystem | Administration
+Files:
+  [Server] Content.Server/Administration/Systems/AdminTestArenaSystem.cs
+Deps: MapLoaderSystem _loader, MetaDataSystem _metaDataSystem, SharedMapSystem _maps
+## Public
+  (EntityUid Map, EntityUid? Grid) AssertArenaLoaded(ICommonSession admin)

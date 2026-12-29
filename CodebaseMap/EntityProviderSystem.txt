@@ -1,0 +1,32 @@
+# EntityProviderSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/EntityProviderSystem.{cs, API.cs}
+Deps: EntityWhitelistSystem _whitelist, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui
+Queries: EntityProviderComponent _providerQuery, StorageComponent _storageQuery
+Sub: [EntityProviderComponent] ActivateInWorldEvent->OnActivation, [EntityProviderComponent] AfterInteractEvent->OnAfterInteract, [EntityProviderComponent] ComponentInit->OnInit, [EntityProviderComponent] EjectSelectedEntities->OnEjectMessage, [EntityProviderComponent] ExaminedEvent->OnExamined, [EntityProviderComponent] GetVerbsEvent<AlternativeVerb>->OnGetVerbs, [EntityProviderComponent] GotReclaimedEvent->OnReclaimed, [EntityProviderComponent] InteractUsingEvent->OnInteractUsing, [EntityProviderComponent] MapInitEvent->OnMapInit, [EntityProviderComponent] SwitchSelectedEntity->OnSwitchMessage
+Raise: EntityProviderInsertCheckEvent
+## Public
+  bool TryInsertIntoProvider(Entity<EntityProviderComponent> provider, EntityUid target, EntityUid? user = null) // Attempts to insert an entity back into the entityStorage of the provider. They will be...
+  bool TryGetEntity(Entity<EntityProviderComponent?> provider, EntProtoId protoId, [NotNullWhen(true)] out EntityUid? entity) // Try to get an entity from the provider and spawn it.
+  bool TryGetEntities(Entity<EntityProviderComponent?> provider, EntProtoId protoId, [NotNullWhen(true)] out List<EntityUid>? entities, int? requestedAmount = null) // Try to get a list of entities of the same kind from the provider and spawn them.
+  bool TryGetEntityCounter(Entity<EntityProviderComponent?> provider, [NotNullWhen(true)] out IReadOnlyDictionary<EntProtoId, int>? entityCounter) // Returns a readonly Dictionary containing the EntProtoIds and their corresponding stored...
+  bool TryEjectEntities(Entity<EntityProviderComponent?> provider, EntProtoId protoId, [NotNullWhen(true)] out List<EntityUid>? entities, int? requestedAmount = null, EntityUid? user = null) // Attempts to spawn entities of a kind, and then eject them from the provider.
+  bool TryEjectEntity(Entity<EntityProviderComponent?> provider, EntProtoId protoId, [NotNullWhen(true)] out EntityUid? entity, int? requestedAmount = null, EntityUid? user = null) // Attempts to spawn an entity of a kind and eject it.
+  bool TryEjectEntityToHand(Entity<EntityProviderComponent?> provider, EntProtoId protoId, [NotNullWhen(true)] out EntityUid? entity, EntityUid user) // Attempts to spawn an entity of a kind, and then eject them to the hands of the user fro...
+  bool TrySelectEntity(Entity<EntityProviderComponent?> provider, EntProtoId protoId, EntityUid? user) // Attempts to switch the selected entity prototype id.
+## Internals
+  void OnInit(Entity<EntityProviderComponent> provider, ref ComponentInit args)
+  void OnMapInit(Entity<EntityProviderComponent> provider, ref MapInitEvent args)
+  void OnExamined(Entity<EntityProviderComponent> replacer, ref ExaminedEvent args)
+  void OnGetVerbs(Entity<EntityProviderComponent> provider, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnActivation(Entity<EntityProviderComponent> provider, ref ActivateInWorldEvent args)
+  void OnAfterInteract(Entity<EntityProviderComponent> provider, ref AfterInteractEvent args)
+  void OnInteractUsing(Entity<EntityProviderComponent> provider, ref InteractUsingEvent args)
+  void OnSwitchMessage(Entity<EntityProviderComponent> provider, ref SwitchSelectedEntity args)
+  void OnEjectMessage(Entity<EntityProviderComponent> provider, ref EjectSelectedEntities args)
+  void OnReclaimed(Entity<EntityProviderComponent> provider, ref GotReclaimedEvent args)
+  bool TryFillOtherProvider(Entity<EntityProviderComponent> provider, Entity<EntityProviderComponent> refillTarget, EntityUid? user = null)
+  bool TryFillFromStorage(Entity<EntityProviderComponent> refillTarget, Entity<StorageComponent?> storage, EntityUid? user = null)
+  IEnumerable<EntityUid> GetEntitiesFromContainer(Entity<EntityProviderComponent?> provider, EntProtoId protoId, int? requestedAmount = null)
+  void HandleAppearance(Entity<EntityProviderComponent?> provider)
+  bool IsProviderFull(Entity<EntityProviderComponent> provider, EntityUid? user = null)

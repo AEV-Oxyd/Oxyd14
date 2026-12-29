@@ -1,0 +1,28 @@
+# AnchorableSystem | Construction
+Files:
+  [Shared] Content.Shared/Construction/EntitySystems/AnchorableSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, PullingSystem _pulling, SharedAppearanceSystem _appearance, SharedMapSystem _map, SharedPopupSystem _popup, SharedToolSystem _tool, SharedTransformSystem _transformSystem, StationSystem _stationSystem, TagSystem _tagSystem
+Queries: PhysicsComponent _physicsQuery
+Sub: [AnchorOnlyOnStationComponent] AnchorAttemptEvent->OnAnchorOnStation, [AnchorableComponent] AnchorStateChangedEvent->OnAnchorStateChange, [AnchorableComponent] ComponentStartup->OnAnchorStartup, [AnchorableComponent] ExaminedEvent->OnAnchoredExamine, [AnchorableComponent] InteractUsingEvent->OnInteractUsing, [AnchorableComponent] TryAnchorCompletedEvent->OnAnchorComplete, [AnchorableComponent] TryUnanchorCompletedEvent->OnUnanchorComplete
+Raise: BeforeAnchoredEvent, BeforeUnanchoredEvent, UserAnchoredEvent, UserUnanchoredEvent
+## Public
+  void TryToggleAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid, AnchorableComponent? anchorable = null, TransformComponent? transform = null, PullableComponent? pullable = null, ToolComponent? usingTool = null) // Tries to toggle the anchored status of this component's owner. override is used due to...
+  bool CanAnchorAt(Entity<PhysicsComponent?> entity, EntityUid? user = null)
+  bool CanAnchorAt(Entity<PhysicsComponent?> entity, EntityCoordinates coordinates, EntityUid? user = null)
+  bool TileFree(EntityCoordinates coordinates, PhysicsComponent anchorBody) // Returns true if no hard anchored entities exist on the coordinate tile that would colli...
+  bool TileFree(Entity<MapGridComponent> grid, Vector2i gridIndices, int collisionLayer = 0, int collisionMask = 0) // Returns true if no hard anchored entities match the collision layer or mask specified.
+  bool TileFree(MapGridComponent grid, Vector2i gridIndices, int collisionLayer = 0, int collisionMask = 0)
+  bool AnyUnstackable(EntityUid uid, EntityCoordinates location) // Returns true if any unstackables are also on the corresponding tile.
+  bool AnyUnstackablesAnchoredAt(EntityCoordinates location)
+## Internals
+  void Initialize()
+  void OnAnchorStartup(EntityUid uid, AnchorableComponent comp, ComponentStartup args)
+  void OnAnchorOnStation(Entity<AnchorOnlyOnStationComponent> ent, ref AnchorAttemptEvent args)
+  void OnAnchorStateChange(EntityUid uid, AnchorableComponent comp, AnchorStateChangedEvent args)
+  void TryUnAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid, AnchorableComponent? anchorable = null, TransformComponent? transform = null, ToolComponent? usingTool = null)
+  void OnInteractUsing(EntityUid uid, AnchorableComponent anchorable, InteractUsingEvent args)
+  void OnAnchoredExamine(EntityUid uid, AnchorableComponent component, ExaminedEvent args)
+  void OnUnanchorComplete(EntityUid uid, AnchorableComponent component, TryUnanchorCompletedEvent args)
+  void OnAnchorComplete(EntityUid uid, AnchorableComponent component, TryAnchorCompletedEvent args)
+  void TryAnchor(EntityUid uid, EntityUid userUid, EntityUid usingUid, AnchorableComponent? anchorable = null, TransformComponent? transform = null, PullableComponent? pullable = null, ToolComponent? usingTool = null)
+  bool Valid(EntityUid uid, EntityUid userUid, EntityUid usingUid, bool anchoring, out string? failMessage, out float actualDelay, AnchorableComponent? anchorable = null, ToolComponent? usingTool = null)

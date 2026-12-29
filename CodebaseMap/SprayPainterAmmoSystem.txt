@@ -1,0 +1,9 @@
+# SprayPainterAmmoSystem | SprayPainter
+Files:
+  [Shared] Content.Shared/SprayPainter/SprayPainterAmmoSystem.cs
+Deps: SharedChargesSystem _charges, SharedPopupSystem _popup
+Sub: [SprayPainterAmmoComponent] AfterInteractEvent->OnAfterInteract, [SprayPainterAmmoComponent] ExaminedEvent->OnExamine
+## Internals
+  void Initialize()
+  void OnAfterInteract(Entity<SprayPainterAmmoComponent> ent, ref AfterInteractEvent args)
+  void OnExamine(Entity<SprayPainterAmmoComponent> ent, ref ExaminedEvent args)

@@ -1,0 +1,23 @@
+# ServerArrivalsSystem | Shuttles
+Files:
+  [Server] Content.Server/Shuttles/Systems/ServerArrivalsSystem.cs
+Deps: ActorSystem _actor, AntagSelectionSystem _antag, BiomeSystem _biomes, DeviceNetworkSystem _deviceNetworkSystem, IChatManager _chat, IConsoleHost _console, MapLoaderSystem _loader, MetaDataSystem _metaData, SharedMapSystem _mapSystem, SharedTransformSystem _transform, ShuttleSystem _shuttles, StationSystem _station
+Queries: ArrivalsBlacklistComponent _blacklistQuery, MobStateComponent _mobQuery, PendingClockInComponent _pendingQuery
+Sub: PlayerSpawnCompleteEvent->SendDirections, RoundStartingEvent->OnRoundStarting, [ArrivalsShuttleComponent] FTLCompletedEvent->OnArrivalsDocked, [ArrivalsShuttleComponent] FTLStartedEvent->OnArrivalsFTL, [ArrivalsShuttleComponent] FTLTagEvent->OnShuttleTag, [StationArrivalsComponent] StationPostInitEvent->OnStationPostInit
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void SetupArrivalsStation()
+  void SetArrivals(bool obj)
+  void SetupShuttle(EntityUid uid, StationArrivalsComponent component)
+  void OnRoundStarting(RoundStartingEvent ev)
+  void OnStationPostInit(EntityUid uid, StationArrivalsComponent component, ref StationPostInitEvent args)
+  void OnArrivalsFTL(EntityUid shuttleUid, ArrivalsShuttleComponent component, ref FTLStartedEvent args)
+  void OnArrivalsDocked(EntityUid uid, ArrivalsShuttleComponent component, ref FTLCompletedEvent args)
+  void DumpChildren(EntityUid uid, ref FTLStartedEvent args)
+  void FindDumpChildren(EntityUid uid, List<Entity<TransformComponent>> toDump)
+  void OnShuttleTag(EntityUid uid, ArrivalsShuttleComponent component, ref FTLTagEvent args)
+  void SendDirections(PlayerSpawnCompleteEvent ev)
+  bool TryTeleportToMapSpawn(EntityUid player, EntityUid stationId, TransformComponent? transform = null)
+  void ArrivalsCommand(IConsoleShell shell, string argstr, string[] args)
+  CompletionResult ArrivalsCompletion(IConsoleShell shell, string[] args)

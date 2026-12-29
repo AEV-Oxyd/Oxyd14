@@ -1,0 +1,39 @@
+# ThrusterSystem | Shuttles
+Files:
+  [Server] Content.Server/Shuttles/Systems/ThrusterSystem.cs
+  [Client] Content.Client/Shuttles/ThrusterSystem.cs
+Deps: AmbientSoundSystem _ambient, DamageableSystem _damageable, FixtureSystem _fixtureSystem, IGameTiming _timing, SharedAppearanceSystem _appearance, SharedMapSystem _mapSystem, SharedPointLightSystem _light, TurfSystem _turf
+Queries: AppearanceComponent _appearanceQuery, MultiZGridComponent _multiZGridQuery, MultiZGridDeckComponent _multiZDeckQuery, ThrusterComponent _thrusterQuery
+Sub: [ShuttleComponent] MassDataChangedEvent->OnShuttleMassChange, [ShuttleComponent] TileChangedEvent->OnShuttleTileChange, [ThrusterComponent] ActivateInWorldEvent->OnActivateThruster, [ThrusterComponent] AnchorStateChangedEvent->OnAnchorChange, [ThrusterComponent] ComponentInit->OnThrusterInit, [ThrusterComponent] ComponentShutdown->OnThrusterShutdown, [ThrusterComponent] EndCollideEvent->OnEndCollide, [ThrusterComponent] ExaminedEvent->OnThrusterExamine, [ThrusterComponent] IsHotEvent->OnIsHotEvent, [ThrusterComponent] MapInitEvent->OnMapInit, [ThrusterComponent] MoveEvent->OnRotate, [ThrusterComponent] PowerChangedEvent->OnPowerChange, [ThrusterComponent] StartCollideEvent->OnStartCollide
+## Public
+  void EnableThruster(EntityUid uid, ThrusterComponent component, TransformComponent? xform = null) // Tries to enable the thruster and turn it on. If it's already enabled it does nothing.
+  void DisableThruster(EntityUid uid, ThrusterComponent component, TransformComponent? xform = null, Angle? angle = null)
+  void DisableThruster(EntityUid uid, ThrusterComponent component, EntityUid? gridId, TransformComponent? xform = null, Angle? angle = null) // Tries to disable the thruster.
+  bool CanEnable(EntityUid uid, ThrusterComponent component)
+  void EnableLinearThrustDirection(ShuttleComponent component, DirectionFlag direction) // Considers a thrust direction as being active.
+  void DisableLinearThrustDirection(ShuttleComponent component, DirectionFlag direction) // Disables a thrust direction.
+  void DisableLinearThrusters(ShuttleComponent component)
+  void SetAngularThrustVisualState(ShuttleComponent component, bool on)
+## Internals
+[Server]
+  void Initialize()
+  void OnThrusterExamine(EntityUid uid, ThrusterComponent component, ExaminedEvent args)
+  void OnIsHotEvent(EntityUid uid, ThrusterComponent component, IsHotEvent args)
+  void OnShuttleTileChange(EntityUid uid, ShuttleComponent component, ref TileChangedEvent args)
+  void OnShuttleMassChange(Entity<ShuttleComponent> ent, ref MassDataChangedEvent args)
+  void OnActivateThruster(EntityUid uid, ThrusterComponent component, ActivateInWorldEvent args)
+  void UpdatePowerLoad(Entity<ThrusterComponent> ent, ApcPowerReceiverComponent? apcPowerReceiver = null)
+  void OnRotate(EntityUid uid, ThrusterComponent component, ref MoveEvent args)
+  void OnAnchorChange(EntityUid uid, ThrusterComponent component, ref AnchorStateChangedEvent args)
+  void OnThrusterInit(EntityUid uid, ThrusterComponent component, ComponentInit args)
+  void OnMapInit(Entity<ThrusterComponent> ent, ref MapInitEvent args)
+  void OnThrusterShutdown(EntityUid uid, ThrusterComponent component, ref ComponentShutdown args)
+  void OnPowerChange(EntityUid uid, ThrusterComponent component, ref PowerChangedEvent args)
+  void RefreshCenter(EntityUid uid, ShuttleComponent shuttle)
+  bool NozzleExposed(TransformComponent xform)
+  void OnStartCollide(EntityUid uid, ThrusterComponent component, ref StartCollideEvent args)
+  void OnEndCollide(EntityUid uid, ThrusterComponent component, ref EndCollideEvent args)
+  int GetFlagIndex(DirectionFlag flag)
+[Client]
+  [protected] void OnAppearanceChange(EntityUid uid, ThrusterComponent comp, ref AppearanceChangeEvent args)
+  void SetThrusting(EntityUid uid, bool value, SpriteComponent sprite)

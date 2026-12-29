@@ -56,7 +56,7 @@ public sealed partial class OxydGunComponent : Component
     // as they depend on linearity of execution. This is used for late-message recoil &
     // other features if they might get added and depend on past values for catching up
     public GameTick simulateAsTick;
-    [ViewVariables, AutoNetworkedField]
+    [DataField, ViewVariables, AutoNetworkedField]
     public bool safety = true;
 
     [ViewVariables, AutoNetworkedField] public bool bolted = true;
@@ -242,6 +242,8 @@ public sealed partial class LaserData
     [DataField]
     public float cost = default!;
 
+    [DataField]
+    public float speed = 24f;
 }
 
 [RegisterComponent, NetworkedComponent]
@@ -257,6 +259,43 @@ public sealed partial class OxydBulletComponent : Component
     public EntProtoId projectileEntity = default!;
     [DataField]
     public EntProtoId? casingEntity;
+
+    /// <summary>
+    /// Optional wall/window penetration override applied to the spawned projectile's
+    /// <see cref="OxydProjectilePenetrationComponent"/>. Negative = unlimited wall penetration.
+    /// </summary>
+    [DataField]
+    public int? MaxWallPenetrations;
+
+    /// <summary>
+    /// Optional override allowing the spawned projectile to penetrate anything.
+    /// </summary>
+    [DataField]
+    public bool? PenetrateAnything;
+
+    /// <summary>
+    /// Optional maximum travel distance override in meters.
+    /// </summary>
+    [DataField]
+    public float? MaxRange;
+
+    /// <summary>
+    /// Optional split-on-penetration overrides for the spawned projectile.
+    /// </summary>
+    [DataField]
+    public bool? SplitOnPenetration;
+
+    [DataField]
+    public EntProtoId? SplitProjectile;
+
+    [DataField]
+    public int? SplitCount;
+
+    [DataField]
+    public float? SplitSpreadDegrees;
+
+    [DataField]
+    public float? SplitMaxRange;
 }
 
 [RegisterComponent]

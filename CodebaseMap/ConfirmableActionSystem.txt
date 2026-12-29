@@ -1,0 +1,11 @@
+# ConfirmableActionSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ConfirmableActionSystem.cs
+Deps: IGameTiming _timing, SharedPopupSystem _popup
+Queries: ActionComponent _actionQuery
+Sub: [ConfirmableActionComponent] ActionAttemptEvent->OnAttempt
+## Internals
+  void Update(float frameTime)
+  void OnAttempt(Entity<ConfirmableActionComponent> ent, ref ActionAttemptEvent args)
+  void Prime(Entity<ConfirmableActionComponent> ent, EntityUid user)
+  void Unprime(Entity<ConfirmableActionComponent> ent)

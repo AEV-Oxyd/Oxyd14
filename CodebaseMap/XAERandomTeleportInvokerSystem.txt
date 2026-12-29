@@ -1,0 +1,6 @@
+# XAERandomTeleportInvokerSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAERandomTeleportInvokerSystem.cs
+Deps: IGameTiming _timing, SharedJointSystem _jointSystem, SharedPopupSystem _popup, SharedTransformSystem _xform
+## Internals
+  [protected] void OnActivated(Entity<XAERandomTeleportInvokerComponent> ent, ref XenoArtifactNodeActivatedEvent args)

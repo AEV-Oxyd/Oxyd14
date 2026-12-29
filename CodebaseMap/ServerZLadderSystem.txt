@@ -1,0 +1,8 @@
+# ServerZLadderSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Ladders/ServerZLadderSystem.cs
+Deps: PathfindingSystem _pathfinding
+Queries: TransformComponent _xformQuery, ZLadderComponent _ladderQuery
+Sub: ZLadderLinkChangedEvent->OnLadderLinkChanged
+## Internals
+  void OnLadderLinkChanged(ref ZLadderLinkChangedEvent args)

@@ -1,0 +1,11 @@
+# ClientStealthSystem | Stealth
+Files:
+  [Client] Content.Client/Stealth/ClientStealthSystem.cs
+Deps: SharedTransformSystem _transformSystem, SpriteSystem _sprite
+Sub: [InStealthComponent] BeforePostShaderRenderEvent->OnShaderRender, [InStealthComponent] ComponentShutdown->OnShutdown, [InStealthComponent] ComponentStartup->OnStartup
+## Internals
+  void Initialize()
+  void SetShader(Entity<InStealthComponent?, SpriteComponent?> ent, bool enabled)
+  void OnStartup(Entity<InStealthComponent> ent, ref ComponentStartup args)
+  void OnShutdown(Entity<InStealthComponent> ent, ref ComponentShutdown args)
+  void OnShaderRender(Entity<InStealthComponent> ent, ref BeforePostShaderRenderEvent args)

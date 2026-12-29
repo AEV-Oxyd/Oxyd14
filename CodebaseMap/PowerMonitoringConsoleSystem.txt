@@ -1,0 +1,37 @@
+# PowerMonitoringConsoleSystem (PowerMonitoringConsoleSystem, SharedPowerMonitoringConsoleSystem) | Power
+Files:
+  [Shared] Content.Shared/Power/SharedPowerMonitoringConsoleSystem.cs
+  [Server] Content.Server/Power/EntitySystems/PowerMonitoringConsoleSystem.cs
+Deps: SharedBatterySystem _battery, SharedMapSystem _sharedMapSystem, UserInterfaceSystem _userInterfaceSystem
+Sub: GameRuleEndedEvent->OnPowerGridCheckEnded, GameRuleStartedEvent->OnPowerGridCheckStarted, GridSplitEvent->OnGridSplit, [CableComponent] CableAnchorStateChangedEvent->OnCableAnchorStateChanged, [PowerMonitoringCableNetworksComponent] ComponentInit->OnCableNetworksInit, [PowerMonitoringCableNetworksComponent] EntParentChangedMessage->OnCableNetworksParentChanged, [PowerMonitoringConsoleComponent] BoundUIOpenedEvent->OnBoundUIOpened, [PowerMonitoringConsoleComponent] ComponentInit->OnConsoleInit, [PowerMonitoringConsoleComponent] EntParentChangedMessage->OnConsoleParentChanged, [PowerMonitoringConsoleComponent] PowerMonitoringConsoleMessage->OnPowerMonitoringConsoleMessage, [PowerMonitoringDeviceComponent] AnchorStateChangedEvent->OnDeviceAnchoringChanged, [PowerMonitoringDeviceComponent] NodeGroupsRebuilt->OnNodeGroupRebuilt
+## Public
+[Shared]
+  int GetFlag(Vector2i relativeTile) // Converts the chunk's tile into a bitflag for the slot.
+  Vector2i GetTileFromIndex(int index)
+[Server]
+  void OnCableAnchorStateChanged(EntityUid uid, CableComponent component, CableAnchorStateChangedEvent args)
+  void OnNodeGroupRebuilt(EntityUid uid, PowerMonitoringDeviceComponent component, NodeGroupsRebuilt args)
+## Internals
+  void Initialize()
+  void OnConsoleParentChanged(EntityUid uid, PowerMonitoringConsoleComponent component, EntParentChangedMessage args)
+  void OnCableNetworksInit(EntityUid uid, PowerMonitoringCableNetworksComponent component, ComponentInit args)
+  void OnCableNetworksParentChanged(EntityUid uid, PowerMonitoringCableNetworksComponent component, EntParentChangedMessage args)
+  void OnPowerMonitoringConsoleMessage(EntityUid uid, PowerMonitoringConsoleComponent component, PowerMonitoringConsoleMessage args)
+  void OnBoundUIOpened(EntityUid uid, PowerMonitoringConsoleComponent component, BoundUIOpenedEvent args)
+  void OnGridSplit(ref GridSplitEvent args)
+  void OnDeviceAnchoringChanged(EntityUid uid, PowerMonitoringDeviceComponent component, AnchorStateChangedEvent args)
+  void OnPowerGridCheckStarted(ref GameRuleStartedEvent ev)
+  void OnPowerGridCheckEnded(ref GameRuleEndedEvent ev)
+  void UpdateUIState(EntityUid uid, PowerMonitoringConsoleComponent component)
+  PowerStats GetPowerStats(EntityUid uid, PowerMonitoringDeviceComponent device)
+  float? GetBatteryLevel(EntityUid uid)
+  void GetSourcesForNode(EntityUid uid, Node node, out List<PowerMonitoringConsoleEntry> sources)
+  void GetLoadsForNode(EntityUid uid, Node node, out List<PowerMonitoringConsoleEntry> loads, List<EntityUid>? children = null)
+  void AssignEntityAsCollectionMaster(EntityUid uid, PowerMonitoringDeviceComponent? device = null, TransformComponent? xform = null, NodeContainerComponent? nodeContainer = null)
+  bool DevicesHaveMatchingNodes(NodeContainerComponent nodeContainerA, NodeContainerComponent nodeContainerB)
+  void UpdateCollectionChildMetaData(EntityUid child, EntityUid master)
+  void UpdateCollectionMasterMetaData(EntityUid master, int childCount)
+  Dictionary<Vector2i, PowerCableChunk> RefreshPowerCableGrid(EntityUid gridUid, MapGridComponent grid)
+  void UpdateFocusNetwork(EntityUid uid, PowerMonitoringCableNetworksComponent component, EntityUid gridUid, MapGridComponent grid, List<EntityUid> nodeList)
+  void RefreshPowerMonitoringConsole(EntityUid uid, PowerMonitoringConsoleComponent component)
+  void RefreshPowerMonitoringCableNetworks(EntityUid uid, PowerMonitoringCableNetworksComponent component)

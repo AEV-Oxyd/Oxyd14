@@ -1,0 +1,6 @@
+# LaunchOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/LaunchOnTriggerSystem.cs
+Deps: SharedPhysicsSystem _physics, SharedTransformSystem _transform
+## Internals
+  [protected] void OnTrigger(Entity<LaunchOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

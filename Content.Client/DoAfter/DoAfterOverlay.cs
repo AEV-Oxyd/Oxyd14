@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared.DoAfter;
 using Content.Client.UserInterface.Systems;
 using Robust.Client.GameObjects;
@@ -62,6 +63,11 @@ public sealed class DoAfterOverlay : Overlay
         _barTexture = _entManager.EntitySysManager.GetEntitySystem<SpriteSystem>().Frame0(sprite);
 
         _unshadedShader = protoManager.Index(UnshadedShader).Instance();
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye is not OxydZEye { IsPrimary: false };
     }
 
     protected override void Draw(in OverlayDrawArgs args)

@@ -1,0 +1,27 @@
+# SatiationSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/SatiationSystem.{cs, Proxy.cs}
+Deps: AlertsSystem _alerts, IGameTiming _timing
+Sub: [SatiationComponent] ComponentShutdown->OnShutdown, [SatiationComponent] MapInitEvent->OnMapInit, [SatiationComponent] RejuvenateEvent->OnRejuvenate, [SatiationComponent] SatiationUpdateEvent->UpdateAlertsOnSatiationUpdated
+Raise: SatiationUpdateEvent
+## Public
+  float? GetValueOrNull(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type) // Gets entity's current value of the satiation of type. If this entity does not have that...
+  void SetValue(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type, [ForbidLiteral] SatiationValue satiationValue) // Sets entity's current satiation of type to a value corresponding to satiationValue. If...
+  void SetValue(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type, float value)
+  void ModifyValue(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type, float amount) // Sets entity's current satiation of type to its current value plus amount. If this entit...
+  bool IsValueInRange(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type, [ForbidLiteral] SatiationValue? above = null, [ForbidLiteral] SatiationValue? below = null, float hypotheticalValueDelta = 0) // Returns whether or not the current value (plus optional hypotheticalValueDelta) is betw...
+  bool TryGetValueByThreshold<T>(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type, Dictionary<SatiationValue, T> valuesByThreshold, out T? result, out int? nextHigherThreshold, out int? nextLowerThreshold) // Returns the value for entity's current satiation value of the given type, as informed b...
+  TimeSpan? GetTimeToBound(Entity<SatiationComponent> entity, ProtoId<SatiationTypePrototype> type, int? upperBound, int? lowerBound) // Calculates when the given entity's satiation of the given type will evolve to either up...
+  StatusIconPrototype? GetStatusIconOrNull(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type) // Looks up the StatusIconPrototype appropriate for the given entity's Satiation of the sp...
+  int? GetMaximumValue(Entity<SatiationComponent> entity, [ForbidLiteral] ProtoId<SatiationTypePrototype> type) // Returns the MaximumValue of the given type for entity, or null if no such type exists.
+  void RemoveSatiationType(Entity<SatiationComponent?> entity, ProtoId<SatiationTypePrototype> type) // Removes an existing SatiationTypePrototype from the entity.
+## Internals
+  void Update(float frameTime)
+  void OnMapInit(Entity<SatiationComponent> entity, ref MapInitEvent args)
+  void OnShutdown(Entity<SatiationComponent> entity, ref ComponentShutdown args)
+  void OnRejuvenate(Entity<SatiationComponent> entity, ref RejuvenateEvent args)
+  void UpdateAlertsOnSatiationUpdated(Entity<SatiationComponent> entity, ref SatiationUpdateEvent args)
+  float CalculateCurrentValue(Satiation satiation, SatiationPrototype proto)
+  TimeSpan? EvolvesToTargetAt(Satiation satiation, SatiationPrototype proto, int target)
+  void SetAuthoritativeValue(Entity<SatiationComponent> entity, Satiation satiation, SatiationPrototype proto, float value)
+  void UpdateAlerts(Entity<SatiationComponent> entity, Satiation satiation, SatiationPrototype proto)

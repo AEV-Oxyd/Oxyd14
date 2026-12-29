@@ -1,0 +1,8 @@
+# ItemTogglePrefixSystem | Item
+Files:
+  [Shared] Content.Shared/Item/ItemToggle/ItemTogglePrefixSystem.cs
+Deps: SharedItemSystem _item
+Sub: [ItemTogglePrefixComponent] ItemToggledEvent->OnToggled
+## Internals
+  void Initialize()
+  void OnToggled(Entity<ItemTogglePrefixComponent> ent, ref ItemToggledEvent args)

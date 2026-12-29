@@ -1,0 +1,45 @@
+# SanitySystem (SanitySystem, SharedSanitySystem) | _Oxyd/Sanity
+Files:
+  [Shared] Content.Shared/_Oxyd/Sanity/SharedSanitySystem.cs
+  [Server] Content.Server/_Oxyd/SanityInsightAndResting/SanitySystem.cs
+Deps: IPlayerManager _players, IRobustRandom _random, MindSystem _mind, MobStateSystem _mobState, ObjectivesSystem _objectives, ServerOxydHelpers _helpers, ServerRadialMenuSystem _radials, ServerSkillSystem _skills
+Sub: RequestInternalFocusEvent->HandleInternalFocusRequest, [InfluenceSanityOnTasteComponent] FlavorProfileModificationEvent->OnBite, [InfluenceSanityOnViewComponent] ComponentInit->OnInfluencerInit, [ObjectiveGiveInsightComponent] ObjectiveCompletedEvent->ObjectiveGiveInsight, [ObjectiveGiveRestComponent] ObjectiveCompletedEvent->ObjectiveGiveRest, [SanityComponent] BlindnessChangedEvent->OnBlindnessChanged, [SanityComponent] ComponentInit->OnSanityInit, [SanityComponent] ComponentShutdown->OnSanityShutdown, [SanityComponent] ComponentStartup->OnSanityStartup, [SanityComponent] MindAddedMessage->OnMindAdded, [SanityComponent] MobStateChangedEvent->OnMobStateChanged, [SanityComponent] ObjectiveProgressChangedEvent->OnDesireProgressChanged, [SanityComponent] RejuvenateEvent->OnRejuvenate, [SanityComponent] ViewTickEvent->OnSanityTick
+Raise: OddityUsedEvent
+## Public
+[Shared]
+  float GetSanityPercent(SanityComponent comp) // Returns normalized sanity in [0, 1] relative to MinSanity and MaxSanity.
+  int GetSanityIconStateIndex(SanityComponent comp, int maxState = 6) // Maps sanity percentage to an icon severity index from 0 (full sanity) to maxState (crit...
+  bool CanFocusInsight(SanityComponent comp) // Returns true if the entity currently has either a completed rest ready to claim or an u...
+[Server]
+  SanityModifier GetModifier(SanityComponent comp, SanitySource source)
+  void SetModifier(Entity<SanityComponent> ent, SanitySource source, SanityModifier modifier)
+  bool FulfillRest(Entity<SanityComponent> ent, float gainModifier = 1f, int baseGain = DefaultRestBaseGain, int topGain = DefaultRestTopGain, bool useEarlyFocus = false)
+  bool UseInternalFocus(Entity<SanityComponent> ent, float gainMod = 1f, int baseGain = DefaultInternalBaseGain, int topGain = DefaultInternalTopGain)
+  bool UseOddity(Entity<SanityComponent> ent, EntityUid target, float gainMod = 1f, bool requireOwnership = true)
+  float ApplySanityDelta(Entity<SanityComponent> ent, SanitySource type, float amount)
+  bool TryGiveRestObjective(Entity<SanityComponent> ent)
+  void GiveInsight(Entity<SanityComponent> ent, float amount)
+  void UpdateDesireData(Entity<SanityComponent> ent)
+## Internals
+  void Initialize()
+  void OnSanityInit(Entity<SanityComponent> ent, ref ComponentInit args)
+  void OnSanityStartup(Entity<SanityComponent> ent, ref ComponentStartup args)
+  void OnSanityShutdown(Entity<SanityComponent> ent, ref ComponentShutdown args)
+  void OnMobStateChanged(Entity<SanityComponent> ent, ref MobStateChangedEvent args)
+  void OnBlindnessChanged(Entity<SanityComponent> ent, ref BlindnessChangedEvent args)
+  void OnMindAdded(Entity<SanityComponent> ent, ref MindAddedMessage args)
+  void OnRejuvenate(Entity<SanityComponent> ent, ref RejuvenateEvent args)
+  void OnInfluencerInit(Entity<InfluenceSanityOnViewComponent> ent, ref ComponentInit args)
+  void OnBite(Entity<InfluenceSanityOnTasteComponent> ent, ref FlavorProfileModificationEvent args)
+  void OnSanityTick(Entity<SanityComponent> ent, ref ViewTickEvent args)
+  void OnDesireProgressChanged(Entity<SanityComponent> ent, ref ObjectiveProgressChangedEvent args)
+  void ObjectiveGiveInsight(Entity<ObjectiveGiveInsightComponent> ent, ref ObjectiveCompletedEvent args)
+  void ObjectiveGiveRest(Entity<ObjectiveGiveRestComponent> ent, ref ObjectiveCompletedEvent args)
+  void HandleInternalFocusRequest(RequestInternalFocusEvent args, EntitySessionEventArgs sesh)
+  void ClearDesireFields(Entity<SanityComponent> ent)
+  bool TryConsumeRestCharge(Entity<SanityComponent> ent, bool useEarlyFocus)
+  bool HasActiveDesire(SanityComponent comp)
+  bool CanUseOddity(EntityUid user, EntityUid oddity)
+  bool IsOddityOwnedBy(EntityUid user, EntityUid oddity)
+  bool CanReceiveViewSanity(EntityUid uid)
+  void UpdateViewTickerState(Entity<SanityComponent> ent)

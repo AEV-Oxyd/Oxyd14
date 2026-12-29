@@ -1,0 +1,16 @@
+# FrictionContactsSystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/FrictionContactsSystem.cs
+Deps: MovementSpeedModifierSystem _speedModifierSystem, SharedGravitySystem _gravity, SharedPhysicsSystem _physics
+Sub: [FrictionContactsComponent] ComponentShutdown->OnShutdown, [FrictionContactsComponent] EndCollideEvent->OnEntityExit, [FrictionContactsComponent] StartCollideEvent->OnEntityEnter, [FrictionModifiedByContactComponent] RefreshFrictionModifiersEvent->OnRefreshFrictionModifiers
+## Public
+  void ChangeFrictionModifiers(EntityUid uid, float friction, FrictionContactsComponent? component = null)
+  void ChangeFrictionModifiers(EntityUid uid, float mobFriction, float? mobFrictionNoInput, float? acceleration, FrictionContactsComponent? component = null)
+  void AddModifiedEntity(EntityUid uid)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnShutdown(EntityUid uid, FrictionContactsComponent component, ref ComponentShutdown args)
+  void OnRefreshFrictionModifiers(Entity<FrictionModifiedByContactComponent> entity, ref RefreshFrictionModifiersEvent args)
+  void OnEntityExit(EntityUid uid, FrictionContactsComponent component, ref EndCollideEvent args)
+  void OnEntityEnter(EntityUid uid, FrictionContactsComponent component, ref StartCollideEvent args)

@@ -1,0 +1,6 @@
+# FlammableEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Atmos/FlammableEntityEffectSystem.cs
+Deps: FlammableSystem _flammable
+## Internals
+  [protected] void Effect(Entity<FlammableComponent> entity, ref EntityEffectEvent<Flammable> args)

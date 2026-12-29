@@ -1,0 +1,7 @@
+# DamageRandomPopupSystem | Damage
+Files:
+  [Server] Content.Server/Damage/Systems/DamageRandomPopupSystem.cs
+Deps: IRobustRandom _random, PopupSystem _popupSystem
+Sub: [DamageRandomPopupComponent] DamageDealtEvent->OnDamageChange
+## Internals
+  void OnDamageChange(Entity<DamageRandomPopupComponent> ent, ref DamageDealtEvent args)

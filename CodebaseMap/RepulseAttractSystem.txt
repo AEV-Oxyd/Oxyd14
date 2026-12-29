@@ -1,0 +1,13 @@
+# RepulseAttractSystem | RepulseAttract
+Files:
+  [Shared] Content.Shared/RepulseAttract/RepulseAttractSystem.cs
+Deps: EntityLookupSystem _lookup, EntityWhitelistSystem _whitelist, SharedTransformSystem _xForm, ThrowingSystem _throw, UseDelaySystem _delay
+Queries: PhysicsComponent _physicsQuery
+Sub: [RepulseAttractComponent] MeleeHitEvent->OnMeleeAttempt, [RepulseAttractComponent] RepulseAttractActionEvent->OnRepulseAttractAction
+## Public
+  bool TryRepulseAttract(Entity<RepulseAttractComponent> ent, EntityUid user)
+  bool TryRepulseAttract(MapCoordinates position, EntityUid? user, float speed, float range, EntityWhitelist? whitelist = null, CollisionGroup layer = CollisionGroup.SingularityLayer)
+## Internals
+  void Initialize()
+  void OnMeleeAttempt(Entity<RepulseAttractComponent> ent, ref MeleeHitEvent args)
+  void OnRepulseAttractAction(Entity<RepulseAttractComponent> ent, ref RepulseAttractActionEvent args)

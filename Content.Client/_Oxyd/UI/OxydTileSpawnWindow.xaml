@@ -1,0 +1,86 @@
+<DefaultWindow xmlns="https://spacestation14.io"
+               xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+               xmlns:graphics="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
+               Title="Tile Spawn Menu"
+               MinSize="360 440"
+               SetSize="420 560">
+    <controls:ContentBoxContainer Orientation="Vertical"
+                                  SeparationOverride="6"
+                                  Margin="6"
+                                  HorizontalExpand="True"
+                                  VerticalExpand="True">
+        <controls:ContentBoxContainer Orientation="Horizontal"
+                                      SeparationOverride="4"
+                                      HorizontalExpand="True">
+            <controls:ContentLineEdit Name="SearchBar"
+                                      Access="Public"
+                                      PlaceHolder="Search tiles by name or ID..."
+                                      MinHeight="28"
+                                      HorizontalExpand="True" />
+            <controls:ContentButton Name="ClearButton"
+                                    Access="Public"
+                                    Text="Clear"
+                                    Disabled="True"
+                                    MinHeight="28"
+                                    MinWidth="50" />
+            <controls:ContentButton Name="GridToggleButton"
+                                    Access="Public"
+                                    Text="Grid"
+                                    ToggleMode="True"
+                                    MinHeight="28"
+                                    MinWidth="48" />
+        </controls:ContentBoxContainer>
+
+        <controls:ContentBoxContainer Orientation="Horizontal"
+                                      SeparationOverride="6"
+                                      HorizontalExpand="True">
+            <controls:ContentButton Name="EraseButton"
+                                    Access="Public"
+                                    Text="Erase (Space)"
+                                    ToggleMode="True"
+                                    MinHeight="26"
+                                    HorizontalExpand="True" />
+            <controls:ContentButton Name="MirroredButton"
+                                    Access="Public"
+                                    Text="Mirror"
+                                    ToggleMode="True"
+                                    Disabled="True"
+                                    MinHeight="26"
+                                    MinWidth="68" />
+            <controls:ContentLabel Name="RotationLabel"
+                                   Access="Public"
+                                   Text="South"
+                                   MinWidth="48"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+        </controls:ContentBoxContainer>
+
+        <controls:ContentPanelContainer HorizontalExpand="True"
+                                        VerticalExpand="True"
+                                        RectClipContent="True">
+            <controls:ContentPanelContainer.PanelOverride>
+                <graphics:StyleBoxFlat BackgroundColor="#1B1C20"
+                                       BorderColor="#3A3D46"
+                                       BorderThickness="1"
+                                       ContentMarginTopOverride="4"
+                                       ContentMarginBottomOverride="4"
+                                       ContentMarginLeftOverride="4"
+                                       ContentMarginRightOverride="4" />
+            </controls:ContentPanelContainer.PanelOverride>
+            <controls:ContentRecyclerView Name="TileRecycler"
+                                          Access="Public"
+                                          HorizontalExpand="True"
+                                          VerticalExpand="True"
+                                          RectClipContent="True"
+                                          ItemHeight="34"
+                                          Separation="2"
+                                          EmptyText="No matching tiles found." />
+        </controls:ContentPanelContainer>
+
+        <controls:ContentLabel Name="ResultCountLabel"
+                               Access="Public"
+                               Text="0 tiles"
+                               StyleClasses="LabelKeyText"
+                               HorizontalExpand="True" />
+    </controls:ContentBoxContainer>
+</DefaultWindow>

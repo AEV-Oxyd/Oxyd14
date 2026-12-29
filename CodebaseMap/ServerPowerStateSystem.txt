@@ -1,0 +1,9 @@
+# ServerPowerStateSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/ServerPowerStateSystem.cs
+Queries: PowerConsumerComponent _powerConsumerQuery
+Sub: [PowerStateComponent] ComponentStartup->OnComponentStartup, [PowerStateComponent] PowerConsumerReceivedChanged->ReceivedChanged
+## Internals
+  void OnComponentStartup(Entity<PowerStateComponent> ent, ref ComponentStartup args)
+  void ReceivedChanged(Entity<PowerStateComponent> ent, ref PowerConsumerReceivedChanged args)
+  [protected] bool SetPowerLoadGetHasPower(Entity<PowerStateComponent> ent, bool isWorking)

@@ -1,0 +1,9 @@
+# SurvivorRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/SurvivorRuleSystem.cs
+Deps: AliveHumanoidTargetSystem _target, AntagSelectionSystem _antag, MobStateSystem _mobState, SharedEmergencyShuttleSystem _eShuttle, SharedRoleSystem _role, SharedTransformSystem _xform, TagSystem _tag
+Sub: [SurvivorRoleComponent] GetBriefingEvent->OnGetBriefing
+## Internals
+  [protected] void Started(Entity<SurvivorRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+  void OnGetBriefing(Entity<SurvivorRoleComponent> ent, ref GetBriefingEvent args)
+  [protected] void AppendRoundEndText(Entity<SurvivorRuleComponent> rule, ref RoundEndTextAppendEvent args)

@@ -1,0 +1,17 @@
+# PlaceableSurfaceSystem | Placeable
+Files:
+  [Shared] Content.Shared/Placeable/PlaceableSurfaceSystem.cs
+Deps: IGameTiming _timing, SharedHandsSystem _handsSystem, SharedTransformSystem _transformSystem
+Sub: [PlaceableSurfaceComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [PlaceableSurfaceComponent] DumpEvent->OnDump, [PlaceableSurfaceComponent] GetDumpableVerbEvent->OnGetDumpableVerb, [PlaceableSurfaceComponent] StorageAfterCloseEvent->OnStorageAfterClose, [PlaceableSurfaceComponent] StorageAfterOpenEvent->OnStorageAfterOpen, [PlaceableSurfaceComponent] StorageInteractUsingAttemptEvent->OnStorageInteractUsingAttempt
+## Public
+  void SetPlaceable(EntityUid uid, bool isPlaceable, PlaceableSurfaceComponent? surface = null)
+  void SetPlaceCentered(EntityUid uid, bool placeCentered, PlaceableSurfaceComponent? surface = null)
+  void SetPositionOffset(EntityUid uid, Vector2 offset, PlaceableSurfaceComponent? surface = null)
+## Internals
+  void Initialize()
+  void OnAfterInteractUsing(EntityUid uid, PlaceableSurfaceComponent surface, AfterInteractUsingEvent args)
+  void OnStorageInteractUsingAttempt(Entity<PlaceableSurfaceComponent> ent, ref StorageInteractUsingAttemptEvent args)
+  void OnStorageAfterOpen(Entity<PlaceableSurfaceComponent> ent, ref StorageAfterOpenEvent args)
+  void OnStorageAfterClose(Entity<PlaceableSurfaceComponent> ent, ref StorageAfterCloseEvent args)
+  void OnGetDumpableVerb(Entity<PlaceableSurfaceComponent> ent, ref GetDumpableVerbEvent args)
+  void OnDump(Entity<PlaceableSurfaceComponent> ent, ref DumpEvent args)

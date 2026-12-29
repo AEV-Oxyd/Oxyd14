@@ -1,0 +1,11 @@
+# ChemicalPayloadSystem | Payload
+Files:
+  [Shared] Content.Shared/Payload/EntitySystems/ChemicalPayloadSystem.cs
+Deps: ItemSlotsSystem _itemSlotsSystem, SharedAppearanceSystem _appearance
+Sub: [ChemicalPayloadComponent] ComponentInit->OnComponentInit, [ChemicalPayloadComponent] ComponentRemove->OnComponentRemove, [ChemicalPayloadComponent] EntInsertedIntoContainerMessage->OnContainerModified, [ChemicalPayloadComponent] EntRemovedFromContainerMessage->OnContainerModified
+## Internals
+  void Initialize()
+  void OnContainerModified(EntityUid uid, ChemicalPayloadComponent component, ContainerModifiedMessage args)
+  void UpdateAppearance(EntityUid uid, ChemicalPayloadComponent? component = null, AppearanceComponent? appearance = null)
+  void OnComponentInit(EntityUid uid, ChemicalPayloadComponent payload, ComponentInit args)
+  void OnComponentRemove(EntityUid uid, ChemicalPayloadComponent payload, ComponentRemove args)

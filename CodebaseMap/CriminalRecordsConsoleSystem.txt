@@ -1,0 +1,19 @@
+# CriminalRecordsConsoleSystem (CriminalRecordsConsoleSystem, SharedCriminalRecordsConsoleSystem) | CriminalRecords
+Files:
+  [Shared] Content.Shared/CriminalRecords/Systems/SharedCriminalRecordsConsoleSystem.cs
+  [Server] Content.Server/CriminalRecords/Systems/CriminalRecordsConsoleSystem.cs
+Deps: AccessReaderSystem _access, CriminalRecordsSystem _criminalRecords, ISharedAdminLogManager _adminLogger, IdentitySystem _identity, PopupSystem _popup, RadioSystem _radio, ServerStationSystem _station, SharedCriminalRecordsSystem _criminalRecords, StationRecordsSystem _records, StationSystem _station, UserInterfaceSystem _ui
+Sub: [CriminalRecordsConsoleComponent] GeneralRecordCreatedEvent->UpdateUserInterface, [CriminalRecordsConsoleComponent] RecordModifiedEvent->UpdateUserInterface
+## Public
+  void CheckNewIdentity(EntityUid uid) // Checks if the new identity's name has a criminal record attached to it, and gives the e...
+## Internals
+  void Initialize()
+  void UpdateUserInterface<T>(Entity<CriminalRecordsConsoleComponent> ent, ref T args)
+  void OnKeySelected(Entity<CriminalRecordsConsoleComponent> ent, ref SelectStationRecord msg)
+  void OnStatusFilterPressed(Entity<CriminalRecordsConsoleComponent> ent, ref CriminalRecordSetStatusFilter msg)
+  void OnFiltersChanged(Entity<CriminalRecordsConsoleComponent> ent, ref SetStationRecordFilter msg)
+  void OnChangeStatus(Entity<CriminalRecordsConsoleComponent> ent, ref CriminalRecordChangeStatus msg)
+  void OnAddHistory(Entity<CriminalRecordsConsoleComponent> ent, ref CriminalRecordAddHistory msg)
+  void OnDeleteHistory(Entity<CriminalRecordsConsoleComponent> ent, ref CriminalRecordDeleteHistory msg)
+  void UpdateUserInterface(Entity<CriminalRecordsConsoleComponent> ent)
+  bool CheckSelected(Entity<CriminalRecordsConsoleComponent> ent, EntityUid user, [NotNullWhen(true)] out EntityUid? mob, [NotNullWhen(true)] out StationRecordKey? key)

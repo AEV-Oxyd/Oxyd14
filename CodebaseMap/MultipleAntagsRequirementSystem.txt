@@ -1,0 +1,7 @@
+# MultipleAntagsRequirementSystem | Objectives
+Files:
+  [Shared] Content.Shared/Objectives/Systems/MultipleAntagsRequirementSystem.cs
+Deps: AntagSelectionSystem _antagSelection
+Sub: [MultipleAntagsRequirementComponent] RequirementCheckEvent->OnCheck
+## Internals
+  void OnCheck(EntityUid uid, MultipleAntagsRequirementComponent comp, ref RequirementCheckEvent args)

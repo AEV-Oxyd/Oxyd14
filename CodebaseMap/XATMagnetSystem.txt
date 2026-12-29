@@ -1,0 +1,9 @@
+# XATMagnetSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAT/XATMagnetSystem.cs
+Deps: EntityLookupSystem _lookup, SharedTransformSystem _transform
+Sub: SalvageMagnetActivatedEvent->OnMagnetActivated
+## Internals
+  void Initialize()
+  [protected] void UpdateXAT(Entity<XenoArtifactComponent> artifact, Entity<XATMagnetComponent, XenoArtifactNodeComponent> node, float frameTime)
+  void OnMagnetActivated(ref SalvageMagnetActivatedEvent args)

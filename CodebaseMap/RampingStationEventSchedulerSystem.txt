@@ -1,0 +1,10 @@
+# RampingStationEventSchedulerSystem | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/RampingStationEventSchedulerSystem.cs
+Deps: EventManagerSystem _event, IRobustRandom _random, ServerGameTicker _gameTicker
+## Public
+  float GetChaosModifier(Entity<RampingStationEventSchedulerComponent> ent) // Returns the ChaosModifier which increases as round time increases to a point.
+## Internals
+  [protected] void Started(Entity<RampingStationEventSchedulerComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void ActiveTick(EntityUid entityUid, RampingStationEventSchedulerComponent component, GameRuleComponent gameRuleComponent, float frameTime)
+  void PickNextEventTime(Entity<RampingStationEventSchedulerComponent> ent)

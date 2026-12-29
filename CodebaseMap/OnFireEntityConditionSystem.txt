@@ -1,0 +1,5 @@
+# OnFireEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Atmos/OnFireEntityConditionSystem.cs
+## Internals
+  [protected] void Condition(Entity<FlammableComponent> entity, ref EntityConditionEvent<OnFireCondition> args)

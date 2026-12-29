@@ -1,0 +1,12 @@
+# ContainerAirSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/ContainerAirSystem.cs
+Deps: SharedContainerSystem _containers
+Sub: [ContainerAirComponent] ComponentInit->OnComponentInit, [TransformComponent] AtmosExposedGetAirEvent->OnGetAir
+## Public
+  bool TryGetAir(Entity<ContainerAirComponent?> ent, [NotNullWhen(true)] out GasMixture? air) // Gets an entity's stored mixture without creating or resetting it.
+  bool TryGetAirtightAir(Entity<ContainerAirComponent?> ent, [NotNullWhen(true)] out GasMixture? air) // Gets an entity's stored air mixture if its air store is airtight.
+  bool TryGetAirFor(Entity<TransformComponent?> ent, [NotNullWhen(true)] out GasMixture? air) // Gets the nearest airtight mixture in an entity's container chain.
+## Internals
+  void OnComponentInit(Entity<ContainerAirComponent> ent, ref ComponentInit args)
+  void OnGetAir(Entity<TransformComponent> ent, ref AtmosExposedGetAirEvent args)

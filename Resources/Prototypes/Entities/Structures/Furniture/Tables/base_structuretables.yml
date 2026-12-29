@@ -18,6 +18,11 @@
         - TableMask
         layer:
         - TableLayer
+        - BulletImpassable
+  - type: ZHeightBounds
+    zMin: 0.26
+    zMax: 0.36
+    blocksProjectiles: true
   - type: SpriteFade
   - type: Sprite
   - type: Icon
@@ -59,6 +64,11 @@
         layer:
         - TableLayer
         - LowImpassable
+        - BulletImpassable
+  - type: ZHeightBounds
+    zMin: 0.00
+    zMax: 0.44
+    blocksProjectiles: true
   - type: IconSmooth
     key: counter
     states:

@@ -1,0 +1,6 @@
+# UncuffOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/UncuffOnTriggerSystem.cs
+Deps: SharedCuffableSystem _cuffable
+## Internals
+  [protected] void OnTrigger(Entity<UncuffOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

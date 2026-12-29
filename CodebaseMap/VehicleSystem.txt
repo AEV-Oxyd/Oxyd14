@@ -1,0 +1,53 @@
+# VehicleSystem | Vehicle
+Files:
+  [Shared] Content.Shared/Vehicle/Systems/VehicleSystem.{cs, Entry.cs, Key.cs, Operator.cs}
+Deps: ActionBlockerSystem _actionBlocker, DamageableSystem _damageable, EntityWhitelistSystem _entityWhitelist, IGameTiming _timing, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedEyeSystem _eye, SharedHandsSystem _hands, SharedMoverController _mover, SharedPopupSystem _popup, SharedVirtualItemSystem _virtualItem
+Queries: AppearanceComponent _appearanceQuery, HandsComponent _handsQuery, InputMoverComponent _inputMoverQuery, InteractionRelayComponent _interactionRelayQuery, MovementRelayTargetComponent _movementRelayQuery, RelayInputMoverComponent _relayInputMoverQuery, VehicleComponent _vehicleQuery, VehicleHandBlockerComponent _handBlockerQuery, VehicleOperatorComponent _operatorQuery
+Sub: [ContainerVehicleComponent] EntInsertedIntoContainerMessage->OnContainerEntInserted, [ContainerVehicleComponent] EntRemovedFromContainerMessage->OnContainerEntRemoved, [ContainerVehicleEntryComponent] CanDropTargetEvent->OnCanDragDrop, [ContainerVehicleEntryComponent] ContainerVehicleEntryEvent->OnEntryCompleted, [ContainerVehicleEntryComponent] ContainerVehicleExitEvent->OnExitCompleted, [ContainerVehicleEntryComponent] DragDropTargetEvent->OnDragDrop, [ContainerVehicleEntryComponent] GetVerbsEvent<AlternativeVerb>->OnAlternativeVerb, [GenericKeyedVehicleComponent] ContainerIsInsertingAttemptEvent->OnGenericKeyedInsertAttempt, [GenericKeyedVehicleComponent] EntInsertedIntoContainerMessage->OnGenericKeyedEntInserted, [GenericKeyedVehicleComponent] EntRemovedFromContainerMessage->OnGenericKeyedEntRemoved, [GenericKeyedVehicleComponent] VehicleCanRunEvent->OnGenericKeyedCanRun, [StrapVehicleComponent] StrappedEvent->OnVehicleStrapped, [StrapVehicleComponent] UnstrappedEvent->OnVehicleUnstrapped, [VehicleComponent] BeforeDamageChangedEvent->OnBeforeDamageChanged, [VehicleComponent] ComponentShutdown->OnVehicleShutdown, [VehicleComponent] GetAdditionalAccessEvent->OnVehicleGetAdditionalAccess, [VehicleComponent] UpdateCanMoveEvent->OnVehicleUpdateCanMove, [VehicleComponent] VehicleOperatorSetEvent->OnVehicleOperatorSet, [VehicleOperatorComponent] AttackAttemptEvent->OnOperatorAttackAttempt, [VehicleOperatorComponent] CanAttackFromContainerEvent->OnOperatorCanAttackFromContainer, [VehicleOperatorComponent] ComponentShutdown->OnOperatorShutdown, [VehicleOperatorComponent] UpdateCanMoveEvent->OnOperatorUpdateCanMove
+Raise: ContainerVehicleExitAttemptEvent, OnVehicleEnteredEvent, OnVehicleExitedEvent, VehicleCanRunEvent, VehicleOperatorSetEvent
+## Public
+  bool TryGetOperatorContainer(Entity<ContainerVehicleComponent?> vehicle, [NotNullWhen(true)] out BaseContainer? container) // Attempts to get the container configured for a container vehicle's operator.
+  bool CanEnter(Entity<VehicleComponent?> vehicle, EntityUid toEnter) // Checks whether an entity can enter a container vehicle.
+  bool TryEnter(Entity<VehicleComponent?> vehicle, EntityUid toEnter) // Attempts to insert an entity into a container vehicle.
+  bool TryExit(Entity<VehicleComponent?> vehicle) // Attempts to remove the current operator from a container vehicle.
+  bool TrySetOperator(Entity<VehicleComponent> entity, EntityUid operatorUid) // Set the operator for a given vehicle
+  bool TryRemoveOperator(Entity<VehicleComponent> entity) // Attempts to remove the current operator from a vehicle
+  bool TryRemoveOperator(Entity<VehicleOperatorComponent?> operatorEntity) // From an operator, removes it from the vehicle
+  bool TryGetOperator(Entity<VehicleComponent?> entity, [NotNullWhen(true)] out Entity<VehicleOperatorComponent>? operatorEnt) // Attempts to get the current operator of a vehicle
+  EntityUid? GetOperatorOrNull(Entity<VehicleComponent?> entity) // Returns the operator of the vehicle or none if there isn't one present
+  bool HasOperator(Entity<VehicleComponent?> entity) // Checks if the current vehicle has an operator.
+  bool CanOperate(Entity<VehicleComponent?> entity, EntityUid uid) // Checks if a given entity is capable of operating a vehicle. Note that the general abili...
+  void RefreshCanRun(Entity<VehicleComponent?> entity) // Checks if the vehicle is capable of running (has keys, fuel, etc.) and caches the value...
+## Internals
+  void OnCanDragDrop(Entity<ContainerVehicleEntryComponent> ent, ref CanDropTargetEvent args)
+  void OnDragDrop(Entity<ContainerVehicleEntryComponent> ent, ref DragDropTargetEvent args)
+  void OnAlternativeVerb(Entity<ContainerVehicleEntryComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnEntryCompleted(EntityUid uid, ContainerVehicleEntryComponent component, ContainerVehicleEntryEvent args)
+  void OnExitCompleted(EntityUid uid, ContainerVehicleEntryComponent component, ContainerVehicleExitEvent args)
+  void StartEntryInteraction(Entity<ContainerVehicleEntryComponent> vehicle, EntityUid entering)
+  bool TryValidateEntryOperator(Entity<ContainerVehicleEntryComponent> vehicle, EntityUid user)
+  void StartExitInteraction(Entity<ContainerVehicleEntryComponent> vehicle, EntityUid user)
+  bool CanEnterViaInteraction(EntityUid vehicle, EntityUid entering)
+  bool CanExitViaInteraction(EntityUid vehicle, EntityUid user)
+  void OnGenericKeyedInsertAttempt(Entity<GenericKeyedVehicleComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+  void OnGenericKeyedEntInserted(Entity<GenericKeyedVehicleComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnGenericKeyedEntRemoved(Entity<GenericKeyedVehicleComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnGenericKeyedCanRun(Entity<GenericKeyedVehicleComponent> ent, ref VehicleCanRunEvent args)
+  void OnVehicleStrapped(Entity<StrapVehicleComponent> ent, ref StrappedEvent args)
+  void OnVehicleUnstrapped(Entity<StrapVehicleComponent> ent, ref UnstrappedEvent args)
+  void OnContainerEntInserted(Entity<ContainerVehicleComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnContainerEntRemoved(Entity<ContainerVehicleComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnVehicleOperatorSet(Entity<VehicleComponent> ent, ref VehicleOperatorSetEvent args)
+  bool CanEnterContainer(Entity<VehicleComponent?> vehicle, EntityUid toEnter)
+  void OnBeforeDamageChanged(Entity<VehicleComponent> ent, ref BeforeDamageChangedEvent args)
+  void OnVehicleUpdateCanMove(Entity<VehicleComponent> ent, ref UpdateCanMoveEvent args)
+  void OnOperatorUpdateCanMove(Entity<VehicleOperatorComponent> ent, ref UpdateCanMoveEvent args)
+  void OnOperatorCanAttackFromContainer(Entity<VehicleOperatorComponent> ent, ref CanAttackFromContainerEvent args)
+  void OnOperatorAttackAttempt(Entity<VehicleOperatorComponent> ent, ref AttackAttemptEvent args)
+  void OnVehicleShutdown(Entity<VehicleComponent> ent, ref ComponentShutdown args)
+  void OnVehicleGetAdditionalAccess(Entity<VehicleComponent> ent, ref GetAdditionalAccessEvent args)
+  void OnOperatorShutdown(Entity<VehicleOperatorComponent> ent, ref ComponentShutdown args)
+  void ClearOperatorRelays(EntityUid operatorUid, EntityUid vehicleUid)
+  bool TryBlockHands(Entity<VehicleComponent> vehicle, EntityUid operatorUid)
+  void UnblockHands(EntityUid vehicleUid, EntityUid operatorUid)
+  void UpdateAppearance(Entity<VehicleComponent> entity)

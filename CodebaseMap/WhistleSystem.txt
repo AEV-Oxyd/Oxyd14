@@ -1,0 +1,12 @@
+# WhistleSystem | Whistle
+Files:
+  [Shared] Content.Shared/Whistle/WhistleSystem.cs
+Deps: EntityLookupSystem _entityLookup, IGameTiming _timing, MobStateSystem _mobState, SharedTransformSystem _transform
+Sub: [WhistleComponent] UseInHandEvent->OnUseInHand
+## Public
+  void OnUseInHand(EntityUid uid, WhistleComponent component, UseInHandEvent args)
+  bool TryMakeLoudWhistle(EntityUid uid, EntityUid owner, WhistleComponent? component = null)
+## Internals
+  void Initialize()
+  void ExclamateTarget(EntityUid target, WhistleComponent component)
+  void MakeLoudWhistle(EntityUid uid, EntityUid owner, WhistleComponent component)

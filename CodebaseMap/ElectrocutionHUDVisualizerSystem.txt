@@ -1,0 +1,14 @@
+# ElectrocutionHUDVisualizerSystem | Electrocution
+Files:
+  [Client] Content.Client/Electrocution/ElectrocutionHUDVisualizerSystem.cs
+Deps: IPlayerManager _playerMan
+Sub: [ShowElectrocutionHUDComponent] ComponentInit->OnInit, [ShowElectrocutionHUDComponent] ComponentShutdown->OnShutdown, [ShowElectrocutionHUDComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [ShowElectrocutionHUDComponent] LocalPlayerDetachedEvent->OnPlayerDetached
+## Internals
+  void Initialize()
+  void OnPlayerAttached(Entity<ShowElectrocutionHUDComponent> ent, ref LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(Entity<ShowElectrocutionHUDComponent> ent, ref LocalPlayerDetachedEvent args)
+  void OnInit(Entity<ShowElectrocutionHUDComponent> ent, ref ComponentInit args)
+  void OnShutdown(Entity<ShowElectrocutionHUDComponent> ent, ref ComponentShutdown args)
+  void ShowHUD()
+  void RemoveHUD()
+  [protected] void OnAppearanceChange(EntityUid uid, ElectrocutionHUDVisualsComponent comp, ref AppearanceChangeEvent args)

@@ -1,0 +1,8 @@
+# EntityProducerSystem | Animals
+Files:
+  [Server] Content.Server/Animals/Systems/EntityProducerSystem.cs
+Deps: EntityTableSystem _entityTable
+Sub: [EntityProducerComponent] ProductionAttemptEvent->OnProduce
+Raise: EntitiesProducedEvent
+## Internals
+  void OnProduce(Entity<EntityProducerComponent> ent, ref ProductionAttemptEvent args)

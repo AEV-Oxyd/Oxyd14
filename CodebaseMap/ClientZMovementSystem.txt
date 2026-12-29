@@ -1,0 +1,10 @@
+# ClientZMovementSystem | _Oxyd/ZLevels
+Files:
+  [Client] Content.Client/_Oxyd/ZLevels/Movement/ClientZMovementSystem.cs
+Deps: CombatModeSystem _combatMode, IPlayerManager _player, IStateManager _state
+Raise: ZClimbUpTileRequestEvent, ZMoveRequestEvent
+## Internals
+  void Initialize()
+  void Shutdown()
+  void HandleZMoveKey(int deltaZ)
+  bool HandleLookUpSupportClimbClick(in PointerInputCmdHandler.PointerInputCmdArgs args)

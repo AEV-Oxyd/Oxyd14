@@ -1,0 +1,32 @@
+# FirelockSystem (FirelockSystem, SharedFirelockSystem) | Doors
+Files:
+  [Shared] Content.Shared/Doors/Systems/SharedFirelockSystem.cs
+  [Server] Content.Server/Doors/Systems/FirelockSystem.cs
+  [Client] Content.Client/Doors/FirelockSystem.cs
+Deps: AccessReaderSystem _accessReaderSystem, AtmosphereSystem _atmosSystem, IGameTiming _gameTiming, PointLightSystem _pointLight, SharedAppearanceSystem _appearance, SharedDoorSystem _doorSystem, SharedMapSystem _mapping, SharedPopupSystem _popupSystem, SpriteSystem _sprite
+Queries: AirtightComponent _airtightQuery, AppearanceComponent _appearanceQuery, AtmosAlarmableComponent _atmosAlarmQuery, DoorComponent _doorQuery, PointLightComponent _pointLightQuery
+Sub: [FirelockComponent] AppearanceChangeEvent->OnAppearanceChange, [FirelockComponent] AtmosAlarmEvent->OnAtmosAlarm, [FirelockComponent] BeforeDoorOpenedEvent->OnBeforeDoorOpened, [FirelockComponent] BeforePryEvent->OnBeforePry, [FirelockComponent] ComponentStartup->OnComponentStartup, [FirelockComponent] ExaminedEvent->OnExamined, [FirelockComponent] GetPryTimeModifierEvent->OnDoorGetPryTimeModifier, [FirelockComponent] MapInitEvent->UpdateVisuals, [FirelockComponent] PowerChangedEvent->PowerChanged, [FirelockComponent] PriedEvent->OnAfterPried
+## Public
+[Shared]
+  bool EmergencyPressureStop(EntityUid uid, FirelockComponent? firelock = null, DoorComponent? door = null)
+[Server]
+  (bool Pressure, bool Fire) CheckPressureAndFire(EntityUid uid, FirelockComponent firelock)
+  (bool Pressure, bool Fire) CheckPressureAndFire(EntityUid uid, FirelockComponent firelock, AirtightComponent airtight)
+## Internals
+[Shared]
+  void Initialize()
+  void OnBeforePry(EntityUid uid, FirelockComponent component, ref BeforePryEvent args)
+  void OnDoorGetPryTimeModifier(EntityUid uid, FirelockComponent component, ref GetPryTimeModifierEvent args)
+  void WarnPlayer(Entity<FirelockComponent> ent, EntityUid user)
+  void OnAfterPried(EntityUid uid, FirelockComponent component, ref PriedEvent args)
+  void UpdateVisuals(EntityUid uid, FirelockComponent component, EntityEventArgs args)
+  void UpdateVisuals(EntityUid uid, FirelockComponent? firelock = null, DoorComponent? door = null, AppearanceComponent? appearance = null)
+[Server]
+  void Initialize()
+  void PowerChanged(EntityUid uid, FirelockComponent component, ref PowerChangedEvent args)
+  void Update(float frameTime)
+  void OnAtmosAlarm(EntityUid uid, FirelockComponent component, AtmosAlarmEvent args)
+  bool HasAirtightBlocker(IEnumerable<EntityUid> enumerable, AtmosDirection dir)
+[Client]
+  [protected] void OnComponentStartup(Entity<FirelockComponent> ent, ref ComponentStartup args)
+  void OnAppearanceChange(Entity<FirelockComponent> ent, ref AppearanceChangeEvent args)

@@ -1,0 +1,8 @@
+# PaperRandomStorySystem | Paper
+Files:
+  [Server] Content.Server/Paper/PaperRandomStorySystem.cs
+Deps: PaperSystem _paper, StoryGeneratorSystem _storyGen
+Sub: [PaperRandomStoryComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<PaperRandomStoryComponent> paperStory, ref MapInitEvent ev)

@@ -1,0 +1,16 @@
+# OxydObjectiveSystem | _Oxyd/Objectives
+Files:
+  [Server] Content.Server/_Oxyd/Objectives/OxydObjectiveSystem.cs
+Deps: OxydObjectiveMonitorSystem _monitor
+Sub: [ExperienceFlavourObjectiveComponent] ComponentShutdown->OnExperienceObjectiveShutdown, [ExperienceFlavourObjectiveComponent] ObjectiveAfterAssignEvent->AfterAssignExperience, [ExperienceFlavourObjectiveComponent] ObjectiveGetProgressEvent->OnRequestProgressFlavor, [ExperienceFlavourObjectiveTrackerComponent] FlavorProfileModificationEvent->OnFlavorIngest, [MetabolizeReagentObjectiveComponent] ComponentShutdown->OnMetabolizeObjectiveShutdown, [MetabolizeReagentObjectiveComponent] ObjectiveAfterAssignEvent->AfterAssignMetabolize, [MetabolizeReagentObjectiveComponent] ObjectiveGetProgressEvent->MetabolizeReagentGetProgress, [MetabolizeReagentObjectiveTrackerComponent] ReagentMetabolizedEvent->MetabolizeObjectiveHandle
+## Internals
+  void Initialize()
+  void MetabolizeReagentGetProgress(Entity<MetabolizeReagentObjectiveComponent> ent, ref ObjectiveGetProgressEvent args)
+  void AfterAssignMetabolize(Entity<MetabolizeReagentObjectiveComponent> ent, ref ObjectiveAfterAssignEvent args)
+  void OnMetabolizeObjectiveShutdown(Entity<MetabolizeReagentObjectiveComponent> ent, ref ComponentShutdown args)
+  void MetabolizeObjectiveHandle(Entity<MetabolizeReagentObjectiveTrackerComponent> ent, ref ReagentMetabolizedEvent args)
+  void OnRequestProgressFlavor(Entity<ExperienceFlavourObjectiveComponent> ent, ref ObjectiveGetProgressEvent args)
+  void OnFlavorIngest(Entity<ExperienceFlavourObjectiveTrackerComponent> ent, ref FlavorProfileModificationEvent ev)
+  void AfterAssignExperience(Entity<ExperienceFlavourObjectiveComponent> ent, ref ObjectiveAfterAssignEvent args)
+  void OnExperienceObjectiveShutdown(Entity<ExperienceFlavourObjectiveComponent> ent, ref ComponentShutdown args)
+  bool IsObjectiveInactive(EntityUid uid)

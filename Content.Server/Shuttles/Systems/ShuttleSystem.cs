@@ -1,3 +1,4 @@
+using Content.Server._Oxyd.ZLevels.Systems;
 using Content.Server.Administration.Logs;
 using Content.Server.Buckle.Systems;
 using Content.Server.Parallax;
@@ -5,6 +6,7 @@ using Content.Server.Procedural;
 using Content.Server.Shuttles.Events;
 using Content.Server.Station.Systems;
 using Content.Server.Stunnable;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Gibbing;
@@ -59,6 +61,7 @@ public sealed partial class ShuttleSystem : SharedShuttleSystem
     [Dependency] private ThrusterSystem _thruster = default!;
     [Dependency] private UserInterfaceSystem _uiSystem = default!;
     [Dependency] private TurfSystem _turf = default!;
+    [Dependency] private ServerZLevelsSystem _zLevels = default!;
 
     [Dependency] private EntityQuery<BuckleComponent> _buckleQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
@@ -96,8 +99,14 @@ public sealed partial class ShuttleSystem : SharedShuttleSystem
 
         EnsureComp<ShuttleComponent>(ev.EntityUid);
 
+        // Multi-Z decks derive roofs strictly from floor tiles on decks above (never RoofComponent/ImplicitRoofComponent).
+        if (HasComp<MultiZGridDeckComponent>(ev.EntityUid))
+        {
+            RemComp<ImplicitRoofComponent>(ev.EntityUid);
+            RemComp<RoofComponent>(ev.EntityUid);
+        }
         // This and RoofComponent should be mutually exclusive, so ImplicitRoof should be removed if the grid has RoofComponent
-        if (HasComp<RoofComponent>(ev.EntityUid))
+        else if (HasComp<RoofComponent>(ev.EntityUid))
             RemComp<ImplicitRoofComponent>(ev.EntityUid);
         else
             EnsureComp<ImplicitRoofComponent>(ev.EntityUid);

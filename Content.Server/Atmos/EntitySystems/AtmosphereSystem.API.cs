@@ -95,8 +95,42 @@ public partial class AtmosphereSystem
     [PublicAPI]
     public void InvalidateTile(Entity<GridAtmosphereComponent?> entity, Vector2i tile)
     {
-        if (_gridAtmosQuery.Resolve(entity.Owner, ref entity.Comp, false))
+        if (!_gridAtmosQuery.Resolve(entity.Owner, ref entity.Comp, false))
+            return;
+
+        var scheduler = ResolveSchedulerAtmosphere(entity.Comp);
+        if (scheduler != entity.Comp)
+            scheduler.MultiZInvalidatedCoords.Add((entity.Owner, tile));
+        else
             entity.Comp.InvalidatedCoords.Add(tile);
+
+        // Atomically invalidate vertical neighbors on aligned MultiZGrid decks so floor/roof seals update in the same tick.
+        if (_multiZDeckQuery.TryComp(entity.Owner, out var deck))
+        {
+            if (deck.GridAbove is { } above && _gridAtmosQuery.HasComp(above))
+                scheduler.MultiZInvalidatedCoords.Add((above, tile));
+
+            // Walk downward through open/empty shafts until hitting an airtight floor so roof changes propagate atomically.
+            var curBelow = deck.GridBelow;
+            var steps = 0;
+            while (steps++ < 32 && curBelow is { } below)
+            {
+                if (_gridAtmosQuery.HasComp(below))
+                    scheduler.MultiZInvalidatedCoords.Add((below, tile));
+
+                if (_mapGridQuery.TryComp(below, out var belowGrid) &&
+                    _map.TryGetTile(belowGrid, tile, out var belowTile) &&
+                    _turf.IsTileAirtightFloor(belowTile))
+                {
+                    break;
+                }
+
+                if (!_multiZDeckQuery.TryComp(below, out var belowDeck))
+                    break;
+
+                curBelow = belowDeck.GridBelow;
+            }
+        }
     }
 
     /// <summary>
@@ -233,6 +267,58 @@ public partial class AtmosphereSystem
         }
 
         return mixtures;
+    }
+
+    /// <summary>
+    /// Sets or adds gas moles and temperature on a specific grid tile for mapping tools,
+    /// ensuring <see cref="GridAtmosphereComponent"/> and a mutable <see cref="GasMixture"/>
+    /// exist even on paused or freshly created mapping grids.
+    /// </summary>
+    [PublicAPI]
+    public bool SetMappingTileGas(
+        EntityUid gridUid,
+        Vector2i tileIdx,
+        float temperatureK,
+        ReadOnlySpan<float> moles,
+        bool replace)
+    {
+        if (!_mapGridQuery.TryComp(gridUid, out var gridComp))
+            return false;
+
+        if (!_map.TryGetTileRef(gridUid, gridComp, tileIdx, out var tileRef) || tileRef.Tile.IsEmpty)
+            return false;
+
+        var gridAtmos = EnsureComp<GridAtmosphereComponent>(gridUid);
+        var tile = GetOrNewTile(gridUid, gridAtmos, tileIdx, invalidateNew: true);
+        tile.Space = false;
+        tile.NoGridTile = false;
+        tile.MapAtmosphere = false;
+
+        if (tile.Air == null || tile.Air.Immutable)
+            tile.Air = new GasMixture(Atmospherics.CellVolume) { Temperature = temperatureK };
+
+        var mixture = tile.Air;
+        if (replace)
+            mixture.Clear();
+
+        var count = Math.Min(moles.Length, Atmospherics.TotalNumberOfGases);
+        for (var g = 0; g < count; g++)
+        {
+            var amt = moles[g];
+            if (!float.IsFinite(amt) || amt < 0f)
+                continue;
+
+            if (replace)
+                mixture.SetMoles(g, amt);
+            else if (amt > 0f)
+                mixture.AdjustMoles(g, amt);
+        }
+
+        mixture.Temperature = temperatureK;
+        AddActiveTile(gridAtmos, tile);
+        InvalidateTile((gridUid, gridAtmos), tileIdx);
+        InvalidateVisuals(gridUid, tileIdx);
+        return true;
     }
 
     [PublicAPI]
@@ -554,7 +640,7 @@ public partial class AtmosphereSystem
                     continue;
 
                 AddActiveTile(grid.Comp, adjacent);
-                InvalidateVisuals(grid.Owner, adjacent.GridIndices);
+                InvalidateVisuals(adjacent.GridIndex, adjacent.GridIndices);
             }
         }
 
@@ -588,7 +674,7 @@ public partial class AtmosphereSystem
             return;
 
         if (grid.Comp.Tiles.TryGetValue(tile, out var atmosTile))
-            HotspotExpose(grid.Comp, atmosTile, exposedTemperature, exposedVolume, soh, sparkSourceUid);
+            HotspotExpose(ResolveSchedulerAtmosphere(grid.Comp), atmosTile, exposedTemperature, exposedVolume, soh, sparkSourceUid);
     }
 
     /// <summary>
@@ -616,7 +702,7 @@ public partial class AtmosphereSystem
             return;
 
         DebugTools.Assert(atmos.Tiles.TryGetValue(tile.GridIndices, out var tmp) && tmp == tile);
-        HotspotExpose(atmos, tile, exposedTemperature, exposedVolume, soh, sparkSourceUid);
+        HotspotExpose(ResolveSchedulerAtmosphere(atmos), tile, exposedTemperature, exposedVolume, soh, sparkSourceUid);
     }
 
     /// <summary>
@@ -656,7 +742,7 @@ public partial class AtmosphereSystem
     [PublicAPI]
     public bool AddPipeNet(Entity<GridAtmosphereComponent?> grid, PipeNet pipeNet)
     {
-        return _gridAtmosQuery.Resolve(grid, ref grid.Comp, false) && grid.Comp.PipeNets.Add(pipeNet);
+        return _gridAtmosQuery.Resolve(grid, ref grid.Comp, false) && ResolveSchedulerAtmosphere(grid.Comp).PipeNets.Add(pipeNet);
     }
 
     /// <summary>
@@ -676,7 +762,10 @@ public partial class AtmosphereSystem
             RaiseLocalEvent(ref ev);
         }
 
-        return _gridAtmosQuery.Resolve(grid, ref grid.Comp, false) && grid.Comp.PipeNets.Remove(pipeNet);
+        if (!_gridAtmosQuery.Resolve(grid, ref grid.Comp, false))
+            return false;
+
+        return ResolveSchedulerAtmosphere(grid.Comp).PipeNets.Remove(pipeNet) || grid.Comp.PipeNets.Remove(pipeNet);
     }
 
     /// <summary>

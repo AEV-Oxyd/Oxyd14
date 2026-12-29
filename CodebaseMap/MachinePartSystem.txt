@@ -1,0 +1,10 @@
+# MachinePartSystem | Construction
+Files:
+  [Shared] Content.Shared/Construction/MachinePartSystem.cs
+Deps: SharedConstructionSystem _construction, SharedLatheSystem _lathe
+Sub: [MachineBoardComponent] ExaminedEvent->OnMachineBoardExamined
+## Public
+  bool TryGetMachineBoardMaterialCost(Entity<MachineBoardComponent> entity, out Dictionary<string, int> materials, int coefficient = 1)
+## Internals
+  void Initialize()
+  void OnMachineBoardExamined(EntityUid uid, MachineBoardComponent component, ExaminedEvent args)

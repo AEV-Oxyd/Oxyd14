@@ -1,0 +1,30 @@
+# ActivatableUISystem | UserInterface
+Files:
+  [Shared] Content.Shared/UserInterface/ActivatableUISystem.{cs, Events.cs, Power.cs}
+Deps: ActionBlockerSystem _blocker, EntityWhitelistSystem _whitelist, ISharedAdminManager _admin, ItemToggleSystem _toggle, PowerCellSystem _cell, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui
+Sub: [ActivatableUIComponent] ActivateInWorldEvent->OnActivate, [ActivatableUIComponent] BoundUIClosedEvent->OnUIClose, [ActivatableUIComponent] BoundUserInterfaceMessageAttempt->OnBoundInterfaceOpenAttempt, [ActivatableUIComponent] ComponentStartup->OnStartup, [ActivatableUIComponent] GetVerbsEvent<ActivationVerb>->GetActivationVerb, [ActivatableUIComponent] GetVerbsEvent<Verb>->GetVerb, [ActivatableUIComponent] GotUnequippedHandEvent->OnHandUnequipped, [ActivatableUIComponent] HandDeselectedEvent->OnHandDeselected, [ActivatableUIComponent] InteractUsingEvent->OnInteractUsing, [ActivatableUIComponent] UseInHandEvent->OnUseInHand, [ActivatableUIRequiresPowerCellComponent] ActivatableUIOpenAttemptEvent->OnBatteryOpenAttempt, [ActivatableUIRequiresPowerCellComponent] BatteryStateChangedEvent->OnBatteryStateChanged, [ActivatableUIRequiresPowerCellComponent] BoundUIClosedEvent->OnBatteryClosed, [ActivatableUIRequiresPowerCellComponent] BoundUIOpenedEvent->OnBatteryOpened, [ActivatableUIRequiresPowerCellComponent] ItemToggledEvent->OnToggled, [UserInterfaceComponent] OpenUiActionEvent->OnActionPerform
+Raise: ActivatableUIOpenAttemptEvent, ActivatableUIPlayerChangedEvent, AfterActivatableUIOpenEvent, BeforeActivatableUIOpenEvent, UserOpenActivatableUIAttemptEvent
+## Public
+  void SetCurrentSingleUser(Entity<ActivatableUIComponent?> uiEnt, EntityUid? user)
+  void CloseAll(Entity<ActivatableUIComponent?> uiEnt) // Deactivates all activatable UIs on the entity.
+## Internals
+  void OnStartup(Entity<ActivatableUIComponent> ent, ref ComponentStartup args)
+  void OnActionPerform(Entity<UserInterfaceComponent> ent, ref OpenUiActionEvent args)
+  void GetActivationVerb(Entity<ActivatableUIComponent> ent, ref GetVerbsEvent<ActivationVerb> args)
+  void GetVerb(Entity<ActivatableUIComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnUseInHand(Entity<ActivatableUIComponent> ent, ref UseInHandEvent args)
+  void OnActivate(Entity<ActivatableUIComponent> ent, ref ActivateInWorldEvent args)
+  void OnInteractUsing(Entity<ActivatableUIComponent> ent, ref InteractUsingEvent args)
+  void OnUIClose(Entity<ActivatableUIComponent> ent, ref BoundUIClosedEvent args)
+  void OnBoundInterfaceOpenAttempt(Entity<ActivatableUIComponent> ent, ref BoundUserInterfaceMessageAttempt args)
+  void OnHandDeselected(Entity<ActivatableUIComponent> ent, ref HandDeselectedEvent args)
+  void OnHandUnequipped(Entity<ActivatableUIComponent> ent, ref GotUnequippedHandEvent args)
+  void OnToggled(Entity<ActivatableUIRequiresPowerCellComponent> ent, ref ItemToggledEvent args)
+  void OnBatteryOpened(Entity<ActivatableUIRequiresPowerCellComponent> ent, ref BoundUIOpenedEvent args)
+  void OnBatteryClosed(Entity<ActivatableUIRequiresPowerCellComponent> ent, ref BoundUIClosedEvent args)
+  void OnBatteryStateChanged(Entity<ActivatableUIRequiresPowerCellComponent> ent, ref BatteryStateChangedEvent args)
+  void OnBatteryOpenAttempt(Entity<ActivatableUIRequiresPowerCellComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+  bool ShouldAddVerb<T>(Entity<ActivatableUIComponent> ent, GetVerbsEvent<T> args)
+  bool InteractUI(EntityUid user, Entity<ActivatableUIComponent> ent)
+  bool RaiseCanOpenEventChecks(EntityUid user, EntityUid uiEntity, bool silent = false)
+  bool ValidateHandRequirement(Entity<ActivatableUIComponent> uiEnt, Entity<HandsComponent?> user)

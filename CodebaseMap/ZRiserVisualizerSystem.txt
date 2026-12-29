@@ -1,0 +1,11 @@
+# ZRiserVisualizerSystem | _Oxyd/ZLevels
+Files:
+  [Client] Content.Client/_Oxyd/ZLevels/Visualizers/ZRiserVisualizerSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [ZRiserVisualizerComponent] AppearanceChangeEvent->OnAppearanceChange, [ZRiserVisualizerComponent] ComponentInit->OnInit
+## Internals
+  void Initialize()
+  void OnInit(Entity<ZRiserVisualizerComponent> ent, ref ComponentInit args)
+  void OnAppearanceChange(Entity<ZRiserVisualizerComponent> ent, ref AppearanceChangeEvent args)
+  void ConfigureLayer(Entity<SpriteComponent?> ent, ZRiserVisualLayers layerKey, Robust.Shared.Utility.ResPath rsiPath, string state, Color? color)
+  void UpdateLayer(Entity<SpriteComponent> ent, ZRiserVisualLayers layerKey, bool connected, bool hasSubFloor, Color? tint)

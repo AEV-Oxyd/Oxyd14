@@ -1,0 +1,9 @@
+# IgniteOnTriggerSystem | Trigger
+Files:
+  [Server] Content.Server/Trigger/Systems/IgniteOnTriggerSystem.cs
+Deps: IGameTiming _timing, SharedIgnitionSourceSystem _source
+Sub: [IgniteOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void Update(float deltaTime)
+  void OnTrigger(Entity<IgniteOnTriggerComponent> ent, ref TriggerEvent args)

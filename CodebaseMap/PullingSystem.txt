@@ -1,0 +1,43 @@
+# PullingSystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Pulling/Systems/PullingSystem.cs
+Deps: ActionBlockerSystem _blocker, AlertsSystem _alertsSystem, HeldSpeedModifierSystem _clothingMoveSpeed, IGameTiming _timing, ISharedAdminLogManager _adminLogger, MovementSpeedModifierSystem _modifierSystem, SharedContainerSystem _containerSystem, SharedHandsSystem _handsSystem, SharedInteractionSystem _interaction, SharedJointSystem _joints, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedVirtualItemSystem _virtual
+Sub: [ActivePullerComponent] TargetHandcuffedEvent->OnTargetHandcuffed, [HandsComponent] PullStartedMessage->HandlePullStarted, [HandsComponent] PullStoppedMessage->HandlePullStopped, [PullableComponent] BuckledEvent->OnGotBuckled, [PullableComponent] CollisionChangeEvent->OnPullableCollisionChange, [PullableComponent] EntGotInsertedIntoContainerMessage->OnPullableContainerInsert, [PullableComponent] GetInteractingEntitiesEvent->OnGetInteractingEntities, [PullableComponent] JointRemovedEvent->OnJointRemoved, [PullableComponent] ModifyUncuffDurationEvent->OnModifyUncuffDuration, [PullableComponent] MoveInputEvent->OnPullableMoveInput, [PullableComponent] StopBeingPulledAlertEvent->OnStopBeingPulledAlert, [PullableComponent] StrappedEvent->OnBuckled, [PullerComponent] AfterAutoHandleStateEvent->OnAfterState, [PullerComponent] DropHandItemsEvent->OnDropHandItems, [PullerComponent] EntGotInsertedIntoContainerMessage->OnPullerContainerInsert, [PullerComponent] EntityUnpausedEvent->OnPullerUnpaused, [PullerComponent] MobStateChangedEvent->OnStateChanged, [PullerComponent] RefreshMovementSpeedModifiersEvent->OnRefreshMovespeed, [PullerComponent] StopPullingAlertEvent->OnStopPullingAlert, [PullerComponent] VirtualItemDeletedEvent->OnVirtualItemDeleted
+Raise: AttemptStopPullingEvent, BeingPulledAttemptEvent, PullAttemptEvent, StartPullAttemptEvent
+## Public
+  bool IsPulled(EntityUid uid, PullableComponent? component = null)
+  bool IsPulling(EntityUid puller, PullerComponent? component = null)
+  EntityUid? GetPuller(EntityUid puller, PullableComponent? component = null)
+  EntityUid? GetPulling(EntityUid puller, PullerComponent? component = null)
+  bool CanPull(EntityUid puller, EntityUid pullableUid, PullerComponent? pullerComp = null)
+  bool TogglePull(Entity<PullableComponent?> pullable, EntityUid pullerUid)
+  bool TogglePull(EntityUid pullerUid, PullerComponent puller)
+  bool TryStartPull(EntityUid pullerUid, EntityUid pullableUid, PullerComponent? pullerComp = null, PullableComponent? pullableComp = null)
+  bool TryStopPull(EntityUid pullableUid, PullableComponent pullable, EntityUid? user = null)
+  void CopyPullerComponent(Entity<PullerComponent?> source, EntityUid target) // Copies compatible datafields of PullerComponent onto the target entity.
+## Internals
+  void Initialize()
+  void OnTargetHandcuffed(Entity<ActivePullerComponent> ent, ref TargetHandcuffedEvent args)
+  void HandlePullStarted(EntityUid uid, HandsComponent component, PullStartedMessage args)
+  void HandlePullStopped(EntityUid uid, HandsComponent component, PullStoppedMessage args)
+  void OnStateChanged(EntityUid uid, PullerComponent component, ref MobStateChangedEvent args)
+  void OnBuckled(Entity<PullableComponent> ent, ref StrappedEvent args)
+  void OnGotBuckled(Entity<PullableComponent> ent, ref BuckledEvent args)
+  void OnGetInteractingEntities(Entity<PullableComponent> ent, ref GetInteractingEntitiesEvent args)
+  void OnAfterState(Entity<PullerComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnDropHandItems(EntityUid uid, PullerComponent pullerComp, DropHandItemsEvent args)
+  void OnStopPullingAlert(Entity<PullerComponent> ent, ref StopPullingAlertEvent args)
+  void OnPullerContainerInsert(Entity<PullerComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnPullableContainerInsert(Entity<PullableComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnModifyUncuffDuration(Entity<PullableComponent> ent, ref ModifyUncuffDurationEvent args)
+  void OnStopBeingPulledAlert(Entity<PullableComponent> ent, ref StopBeingPulledAlertEvent args)
+  void Shutdown()
+  void OnPullerUnpaused(EntityUid uid, PullerComponent component, ref EntityUnpausedEvent args)
+  void OnVirtualItemDeleted(EntityUid uid, PullerComponent component, VirtualItemDeletedEvent args)
+  void AddPullVerbs(EntityUid uid, PullableComponent component, GetVerbsEvent<Verb> args)
+  void OnRefreshMovespeed(EntityUid uid, PullerComponent component, RefreshMovementSpeedModifiersEvent args)
+  void OnPullableMoveInput(EntityUid uid, PullableComponent component, ref MoveInputEvent args)
+  void OnPullableCollisionChange(EntityUid uid, PullableComponent component, ref CollisionChangeEvent args)
+  void OnJointRemoved(EntityUid uid, PullableComponent component, JointRemovedEvent args)
+  void StopPulling(EntityUid pullableUid, PullableComponent pullableComp)
+  void OnReleasePulledObject(ICommonSession? session)

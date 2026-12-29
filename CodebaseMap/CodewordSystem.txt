@@ -1,0 +1,17 @@
+# CodewordSystem | Codewords
+Files:
+  [Shared] Content.Shared/Codewords/CodewordSystem.cs
+Deps: IRobustRandom _random, ISharedAdminLogManager _adminLogger, SharedMindSystem _mind
+Queries: RoleCodewordComponent _codewordQuery
+Sub: RoundStartingEvent->OnRoundStart
+## Public
+  string[] GetCodewords(ProtoId<CodewordFactionPrototype> faction) // Retrieves codewords for the faction specified.
+  string[] GenerateCodewords(ProtoId<CodewordGeneratorPrototype> generatorId) // Generates codewords as specified by the CodewordGeneratorPrototype codeword generator.
+  List<CodewordsData> GetPlayerCodewords(NetUserId? player) // Returns all codewords a specific player knows
+  List<CodewordsData> GetEntityCodewords(Entity<MindContainerComponent?> entity) // Returns all codewords stored in a mind.
+  List<CodewordsData> GetMindCodewords(Entity<MindComponent?> mind) // Returns all codewords stored in a mind.
+  CodewordsData? GetRoleCodewords(Entity<RoleCodewordComponent?> role) // Returns codewords associated with this role
+  void SetRoleCodewords(Entity<RoleCodewordComponent> ent, List<string> codewords, Color color) // Sets the codewords for a given mindrole entity.
+## Internals
+  void OnRoundStart(RoundStartingEvent ev)
+  string[] GenerateForFaction(ProtoId<CodewordFactionPrototype> faction, ref CodewordManagerComponent manager)

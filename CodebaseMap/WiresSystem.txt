@@ -1,0 +1,52 @@
+# WiresSystem (SharedWiresSystem, WiresSystem) | Wires
+Files:
+  [Shared] Content.Shared/Wires/SharedWiresSystem.cs
+  [Server] Content.Server/Wires/WiresSystem.cs
+Deps: ActivatableUISystem _activatableUI, ConstructionSystem _construction, HandsSystem _hands, IRobustRandom _random, ISharedAdminLogManager AdminLogger, SharedAppearanceSystem Appearance, SharedAudioSystem Audio, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interactionSystem, SharedPopupSystem _popupSystem, SharedToolSystem Tool, SharedUserInterfaceSystem UI
+Sub: RoundRestartCleanupEvent->Reset, [ActivatableUIRequiresPanelComponent] ActivatableUIOpenAttemptEvent->OnAttemptOpenActivatableUI, [ActivatableUIRequiresPanelComponent] PanelChangedEvent->OnActivatableUIPanelChanged, [WiresComponent] InteractUsingEvent->OnInteractUsing, [WiresComponent] MapInitEvent->OnMapInit, [WiresComponent] PanelChangedEvent->OnPanelChanged, [WiresComponent] PowerChangedEvent->OnWiresPowered, [WiresComponent] RejuvenateEvent->OnRejuvenate, [WiresComponent] TimedWireEvent->OnTimedWire, [WiresComponent] WireDoAfterEvent->OnDoAfter, [WiresComponent] WiresActionMessage->OnWiresActionMessage, [WiresPanelComponent] ComponentStartup->OnStartup, [WiresPanelComponent] ExaminedEvent->OnExamine, [WiresPanelComponent] InteractUsingEvent->OnInteractUsing, [WiresPanelComponent] WirePanelDoAfterEvent->OnPanelDoAfter, [WiresPanelSecurityComponent] WiresPanelSecurityEvent->SetWiresPanelSecurity
+Raise: AttemptChangePanelEvent, PanelOverrideEvent
+## Public
+[Shared]
+  void OpenUserInterface(EntityUid uid, EntityUid actor)
+  void OpenUserInterface(EntityUid uid, ICommonSession player)
+  void ChangePanelVisibility(EntityUid uid, WiresPanelComponent component, bool visible)
+  bool TogglePanel(EntityUid uid, WiresPanelComponent component, bool open, EntityUid? user = null)
+  bool CanTogglePanel(Entity<WiresPanelComponent> ent, EntityUid? user)
+  bool IsPanelOpen(Entity<WiresPanelComponent?> entity, EntityUid? tool = null)
+[Server]
+  bool TryCancelWireAction(EntityUid owner, object key) // Tries to cancel an active wire action via the given key that it's stored in.
+  void StartWireAction(EntityUid owner, float delay, object key, TimedWireEvent onFinish) // Starts a timed action for this entity.
+  Wire? TryGetWire(EntityUid uid, int id, WiresComponent? wires = null) // Tries to get a wire on this entity by its integer id.
+  IEnumerable<Wire> TryGetWires<T>(EntityUid uid, WiresComponent? wires = null) // Tries to get all the wires on this entity by the wire action type.
+  void SetWiresPanelSecurity(EntityUid uid, WiresPanelSecurityComponent component, WiresPanelSecurityEvent args)
+  bool TryGetData<T>(EntityUid uid, object identifier, [NotNullWhen(true)] out T? data, WiresComponent? wires = null) // Tries to get the stateful data stored in this entity's WiresComponent.
+  void SetData(EntityUid uid, object identifier, object data, WiresComponent? wires = null) // Sets data in the entity's WiresComponent state dictionary by key.
+  bool HasData(EntityUid uid, object identifier, WiresComponent? wires = null) // If this entity has data stored via this key in the WiresComponent it has
+  void RemoveData(EntityUid uid, object identifier, WiresComponent? wires = null) // Removes data from this entity stored in the given key from the entity's WiresComponent.
+## Internals
+[Shared]
+  void Initialize()
+  void OnStartup(Entity<WiresPanelComponent> ent, ref ComponentStartup args)
+  void OnPanelDoAfter(EntityUid uid, WiresPanelComponent panel, WirePanelDoAfterEvent args)
+  void OnInteractUsing(Entity<WiresPanelComponent> ent, ref InteractUsingEvent args)
+  void OnExamine(EntityUid uid, WiresPanelComponent component, ExaminedEvent args)
+  void OnGetVerbs(Entity<WiresPanelComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  [protected] void UpdateAppearance(EntityUid uid, WiresPanelComponent panel)
+  void OnAttemptOpenActivatableUI(EntityUid uid, ActivatableUIRequiresPanelComponent component, ActivatableUIOpenAttemptEvent args)
+  void OnActivatableUIPanelChanged(EntityUid uid, ActivatableUIRequiresPanelComponent component, ref PanelChangedEvent args)
+[Server]
+  void SetOrCreateWireLayout(EntityUid uid, WiresComponent? wires = null)
+  List<Wire>? CreateWireSet(EntityUid uid, WireLayout? layout, List<IWireAction> wires, int dummyWires)
+  Wire CreateWire(EntityUid uid, IWireAction? action, int position, WireLayout? layout, List<WireColor> colors, List<WireLetter> letters)
+  void Update(float frameTime)
+  void OnWiresActionMessage(EntityUid uid, WiresComponent component, WiresActionMessage args)
+  void OnDoAfter(EntityUid uid, WiresComponent component, WireDoAfterEvent args)
+  void OnInteractUsing(EntityUid uid, WiresComponent component, InteractUsingEvent args)
+  void OnPanelChanged(Entity<WiresComponent> ent, ref PanelChangedEvent args)
+  void OnMapInit(EntityUid uid, WiresComponent component, MapInitEvent args)
+  void OnRejuvenate(Entity<WiresComponent> ent, ref RejuvenateEvent args)
+  void UpdateUserInterface(EntityUid uid, WiresComponent? wires = null, UserInterfaceComponent? ui = null)
+  void TryDoWireAction(EntityUid target, EntityUid user, EntityUid toolEntity, int id, WiresAction action, WiresComponent? wires = null, ToolComponent? tool = null)
+  void UpdateWires(EntityUid used, EntityUid user, EntityUid toolEntity, int id, WiresAction action, WiresComponent? wires = null, ToolComponent? tool = null)
+  void AddLayout(string id, WireLayout layout)
+  void Reset(RoundRestartCleanupEvent args)

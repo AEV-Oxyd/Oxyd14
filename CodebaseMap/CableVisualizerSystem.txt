@@ -1,0 +1,7 @@
+# CableVisualizerSystem | Power
+Files:
+  [Client] Content.Client/Power/Visualizers/CableVisualizerSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [CableVisualizerComponent] AppearanceChangeEvent->OnAppearanceChange
+## Internals
+  void OnAppearanceChange(Entity<CableVisualizerComponent> ent, ref AppearanceChangeEvent args)

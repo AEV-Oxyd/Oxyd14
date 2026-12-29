@@ -1,0 +1,61 @@
+# StackSystem (SharedStackSystem, StackSystem) | Stacks
+Files:
+  [Shared] Content.Shared/Stacks/SharedStackSystem.{cs, API.cs}
+  [Server] Content.Server/Stack/StackSystem.cs
+  [Client] Content.Client/Stack/StackSystem.cs
+Deps: EntityLookupSystem _entityLookup, IViewVariablesManager _vvm, ItemCounterSystem _counterSystem, SharedAppearanceSystem _appearance, SharedHandsSystem _hands, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedStorageSystem _storage, SharedTransformSystem _transform
+Queries: StackComponent _stackQuery
+Sub: [StackComponent] BeforeIngestedEvent->OnBeforeEaten, [StackComponent] ComponentGetState->OnStackGetState, [StackComponent] ComponentHandleState->OnStackHandleState, [StackComponent] ComponentStartup->OnStackStarted, [StackComponent] ExaminedEvent->OnStackExamined, [StackComponent] GetVerbsEvent<AlternativeVerb>->OnStackAlternativeInteract, [StackComponent] IngestedEvent->OnEaten
+Raise: StackCountChangedEvent, StackMergeEvent, StackSplitEvent
+## Public
+[Shared]
+  HashSet<EntityUid> MergeStacksAtPosition(MapCoordinates pos, float range = 0.5f, LookupFlags flags = EntityLookupSystem.DefaultFlags) // This will find all the stacks in an area and merge them together.
+  bool TryMergeStacks(Entity<StackComponent?> donor, Entity<StackComponent?> recipient, out int transferred, int? amount = null) // Moves as much stack count as we can from the donor to the recipient. Deletes the donor...
+  void TryMergeToHands(Entity<StackComponent?> item, Entity<HandsComponent?> user) // If the given item is a stack, this attempts to find a matching stack in the users hand...
+  bool TryMergeToContacts(Entity<StackComponent?, TransformComponent?> donor) // Donor entity merges stack count into contacting entities. Deletes the donor if count go...
+  bool TryMergeToStacks(Entity<StackComponent?> donor, HashSet<Entity<StackComponent>> stacks) // Moves the count from the donor into the collection of entities.
+  void SetCount(EntityUid uid, int amount, StackComponent? component = null)
+  void ReduceCount(Entity<StackComponent?> ent, int amount) // Reduce a stack count by an amount, even if it would go below 0. If it reaches 0 the sta...
+  bool TryUse(Entity<StackComponent?> ent, int amount) // Try to reduce a stack count by a whole amount. Won't reduce the stack count if the amou...
+  int GetMaxCount(StackComponent? component) // Gets the maximum amount that can be fit on a stack.
+  int GetMaxCount(EntProtoId entityId)
+  int GetMaxCount(EntityPrototype entityId)
+  int GetMaxCount(EntityUid uid)
+  int GetMaxCount(StackPrototype stack) // Gets the maximum amount that can be fit on a stack, or int.MaxValue if no max value exi...
+  int GetMaxCount(ProtoId<StackPrototype> stackId)
+  int GetAvailableSpace(StackComponent component) // Gets the remaining space in a stack.
+  EntityUid? Split(Entity<StackComponent?> ent, int amount, EntityCoordinates spawnPosition, EntityUid? user = null) // Spawns a new entity and moves an amount to it from the stack. Moves nothing if amount i...
+[Server]
+  EntityUid SpawnAtPosition(int count, ProtoId<StackPrototype> id, EntityCoordinates spawnPosition)
+  List<EntityUid> SpawnMultipleAtPosition(EntProtoId entityPrototypeId, int amount, EntityCoordinates spawnPosition)
+  List<EntityUid> SpawnMultipleAtPosition(EntityPrototype entityProto, int amount, EntityCoordinates spawnPosition)
+  List<EntityUid> SpawnMultipleAtPosition(StackPrototype stack, int amount, EntityCoordinates spawnPosition)
+  List<EntityUid> SpawnMultipleAtPosition(ProtoId<StackPrototype> stackId, int amount, EntityCoordinates spawnPosition)
+  EntityUid SpawnNextToOrDrop(int amount, ProtoId<StackPrototype> id, EntityUid source)
+  List<EntityUid> SpawnMultipleNextToOrDrop(EntProtoId stack, int amount, EntityUid target)
+  List<EntityUid> SpawnMultipleNextToOrDrop(EntityPrototype stack, int amount, EntityUid target)
+  List<EntityUid> SpawnMultipleNextToOrDrop(StackPrototype stack, int amount, EntityUid target)
+  List<EntityUid> SpawnMultipleNextToOrDrop(ProtoId<StackPrototype> stackId, int amount, EntityUid target)
+[Client]
+  bool ApplyLayerFunction(Entity<StackComponent> ent, ref int actual, ref int maxCount) // Adjusts the actual and maxCount to change how stack amounts are displayed.
+## Internals
+[Shared]
+  int GetCount(List<Entity<StackComponent>> stacks, ProtoId<StackPrototype> id)
+  void Initialize()
+  void Shutdown()
+  void OnStackStarted(Entity<StackComponent> ent, ref ComponentStartup args)
+  void OnStackGetState(Entity<StackComponent> ent, ref ComponentGetState args)
+  void OnStackHandleState(Entity<StackComponent> ent, ref ComponentHandleState args)
+  void OnStackExamined(Entity<StackComponent> ent, ref ExaminedEvent args)
+  void OnBeforeEaten(Entity<StackComponent> eaten, ref BeforeIngestedEvent args)
+  void OnEaten(Entity<StackComponent> eaten, ref IngestedEvent args)
+  void OnStackAlternativeInteract(Entity<StackComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+[Server]
+  List<EntityUid> SpawnMultipleAtPosition(EntProtoId entityPrototype, List<int> amounts, EntityCoordinates spawnPosition)
+  List<EntityUid> SpawnMultipleNextToOrDrop(EntProtoId entityPrototype, List<int> amounts, EntityUid target)
+  List<int> CalculateSpawns(StackPrototype stackProto, int amount)
+  List<int> CalculateSpawns(EntityPrototype entityPrototype, int amount)
+  List<int> CalculateSpawns(EntProtoId entityId, int amount)
+[Client]
+  void Initialize()
+  void ApplyThreshold(StackLayerThresholdComponent comp, ref int actual, ref int maxCount)

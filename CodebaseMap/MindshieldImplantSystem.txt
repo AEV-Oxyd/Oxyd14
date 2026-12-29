@@ -1,0 +1,7 @@
+# MindshieldImplantSystem | Implants
+Files:
+  [Shared] Content.Shared/Implants/MindshieldImplantSystem.cs
+Deps: ISharedAdminLogManager _log, SharedMindSystem _mind, SharedPopupSystem _popup, SharedRoleSystem _role, SharedStunSystem _sharedStun
+Sub: [MindShieldImplantComponent] ImplantImplantedEvent->OnImplantImplanted
+## Internals
+  void OnImplantImplanted(Entity<MindShieldImplantComponent> ent, ref ImplantImplantedEvent args)

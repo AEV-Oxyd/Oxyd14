@@ -1,0 +1,11 @@
+# WormSystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/WormSystem.cs
+Deps: AlertsSystem _alerts, SharedStunSystem _stun
+Sub: [WormComponent] KnockedDownRefreshEvent->OnKnockedDownRefresh, [WormComponent] MapInitEvent->OnMapInit, [WormComponent] RejuvenateEvent->OnRejuvenate, [WormComponent] StandUpAttemptEvent->OnStandAttempt
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<WormComponent> ent, ref MapInitEvent args)
+  void OnRejuvenate(Entity<WormComponent> ent, ref RejuvenateEvent args)
+  void OnStandAttempt(Entity<WormComponent> ent, ref StandUpAttemptEvent args)
+  void OnKnockedDownRefresh(Entity<WormComponent> ent, ref KnockedDownRefreshEvent args)

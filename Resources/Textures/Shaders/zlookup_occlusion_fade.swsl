@@ -1,0 +1,16 @@
+// Smoothly fades occluded regions out into pure black during player Look-Up (both Overlay and EyeAbove modes).
+// Samples the Gaussian-blurred linear visibility mask texture (R in [0, 1]) and multiplies the framebuffer
+// RGB down to pure black while preserving framebuffer alpha via blend_mode multiply.
+light_mode unshaded;
+blend_mode multiply;
+
+uniform highp float fadeStrength;
+
+void fragment() {
+    highp float blurredVis = zTexture(UV).r;
+    highp float vis = smoothstep(0.06, 0.86, blurredVis);
+    // Square visibility for a perceptually even fade-out on sRGB viewport render targets.
+    highp float perceptualVis = vis * vis;
+    highp float scale = mix(1.0, perceptualVis, fadeStrength);
+    COLOR = vec4(scale, scale, scale, 1.0);
+}

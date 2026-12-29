@@ -1,0 +1,10 @@
+# LitOnPoweredSystem | Light
+Files:
+  [Server] Content.Server/Light/EntitySystems/LitOnPoweredSystem.cs
+Deps: PowerReceiverSystem _powerReceiver, SharedPointLightSystem _lights
+Sub: [LitOnPoweredComponent] MapInitEvent->OnMapInit, [LitOnPoweredComponent] PowerChangedEvent->OnPowerChanged, [LitOnPoweredComponent] PowerNetBatterySupplyEvent->OnPowerSupply
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, LitOnPoweredComponent component, MapInitEvent args)
+  void OnPowerChanged(EntityUid uid, LitOnPoweredComponent component, ref PowerChangedEvent args)
+  void OnPowerSupply(EntityUid uid, LitOnPoweredComponent component, ref PowerNetBatterySupplyEvent args)

@@ -1,0 +1,17 @@
+# ServerRevolutionaryRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/ServerRevolutionaryRuleSystem.cs
+Deps: AntagSelectionSystem _antag, EmergencyShuttleSystem _emergencyShuttle, EuiManager _euiMan, IAdminLogManager _adminLogManager, ISharedPlayerManager _player, MindShieldSystem _mindShield, MindSystem _mind, MobStateSystem _mobState, NpcFactionSystem _npcFaction, PopupSystem _popup, RoleSystem _role, RoundEndSystem _roundEnd, ServerStationSystem _stationSystem, SharedStunSystem _stun
+Sub: [CommandStaffComponent] MobStateChangedEvent->OnCommandMobStateChanged, [HeadRevolutionaryComponent] AfterFlashedEvent->OnPostFlash, [HeadRevolutionaryComponent] MobStateChangedEvent->OnHeadRevMobStateChanged
+Raise: AttemptConvertRevolutionaryEvent
+## Internals
+  void Initialize()
+  [protected] void Started(Entity<RevolutionaryRuleComponent, GameRuleComponent> entity, ref GameRuleStartedEvent args)
+  [protected] void ActiveTick(EntityUid uid, RevolutionaryRuleComponent component, GameRuleComponent gameRule, float frameTime)
+  [protected] void AppendRoundEndText(Entity<RevolutionaryRuleComponent> rule, ref RoundEndTextAppendEvent args)
+  void OnPostFlash(EntityUid uid, HeadRevolutionaryComponent comp, ref AfterFlashedEvent ev)
+  void OnCommandMobStateChanged(EntityUid uid, CommandStaffComponent comp, MobStateChangedEvent ev)
+  bool CheckCommandLose()
+  void OnHeadRevMobStateChanged(EntityUid uid, HeadRevolutionaryComponent comp, MobStateChangedEvent ev)
+  bool CheckRevsLose()
+  bool IsGroupDetainedOrDead(List<EntityUid> list, bool checkOffStation, bool countCuffed, bool countRevolutionaries)

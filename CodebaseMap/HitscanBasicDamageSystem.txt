@@ -1,0 +1,9 @@
+# HitscanBasicDamageSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Hitscan/Systems/HitscanBasicDamageSystem.cs
+Deps: DamageableSystem _damage
+Sub: [HitscanBasicDamageComponent] HitscanRaycastFiredEvent->OnHitscanHit
+Raise: HitscanDamageDealtEvent
+## Internals
+  void Initialize()
+  void OnHitscanHit(Entity<HitscanBasicDamageComponent> ent, ref HitscanRaycastFiredEvent args)

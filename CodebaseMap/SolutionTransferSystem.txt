@@ -1,0 +1,22 @@
+# SolutionTransferSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/SolutionTransferSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedSolutionContainerSystem _solution, SharedUserInterfaceSystem _ui
+Queries: DrainableSolutionComponent _drainableQuery, RefillableSolutionComponent _refillableQuery
+Sub: [SolutionTransferComponent] AfterInteractEvent->OnAfterInteract, [SolutionTransferComponent] SolutionDrainTransferDoAfterEvent->OnSolutionDrainTransferDoAfter, [SolutionTransferComponent] SolutionRefillTransferDoAfterEvent->OnSolutionFillTransferDoAfter, [SolutionTransferComponent] TransferAmountSetValueMessage->OnTransferAmountSetValueMessage
+Raise: SolutionTransferAttemptEvent, SolutionTransferredEvent
+## Public
+  FixedPoint2 Transfer(SolutionTransferData data) // Transfer from a solution to another, allowing either entity to cancel. Includes a pop-u...
+## Internals
+  void Initialize()
+  void AddSetTransferVerbs(Entity<SolutionTransferComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnTransferAmountSetValueMessage(Entity<SolutionTransferComponent> ent, ref TransferAmountSetValueMessage message)
+  void OnAfterInteract(Entity<SolutionTransferComponent> ent, ref AfterInteractEvent args)
+  void OnSolutionDrainTransferDoAfter(Entity<SolutionTransferComponent> ent, ref SolutionDrainTransferDoAfterEvent args)
+  void OnSolutionFillTransferDoAfter(Entity<SolutionTransferComponent> ent, ref SolutionRefillTransferDoAfterEvent args)
+  bool CanSend(Entity<SolutionTransferComponent, DrainableSolutionComponent?> ent, Entity<RefillableSolutionComponent?> target, [NotNullWhen(true)] out Entity<SolutionComponent>? drainable, [NotNullWhen(true)] out Entity<SolutionComponent>? refillable)
+  bool CanRecieve(Entity<SolutionTransferComponent> ent, EntityUid source, [NotNullWhen(true)] out Entity<SolutionComponent>? drainable, [NotNullWhen(true)] out Entity<SolutionComponent>? refillable, [NotNullWhen(true)] out Solution? solution)
+  bool TryGetTransferrableSolutions(Entity<DrainableSolutionComponent?> source, Entity<RefillableSolutionComponent?> target, [NotNullWhen(true)] out Entity<SolutionComponent>? drainable, [NotNullWhen(true)] out Entity<SolutionComponent>? refillable, [NotNullWhen(true)] out Solution? solution)
+  void DrainTransfer(SolutionTransferData data)
+  void RefillTransfer(SolutionTransferData data, Solution targetSolution)
+  bool CanTransfer(SolutionTransferData data)

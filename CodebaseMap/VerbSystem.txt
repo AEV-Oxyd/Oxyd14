@@ -1,0 +1,34 @@
+# VerbSystem (SharedVerbSystem, VerbSystem) | Verbs
+Files:
+  [Shared] Content.Shared/Verbs/SharedVerbSystem.cs
+  [Server] Content.Server/Verbs/VerbSystem.cs
+  [Client] Content.Client/Verbs/VerbSystem.cs
+Deps: ActionBlockerSystem _actionBlockerSystem, EntityLookupSystem _lookup, ExamineSystem _examine, HandsSystem _hands, IAdminManager _adminMgr, IConfigurationManager _cfg, IEyeManager _eyeManager, IPlayerManager _playerManager, ISharedAdminLogManager _adminLogger, IStateManager _stateManager, PopupSystem _popupSystem, SharedContainerSystem ContainerSystem/_containers, SharedInteractionSystem _interactionSystem, SpriteTreeSystem _tree, TagSystem _tagSystem
+Queries: SpriteComponent _spriteQuery
+Sub: ExecuteVerbEvent->HandleExecuteVerb, RequestServerVerbsEvent->HandleVerbRequest, VerbsResponseEvent->HandleVerbResponse
+Raise: ExecuteVerbEvent, MenuVisibilityEvent, RequestServerVerbsEvent
+## Public
+[Shared]
+  SortedSet<Verb> GetLocalVerbs(EntityUid target, EntityUid user, Type type, bool force = false) // Raises a number of events in order to get all verbs of the given type(s) defined in loc...
+  SortedSet<Verb> GetLocalVerbs(EntityUid target, EntityUid user, List<Type> types, bool force = false)
+  SortedSet<Verb> GetLocalVerbs(EntityUid target, EntityUid user, List<Type> types, out List<VerbCategory> extraCategories, bool force = false) // Raises a number of events in order to get all verbs of the given type(s) defined in loc...
+  void ExecuteVerb(Verb verb, EntityUid user, EntityUid target, bool forced = false) // Execute the provided verb.
+[Server]
+  void ExecuteVerb(Verb verb, EntityUid user, EntityUid target, bool forced = false) // Execute the provided verb.
+  void LogVerb(Verb verb, EntityUid user, EntityUid target, bool forced)
+[Client]
+  bool TryGetEntityMenuEntities(MapCoordinates targetPos, [NotNullWhen(true)] out List<EntityUid>? entities) // Get all of the entities in an area for displaying on the context menu.
+  SortedSet<Verb> GetVerbs(NetEntity target, EntityUid user, List<Type> verbTypes, out List<VerbCategory> extraCategories, bool force = false) // Ask the server to send back a list of server-side verbs, and for now return an incomple...
+  void ExecuteVerb(EntityUid target, Verb verb) // Execute actions associated with the given verb.
+  void ExecuteVerb(NetEntity target, Verb verb) // Execute actions associated with the given verb.
+## Internals
+[Shared]
+  void Initialize()
+  void HandleExecuteVerb(ExecuteVerbEvent args, EntitySessionEventArgs eventArgs)
+[Server]
+  void Initialize()
+  void HandleVerbRequest(RequestServerVerbsEvent args, EntitySessionEventArgs eventArgs)
+[Client]
+  void Initialize()
+  void OnLookupChanged(float val)
+  void HandleVerbResponse(VerbsResponseEvent msg)

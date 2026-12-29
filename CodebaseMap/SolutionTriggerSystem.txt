@@ -1,0 +1,6 @@
+# SolutionTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/SolutionTriggerSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainer
+## Internals
+  [protected] void OnTrigger(Entity<AddSolutionOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

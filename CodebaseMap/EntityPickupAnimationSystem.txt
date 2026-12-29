@@ -1,0 +1,10 @@
+# EntityPickupAnimationSystem | Animations
+Files:
+  [Client] Content.Client/Animations/EntityPickupAnimationSystem.cs
+Deps: AnimationPlayerSystem _animations, MetaDataSystem _metaData, SpriteSystem _sprite, TransformSystem _transform
+Sub: [EntityPickupAnimationComponent] AnimationCompletedEvent->OnEntityPickupAnimationCompleted
+## Public
+  void AnimateEntityPickup(EntityUid uid, EntityCoordinates initial, Vector2 final, Angle initialAngle) // Animates a clone of an entity moving from one point to another before being deleted. Us...
+## Internals
+  void Initialize()
+  void OnEntityPickupAnimationCompleted(EntityUid uid, EntityPickupAnimationComponent component, AnimationCompletedEvent args)

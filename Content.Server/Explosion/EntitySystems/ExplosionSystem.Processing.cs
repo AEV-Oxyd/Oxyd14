@@ -986,4 +986,15 @@ public sealed class QueuedExplosion(ExplosionPrototype proto)
     public int MaxTileBreak;
     public bool CanCreateVacuum;
     public EntityUid? Cause; // The entity that exploded, for logging purposes.
+
+    /// <summary>
+    /// Cross-Z propagation direction constraint: <c>0</c> = primary blast (spreads both up and down),
+    /// <c>-1</c> = downward-only secondary wave, <c>+1</c> = upward-only secondary wave.
+    /// </summary>
+    public sbyte ZPropagationDir;
+
+    /// <summary>
+    /// Number of vertical Z-level hops already taken by this explosion wave.
+    /// </summary>
+    public int ZPropagationDepth;
 }

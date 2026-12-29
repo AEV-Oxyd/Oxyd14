@@ -1,0 +1,22 @@
+# ResearchConsoleProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/ResearchConsoleProgramSystem.cs
+Deps: AccessReaderSystem _accessReader, EmagSystem _emag, IPrototypeManager _proto, IdentitySystem _identity, NetworkRouterSystem _router, OxydComputerSystem _computer, RadioSystem _radio, ResearchSystem _research, SharedUserInterfaceSystem _ui
+Queries: AccessReaderComponent _accessQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery, ResearchServerComponent _serverQuery, TechnologyDatabaseComponent _techDbQuery
+Sub: ResearchServerUpdatedEvent->OnServerUpdated, [ResearchConsoleProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [ResearchConsoleProgramComponent] NetworkServiceSubscriptionChangedEvent->OnServiceSubscriptionChanged, [ResearchConsoleProgramComponent] ProgramActivatedEvent->OnActivated, [ResearchConsoleProgramComponent] ProgramStartupEvent->OnStartup, [ResearchConsoleProgramComponent] ProgramTerminatedEvent->OnTerminated
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid compUid, ResearchConsoleProgramComponent comp)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<ResearchConsoleProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<ResearchConsoleProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnHardwareChanged(Entity<ResearchConsoleProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnTerminated(Entity<ResearchConsoleProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnServiceSubscriptionChanged(Entity<ResearchConsoleProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+  void OnServerUpdated(ref ResearchServerUpdatedEvent ev)
+  void OnBuiOpened(Entity<ResearchConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnBuiClosed(Entity<ResearchConsoleProgramComponent> ent, ref BoundUIClosedEvent args)
+  void OnUiAction(Entity<ResearchConsoleProgramComponent> ent, ref ResearchConsoleActionMessage args)
+  void HandleUnlockTechnology(EntityUid progUid, EntityUid compUid, ResearchConsoleProgramComponent comp, EntityUid actor, string techId)
+  List<(EntityUid ServerUid, ResearchServerComponent Server, TechnologyDatabaseComponent Db, string Guid, bool Online)> DiscoverResearchServers(EntityUid compUid)
+  bool TryResolveConnectedServer(EntityUid compUid, ResearchConsoleProgramComponent comp, out EntityUid srvUid, [NotNullWhen(true)] out ResearchServerComponent? srvComp, [NotNullWhen(true)] out TechnologyDatabaseComponent? srvDb)

@@ -1,0 +1,9 @@
+# GibActionSystem | Species
+Files:
+  [Shared] Content.Shared/Species/Systems/GibActionSystem.cs
+Deps: GibbingSystem _gibbing, SharedActionsSystem _actionsSystem, SharedPopupSystem _popupSystem
+Sub: [GibActionComponent] GibActionEvent->OnGibAction, [GibActionComponent] MobStateChangedEvent->OnMobStateChanged
+## Internals
+  void Initialize()
+  void OnMobStateChanged(EntityUid uid, GibActionComponent comp, MobStateChangedEvent args)
+  void OnGibAction(EntityUid uid, GibActionComponent comp, GibActionEvent args)

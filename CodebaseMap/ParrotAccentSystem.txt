@@ -1,0 +1,9 @@
+# ParrotAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/ParrotAccentSystem.cs
+Deps: IGameTiming _timing
+## Public
+  string Accentuate(string message, Entity<ParrotAccentComponent>? ent = null)
+## Internals
+  string EnsurePunctuation(string message)
+  string GetRandomSquawk(Entity<ParrotAccentComponent> ent)

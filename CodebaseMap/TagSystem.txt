@@ -1,0 +1,46 @@
+# TagSystem | Tag
+Files:
+  [Shared] Content.Shared/Tag/TagSystem.cs
+Queries: TagComponent _tagQuery
+Sub: [TagComponent] ComponentInit->OnTagInit
+## Public
+  bool AddTags(EntityUid entityUid, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Tries to add the given tags to an entity if the tags don't already exist.
+  bool AddTags(EntityUid entityUid, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Tries to add the given tags to an entity if the tags don't already exist.
+  bool TryAddTag(EntityUid entityUid, [ForbidLiteral] ProtoId<TagPrototype> tag) // Tries to add a tag to an entity if it has a TagComponent and the tag doesn't already ex...
+  bool TryAddTags(EntityUid entityUid, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Tries to add the given tags to an entity if it has a TagComponent and the tags don't al...
+  bool TryAddTags(EntityUid entityUid, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Tries to add the given tags to an entity if it has a TagComponent and the tags don't al...
+  bool HasTag(EntityUid entityUid, [ForbidLiteral] ProtoId<TagPrototype> tag) // Checks if a tag has been added to an entity.
+  bool HasAllTags(EntityUid entityUid, ProtoId<TagPrototype> tag) // Checks if a tag has been added to an entity.
+  bool HasAllTags(EntityUid entityUid, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Checks if all of the given tags have been added to an entity.
+  bool HasAllTags(EntityUid entityUid, [ForbidLiteral] HashSet<ProtoId<TagPrototype>> tags) // Checks if all of the given tags have been added to an entity.
+  bool HasAllTags(EntityUid entityUid, [ForbidLiteral] List<ProtoId<TagPrototype>> tags) // Checks if all of the given tags have been added to an entity.
+  bool HasAllTags(EntityUid entityUid, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Checks if all of the given tags have been added to an entity.
+  bool HasAnyTag(EntityUid entityUid, [ForbidLiteral] ProtoId<TagPrototype> tag) // Checks if a tag has been added to an entity.
+  bool HasAnyTag(EntityUid entityUid, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Checks if any of the given tags have been added to an entity.
+  bool HasAnyTag(EntityUid entityUid, [ForbidLiteral] HashSet<ProtoId<TagPrototype>> tags) // Checks if any of the given tags have been added to an entity.
+  bool HasAnyTag(EntityUid entityUid, [ForbidLiteral] List<ProtoId<TagPrototype>> tags) // Checks if any of the given tags have been added to an entity.
+  bool HasAnyTag(EntityUid entityUid, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Checks if any of the given tags have been added to an entity.
+  bool HasTag(TagComponent component, [ForbidLiteral] ProtoId<TagPrototype> tag) // Checks if a tag has been added to an component.
+  bool HasAllTags(TagComponent component, [ForbidLiteral] ProtoId<TagPrototype> tag) // Checks if a tag has been added to an component.
+  bool HasAllTags(TagComponent component, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Checks if all of the given tags have been added to an component.
+  bool HasAllTagsArray(TagComponent component, [ForbidLiteral] ProtoId<TagPrototype>[] tags) // Checks if all of the given tags have been added to an component.
+  bool HasAllTags(TagComponent component, [ForbidLiteral] List<ProtoId<TagPrototype>> tags) // Checks if all of the given tags have been added to an component.
+  bool HasAllTags(TagComponent component, [ForbidLiteral] HashSet<ProtoId<TagPrototype>> tags) // Checks if all of the given tags have been added to an component.
+  bool HasAllTags(TagComponent component, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Checks if all of the given tags have been added to an component.
+  bool HasAnyTag(TagComponent component, [ForbidLiteral] ProtoId<TagPrototype> tag) // Checks if a tag has been added to an component.
+  bool HasAnyTag(TagComponent component, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Checks if any of the given tags have been added to an component.
+  bool HasAnyTag(TagComponent component, [ForbidLiteral] HashSet<ProtoId<TagPrototype>> tags) // Checks if any of the given tags have been added to an component.
+  bool HasAnyTag(TagComponent component, [ForbidLiteral] List<ProtoId<TagPrototype>> tags) // Checks if any of the given tags have been added to an component.
+  bool HasAnyTag(TagComponent component, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Checks if any of the given tags have been added to an component.
+  bool RemoveTag(EntityUid entityUid, [ForbidLiteral] ProtoId<TagPrototype> tag) // Tries to remove a tag from an entity if it exists.
+  bool RemoveTags(EntityUid entityUid, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Tries to remove a tag from an entity if it exists.
+  bool RemoveTags(EntityUid entityUid, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Tries to remove a tag from an entity if it exists.
+  bool AddTag(Entity<TagComponent> entity, [ForbidLiteral] ProtoId<TagPrototype> tag) // Tries to add a tag if it doesn't already exist.
+  bool AddTags(Entity<TagComponent> entity, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Tries to add the given tags if they don't already exist.
+  bool AddTags(Entity<TagComponent> entity, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Tries to add the given tags if they don't already exist.
+  bool RemoveTag(Entity<TagComponent> entity, [ForbidLiteral] ProtoId<TagPrototype> tag) // Tries to remove a tag if it exists.
+  bool RemoveTags(Entity<TagComponent> entity, [ForbidLiteral] params ProtoId<TagPrototype>[] tags) // Tries to remove all of the given tags if they exist.
+  bool RemoveTags(Entity<TagComponent> entity, [ForbidLiteral] IEnumerable<ProtoId<TagPrototype>> tags) // Tries to remove all of the given tags if they exist.
+## Internals
+  void Initialize()
+  void AssertValidTag(string id)

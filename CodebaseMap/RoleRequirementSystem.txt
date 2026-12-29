@@ -1,0 +1,8 @@
+# RoleRequirementSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/RoleRequirementSystem.cs
+Deps: SharedRoleSystem _roles
+Sub: [RoleRequirementComponent] RequirementCheckEvent->OnCheck
+## Internals
+  void Initialize()
+  void OnCheck(EntityUid uid, RoleRequirementComponent comp, ref RequirementCheckEvent args)

@@ -1,0 +1,9 @@
+# AdminNotesSystem | Administration
+Files:
+  [Shared] Content.Shared/Administration/Notes/AdminNotesSystem.cs
+Deps: ISharedAdminManager _admins
+Sub: GetVerbsEvent<Verb>->AddVerbs
+## Public
+  [protected] void OpenNotes(EntityUid user, EntityUid target)
+## Internals
+  void AddVerbs(GetVerbsEvent<Verb> ev)

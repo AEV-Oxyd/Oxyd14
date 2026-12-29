@@ -1,0 +1,6 @@
+# CutWireVariationPassSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/VariationPass/CutWireVariationPassSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem
+## Internals
+  [protected] void ApplyVariation(Entity<CutWireVariationPassComponent> ent, ref StationVariationPassEvent args)

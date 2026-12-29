@@ -1,16 +1,16 @@
 using System.Collections.Frozen;
-using System.Linq;
 using System.Numerics;
 using Content.Server.Decals;
-using Content.Server.GameTicking;
-using Content.Server.GameTicking.Events;
 using Content.Shared._Oxyd.TileBorder;
 using Content.Shared.Decals;
 using Content.Shared.Maps;
+using Robust.Server.GameStates;
+using Robust.Shared.EntitySerialization;
+using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Map.Events;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Timing;
 
 namespace Content.Server._Oxyd.TileBorder;
 
@@ -22,30 +22,89 @@ namespace Content.Server._Oxyd.TileBorder;
 /// </summary>
 public sealed partial class TileBorderSystem : EntitySystem
 {
+    // 1. EntitySystem dependencies
     [Dependency] private DecalSystem _decals = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private ITileDefinitionManager _tiles = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
-    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private TurfSystem _turf = default!;
 
+    // 2. EntityQuery dependencies
+    [Dependency] private EntityQuery<ChunkContainerComponent> _chunkContainerQuery = default!;
+    [Dependency] private EntityQuery<MapComponent> _mapQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+
+    // 4. Constant values
+    private static readonly Vector2 StripPad = new(0.5f);
+
+    // 5. Variables and fields
     private FrozenDictionary<int, ContentTileDefinition> _byTypeId = FrozenDictionary<int, ContentTileDefinition>.Empty;
     private FrozenDictionary<int, string> _groupByTypeId = FrozenDictionary<int, string>.Empty;
     private FrozenSet<string> _validProtos = FrozenSet<string>.Empty;
+    private int _indexedTileCount = -1;
 
     private readonly List<Vector2i> _affectedTiles = new(9);
     private readonly List<DecalIndex> _strip = new();
-    private static readonly Vector2 StripPad = new(0.5f);
+    private readonly List<(EntityUid Uid, MapGridComponent Grid)> _pendingRebuilds = new();
+    private readonly HashSet<EntityUid> _serializationStrippedGrids = new();
 
+    // 6. Overrides
     public override void Initialize()
     {
         base.Initialize();
-        RebuildIndex();
+        EnsureIndex();
     }
-    
-    [SubscribeLocalEvent]
-    private void OnGridInit(Entity<MapGridComponent> grid,ref  MapInitEvent args)
+
+    public override void Update(float frameTime)
     {
+        base.Update(frameTime);
+
+        if (_serializationStrippedGrids.Count > 0)
+            RestoreStrippedSerializationGrids();
+
+        _pendingRebuilds.Clear();
+        var pendingQuery = AllEntityQuery<PendingTileBorderRebuildComponent, MapGridComponent>();
+        while (pendingQuery.MoveNext(out var uid, out _, out var grid))
+        {
+            _pendingRebuilds.Add((uid, grid));
+        }
+
+        if (_pendingRebuilds.Count == 0)
+            return;
+
+        for (var i = 0; i < _pendingRebuilds.Count; i++)
+        {
+            var (uid, grid) = _pendingRebuilds[i];
+            if (TerminatingOrDeleted(uid) || IsAwaitingSavedChunks(uid))
+                continue;
+
+            RemComp<PendingTileBorderRebuildComponent>(uid);
+            RebuildGrid(uid, grid);
+        }
+
+        _pendingRebuilds.Clear();
+    }
+
+    // 7. Methods
+    [SubscribeLocalEvent]
+    private void OnGridStartup(GridStartupEvent ev)
+    {
+        // Defer rebuild until after deserialization completes so any saved DecalChunk
+        // entities and legacy DecalGridComponents start up first. Uninitialized / paused
+        // mapping grids never receive MapInitEvent, so Update drains this active marker.
+        EnsureComp<PendingTileBorderRebuildComponent>(ev.EntityUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGridInit(Entity<MapGridComponent> grid, ref MapInitEvent args)
+    {
+        if (IsAwaitingSavedChunks(grid))
+        {
+            EnsureComp<PendingTileBorderRebuildComponent>(grid);
+            return;
+        }
+
+        RemComp<PendingTileBorderRebuildComponent>(grid);
         RebuildGrid(grid, grid.Comp);
     }
 
@@ -55,6 +114,12 @@ public sealed partial class TileBorderSystem : EntitySystem
         var grid = args.Entity.Owner;
         if (!_gridQuery.TryComp(grid, out var gridComp))
             return;
+
+        if (IsAwaitingSavedChunks(grid))
+        {
+            EnsureComp<PendingTileBorderRebuildComponent>(grid);
+            return;
+        }
 
         // Explosions batch many tile changes into one event. Union the affected
         // neighbourhoods first, then strip+emit once so we never rebuild from a
@@ -84,10 +149,32 @@ public sealed partial class TileBorderSystem : EntitySystem
     private void OnGridSplit(ref PostGridSplitEvent ev)
     {
         if (_gridQuery.TryComp(ev.OldGrid, out var oldGrid))
-            RebuildGrid(ev.OldGrid, oldGrid);
+        {
+            if (IsAwaitingSavedChunks(ev.OldGrid))
+                EnsureComp<PendingTileBorderRebuildComponent>(ev.OldGrid);
+            else
+                RebuildGrid(ev.OldGrid, oldGrid);
+        }
 
         if (_gridQuery.TryComp(ev.Grid, out var grid))
-            RebuildGrid(ev.Grid, grid);
+        {
+            if (IsAwaitingSavedChunks(ev.Grid))
+                EnsureComp<PendingTileBorderRebuildComponent>(ev.Grid);
+            else
+                RebuildGrid(ev.Grid, grid);
+        }
+    }
+
+    /// <summary>
+    /// While deserializing a map YAML that contains saved <see cref="ChunkEntityComponent"/> entities,
+    /// grid startup and grid-split events fire before saved chunk entities finish <c>OnChunkStartup</c>.
+    /// Creating a decal chunk while <c>SavedChunkCount &gt; ChunkCount</c> would trigger a duplicate chunk
+    /// assertion when the saved chunk starts up.
+    /// </summary>
+    private bool IsAwaitingSavedChunks(EntityUid grid)
+    {
+        return _chunkContainerQuery.TryComp(grid, out var container) &&
+               container.SavedChunkCount > container.ChunkCount;
     }
 
     [SubscribeLocalEvent]
@@ -98,24 +185,102 @@ public sealed partial class TileBorderSystem : EntitySystem
 
         RebuildIndex();
 
-        var query = EntityQueryEnumerator<MapGridComponent>();
+        var query = AllEntityQuery<MapGridComponent>();
         while (query.MoveNext(out var uid, out var grid))
         {
+            RemComp<PendingTileBorderRebuildComponent>(uid);
             RebuildGrid(uid, grid);
         }
     }
 
+    [SubscribeLocalEvent(
+        after: [typeof(DecalSystem)],
+        before: [typeof(ServerChunkEntitySystem), typeof(ChunkEntitySystem)])]
+    private void OnBeforeSerialization(BeforeSerializationEvent ev)
+    {
+        if (ev.Category != FileCategory.Map &&
+            ev.Category != FileCategory.Grid &&
+            ev.Category != FileCategory.Save)
+        {
+            return;
+        }
+
+        var targetMaps = new HashSet<EntityUid>();
+        foreach (var uid in ev.Entities)
+        {
+            if (_gridQuery.HasComp(uid))
+                _serializationStrippedGrids.Add(uid);
+
+            if (_mapQuery.HasComp(uid))
+                targetMaps.Add(uid);
+        }
+
+        if (targetMaps.Count > 0)
+        {
+            var gridQuery = AllEntityQuery<MapGridComponent, TransformComponent>();
+            while (gridQuery.MoveNext(out var gridUid, out _, out var xform))
+            {
+                if (xform.MapUid is { } mapUid && targetMaps.Contains(mapUid))
+                    _serializationStrippedGrids.Add(gridUid);
+            }
+        }
+
+        foreach (var gridUid in _serializationStrippedGrids)
+        {
+            if (!TerminatingOrDeleted(gridUid))
+                _decals.RemoveGeneratedTileBorders(gridUid);
+        }
+
+        ev.Entities.RemoveWhere(uid => Deleted(uid));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnAfterSerialization(AfterSerializationEvent ev)
+    {
+        RestoreStrippedSerializationGrids();
+    }
+
+    private void RestoreStrippedSerializationGrids()
+    {
+        if (_serializationStrippedGrids.Count == 0)
+            return;
+
+        foreach (var gridUid in _serializationStrippedGrids)
+        {
+            if (TerminatingOrDeleted(gridUid) ||
+                !_gridQuery.TryComp(gridUid, out var gridComp))
+            {
+                continue;
+            }
+
+            RemComp<PendingTileBorderRebuildComponent>(gridUid);
+            RebuildGrid(gridUid, gridComp);
+        }
+
+        _serializationStrippedGrids.Clear();
+    }
+
     private void RebuildGrid(EntityUid grid, MapGridComponent gridComp)
     {
+        EnsureIndex();
+        _decals.RemoveGeneratedTileBorders(grid);
+
         foreach (var tile in _map.GetAllTiles(grid, gridComp, false))
         {
-            StripGeneratedAt(grid, tile.GridIndices);
             EmitRims(grid, gridComp, tile.GridIndices);
         }
     }
 
+    private void EnsureIndex()
+    {
+        // TurfSystem registers tile definitions in its Initialize(), which may run after
+        // TileBorderSystem.Initialize() depending on assembly discovery order.
+        if (_tiles.Count > 0 && _indexedTileCount != _tiles.Count)
+            RebuildIndex();
+    }
+
     /// <summary>
-    /// RebuildIndex ONLY from Initialize and PrototypesReloaded — never from Update.
+    /// Rebuilds the tile-border lookup tables once tile definitions are registered and on prototype reload.
     /// </summary>
     private void RebuildIndex()
     {
@@ -141,10 +306,13 @@ public sealed partial class TileBorderSystem : EntitySystem
         _byTypeId = byTypeId.ToFrozenDictionary();
         _groupByTypeId = groupByTypeId.ToFrozenDictionary();
         _validProtos = validProtos.ToFrozenSet();
+        _indexedTileCount = _tiles.Count;
     }
 
     private void EmitRims(EntityUid grid, MapGridComponent gridComp, Vector2i pos)
     {
+        EnsureIndex();
+
         if (!_map.TryGetTile(gridComp, pos, out var tile))
             return;
 

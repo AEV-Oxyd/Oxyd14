@@ -1,0 +1,16 @@
+# FirestarterSystem (FirestarterSystem, SharedFirestarterSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedFirestarterSystem.cs
+  [Server] Content.Server/Atmos/EntitySystems/FirestarterSystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/FirestarterSystem.cs
+Deps: EntityLookupSystem _lookup, FlammableSystem _flammable, SharedActionsSystem _actionsSystem, SharedAudioSystem _audio, SharedContainerSystem _container
+Sub: [FirestarterComponent] ComponentInit->OnComponentInit, [FirestarterComponent] FireStarterActionEvent->OnStartFire
+## Public
+  void IgniteNearby(EntityUid uid, EntityCoordinates coordinates, float severity, float radius) // Ignites flammable objects within range.
+## Internals
+[Shared]
+  void Initialize()
+  void OnComponentInit(EntityUid uid, FirestarterComponent component, ComponentInit args)
+[Server]
+  void Initialize()
+  void OnStartFire(EntityUid uid, FirestarterComponent component, FireStarterActionEvent args)

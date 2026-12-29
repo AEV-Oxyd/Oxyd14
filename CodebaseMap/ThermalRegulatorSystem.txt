@@ -1,0 +1,11 @@
+# ThermalRegulatorSystem | Body
+Files:
+  [Server] Content.Server/Body/Systems/ThermalRegulatorSystem.cs
+Deps: ActionBlockerSystem _actionBlockerSys, IGameTiming _gameTiming, MobStateSystem _mobState, TemperatureSystem _tempSys
+Sub: [ThermalRegulatorComponent] EntityUnpausedEvent->OnUnpaused, [ThermalRegulatorComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ThermalRegulatorComponent> ent, ref MapInitEvent args)
+  void OnUnpaused(Entity<ThermalRegulatorComponent> ent, ref EntityUnpausedEvent args)
+  void Update(float frameTime)
+  void ProcessThermalRegulation(Entity<ThermalRegulatorComponent, TemperatureComponent?> ent)

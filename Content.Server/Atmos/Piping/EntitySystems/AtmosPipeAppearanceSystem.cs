@@ -70,7 +70,11 @@ public sealed partial class AtmosPipeAppearanceSystem : SharedAtmosPipeAppearanc
             if (pipeIndex >= numberOfPipeLayers)
                 continue;
 
-            var otherTile = _map.TileIndicesFor(xform.GridUid.Value, grid, Transform(neighbour).Coordinates);
+            var neighbourXform = Transform(neighbour);
+            if (neighbourXform.GridUid != xform.GridUid)
+                continue;
+
+            var otherTile = _map.TileIndicesFor(xform.GridUid.Value, grid, neighbourXform.Coordinates);
             var pipeLayerDirections = connectedDirections[pipeIndex];
 
             pipeLayerDirections |= (otherTile - tile) switch

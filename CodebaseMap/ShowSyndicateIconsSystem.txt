@@ -1,0 +1,7 @@
+# ShowSyndicateIconsSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ShowSyndicateIconsSystem.cs
+Sub: [NukeOperativeComponent] GetStatusIconsEvent->OnGetStatusIconsEvent
+## Internals
+  void Initialize()
+  void OnGetStatusIconsEvent(EntityUid uid, NukeOperativeComponent component, ref GetStatusIconsEvent ev)

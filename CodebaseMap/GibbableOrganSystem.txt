@@ -1,0 +1,6 @@
+# GibbableOrganSystem | Body
+Files:
+  [Shared] Content.Shared/Body/GibbableOrganSystem.cs
+## Internals
+  void Initialize()
+  void OnBeingGibbed(Entity<GibbableOrganComponent> ent, ref BodyRelayedEvent<BeingGibbedEvent> args)

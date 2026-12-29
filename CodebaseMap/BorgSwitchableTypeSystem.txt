@@ -1,0 +1,25 @@
+# BorgSwitchableTypeSystem (BorgSwitchableTypeSystem, SharedBorgSwitchableTypeSystem) | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/Borgs/SharedBorgSwitchableTypeSystem.cs
+  [Server] Content.Server/Silicons/Borgs/BorgSwitchableTypeSystem.cs
+  [Client] Content.Client/Silicons/Borgs/BorgSwitchableTypeSystem.cs
+Deps: AppearanceSystem _appearance, BorgSystem _borgSystem, IResourceCache _rescache, InteractionPopupSystem _interactionPopup, ServerInventorySystem _inventorySystem, SharedActionsSystem _actionsSystem, SharedUserInterfaceSystem _userInterface, SpriteSystem _sprite
+Sub: [BorgSwitchableTypeComponent] AfterAutoHandleStateEvent->AfterStateHandler, [BorgSwitchableTypeComponent] BorgToggleSelectTypeEvent->OnSelectBorgTypeAction, [BorgSwitchableTypeComponent] ComponentShutdown->OnShutdown, [BorgSwitchableTypeComponent] ComponentStartup->OnComponentStartup, [BorgSwitchableTypeComponent] MapInitEvent->OnMapInit
+## Public
+  [protected] void SelectBorgModule(Entity<BorgSwitchableTypeComponent> ent, ProtoId<BorgTypePrototype> borgType)
+  [protected] void UpdateEntityAppearance(Entity<BorgSwitchableTypeComponent> entity, BorgTypePrototype prototype)
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(Entity<BorgSwitchableTypeComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<BorgSwitchableTypeComponent> ent, ref ComponentShutdown args)
+  void OnSelectBorgTypeAction(Entity<BorgSwitchableTypeComponent> ent, ref BorgToggleSelectTypeEvent args)
+  void SelectTypeMessageHandler(Entity<BorgSwitchableTypeComponent> ent, ref BorgSelectTypeMessage args)
+  [protected] void UpdateEntityAppearance(Entity<BorgSwitchableTypeComponent> entity)
+[Server]
+  [protected] void SelectBorgModule(Entity<BorgSwitchableTypeComponent> ent, ProtoId<BorgTypePrototype> borgType)
+[Client]
+  void Initialize()
+  void OnComponentStartup(Entity<BorgSwitchableTypeComponent> ent, ref ComponentStartup args)
+  void AfterStateHandler(Entity<BorgSwitchableTypeComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateEntityAppearance(Entity<BorgSwitchableTypeComponent> entity, BorgTypePrototype prototype)

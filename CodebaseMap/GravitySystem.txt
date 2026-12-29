@@ -1,0 +1,48 @@
+# GravitySystem (GravitySystem, SharedGravitySystem) | Gravity
+Files:
+  [Shared] Content.Shared/Gravity/SharedGravitySystem.{cs, Shake.cs}
+  [Server] Content.Server/Gravity/GravitySystem.cs
+  [Client] Content.Client/Gravity/GravitySystem.{cs, Shake.cs}
+Deps: AlertsSystem _alerts, AppearanceSystem _appearanceSystem, IGameTiming Timing, IPlayerManager _playerManager, IRobustRandom _random, SharedAudioSystem _audio, SharedCameraRecoilSystem _sharedCameraRecoil, SharedZLevelsSystem _zLevels, SpriteSystem _sprite
+Queries: GravityAffectedComponent _weightlessQuery, GravityComponent GravityQuery/_gravityQuery, PhysicsComponent _physicsQuery
+Sub: AlertSyncEvent->OnAlertsSync, GravityChangedEvent->OnGravityChange, GridInitializeEvent->OnGridInit, [AlertsComponent] EntParentChangedMessage->OnAlertsParentChange, [AlertsComponent] WeightlessnessChangedEvent->OnWeightlessnessChanged, [GravityAffectedComponent] EntParentChangedMessage->OnEntParentChanged, [GravityAffectedComponent] MapInitEvent->OnMapInit, [GravityAffectedComponent] PhysicsBodyTypeChangedEvent->OnBodyTypeChanged, [GravityAffectedComponent] ShooterImpulseEvent->OnShooterImpulse, [GravityAffectedComponent] ThrowerImpulseEvent->OnThrowerImpulse, [GravityComponent] ComponentInit->OnGravityInit, [GravityGeneratorComponent] AppearanceChangeEvent->OnAppearanceChange, [GravityShakeComponent] ComponentInit->OnShakeInit
+Raise: GravityChangedEvent, WeightlessnessChangedEvent
+## Public
+[Shared]
+  void StartGridShake(EntityUid uid, GravityComponent? gravity = null)
+  [protected] void ShakeGrid(EntityUid uid, GravityComponent? comp = null)
+  bool IsWeightless(Entity<GravityAffectedComponent?> entity) // If the entity can be weightless and is weightless, return true, otherwise return false
+  bool IsWeightlessStatusFromGrid(Entity<GravityAffectedComponent?> entity) // If the entity can be weightless and the status (whether weightless or not) is from the...
+  void RefreshWeightless(Entity<GravityAffectedComponent?> entity) // Refreshes weightlessness status, needs to be called anytime it would change.
+  void RefreshWeightless(Entity<GravityAffectedComponent?> entity, bool weightless) // Overload of RefreshWeightless(Entity{GravityAffectedComponent?}) which also takes a boo...
+  bool EntityOnGravitySupportingGridOrMap(Entity<TransformComponent?> entity) // Checks if a given entity is currently standing on a grid or map that supports having gr...
+  bool EntityGridOrMapHaveGravity(Entity<TransformComponent?> entity) // Checks if a given entity is currently standing on a grid or map that has gravity of som...
+[Server]
+  void RefreshGravity(EntityUid uid, GravityComponent? gravity = null) // Iterates gravity components and checks if this entity can have gravity applied. Support...
+  void EnableGravity(EntityUid uid, GravityComponent? gravity = null) // Enables gravity. Note that this is a fast-path for GravityGeneratorSystem. This means i...
+## Internals
+[Shared]
+  void UpdateShake()
+  void Initialize()
+  void Update(float frameTime)
+  (bool, bool) GetWeightless(Entity<GravityAffectedComponent, PhysicsComponent?> entity)
+  void UpdateWeightless(Entity<GravityAffectedComponent> entity)
+  void OnMapInit(Entity<GravityAffectedComponent> entity, ref MapInitEvent args)
+  void OnWeightlessnessChanged(Entity<AlertsComponent> entity, ref WeightlessnessChangedEvent args)
+  void OnEntParentChanged(Entity<GravityAffectedComponent> entity, ref EntParentChangedMessage args)
+  void OnBodyTypeChanged(Entity<GravityAffectedComponent> entity, ref PhysicsBodyTypeChangedEvent args)
+  void OnGravityChange(ref GravityChangedEvent args)
+  void OnAlertsSync(AlertSyncEvent ev)
+  void OnAlertsParentChange(Entity<AlertsComponent> entity, ref EntParentChangedMessage args)
+  void OnGridInit(GridInitializeEvent ev)
+  void OnThrowerImpulse(Entity<GravityAffectedComponent> entity, ref ThrowerImpulseEvent args)
+  void OnShooterImpulse(Entity<GravityAffectedComponent> entity, ref ShooterImpulseEvent args)
+[Server]
+  void Initialize()
+  void OnGravityInit(EntityUid uid, GravityComponent component, ComponentInit args)
+[Client]
+  void InitializeShake()
+  void OnShakeInit(EntityUid uid, GravityShakeComponent component, ComponentInit args)
+  [protected] void ShakeGrid(EntityUid uid, GravityComponent? gravity = null)
+  void Initialize()
+  void OnAppearanceChange(EntityUid uid, GravityGeneratorComponent comp, ref AppearanceChangeEvent args)

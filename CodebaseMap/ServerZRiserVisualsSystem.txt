@@ -1,0 +1,11 @@
+# ServerZRiserVisualsSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Systems/ServerZRiserVisualsSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedZLevelsSystem _zLevels
+Sub: [ZRiserVisualizerComponent] AnchorStateChangedEvent->OnAnchorStateChanged, [ZRiserVisualizerComponent] NodeGroupsRebuilt->OnNodeGroupsRebuilt
+## Internals
+  void Initialize()
+  void OnNodeGroupsRebuilt(Entity<ZRiserVisualizerComponent> ent, ref NodeGroupsRebuilt args)
+  void OnAnchorStateChanged(Entity<ZRiserVisualizerComponent> ent, ref AnchorStateChangedEvent args)
+  void UpdateNodeRiserVisuals(EntityUid uid, NodeContainerComponent container)
+  bool HasVerticalNode(NodeContainerComponent container)

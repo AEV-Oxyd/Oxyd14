@@ -1,0 +1,11 @@
+# BotanySwabSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Items/Systems/BotanySwabSystem.cs
+Deps: BotanySystem _botany, PlantMutationSystem _mutation, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup
+Queries: PlantComponent _plantQuery
+Sub: [BotanySwabComponent] AfterInteractEvent->OnAfterInteract, [BotanySwabComponent] BotanySwabDoAfterEvent->OnDoAfter, [BotanySwabComponent] ExaminedEvent->OnExamined
+Raise: PlantCrossPollinateEvent
+## Internals
+  void OnExamined(Entity<BotanySwabComponent> ent, ref ExaminedEvent args)
+  void OnAfterInteract(Entity<BotanySwabComponent> ent, ref AfterInteractEvent args)
+  void OnDoAfter(Entity<BotanySwabComponent> ent, ref BotanySwabDoAfterEvent args)

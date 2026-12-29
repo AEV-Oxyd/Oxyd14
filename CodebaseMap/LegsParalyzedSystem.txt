@@ -1,0 +1,13 @@
+# LegsParalyzedSystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/LegsParalyzedSystem.cs
+Deps: MovementSpeedModifierSystem _movementSpeedModifierSystem, StandingStateSystem _standingSystem
+Sub: [LegsParalyzedComponent] BuckledEvent->OnBuckled, [LegsParalyzedComponent] ComponentShutdown->OnShutdown, [LegsParalyzedComponent] ComponentStartup->OnStartup, [LegsParalyzedComponent] ThrowPushbackAttemptEvent->OnThrowPushbackAttempt, [LegsParalyzedComponent] UnbuckledEvent->OnUnbuckled, [LegsParalyzedComponent] UpdateCanMoveEvent->OnUpdateCanMoveEvent
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, LegsParalyzedComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, LegsParalyzedComponent component, ref ComponentShutdown args)
+  void OnBuckled(EntityUid uid, LegsParalyzedComponent component, ref BuckledEvent args)
+  void OnUnbuckled(EntityUid uid, LegsParalyzedComponent component, ref UnbuckledEvent args)
+  void OnUpdateCanMoveEvent(EntityUid uid, LegsParalyzedComponent component, UpdateCanMoveEvent args)
+  void OnThrowPushbackAttempt(EntityUid uid, LegsParalyzedComponent component, ThrowPushbackAttemptEvent args)

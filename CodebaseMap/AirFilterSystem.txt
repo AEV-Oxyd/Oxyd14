@@ -1,0 +1,12 @@
+# AirFilterSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/AirFilterSystem.cs
+Deps: AtmosphereSystem _atmosphere, SharedTransformSystem _transform
+Sub: [AirFilterComponent] AtmosDeviceUpdateEvent->OnFilterUpdate, [AirIntakeComponent] AtmosDeviceUpdateEvent->OnIntakeUpdate
+Raise: GetFilterAirEvent
+## Public
+  bool GetAir(EntityUid uid, [NotNullWhen(true)] out GasMixture? air) // Uses GetFilterAirEvent to get an internal volume of air on an entity. Used for both fil...
+## Internals
+  void Initialize()
+  void OnIntakeUpdate(EntityUid uid, AirIntakeComponent intake, ref AtmosDeviceUpdateEvent args)
+  void OnFilterUpdate(EntityUid uid, AirFilterComponent filter, ref AtmosDeviceUpdateEvent args)

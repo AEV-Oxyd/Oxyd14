@@ -1,0 +1,33 @@
+# SmokingSystem | Nutrition
+Files:
+  [Server] Content.Server/Nutrition/EntitySystems/SmokingSystem.{cs, Cigar.cs, SmokingPipe.cs, Vape.cs}
+Deps: AtmosphereSystem _atmos, BloodstreamSystem _bloodstreamSystem, ClothingSystem _clothing, DamageableSystem _damageableSystem, DoAfterSystem _doAfterSystem, EmagSystem _emag, ExplosionSystem _explosionSystem, ForensicsSystem _forensics, IngestionSystem _ingestion, InventorySystem _inventorySystem, ItemSlotsSystem _itemSlotsSystem, PopupSystem _popupSystem, ReactiveSystem _reactiveSystem, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedItemSystem _items, SharedSolutionContainerSystem _solutionContainerSystem, TransformSystem _transformSystem
+Sub: [CigarComponent] ActivateInWorldEvent->OnCigarActivatedEvent, [CigarComponent] AfterInteractEvent->OnCigarAfterInteract, [CigarComponent] InteractUsingEvent->OnCigarInteractUsingEvent, [CigarComponent] SmokableSolutionEmptyEvent->OnCigarSolutionEmptyEvent, [SmokableComponent] ComponentShutdown->OnSmokableShutdownEvent, [SmokableComponent] GotEquippedEvent->OnSmokeableEquipEvent, [SmokableComponent] IsHotEvent->OnSmokableIsHotEvent, [SmokingPipeComponent] AfterInteractEvent->OnPipeAfterInteract, [SmokingPipeComponent] ComponentInit->OnComponentInit, [SmokingPipeComponent] InteractUsingEvent->OnPipeInteractUsingEvent, [SmokingPipeComponent] SmokableSolutionEmptyEvent->OnPipeSolutionEmptyEvent, [VapeComponent] ActivateInWorldEvent->OnVapeActivatedEvent, [VapeComponent] AfterInteractEvent->OnVapeInteraction, [VapeComponent] GetVerbsEvent<ActivationVerb>->OnVerb, [VapeComponent] GotEmaggedEvent->OnEmagged, [VapeComponent] VapeDoAfterEvent->OnVapeDoAfter
+Raise: ExtinguishedEvent, IgnitedEvent, IsHotEvent, SmokableSolutionEmptyEvent
+## Public
+  void OnCigarAfterInteract(Entity<CigarComponent> entity, ref AfterInteractEvent args)
+  void OnComponentInit(Entity<SmokingPipeComponent> entity, ref ComponentInit args)
+  void OnPipeAfterInteract(Entity<SmokingPipeComponent> entity, ref AfterInteractEvent args)
+  void SetSmokableState(EntityUid uid, SmokableState state, SmokableComponent? smokable = null, AppearanceComponent? appearance = null, ClothingComponent? clothing = null)
+## Internals
+  void InitializeCigars()
+  void OnCigarActivatedEvent(Entity<CigarComponent> entity, ref ActivateInWorldEvent args)
+  void OnCigarInteractUsingEvent(Entity<CigarComponent> entity, ref InteractUsingEvent args)
+  void OnCigarSolutionEmptyEvent(Entity<CigarComponent> entity, ref SmokableSolutionEmptyEvent args)
+  void InitializePipes()
+  void OnPipeInteractUsingEvent(Entity<SmokingPipeComponent> entity, ref InteractUsingEvent args)
+  void OnPipeSolutionEmptyEvent(Entity<SmokingPipeComponent> entity, ref SmokableSolutionEmptyEvent args)
+  bool TryTransferReagents(Entity<SmokingPipeComponent> entity, Entity<SmokableComponent> smokable)
+  void OnVerb(Entity<VapeComponent> entity, ref GetVerbsEvent<ActivationVerb> args)
+  void OnVapeActivatedEvent(Entity<VapeComponent> entity, ref ActivateInWorldEvent args)
+  void OnVapeInteraction(Entity<VapeComponent> entity, ref AfterInteractEvent args)
+  bool CanUseVape(Entity<VapeComponent> entity, EntityUid user, EntityUid target, bool showPopup = true)
+  bool TryUseVape(Entity<VapeComponent> entity, EntityUid user, EntityUid? target)
+  void OnVapeDoAfter(Entity<VapeComponent> entity, ref VapeDoAfterEvent args)
+  void OnEmagged(Entity<VapeComponent> entity, ref GotEmaggedEvent args)
+  void Initialize()
+  void OnExtinguishEvent(Entity<SmokableComponent> ent, ref ExtinguishEvent args)
+  void OnSmokableIsHotEvent(Entity<SmokableComponent> entity, ref IsHotEvent args)
+  void OnSmokableShutdownEvent(Entity<SmokableComponent> entity, ref ComponentShutdown args)
+  void OnSmokeableEquipEvent(Entity<SmokableComponent> entity, ref GotEquippedEvent args)
+  void Update(float frameTime)

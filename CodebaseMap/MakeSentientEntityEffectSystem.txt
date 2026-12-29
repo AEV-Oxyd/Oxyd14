@@ -1,0 +1,5 @@
+# MakeSentientEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/MakeSentientEntityEffectSystem.cs
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<MakeSentient> args)

@@ -1,0 +1,29 @@
+# AtmosMonitorSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Monitor/Systems/AtmosMonitoringSystem.cs
+Deps: AtmosDeviceSystem _atmosDeviceSystem, AtmosphereSystem _atmosphereSystem, DeviceNetworkSystem _deviceNetSystem, ISharedAdminLogManager _adminLogger, NodeContainerSystem _nodeContainerSystem
+Sub: [AtmosMonitorComponent] AtmosDeviceDisabledEvent->OnAtmosDeviceLeaveAtmosphere, [AtmosMonitorComponent] AtmosDeviceEnabledEvent->OnAtmosDeviceEnterAtmosphere, [AtmosMonitorComponent] AtmosDeviceTileChangedEvent->OnAtmosDeviceTileChangedEvent, [AtmosMonitorComponent] AtmosDeviceUpdateEvent->OnAtmosUpdate, [AtmosMonitorComponent] BeforePacketSentEvent->BeforePacketRecv, [AtmosMonitorComponent] ComponentStartup->OnAtmosMonitorStartup, [AtmosMonitorComponent] DeviceNetworkPacketEvent<AtmosMonitorDeregisterDevicePayload>->OnDeregisterDevice, [AtmosMonitorComponent] DeviceNetworkPacketEvent<AtmosMonitorRegisterDevicePayload>->OnRegisterDevice, [AtmosMonitorComponent] DeviceNetworkPacketEvent<AtmosMonitorResetPayload>->OnReset, [AtmosMonitorComponent] DeviceNetworkPacketEvent<AtmosMonitorSetAllThresholdsPayload>->OnSetAllThresholds, [AtmosMonitorComponent] DeviceNetworkPacketEvent<AtmosMonitorSetThresholdPayload>->OnSetThreshold, [AtmosMonitorComponent] DeviceNetworkPacketEvent<AtmosSyncPayload>->OnSyncPayload, [AtmosMonitorComponent] MapInitEvent->OnMapInit, [AtmosMonitorComponent] PowerChangedEvent->OnPowerChangedEvent, [AtmosMonitorComponent] TileFireEvent->OnFireEvent
+## Public
+  void Alert(EntityUid uid, AtmosAlarmType state, AtmosMonitorThresholdTypeFlags? alarms = null, AtmosMonitorComponent? monitor = null) // Alerts the network that the state of a monitor has changed.
+  void SetThreshold(EntityUid uid, AtmosMonitorThresholdType type, AtmosAlarmThreshold threshold, Gas? gas = null, AtmosMonitorComponent? monitor = null) // Set a monitor's threshold.
+  void SetAllThresholds(EntityUid uid, AtmosMonitorData allThresholdDataPayload) // Sets all of a monitor's thresholds at once according to the incoming AtmosSensorData ob...
+## Internals
+  void Initialize()
+  void OnAtmosDeviceTileChangedEvent(Entity<AtmosMonitorComponent> ent, ref AtmosDeviceTileChangedEvent args)
+  void OnAtmosDeviceLeaveAtmosphere(EntityUid uid, AtmosMonitorComponent atmosMonitor, ref AtmosDeviceDisabledEvent args)
+  void OnAtmosDeviceEnterAtmosphere(EntityUid uid, AtmosMonitorComponent atmosMonitor, ref AtmosDeviceEnabledEvent args)
+  void OnMapInit(EntityUid uid, AtmosMonitorComponent component, MapInitEvent args)
+  void OnAtmosMonitorStartup(EntityUid uid, AtmosMonitorComponent component, ComponentStartup args)
+  void BeforePacketRecv(Entity<AtmosMonitorComponent> ent, ref BeforePacketSentEvent args)
+  void OnRegisterDevice(Entity<AtmosMonitorComponent> ent, ref DeviceNetworkPacketEvent<AtmosMonitorRegisterDevicePayload> args)
+  void OnDeregisterDevice(Entity<AtmosMonitorComponent> ent, ref DeviceNetworkPacketEvent<AtmosMonitorDeregisterDevicePayload> args)
+  void OnReset(Entity<AtmosMonitorComponent> ent, ref DeviceNetworkPacketEvent<AtmosMonitorResetPayload> args)
+  void OnSetThreshold(Entity<AtmosMonitorComponent> ent, ref DeviceNetworkPacketEvent<AtmosMonitorSetThresholdPayload> args)
+  void OnSetAllThresholds(Entity<AtmosMonitorComponent> ent, ref DeviceNetworkPacketEvent<AtmosMonitorSetAllThresholdsPayload> args)
+  void OnSyncPayload(Entity<AtmosMonitorComponent> ent, ref DeviceNetworkPacketEvent<AtmosSyncPayload> args)
+  void OnPowerChangedEvent(Entity<AtmosMonitorComponent> ent, ref PowerChangedEvent args)
+  void OnFireEvent(EntityUid uid, AtmosMonitorComponent component, ref TileFireEvent args)
+  void OnAtmosUpdate(EntityUid uid, AtmosMonitorComponent component, ref AtmosDeviceUpdateEvent args)
+  void UpdateState(EntityUid uid, GasMixture? air, AtmosMonitorComponent? monitor = null)
+  void Reset(EntityUid uid)
+  void BroadcastAlertPacket(Entity<AtmosMonitorComponent> ent, TagComponent? tags = null)

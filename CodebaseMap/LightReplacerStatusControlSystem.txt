@@ -1,0 +1,5 @@
+# LightReplacerStatusControlSystem | Light
+Files:
+  [Client] Content.Client/Light/EntitySystems/LightReplacerStatusControlSystem.cs
+## Internals
+  void Initialize()

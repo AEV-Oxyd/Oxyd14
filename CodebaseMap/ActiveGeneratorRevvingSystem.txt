@@ -1,0 +1,13 @@
+# ActiveGeneratorRevvingSystem | Power
+Files:
+  [Shared] Content.Shared/Power/Generator/ActiveGeneratorRevvingSystem.cs
+Sub: [ActiveGeneratorRevvingComponent] AnchorStateChangedEvent->OnAnchorStateChanged
+Raise: AutoGeneratorStartedEvent
+## Public
+  void StartAutoRevving(EntityUid uid, ActiveGeneratorRevvingComponent? component = null) // Start revving a generator entity automatically, without another entity doing a do-after...
+  bool StopAutoRevving(EntityUid uid) // Stop revving a generator entity.
+## Internals
+  void Initialize()
+  void OnAnchorStateChanged(EntityUid uid, ActiveGeneratorRevvingComponent component, AnchorStateChangedEvent args)
+  bool StartGenerator(EntityUid uid)
+  void Update(float frameTime)

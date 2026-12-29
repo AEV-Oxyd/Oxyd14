@@ -1,0 +1,7 @@
+# ClientZLevelsSystem | _Oxyd/ZLevels
+Files:
+  [Client] Content.Client/_Oxyd/ZLevels/Systems/ClientZLevelsSystem.cs
+Deps: ClientZLookUpSystem _lookUp, IPlayerManager _player, SharedZLadderSystem _ladders, SharedZStairSystem _stairs
+Sub: ResolveViewportMapCoordsEvent->OnResolveViewportMapCoords
+## Internals
+  void OnResolveViewportMapCoords(ref ResolveViewportMapCoordsEvent args)

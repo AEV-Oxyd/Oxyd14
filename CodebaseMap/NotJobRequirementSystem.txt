@@ -1,0 +1,8 @@
+# NotJobRequirementSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/NotJobRequirementSystem.cs
+Deps: SharedJobSystem _jobs
+Sub: [NotJobRequirementComponent] RequirementCheckEvent->OnCheck
+## Internals
+  void Initialize()
+  void OnCheck(EntityUid uid, NotJobRequirementComponent comp, ref RequirementCheckEvent args)

@@ -1,0 +1,7 @@
+# ClientMechSystem | Mech
+Files:
+  [Client] Content.Client/Mech/ClientMechSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [MechComponent] AppearanceChangeEvent->OnAppearanceChanged
+## Internals
+  void OnAppearanceChanged(Entity<MechComponent> ent, ref AppearanceChangeEvent args)

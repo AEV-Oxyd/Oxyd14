@@ -1,0 +1,14 @@
+# EmagSystem | Emag
+Files:
+  [Shared] Content.Shared/Emag/Systems/EmagSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, SharedAudioSystem _audio, SharedChargesSystem _sharedCharges, SharedPopupSystem _popup, TagSystem _tag
+Sub: [EmagComponent] AfterInteractEvent->OnAfterInteract, [EmaggedComponent] OnAccessOverriderAccessUpdatedEvent->OnAccessOverriderAccessUpdated
+Raise: GotEmaggedEvent
+## Public
+  bool TryEmagEffect(Entity<EmagComponent?> ent, EntityUid user, EntityUid target, EmagType? customEmagType = null) // Does the emag effect on a specified entity with a specified EmagType. The optional fiel...
+  bool CheckFlag(EntityUid target, EmagType flag) // Checks whether an entity has the EmaggedComponent with a set flag.
+  bool CompareFlag(EmagType target, EmagType flag) // Compares a flag to the target.
+## Internals
+  void Initialize()
+  void OnAccessOverriderAccessUpdated(Entity<EmaggedComponent> entity, ref OnAccessOverriderAccessUpdatedEvent args)
+  void OnAfterInteract(EntityUid uid, EmagComponent comp, AfterInteractEvent args)

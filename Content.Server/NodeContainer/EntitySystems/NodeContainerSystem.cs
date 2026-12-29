@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Server._Oxyd.ZLevels.Atmos;
+using Content.Server._Oxyd.ZLevels.Power;
 using Content.Server.NodeContainer.NodeGroups;
 using Content.Server.NodeContainer.Nodes;
 using Content.Shared.Examine;
@@ -16,6 +18,8 @@ namespace Content.Server.NodeContainer.EntitySystems
     public sealed partial class NodeContainerSystem : SharedNodeContainerSystem
     {
         [Dependency] private NodeGroupSystem _nodeGroupSystem = default!;
+        [Dependency] private VerticalPipeSystem _verticalPipeSystem = default!;
+        [Dependency] private VerticalCableSystem _verticalCableSystem = default!;
         [Dependency] private EntityQuery<NodeContainerComponent> _nodeContainerQuery = default!;
 
         public override void Initialize()
@@ -150,6 +154,9 @@ namespace Content.Server.NodeContainer.EntitySystems
             NodeContainerComponent component,
             ref AnchorStateChangedEvent args)
         {
+            var hasVerticalPipe = false;
+            var hasVerticalCable = false;
+
             foreach (var node in component.Nodes.Values)
             {
                 if (!node.NeedAnchored)
@@ -157,11 +164,22 @@ namespace Content.Server.NodeContainer.EntitySystems
 
                 node.OnAnchorStateChanged(EntityManager, args.Anchored);
 
+                if (node is VerticalPipeNode)
+                    hasVerticalPipe = true;
+                else if (node is VerticalCableNode)
+                    hasVerticalCable = true;
+
                 if (args.Anchored)
                     _nodeGroupSystem.QueueReflood(node);
                 else
                     _nodeGroupSystem.QueueNodeRemove(node);
             }
+
+            if (hasVerticalPipe)
+                _verticalPipeSystem.RefloodVerticalPipeNeighbors(uid);
+
+            if (hasVerticalCable)
+                _verticalCableSystem.RefloodVerticalCableNeighbors(uid);
         }
 
         private void OnMoveEvent(EntityUid uid, NodeContainerComponent container, ref MoveEvent ev)

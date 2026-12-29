@@ -1,0 +1,11 @@
+# EssenceSystem | Revenant
+Files:
+  [Server] Content.Server/Revenant/EntitySystems/EssenceSystem.cs
+Deps: IRobustRandom _random
+Sub: [EssenceComponent] ComponentStartup->OnEssenceEventReceived, [EssenceComponent] ExaminedEvent->OnExamine, [EssenceComponent] MindAddedMessage->OnEssenceEventReceived, [EssenceComponent] MindRemovedMessage->OnEssenceEventReceived, [EssenceComponent] MobStateChangedEvent->OnMobstateChanged
+## Internals
+  void Initialize()
+  void OnMobstateChanged(EntityUid uid, EssenceComponent component, MobStateChangedEvent args)
+  void OnExamine(EntityUid uid, EssenceComponent component, ExaminedEvent args)
+  void OnEssenceEventReceived(EntityUid uid, EssenceComponent component, EntityEventArgs args)
+  void UpdateEssenceAmount(EntityUid uid, EssenceComponent component)

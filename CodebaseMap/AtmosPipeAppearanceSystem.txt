@@ -1,0 +1,20 @@
+# AtmosPipeAppearanceSystem (AtmosPipeAppearanceSystem, SharedAtmosPipeAppearanceSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedAtmosPipeAppearanceSystem.cs
+  [Server] Content.Server/Atmos/Piping/EntitySystems/AtmosPipeAppearanceSystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/AtmosPipeAppearanceSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedMapSystem _map, SpriteSystem _sprite
+Sub: [PipeAppearanceComponent] AppearanceChangeEvent->OnAppearanceChanged, [PipeAppearanceComponent] ComponentInit->OnInit, [PipeAppearanceComponent] NodeGroupsRebuilt->OnNodeUpdate
+## Internals
+[Shared]
+  [protected] int GetNumberOfPipeLayers(EntityUid uid, out AtmosPipeLayersComponent? atmosPipeLayers)
+[Server]
+  void Initialize()
+  void OnNodeUpdate(EntityUid uid, PipeAppearanceComponent component, ref NodeGroupsRebuilt args)
+  void UpdateAppearance(EntityUid uid, AppearanceComponent? appearance = null, NodeContainerComponent? container = null, TransformComponent? xform = null)
+[Client]
+  void Initialize()
+  void OnInit(EntityUid uid, PipeAppearanceComponent component, ComponentInit args)
+  void HideAllPipeConnection(Entity<SpriteComponent> entity, AtmosPipeLayersComponent? atmosPipeLayers, int numberOfPipeLayers)
+  void OnAppearanceChanged(EntityUid uid, PipeAppearanceComponent component, ref AppearanceChangeEvent args)
+  DirectionOffset ToOffset(PipeConnectionLayer layer)

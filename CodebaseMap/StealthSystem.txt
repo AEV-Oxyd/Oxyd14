@@ -1,0 +1,41 @@
+# StealthSystem | Stealth
+Files:
+  [Shared] Content.Shared/Stealth/StealthSystem.{cs, Refresh.cs, Toggle.cs}
+Deps: IGameTiming _timing, MobStateSystem _mobState, SharedActionsSystem _action, SharedContainerSystem _container
+Sub: [InStealthComponent] ComponentInit->OnInit, [InStealthComponent] EntityPausedEvent->OnPaused, [InStealthComponent] EntityUnpausedEvent->OnUnpaused, [InStealthComponent] ExamineAttemptEvent->OnExamineAttempt, [InStealthComponent] ExaminedEvent->OnExamined, [InStealthComponent] GetVisibilityModifiersEvent->OnGetVisibilityModifiers, [InStealthComponent] MobStateChangedEvent->OnMobStateChanged, [InStealthComponent] MoveEvent->OnMove, [StealthComponent] ActionGotRemovedEvent->OnActionGotRemoved, [StealthComponent] ActionRelayedEvent<RefreshStealthEvent>->OnRefreshStealth, [StealthComponent] ComponentShutdown->OnStealthShutdown, [StealthComponent] GotEquippedEvent->OnGotEquipped, [StealthComponent] GotEquippedHandEvent->OnGotEquippedHand, [StealthComponent] GotUnequippedEvent->OnGotUnequipped, [StealthComponent] GotUnequippedHandEvent->OnGotUnequippedHand, [StealthComponent] HeldRelayedEvent<RefreshStealthEvent>->OnRefreshStealth, [StealthComponent] InventoryRelayedEvent<RefreshStealthEvent>->OnRefreshStealth, [StealthComponent] MapInitEvent->OnStealthInit, [StealthComponent] StatusEffectAppliedEvent->OnStealthStatusApplied, [StealthComponent] StatusEffectRelayedEvent<RefreshStealthEvent>->OnRefreshStealth, [StealthComponent] StatusEffectRemovedEvent->OnStealthStatusRemoved, [TogglableStealthComponent] ActionToggledEvent->OnActionToggled, [TogglableStealthComponent] ItemToggledEvent->OnItemToggled, [TogglableStealthComponent] ToggleActionEvent->OnToggleAction
+Raise: RefreshStealthEvent
+## Public
+  void SetEnabled(EntityUid uid, bool value, StealthComponent? component = null) // Enables or disables the StealthComponent on an entity. If the stealth is innate, it is...
+  [protected] void OnInit(Entity<InStealthComponent> ent, ref ComponentInit args)
+  void ModifyVisibility(EntityUid uid, float delta, InStealthComponent? component = null) // Modifies the visibility for a stealthed entity based on the delta provided.
+  void SetVisibility(EntityUid uid, float value, InStealthComponent? component = null) // Sets the visibility for a stealthed entity directly with no modifications
+  float GetVisibility(EntityUid uid, InStealthComponent? component = null) // Gets the current visibility from the InStealthComponent Use this instead of getting Las...
+  void RefreshStealth(EntityUid uid) // Refreshes the stealth on an entity, fetching new values from status effects, inventory...
+## Internals
+  void OnRefreshStealth(Entity<StealthComponent> ent, ref ActionRelayedEvent<RefreshStealthEvent> args)
+  void OnRefreshStealth(Entity<StealthComponent> ent, ref StatusEffectRelayedEvent<RefreshStealthEvent> args)
+  void OnRefreshStealth(Entity<StealthComponent> ent, ref InventoryRelayedEvent<RefreshStealthEvent> args)
+  void OnRefreshStealth(Entity<StealthComponent> ent, ref HeldRelayedEvent<RefreshStealthEvent> args)
+  void TryAddToRefreshEvent(Entity<StealthComponent> ent, ref RefreshStealthEvent args)
+  void OnActionGotRemoved(Entity<StealthComponent> ent, ref ActionGotRemovedEvent args)
+  void OnStealthStatusApplied(Entity<StealthComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnStealthStatusRemoved(Entity<StealthComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnGotEquipped(Entity<StealthComponent> ent, ref GotEquippedEvent args)
+  void OnGotUnequipped(Entity<StealthComponent> ent, ref GotUnequippedEvent args)
+  void OnGotEquippedHand(Entity<StealthComponent> ent, ref GotEquippedHandEvent args)
+  void OnGotUnequippedHand(Entity<StealthComponent> ent, ref GotUnequippedHandEvent args)
+  void OnItemToggled(Entity<TogglableStealthComponent> ent, ref ItemToggledEvent args)
+  void OnToggleAction(Entity<TogglableStealthComponent> ent, ref ToggleActionEvent args)
+  void OnActionToggled(Entity<TogglableStealthComponent> ent, ref ActionToggledEvent args)
+  void OnStealthInit(Entity<StealthComponent> ent, ref MapInitEvent args)
+  void OnStealthShutdown(Entity<StealthComponent> ent, ref ComponentShutdown args)
+  void OnExamineAttempt(EntityUid uid, InStealthComponent component, ExamineAttemptEvent args)
+  void OnExamined(Entity<InStealthComponent> ent, ref ExaminedEvent args)
+  void RefreshTargetStealth(Entity<StealthComponent> source, EntityUid? target = null)
+  void OnMobStateChanged(EntityUid uid, InStealthComponent component, MobStateChangedEvent args)
+  void OnPaused(Entity<InStealthComponent> ent, ref EntityPausedEvent args)
+  void OnUnpaused(Entity<InStealthComponent> ent, ref EntityUnpausedEvent args)
+  void OnMove(Entity<InStealthComponent> ent, ref MoveEvent args)
+  void OnGetVisibilityModifiers(Entity<InStealthComponent> ent, ref GetVisibilityModifiersEvent args)
+  float SumColorValues(Color color)
+  StealthData? GetBestStealthValues(List<Entity<StealthComponent>> list)

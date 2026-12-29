@@ -1,0 +1,45 @@
+# HandheldLightSystem (HandheldLightSystem, SharedHandheldLightSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/SharedHandheldLightSystem.cs
+  [Server] Content.Server/Light/EntitySystems/HandheldLightSystem.cs
+  [Client] Content.Client/Light/HandheldLightSystem.cs
+Deps: ActionContainerSystem _actionContainer, ActionsSystem _actions, ClothingSystem _clothingSys, LightBehaviorSystem _lightBehavior, PopupSystem _popup, PowerCellSystem _powerCell, SharedActionsSystem _actionSystem, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedBatterySystem _battery, SharedItemSystem _itemSys, SharedPointLightSystem _lights
+Sub: [HandheldLightComponent] ActivateInWorldEvent->OnActivate, [HandheldLightComponent] AppearanceChangeEvent->OnAppearanceChange, [HandheldLightComponent] ComponentGetState->OnGetState, [HandheldLightComponent] ComponentHandleState->OnHandleState, [HandheldLightComponent] ComponentInit->OnInit, [HandheldLightComponent] ComponentRemove->OnRemove, [HandheldLightComponent] ComponentShutdown->OnShutdown, [HandheldLightComponent] EntInsertedIntoContainerMessage->OnEntInserted, [HandheldLightComponent] EntRemovedFromContainerMessage->OnEntRemoved, [HandheldLightComponent] ExaminedEvent->OnExamine, [HandheldLightComponent] GetItemActionsEvent->OnGetActions, [HandheldLightComponent] MapInitEvent->OnMapInit, [HandheldLightComponent] ToggleActionEvent->OnToggleAction
+Raise: LightToggleEvent
+## Public
+[Shared]
+  void SetActivated(EntityUid uid, bool activated, HandheldLightComponent? component = null, bool makeNoise = true)
+  void UpdateVisuals(EntityUid uid, HandheldLightComponent? component = null, AppearanceComponent? appearance = null)
+[Server]
+  bool ToggleStatus(EntityUid user, Entity<HandheldLightComponent> ent) // Illuminates the light if it is not active, extinguishes it if it is active.
+  bool TurnOff(Entity<HandheldLightComponent> ent, bool makeNoise = true)
+  bool TurnOn(EntityUid user, Entity<HandheldLightComponent> uid)
+  void TryUpdate(Entity<HandheldLightComponent> uid, float frameTime)
+[Client]
+  bool TurnOff(Entity<HandheldLightComponent> ent, bool makeNoise = true) // TODO: Not properly predicted yet. Don't call this function if you want a the actual ret...
+  bool TurnOn(EntityUid user, Entity<HandheldLightComponent> uid) // TODO: Not properly predicted yet. Don't call this function if you want a the actual ret...
+## Internals
+[Shared]
+  void Initialize()
+  void OnInit(EntityUid uid, HandheldLightComponent component, ComponentInit args)
+  void OnHandleState(EntityUid uid, HandheldLightComponent component, ref ComponentHandleState args)
+  void OnExamine(EntityUid uid, HandheldLightComponent component, ExaminedEvent args)
+  void AddToggleLightVerb(Entity<HandheldLightComponent> ent, ref GetVerbsEvent<ActivationVerb> args)
+[Server]
+  void Initialize()
+  void OnEntInserted(Entity<HandheldLightComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnEntRemoved(Entity<HandheldLightComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnGetActions(EntityUid uid, HandheldLightComponent component, GetItemActionsEvent args)
+  void OnToggleAction(Entity<HandheldLightComponent> ent, ref ToggleActionEvent args)
+  void OnGetState(Entity<HandheldLightComponent> ent, ref ComponentGetState args)
+  void OnMapInit(Entity<HandheldLightComponent> ent, ref MapInitEvent args)
+  void OnShutdown(EntityUid uid, HandheldLightComponent component, ref ComponentShutdown args)
+  byte? GetLevel(Entity<HandheldLightComponent> ent, float? charge = null)
+  void OnRemove(Entity<HandheldLightComponent> ent, ref ComponentRemove args)
+  void OnActivate(Entity<HandheldLightComponent> ent, ref ActivateInWorldEvent args)
+  void Shutdown()
+  void Update(float frameTime)
+  void UpdateLevel(Entity<HandheldLightComponent> ent, float? charge = null)
+[Client]
+  void Initialize()
+  void OnAppearanceChange(EntityUid uid, HandheldLightComponent component, ref AppearanceChangeEvent args)

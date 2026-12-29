@@ -1,0 +1,15 @@
+# JobStatusSystem (JobStatusSystem, SharedJobStatusSystem) | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/SharedJobStatusSystem.cs
+  [Client] Content.Client/Access/Systems/JobStatusSystem.cs
+Deps: AccessReaderSystem _accessReader, SharedIdCardSystem _idCard, ShowCrewIconsSystem _showCrewIcons, ShowJobIconsSystem _showJobIcons
+Sub: [JobStatusComponent] GetStatusIconsEvent->OnGetStatusIconsEvent
+## Public
+  void UpdateStatus(Entity<JobStatusComponent?> ent) // Updates this mob's job and crew status depending on their currently equipped or held pd...
+  void UpdateIdHolderStatus(EntityUid idCard) // Updates the job status of the entity wearing/holding the given ID card.
+## Internals
+[Shared]
+  void Initialize()
+[Client]
+  void Initialize()
+  void OnGetStatusIconsEvent(Entity<JobStatusComponent> ent, ref GetStatusIconsEvent ev)

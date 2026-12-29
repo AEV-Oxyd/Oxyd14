@@ -1,0 +1,5 @@
+# BleatingAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/BleatingAccentSystem.cs
+## Public
+  string Accentuate(string message, Entity<BleatingAccentComponent>? ent = null)

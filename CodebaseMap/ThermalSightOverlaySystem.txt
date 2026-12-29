@@ -1,0 +1,8 @@
+# ThermalSightOverlaySystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ThermalSightOverlaySystem.cs
+Deps: IOverlayManager _overlayMan
+## Internals
+  void Initialize()
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<ThermalSightComponent> component)
+  [protected] void DeactivateInternal()

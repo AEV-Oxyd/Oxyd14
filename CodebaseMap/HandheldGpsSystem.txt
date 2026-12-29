@@ -1,0 +1,12 @@
+# HandheldGpsSystem | GPS
+Files:
+  [Shared] Content.Shared/GPS/Systems/HandheldGpsSystem.cs
+  [Client] Content.Client/GPS/Systems/HandheldGpsSystem.cs
+Deps: SharedTransformSystem _transform
+Sub: [HandheldGPSComponent] ExaminedEvent->OnExamine
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamine(Entity<HandheldGPSComponent> ent, ref ExaminedEvent args)
+[Client]
+  void Initialize()

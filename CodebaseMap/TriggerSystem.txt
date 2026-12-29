@@ -1,0 +1,90 @@
+# TriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerSystem.{cs, Collide.cs, Condition.cs, Interaction.cs, Proximity.cs, Signal.cs, Spawn.cs, Timer.cs, Voice.cs}
+Deps: DeviceLinkSystem _deviceLink, EntityTableSystem _entityTable, EntityWhitelistSystem _whitelist, FixtureSystem _fixture, IGameTiming _timing, INetManager _net, IRobustRandom _random, ISharedAdminLogManager _adminLogger, ItemToggleSystem _itemToggle, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedMindSystem _mind, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedPowerReceiverSystem _power, SharedRoleSystem _role, SharedTransformSystem _transform, StationSystem _station, UseDelaySystem _useDelay
+Sub: [AnchorOnTriggerComponent] TriggerEvent->HandleAnchorOnTrigger, [DeleteOnTriggerComponent] TriggerEvent->HandleDeleteOnTrigger, [ItemToggleOnTriggerComponent] TriggerEvent->HandleItemToggleOnTrigger, [MindRoleTriggerConditionComponent] AttemptTriggerEvent->OnMindRoleTriggerAttempt, [OnStationTriggerConditionComponent] AttemptTriggerEvent->OnStationTriggerAttempt, [PoweredTriggerConditionComponent] AttemptTriggerEvent->OnPoweredTriggerAttempt, [RandomChanceTriggerConditionComponent] AttemptTriggerEvent->OnRandomChanceTriggerAttempt, [RandomTimerTriggerComponent] MapInitEvent->OnRandomInit, [RepeatingTriggerComponent] MapInitEvent->OnRepeatInit, [SignalOnTriggerComponent] ComponentInit->SignalOnTriggerInit, [SignalOnTriggerComponent] TriggerEvent->HandleSignalOnTrigger, [SpawnEntityTableOnTriggerComponent] TriggerEvent->HandleSpawnTableOnTrigger, [SpawnOnTriggerComponent] TriggerEvent->HandleSpawnOnTrigger, [TimerTriggerComponent] ComponentShutdown->OnTimerShutdown, [TimerTriggerComponent] ExaminedEvent->OnTimerExamined, [TimerTriggerComponent] TriggerEvent->OnTimerTriggered, [ToggleTriggerConditionComponent] AttemptTriggerEvent->OnToggleTriggerAttempt, [TriggerOnActivateComponent] ActivateInWorldEvent->OnActivate, [TriggerOnCollideComponent] StartCollideEvent->OnCollide, [TriggerOnExaminedComponent] ExaminedEvent->OnExamined, [TriggerOnInteractHandComponent] InteractHandEvent->OnInteractHand, [TriggerOnInteractUsingComponent] InteractUsingEvent->OnInteractUsing, [TriggerOnPlayerSpawnCompleteComponent] PlayerSpawnCompleteEvent->OnPlayerSpawn, [TriggerOnProximityComponent] AnchorStateChangedEvent->OnProximityAnchor, [TriggerOnProximityComponent] EndCollideEvent->OnProximityEndCollide, [TriggerOnProximityComponent] MapInitEvent->OnMapInit, [TriggerOnProximityComponent] StartCollideEvent->OnProximityStartCollide, [TriggerOnSignalComponent] ComponentInit->TriggerOnSignalInit, [TriggerOnSignalComponent] SignalReceivedEvent->OnSignalReceived, [TriggerOnSignalComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived, [TriggerOnSpawnComponent] MapInitEvent->OnSpawnInit, [TriggerOnStepTriggerComponent] StepTriggeredOffEvent->OnStepTriggered, [TriggerOnThrowComponent] ThrowEvent->OnThrow, [TriggerOnThrownComponent] ThrownEvent->OnThrown, [TriggerOnTimedCollideComponent] ComponentShutdown->OnTimedShutdown, [TriggerOnTimedCollideComponent] EndCollideEvent->OnTimedEndCollide, [TriggerOnTimedCollideComponent] StartCollideEvent->OnTimedCollide, [TriggerOnUiCloseComponent] BoundUIClosedEvent->OnUiClosed, [TriggerOnUiOpenComponent] BoundUIOpenedEvent->OnUiOpened, [TriggerOnUseComponent] UseInHandEvent->OnUse, [TriggerOnUserInteractHandComponent] UserInteractHandEvent->OnUserInteractHand, [TriggerOnUserInteractUsingComponent] UserInteractUsingEvent->OnUserInteractUsing, [TriggerOnVoiceComponent] ExaminedEvent->OnVoiceExamine, [TriggerOnVoiceComponent] ListenEvent->OnListen, [TriggerOnVoiceComponent] MapInitEvent->OnMapInit, [UseDelayOnTriggerComponent] TriggerEvent->HandleUseDelayOnTrigger, [UseDelayTriggerConditionComponent] AttemptTriggerEvent->OnUseDelayTriggerAttempt, [WhitelistTriggerConditionComponent] AttemptTriggerEvent->OnWhitelistTriggerAttempt
+Raise: ActiveTimerTriggerEvent, AttemptTriggerEvent, ListenAttemptEvent, TriggerEvent, VoiceTriggeredEvent
+## Public
+  void StartRecording(Entity<TriggerOnVoiceComponent> ent, EntityUid? user) // Start recording a new keyphrase.
+  void StopRecording(Entity<TriggerOnVoiceComponent> ent, EntityUid? user) // Stop recording without setting a keyphrase.
+  void FinishRecording(Entity<TriggerOnVoiceComponent> ent, EntityUid source, string message) // Stop recording and set the current keyphrase message.
+  void ClearRecording(Entity<TriggerOnVoiceComponent> ent) // Resets the key phrase and stops recording.
+  void SetToDefault(Entity<TriggerOnVoiceComponent> ent, EntityUid? user = null) // Resets the current key phrase to default.
+  bool Trigger(EntityUid trigger, EntityUid? user = null, string? key = null, bool predicted = true) // Trigger the given entity.
+  bool ActivateTimerTrigger(Entity<TimerTriggerComponent?> ent, EntityUid? user = null) // Activate a timer trigger on an entity with TimerTriggerComponent.
+  bool StopTimerTrigger(Entity<TimerTriggerComponent?> ent) // Stop a timer trigger on an entity with TimerTriggerComponent.
+  bool TryDelay(Entity<TimerTriggerComponent?> ent, TimeSpan amount) // Delay an active timer trigger. Returns false if not active.
+  void SetDelay(Entity<TimerTriggerComponent?> ent, TimeSpan delay) // Setter for the Delay datafield.
+  TimeSpan? GetRemainingTime(Entity<TimerTriggerComponent?> ent) // Gets the remaining time until the trigger will activate. Returns null if the trigger is...
+## Internals
+  void InitializeCollide()
+  void OnCollide(Entity<TriggerOnCollideComponent> ent, ref StartCollideEvent args)
+  void OnStepTriggered(Entity<TriggerOnStepTriggerComponent> ent, ref StepTriggeredOffEvent args)
+  void OnTimedCollide(Entity<TriggerOnTimedCollideComponent> ent, ref StartCollideEvent args)
+  void OnTimedEndCollide(Entity<TriggerOnTimedCollideComponent> ent, ref EndCollideEvent args)
+  void OnTimedShutdown(Entity<TriggerOnTimedCollideComponent> ent, ref ComponentShutdown args)
+  void UpdateTimedCollide()
+  void InitializeCondition()
+  void OnWhitelistTriggerAttempt(Entity<WhitelistTriggerConditionComponent> ent, ref AttemptTriggerEvent args)
+  void OnUseDelayTriggerAttempt(Entity<UseDelayTriggerConditionComponent> ent, ref AttemptTriggerEvent args)
+  void OnToggleTriggerAttempt(Entity<ToggleTriggerConditionComponent> ent, ref AttemptTriggerEvent args)
+  void OnToggleGetAltVerbs(Entity<ToggleTriggerConditionComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void Toggle(Entity<ToggleTriggerConditionComponent> ent, EntityUid user)
+  void OnRandomChanceTriggerAttempt(Entity<RandomChanceTriggerConditionComponent> ent, ref AttemptTriggerEvent args)
+  void OnStationTriggerAttempt(Entity<OnStationTriggerConditionComponent> ent, ref AttemptTriggerEvent args)
+  void OnPoweredTriggerAttempt(Entity<PoweredTriggerConditionComponent> ent, ref AttemptTriggerEvent args)
+  void OnMindRoleTriggerAttempt(Entity<MindRoleTriggerConditionComponent> ent, ref AttemptTriggerEvent args)
+  void InitializeInteraction()
+  void OnExamined(Entity<TriggerOnExaminedComponent> ent, ref ExaminedEvent args)
+  void OnActivate(Entity<TriggerOnActivateComponent> ent, ref ActivateInWorldEvent args)
+  void OnUse(Entity<TriggerOnUseComponent> ent, ref UseInHandEvent args)
+  void OnInteractHand(Entity<TriggerOnInteractHandComponent> ent, ref InteractHandEvent args)
+  void OnUserInteractHand(Entity<TriggerOnUserInteractHandComponent> ent, ref UserInteractHandEvent args)
+  void OnInteractUsing(Entity<TriggerOnInteractUsingComponent> ent, ref InteractUsingEvent args)
+  void OnUserInteractUsing(Entity<TriggerOnUserInteractUsingComponent> ent, ref UserInteractUsingEvent args)
+  void OnThrow(Entity<TriggerOnThrowComponent> ent, ref ThrowEvent args)
+  void OnThrown(Entity<TriggerOnThrownComponent> ent, ref ThrownEvent args)
+  void OnUiOpened(Entity<TriggerOnUiOpenComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiClosed(Entity<TriggerOnUiCloseComponent> ent, ref BoundUIClosedEvent args)
+  void HandleItemToggleOnTrigger(Entity<ItemToggleOnTriggerComponent> ent, ref TriggerEvent args)
+  void HandleAnchorOnTrigger(Entity<AnchorOnTriggerComponent> ent, ref TriggerEvent args)
+  void HandleUseDelayOnTrigger(Entity<UseDelayOnTriggerComponent> ent, ref TriggerEvent args)
+  void InitializeProximity()
+  void OnProximityAnchor(Entity<TriggerOnProximityComponent> ent, ref AnchorStateChangedEvent args)
+  void OnMapInit(Entity<TriggerOnProximityComponent> ent, ref MapInitEvent args)
+  void OnProximityStartCollide(EntityUid uid, TriggerOnProximityComponent component, ref StartCollideEvent args)
+  void OnProximityEndCollide(EntityUid uid, TriggerOnProximityComponent component, ref EndCollideEvent args)
+  void SetProximityAppearance(Entity<TriggerOnProximityComponent> ent)
+  void Activate(Entity<TriggerOnProximityComponent> ent, EntityUid user)
+  void UpdateProximity()
+  void InitializeSignal()
+  void SignalOnTriggerInit(Entity<SignalOnTriggerComponent> ent, ref ComponentInit args)
+  void TriggerOnSignalInit(Entity<TriggerOnSignalComponent> ent, ref ComponentInit args)
+  void HandleSignalOnTrigger(Entity<SignalOnTriggerComponent> ent, ref TriggerEvent args)
+  void OnSignalReceived(Entity<TriggerOnSignalComponent> ent, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<TriggerOnSignalComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void InitializeSpawn()
+  void OnSpawnInit(Entity<TriggerOnSpawnComponent> ent, ref MapInitEvent args)
+  void OnPlayerSpawn(Entity<TriggerOnPlayerSpawnCompleteComponent> ent, ref PlayerSpawnCompleteEvent args)
+  void HandleSpawnOnTrigger(Entity<SpawnOnTriggerComponent> ent, ref TriggerEvent args)
+  void HandleSpawnTableOnTrigger(Entity<SpawnEntityTableOnTriggerComponent> ent, ref TriggerEvent args)
+  void SpawnTriggerHelper(Entity<TransformComponent> target, EntProtoId proto, bool useMapCoords, bool predicted)
+  void HandleDeleteOnTrigger(Entity<DeleteOnTriggerComponent> ent, ref TriggerEvent args)
+  void InitializeTimer()
+  void OnRepeatInit(Entity<RepeatingTriggerComponent> ent, ref MapInitEvent args)
+  void OnRandomInit(Entity<RandomTimerTriggerComponent> ent, ref MapInitEvent args)
+  void OnTimerShutdown(Entity<TimerTriggerComponent> ent, ref ComponentShutdown args)
+  void OnTimerExamined(Entity<TimerTriggerComponent> ent, ref ExaminedEvent args)
+  void OnTimerTriggered(Entity<TimerTriggerComponent> ent, ref TriggerEvent args)
+  void OnTimerGetAltVerbs(Entity<TimerTriggerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void CycleDelay(Entity<TimerTriggerComponent> ent, EntityUid? user)
+  void UpdateRepeat()
+  void UpdateTimer()
+  void InitializeVoice()
+  void OnMapInit(Entity<TriggerOnVoiceComponent> ent, ref MapInitEvent args)
+  void OnVoiceExamine(EntityUid uid, TriggerOnVoiceComponent component, ExaminedEvent args)
+  void OnListen(Entity<TriggerOnVoiceComponent> ent, ref ListenEvent args)
+  void OnVoiceGetAltVerbs(Entity<TriggerOnVoiceComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void UpdateListening(Entity<TriggerOnVoiceComponent> ent)
+  void Initialize()
+  void Update(float frameTime)

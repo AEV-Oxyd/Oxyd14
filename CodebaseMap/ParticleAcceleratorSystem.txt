@@ -1,0 +1,31 @@
+# ParticleAcceleratorSystem | ParticleAccelerator
+Files:
+  [Server] Content.Server/ParticleAccelerator/EntitySystems/ParticleAcceleratorSystem.{cs, ControlBox.cs, Emitter.cs, PowerBox.cs}
+Deps: IAdminLogManager _adminLogger, IAdminManager _adminManager, IChatManager _chat, IConfigurationManager _cfg, IGameTiming _gameTiming, MultipartMachineSystem _multipartMachine, ProjectileSystem _projectileSystem, SharedAppearanceSystem _appearanceSystem, SharedAudioSystem _audio, SharedPhysicsSystem _physicsSystem, SharedTransformSystem _transformSystem, UserInterfaceSystem _uiSystem
+Sub: [ParticleAcceleratorControlBoxComponent] MultipartMachineAssemblyStateChanged->OnMachineAssembledChanged, [ParticleAcceleratorControlBoxComponent] ParticleAcceleratorRescanPartsMessage->OnUIRescanMessage, [ParticleAcceleratorControlBoxComponent] ParticleAcceleratorSetEnableMessage->OnUISetEnableMessage, [ParticleAcceleratorControlBoxComponent] ParticleAcceleratorSetPowerStateMessage->OnUISetPowerMessage, [ParticleAcceleratorControlBoxComponent] PowerChangedEvent->OnControlBoxPowerChange, [ParticleAcceleratorPowerBoxComponent] PowerConsumerReceivedChanged->PowerBoxReceivedChanged
+## Public
+  void Fire(EntityUid uid, TimeSpan curTime, ParticleAcceleratorControlBoxComponent? comp = null)
+  void SwitchOn(EntityUid uid, EntityUid? user = null, ParticleAcceleratorControlBoxComponent? comp = null)
+  void SwitchOff(EntityUid uid, EntityUid? user = null, ParticleAcceleratorControlBoxComponent? comp = null)
+  void PowerOn(EntityUid uid, ParticleAcceleratorControlBoxComponent? comp = null)
+  void PowerOff(EntityUid uid, ParticleAcceleratorControlBoxComponent? comp = null)
+  void SetStrength(EntityUid uid, ParticleAcceleratorPowerState strength, EntityUid? user = null, ParticleAcceleratorControlBoxComponent? comp = null)
+  void UpdateUI(EntityUid uid, ParticleAcceleratorControlBoxComponent? comp = null)
+  int GetPANumericalLevel(ParticleAcceleratorPowerState state)
+## Internals
+  void InitializeControlBoxSystem()
+  void Update(float frameTime)
+  void EverythingIsWellToFire(ParticleAcceleratorControlBoxComponent controller, Entity<MultipartMachineComponent> machine)
+  void UpdateFiring(EntityUid uid, ParticleAcceleratorControlBoxComponent? comp = null)
+  void UpdatePowerDraw(EntityUid uid, ParticleAcceleratorControlBoxComponent? comp = null)
+  void UpdateAppearance(EntityUid uid, ParticleAcceleratorControlBoxComponent? comp = null, AppearanceComponent? appearance = null)
+  void UpdatePartVisualStates(EntityUid uid, ParticleAcceleratorControlBoxComponent? controller = null)
+  void OnMachineAssembledChanged(Entity<ParticleAcceleratorControlBoxComponent> ent, ref MultipartMachineAssemblyStateChanged args)
+  void OnControlBoxPowerChange(EntityUid uid, ParticleAcceleratorControlBoxComponent comp, ref PowerChangedEvent args)
+  void OnUISetEnableMessage(EntityUid uid, ParticleAcceleratorControlBoxComponent comp, ParticleAcceleratorSetEnableMessage msg)
+  void OnUISetPowerMessage(EntityUid uid, ParticleAcceleratorControlBoxComponent comp, ParticleAcceleratorSetPowerStateMessage msg)
+  void OnUIRescanMessage(EntityUid uid, ParticleAcceleratorControlBoxComponent comp, ParticleAcceleratorRescanPartsMessage msg)
+  void FireEmitter(EntityUid uid, ParticleAcceleratorPowerState strength, ParticleAcceleratorEmitterComponent? emitter = null)
+  void InitializePowerBoxSystem()
+  void PowerBoxReceivedChanged(EntityUid uid, ParticleAcceleratorPowerBoxComponent component, ref PowerConsumerReceivedChanged args)
+  void Initialize()

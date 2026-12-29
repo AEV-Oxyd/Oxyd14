@@ -1,0 +1,35 @@
+# RevenantSystem | Revenant
+Files:
+  [Server] Content.Server/Revenant/EntitySystems/RevenantSystem.{cs, Abilities.cs}
+  [Client] Content.Client/Revenant/RevenantSystem.cs
+Deps: AlertsSystem _alerts, AtmosphereSystem _atmosphere, DamageableSystem _damage, EmagSystem _emagSystem, EntityLookupSystem _lookup, EntityStorageSystem _entityStorage, EntityWhitelistSystem _whitelistSystem, GhostSystem _ghost, IRobustRandom _random, MobStateSystem _mobState, MobThresholdSystem _mobThresholdSystem, PhysicsSystem _physics, ServerGameTicker _ticker, SharedAppearanceSystem _appearance, SharedDoAfterSystem _doAfter, SharedEyeSystem _eye, SharedInteractionSystem _interact, SharedMapSystem _mapSystem, SharedPopupSystem _popup, SharedStunSystem _stun, SharedTransformSystem _transformSystem, StatusEffectsSystem _statusEffects, StoreSystem _store, TagSystem _tag, ThrowingSystem _throwing, TileSystem _tile, TurfSystem _turf, VisibilitySystem _visibility
+Queries: ItemComponent _itemQuery, MobStateComponent _mobStateQuery, PoweredLightComponent _poweredLightQuery
+Sub: [RevenantComponent] ComponentStartup->OnStartup, [RevenantComponent] DamageDealtEvent->OnDamage, [RevenantComponent] ExaminedEvent->OnExamine, [RevenantComponent] GetGenericAlertCounterAmountEvent->OnGetCounterAmount, [RevenantComponent] GetVisMaskEvent->OnRevenantGetVis, [RevenantComponent] HarvestEvent->OnHarvest, [RevenantComponent] RevenantBlightActionEvent->OnBlightAction, [RevenantComponent] RevenantDefileActionEvent->OnDefileAction, [RevenantComponent] RevenantMalfunctionActionEvent->OnMalfunctionAction, [RevenantComponent] RevenantOverloadLightsActionEvent->OnOverloadLightsAction, [RevenantComponent] SoulEvent->OnSoulSearch, [RevenantComponent] StatusEffectAddedEvent->OnStatusAdded, [RevenantComponent] StatusEffectEndedEvent->OnStatusEnded, [RevenantComponent] UserActivateInWorldEvent->OnInteract
+## Public
+  bool ChangeEssenceAmount(EntityUid uid, FixedPoint2 amount, RevenantComponent? component = null, bool allowDeath = true, bool regenCap = false)
+  void MakeVisible(bool visible)
+## Internals
+[Server]
+  void InitializeAbilities()
+  void OnInteract(EntityUid uid, RevenantComponent component, UserActivateInWorldEvent args)
+  void BeginSoulSearchDoAfter(EntityUid uid, EntityUid target, RevenantComponent revenant)
+  void OnSoulSearch(EntityUid uid, RevenantComponent component, SoulEvent args)
+  void BeginHarvestDoAfter(EntityUid uid, EntityUid target, RevenantComponent revenant, EssenceComponent essence)
+  void OnHarvest(EntityUid uid, RevenantComponent component, HarvestEvent args)
+  void OnDefileAction(EntityUid uid, RevenantComponent component, RevenantDefileActionEvent args)
+  void OnOverloadLightsAction(EntityUid uid, RevenantComponent component, RevenantOverloadLightsActionEvent args)
+  void OnBlightAction(EntityUid uid, RevenantComponent component, RevenantBlightActionEvent args)
+  void OnMalfunctionAction(EntityUid uid, RevenantComponent component, RevenantMalfunctionActionEvent args)
+  void Initialize()
+  void OnRevenantGetVis(Entity<RevenantComponent> ent, ref GetVisMaskEvent args)
+  void OnStartup(EntityUid uid, RevenantComponent component, ComponentStartup args)
+  void OnStatusAdded(EntityUid uid, RevenantComponent component, StatusEffectAddedEvent args)
+  void OnStatusEnded(EntityUid uid, RevenantComponent component, StatusEffectEndedEvent args)
+  void OnExamine(EntityUid uid, RevenantComponent component, ExaminedEvent args)
+  void OnDamage(Entity<RevenantComponent> ent, ref DamageDealtEvent args)
+  bool TryUseAbility(EntityUid uid, RevenantComponent component, FixedPoint2 abilityCost, Vector2 debuffs)
+  void ChillArea(Entity<RevenantComponent> ent)
+  void Update(float frameTime)
+[Client]
+  [protected] void OnAppearanceChange(EntityUid uid, RevenantComponent component, ref AppearanceChangeEvent args)
+  void OnGetCounterAmount(Entity<RevenantComponent> ent, ref GetGenericAlertCounterAmountEvent args)

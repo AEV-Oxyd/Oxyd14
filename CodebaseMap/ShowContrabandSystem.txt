@@ -1,0 +1,6 @@
+# ShowContrabandSystem | Contraband
+Files:
+  [Shared] Content.Shared/Contraband/ShowContrabandSystem.cs
+## Internals
+  void Initialize()
+  void OnGetContrabandDetails(Entity<ShowContrabandDetailsComponent> ent, ref GetContrabandDetailsEvent args)

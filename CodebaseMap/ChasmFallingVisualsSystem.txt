@@ -1,0 +1,11 @@
+# ChasmFallingVisualsSystem | Chasm
+Files:
+  [Client] Content.Client/Chasm/ChasmFallingVisualsSystem.cs
+Deps: AnimationPlayerSystem _anim, SpriteSystem _sprite
+Queries: AnimationPlayerComponent _animationPlayerQuery, SpriteComponent _spriteQuery
+Sub: [ChasmFallingComponent] ComponentInit->OnComponentInit, [ChasmFallingComponent] ComponentRemove->OnComponentRemove
+## Internals
+  void Initialize()
+  void OnComponentInit(Entity<ChasmFallingComponent> entity, ref ComponentInit args)
+  void OnComponentRemove(Entity<ChasmFallingComponent> entity, ref ComponentRemove args)
+  Animation GetFallingAnimation(ChasmFallingComponent component)

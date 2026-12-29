@@ -1,0 +1,9 @@
+# ResearchDiskSystem | Research
+Files:
+  [Server] Content.Server/Research/Disk/ResearchDiskSystem.cs
+Deps: PopupSystem _popupSystem, ResearchSystem _research
+Sub: [ResearchDiskComponent] AfterInteractEvent->OnAfterInteract, [ResearchDiskComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnAfterInteract(EntityUid uid, ResearchDiskComponent component, AfterInteractEvent args)
+  void OnMapInit(EntityUid uid, ResearchDiskComponent component, MapInitEvent args)

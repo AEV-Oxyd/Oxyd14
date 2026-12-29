@@ -1,0 +1,17 @@
+# SlowOnDamageSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/SlowOnDamageSystem.cs
+Deps: DamageableSystem _damage, MovementSpeedModifierSystem _movementSpeedModifierSystem
+Sub: [ClothingSlowOnDamageModifierComponent] ClothingGotEquippedEvent->OnGotEquipped, [ClothingSlowOnDamageModifierComponent] ClothingGotUnequippedEvent->OnGotUnequipped, [ClothingSlowOnDamageModifierComponent] ExaminedEvent->OnExamined, [IgnoreSlowOnDamageComponent] StatusEffectAppliedEvent->OnIgnoreApplied, [IgnoreSlowOnDamageComponent] StatusEffectRemovedEvent->OnIgnoreRemoved, [SlowOnDamageComponent] DamageChangedEvent->OnDamageChanged, [SlowOnDamageComponent] RefreshMovementSpeedModifiersEvent->OnRefreshMovespeed
+Raise: ModifySlowOnDamageSpeedEvent
+## Internals
+  void Initialize()
+  void OnRefreshMovespeed(EntityUid uid, SlowOnDamageComponent component, RefreshMovementSpeedModifiersEvent args)
+  void OnDamageChanged(Entity<SlowOnDamageComponent> ent, ref DamageChangedEvent args)
+  void OnModifySpeed(Entity<ClothingSlowOnDamageModifierComponent> ent, ref InventoryRelayedEvent<ModifySlowOnDamageSpeedEvent> args)
+  void OnExamined(Entity<ClothingSlowOnDamageModifierComponent> ent, ref ExaminedEvent args)
+  void OnGotEquipped(Entity<ClothingSlowOnDamageModifierComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnGotUnequipped(Entity<ClothingSlowOnDamageModifierComponent> ent, ref ClothingGotUnequippedEvent args)
+  void OnIgnoreApplied(Entity<IgnoreSlowOnDamageComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnIgnoreRemoved(Entity<IgnoreSlowOnDamageComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnIgnoreModifySpeed(Entity<IgnoreSlowOnDamageComponent> ent, ref StatusEffectRelayedEvent<ModifySlowOnDamageSpeedEvent> args)

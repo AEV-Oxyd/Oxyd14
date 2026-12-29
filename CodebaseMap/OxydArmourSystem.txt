@@ -1,0 +1,34 @@
+# OxydArmourSystem | _Oxyd/Armour
+Files:
+  [Shared] Content.Shared/_Oxyd/Armour/OxydArmourSystem.cs
+Deps: INetManager _net, InventorySystem _inventory, SharedAudioSystem _audio
+Sub: AfterSerializationEvent->OnAfterSerialization, BeforeSerializationEvent->OnBeforeSerialization, [InventoryComponent] OxydCollectDamageHandlersEvent->OnCollectInventoryArmour, [OxydArmourComponent] ComponentGetState->OnGetState, [OxydArmourComponent] ComponentHandleState->OnHandleState, [OxydArmourComponent] ComponentInit->OnArmourInit, [OxydArmourComponent] MapInitEvent->OnArmourMapInit, [OxydArmourComponent] OxydCollectDamageHandlersEvent->OnCollectInnateArmour
+Raise: OxydArmourBrokenEvent, OxydArmourDegradedEvent
+## Public
+  void SimulateDamageInPlace(EntityUid target, OxydLimb singleLimb, ref OxydDamage[] ownedCopy)
+  void ApplyDamageInPlace(EntityUid target, OxydLimb singleLimb, ref OxydDamage[] ownedCopy, out float totalBlocked, out float totalDegraded)
+  OxydArmourCalculationResult SimulateDamage(EntityUid target, OxydLimb singleLimb, ReadOnlySpan<OxydDamage> damages)
+  OxydArmourCalculationResult SimulateDamageAfterAllArmour(EntityUid target, OxydLimb singleLimb, ReadOnlySpan<OxydDamage> damages)
+  OxydArmourCalculationResult ApplyDamageAfterAllArmour(EntityUid target, OxydLimb singleLimb, ReadOnlySpan<OxydDamage> damages)
+  void ProcessPieceInPlace(Entity<OxydArmourComponent> piece, OxydLimb targetLimb, ref OxydDamage[] damages, bool simulateOnly, out float totalBlocked, out float totalDegraded, EntityUid? audioTarget = null)
+  OxydArmourRuntimeLayer AddRuntimeLayer(Entity<OxydArmourComponent> ent, OxydLimb limbs, OxydArmourRuntimeLayer layer, IReadOnlyDictionary<OxydDamageType, float> flatBlocks)
+  bool RemoveRuntimeLayer(Entity<OxydArmourComponent> ent, OxydArmourRuntimeLayer layer) // Removes all mapped reductions belonging to layer in O(entries in layer) using the serve...
+  bool ScaleRuntimeLayer(Entity<OxydArmourComponent> ent, OxydArmourRuntimeLayer layer, float multiplier) // Scales every mapped reduction belonging to layer in-place in O(entries in layer) using...
+  void ModifyLimbFlatBlock(Entity<OxydArmourComponent> ent, OxydLimb limbs, OxydDamageType typeMask, float delta, int layerIndex = 0)
+  void RepairArmour(Entity<OxydArmourComponent> ent, float amount)
+## Internals
+  void Initialize()
+  float GetCurrentHealth(OxydArmourComponent comp)
+  OxydArmourServerIndex? EnsureServerIndex(OxydArmourComponent comp)
+  void OnArmourInit(Entity<OxydArmourComponent> ent, ref ComponentInit args)
+  void OnArmourMapInit(Entity<OxydArmourComponent> ent, ref MapInitEvent args)
+  void OnGetState(Entity<OxydArmourComponent> ent, ref ComponentGetState args)
+  void OnHandleState(Entity<OxydArmourComponent> ent, ref ComponentHandleState args)
+  void OnBeforeSerialization(BeforeSerializationEvent ev)
+  void OnAfterSerialization(AfterSerializationEvent ev)
+  void OnCollectInnateArmour(Entity<OxydArmourComponent> ent, ref OxydCollectDamageHandlersEvent args)
+  void OnCollectInventoryArmour(Entity<InventoryComponent> ent, ref OxydCollectDamageHandlersEvent args)
+  int InferSlotPriority(SlotFlags flags)
+  void HandlePieceDamage(EntityUid pieceUid, in OxydDamageHandlerContext context, ref OxydDamage[] damages)
+  void CollectSortedPieces(EntityUid target, OxydLimb singleLimb, List<(Entity<OxydArmourComponent> Piece, int Priority)> pieces)
+  (float Degradation, SoundSpecifier? Sound) ResolveCeramicThreshold(OxydCeramicThreshold[]? thresholds, float baseDeg)

@@ -1,0 +1,7 @@
+# SolutionScannerSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/SolutionScannerSystem.cs
+Sub: [SolutionScannerComponent] SolutionScanEvent->OnSolutionScanAttempt
+## Internals
+  void Initialize()
+  void OnSolutionScanAttempt(EntityUid eid, SolutionScannerComponent component, SolutionScanEvent args)

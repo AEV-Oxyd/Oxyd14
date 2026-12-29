@@ -1,0 +1,9 @@
+# MiningSystem | Mining
+Files:
+  [Server] Content.Server/Mining/MiningSystem.cs
+Deps: IRobustRandom _random
+Sub: [OreVeinComponent] DestructionEventArgs->OnDestruction, [OreVeinComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnDestruction(EntityUid uid, OreVeinComponent component, DestructionEventArgs args)
+  void OnMapInit(EntityUid uid, OreVeinComponent component, MapInitEvent args)

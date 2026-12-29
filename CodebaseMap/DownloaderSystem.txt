@@ -1,0 +1,21 @@
+# DownloaderSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/DownloaderSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, IGameTiming _timing, IPrototypeManager _proto, NetworkBandwidthSystem _bandwidth, NetworkRouterSystem _router, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem, SharedUserInterfaceSystem _ui
+Queries: DataServerComponent _dataServerQuery, ProgramComponent _programQuery
+Sub: [DownloaderProgramComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [DownloaderProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [DownloaderProgramComponent] ComputerOsAuthChangedEvent->OnOsAuthChanged, [DownloaderProgramComponent] FileSystemChangedEvent->OnFileSystemChanged, [DownloaderProgramComponent] ProgramActivatedEvent->OnActivated, [DownloaderProgramComponent] ProgramStartupEvent->OnStartup, [DownloaderProgramComponent] ProgramTerminatedEvent->OnTerminated
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid compUid, DownloaderProgramComponent dlComp, EntityUid? actor = null)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<DownloaderProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<DownloaderProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnHardwareChanged(Entity<DownloaderProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnCardReaderChanged(Entity<DownloaderProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnOsAuthChanged(Entity<DownloaderProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnFileSystemChanged(Entity<DownloaderProgramComponent> ent, ref FileSystemChangedEvent args)
+  void OnTerminated(Entity<DownloaderProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnBuiOpened(Entity<DownloaderProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<DownloaderProgramComponent> ent, ref DownloaderActionMessage args)
+  bool CanDownloadFile(EntityUid compUid, EntityUid? actor, EntityUid serverHostOrComp, VirtualFile file, out List<string> requiredLabels)
+  void BeginTransfer(EntityUid progUid, EntityUid compUid, DownloaderProgramComponent dlComp, string path, bool isUpload, EntityUid? actor = null)

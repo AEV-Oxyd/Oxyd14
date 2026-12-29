@@ -1,0 +1,14 @@
+# EntityAnomalySystem (EntityAnomalySystem, SharedEntityAnomalySystem) | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/Effects/SharedEntityAnomalySystem.cs
+  [Server] Content.Server/Anomaly/Effects/EntityAnomalySystem.cs
+Deps: AnomalySystem _anomaly, IRobustRandom _random, SharedMapSystem _mapSystem
+Sub: [EntitySpawnAnomalyComponent] AnomalyPulseEvent->OnPulse, [EntitySpawnAnomalyComponent] AnomalySeverityChangedEvent->OnSeverityChanged, [EntitySpawnAnomalyComponent] AnomalyShutdownEvent->OnShutdown, [EntitySpawnAnomalyComponent] AnomalyStabilityChangedEvent->OnStabilityChanged, [EntitySpawnAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnPulse(Entity<EntitySpawnAnomalyComponent> component, ref AnomalyPulseEvent args)
+  void OnSupercritical(Entity<EntitySpawnAnomalyComponent> component, ref AnomalySupercriticalEvent args)
+  void OnShutdown(Entity<EntitySpawnAnomalyComponent> component, ref AnomalyShutdownEvent args)
+  void OnStabilityChanged(Entity<EntitySpawnAnomalyComponent> component, ref AnomalyStabilityChangedEvent args)
+  void OnSeverityChanged(Entity<EntitySpawnAnomalyComponent> component, ref AnomalySeverityChangedEvent args)
+  void SpawnEntities(Entity<EntitySpawnAnomalyComponent> anomaly, EntitySpawnSettingsEntry entry, float stability, float severity, float powerMod)

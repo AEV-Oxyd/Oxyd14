@@ -1,0 +1,74 @@
+# MeleeWeaponSystem (MeleeWeaponSystem, SharedMeleeWeaponSystem) | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs
+  [Server] Content.Server/Weapons/Melee/MeleeWeaponSystem.cs
+  [Client] Content.Client/Weapons/Melee/MeleeWeaponSystem.{cs, Effects.cs}
+Deps: ActionBlockerSystem Blocker, AnimationPlayerSystem _animation, ChatSystem _chat, ClientLimbTargetSystem _limbTarget, DamageExamineSystem _damageExamine, DamageableSystem Damageable, IConfigurationManager _cfg, IEyeManager _eyeManager, IGameTiming Timing, IInputManager _inputManager, INetManager _netMan, IPlayerManager _player, IRobustRandom _random, ISharedAdminLogManager AdminLogger, IStateManager _stateManager, InputSystem _inputSystem, InventorySystem _inventory, ItemToggleSystem _toggle, LagCompensationSystem _lag, MapSystem _map, MeleeSoundSystem _meleeSound, MobStateSystem MobState, SharedAudioSystem _audio, SharedColorFlashEffectSystem _color, SharedCombatModeSystem CombatMode, SharedEntityEffectsSystem _effects, SharedHandsSystem _hands, SharedInteractionSystem Interaction, SharedMapSystem Maps, SharedPhysicsSystem _physics, SharedPopupSystem PopupSystem, SharedStaminaSystem _stamina, SharedTransformSystem TransformSystem, SpriteSystem _sprite
+Queries: DamageableComponent _damageQuery
+Sub: DisarmAttackEvent->OnDisarmAttack, HeavyAttackEvent->OnHeavyAttack, LightAttackEvent->OnLightAttack, MeleeLungeEvent->OnMeleeLunge, StopAttackEvent->OnStopAttack, [BonusMeleeAttackRateComponent] GetMeleeAttackRateEvent->OnGetBonusMeleeAttackRate, [BonusMeleeDamageComponent] GetHeavyDamageModifierEvent->OnGetBonusHeavyDamageModifier, [BonusMeleeDamageComponent] GetMeleeDamageEvent->OnGetBonusMeleeDamage, [EntityEffectMeleeComponent] MeleeHitEvent->EntityEffectMeleeHit, [ItemToggleMeleeWeaponComponent] ItemToggledEvent->OnItemToggle, [MeleeSpeechComponent] MeleeHitEvent->OnSpeechHit, [MeleeWeaponComponent] DamageExamineEvent->OnMeleeExamineDamage, [MeleeWeaponComponent] GunShotEvent->OnMeleeShot, [MeleeWeaponComponent] HandSelectedEvent->OnMeleeSelected, [MeleeWeaponComponent] MapInitEvent->OnMapInit, [MeleeWeaponComponent] ShotAttemptedEvent->OnMeleeShotAttempted
+Raise: AttackedEvent, AttemptMeleeEvent, DisarmAttackEvent, DisarmAttemptEvent, DisarmedEvent, HeavyAttackEvent, LightAttackEvent, MeleeAttackEvent, MeleeHitEvent, MeleeLungeEvent, StaminaDamageOnHitAttemptEvent, StopAttackEvent
+## Public
+[Shared]
+  DamageSpecifier GetDamage(EntityUid uid, EntityUid user, MeleeWeaponComponent? component = null) // Gets the total damage a weapon does, including modifiers like wielding and enablind/dis...
+  float GetAttackRate(EntityUid uid, EntityUid user, MeleeWeaponComponent? component = null)
+  FixedPoint2 GetHeavyDamageModifier(EntityUid uid, EntityUid user, MeleeWeaponComponent? component = null)
+  bool GetResistanceBypass(EntityUid uid, EntityUid user, MeleeWeaponComponent? component = null)
+  bool TryGetWeapon(EntityUid entity, out EntityUid weaponUid, [NotNullWhen(true)] out MeleeWeaponComponent? melee)
+  void AttemptLightAttackMiss(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, EntityCoordinates coordinates)
+  bool AttemptLightAttack(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, EntityUid target)
+  bool AttemptDisarmAttack(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, EntityUid target)
+  [protected] void DoLightAttack(EntityUid user, LightAttackEvent ev, EntityUid meleeUid, MeleeWeaponComponent component, ICommonSession? session)
+  [protected] bool ArcRaySuccessful(EntityUid targetUid, Vector2 position, Angle angle, Angle arcWidth, float range, MapId mapId, EntityUid ignore, ICommonSession? session)
+  string? GetHighestDamageSound(DamageSpecifier modifiedDamage, IPrototypeManager protoManager)
+  [protected] void UndamagedAttack(Entity<MeleeWeaponComponent> ent, EntityUid target, EntityUid user) // Updates UndamagedSwings and triggers a message if it meets UndamagedAlertThreshold.
+  [protected] void ResetUndamagedSwingsCount(Entity<MeleeWeaponComponent> ent) // Resets the UndamagedSwings; necessary to not trigger undamaged attacks messages too often.
+[Server]
+  void DoLunge(EntityUid user, EntityUid weapon, Angle angle, Vector2 localPos, string? animation, bool predicted = true)
+[Client]
+  void DoLunge(EntityUid user, EntityUid weapon, Angle angle, Vector2 localPos, string? animation, bool predicted = true) // Does all of the melee effects for a player that are predicted, i.e. character lunge and...
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(EntityUid uid, MeleeWeaponComponent component, MapInitEvent args)
+  void EntityEffectMeleeHit(Entity<EntityEffectMeleeComponent> ent, ref MeleeHitEvent args)
+  void OnMeleeShotAttempted(EntityUid uid, MeleeWeaponComponent comp, ref ShotAttemptedEvent args)
+  void OnMeleeShot(EntityUid uid, MeleeWeaponComponent component, ref GunShotEvent args)
+  void OnMeleeExamineDamage(EntityUid uid, MeleeWeaponComponent component, ref DamageExamineEvent args)
+  void OnMeleeSelected(EntityUid uid, MeleeWeaponComponent component, HandSelectedEvent args)
+  void OnGetBonusMeleeDamage(EntityUid uid, BonusMeleeDamageComponent component, ref GetMeleeDamageEvent args)
+  void OnGetBonusHeavyDamageModifier(EntityUid uid, BonusMeleeDamageComponent component, ref GetHeavyDamageModifierEvent args)
+  void OnGetBonusMeleeAttackRate(EntityUid uid, BonusMeleeAttackRateComponent component, ref GetMeleeAttackRateEvent args)
+  void OnStopAttack(StopAttackEvent msg, EntitySessionEventArgs args)
+  void OnLightAttack(LightAttackEvent msg, EntitySessionEventArgs args)
+  void OnHeavyAttack(HeavyAttackEvent msg, EntitySessionEventArgs args)
+  void OnDisarmAttack(DisarmAttackEvent msg, EntitySessionEventArgs args)
+  bool AttemptAttack(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, AttackEvent attack, ICommonSession? session)
+  bool DoHeavyAttack(EntityUid user, HeavyAttackEvent ev, EntityUid meleeUid, MeleeWeaponComponent component, ICommonSession? session)
+  [protected] HashSet<EntityUid> ArcRayCast(Vector2 position, Angle angle, Angle arcWidth, float range, MapId mapId, EntityUid ignore)
+  float CalculateDisarmChance(EntityUid disarmer, EntityUid disarmed, EntityUid? inTargetHand, CombatModeComponent disarmerComp)
+  bool DoDisarm(EntityUid user, DisarmAttackEvent ev, EntityUid meleeUid, MeleeWeaponComponent component, ICommonSession? session)
+  void DoLungeAnimation(EntityUid user, EntityUid weapon, Angle angle, MapCoordinates coordinates, float length, string? animation)
+  void OnItemToggle(EntityUid uid, ItemToggleMeleeWeaponComponent itemToggleMelee, ItemToggledEvent args)
+[Server]
+  void Initialize()
+  [protected] bool ArcRaySuccessful(EntityUid targetUid, Vector2 position, Angle angle, Angle arcWidth, float range, MapId mapId, EntityUid ignore, ICommonSession? session)
+  [protected] bool InRange(EntityUid user, EntityUid target, float range, ICommonSession? session)
+  [protected] void DoDamageEffect(HashSet<EntityUid> targets, EntityUid? user, TransformComponent targetXform)
+  void OnSpeechHit(EntityUid owner, MeleeSpeechComponent comp, MeleeHitEvent args)
+[Client]
+  Animation GetSlashAnimation(Entity<SpriteComponent> sprite, Angle arc, Angle spriteRotation, float length, float offset)
+  Animation GetThrustAnimation(Entity<SpriteComponent> sprite, float offset, Angle spriteRotation, float length)
+  Animation GetFadeAnimation(SpriteComponent sprite, float start, float end)
+  Animation GetLungeAnimation(Vector2 direction)
+  void UpdateEffects()
+  void Initialize()
+  void FrameUpdate(float frameTime)
+  void Update(float frameTime)
+  [protected] bool InRange(EntityUid user, EntityUid target, float range, ICommonSession? session)
+  [protected] void DoDamageEffect(HashSet<EntityUid> targets, EntityUid? user, TransformComponent targetXform)
+  void ClientHeavyAttack(EntityUid user, EntityCoordinates coordinates, EntityUid meleeUid, MeleeWeaponComponent component)
+  void ClientDisarm(EntityUid attacker, MapCoordinates mousePos, EntityCoordinates coordinates)
+  void ClientLightAttack(EntityUid attacker, MapCoordinates mousePos, EntityCoordinates coordinates, EntityUid weaponUid, MeleeWeaponComponent meleeComponent)
+  void OnMeleeLunge(MeleeLungeEvent ev)
+  [protected] void UndamagedAttack(Entity<MeleeWeaponComponent> ent, EntityUid target, EntityUid user)
+  [protected] void ResetUndamagedSwingsCount(Entity<MeleeWeaponComponent> ent)

@@ -1,0 +1,26 @@
+# WeatherSystem (SharedWeatherSystem, WeatherSystem) | Weather
+Files:
+  [Shared] Content.Shared/Weather/SharedWeatherSystem.cs
+  [Server] Content.Server/Weather/WeatherSystem.cs
+  [Client] Content.Client/Weather/WeatherSystem.cs
+Deps: AudioSystem _audio, IConfigurationManager _cfg, IGameTiming Timing, IPlayerManager _playerManager, ITileDefinitionManager _tileDefManager, MapSystem _mapSystem, PvsOverrideSystem _pvs, SharedAudioSystem Audio, SharedMapSystem _mapSystem, SharedRoofSystem _roof, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels, StatusEffectsSystem _statusEffects
+Queries: AudioComponent _audioQuery, BlockWeatherComponent _blockQuery, MapGridComponent _gridQuery, MultiZGridDeckComponent _multiZDeckQuery, RoofComponent _roofQuery, WeatherStatusEffectComponent _weatherQuery
+Sub: [WeatherStatusEffectComponent] ComponentInit->OnCompInit, [WeatherStatusEffectComponent] ComponentShutdown->OnCompShutdown, [WeatherStatusEffectComponent] ComponentShutdown->OnComponentShutdown
+## Public
+  bool CanWeatherAffect(Entity<MapGridComponent?, RoofComponent?> ent, TileRef tileRef)
+  float GetWeatherPercent(Entity<StatusEffectComponent> ent) // Calculates the current “strength” of the specified weather based on the duration of the...
+  bool TryAddWeather(MapId mapId, EntProtoId weatherProto, [NotNullWhen(true)] out EntityUid? weatherEnt, TimeSpan? duration = null) // Attempts to add a new weather status effect to the specified map. Does not remove or re...
+  bool TryAddWeather(EntityUid mapUid, EntProtoId weatherProto, [NotNullWhen(true)] out EntityUid? weatherEnt, TimeSpan? duration = null) // Adds a new weather to a map. Does not remove other existing weathers. If this type of w...
+  bool HasWeather(MapId mapId, EntProtoId weatherProto) // Checks if a specific weather exists on the given map.
+  bool TryRemoveWeather(MapId mapId, EntProtoId weatherProto) // Slowly remove weather from a map. It should be gone after ShutdownTime seconds.
+  bool TryRemoveWeather(EntityUid mapUid, EntProtoId weatherProto) // Slowly remove weather from map. It should be gone after ShutdownTime seconds.
+  bool TrySetWeather(MapId mapId, EntProtoId? weatherProto, out EntityUid? weatherEnt, TimeSpan? duration = null) // Removes all weather conditions except the specified one. If the specified weather does...
+## Internals
+[Server]
+  void Initialize()
+  void OnCompInit(Entity<WeatherStatusEffectComponent> ent, ref ComponentInit args)
+  void OnCompShutdown(Entity<WeatherStatusEffectComponent> ent, ref ComponentShutdown args)
+[Client]
+  void Initialize()
+  void OnComponentShutdown(Entity<WeatherStatusEffectComponent> ent, ref ComponentShutdown args)
+  void Update(float frameTime)

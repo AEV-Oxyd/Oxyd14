@@ -1,0 +1,9 @@
+# EntityConditionsSystem (SharedEntityConditionsSystem) | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/SharedEntityConditionsSystem.{cs, Nested.cs}
+## Public
+  bool TryCondition(EntityUid target, [ForbidLiteral] ProtoId<EntityConditionPrototype> id) // TryCondition overload that uses a EntityConditionPrototype instead of EntityCondition.
+  bool TryConditions<T>(EntityUid target, T[]? conditions, EntityUid? sourceEnt = null) // Checks a list of conditions to verify that they all return true.
+  bool TryAnyCondition<T>(EntityUid target, T[]? conditions, EntityUid? sourceEnt = null) // Checks a list of conditions to see if any are true.
+  bool TryCondition<T>(EntityUid target, T condition, EntityUid? sourceEnt = null) // Checks a single EntityCondition on an entity.
+  bool RaiseConditionEvent<T>(EntityUid target, T effect, EntityUid? sourceEnt) // Raises a condition to an entity. You should not be calling this unless you know what yo...

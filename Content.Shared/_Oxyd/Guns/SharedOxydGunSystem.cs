@@ -5,6 +5,8 @@ using System.Numerics;
 using Content.Shared._Oxyd.Damage;
 using Content.Shared._Oxyd.Framework;
 using Content.Shared._Oxyd.Limbs;
+using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.EntitySystems;
@@ -12,6 +14,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
+using Content.Shared.Projectiles;
 using Content.Shared.Random.Helpers;
 using Content.Shared.Stacks;
 using Robust.Shared.Audio;
@@ -70,6 +73,8 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
     [Dependency] protected  SharedHandsSystem _hands = default!;
     [Dependency] protected OxydPredContainerSystem conts = default!;
     [Dependency] protected IConfigurationManager _cfg = default!;
+    [Dependency] protected SharedZBallisticSystem _zBallistic = default!;
+    [Dependency] protected SharedZLadderSystem _zLadders = default!;
 
     private const string chamberStoreKey = "Chamber";
     private const string magazineStoreKey = "Magazine";
@@ -253,7 +258,9 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         var inaccuracyDebuff = (ev.baseInaccuracy + rand.NextSingle() * ev.addedInaccuracy);
         inaccuracyDebuff *= rand.NextSingle() > 0.5f ? 1 : -1;
         //Log.Debug($"{inaccuracyDebuff.Degrees} shotCount of {gun.Comp.timesFired} at tick {_gameTiming.CurTick} , realTime {_gameTiming.RealTime}");
-        return ((targetPos.Position - shootingFrom.Position).Normalized().ToAngle() + inaccuracyDebuff).ToVec();
+        var delta = targetPos.Position - shootingFrom.Position;
+        var baseDir = delta.LengthSquared() > 1e-6f ? delta.Normalized() : Vector2.UnitX;
+        return (baseDir.ToAngle() + inaccuracyDebuff).ToVec();
     }
 
     public bool tryDischargeAmount(EntityUid gun, float amount,[NotNullWhen(true)] out EntityUid? used)
@@ -381,6 +388,40 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         if (TryComp<OxydBulletComponent>(ammoEnt, out var ammoBullet))
         {
             projectileComp.initialMovement = new Vector2(ammoBullet.Speed, ammoBullet.Speed);
+
+            if (ammoBullet.MaxWallPenetrations != null ||
+                ammoBullet.PenetrateAnything != null ||
+                ammoBullet.MaxRange != null ||
+                ammoBullet.SplitOnPenetration != null ||
+                ammoBullet.SplitProjectile != null ||
+                ammoBullet.SplitCount != null ||
+                ammoBullet.SplitSpreadDegrees != null ||
+                ammoBullet.SplitMaxRange != null)
+            {
+                var pen = EnsureComp<OxydProjectilePenetrationComponent>(projectile);
+                if (ammoBullet.MaxWallPenetrations is { } maxWallPen)
+                    pen.MaxWallPenetrations = maxWallPen;
+                if (ammoBullet.PenetrateAnything is { } penAnything)
+                    pen.PenetrateAnything = penAnything;
+                if (ammoBullet.MaxRange is { } maxRange)
+                    pen.MaxRange = maxRange;
+                if (ammoBullet.SplitOnPenetration is { } splitOnPen)
+                    pen.SplitOnPenetration = splitOnPen;
+                if (ammoBullet.SplitProjectile is { } splitProj)
+                    pen.SplitProjectile = splitProj;
+                if (ammoBullet.SplitCount is { } splitCount)
+                    pen.SplitCount = splitCount;
+                if (ammoBullet.SplitSpreadDegrees is { } splitSpread)
+                    pen.SplitSpreadDegrees = splitSpread;
+                if (ammoBullet.SplitMaxRange is { } splitMaxRange)
+                    pen.SplitMaxRange = splitMaxRange;
+                Dirty(projectile, pen);
+            }
+        }
+        else if (TryComp<OxydGunLaserProviderComponent>(gun.Owner, out var laserProv) &&
+                 laserProv.providers.TryGetValue(firemode.providerId, out var laserData))
+        {
+            projectileComp.initialMovement = new Vector2(laserData.speed, laserData.speed);
         }
         outputComp = (projectile, projectileComp);
         used = ammoEnt;
@@ -407,9 +448,10 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         Entity<OxydGunComponent> gun,
         MapCoordinates shootingFrom,
         MapCoordinates targetPos,
-        int shots,
+        int shots = 1,
         uint baseProjectileId = 0,
-        OxydLimb targetLimb = OxydLimb.Chest)
+        OxydLimb targetLimb = OxydLimb.Chest,
+        EntityUid? aimedEntity = null)
     {
         GunFiremodePrototype gunFiremodePrototype = gun.Comp.selectedFiremodePrototype;
         var mods = _mods.getModifiers(gun.Owner);
@@ -427,6 +469,19 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
         {
             simTick = gun.Comp.simulateAsTick
         };
+
+        // Resolve automatic UI-free dynamic 3D aim trajectory (selected limb default, prone ground-snap, cross-Z descent)
+        _zBallistic.ResolveDynamicAimZ(
+            shooter,
+            shootingFrom,
+            targetPos,
+            targetLimb,
+            aimedEntity,
+            out var originZ,
+            out _,
+            out var zDeltaPerMeter,
+            out var resolvedTargetPos);
+
         while (shots-- > 0)
         {
 #if DEBUG
@@ -447,10 +502,16 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
             projectile.Comp.ClientProjectileId = shotId;
             projectile.Comp.TargetLimb = targetLimb;
             projectile.Comp.initialMovement *= gunFiremodePrototype.SpeedMultiplier;
-            projectile.Comp.initialMovement *= GetBulletInitialMovementDirection(projectile, gun, mods, shootingFrom, targetPos, shooter);
+            projectile.Comp.initialMovement *= GetBulletInitialMovementDirection(projectile, gun, mods, shootingFrom, resolvedTargetPos, shooter);
             projectile.Comp.initialPosition = shootingFrom.Offset(projectile.Comp.initialMovement * sameTickCounter * (float)gunFiremodePrototype.spentBudget.TotalSeconds);
-            _transformSystem.SetWorldRotationNoLerp(projectile.Owner, projectile.Comp.initialMovement.ToAngle());
-            projectile.Comp.aimedPosition = targetPos;
+            projectile.Comp.OriginZ = originZ;
+            projectile.Comp.ZDeltaPerMeter = zDeltaPerMeter;
+            projectile.Comp.OriginWorldPos = projectile.Comp.initialPosition.Position;
+            projectile.Comp.CurrentZ = originZ;
+            projectile.Comp.DistanceTraveled = 0f;
+            projectile.Comp.HasZTrajectory = true;
+            projectile.Comp.aimedPosition = resolvedTargetPos;
+            Dirty(projectile);
             projectiles.Add(projectile);
             _projectileSystem.queueProjectile(projectile);
             gun.Comp.timesFired++;
@@ -491,12 +552,23 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
 
     public MapCoordinates resolveFiringPosition(Entity<OxydHandheldGunComponent> obj, MapCoordinates targetPos, EntityUid shooter)
     {
-        if(!TryComp<FixturesComponent>(shooter, out var fixtHolder))
+        if (!TryComp<FixturesComponent>(shooter, out var fixtHolder))
             return MapCoordinates.Nullspace;
+
         var map = _transformSystem.GetMapCoordinates(shooter);
+
+        // If sitting on/at a linked ladder and firing into the adjacent deck through the ladder hatch,
+        // originate the shot directly at the paired ladder center on the target deck so steep Z-angle
+        // travel distance matches the 3x3 shooting ring centered on the ladder.
+        if (targetPos.MapId != map.MapId &&
+            _zLadders.TryGetLadderCrossZOrigin(shooter, targetPos, out var ladderOrigin, out _))
+        {
+            return ladderOrigin;
+        }
+
         var radius = fixtHolder.Fixtures.Values.First().Shape.Radius;
-        var mapOffset = (targetPos.Position - map.Position).Normalized();
-        mapOffset *= radius;
+        var diff = targetPos.Position - map.Position;
+        var mapOffset = diff.LengthSquared() > 1e-6f ? Vector2.Normalize(diff) * radius : Vector2.Zero;
         return map.Offset(mapOffset);
     }
     [SubscribeLocalEvent]
@@ -567,9 +639,9 @@ public abstract partial class SharedOxydGunSystem : EntitySystem
 
     public virtual List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
         MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shotCount,
-        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest)
+        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest, EntityUid? aimedEntity = null)
     {
-        return fireGun(shooter, gun, firingCoordinates, targetCoordinates, shotCount, baseProjectileId, targetLimb);
+        return fireGun(shooter, gun, firingCoordinates, targetCoordinates, shotCount, baseProjectileId, targetLimb, aimedEntity);
     }
 
     public void EnsureActiveUpdating(GunFiremodePrototype fireProto,

@@ -13,6 +13,8 @@ using Content.Shared._Oxyd.Computers.Network;
 using Content.Shared._Oxyd.Computers.Packets;
 using Content.Shared._Oxyd.Computers.Programs;
 using Content.Shared._Oxyd.Computers.Servers;
+using Content.Shared._Oxyd.ZLevels.Events;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
@@ -28,6 +30,7 @@ using Content.Shared.Medical.Cryogenics;
 using Content.Shared.Power;
 using Content.Shared.Research.Components;
 using Content.Shared.SurveillanceCamera.Components;
+using Robust.Shared.EntitySerialization;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
@@ -73,6 +76,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private ServerRemoteScreenSystem _remoteScreen = default!;
     [Dependency] private TerminalSystem _terminal = default!;
     [Dependency] private NetworkCoreOsSystem _networkCoreOs = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
+    [Dependency] private SharedZNetworkRiserSystem _zRisers = default!;
 
     [Dependency] private EntityQuery<OxydComputerComponent> _computerQuery = default!;
     [Dependency] private EntityQuery<ComputerStatsComponent> _statsQuery = default!;
@@ -88,6 +93,8 @@ public sealed partial class NetworkRouterSystem : EntitySystem
     [Dependency] private EntityQuery<CrossGridRouterComponent> _crossGridRouterQuery = default!;
     [Dependency] private EntityQuery<MobileRouterComponent> _mobileRouterQuery = default!;
     [Dependency] private EntityQuery<NetworkChunkComponent> _netChunkQuery = default!;
+    [Dependency] private EntityQuery<ChunkContainerComponent> _chunkContainerQuery = default!;
+    [Dependency] private EntityQuery<ChunkEntityComponent> _chunkEntityQuery = default!;
     [Dependency] private EntityQuery<RegisteredRouterChunksComponent> _regRouterQuery = default!;
     [Dependency] private EntityQuery<RegisteredEndpointChunkComponent> _regEndpointQuery = default!;
     [Dependency] private EntityQuery<PendingNetworkChunkIndexComponent> _pendingChunkIndexQuery = default!;

@@ -1,0 +1,20 @@
+# StandingStateSystem | Standing
+Files:
+  [Shared] Content.Shared/Standing/StandingStateSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPhysicsSystem _physics
+Sub: [StandingStateComponent] AttemptMobCollideEvent->OnMobCollide, [StandingStateComponent] AttemptMobTargetCollideEvent->OnMobTargetCollide, [StandingStateComponent] EndClimbEvent->OnEndClimb, [StandingStateComponent] RefreshFrictionModifiersEvent->OnRefreshFrictionModifiers, [StandingStateComponent] TileFrictionEvent->OnTileFriction
+Raise: DownedEvent, StandAttemptEvent, StoodEvent
+## Public
+  bool IsMatchingState(Entity<StandingStateComponent?> entity, bool standing)
+  bool IsDown(Entity<StandingStateComponent?> entity)
+  bool Down(EntityUid uid, bool playSound = true, bool dropHeldItems = true, bool force = false, StandingStateComponent? standingState = null, AppearanceComponent? appearance = null, HandsComponent? hands = null)
+  bool Stand(EntityUid uid, StandingStateComponent? standingState = null, AppearanceComponent? appearance = null, bool force = false)
+## Internals
+  void Initialize()
+  void OnMobTargetCollide(Entity<StandingStateComponent> ent, ref AttemptMobTargetCollideEvent args)
+  void OnMobCollide(Entity<StandingStateComponent> ent, ref AttemptMobCollideEvent args)
+  void OnRefreshFrictionModifiers(Entity<StandingStateComponent> entity, ref RefreshFrictionModifiersEvent args)
+  void OnTileFriction(Entity<StandingStateComponent> entity, ref TileFrictionEvent args)
+  void OnEndClimb(Entity<StandingStateComponent> entity, ref EndClimbEvent args)
+  void ChangeLayers(Entity<StandingStateComponent, FixturesComponent?> entity)
+  void RevertLayers(Entity<StandingStateComponent, FixturesComponent?> entity)

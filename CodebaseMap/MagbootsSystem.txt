@@ -1,0 +1,14 @@
+# MagbootsSystem (SharedMagbootsSystem) | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/MagbootsSystem.cs
+Deps: AlertsSystem _alerts, ClothingSystem _clothing, ItemToggleSystem _toggle, SharedContainerSystem _container, SharedGravitySystem _gravity
+Queries: MovedByPressureComponent _movedByPressureQuery
+Sub: [MagbootsComponent] ClothingGotEquippedEvent->OnGotEquipped, [MagbootsComponent] ClothingGotUnequippedEvent->OnGotUnequipped, [MagbootsComponent] InventoryRelayedEvent<IsWeightlessEvent>->OnIsWeightless, [MagbootsComponent] IsWeightlessEvent->OnIsWeightless, [MagbootsComponent] ItemToggledEvent->OnToggled
+## Public
+  void UpdateMagbootEffects(EntityUid user, Entity<MagbootsComponent> ent, bool state)
+## Internals
+  void OnToggled(Entity<MagbootsComponent> ent, ref ItemToggledEvent args)
+  void OnGotUnequipped(Entity<MagbootsComponent> ent, ref ClothingGotUnequippedEvent args)
+  void OnGotEquipped(Entity<MagbootsComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnIsWeightless(Entity<MagbootsComponent> ent, ref IsWeightlessEvent args)
+  void OnIsWeightless(Entity<MagbootsComponent> ent, ref InventoryRelayedEvent<IsWeightlessEvent> args)

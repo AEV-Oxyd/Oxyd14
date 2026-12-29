@@ -1,0 +1,26 @@
+// On lower multi-Z decks viewed from above (after Clyde's additive PointLight pass),
+// removes only the additive starlight+pointLight double-count so final light equals
+// max(starlight, transmitted + pointLights). Preserves transmitted light (already merged
+// via max(starlight, transmitted) by ZLightTransmissionOverlay) and leaves indoor pixels
+// (ambient == 0) or zero-point-light pixels untouched.
+light_mode unshaded;
+blend_mode none;
+
+uniform sampler2D ambientLightMap;
+uniform sampler2D transmittedLightMap;
+uniform highp float hasTransmittedMap;
+uniform highp vec2 ambientUvOffset;
+uniform highp vec2 ambientUvScale;
+
+void fragment() {
+    highp vec3 combined = zTexture(UV).rgb;
+    highp vec2 ambUv = ambientUvOffset + UV * ambientUvScale;
+    highp vec3 ambient = texture2D(ambientLightMap, ambUv).rgb;
+    highp vec3 transmitted = hasTransmittedMap > 0.5
+        ? texture2D(transmittedLightMap, UV).rgb
+        : vec3(0.0);
+    highp vec3 prePointBase = max(ambient, transmitted);
+    highp vec3 pointLights = max(vec3(0.0), combined - prePointBase);
+    highp vec3 excessStarlight = min(max(vec3(0.0), ambient - transmitted), pointLights);
+    COLOR = vec4(max(vec3(0.0), combined - excessStarlight), 1.0);
+}

@@ -1,0 +1,6 @@
+# PlaySoundEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/PlaySoundEntityEffectSystem.cs
+Deps: SharedAudioSystem _audio
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<PlaySound> args)

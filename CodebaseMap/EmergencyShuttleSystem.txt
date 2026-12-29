@@ -1,0 +1,54 @@
+# EmergencyShuttleSystem (EmergencyShuttleSystem, SharedEmergencyShuttleSystem) | Shuttles
+Files:
+  [Shared] Content.Shared/Shuttles/Systems/SharedEmergencyShuttleSystem.cs
+  [Server] Content.Server/Shuttles/Systems/EmergencyShuttleSystem.{cs, Console.cs}
+Deps: AccessReaderSystem _reader, ChatSystem _chatSystem, CommunicationsConsoleSystem _commsConsole, DeviceNetworkSystem _deviceNetworkSystem, DockingSystem _dock, IAdminLogManager _logger, IAdminManager _admin, IConfigurationManager ConfigManager, IGameTiming _timing, IRobustRandom _random, IdCardSystem _idSystem, MapLoaderSystem _loader, MetaDataSystem _metaData, NavMapSystem _navMap, RoundEndSystem _roundEnd, ServerGameTicker _ticker, ServerStationSystem _station, SharedAudioSystem _audio, SharedMapSystem _mapSystem, SharedPopupSystem Popup, ShuttleSystem _shuttle, TransformSystem _transformSystem, UserInterfaceSystem _uiSystem
+Sub: EmergencyShuttleRequestPositionMessage->OnShuttleRequestPosition, RoundRestartCleanupEvent->OnRoundCleanup, RoundStartingEvent->OnRoundStart, [EmergencyShuttleComponent] FTLCompletedEvent->OnEmergencyFTLComplete, [EmergencyShuttleComponent] FTLStartedEvent->OnEmergencyFTL, [EmergencyShuttleConsoleComponent] ActivatableUIOpenAttemptEvent->OnEmergencyOpenAttempt, [EmergencyShuttleConsoleComponent] ComponentStartup->OnEmergencyStartup, [EmergencyShuttleConsoleComponent] EmergencyShuttleAuthorizeMessage->OnEmergencyAuthorize, [EmergencyShuttleConsoleComponent] EmergencyShuttleRepealAllMessage->OnEmergencyRepealAll, [EmergencyShuttleConsoleComponent] EmergencyShuttleRepealMessage->OnEmergencyRepeal, [StationCentcommComponent] ComponentShutdown->OnCentcommShutdown, [StationCentcommComponent] MapInitEvent->OnStationInit, [StationEmergencyShuttleComponent] StationPostInitEvent->OnStationStartup
+Raise: EmergencyShuttleAuthorizedEvent, EmergencyShuttlePositionMessage
+## Public
+[Shared]
+  EntityUid? GetShuttle() // Attempts to get the EntityUid of the emergency shuttle
+[Server]
+  bool EarlyLaunch() // Attempts to early launch the emergency shuttle if not already done.
+  bool DelayEmergencyRoundEnd()
+  ShuttleDockResult? DockSingleEmergencyShuttle(EntityUid stationUid, StationEmergencyShuttleComponent? stationShuttle = null) // Attempts to dock a station's emergency shuttle.
+  void AnnounceShuttleDock(ShuttleDockResult result, bool extended) // Do post-shuttle-dock setup. Announce to the crew and set up shuttle timers.
+  void DockEmergencyShuttle() // Teleports the emergency shuttle to its station and starts the countdown until it launches.
+  HashSet<EntityUid> GetCentcommMaps()
+  bool IsTargetEscaping(EntityUid target) // Returns whether a target is escaping on the emergency shuttle, but only if evac has arr...
+## Internals
+[Shared]
+  void Initialize()
+  void OnEmergencyOpenAttempt(Entity<EmergencyShuttleConsoleComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+[Server]
+  void InitializeEmergencyConsole()
+  void SetAuthorizeTime(float obj)
+  void SetMinTransitTime(float obj)
+  void SetMaxTransitTime(float obj)
+  void OnEmergencyStartup(EntityUid uid, EmergencyShuttleConsoleComponent component, ComponentStartup args)
+  void UpdateEmergencyConsole(float frameTime)
+  void OnEmergencyRepealAll(EntityUid uid, EmergencyShuttleConsoleComponent component, EmergencyShuttleRepealAllMessage args)
+  void OnEmergencyRepeal(EntityUid uid, EmergencyShuttleConsoleComponent component, EmergencyShuttleRepealMessage args)
+  void OnEmergencyAuthorize(EntityUid uid, EmergencyShuttleConsoleComponent component, EmergencyShuttleAuthorizeMessage args)
+  void CleanupEmergencyConsole()
+  void UpdateAllEmergencyConsoles()
+  void UpdateConsoleState(EntityUid uid, EmergencyShuttleConsoleComponent component)
+  bool CheckForLaunch(EmergencyShuttleConsoleComponent component)
+  void AnnounceLaunch()
+  void Initialize()
+  void OnRoundStart(RoundStartingEvent ev)
+  void OnRoundCleanup(RoundRestartCleanupEvent ev)
+  void OnCentcommShutdown(EntityUid uid, StationCentcommComponent component, ref ComponentShutdown args)
+  void ClearCentcomm(StationCentcommComponent component)
+  void SetEmergencyShuttleEnabled(bool value)
+  void CleanupEmergencyShuttle()
+  void Update(float frameTime)
+  void OnShuttleRequestPosition(EmergencyShuttleRequestPositionMessage msg, EntitySessionEventArgs args)
+  void OnEmergencyFTL(EntityUid uid, EmergencyShuttleComponent component, ref FTLStartedEvent args)
+  void OnEmergencyFTLComplete(EntityUid uid, EmergencyShuttleComponent component, ref FTLCompletedEvent args)
+  void OnStationInit(EntityUid uid, StationCentcommComponent component, MapInitEvent args)
+  void OnStationStartup(Entity<StationEmergencyShuttleComponent> ent, ref StationPostInitEvent args)
+  void SetupEmergencyShuttle()
+  void AddCentcomm(EntityUid station, StationCentcommComponent component)
+  void AddEmergencyShuttle(Entity<StationEmergencyShuttleComponent?, StationCentcommComponent?> ent)
+  bool IsOnGrid(TransformComponent xform, EntityUid shuttle, MapGridComponent? grid = null, TransformComponent? shuttleXform = null)

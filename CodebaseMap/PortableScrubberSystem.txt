@@ -1,0 +1,20 @@
+# PortableScrubberSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Portable/PortableScrubberSystem.cs
+  [Client] Content.Client/Atmos/Visualizers/PortableScrubberVisualsSystem.cs
+Deps: AmbientSoundSystem _ambientSound, AtmosphereSystem _atmosphereSystem, GasCanisterSystem _canisterSystem, GasPortableSystem _gasPortableSystem, GasVentScrubberSystem _scrubberSystem, IAdminLogManager _adminLogger, NodeContainerSystem _nodeContainer, SharedAppearanceSystem _appearance, TransformSystem _transformSystem
+Sub: [PortableScrubberComponent] AnchorStateChangedEvent->OnAnchorChanged, [PortableScrubberComponent] AtmosDeviceUpdateEvent->OnDeviceUpdated, [PortableScrubberComponent] DestructionEventArgs->OnDestroyed, [PortableScrubberComponent] ExaminedEvent->OnExamined, [PortableScrubberComponent] GasAnalyzerScanEvent->OnScrubberAnalyzed, [PortableScrubberComponent] PowerChangedEvent->OnPowerChanged
+## Internals
+[Server]
+  void Initialize()
+  bool IsFull(PortableScrubberComponent component)
+  void OnDeviceUpdated(EntityUid uid, PortableScrubberComponent component, ref AtmosDeviceUpdateEvent args)
+  void OnAnchorChanged(EntityUid uid, PortableScrubberComponent component, ref AnchorStateChangedEvent args)
+  void OnPowerChanged(EntityUid uid, PortableScrubberComponent component, ref PowerChangedEvent args)
+  void OnExamined(EntityUid uid, PortableScrubberComponent component, ExaminedEvent args)
+  void OnDestroyed(EntityUid uid, PortableScrubberComponent component, DestructionEventArgs args)
+  bool Scrub(float timeDelta, PortableScrubberComponent scrubber, GasMixture? tile)
+  void UpdateAppearance(EntityUid uid, bool isFull, bool isRunning)
+  void OnScrubberAnalyzed(EntityUid uid, PortableScrubberComponent component, GasAnalyzerScanEvent args)
+[Client]
+  [protected] void OnAppearanceChange(EntityUid uid, PortableScrubberVisualsComponent component, ref AppearanceChangeEvent args)

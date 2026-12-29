@@ -1,0 +1,10 @@
+# RehydratableSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/RehydratableSystem.cs
+Deps: IGameTiming _timing, INetManager _net, IRobustRandom _random, ISharedAdminLogManager _adminLogger, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutions, SharedTransformSystem _xform
+Sub: [RehydratableComponent] SolutionChangedEvent->OnSolutionChange
+Raise: GotRehydratedEvent
+## Internals
+  void Initialize()
+  void OnSolutionChange(Entity<RehydratableComponent> ent, ref SolutionChangedEvent args)
+  void Expand(Entity<RehydratableComponent> ent)

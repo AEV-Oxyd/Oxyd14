@@ -1,0 +1,19 @@
+# BinSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/BinSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, IGameTiming _timing, INetManager _net, ISharedAdminLogManager _admin, SharedContainerSystem _container, SharedHandsSystem _hands
+Sub: [BinComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [BinComponent] ComponentStartup->OnStartup, [BinComponent] EntInsertedIntoContainerMessage->OnEntInserted, [BinComponent] EntRemovedFromContainerMessage->OnEntRemoved, [BinComponent] ExaminedEvent->OnExamined, [BinComponent] InteractHandEvent->OnInteractHand, [BinComponent] MapInitEvent->OnMapInit
+## Public
+  bool TryInsertIntoBin(EntityUid uid, EntityUid toInsert, BinComponent? component = null) // Inserts an entity at the top of the bin
+  bool TryRemoveFromBin(EntityUid uid, EntityUid? toRemove, BinComponent? component = null) // Tries to remove an entity from the top of the bin.
+## Internals
+  void Initialize()
+  void OnExamined(EntityUid uid, BinComponent component, ExaminedEvent args)
+  void OnStartup(EntityUid uid, BinComponent component, ComponentStartup args)
+  void OnMapInit(EntityUid uid, BinComponent component, MapInitEvent args)
+  void OnEntInserted(Entity<BinComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnEntRemoved(Entity<BinComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnInteractHand(EntityUid uid, BinComponent component, InteractHandEvent args)
+  void OnGetAlternativeVerb(EntityUid uid, BinComponent component, GetVerbsEvent<AlternativeVerb> args)
+  void OnAfterInteractUsing(EntityUid uid, BinComponent component, AfterInteractUsingEvent args)
+  void InsertIntoBin(EntityUid user, EntityUid target, EntityUid itemInHand, BinComponent component, bool handled, bool canReach)

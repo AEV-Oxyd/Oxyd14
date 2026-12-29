@@ -1,0 +1,6 @@
+# JitterOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/JitterOnTriggerSystem.cs
+Deps: INetManager _net, SharedJitteringSystem _jittering
+## Internals
+  [protected] void OnTrigger(Entity<JitterOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

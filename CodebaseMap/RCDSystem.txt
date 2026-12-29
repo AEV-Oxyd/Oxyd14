@@ -1,0 +1,18 @@
+# RCDSystem | RCD
+Files:
+  [Shared] Content.Shared/RCD/Systems/RCDSystem.cs
+Deps: EntityLookupSystem _lookup, FloorTileSystem _floors, INetManager _net, ISharedAdminLogManager _adminLogger, ITileDefinitionManager _tileDefMan, SharedAudioSystem _audio, SharedChargesSystem _sharedCharges, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedInteractionSystem _interaction, SharedMapSystem _mapSystem, SharedPopupSystem _popup, SharedTransformSystem _transform, TagSystem _tags, TileSystem _tile, TurfSystem _turf
+Sub: RCDConstructionGhostRotationEvent->OnRCDconstructionGhostRotationEvent, [RCDComponent] AfterInteractEvent->OnAfterInteract, [RCDComponent] ExaminedEvent->OnExamine, [RCDComponent] MapInitEvent->OnMapInit, [RCDComponent] RCDDoAfterEvent->OnDoAfter, [RCDComponent] RCDSystemMessage->OnRCDSystemMessage
+## Public
+  string GetPrototypeName(RCDPrototype prototype) // Gets the display name of a given RCDPrototype.
+  bool IsRCDOperationStillValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, EntityUid? target, EntityUid user, bool popMsgs = true)
+## Internals
+  void Initialize()
+  void OnRCDSystemMessage(EntityUid uid, RCDComponent component, RCDSystemMessage args)
+  void OnExamine(EntityUid uid, RCDComponent component, ExaminedEvent args)
+  void OnAfterInteract(EntityUid uid, RCDComponent component, AfterInteractEvent args)
+  void OnDoAfterAttempt(EntityUid uid, RCDComponent component, DoAfterAttemptEvent<RCDDoAfterEvent> args)
+  void OnDoAfter(EntityUid uid, RCDComponent component, RCDDoAfterEvent args)
+  void OnRCDconstructionGhostRotationEvent(RCDConstructionGhostRotationEvent ev, EntitySessionEventArgs session)
+  bool IsConstructionLocationValid(EntityUid uid, RCDComponent component, EntityUid gridUid, MapGridComponent mapGrid, TileRef tile, Vector2i position, Direction direction, EntityUid user, bool popMsgs = true)
+  bool IsDeconstructionStillValid(EntityUid uid, TileRef tile, EntityUid? target, EntityUid user, bool popMsgs = true)

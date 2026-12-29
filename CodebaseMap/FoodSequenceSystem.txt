@@ -1,0 +1,18 @@
+# FoodSequenceSystem (FoodSequenceSystem, SharedFoodSequenceSystem) | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/FoodSequenceSystem.cs, Content.Shared/Nutrition/EntitySystems/SharedFoodSequenceSystem.cs
+Deps: IRobustRandom _random, IngestionSystem _ingestion, MetaDataSystem _metaData, MobStateSystem _mobState, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, SharedTransformSystem _transform, TagSystem _tag
+Sub: [FoodMetamorphableByAddingComponent] FoodSequenceIngredientAddedEvent->OnIngredientAdded, [FoodSequenceStartPointComponent] InteractUsingEvent->OnInteractUsing
+Raise: FoodSequenceIngredientAddedEvent
+## Internals
+  void Initialize()
+  void OnInteractUsing(Entity<FoodSequenceStartPointComponent> ent, ref InteractUsingEvent args)
+  void OnIngredientAdded(Entity<FoodMetamorphableByAddingComponent> ent, ref FoodSequenceIngredientAddedEvent args)
+  bool TryMetamorph(Entity<FoodSequenceStartPointComponent> start)
+  void Metamorf(Entity<FoodSequenceStartPointComponent> start, MetamorphRecipePrototype recipe)
+  bool TryAddFoodElement(Entity<FoodSequenceStartPointComponent> start, Entity<FoodSequenceElementComponent, EdibleComponent?> element, EntityUid? user = null)
+  void UpdateFoodName(Entity<FoodSequenceStartPointComponent> start)
+  void MergeFoodSolutions(Entity<EdibleComponent?> start, Entity<EdibleComponent?> element)
+  void MergeFlavorProfiles(EntityUid start, EntityUid element)
+  void MergeTrash(Entity<EdibleComponent?> start, Entity<EdibleComponent?> element)
+  void MergeTags(EntityUid start, EntityUid element)

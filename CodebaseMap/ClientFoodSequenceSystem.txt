@@ -1,0 +1,9 @@
+# ClientFoodSequenceSystem | Nutrition
+Files:
+  [Client] Content.Client/Nutrition/EntitySystems/ClientFoodSequenceSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [FoodSequenceStartPointComponent] AfterAutoHandleStateEvent->OnHandleState
+## Internals
+  void Initialize()
+  void OnHandleState(Entity<FoodSequenceStartPointComponent> start, ref AfterAutoHandleStateEvent args)
+  void UpdateFoodVisuals(Entity<FoodSequenceStartPointComponent> start, SpriteComponent? sprite = null)

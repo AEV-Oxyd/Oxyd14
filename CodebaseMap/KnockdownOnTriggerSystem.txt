@@ -1,0 +1,6 @@
+# KnockdownOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/KnockdownOnTriggerSystem.cs
+Deps: SharedStunSystem _stun
+## Internals
+  [protected] void OnTrigger(Entity<KnockdownOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

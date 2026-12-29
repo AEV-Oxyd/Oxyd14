@@ -1,0 +1,64 @@
+# GameTicker | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/GameTicker.{cs, CVars.cs, Chat.cs, GamePreset.cs, GameRule.cs, Lobby.cs, Player.cs, RoundFlow.cs, Spawning.cs}
+Deps: EntityWhitelistSystem Whitelist, IConfigurationManager Cfg, IGameTiming Timing, INetManager _net, IReplayRecordingManager Replay, IRobustRandom Random, ISharedAdminLogManager Admin, MetaDataSystem Meta, SharedAudioSystem Audio, SharedChatSystem Chat, SharedMapSystem Map, SharedMindSystem Mind, SharedRoleSystem Role, SharedTransformSystem XForm, StationSystem Station
+Queries: ActiveGameRuleComponent ActiveRuleQuery, GameRuleComponent RuleQuery
+Sub: [ActiveGameRuleComponent] MapInitEvent->OnGameRuleStarted, [GameRuleComponent] ComponentShutdown->OnGameRuleEnded, [GameRuleComponent] MapInitEvent->OnGameRuleAdded
+Raise: GameRuleEndedEvent, GameRunLevelChangedEvent
+## Public
+  [protected] void InitializeCVars()
+  void GameAnnouncement(LocId announcement, SoundSpecifier? announcementSound = null, Color? color = null) // Dispatches an announcement to all players in game, aka not in the lobby.
+  void MapAnnouncement(MapId map, LocId announcement, SoundSpecifier? announcementSound = null, Color? color = null) // Dispatches an announcement to all players on a given map.
+  void StationMapAnnouncement(Entity<StationDataComponent> station, LocId announcement, SoundSpecifier? announcementSound = null, Color? color = null) // Dispatches an announcement to all players on the same map as the given station.
+  void StationAnnouncement(LocId announcement, SoundSpecifier? announcementSound = null, Color? color = null) // Dispatches an announcement to all players on all station grids.
+  void StationAnnouncement(EntityUid station, LocId announcement, SoundSpecifier? announcementSound = null, Color? color = null) // Dispatches an announcement to all players on a given station.
+  int GetMinimumPlayerCount(ProtoId<GamePresetPrototype> proto)
+  int GetMinimumPlayerCount(GamePresetPrototype proto) // Gets the minimum number of players required for a game preset to start. Checks both the...
+  Entity<GameRuleComponent>? AddGameRule([ForbidLiteral] EntProtoId gameRule, bool force = false) // Tries to add a gamerule to the current round, but ignores any _ignoredRules
+  bool IsIgnored([ForbidLiteral] EntProtoId gameRule) // Checks if this GameRule should be ignored before a spawning attempt.
+  [protected] Entity<GameRuleComponent> SpawnGameRule(EntProtoId ruleId) // Spawns a GameRule in nullspace! Protected since it ignores the rule blacklist!
+  bool StartGameRule([ForbidLiteral] EntProtoId ruleId) // Game rules can be 'started' separately from being added. 'Starting' them usually happen...
+  bool StartGameRule([ForbidLiteral] EntProtoId ruleId, [NotNullWhen(true)] out Entity<GameRuleComponent>? ruleEntity) // Game rules can be 'started' separately from being added. 'Starting' them usually happen...
+  bool StartGameRule(Entity<GameRuleComponent?> rule) // Game rules can be 'started' separately from being added. 'Starting' them usually happen...
+  bool EndGameRule(Entity<GameRuleComponent?> rule) // Ends a game rule.
+  bool IsGameRuleAdded<T>() // Returns true if a game rule with the given component has been added.
+  bool IsGameRuleAdded(Entity<GameRuleComponent?> rule) // Returns if a game rule entity has been added yet.
+  bool IsGameRuleAdded([ForbidLiteral] string rule) // Checks if a game rule of a specific prototype has been added yet.
+  bool IsGameRuleAdded(EntityWhitelist? ruleWhitelist, EntityWhitelist? ruleBlacklist = null) // Returns true if a game rule that passes the whitelist and blacklist has been added.
+  bool IsGameRuleActive<T>() // Returns true if a game rule with the given component is active..
+  bool IsGameRuleActive(Entity<GameRuleComponent?> entity) // Checks if a game rule entity has been added, and has been started.
+  bool IsGameRuleActive([ForbidLiteral] string rule) // Checks if a game rule with a given prototype has been added, and has been started.
+  bool IsGameRuleActive(EntityWhitelist? ruleWhitelist, EntityWhitelist? ruleBlacklist = null) // Returns true if a game rule that passes the whitelist and blacklist is active.
+  IEnumerable<EntityUid> GetAddedGameRules() // Gets all the game rule entities that have been added.
+  IEnumerable<EntityUid> GetAddedGameRules(EntProtoId stationEvent) // Gets all the game rule entities which have not ended and match the given prototype.
+  IEnumerable<Entity<T>> GetAddedGameRules<T>() // Gets all the gamerule entities with {T} component that have been added.
+  IEnumerable<Entity<T>> GetAddedGameRules<T>(EntProtoId stationEvent) // Gets all the game rule entities with {T} which have not ended and match the given proto...
+  IEnumerable<EntityUid> GetActiveGameRules() // Gets all the gamerule entities which are currently active.
+  IEnumerable<EntityUid> GetActiveGameRules(EntProtoId stationEvent) // Gets all the game rule entities which are currently active and match the given prototype.
+  IEnumerable<Entity<T>> GetActiveGameRules<T>() // Gets all the gamerule entities with {T} component that are currently active.
+  IEnumerable<Entity<T>> GetActiveGameRules<T>(EntProtoId stationEvent) // Gets all the game rule entities with {T} component that are currently active and have t...
+  IEnumerable<EntityPrototype> GetAllGameRulePrototypes() // Gets all gamerule prototypes
+  int GetOccurrences(EntityPrototype stationEvent)
+  int GetOccurrences(EntProtoId stationEvent) // Gets the total number of game rule entities which match the inputted prototype!
+  GameRule? GetLastGameRule() // Gets the last added game rule or null if there are no game rules!
+  TimeSpan GetLastRuleTime() // Gets the last added game rule or null if there are no game rules!
+  GameRule? GetLastGameRule(EntProtoId proto) // Gets the last added game rule or null if there are no game rules!
+  TimeSpan GetLastRuleTime(EntProtoId proto) // Gets the last added game rule or null if there are no game rules!
+  string RuleToString(GameRule rule) // Returns a readable string for this Game Rule.
+  string RuleToString(EntityUid rule, GameRuleLifeStage stage)
+  bool UserHasJoinedGame(ICommonSession session)
+  bool UserHasJoinedGame(NetUserId userId) // Returns if a given session has currently joined the game.
+  void EndRound(string text = "") // Ends the current round, with custom end of round text.
+  void RestartRound() // Restarts the current round, sending the game to the lobby or starting a new round if lo...
+  TimeSpan GetRoundTime() // Gets the current round duration, returning zero if the round has not started.
+  void MakeJoinGame(ICommonSession player, EntityUid station, string? jobId = null, bool silent = false) // Makes a player join into the game and spawn on a station.
+  TimeSpan RoundDuration()
+## Internals
+  void OnGameRuleAdded(Entity<GameRuleComponent> rule, ref MapInitEvent args)
+  void OnGameRuleStarted(Entity<ActiveGameRuleComponent> rule, ref MapInitEvent args)
+  void OnGameRuleEnded(Entity<GameRuleComponent> rule, ref ComponentShutdown args)
+  void StartRuleCache(EntityUid uid)
+  void EndRuleCache(EntityUid uid)
+  void Initialize()
+  void Shutdown()
+  void OnRecordingStart(MappingDataNode metadata, List<object> events)

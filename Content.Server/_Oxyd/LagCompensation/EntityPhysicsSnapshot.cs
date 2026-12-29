@@ -46,6 +46,9 @@ public readonly record struct EntityPhysicsSnapshot
     public readonly bool RequiresProjectileTarget;
     public readonly Box2 LocalAabb;
     public readonly FixtureSnapshot[] Fixtures;
+    public readonly float ZMin;
+    public readonly float ZMax;
+    public readonly bool IsProne;
 
     public EntityPhysicsSnapshot(
         MapId mapId,
@@ -55,7 +58,10 @@ public readonly record struct EntityPhysicsSnapshot
         bool canCollide,
         bool requiresProjectileTarget,
         Box2 localAabb,
-        FixtureSnapshot[] fixtures)
+        FixtureSnapshot[] fixtures,
+        float zMin = 0f,
+        float zMax = 1f,
+        bool isProne = false)
     {
         MapId = mapId;
         WorldPosition = worldPosition;
@@ -65,5 +71,8 @@ public readonly record struct EntityPhysicsSnapshot
         RequiresProjectileTarget = requiresProjectileTarget;
         LocalAabb = localAabb;
         Fixtures = fixtures;
+        ZMin = zMin;
+        ZMax = zMax;
+        IsProne = isProne;
     }
 }

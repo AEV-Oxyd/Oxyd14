@@ -1,0 +1,6 @@
+# InjectorStatusControlSystem | Chemistry
+Files:
+  [Client] Content.Client/Chemistry/EntitySystems/InjectorStatusControlSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainers
+## Internals
+  void Initialize()

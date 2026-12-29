@@ -1,0 +1,15 @@
+# PartAssemblySystem | Construction
+Files:
+  [Shared] Content.Shared/Construction/PartAssemblySystem.cs
+Deps: SharedContainerSystem _container, TagSystem _tag
+Sub: [PartAssemblyComponent] ComponentInit->OnInit, [PartAssemblyComponent] EntRemovedFromContainerMessage->OnEntRemoved, [PartAssemblyComponent] InteractUsingEvent->OnInteractUsing
+Raise: PartAssemblyPartInsertedEvent
+## Public
+  bool TryInsertPart(EntityUid part, EntityUid uid, PartAssemblyComponent? component = null) // Attempts to insert a part into the current assembly, starting one if there is none.
+  bool IsPartValid(EntityUid uid, EntityUid part, string assemblyId, PartAssemblyComponent? component = null) // Checks if the given entity is a valid item for the assembly.
+  bool IsAssemblyFinished(EntityUid uid, string assemblyId, PartAssemblyComponent? component = null)
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, PartAssemblyComponent component, ComponentInit args)
+  void OnInteractUsing(EntityUid uid, PartAssemblyComponent component, InteractUsingEvent args)
+  void OnEntRemoved(EntityUid uid, PartAssemblyComponent component, EntRemovedFromContainerMessage args)

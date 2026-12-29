@@ -1,0 +1,10 @@
+# PuddleDebugDebugOverlaySystem | Fluids
+Files:
+  [Server] Content.Server/Fluids/EntitySystems/PuddleDebugDebugOverlaySystem.cs
+Deps: IGameTiming _timing, PuddleSystem _puddle, SharedMapSystem _map, SharedTransformSystem _transform
+Raise: PuddleOverlayDebugMessage
+## Public
+  bool ToggleObserver(ICommonSession observer)
+## Internals
+  void RemoveObserver(ICommonSession observer)
+  void Update(float frameTime)

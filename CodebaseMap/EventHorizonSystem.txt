@@ -1,0 +1,45 @@
+# EventHorizonSystem (EventHorizonSystem, SharedEventHorizonSystem) | Singularity
+Files:
+  [Shared] Content.Shared/Singularity/EntitySystems/SharedEventHorizonSystem.cs
+  [Server] Content.Server/Singularity/EntitySystems/EventHorizonSystem.cs
+Deps: EntityLookupSystem _lookup, FixtureSystem _fixtures, IAdminLogManager _adminLogger, IGameTiming _timing, IViewVariablesManager Vvm, SharedContainerSystem _containerSystem, SharedMapSystem _mapSystem, SharedPhysicsSystem _physics, SharedTransformSystem _xformSystem, TagSystem _tagSystem
+Queries: PhysicsComponent _physicsQuery
+Sub: EventHorizonContainedEvent->OnEventHorizonContained, [ContainerManagerComponent] EventHorizonConsumedEntityEvent->OnContainerConsumed, [EventHorizonComponent] ComponentStartup->OnEventHorizonStartup, [EventHorizonComponent] EntGotInsertedIntoContainerMessage->OnEventHorizonContained, [EventHorizonComponent] EventHorizonAttemptConsumeEntityEvent->OnAnotherEventHorizonAttemptConsumeThisEventHorizon, [EventHorizonComponent] EventHorizonConsumedEntityEvent->OnAnotherEventHorizonConsumedThisEventHorizon, [EventHorizonComponent] MapInitEvent->OnHorizonMapInit, [EventHorizonComponent] PreventCollideEvent->OnPreventCollide, [EventHorizonComponent] StartCollideEvent->OnStartCollide, [MapGridComponent] EventHorizonAttemptConsumeEntityEvent->PreventConsume, [StationDataComponent] EventHorizonAttemptConsumeEntityEvent->PreventConsume
+Raise: EntityConsumedByEventHorizonEvent, EventHorizonConsumedEntityEvent, TilesConsumedByEventHorizonEvent
+## Public
+[Shared]
+  void SetCanBreachContainment(EntityUid uid, bool value, bool updateFixture = true, EventHorizonComponent? eventHorizon = null) // Setter for CanBreachContainment May also update the fixture associated with the event h...
+  void SetColliderFixtureId(EntityUid uid, string? value, bool updateFixture = true, EventHorizonComponent? eventHorizon = null) // Setter for HorizonFixtureId May also update the fixture associated with the event horizon.
+  void SetConsumerFixtureId(EntityUid uid, string? value, bool updateFixture = true, EventHorizonComponent? eventHorizon = null) // Setter for HorizonFixtureId May also update the fixture associated with the event horizon.
+  void UpdateEventHorizonFixture(EntityUid uid, FixturesComponent? fixtures = null, EventHorizonComponent? eventHorizon = null) // Updates the state of the fixture associated with the event horizon.
+  [protected] bool PreventCollide(EntityUid uid, EventHorizonComponent comp, ref PreventCollideEvent args) // The actual, functional part of SharedEventHorizonSystem.OnPreventCollide. The return va...
+[Server]
+  bool AttemptConsumeEntity(EntityUid hungry, EntityUid morsel, EventHorizonComponent eventHorizon, BaseContainer? outerContainer = null) // Makes an event horizon attempt to consume a given entity.
+  bool CanConsumeEntity(EntityUid hungry, EntityUid uid, EventHorizonComponent eventHorizon) // Checks whether an event horizon can consume a given entity.
+  void ConsumeEntitiesInRange(EntityUid uid, float range, PhysicsComponent? body = null, EventHorizonComponent? eventHorizon = null) // Attempts to consume all entities within a given distance of an entity; Excludes the cen...
+  void ConsumeEntitiesInContainer(EntityUid hungry, BaseContainer container, EventHorizonComponent eventHorizon, BaseContainer? outerContainer = null) // Attempts to consume all entities within a container. Excludes the event horizon itself....
+  void AttemptConsumeTile(EntityUid hungry, TileRef tile, EventHorizonComponent eventHorizon) // Makes an event horizon attempt to consume a specific tile on a grid.
+  void ConsumeTiles(EntityUid hungry, List<(Vector2i, Tile)> tiles, EntityUid gridId, MapGridComponent grid, EventHorizonComponent eventHorizon) // Makes an event horizon consume a set of tiles on a grid.
+  int AttemptConsumeTiles(EntityUid hungry, IEnumerable<TileRef> tiles, EntityUid gridId, MapGridComponent grid, EventHorizonComponent eventHorizon) // Makes an event horizon attempt to consume a set of tiles on a grid.
+  bool CanConsumeTile(Entity<EventHorizonComponent> hungry, TileRef tile, Entity<MapGridComponent> grid) // Checks whether an event horizon can consume a given tile. This is only possible if it c...
+  bool CanConsumeTile(EntityUid hungry, TileRef tile, MapGridComponent grid, EventHorizonComponent eventHorizon)
+  void ConsumeTilesInRange(EntityUid uid, float range, TransformComponent? xform, EventHorizonComponent? eventHorizon) // Consumes all tiles within a given distance of an entity. Some entities are immune to co...
+  void PreventConsume<TComp>(EntityUid uid, TComp comp, ref EventHorizonAttemptConsumeEntityEvent args) // A generic event handler that prevents singularities from consuming entities with a comp...
+  void PreventBreach<TComp>(EntityUid uid, TComp comp, ref EventHorizonAttemptConsumeEntityEvent args) // A generic event handler that prevents singularities from breaching containment. In this...
+## Internals
+[Shared]
+  void Initialize()
+  void Shutdown()
+  void OnPreventCollide(EntityUid uid, EventHorizonComponent comp, ref PreventCollideEvent args)
+[Server]
+  void Initialize()
+  void OnHorizonMapInit(EntityUid uid, EventHorizonComponent component, MapInitEvent args)
+  void Shutdown()
+  void Update(float frameTime)
+  void Update(EntityUid uid, EventHorizonComponent? eventHorizon = null, TransformComponent? xform = null)
+  void OnStartCollide(EntityUid uid, EventHorizonComponent comp, ref StartCollideEvent args)
+  void OnAnotherEventHorizonAttemptConsumeThisEventHorizon(EntityUid uid, EventHorizonComponent comp, ref EventHorizonAttemptConsumeEntityEvent args)
+  void OnAnotherEventHorizonConsumedThisEventHorizon(EntityUid uid, EventHorizonComponent comp, ref EventHorizonConsumedEntityEvent args)
+  void OnEventHorizonContained(EntityUid uid, EventHorizonComponent comp, EntGotInsertedIntoContainerMessage args)
+  void OnEventHorizonContained(EventHorizonContainedEvent args)
+  void OnContainerConsumed(EntityUid uid, ContainerManagerComponent comp, ref EventHorizonConsumedEntityEvent args)

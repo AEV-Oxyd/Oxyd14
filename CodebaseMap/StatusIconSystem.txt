@@ -1,0 +1,14 @@
+# StatusIconSystem (SharedStatusIconSystem, StatusIconSystem) | StatusIcon
+Files:
+  [Shared] Content.Shared/StatusIcon/SharedStatusIconSystem.cs
+  [Client] Content.Client/StatusIcon/StatusIconSystem.cs
+Deps: EntityWhitelistSystem _entityWhitelist, IConfigurationManager _configuration, IOverlayManager _overlay, IPlayerManager _playerManager
+Raise: GetStatusIconsEvent
+## Public
+  List<StatusIconData> GetStatusIcons(EntityUid uid, MetaDataComponent? meta = null)
+  bool IsVisible(Entity<MetaDataComponent> ent, StatusIconData data) // For overlay to check if an entity can be seen.
+## Internals
+  void Initialize()
+  void OnLocalStatusIconChanged(bool obj)
+  void OnGlobalStatusIconChanged(bool obj)
+  void UpdateOverlayVisible()

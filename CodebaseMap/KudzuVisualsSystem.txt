@@ -1,0 +1,5 @@
+# KudzuVisualsSystem | Kudzu
+Files:
+  [Client] Content.Client/Kudzu/KudzuVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, KudzuVisualsComponent component, ref AppearanceChangeEvent args)

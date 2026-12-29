@@ -1,0 +1,40 @@
+# NpcFactionSystem | NPC
+Files:
+  [Shared] Content.Shared/NPC/Systems/NpcFactionSystem.{cs, Exception.cs}
+Deps: EntityLookupSystem _lookup, SharedTransformSystem _xform
+Queries: FactionExceptionComponent _exceptionQuery, FactionExceptionTrackerComponent _trackerQuery
+Sub: PrototypesReloadedEventArgs->OnProtoReload, [FactionExceptionComponent] ComponentShutdown->OnShutdown, [FactionExceptionTrackerComponent] ComponentShutdown->OnTrackerShutdown, [NpcFactionMemberComponent] ComponentStartup->OnFactionStartup
+## Public
+  void InitializeException()
+  bool IsIgnored(Entity<FactionExceptionComponent?> ent, EntityUid target) // Returns whether the entity from an enemy faction won't be attacked
+  IEnumerable<EntityUid> GetHostiles(Entity<FactionExceptionComponent?> ent) // Returns the specific hostile entities for a given entity.
+  void IgnoreEntity(Entity<FactionExceptionComponent?> ent, Entity<FactionExceptionTrackerComponent?> target) // Prevents an entity from an enemy faction from being attacked
+  void IgnoreEntities(Entity<FactionExceptionComponent?> ent, IEnumerable<EntityUid> ignored) // Prevents a list of entities from an enemy faction from being attacked
+  void AggroEntity(Entity<FactionExceptionComponent?> ent, Entity<FactionExceptionTrackerComponent?> target) // Makes an entity always be considered hostile.
+  void DeAggroEntity(Entity<FactionExceptionComponent?> ent, EntityUid target) // Makes an entity no longer be considered hostile, if it was. Doesn't apply to regular fa...
+  void AggroEntities(Entity<FactionExceptionComponent?> ent, IEnumerable<EntityUid> entities) // Makes a list of entities no longer be considered hostile, if it was. Doesn't apply to r...
+  bool IsMember(Entity<NpcFactionMemberComponent?> ent, [ForbidLiteral] string faction) // Returns whether an entity is a member of a faction.
+  bool IsMemberOfAny(Entity<NpcFactionMemberComponent?> ent, [ForbidLiteral] IEnumerable<ProtoId<NpcFactionPrototype>> factions) // Returns whether an entity is a member of any listed faction. If the list is empty this...
+  void AddFaction(Entity<NpcFactionMemberComponent?> ent, [ForbidLiteral] string faction, bool dirty = true) // Adds this entity to the particular faction.
+  void AddFactions(Entity<NpcFactionMemberComponent?> ent, [ForbidLiteral] HashSet<ProtoId<NpcFactionPrototype>> factions, bool dirty = true) // Adds this entity to the particular faction.
+  void RemoveFaction(Entity<NpcFactionMemberComponent?> ent, [ForbidLiteral] string faction, bool dirty = true) // Removes this entity from the particular faction.
+  void ClearFactions(Entity<NpcFactionMemberComponent?> ent, bool dirty = true) // Remove this entity from all factions.
+  IEnumerable<EntityUid> GetNearbyHostiles(Entity<NpcFactionMemberComponent?, FactionExceptionComponent?> ent, float range)
+  IEnumerable<EntityUid> GetNearbyFriendlies(Entity<NpcFactionMemberComponent?> ent, float range)
+  bool IsEntityFriendly(Entity<NpcFactionMemberComponent?> ent, Entity<NpcFactionMemberComponent?> other) // 1-way and purely faction based, ignores faction exception.
+  bool IsFactionFriendly([ForbidLiteral] string target, [ForbidLiteral] string with)
+  bool IsFactionFriendly([ForbidLiteral] string target, Entity<NpcFactionMemberComponent?> with)
+  bool IsFactionHostile([ForbidLiteral] string target, [ForbidLiteral] string with)
+  bool IsFactionHostile([ForbidLiteral] string target, Entity<NpcFactionMemberComponent?> with)
+  bool IsFactionNeutral([ForbidLiteral] string target, [ForbidLiteral] string with)
+  void MakeFriendly([ForbidLiteral] string source, [ForbidLiteral] string target) // Makes the source faction friendly to the target faction, 1-way.
+  void MakeHostile([ForbidLiteral] string source, [ForbidLiteral] string target) // Makes the source faction hostile to the target faction, 1-way.
+## Internals
+  void OnShutdown(Entity<FactionExceptionComponent> ent, ref ComponentShutdown args)
+  void OnTrackerShutdown(Entity<FactionExceptionTrackerComponent> ent, ref ComponentShutdown args)
+  void Initialize()
+  void OnProtoReload(PrototypesReloadedEventArgs obj)
+  void OnFactionStartup(Entity<NpcFactionMemberComponent> ent, ref ComponentStartup args)
+  void RefreshFactions(Entity<NpcFactionMemberComponent> ent)
+  IEnumerable<EntityUid> GetNearbyFactions(EntityUid entity, float range, [ForbidLiteral] HashSet<ProtoId<NpcFactionPrototype>> factions)
+  void RefreshFactions()

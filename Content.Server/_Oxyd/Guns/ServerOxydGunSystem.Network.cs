@@ -393,6 +393,7 @@ public partial class ServerOxydGunSystem
 
         var firedServerTick = _gameTiming.CurTick - tickDiff;
         gunComp.simulateAsTick = firedServerTick;
+        EntityUid? aimedEnt = args.AimedEntity is { } ae ? GetEntity(ae) : null;
         var projectiles = TryFireGunAt(
             (gun, gunComp),
             handler.shooterEntity,
@@ -400,7 +401,8 @@ public partial class ServerOxydGunSystem
             _transformSystem.ToMapCoordinates(args.shotFrom),
             step.shots,
             args.firstProjectileId,
-            args.targetLimb);
+            args.targetLimb,
+            aimedEnt);
 
         if (projectiles is null || projectiles.Count == 0)
         {

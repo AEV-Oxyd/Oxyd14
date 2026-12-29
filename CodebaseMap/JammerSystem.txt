@@ -1,0 +1,15 @@
+# JammerSystem | Radio
+Files:
+  [Shared] Content.Shared/Radio/EntitySystems/SharedJammerSystem.cs
+Deps: DeviceNetworkJammerSystem _jammer, ItemToggleSystem _itemToggle, SharedPopupSystem _popup, SharedTransformSystem _transform
+Sub: RadioReceiveAttemptEvent->OnRadioReceiveAttempt, RadioSendAttemptEvent->OnRadioSendAttempt, [RadioJammerComponent] ExaminedEvent->OnExamine, [RadioJammerComponent] GetVerbsEvent<Verb>->OnGetVerb, [RadioJammerComponent] ItemToggledEvent->OnItemToggle, [RadioJammerComponent] RefreshChargeRateEvent->OnRefreshChargeRate
+## Internals
+  void OnItemToggle(Entity<RadioJammerComponent> entity, ref ItemToggledEvent args)
+  void OnRefreshChargeRate(Entity<RadioJammerComponent> entity, ref RefreshChargeRateEvent args)
+  void OnGetVerb(Entity<RadioJammerComponent> entity, ref GetVerbsEvent<Verb> args)
+  void OnExamine(Entity<RadioJammerComponent> ent, ref ExaminedEvent args)
+  void OnRadioSendAttempt(ref RadioSendAttemptEvent args)
+  void OnRadioReceiveAttempt(ref RadioReceiveAttemptEvent args)
+  bool ShouldCancel(EntityUid sourceUid, DeviceFrequency frequency)
+  float GetCurrentWattage(Entity<RadioJammerComponent> jammer)
+  float GetCurrentRange(Entity<RadioJammerComponent> jammer)

@@ -14,6 +14,7 @@ using Content.Shared.Access.Components;
 using Content.Shared.APC;
 using Content.Shared.Lathe;
 using Content.Shared.Lock;
+using Content.Shared.Mapping;
 using Content.Shared.StationRecords;
 using Content.Shared.SurveillanceCamera.Components;
 using Robust.Shared.Containers;
@@ -1245,6 +1246,228 @@ public sealed partial class NetworkRouterSystem
             if (!router.Comp.ConnectedDevices.Contains(guid))
                 router.Comp.ConnectedDevices.Add(guid);
         }
+    }
 
+    /// <summary>
+    /// Populates mapping router overlay data (routers, peer links, and predicted device-to-router
+    /// connections) for <paramref name="mapId"/>, including paused/uninitialized mapping grids.
+    /// </summary>
+    public void PopulateMappingRouterOverlayData(MapId mapId, MappingNetworkOverlaySnapshotEvent snapshot)
+    {
+        var seenNetworks = new HashSet<int>();
+        var seenRouters = new HashSet<EntityUid>();
+        var seenLinks = new HashSet<(EntityUid, EntityUid)>();
+        var routersOnMap = new List<(EntityUid Uid, NetworkRouterComponent Comp, MappingRouterNodeData Node, EntityUid? GridUid, bool IsCrossGrid, bool IsMobile)>();
+
+        void AddRouter(EntityUid routerUid, NetworkRouterComponent rComp, TransformComponent xform, int topologyNetId, int cachedDevices)
+        {
+            var worldPos = _transform.GetWorldPosition(xform);
+            var range = GetRouterRange(routerUid, rComp);
+            var label = !string.IsNullOrWhiteSpace(rComp.NetworkId)
+                ? rComp.NetworkId
+                : (MetaData(routerUid).EntityName);
+
+            var node = new MappingRouterNodeData
+            {
+                RouterEntity = GetNetEntity(routerUid),
+                NetworkId = topologyNetId,
+                Label = label,
+                DeviceGuid = EnsureDeviceGuid(routerUid),
+                RouterSsid = rComp.NetworkId,
+                RouterPassword = rComp.NetworkPassword,
+                WorldPosition = worldPos,
+                Range = range,
+                Operational = IsRouterOperational(routerUid),
+                CachedDeviceCount = cachedDevices,
+            };
+
+            snapshot.Routers.Add(node);
+            routersOnMap.Add((
+                routerUid,
+                rComp,
+                node,
+                xform.GridUid,
+                _crossGridRouterQuery.HasComp(routerUid),
+                _mobileRouterQuery.HasComp(routerUid)));
+        }
+
+        // 1. Pull connected RouterNetwork topologies
+        foreach (var net in GetAllRouterNetworks())
+        {
+            var hasRouterOnMap = false;
+
+            foreach (var routerUid in net.Routers)
+            {
+                if (!_xformQuery.TryComp(routerUid, out var xform) || xform.MapID != mapId)
+                    continue;
+
+                if (!_routerQuery.TryComp(routerUid, out var rComp))
+                    continue;
+
+                hasRouterOnMap = true;
+                seenRouters.Add(routerUid);
+
+                var cachedDevices = net.RouterCaches.TryGetValue(routerUid, out var cache)
+                    ? cache.CachedDevices.Count
+                    : 0;
+
+                AddRouter(routerUid, rComp, xform, net.NetworkId, cachedDevices);
+
+                if (!net.Adjacency.TryGetValue(routerUid, out var peers))
+                    continue;
+
+                var worldPos = _transform.GetWorldPosition(xform);
+                foreach (var peerUid in peers)
+                {
+                    if (!_xformQuery.TryComp(peerUid, out var peerXform) || peerXform.MapID != mapId)
+                        continue;
+
+                    var edge = routerUid.Id < peerUid.Id ? (routerUid, peerUid) : (peerUid, routerUid);
+                    if (!seenLinks.Add(edge))
+                        continue;
+
+                    snapshot.RouterLinks.Add(new MappingRouterLinkData
+                    {
+                        NetworkId = net.NetworkId,
+                        FromWorld = worldPos,
+                        ToWorld = _transform.GetWorldPosition(peerXform),
+                    });
+                }
+            }
+
+            if (hasRouterOnMap)
+                seenNetworks.Add(net.NetworkId);
+        }
+
+        // 2. Include paused / non-operational / standalone routers on this map via AllEntityQuery
+        var routerQuery = AllEntityQuery<NetworkRouterComponent, TransformComponent>();
+        while (routerQuery.MoveNext(out var routerUid, out var rComp, out var xform))
+        {
+            if (xform.MapID != mapId || !seenRouters.Add(routerUid))
+                continue;
+
+            AddRouter(routerUid, rComp, xform, topologyNetId: 0, cachedDevices: 0);
+        }
+
+        snapshot.TotalRouterNetworks = seenNetworks.Count;
+
+        // 3. Predict which router each networked device on this map would connect to
+        var seenCarriers = new HashSet<EntityUid>();
+
+        void EvaluateDevice(EntityUid carrierUid, EntityUid? compUid, OxydComputerComponent? oxyd, string deviceKind)
+        {
+            if (seenRouters.Contains(carrierUid) || !seenCarriers.Add(carrierUid))
+                return;
+
+            if (!_xformQuery.TryComp(carrierUid, out var xform) || xform.MapID != mapId)
+                return;
+
+            var devicePos = _transform.GetWorldPosition(xform);
+            var deviceGrid = xform.GridUid;
+            var carrierGuid = _guid.GetGuid(carrierUid);
+            var compGuid = compUid != null && compUid.Value != carrierUid ? _guid.GetGuid(compUid.Value) : string.Empty;
+
+            int bestIdx = -1;
+            var bestDistSq = float.MaxValue;
+
+            for (var i = 0; i < routersOnMap.Count; i++)
+            {
+                var r = routersOnMap[i];
+
+                if (!r.IsCrossGrid && !r.IsMobile)
+                {
+                    if (deviceGrid is not { Valid: true } || r.GridUid != deviceGrid)
+                        continue;
+                }
+
+                var distSq = (r.Node.WorldPosition - devicePos).LengthSquared();
+                if (distSq > r.Node.Range * r.Node.Range)
+                    continue;
+
+                if ((!string.IsNullOrEmpty(carrierGuid) && r.Comp.BlacklistedGuids.Contains(carrierGuid)) ||
+                    (!string.IsNullOrEmpty(compGuid) && r.Comp.BlacklistedGuids.Contains(compGuid)))
+                {
+                    continue;
+                }
+
+                if (oxyd != null && !CanRouterAcceptCredentials((r.Uid, r.Comp), oxyd))
+                    continue;
+
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    bestIdx = i;
+                }
+            }
+
+            var name = MetaData(carrierUid).EntityName;
+            if (bestIdx >= 0)
+            {
+                var matched = routersOnMap[bestIdx];
+                matched.Node.PredictedDeviceCount++;
+                snapshot.RouterDeviceLinks.Add(new MappingRouterDeviceLinkData
+                {
+                    RouterEntity = matched.Node.RouterEntity,
+                    NetworkId = matched.Node.NetworkId,
+                    DeviceName = name,
+                    DeviceKind = deviceKind,
+                    DeviceWorldPosition = devicePos,
+                    RouterWorldPosition = matched.Node.WorldPosition,
+                    HasRouter = true,
+                });
+            }
+            else
+            {
+                snapshot.RouterDeviceLinks.Add(new MappingRouterDeviceLinkData
+                {
+                    RouterEntity = NetEntity.Invalid,
+                    NetworkId = 0,
+                    DeviceName = name,
+                    DeviceKind = deviceKind,
+                    DeviceWorldPosition = devicePos,
+                    RouterWorldPosition = devicePos,
+                    HasRouter = false,
+                });
+            }
+        }
+
+        // 3a. Computers (standalone and embedded)
+        var compQuery = AllEntityQuery<OxydComputerComponent>();
+        while (compQuery.MoveNext(out var cUid, out var cComp))
+        {
+            var hostUid = cComp.HostMachine is { Valid: true } hm && Exists(hm) ? hm : (EntityUid?) null;
+            var carrier = hostUid ?? cUid;
+            var kind = ClassifyComputerDeviceType(cUid, cComp, hostUid);
+            EvaluateDevice(carrier, cUid, cComp, kind);
+        }
+
+        // 3b. Embedded computer hosts whose internal computer entity may not be initialized yet on paused maps
+        var hostQuery = AllEntityQuery<EmbeddedComputerHostComponent>();
+        while (hostQuery.MoveNext(out var hUid, out var hComp))
+        {
+            if (hComp.ComputerEntity is { Valid: true } cUid && _computerQuery.TryComp(cUid, out var cComp))
+            {
+                var kind = ClassifyComputerDeviceType(cUid, cComp, hUid);
+                EvaluateDevice(hUid, cUid, cComp, kind);
+            }
+            else
+            {
+                EvaluateDevice(hUid, null, null, "Embedded Host");
+            }
+        }
+
+        // 3c. Surveillance cameras
+        var camQuery = AllEntityQuery<SurveillanceCameraComponent>();
+        while (camQuery.MoveNext(out var camUid, out _))
+        {
+            EvaluateDevice(camUid, null, null, "Camera");
+        }
+
+        // 3d. Standalone Oxyd network devices
+        var netDevQuery = AllEntityQuery<OxydNetworkDeviceComponent>();
+        while (netDevQuery.MoveNext(out var devUid, out _))
+        {
+            EvaluateDevice(devUid, null, null, "Network Device");
+        }
     }
 }

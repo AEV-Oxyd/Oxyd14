@@ -1,0 +1,14 @@
+# BaseSatiationEffectSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/BaseSatiationEffectSystem.cs
+Deps: IGameTiming _timing, SatiationSystem _satiation
+Queries: SatiationComponent _satiationQuery
+Sub: [TComp] MapInitEvent->OnMapInit, [TComp] SatiationUpdateEvent->OnSatiationUpdate
+## Public
+  [protected] void OnMapInit(Entity<TComp> entity, ref MapInitEvent args)
+  [protected] void AfterSatiationUpdate(Entity<TComp> entity) // This function is called after UpdateSatiation completes its work maintaining .
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  [protected] void OnSatiationUpdate(Entity<TComp> entity, ref SatiationUpdateEvent args)
+  void UpdateSatiation(Entity<TComp> entity, SatiationComponent comp, ProtoId<SatiationTypePrototype> type)

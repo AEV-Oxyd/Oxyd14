@@ -1,0 +1,15 @@
+# SingularityGeneratorSystem (SharedSingularityGeneratorSystem, SingularityGeneratorSystem) | Singularity
+Files:
+  [Shared] Content.Shared/Singularity/EntitySystems/SharedSingularityGeneratorSystem.cs
+  [Server] Content.Server/Singularity/EntitySystems/SingularityGeneratorSystem.cs
+Deps: EmagSystem _emag, IGameTiming _timing, IViewVariablesManager _vvm, PhysicsSystem _physics, SharedPopupSystem PopupSystem, SharedTransformSystem _transformSystem
+Queries: ContainmentFieldComponent _containmentFieldQuery
+Sub: [ParticleProjectileComponent] StartCollideEvent->HandleParticleCollide, [SingularityGeneratorComponent] GotEmaggedEvent->OnEmagged
+## Public
+  void SetThreshold(EntityUid uid, float value, SingularityGeneratorComponent? comp = null) // Setter for Threshold If the singularity generator has passed its new threshold it also...
+## Internals
+[Shared]
+  void OnEmagged(EntityUid uid, SingularityGeneratorComponent component, ref GotEmaggedEvent args)
+[Server]
+  void Shutdown()
+  void OnPassThreshold(EntityUid uid, SingularityGeneratorComponent? comp)

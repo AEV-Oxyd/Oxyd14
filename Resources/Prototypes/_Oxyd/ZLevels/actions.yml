@@ -1,0 +1,49 @@
+# ==============================================================================
+# Multi-Z Player Movement & Vision Actions
+# ==============================================================================
+
+- type: entity
+  parent: BaseMentalAction
+  id: ActionZMoveUp
+  name: Climb / Move Up Z-Level
+  description: Move up to the deck above using magboots on a wall, a jetpack in zero-G, or pushing off a floor in zero-G.
+  components:
+  - type: Action
+    checkCanInteract: false
+    priority: -15
+  - type: Sprite
+    layers:
+    - texture: Interface/Changelog/up_arrow.svg.192dpi.png
+  - type: InstantAction
+    event: !type:ZMoveUpActionEvent
+
+- type: entity
+  parent: BaseMentalAction
+  id: ActionZMoveDown
+  name: Climb / Move Down Z-Level
+  description: Move down to the deck below using magboots on a wall or a jetpack in zero-G.
+  components:
+  - type: Action
+    checkCanInteract: false
+    priority: -16
+  - type: Sprite
+    layers:
+    - texture: Interface/Nano/inverted_triangle.svg.png
+  - type: InstantAction
+    event: !type:ZMoveDownActionEvent
+
+- type: entity
+  parent: BaseMentalAction
+  id: ActionZLookUp
+  name: Look Up (Deck +1)
+  description: Toggle looking up at the Z-level above you.
+  components:
+  - type: Action
+    checkCanInteract: false
+    checkConsciousness: false
+    priority: -17
+  - type: Sprite
+    layers:
+    - texture: Interface/VerbIcons/vv.svg.192dpi.png
+  - type: InstantAction
+    event: !type:ZLookUpActionEvent

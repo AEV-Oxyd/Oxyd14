@@ -1,0 +1,96 @@
+# ConstructionSystem (ConstructionSystem, SharedConstructionSystem) | Construction
+Files:
+  [Shared] Content.Shared/Construction/SharedConstructionSystem.cs
+  [Server] Content.Server/Construction/ConstructionSystem.{cs, Computer.cs, Graph.cs, Guided.cs, Initial.cs, Interactions.cs, Machine.cs, Pathfinding.cs}
+  [Client] Content.Client/Construction/ConstructionSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, ContainerSystem _container, EntityLookupSystem _lookupSystem, EntityWhitelistSystem _whitelistSystem, ExamineSystemShared _examineSystem, IAdminLogManager _adminLogger, IPlayerManager _playerManager, IRobustRandom _robustRandom, IRuntimeLog _runtimeLog, InventorySystem _inventorySystem, PopupSystem _popupSystem, ServerZLevelsSystem _zLevels, SharedAppearanceSystem _appearance, SharedDoAfterSystem _doAfterSystem, SharedHandsSystem _handsSystem, SharedInteractionSystem _interactionSystem, SharedMapSystem _map, SharedPopupSystem _popup, SharedToolSystem _toolSystem, SharedTransformSystem TransformSystem, SpriteSystem _sprite, StackSystem _stackSystem
+Sub: AckStructureConstructionMessage->HandleAckStructure, LocalPlayerAttachedEvent->HandlePlayerAttached, PrototypesReloadedEventArgs->OnPrototypeReload, RequestConstructionGuide->OnGuideRequested, ResponseConstructionGuide->OnConstructionGuideReceived, TryStartItemConstructionMessage->HandleStartItemConstruction, TryStartStructureConstructionMessage->HandleStartStructureConstruction, [ComputerComponent] ComponentInit->OnCompInit, [ComputerComponent] MapInitEvent->OnCompMapInit, [ComputerComponent] PowerChangedEvent->OnCompPowerChange, [ConstructionComponent] ComponentInit->OnConstructionInit, [ConstructionComponent] ComponentStartup->OnConstructionStartup, [ConstructionComponent] ConstructionInteractDoAfterEvent->EnqueueEvent, [ConstructionComponent] ExaminedEvent->HandleConstructionExamined, [ConstructionComponent] InteractUsingEvent->EnqueueEvent, [ConstructionComponent] PartAssemblyPartInsertedEvent->EnqueueEvent, [ConstructionComponent] TemperatureChangedEvent->EnqueueRefEvent, [ConstructionGhostComponent] ComponentShutdown->HandleGhostComponentShutdown, [ConstructionGhostComponent] ExaminedEvent->HandleConstructionGhostExamined, [MachineComponent] ComponentInit->OnMachineInit, [MachineComponent] MapInitEvent->OnMachineMapInit
+Raise: AckStructureConstructionMessage, AfterConstructionChangeEntityEvent, ConstructionChangeEntityEvent, OnConstructionTemperatureEvent, RequestConstructionGuide, ResponseConstructionGuide, TryStartItemConstructionMessage
+## Public
+[Shared]
+  Ignored? GetPredicate(bool canBuildInImpassable, MapCoordinates coords) // Get predicate for construction obstruction checks.
+  string GetExamineName(GenericPartInfo info)
+[Server]
+  bool AddContainer(EntityUid uid, string container, ConstructionComponent? construction = null) // Sets a container on an entity as being handled by Construction. This essentially means...
+  ConstructionGraphPrototype? GetCurrentGraph(EntityUid uid, ConstructionComponent? construction = null) // Gets the current construction graph of an entity, or null.
+  ConstructionGraphNode? GetCurrentNode(EntityUid uid, ConstructionComponent? construction = null) // Gets the construction graph node the entity is currently at, or null.
+  ConstructionGraphEdge? GetCurrentEdge(EntityUid uid, ConstructionComponent? construction = null) // Gets the construction graph edge the entity is currently at, or null.
+  (ConstructionGraphNode?, ConstructionGraphEdge?) GetCurrentNodeAndEdge(EntityUid uid, ConstructionComponent? construction = null) // Variant of GetCurrentEdge that returns both the node and edge.
+  ConstructionGraphStep? GetCurrentStep(EntityUid uid, ConstructionComponent? construction = null) // Gets the construction graph step the entity is currently at, or null.
+  ConstructionGraphNode? GetTargetNode(EntityUid uid, ConstructionComponent? construction) // Gets the construction graph node the entity's construction pathfinding is currently tar...
+  ConstructionGraphEdge? GetTargetEdge(EntityUid uid, ConstructionComponent? construction) // Gets the construction graph edge the entity's construction pathfinding is currently tar...
+  (ConstructionGraphEdge? edge, ConstructionGraphStep? step) GetCurrentEdgeAndStep(EntityUid uid, ConstructionComponent? construction = null) // Gets both the construction edge and step the entity is currently at, if any.
+  ConstructionGraphNode? GetNodeFromGraph(ConstructionGraphPrototype graph, string id) // Gets a node from a construction graph given its identifier.
+  ConstructionGraphEdge? GetEdgeFromNode(ConstructionGraphNode node, int index) // Gets an edge from a construction node given its index.
+  ConstructionGraphStep? GetStepFromEdge(ConstructionGraphEdge edge, int index) // Gets a step from a construction edge given its index.
+  bool ChangeNode(EntityUid uid, EntityUid? userUid, string id, bool performActions = true, ConstructionComponent? construction = null) // Performs a node change on a construction entity, optionally performing the actions for...
+  bool ChangeGraph(EntityUid uid, EntityUid? userUid, string graphId, string nodeId, bool performActions = true, ConstructionComponent? construction = null) // Performs a construction graph change on a construction entity, also changing the node t...
+  Task<bool> TryStartItemConstruction(string prototype, EntityUid user)
+  bool CheckConditions(EntityUid uid, IEnumerable<IGraphCondition> conditions) // Checks whether a number of IGraphConditions are true for a given entity.
+  void PerformActions(EntityUid uid, EntityUid? userUid, IEnumerable<IGraphAction> actions) // Performs a number of IGraphActions for a given entity, with an optional user entity.
+  void ResetEdge(EntityUid uid, ConstructionComponent? construction = null) // Resets the current construction edge status on an entity.
+  bool SetPathfindingTarget(EntityUid uid, string? targetNodeId, ConstructionComponent? construction = null) // Sets or clears a pathfinding target node for a given construction entity.
+  bool UpdatePathfinding(EntityUid uid, ConstructionComponent? construction = null) // Updates the pathfinding state for the current construction state of an entity.
+  void ClearPathfinding(EntityUid uid, ConstructionComponent? construction = null) // Clears the pathfinding targets on a construction entity.
+[Client]
+  bool TryGetRecipePrototype(string constructionProtoId, [NotNullWhen(true)] out string? targetProtoId)
+  ConstructionGuide? GetGuide(ConstructionPrototype prototype)
+  void SpawnGhost(ConstructionPrototype prototype, EntityCoordinates loc, Direction dir) // Creates a construction ghost at the given location.
+  bool TrySpawnGhost(ConstructionPrototype prototype, EntityCoordinates loc, Direction dir, [NotNullWhen(true)] out EntityUid? ghost) // Creates a construction ghost at the given location.
+  void TryStartConstruction(EntityUid ghostId, ConstructionGhostComponent? ghostComp = null)
+  void TryStartItemConstruction(string prototypeName) // Starts constructing an item underneath the attached entity.
+  void ClearGhost(int ghostId) // Removes a construction ghost entity with the given ID.
+  void ClearAllGhosts() // Removes all construction ghosts.
+## Internals
+[Server]
+  void InitializeComputer()
+  void OnCompInit(EntityUid uid, ComputerComponent component, ComponentInit args)
+  void OnCompMapInit(Entity<ComputerComponent> component, ref MapInitEvent args)
+  void OnCompPowerChange(EntityUid uid, ComputerComponent component, ref PowerChangedEvent args)
+  void CreateComputerBoard(Entity<ComputerComponent> ent)
+  void InitializeGraphs()
+  EntityUid? ChangeEntity(EntityUid uid, EntityUid? userUid, string newEntity, ConstructionComponent? construction = null, string? previousNode = null, MetaDataComponent? metaData = null, TransformComponent? transform = null, ContainerManagerComponent? containerManager = null)
+  void InitializeGuided()
+  void OnGuideRequested(RequestConstructionGuide msg, EntitySessionEventArgs args)
+  void AddDeconstructVerb(EntityUid uid, ConstructionComponent component, GetVerbsEvent<Verb> args)
+  void HandleConstructionExamined(EntityUid uid, ConstructionComponent component, ExaminedEvent args)
+  ConstructionGuide? GetGuide(ConstructionPrototype construction)
+  void InitializeInitial()
+  IEnumerable<EntityUid> EnumerateNearby(EntityUid user)
+  Task<EntityUid?> Construct(EntityUid user, string materialContainer, ConstructionGraphPrototype graph, ConstructionGraphEdge edge, ConstructionGraphNode targetNode, EntityCoordinates coords, Angle angle = default, bool stampOpenSpaceOnDemand = false)
+  void HandleStartItemConstruction(TryStartItemConstructionMessage ev, EntitySessionEventArgs args)
+  void HandleStartStructureConstruction(TryStartStructureConstructionMessage ev, EntitySessionEventArgs args)
+  void InitializeInteractions()
+  HandleResult HandleEvent(EntityUid uid, object ev, bool validation, ConstructionComponent? construction = null)
+  HandleResult HandleNode(EntityUid uid, object ev, ConstructionGraphNode node, bool validation, ConstructionComponent? construction = null)
+  HandleResult HandleEdge(EntityUid uid, object ev, ConstructionGraphEdge edge, bool validation, ConstructionComponent? construction = null)
+  HandleResult HandleStep(EntityUid uid, object ev, ConstructionGraphStep step, bool validation, out EntityUid? user, ConstructionComponent? construction = null)
+  HandleResult HandleInteraction(EntityUid uid, object ev, ConstructionGraphStep step, bool validation, out EntityUid? user, ConstructionComponent? construction = null)
+  void UpdateInteractions()
+  void EnqueueEvent(EntityUid uid, ConstructionComponent construction, object args)
+  void InitializeMachines()
+  void OnMachineInit(EntityUid uid, MachineComponent component, ComponentInit args)
+  void OnMachineMapInit(EntityUid uid, MachineComponent component, MapInitEvent args)
+  void CreateBoardAndStockParts(EntityUid uid, MachineComponent component)
+  bool UpdatePathfinding(EntityUid uid, ConstructionGraphPrototype graph, ConstructionGraphNode currentNode, ConstructionGraphNode targetNode, ConstructionGraphEdge? currentEdge, ConstructionComponent? construction = null)
+  void Initialize()
+  void OnConstructionInit(Entity<ConstructionComponent> ent, ref ComponentInit args)
+  void OnConstructionStartup(EntityUid uid, ConstructionComponent construction, ComponentStartup args)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void HandleGhostComponentShutdown(EntityUid uid, ConstructionGhostComponent component, ref ComponentShutdown args)
+  void OnPrototypeReload(PrototypesReloadedEventArgs obj)
+  void WarmupRecipesCache()
+  void OnConstructionGuideReceived(ResponseConstructionGuide ev)
+  void Shutdown()
+  void HandleConstructionGhostExamined(EntityUid uid, ConstructionGhostComponent component, ExaminedEvent args)
+  void HandleAckStructure(AckStructureConstructionMessage msg)
+  void HandlePlayerAttached(LocalPlayerAttachedEvent msg)
+  bool HandleOpenCraftingMenu(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  bool HandleFlip(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  void UpdateCraftingAvailability(bool available)
+  bool IsCraftingAvailable(EntityUid? entity)
+  bool HandleUse(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  bool CheckConstructionConditions(ConstructionPrototype prototype, EntityCoordinates loc, Direction dir, EntityUid user, bool showPopup = false)
+  bool GhostPresent(EntityCoordinates loc)

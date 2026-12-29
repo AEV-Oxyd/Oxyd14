@@ -1,0 +1,8 @@
+# ClientApcSystem | Power
+Files:
+  [Client] Content.Client/Power/APC/ClientApcSystem.cs
+Deps: UserInterfaceSystem _ui
+Sub: [ApcComponent] AfterAutoHandleStateEvent->OnApcState
+## Internals
+  void OnApcState(Entity<ApcComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateUI(Entity<ApcComponent> ent)

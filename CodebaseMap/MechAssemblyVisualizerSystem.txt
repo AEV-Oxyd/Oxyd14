@@ -1,0 +1,5 @@
+# MechAssemblyVisualizerSystem | Mech
+Files:
+  [Client] Content.Client/Mech/MechAssemblyVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, MechAssemblyVisualsComponent component, ref AppearanceChangeEvent args)

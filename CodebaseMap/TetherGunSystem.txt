@@ -1,0 +1,42 @@
+# TetherGunSystem (SharedTetherGunSystem, TetherGunSystem) | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Misc/SharedTetherGunSystem.{cs, Force.cs}
+  [Server] Content.Server/Weapons/Misc/TetherGunSystem.cs
+  [Client] Content.Client/Weapons/Misc/TetherGunSystem.cs
+Deps: ActionBlockerSystem _blocker, IEyeManager _eyeManager, IGameTiming _timing, IInputManager _input, INetManager _netManager, IOverlayManager _overlay, IPlayerManager _player, ItemToggleSystem _toggle, MapSystem _mapSystem, MobStateSystem _mob, PowerCellSystem _cell, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedHandsSystem _hands, SharedJointSystem _joints, SharedPhysicsSystem _physics, SharedTransformSystem TransformSystem, SpriteSystem _sprite, ThrowingSystem _throwing, ThrownItemSystem _thrown
+Sub: RequestTetherMoveEvent->OnTetherMove, [ForceGunComponent] ActivateInWorldEvent->OnForceActivate, [ForceGunComponent] AfterAutoHandleStateEvent->OnAfterState, [ForceGunComponent] AfterInteractEvent->OnForceRanged, [ForceGunComponent] PowerCellSlotEmptyEvent->OnGunEmpty, [TetherGunComponent] ActivateInWorldEvent->OnTetherActivate, [TetherGunComponent] AfterAutoHandleStateEvent->OnAfterState, [TetherGunComponent] AfterInteractEvent->OnTetherRanged, [TetherGunComponent] PowerCellSlotEmptyEvent->OnGunEmpty, [TetheredComponent] BuckleAttemptEvent->OnTetheredBuckleAttempt, [TetheredComponent] ComponentShutdown->OnTetheredShutdown, [TetheredComponent] ComponentStartup->OnTetheredStartup, [TetheredComponent] EntGotInsertedIntoContainerMessage->OnTetheredContainerInserted, [TetheredComponent] UpdateCanMoveEvent->OnTetheredUpdateCanMove
+Raise: RequestTetherMoveEvent
+## Public
+  bool TryTether(EntityUid gun, EntityUid target, EntityUid? user, BaseForceGunComponent? component = null)
+  [protected] bool CanTether(EntityUid uid, BaseForceGunComponent component, EntityUid target, EntityUid? user)
+  [protected] void StartTether(EntityUid gunUid, BaseForceGunComponent component, EntityUid target, EntityUid? user, PhysicsComponent? targetPhysics = null, TransformComponent? targetXform = null)
+  [protected] void StopTether(EntityUid gunUid, BaseForceGunComponent component, bool land = true, bool transfer = false)
+## Internals
+[Shared]
+  void InitializeForce()
+  void OnForceActivate(EntityUid uid, ForceGunComponent component, ActivateInWorldEvent args)
+  void OnForceRanged(EntityUid uid, ForceGunComponent component, AfterInteractEvent args)
+  bool IsTethered(ForceGunComponent component)
+  void Initialize()
+  void OnTetheredContainerInserted(EntityUid uid, TetheredComponent component, EntGotInsertedIntoContainerMessage args)
+  void OnTetheredBuckleAttempt(EntityUid uid, TetheredComponent component, ref BuckleAttemptEvent args)
+  void OnTetheredUpdateCanMove(EntityUid uid, TetheredComponent component, UpdateCanMoveEvent args)
+  void Update(float frameTime)
+  void OnTetherMove(RequestTetherMoveEvent msg, EntitySessionEventArgs args)
+  void OnTetherRanged(EntityUid uid, TetherGunComponent component, AfterInteractEvent args)
+  [protected] bool TryGetTetherGun(EntityUid user, [NotNullWhen(true)] out EntityUid? gunUid, [NotNullWhen(true)] out TetherGunComponent? gun)
+  void OnTetherActivate(EntityUid uid, TetherGunComponent component, ActivateInWorldEvent args)
+[Server]
+  void Initialize()
+  void OnGunEmpty(EntityUid uid, BaseForceGunComponent component, ref PowerCellSlotEmptyEvent args)
+  [protected] bool CanTether(EntityUid uid, BaseForceGunComponent component, EntityUid target, EntityUid? user)
+  [protected] void StartTether(EntityUid gunUid, BaseForceGunComponent component, EntityUid target, EntityUid? user, PhysicsComponent? targetPhysics = null, TransformComponent? targetXform = null)
+  [protected] void StopTether(EntityUid gunUid, BaseForceGunComponent component, bool land = true, bool transfer = false)
+[Client]
+  void Initialize()
+  void OnAfterState(EntityUid uid, BaseForceGunComponent component, ref AfterAutoHandleStateEvent args)
+  void Shutdown()
+  [protected] bool CanTether(EntityUid uid, BaseForceGunComponent component, EntityUid target, EntityUid? user)
+  void Update(float frameTime)
+  void OnTetheredStartup(EntityUid uid, TetheredComponent component, ComponentStartup args)
+  void OnTetheredShutdown(EntityUid uid, TetheredComponent component, ref ComponentShutdown args)

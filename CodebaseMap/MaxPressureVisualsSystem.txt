@@ -1,0 +1,8 @@
+# MaxPressureVisualsSystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/EntitySystems/MaxPressureVisualsSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [MaxPressureVisualsComponent] AppearanceChangeEvent->OnAppearanceChange, [MaxPressureVisualsComponent] ComponentInit->OnMaxPressureInit
+## Internals
+  void OnMaxPressureInit(Entity<MaxPressureVisualsComponent> entity, ref ComponentInit args)
+  void OnAppearanceChange(Entity<MaxPressureVisualsComponent> entity, ref AppearanceChangeEvent args)

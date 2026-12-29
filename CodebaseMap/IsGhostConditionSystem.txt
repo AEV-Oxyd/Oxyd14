@@ -1,0 +1,5 @@
+# IsGhostConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Generic/IsGhostConditionSystem.cs
+## Internals
+  [protected] void Condition(Entity<TransformComponent> entity, ref EntityConditionEvent<IsGhostCondition> args)

@@ -1,0 +1,17 @@
+# DeviceNetworkJammerSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/DeviceNetworkJammerSystem.cs
+Deps: SharedTransformSystem _transform
+Sub: [TransformComponent] BeforePacketSentEvent->BeforePacketSent
+## Public
+  void SetRange(Entity<DeviceNetworkJammerComponent> ent, float value) // Sets the range of the jamming effect.
+  bool TrySetRange(Entity<DeviceNetworkJammerComponent?> ent, float value)
+  IReadOnlySet<int> GetJammableNetworks(Entity<DeviceNetworkJammerComponent> ent) // Returns the set of networks that this entity can jam.
+  void AddJammableNetwork(Entity<DeviceNetworkJammerComponent> ent, int networkId) // Enables this entity to jam packets on the specified network.
+  void RemoveJammableNetwork(Entity<DeviceNetworkJammerComponent> ent, int networkId) // Stops this entity from jamming packets on the specified network.
+  void ClearJammableNetworks(Entity<DeviceNetworkJammerComponent> ent) // Stops this entity from jamming packets on any networks.
+  void AddExcludedFrequency(Entity<DeviceNetworkJammerComponent> ent, DeviceFrequency frequency) // Enables this entity to stop packets with the specified frequency from being jammmed.
+  void RemoveExcludedFrequency(Entity<DeviceNetworkJammerComponent> ent, DeviceFrequency frequency) // Stops this entity to stop packets with the specified frequency from being jammmed.
+  void ClearExcludedFrequency(Entity<DeviceNetworkJammerComponent> ent) // Stops this entity to stop packets with any frequency from being jammmed.
+## Internals
+  void BeforePacketSent(Entity<TransformComponent> xform, ref BeforePacketSentEvent ev)

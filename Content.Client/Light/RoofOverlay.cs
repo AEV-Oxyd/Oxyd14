@@ -1,4 +1,7 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
 using Content.Shared.Maps;
@@ -20,9 +23,14 @@ public sealed partial class RoofOverlay : Overlay
     private readonly SharedMapSystem _mapSystem;
     private readonly SharedRoofSystem _roof = default!;
     private readonly SharedTransformSystem _xformSystem;
+    private readonly ZOpeningCacheSystem _openingCache;
     private readonly TurfSystem _turf;
 
+    private const int MaxVerticalRoofScanDecks = 32;
+
     private List<Entity<MapGridComponent>> _grids = new();
+    private readonly List<ZOpeningCacheComponent> _upperDeckCaches = new(8);
+    private readonly List<WorldRect> _roofRects = new(256);
 
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
 
@@ -37,6 +45,7 @@ public sealed partial class RoofOverlay : Overlay
         _mapSystem = _entManager.System<SharedMapSystem>();
         _roof = _entManager.System<SharedRoofSystem>();
         _xformSystem = _entManager.System<SharedTransformSystem>();
+        _openingCache = _entManager.System<ZOpeningCacheSystem>();
         _turf = _entManager.System<TurfSystem>();
 
         ZIndex = ContentZIndex;
@@ -52,12 +61,16 @@ public sealed partial class RoofOverlay : Overlay
 
         var worldHandle = args.WorldHandle;
         var lightoverlay = _overlay.GetOverlay<BeforeLightTargetOverlay>();
+        if (!lightoverlay.IsActiveForCurrentPass)
+            return;
+
         var lightRes = lightoverlay.GetCachedForViewport(args.Viewport);
         var bounds = lightoverlay.EnlargedBounds;
         var target = lightRes.EnlargedLightTarget;
 
         _grids.Clear();
         _mapSystem.FindGridsIntersecting(args.MapId, bounds, ref _grids, approx: true, includeMap: true);
+        var isSpaceLightMap = _entManager.HasComponent<SpaceLightComponent>(args.MapUid);
         var lightScale = viewport.LightRenderTarget.Size / (Vector2) viewport.Size;
         var scale = viewport.RenderScale / (Vector2.One / lightScale);
 
@@ -69,6 +82,21 @@ public sealed partial class RoofOverlay : Overlay
                 for (var i = 0; i < _grids.Count; i++)
                 {
                     var grid = _grids[i];
+
+                    if (_entManager.TryGetComponent<MultiZGridDeckComponent>(grid.Owner, out var deck))
+                    {
+                        _grids.RemoveAt(i);
+                        i--;
+
+                        // Space maps use MapLightComponent only for outer-space starlight (never overhead sunlight),
+                        // so every non-space deck tile is shaded black just like single-Z ImplicitRoofComponent —
+                        // even on top decks or enclosed rooms exposed to space from above.
+                        // Planetary/custom sunlit maps derive roofs physically from opaque floors on decks above.
+                        if (isSpaceLightMap || deck.GridAbove != null)
+                            DrawMultiZDeckRoof(worldHandle, grid, deck, bounds, invMatrix, isSpaceLightMap);
+
+                        continue;
+                    }
 
                     if (!_entManager.TryGetComponent(grid.Owner, out ImplicitRoofComponent? roof))
                         continue;
@@ -95,6 +123,9 @@ public sealed partial class RoofOverlay : Overlay
                     i--;
                 }
             }, null);
+
+        if (_grids.Count == 0)
+            return;
 
         worldHandle.RenderInRenderTarget(target,
             () =>
@@ -132,5 +163,126 @@ public sealed partial class RoofOverlay : Overlay
                     }
                 }
             }, null);
+    }
+
+    private void DrawMultiZDeckRoof(
+        DrawingHandleWorld worldHandle,
+        Entity<MapGridComponent> grid,
+        MultiZGridDeckComponent deck,
+        Box2Rotated bounds,
+        Matrix3x2 invMatrix,
+        bool isSpaceLightMap)
+    {
+        var tileSize = grid.Comp.TileSize;
+        if (tileSize <= 0f)
+            return;
+
+        _upperDeckCaches.Clear();
+        if (!isSpaceLightMap)
+        {
+            // Collect all aligned upper deck caches once per grid instead of walking components per tile
+            var curDeck = deck;
+            var steps = 0;
+            while (steps++ < MaxVerticalRoofScanDecks &&
+                   curDeck.GridAbove is { } aboveUid &&
+                   _entManager.TryGetComponent<MapGridComponent>(aboveUid, out var aboveGrid))
+            {
+                var aboveCache = _openingCache.EnsureCache(aboveUid, aboveGrid);
+                if (aboveCache.Chunks.Count > 0)
+                    _upperDeckCaches.Add(aboveCache);
+
+                if (!_entManager.TryGetComponent<MultiZGridDeckComponent>(aboveUid, out curDeck))
+                    break;
+            }
+
+            if (_upperDeckCaches.Count == 0)
+                return;
+        }
+
+        var currentCache = _openingCache.EnsureCache(grid.Owner, grid.Comp);
+        if (currentCache.Chunks.Count == 0)
+            return;
+
+        var (_, _, deckMatrix, deckInvMatrix) = _xformSystem.GetWorldPositionRotationMatrixWithInv(grid.Owner);
+        var localBounds = deckInvMatrix.TransformBox(bounds);
+
+        _roofRects.Clear();
+
+        var chunkEnum = currentCache.EnumerateChunksInLocalBounds(localBounds, tileSize, clampToGridBounds: true, includeMissingChunks: false);
+        while (chunkEnum.MoveNext(out var slice))
+        {
+            var curChunk = slice.Chunk;
+            if (curChunk.NonSpaceMask == 0UL)
+                continue;
+
+            ulong opaqueAboveMask = 0UL;
+            if (!isSpaceLightMap)
+            {
+                for (var u = 0; u < _upperDeckCaches.Count; u++)
+                {
+                    if (_upperDeckCaches[u].Chunks.TryGetValue(slice.ChunkCoords, out var upperChunk))
+                    {
+                        opaqueAboveMask |= ~upperChunk.OpenTileMask;
+                        if (opaqueAboveMask == ulong.MaxValue)
+                            break;
+                    }
+                }
+            }
+
+            var shadedMask = ComputeMultiZRoofShadedMask(curChunk.NonSpaceMask, opaqueAboveMask, isSpaceLightMap);
+            if (shadedMask == 0UL)
+                continue;
+
+            // Entire 8x8 chunk is solid non-space and shaded by opaque floor above -> emit cached ChunkLocalBounds!
+            if (shadedMask == ulong.MaxValue && slice.CoversFullChunk)
+            {
+                _roofRects.Add(new WorldRect(curChunk.ChunkLocalBounds, Color.Black));
+                continue;
+            }
+
+            // Horizontal run-length batching per row using readable ZOpeningChunk helpers
+            for (var ly = slice.Ly0; ly <= slice.Ly1; ly++)
+            {
+                var rowBits = ZOpeningChunk.GetRowBits(shadedMask, ly, slice.Lx0, slice.Lx1);
+                if (rowBits == 0u)
+                    continue;
+
+                var tileY0 = (slice.ChunkBaseY + ly) * tileSize;
+                var tileY1 = tileY0 + tileSize;
+
+                var x = slice.Lx0;
+                while (x <= slice.Lx1)
+                {
+                    if ((rowBits & (1u << x)) == 0u)
+                    {
+                        x++;
+                        continue;
+                    }
+
+                    var runStart = x;
+                    while (x <= slice.Lx1 && (rowBits & (1u << x)) != 0u)
+                        x++;
+
+                    var rect = new Box2(
+                        (slice.ChunkBaseX + runStart) * tileSize,
+                        tileY0,
+                        (slice.ChunkBaseX + x) * tileSize,
+                        tileY1);
+                    _roofRects.Add(new WorldRect(rect, Color.Black));
+                }
+            }
+        }
+
+        if (_roofRects.Count == 0)
+            return;
+
+        var deckMatty = Matrix3x2.Multiply(deckMatrix, invMatrix);
+        worldHandle.SetTransform(deckMatty);
+        worldHandle.DrawRectsUnmodulated(CollectionsMarshal.AsSpan(_roofRects));
+    }
+
+    internal static ulong ComputeMultiZRoofShadedMask(ulong nonSpaceMask, ulong opaqueAboveMask, bool isSpaceLightMap)
+    {
+        return isSpaceLightMap ? nonSpaceMask : nonSpaceMask & opaqueAboveMask;
     }
 }

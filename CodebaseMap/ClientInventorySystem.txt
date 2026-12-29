@@ -1,0 +1,39 @@
+# ClientInventorySystem | _Oxyd/Frameworks
+Files:
+  [Client] Content.Client/Inventory/ClientInventorySystem.cs, Content.Client/_Oxyd/Frameworks/Inventory/InventorySystem.ConditionalVisibility.cs, Content.Client/_Oxyd/UI/InventorySystem.QuickStorage.cs
+Deps: ClientClothingSystem _clothingVisualsSystem, ClientLimbTargetSystem _limbTarget, ExamineSystem _examine, IGameTiming _timing, IPlayerManager _playerManager, IUserInterfaceManager _ui, PointingSystem _pointing
+Sub: [InventoryComponent] ComponentShutdown->OnShutdown, [InventorySlotsComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [InventorySlotsComponent] LocalPlayerDetachedEvent->OnPlayerDetached
+Raise: InteractInventorySlotEvent, OpenSlotStorageNetworkMessage, UseSlotNetworkMessage
+## Public
+  void ReloadInventory(InventorySlotsComponent? component = null)
+  void SetSlotHighlight(EntityUid owner, InventorySlotsComponent component, string slotName, bool state)
+  void UpdateSlot(EntityUid owner, InventorySlotsComponent component, string slotName, bool? blocked = null, bool? highlight = null)
+  bool TryAddSlotData(Entity<InventorySlotsComponent> ent, SlotData newSlotData)
+  bool TryRemoveSlotData(Entity<InventorySlotsComponent> ent, SlotData removedSlotData)
+  void UIInventoryActivate(string slot)
+  void UIInventoryStorageActivate(string slot)
+  void UIInventoryExamine(string slot, EntityUid uid)
+  void UIInventoryOpenContextMenu(string slot, EntityUid uid)
+  void UIInventoryActivateItem(string slot, EntityUid uid)
+  void UIInventoryAltActivateItem(string slot, EntityUid uid)
+  void UIInventoryPointAt(string slot, EntityUid uid) // Points at an item in the inventory
+  void OxydInitVis()
+  void CheckForDependencyUpdates(SlotDataAction args)
+  void ClearQuickStorage()
+  void RebuildQuickStorage(EntityUid wearer)
+  void UpdateUI(Entity<StorageComponent> entity)
+  void OnItemInsert(InventoryComponent component, DidEquipEvent args)
+  void OnItemRemove(InventoryComponent component, DidUnequipEvent args)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnDidUnequip(InventorySlotsComponent component, DidUnequipEvent args)
+  void OnDidEquip(InventorySlotsComponent component, DidEquipEvent args)
+  void OnShutdown(EntityUid uid, InventoryComponent component, ref ComponentShutdown args)
+  void OnPlayerDetached(EntityUid uid, InventorySlotsComponent component, LocalPlayerDetachedEvent args)
+  void OnPlayerAttached(EntityUid uid, InventorySlotsComponent component, LocalPlayerAttachedEvent args)
+  [protected] void OnInit(Entity<InventoryComponent> ent, ref ComponentInit args)
+  void Shutdown()
+  [protected] void UpdateInventoryTemplate(Entity<InventoryComponent> ent)
+  void OxydInitQuickStorage()
+  void AttachQuickStorage(Entity<StorageComponent> item)

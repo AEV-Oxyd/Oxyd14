@@ -1,0 +1,10 @@
+# FireVisualizerSystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/EntitySystems/FireVisualizerSystem.cs
+Deps: DisplacementMapSystem _displacement, PointLightSystem _lights
+Sub: [FireVisualsComponent] ComponentShutdown->OnShutdown, [FireVisualsComponent] ComponentStartup->OnComponentStartup
+## Internals
+  void OnShutdown(EntityUid uid, FireVisualsComponent component, ref ComponentShutdown args)
+  void OnComponentStartup(EntityUid uid, FireVisualsComponent component, ComponentStartup args)
+  [protected] void OnAppearanceChange(EntityUid uid, FireVisualsComponent component, ref AppearanceChangeEvent args)
+  void UpdateAppearance(EntityUid uid, FireVisualsComponent component, SpriteComponent sprite, AppearanceComponent appearance)

@@ -1,0 +1,7 @@
+# TriggerOnRotSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnRotSystem.cs
+Sub: [TriggerOnRotComponent] BeginRottingEvent->OnRot
+## Internals
+  void Initialize()
+  void OnRot(Entity<TriggerOnRotComponent> ent, ref BeginRottingEvent args)

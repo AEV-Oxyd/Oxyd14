@@ -1,0 +1,11 @@
+# PdaOsSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/PdaOsSystem.cs
+Deps: OsProgramSystem _osPrograms, OxydComputerSystem _computer, SharedUserInterfaceSystem _ui
+Queries: ComputerStatsComponent _statsQuery, IdCardComponent _idCardQuery, OsShellComponent _shellQuery, OxydComputerComponent _computerQuery, PdaComponent _pdaQuery, ProgramComponent _programQuery
+Sub: [PdaOsProgramComponent] OsShellRefreshUiEvent->OnPdaOsRefreshUi, [PdaOsProgramComponent] ProgramStartupEvent->OnPdaOsStartup
+## Public
+  void UpdatePdaOsUi(EntityUid progUid)
+## Internals
+  void OnPdaOsStartup(Entity<PdaOsProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnPdaOsRefreshUi(Entity<PdaOsProgramComponent> ent, ref OsShellRefreshUiEvent args)

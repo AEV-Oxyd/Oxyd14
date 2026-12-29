@@ -1,0 +1,8 @@
+# AdminLogSystem | Administration
+Files:
+  [Server] Content.Server/Administration/Logs/AdminLogSystem.cs
+Deps: IAdminLogManager _adminLogs
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void Shutdown()

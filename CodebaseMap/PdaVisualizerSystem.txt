@@ -1,0 +1,5 @@
+# PdaVisualizerSystem | PDA
+Files:
+  [Client] Content.Client/PDA/PdaVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, PdaVisualsComponent comp, ref AppearanceChangeEvent args)

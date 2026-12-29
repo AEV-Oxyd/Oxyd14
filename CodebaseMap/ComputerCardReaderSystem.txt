@@ -1,0 +1,27 @@
+# ComputerCardReaderSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Hardware/ComputerCardReaderSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, ItemSlotsSystem _itemSlots, OxydComputerSystem _computer, SharedAudioSystem _audio, SharedContainerSystem _container, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedTransformSystem _transform
+Queries: ComputerIdCardSlotModuleComponent _readerQuery, IdCardComponent _idCardQuery, WiresPanelComponent _panelQuery
+Sub: [ComputerIdCardSlotModuleComponent] EntInsertedIntoContainerMessage->OnCardInserted, [ComputerIdCardSlotModuleComponent] EntRemovedFromContainerMessage->OnCardRemoved, [EmbeddedComputerHostComponent] GetVerbsEvent<AlternativeVerb>->OnGetEjectVerbs, [OxydComputerComponent] ComputerItemInteract->OnItemInteract
+Raise: ProgramCardScannedEvent
+## Public
+  List<Entity<ComputerIdCardSlotModuleComponent>> GetReaders(EntityUid compUid) // All card scanner / card slot parts installed in the computer in deterministic slot orde...
+  List<Entity<ComputerIdCardSlotModuleComponent>> GetSlotReaders(EntityUid compUid) // Only the card slot (retaining) readers, in deterministic slot order.
+  bool HasScannerReader(EntityUid compUid) // True if at least one transient card scanner module is installed.
+  bool HasReaders(EntityUid compUid)
+  bool TryGetRetainedCard(Entity<ComputerIdCardSlotModuleComponent> reader, out EntityUid card)
+  bool TryGetSlotCard(EntityUid compUid, int slotIndex, out EntityUid card) // Gets the card retained in the n-th card slot hardware part (0 = modifying ID, 1 = targe...
+  bool TryGetAnyRetainedCard(EntityUid compUid, out EntityUid card) // First card retained in any card slot hardware part.
+  bool TryInsertCard(Entity<ComputerIdCardSlotModuleComponent> reader, EntityUid card, EntityUid? user, EntityUid? physicalHost = null)
+  bool TryEjectCard(Entity<ComputerIdCardSlotModuleComponent> reader, EntityUid? user, EntityUid? dropNear = null)
+  bool TryExtractCard(EntityUid used, out EntityUid card, out bool isLooseCard) // Resolves the ID card carried by an item (an ID card itself, or a PDA holding one).
+  bool TryInstallReaderModule(EntityUid compUid, EntityUid moduleUid, EntityUid? user = null) // Installs a ComputerIdCardSlotModuleComponent part into the computer's ID module slots.
+  bool TryRemoveReaderModule(EntityUid compUid, EntityUid moduleUid, EntityUid? user = null, EntityUid? dropNear = null) // Removes an installed ComputerIdCardSlotModuleComponent part from the computer. Any reta...
+## Internals
+  bool TryGetSlotSafe(EntityUid uid, string slotId, [NotNullWhen(true)] out ItemSlot? slot)
+  bool IsUserPhysicallyNearReader(EntityUid readerUid, EntityUid user, EntityUid? physicalHost = null)
+  void OnItemInteract(Entity<OxydComputerComponent> ent, ref ComputerItemInteract args)
+  void OnCardInserted(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnCardRemoved(Entity<ComputerIdCardSlotModuleComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnGetEjectVerbs(Entity<EmbeddedComputerHostComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)

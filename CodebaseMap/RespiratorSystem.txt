@@ -1,0 +1,27 @@
+# RespiratorSystem | Body
+Files:
+  [Server] Content.Server/Body/Systems/RespiratorSystem.cs
+Deps: AlertsSystem _alertsSystem, AtmosphereSystem _atmosSys, BodySystem _body, ChatSystem _chat, DamageableSystem _damageableSys, IAdminLogManager _adminLogger, IGameTiming _gameTiming, LungSystem _lungSystem, MobStateSystem _mobState, SharedEntityConditionsSystem _entityConditions, SharedSolutionContainerSystem _solutionContainerSystem
+Sub: [RespiratorComponent] ApplyMetabolicMultiplierEvent->OnApplyMetabolicMultiplier, [RespiratorComponent] MapInitEvent->OnMapInit
+Raise: InhaledGasEvent, StopSuffocatingEvent
+## Public
+  void Inhale(Entity<RespiratorComponent?> entity)
+  void Exhale(Entity<RespiratorComponent> entity)
+  void Exhale(Entity<RespiratorComponent?> entity, GasMixture gas)
+  bool IsBreathing(Entity<RespiratorComponent?> ent) // Returns true if the entity is above their SuffocationThreshold and alive.
+  bool CanMetabolizeInhaledAir(Entity<RespiratorComponent?> ent) // Checks if it's safe for a given entity to breathe the air from the environment it is cu...
+  bool CanMetabolizeInhaledAir(Entity<RespiratorComponent?> ent, GasMixture gas) // Checks if a given entity can safely metabolize a given gas mixture.
+  void UpdateSaturation(EntityUid uid, float amount, RespiratorComponent? respirator = null)
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<RespiratorComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)
+  void CanBodyMetabolizeGas(Entity<LungComponent> ent, ref BodyRelayedEvent<CanMetabolizeGasEvent> args)
+  float GetSaturation(Solution solution, Entity<MetabolizerComponent?> lung, out bool toxic)
+  void TakeSuffocationDamage(Entity<RespiratorComponent> ent)
+  void StopSuffocation(Entity<RespiratorComponent> ent)
+  void OnSuffocation(Entity<LungComponent> ent, ref BodyRelayedEvent<SuffocationEvent> args)
+  void OnStopSuffocating(Entity<LungComponent> ent, ref BodyRelayedEvent<StopSuffocatingEvent> args)
+  void OnApplyMetabolicMultiplier(Entity<RespiratorComponent> ent, ref ApplyMetabolicMultiplierEvent args)
+  void OnGasInhaled(Entity<LungComponent> ent, ref BodyRelayedEvent<InhaledGasEvent> args)
+  void OnGasExhaled(Entity<LungComponent> ent, ref BodyRelayedEvent<ExhaledGasEvent> args)

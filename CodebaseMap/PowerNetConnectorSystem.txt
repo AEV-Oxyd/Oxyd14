@@ -1,0 +1,10 @@
+# PowerNetConnectorSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/PowerNetConnectorSystem.cs
+Sub: [ApcPowerProviderComponent] ComponentInit->OnApcPowerProviderInit, [BatteryChargerComponent] ComponentInit->OnBatteryChargerInit, [BatteryDischargerComponent] ComponentInit->OnBatteryDischargerInit
+## Internals
+  void Initialize()
+  void OnPowerSupplierInit(EntityUid uid, PowerSupplierComponent component, ComponentInit args)
+  void OnBatteryDischargerInit(EntityUid uid, BatteryDischargerComponent component, ComponentInit args)
+  void OnBatteryChargerInit(EntityUid uid, BatteryChargerComponent component, ComponentInit args)
+  void OnApcPowerProviderInit(EntityUid uid, ApcPowerProviderComponent component, ComponentInit args)

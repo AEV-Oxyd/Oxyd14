@@ -1,0 +1,5 @@
+# LizardAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/LizardAccentSystem.cs
+## Public
+  string Accentuate(string message, Entity<LizardAccentComponent>? ent = null)

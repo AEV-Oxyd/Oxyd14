@@ -1,0 +1,9 @@
+# ServerBiomassReclaimerSystem | Medical
+Files:
+  [Server] Content.Server/Medical/BiomassReclaimer/ServerBiomassReclaimerSystem.cs
+Deps: IConfigurationManager _configManager, IPlayerManager _playerManager, ISharedAdminLogManager _adminLogger, SharedMindSystem _minds
+Sub: [BiomassReclaimerComponent] ReclaimerDoAfterEvent->OnDoAfter
+## Internals
+  void Initialize()
+  void OnDoAfter(Entity<BiomassReclaimerComponent> reclaimer, ref ReclaimerDoAfterEvent args)
+  [protected] BiomassReclaimerInsertResult ValidateInsertion(Entity<BiomassReclaimerComponent> reclaimer, EntityUid dragged)

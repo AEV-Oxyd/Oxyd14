@@ -1,0 +1,17 @@
+# RandomSpriteSystem (RandomSpriteSystem, SharedRandomSpriteSystem) | Sprite
+Files:
+  [Shared] Content.Shared/Sprite/SharedRandomSpriteSystem.cs
+  [Server] Content.Server/Sprite/RandomSpriteSystem.cs
+  [Client] Content.Client/Sprite/RandomSpriteSystem.cs
+Deps: ClientClothingSystem _clothing, IReflectionManager _reflection, IRobustRandom _random, SpriteSystem _sprite
+Sub: [RandomSpriteComponent] ComponentGetState->OnGetState, [RandomSpriteComponent] ComponentHandleState->OnHandleState, [RandomSpriteComponent] MapInitEvent->OnMapInit
+## Internals
+[Server]
+  void Initialize()
+  void OnMapInit(EntityUid uid, RandomSpriteComponent component, MapInitEvent args)
+  void OnGetState(EntityUid uid, RandomSpriteComponent component, ref ComponentGetState args)
+[Client]
+  void Initialize()
+  void OnHandleState(EntityUid uid, RandomSpriteComponent component, ref ComponentHandleState args)
+  void UpdateClothingComponentAppearance(EntityUid uid, RandomSpriteComponent component, ClothingComponent? clothing = null)
+  void UpdateSpriteComponentAppearance(EntityUid uid, RandomSpriteComponent component, SpriteComponent? sprite = null)

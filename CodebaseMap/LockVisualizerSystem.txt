@@ -1,0 +1,5 @@
+# LockVisualizerSystem | Lock
+Files:
+  [Client] Content.Client/Lock/Visualizers/LockVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, LockVisualsComponent comp, ref AppearanceChangeEvent args)

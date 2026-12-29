@@ -1,0 +1,11 @@
+# TraitorRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/TraitorRuleSystem.cs
+Deps: AntagSelectionSystem _antag, CodewordSystem Codeword, IRobustRandom _random, NpcFactionSystem _npcFaction, SharedJobSystem _jobs, SharedMindSystem _mindSystem, SharedRoleSystem _roleSystem
+Sub: [TraitorRuleComponent] AfterAntagEntitySelectedEvent->AfterEntitySelected
+## Public
+  bool MakeTraitor(EntityUid traitor, Entity<TraitorRuleComponent> rule)
+  [protected] (Note[]?, string) RequestUplink(EntityUid traitor, FixedPoint2 startingBalance, string briefing)
+## Internals
+  void AfterEntitySelected(Entity<TraitorRuleComponent> rule, ref AfterAntagEntitySelectedEvent args)
+  string GenerateBriefing(string[]? codewords, Note[]? uplinkCode, string? objectiveIssuer = null)

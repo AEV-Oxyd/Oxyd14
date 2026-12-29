@@ -1,0 +1,8 @@
+# AntagObjectivesSystem | Antag
+Files:
+  [Server] Content.Server/Antag/AntagObjectivesSystem.cs
+Deps: SharedMindSystem _mind
+Sub: [AntagObjectivesComponent] AfterAntagEntitySelectedEvent->OnAntagSelected
+## Internals
+  void Initialize()
+  void OnAntagSelected(Entity<AntagObjectivesComponent> ent, ref AfterAntagEntitySelectedEvent args)

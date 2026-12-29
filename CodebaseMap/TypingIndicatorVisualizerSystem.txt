@@ -1,0 +1,6 @@
+# TypingIndicatorVisualizerSystem | Chat
+Files:
+  [Client] Content.Client/Chat/TypingIndicator/TypingIndicatorVisualizerSystem.cs
+Deps: InventorySystem _inventory
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, TypingIndicatorComponent component, ref AppearanceChangeEvent args)

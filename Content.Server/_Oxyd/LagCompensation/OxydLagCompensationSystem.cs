@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Shared._Oxyd;
 using Content.Shared._Oxyd.LagCompensation;
+using Content.Shared._Oxyd.ZLevels.Combat;
 using Content.Shared.Damage.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
@@ -25,6 +26,7 @@ public sealed partial class OxydLagCompensationSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedZBallisticSystem _zBallistic = default!;
 
     private EntityQuery<OxydPositionHistoryComponent> _historyQuery;
     private EntityQuery<FixturesComponent> _fixturesQuery;
@@ -59,6 +61,7 @@ public sealed partial class OxydLagCompensationSystem : EntitySystem
             EnsureFixtureCache(history, fixtures);
 
             var requiresTarget = _requireTargetQuery.TryComp(uid, out var req) && req.Active;
+            _zBallistic.TryGetWorldZBounds(uid, out var zMin, out var zMax, out var isProne);
             var snapshot = new EntityPhysicsSnapshot(
                 xform.MapID,
                 worldPos,
@@ -67,7 +70,10 @@ public sealed partial class OxydLagCompensationSystem : EntitySystem
                 phys.CanCollide,
                 requiresTarget,
                 history.CachedLocalAabb,
-                history.CachedFixtures);
+                history.CachedFixtures,
+                zMin,
+                zMax,
+                isProne);
 
             history.TickHistory.Set(curTick, snapshot);
         }

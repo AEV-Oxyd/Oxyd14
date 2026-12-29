@@ -32,6 +32,7 @@ using Content.Shared.Verbs;
 using Content.Shared.Wall;
 using Content.Shared._Oxyd.Computers.ScreenSharing;
 using Content.Shared._Oxyd.Limbs;
+using Content.Shared._Oxyd.ZLevels.Ladders;
 using JetBrains.Annotations;
 using Robust.Shared.Containers;
 using Robust.Shared.Input;
@@ -77,6 +78,7 @@ namespace Content.Shared.Interaction
         [Dependency] private TagSystem _tagSystem = default!;
         [Dependency] private UseDelaySystem _useDelay = default!;
         [Dependency] private SharedRemoteScreenSystem _remoteScreen = default!;
+        [Dependency] private SharedZLadderSystem _zLadders = default!;
 
         [Dependency] private EntityQuery<IgnoreUIRangeComponent> _ignoreUiRangeQuery = default!;
         [Dependency] private EntityQuery<FixturesComponent> _fixtureQuery = default!;
@@ -310,6 +312,43 @@ namespace Content.Shared.Interaction
         protected virtual OxydLimb ResolveClientTargetLimbs(EntityUid user, EntityUid? target) => OxydLimb.Chest;
         protected virtual OxydLimb ResolveClientUsingLimbs(EntityUid user) => OxydLimb.Arms;
 
+        private bool TryRemapCrossZLadderInteraction(
+            EntityUid user,
+            ref EntityCoordinates coords,
+            ref EntityUid uid,
+            out Entity<ZLadderComponent> localLadder,
+            out int climbDir)
+        {
+            localLadder = default;
+            climbDir = 0;
+
+            if (Deleted(uid))
+                return false;
+
+            if (_zLadders.TryResolvePairedLadderForUser(user, uid, out localLadder, out var localCoords, out climbDir))
+            {
+                uid = localLadder.Owner;
+                coords = localCoords;
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool TryClimbFromPairedLadderClick(EntityUid user, Entity<ZLadderComponent> localLadder, int climbDir)
+        {
+            if (climbDir != 1 && climbDir != -1)
+                return false;
+
+            if (_combatQuery.TryComp(user, out var combat) && combat.IsInCombatMode)
+                return false;
+
+            if (ShouldCheckAccess(user) && !_actionBlockerSystem.CanInteract(user, localLadder.Owner))
+                return false;
+
+            return _zLadders.TryClimb(user, localLadder, climbDir);
+        }
+
         private void HandleOxydPointerInteractionEvent(OxydPointerInteractionEvent msg, EntitySessionEventArgs args)
         {
             var coords = GetCoordinates(msg.Coordinates);
@@ -323,9 +362,14 @@ namespace Content.Shared.Interaction
                 return;
             }
 
+            var isPairedLadderClick = TryRemapCrossZLadderInteraction(userEntity.Value, ref coords, ref uid, out var localLadder, out var climbDir);
+
             switch (msg.Kind)
             {
                 case OxydPointerInteractionKind.Use:
+                    if (isPairedLadderClick && TryClimbFromPairedLadderClick(userEntity.Value, localLadder, climbDir))
+                        return;
+
                     UserInteraction(
                         userEntity.Value,
                         coords,
@@ -347,6 +391,9 @@ namespace Content.Shared.Interaction
                     break;
 
                 case OxydPointerInteractionKind.ActivateInWorld:
+                    if (isPairedLadderClick && TryClimbFromPairedLadderClick(userEntity.Value, localLadder, climbDir))
+                        return;
+
                     if (!Deleted(uid))
                         InteractionActivate(userEntity.Value, uid, checkAccess: ShouldCheckAccess(userEntity.Value), targetLimbs: targetLimbs, usingLimbs: usingLimbs);
                     break;
@@ -387,6 +434,8 @@ namespace Content.Shared.Interaction
                 if (session?.AttachedEntity is not { } clientUser || Deleted(clientUser) || Deleted(uid))
                     return false;
 
+                TryRemapCrossZLadderInteraction(clientUser, ref coords, ref uid, out _, out _);
+
                 if (_verbSystem.GetLocalVerbs(uid, clientUser, typeof(AlternativeVerb)).Count == 0)
                     return false;
 
@@ -415,6 +464,7 @@ namespace Content.Shared.Interaction
                 return true;
             }
 
+            TryRemapCrossZLadderInteraction(user.Value, ref coords, ref uid, out _, out _);
             UserInteraction(user.Value, coords, uid, altInteract: true, checkAccess: ShouldCheckAccess(user.Value));
 
             return false;
@@ -445,6 +495,12 @@ namespace Content.Shared.Interaction
             {
                 Log.Info($"Use input validation failed");
                 return true;
+            }
+
+            if (TryRemapCrossZLadderInteraction(userEntity.Value, ref coords, ref uid, out var localLadder, out var climbDir) &&
+                TryClimbFromPairedLadderClick(userEntity.Value, localLadder, climbDir))
+            {
+                return false;
             }
 
             UserInteraction(userEntity.Value, coords, !Deleted(uid) ? uid : null, checkAccess: ShouldCheckAccess(userEntity.Value));
@@ -1285,6 +1341,12 @@ namespace Content.Shared.Interaction
             if (!ValidateClientInput(session, coords, uid, out var user))
             {
                 Log.Info($"ActivateItemInWorld input validation failed");
+                return false;
+            }
+
+            if (TryRemapCrossZLadderInteraction(user.Value, ref coords, ref uid, out var localLadder, out var climbDir) &&
+                TryClimbFromPairedLadderClick(user.Value, localLadder, climbDir))
+            {
                 return false;
             }
 

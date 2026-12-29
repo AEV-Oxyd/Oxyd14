@@ -1,0 +1,7 @@
+# IsDeadICSystem | Mind
+Files:
+  [Shared] Content.Shared/Mind/IsDeadICSystem.cs
+Sub: [IsDeadICComponent] GetCharactedDeadIcEvent->OnGetDeadIC
+## Internals
+  void Initialize()
+  void OnGetDeadIC(EntityUid uid, IsDeadICComponent component, ref GetCharactedDeadIcEvent args)

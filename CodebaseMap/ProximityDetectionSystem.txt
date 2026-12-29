@@ -1,0 +1,13 @@
+# ProximityDetectionSystem | ProximityDetection
+Files:
+  [Shared] Content.Shared/ProximityDetection/Systems/ProximityDetectionSystem.cs
+Deps: IGameTiming _timing, ItemToggleSystem _toggle
+Sub: [ProximityDetectorComponent] ItemToggledEvent->OnToggled, [ProximityDetectorComponent] MapInitEvent->OnMapInit
+Raise: NewProximityTargetEvent, ProximityDetectionAttemptEvent, ProximityTargetUpdatedEvent
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ProximityDetectorComponent> ent, ref MapInitEvent args)
+  void OnToggled(Entity<ProximityDetectorComponent> ent, ref ItemToggledEvent args)
+  void Update(float frameTime)
+  void ClearTarget(Entity<ProximityDetectorComponent> ent)
+  void UpdateTarget(Entity<ProximityDetectorComponent> detector)

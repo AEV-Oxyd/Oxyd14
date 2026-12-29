@@ -1,0 +1,20 @@
+# SpreaderSystem | Spreader
+Files:
+  [Server] Content.Server/Spreader/SpreaderSystem.cs
+Deps: IRobustRandom _robustRandom, SharedMapSystem _map, TagSystem _tag, TurfSystem _turf
+Queries: AirtightComponent _airtightQuery, DockingComponent _dockingQuery, EdgeSpreaderComponent _edgeSpreaderQuery
+Sub: AirtightChanged->OnAirtightChanged, GridInitializeEvent->OnGridInit, PrototypesReloadedEventArgs->OnPrototypeReload, [EdgeSpreaderComponent] EntityTerminatingEvent->OnTerminating
+Raise: SpreadNeighborsEvent
+## Public
+  void GetNeighbors(EntityUid uid, TransformComponent comp, ProtoId<EdgeSpreaderPrototype> prototype, out ValueList<(MapGridComponent, TileRef)> freeTiles, out ValueList<Vector2i> occupiedTiles, out ValueList<EntityUid> neighbors) // Gets the neighboring node data for the specified entity and the specified node group.
+  void ActivateSpreadableNeighbors(EntityUid origin, (EntityUid Grid, Vector2i Tile)? position = null) // This function activates all spreaders that are adjacent to a given entity. This also ac...
+  bool RequiresFloorToSpread(EntProtoId<EdgeSpreaderComponent> spreader)
+## Internals
+  void Initialize()
+  void OnPrototypeReload(PrototypesReloadedEventArgs obj)
+  void SetupPrototypes()
+  void OnAirtightChanged(ref AirtightChanged ev)
+  void OnGridInit(GridInitializeEvent ev)
+  void OnTerminating(Entity<EdgeSpreaderComponent> entity, ref EntityTerminatingEvent args)
+  void Update(float frameTime)
+  void Spread(EntityUid uid, TransformComponent xform, ProtoId<EdgeSpreaderPrototype> prototype, ref int updates)

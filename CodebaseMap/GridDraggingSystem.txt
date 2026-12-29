@@ -1,0 +1,22 @@
+# GridDraggingSystem (GridDraggingSystem, SharedGridDraggingSystem) | Maps
+Files:
+  [Shared] Content.Shared/Maps/SharedGridDraggingSystem.cs
+  [Server] Content.Server/Maps/GridDraggingSystem.cs
+  [Client] Content.Client/Maps/GridDraggingSystem.cs
+Deps: IConGroupController _admin, IEyeManager _eyeManager, IGameTiming _gameTiming, IInputManager _inputManager, InputSystem _inputSystem, SharedMapSystem _mapSystem, SharedPhysicsSystem _physics, SharedTransformSystem _transformSystem
+Sub: GridDragRequestPosition->OnRequestDrag, GridDragToggleMessage->OnToggleMessage, GridDragVelocityRequest->OnRequestVelocity
+Raise: GridDragRequestPosition, GridDragToggleMessage, GridDragVelocityRequest
+## Public
+  bool IsEnabled(ICommonSession session)
+  void Toggle(ICommonSession session)
+## Internals
+[Server]
+  void Initialize()
+  void OnRequestVelocity(GridDragVelocityRequest ev, EntitySessionEventArgs args)
+  void OnRequestDrag(GridDragRequestPosition msg, EntitySessionEventArgs args)
+[Client]
+  void Initialize()
+  void OnToggleMessage(GridDragToggleMessage ev)
+  void StartDragging(EntityUid grid, Vector2 localPosition)
+  void StopDragging()
+  void Update(float frameTime)

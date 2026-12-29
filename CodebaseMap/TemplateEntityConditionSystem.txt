@@ -1,0 +1,5 @@
+# TemplateEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/TemplateEntityConditionSystem.cs
+## Internals
+  [protected] void Condition(Entity<MetaDataComponent> entity, ref EntityConditionEvent<TemplateCondition> args)

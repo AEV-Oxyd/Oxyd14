@@ -1,0 +1,588 @@
+- type: explosion
+  id: SupermatterOvercharged
+  damagePerIntensity:
+    types:
+      Heat: 18
+      Blunt: 14
+      Piercing: 10
+      Structural: 60
+  tileBreakChance: [ 0, 0.7, 1 ]
+  tileBreakIntensity: [ 0, 15, 35 ]
+  tileBreakRerollReduction: 10
+  intensityPerState: 20
+  lightColor: Blue
+  fireColor: "#44AAFF"
+  texturePath: /Textures/Effects/fire_greyscale.rsi
+  fireStates: 3
+  temperature: 2000
+
+- type: oxydDamage
+  id: SupermatterLaserLowDamage
+  damages:
+  - type: Heat
+    entries:
+    - amount: 12
+      armorPen: 4
+
+- type: oxydDamage
+  id: SupermatterLaserStage1Damage
+  damages:
+  - type: Heat
+    entries:
+    - amount: 22
+      armorPen: 10
+
+- type: oxydDamage
+  id: SupermatterLaserStage3Damage
+  damages:
+  - type: Heat
+    entries:
+    - amount: 35
+      armorPen: 18
+
+- type: oxydDamage
+  id: SupermatterLaserStage5Damage
+  damages:
+  - type: Heat
+    entries:
+    - amount: 50
+      armorPen: 30
+
+- type: entity
+  id: SupermatterCrystal
+  name: supermatter crystal
+  description: A dense, glowing yellow crystalline sliver of supermatter. Absorbs tuned light frequencies to synthesize gases. Do not touch without specialized supermatter handling gloves.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.4,-0.4,0.4,0.4"
+        density: 1000
+        mask:
+        - MachineMask
+        layer:
+        - WallLayer
+  - type: Sprite
+    sprite: _Oxyd/Structures/Power/supermatter.rsi
+    layers:
+    - state: base
+      shader: unshaded
+      map: ["enum.SupermatterVisualLayers.Base"]
+    - state: crack_1
+      shader: unshaded
+      visible: false
+      map: ["enum.SupermatterVisualLayers.Cracks"]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.SupermatterVisuals.CrackStage:
+        enum.SupermatterVisualLayers.Cracks:
+          0: { visible: false }
+          1: { visible: true, state: crack_1 }
+          2: { visible: true, state: crack_2 }
+          3: { visible: true, state: crack_3 }
+          4: { visible: true, state: crack_4 }
+          5: { visible: true, state: crack_5 }
+  - type: PointLight
+    color: "#FFEE44"
+    radius: 4.5
+    energy: 3.0
+  - type: IgnitionSource
+    ignited: true
+    temperature: 1000
+  - type: AmbientSound
+    enabled: true
+    volume: -6
+    range: 10
+    sound:
+      path: /Audio/Effects/Grenades/Supermatter/supermatter_loop.ogg
+  - type: SupermatterCrystal
+    gasTickInterval: 1.0
+    laserSpeed: 24
+    maxLaserZSlope: 0.45
+    stage5FlashInterval: 0.25
+    ashSpawnDistance: 1.0
+    stageDurations: [ 0, 300, 300, 180, 180, 120 ]
+    frequencyGasMap:
+      Purple: Frezon
+      Blue: Oxygen
+      Yellow: Nitrogen
+      Orange: Plasma
+      Red: Tritium
+      Brown: NitrousOxide
+    laserLowPowerProto: SupermatterLaserLowPower
+    laserStage1Proto: SupermatterLaserStage1
+    laserStage3Proto: SupermatterLaserStage3
+    laserStage5Proto: SupermatterLaserStage5
+    ashProto: Ash
+    explosionProto: SupermatterOvercharged
+    explosionTotalIntensity: 4000
+    explosionSlope: 3
+    explosionMaxTileIntensity: 35
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodePurple
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: purple
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeBlue
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: blue
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeYellow
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: yellow
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeOrange
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: orange
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeRed
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: red
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: gunFiremode
+  id: SupermatterEmitterFiremodeBrown
+  fireSound:
+    path: /Audio/Weapons/emitter.ogg
+    params:
+      volume: -2
+  providerId: brown
+  baseInaccuracy: 0
+  addedInaccuracyMaximum: 0
+  effects:
+  - !type:GunEffectTryFireGunDirection
+
+- type: entity
+  parent: [ SmallConstructibleMachine, StructureHealthMachineStrong ]
+  id: SupermatterEmitter
+  name: supermatter frequency emitter
+  description: A heavy-duty optical emitter tunable to specific light frequencies for charging a supermatter crystal.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.25,-0.25,0.25,0.25"
+        density: 400
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: Transform
+    anchored: true
+  - type: Sprite
+    sprite: Structures/Power/Generation/Singularity/emitter.rsi
+    layers:
+    - state: emitter2
+    - state: beam
+      shader: unshaded
+      visible: false
+      map: ["enum.PowerStateDeviceVisualLayers.Lights"]
+    - state: locked
+      shader: unshaded
+      visible: false
+      map: ["enum.LockVisualLayers.Lock"]
+  - type: PointLight
+    enabled: false
+    color: "#FFEE44"
+    radius: 2.5
+    energy: 2.0
+  - type: SupermatterEmitter
+  - type: OxydGun
+    hasSafety: false
+    safety: false
+    firemodes:
+    - SupermatterEmitterFiremodePurple
+    - SupermatterEmitterFiremodeBlue
+    - SupermatterEmitterFiremodeYellow
+    - SupermatterEmitterFiremodeOrange
+    - SupermatterEmitterFiremodeRed
+    - SupermatterEmitterFiremodeBrown
+  - type: OxydGunLaserProvider
+    providers:
+      purple:
+        laser: SupermatterEmitterBeamPurple
+        cost: 0
+        speed: 24
+      blue:
+        laser: SupermatterEmitterBeamBlue
+        cost: 0
+        speed: 24
+      yellow:
+        laser: SupermatterEmitterBeamYellow
+        cost: 0
+        speed: 24
+      orange:
+        laser: SupermatterEmitterBeamOrange
+        cost: 0
+        speed: 24
+      red:
+        laser: SupermatterEmitterBeamRed
+        cost: 0
+        speed: 24
+      brown:
+        laser: SupermatterEmitterBeamBrown
+        cost: 0
+        speed: 24
+  - type: PowerState
+    idlePowerDraw: 5
+    workingPowerDraw: 600
+    ensureApc: false
+  - type: PowerConsumer
+    voltage: Medium
+    drawRate: 5
+  - type: NodeContainer
+    examinable: true
+    nodes:
+      input:
+        !type:CableDeviceNode
+        nodeGroupID: MVPower
+  - type: Electrified
+    onHandInteract: false
+    onInteractUsing: false
+    onBump: false
+    usesApcPower: false
+    mediumVoltageNode: input
+  - type: Damageable
+    damageModifierSet: PlasteelStaticMod
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 275
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel1:
+            min: 5
+            max: 5
+  - type: Anchorable
+  - type: Pullable
+  - type: Rotatable
+  - type: Appearance
+  - type: Lock
+    locked: false
+  - type: LockVisuals
+  - type: LockedAnchorable
+  - type: LockedWiresPanel
+  - type: AccessReader
+    access: [[ "Engineering" ]]
+  - type: DeviceNetwork
+    deviceNetId: Wireless
+    receiveFrequencyId: BasicDevice
+  - type: WirelessNetwork
+    range: 200
+  - type: DeviceLinkSink
+    ports:
+      - On
+      - Off
+      - Toggle
+
+- type: entity
+  parent: BaseItem
+  id: SupermatterSealPaste
+  name: supermatter seal paste
+  description: A dense stabilization compound used up close to seal fractures in a cracking supermatter crystal. Always wear supermatter handling gloves when applying!
+  components:
+  - type: Sprite
+    sprite: Objects/Specific/Medical/advanced_jetinjector.rsi
+    layers:
+    - state: jetinjector_base
+    - state: jetinjector_filled4
+      color: "#55CCFF"
+  - type: Item
+    size: Small
+    sprite: Objects/Specific/Medical/advanced_jetinjector.rsi
+  - type: SupermatterSealPaste
+
+- type: entity
+  parent: ClothingHandsBase
+  id: ClothingHandsGlovesSupermatter
+  name: supermatter handling gloves
+  description: Heavy-duty phase-insulated gloves engineered to prevent instant annihilation when working directly on a supermatter crystal.
+  components:
+  - type: Sprite
+    sprite: Clothing/Hands/Gloves/Color/yellow.rsi
+    color: "#88CCFF"
+  - type: Clothing
+    sprite: Clothing/Hands/Gloves/Color/yellow.rsi
+    clothingVisuals:
+      gloves:
+      - state: equipped-HAND
+        color: "#88CCFF"
+  - type: Insulated
+  - type: SupermatterProof
+  - type: Fiber
+    fiberMaterial: fibers-insulative
+    fiberColor: fibers-blue
+  - type: FingerprintMask
+
+# Base OxydProjectile for supermatter & frequency emitter laser beams (never inherit BaseItem!)
+- type: entity
+  abstract: true
+  id: SupermatterLaserBase
+  name: supermatter light beam
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    noRot: false
+    sprite: Structures/Power/Generation/Singularity/emitter.rsi
+    layers:
+    - state: projectile
+      shader: unshaded
+  - type: Physics
+    bodyType: Dynamic
+    linearDamping: 0
+    angularDamping: 0
+  - type: TileFrictionModifier
+    modifier: 0
+  - type: Fixtures
+    fixtures:
+      oxyd:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.15,-0.15,0.15,0.15"
+        hard: false
+        mask:
+        - Impassable
+        - BulletImpassable
+        friction: 0
+  - type: TimedDespawn
+    lifetime: 4
+  - type: Reflective
+    reflective:
+    - Energy
+  - type: OxydProjectile
+  - type: OxydProjectileApplyDamage
+    damage:
+      proto: SupermatterLaserLowDamage
+      
+- type: entity
+  abstract: true
+  id: SupermatterLaserBaseEmitter
+  parent: SupermatterLaserBase
+  name: supermatter light beam
+  categories: [ HideSpawnMenu ]
+  components:
+    - type: Fixtures
+      fixtures:
+        oxyd:
+          shape:
+            !type:PhysShapeAabb
+            bounds: "-0.15,-0.15,0.15,0.15"
+          hard: false
+          mask:
+            - Opaque
+          friction: 0
+
+# 6 Frequency Emitter Beams
+- type: entity
+  parent: SupermatterLaserBaseEmitter
+  id: SupermatterEmitterBeamPurple
+  name: purple frequency beam
+  components:
+  - type: Sprite
+    color: "#AA44FF"
+  - type: SupermatterLaserFrequency
+    frequency: Purple
+    chargeAmount: 14
+
+- type: entity
+  parent: SupermatterLaserBaseEmitter
+  id: SupermatterEmitterBeamBlue
+  name: blue frequency beam
+  components:
+  - type: Sprite
+    color: "#3399FF"
+  - type: SupermatterLaserFrequency
+    frequency: Blue
+    chargeAmount: 14
+
+- type: entity
+  parent: SupermatterLaserBaseEmitter
+  id: SupermatterEmitterBeamYellow
+  name: yellow frequency beam
+  components:
+  - type: Sprite
+    color: "#FFEE44"
+  - type: SupermatterLaserFrequency
+    frequency: Yellow
+    chargeAmount: 14
+
+- type: entity
+  parent: SupermatterLaserBaseEmitter
+  id: SupermatterEmitterBeamOrange
+  name: orange frequency beam
+  components:
+  - type: Sprite
+    color: "#FF8822"
+  - type: SupermatterLaserFrequency
+    frequency: Orange
+    chargeAmount: 14
+
+- type: entity
+  parent: SupermatterLaserBaseEmitter
+  id: SupermatterEmitterBeamRed
+  name: red frequency beam
+  components:
+  - type: Sprite
+    color: "#FF3333"
+  - type: SupermatterLaserFrequency
+    frequency: Red
+    chargeAmount: 14
+
+- type: entity
+  parent: SupermatterLaserBaseEmitter
+  id: SupermatterEmitterBeamBrown
+  name: brown frequency beam
+  components:
+  - type: Sprite
+    color: "#996633"
+  - type: SupermatterLaserFrequency
+    frequency: Brown
+    chargeAmount: 14
+
+# Universal-Frequency Supermatter Crystal Lasers (by cracking stage)
+- type: entity
+  parent: SupermatterLaserBase
+  id: SupermatterLaserLowPower
+  name: universal supermatter laser
+  components:
+  - type: Sprite
+    color: "#FFF4AA"
+  - type: SupermatterLaserFrequency
+    frequency: Universal
+    chargeAmount: 8
+  - type: OxydProjectilePenetration
+    maxWallPenetrations: 0
+
+- type: entity
+  parent: SupermatterLaserBase
+  id: SupermatterLaserStage1
+  name: semi-high power supermatter laser
+  components:
+  - type: Sprite
+    color: "#FFD866"
+  - type: SupermatterLaserFrequency
+    frequency: Universal
+    chargeAmount: 10
+  - type: OxydProjectileApplyDamage
+    damage:
+      proto: SupermatterLaserStage1Damage
+  - type: OxydProjectilePenetration
+    maxWallPenetrations: 1
+
+- type: entity
+  parent: SupermatterLaserBase
+  id: SupermatterLaserStage3
+  name: high power supermatter laser
+  components:
+  - type: Sprite
+    color: "#88F0FF"
+  - type: SupermatterLaserFrequency
+    frequency: Universal
+    chargeAmount: 14
+  - type: OxydProjectileApplyDamage
+    damage:
+      proto: SupermatterLaserStage3Damage
+  - type: OxydProjectilePenetration
+    maxWallPenetrations: 3
+
+- type: entity
+  parent: SupermatterLaserBase
+  id: SupermatterLaserStage5
+  name: super-powered supermatter laser
+  components:
+  - type: Sprite
+    color: "#AA66FF"
+  - type: SupermatterLaserFrequency
+    frequency: Universal
+    chargeAmount: 18
+  - type: OxydProjectileApplyDamage
+    damage:
+      proto: SupermatterLaserStage5Damage
+  - type: OxydProjectilePenetration
+    maxWallPenetrations: -1
+    splitOnPenetration: true
+    splitProjectile: SupermatterLaserStage5Split
+    splitCount: 3
+    splitSpreadDegrees: 40
+    splitMaxRange: 6
+    splitOnce: true
+
+- type: entity
+  parent: SupermatterLaserBase
+  id: SupermatterLaserStage5Split
+  name: fractured supermatter beam
+  components:
+  - type: Sprite
+    color: "#55AAFF"
+  - type: SupermatterLaserFrequency
+    frequency: Universal
+    chargeAmount: 8
+  - type: OxydProjectileApplyDamage
+    damage:
+      proto: SupermatterLaserStage3Damage
+  - type: OxydProjectilePenetration
+    penetrateAnything: true
+    maxRange: 6

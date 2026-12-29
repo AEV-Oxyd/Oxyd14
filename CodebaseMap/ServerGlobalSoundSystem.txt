@@ -1,0 +1,8 @@
+# ServerGlobalSoundSystem | Audio
+Files:
+  [Server] Content.Server/Audio/ServerGlobalSoundSystem.cs
+Deps: IConsoleHost _conHost
+## Public
+  void PlayAdminGlobal(Filter playerFilter, ResolvedSoundSpecifier specifier, AudioParams? audioParams = null, bool replay = true) // Plays an admin sound for the selected players and optionally records it for replay.
+## Internals
+  void Shutdown()

@@ -1,0 +1,11 @@
+# BotanyProduceSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Items/Systems/BotanyProduceSystem.cs
+Deps: BotanySystem _botany, PlantSystem _plant, PlantTraySystem _plantTray, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer
+Queries: PlantTrayComponent _trayQuery
+Sub: [PlantTrayComponent] CompostingProduceAttemptEvent->OnCompostingProduceAttempt, [ProduceComponent] AfterInteractEvent->OnAfterInteract, [ProduceComponent] PlantAnalyzerAttemptEvent->OnPlantAnalyzerAttempt
+Raise: CompostingProduceAttemptEvent
+## Internals
+  void OnAfterInteract(Entity<ProduceComponent> ent, ref AfterInteractEvent args)
+  void OnPlantAnalyzerAttempt(Entity<ProduceComponent> ent, ref PlantAnalyzerAttemptEvent args)
+  void OnCompostingProduceAttempt(Entity<PlantTrayComponent> ent, ref CompostingProduceAttemptEvent args)

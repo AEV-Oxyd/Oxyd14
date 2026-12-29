@@ -1,0 +1,15 @@
+# IonLawSystem | Silicons
+Files:
+  [Server] Content.Server/Silicons/Laws/IonLawSystem.cs
+Deps: IRobustRandom _random, ServerStationSystem _stationSystem, StationRecordsSystem _stationRecordsSystem
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded
+## Public
+  string GetIonLaw() // Generates a random ion law by picking an ion law prototype and filling its placeholders...
+  object GetOrGenerateValue(string selectorName) // Gets a value for a specific selector and index, generating it if it doesn't exist in th...
+## Internals
+  void Initialize()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs obj)
+  void BuildSelectors()
+  void AddSelector(string key, IonLawSelector selector)
+  IonLawSelector? PickSelector(List<IonLawSelector> selectors, IonLawPrototype? law)
+  object GetSelectorValue(IonLawSelector selector)

@@ -1,0 +1,11 @@
+# NetworkCommandSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Network/NetworkCommandSystem.cs
+Deps: DataServerSystem _dataServer, DeviceGuidSystem _guid, DeviceNetworkSystem _deviceNet, NetworkBandwidthSystem _bandwidth, NetworkRouterSystem _router, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem
+Sub: [OxydComputerComponent] DeviceNetworkPacketEvent<FileDeleteRequestPayload>->OnFileDeleteRequest, [OxydComputerComponent] DeviceNetworkPacketEvent<FileDownloadRequestPayload>->OnFileDownloadRequest, [OxydComputerComponent] DeviceNetworkPacketEvent<FileTransferPayload>->OnFileTransferReceived, [OxydComputerComponent] DeviceNetworkPacketEvent<PingPayload>->OnPingReceived, [OxydComputerComponent] DeviceNetworkPacketEvent<RemoteControlRequestPayload>->OnRemoteControlRequest
+## Internals
+  void OnPingReceived(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<PingPayload> args)
+  void OnFileDownloadRequest(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<FileDownloadRequestPayload> args)
+  void OnFileTransferReceived(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<FileTransferPayload> args)
+  void OnFileDeleteRequest(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<FileDeleteRequestPayload> args)
+  void OnRemoteControlRequest(Entity<OxydComputerComponent> ent, ref DeviceNetworkPacketEvent<RemoteControlRequestPayload> args)

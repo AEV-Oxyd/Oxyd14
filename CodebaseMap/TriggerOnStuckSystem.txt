@@ -1,0 +1,7 @@
+# TriggerOnStuckSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnStuckSystem.cs
+Sub: [TriggerOnStuckComponent] EntityStuckEvent->OnStuck
+## Internals
+  void Initialize()
+  void OnStuck(Entity<TriggerOnStuckComponent> ent, ref EntityStuckEvent args)

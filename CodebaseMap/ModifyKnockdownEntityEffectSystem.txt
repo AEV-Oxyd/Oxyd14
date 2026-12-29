@@ -1,0 +1,6 @@
+# ModifyKnockdownEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/StatusEffects/ModifyKnockdownEntityEffectSystem.cs
+Deps: SharedStunSystem _stun
+## Internals
+  [protected] void Effect(Entity<StandingStateComponent> entity, ref EntityEffectEvent<ModifyKnockdown> args)

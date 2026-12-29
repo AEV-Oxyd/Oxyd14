@@ -1,0 +1,10 @@
+# NukeopsRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/NukeopsRuleSystem.cs
+Deps: AntagSelectionSystem Antag, NpcFactionSystem _npcFaction
+Sub: [NukeopsRoleComponent] GetBriefingEvent->OnGetBriefing, [NukeopsRuleComponent] AfterAntagEntitySelectedEvent->OnAfterAntagEntSelected
+Raise: NukeopsTargetStationSelectedEvent
+## Internals
+  [protected] void Started(Entity<NukeopsRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+  void OnGetBriefing(Entity<NukeopsRoleComponent> role, ref GetBriefingEvent args)
+  void OnAfterAntagEntSelected(Entity<NukeopsRuleComponent> ent, ref AfterAntagEntitySelectedEvent args)

@@ -1,0 +1,7 @@
+# EntityEffectOnDeviceOverloadSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/DeviceLinkOverloadSystem.cs
+Deps: SharedEntityEffectsSystem _effects
+Sub: [EntityEffectOnDeviceOverloadComponent] DeviceLinkOverloadedEvent->OnEffectsOverload
+## Internals
+  void OnEffectsOverload(Entity<EntityEffectOnDeviceOverloadComponent> ent, ref DeviceLinkOverloadedEvent args)

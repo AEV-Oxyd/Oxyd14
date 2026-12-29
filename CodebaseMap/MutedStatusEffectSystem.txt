@@ -1,0 +1,9 @@
+# MutedStatusEffectSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/Muting/MutedStatusEffectSystem.cs
+Deps: SharedPopupSystem _popup
+## Internals
+  void Initialize()
+  void OnEmote(Entity<MutedStatusEffectComponent> ent, ref StatusEffectRelayedEvent<EmoteEvent> args)
+  void OnEmoteAction(Entity<MutedStatusEffectComponent> ent, ref StatusEffectRelayedEvent<EmoteActionEvent> args)
+  void OnSpeakAttempt(Entity<MutedStatusEffectComponent> ent, ref StatusEffectRelayedEvent<SpeakAttemptEvent> args)

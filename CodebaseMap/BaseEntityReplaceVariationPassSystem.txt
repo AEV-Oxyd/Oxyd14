@@ -1,0 +1,6 @@
+# BaseEntityReplaceVariationPassSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/VariationPass/BaseEntityReplaceVariationPassSystem.cs
+## Internals
+  [protected] void ApplyVariation(Entity<TGameRuleComp> ent, ref StationVariationPassEvent args)
+  void QueueReplace(Entity<TransformComponent> ent, List<EntitySpawnEntry> replacements)

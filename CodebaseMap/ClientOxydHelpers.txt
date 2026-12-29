@@ -1,0 +1,8 @@
+# ClientOxydHelpers | _Oxyd/Frameworks
+Files:
+  [Client] Content.Client/_Oxyd/Frameworks/ClientOxydHelpers.cs
+Deps: IClientGameTiming _gameTiming, SpriteSystem _sprite
+## Public
+  bool FindControl<T>(Control parent,string id, [NotNullWhen(true)] out T? found)
+  bool tryGetRadioOptionId<T>(RadioOptions<T> target, T value,[NotNullWhen(true)] out int? index) // dont use on types without a Equals function declared!!!! SPCR 2026
+  Layer CopyLayer(Layer source, Entity<SpriteComponent> target, out int i) // This is AI generated because i couldn't be bothered to manually do this SPCR 2026 Dupli...

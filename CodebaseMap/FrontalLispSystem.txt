@@ -1,0 +1,5 @@
+# FrontalLispSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/FrontalLispSystem.cs
+## Public
+  string Accentuate(string message, Entity<FrontalLispComponent>? ent = null)

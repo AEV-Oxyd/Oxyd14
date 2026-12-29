@@ -1,0 +1,9 @@
+# ProtectedGridSystem | Tiles
+Files:
+  [Shared] Content.Shared/Tiles/ProtectedGridSystem.cs
+Deps: SharedMapSystem _map
+Sub: [ProtectedGridComponent] FloorTileAttemptEvent->OnFloorTileAttempt, [ProtectedGridComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ProtectedGridComponent> ent, ref MapInitEvent args)
+  void OnFloorTileAttempt(Entity<ProtectedGridComponent> ent, ref FloorTileAttemptEvent args)

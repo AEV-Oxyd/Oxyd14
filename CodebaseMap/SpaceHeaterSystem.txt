@@ -1,0 +1,18 @@
+# SpaceHeaterSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Portable/SpaceHeaterSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, PopupSystem _popup, PowerReceiverSystem _power, SharedAppearanceSystem _appearance, UserInterfaceSystem _userInterfaceSystem
+Sub: [SpaceHeaterComponent] ActivatableUIOpenAttemptEvent->OnUIActivationAttempt, [SpaceHeaterComponent] AtmosDeviceUpdateEvent->OnDeviceUpdated, [SpaceHeaterComponent] BeforeActivatableUIOpenEvent->OnBeforeOpened, [SpaceHeaterComponent] MapInitEvent->OnInit, [SpaceHeaterComponent] PowerChangedEvent->OnPowerChanged, [SpaceHeaterComponent] SpaceHeaterChangeModeMessage->OnModeChanged, [SpaceHeaterComponent] SpaceHeaterChangePowerLevelMessage->OnPowerLevelChanged, [SpaceHeaterComponent] SpaceHeaterChangeTemperatureMessage->OnTemperatureChanged, [SpaceHeaterComponent] SpaceHeaterToggleMessage->OnToggle
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, SpaceHeaterComponent spaceHeater, MapInitEvent args)
+  void OnBeforeOpened(EntityUid uid, SpaceHeaterComponent spaceHeater, BeforeActivatableUIOpenEvent args)
+  void OnUIActivationAttempt(EntityUid uid, SpaceHeaterComponent spaceHeater, ActivatableUIOpenAttemptEvent args)
+  void OnDeviceUpdated(EntityUid uid, SpaceHeaterComponent spaceHeater, ref AtmosDeviceUpdateEvent args)
+  void OnPowerChanged(EntityUid uid, SpaceHeaterComponent spaceHeater, ref PowerChangedEvent args)
+  void OnToggle(EntityUid uid, SpaceHeaterComponent spaceHeater, SpaceHeaterToggleMessage args)
+  void OnTemperatureChanged(EntityUid uid, SpaceHeaterComponent spaceHeater, SpaceHeaterChangeTemperatureMessage args)
+  void OnModeChanged(EntityUid uid, SpaceHeaterComponent spaceHeater, SpaceHeaterChangeModeMessage args)
+  void OnPowerLevelChanged(EntityUid uid, SpaceHeaterComponent spaceHeater, SpaceHeaterChangePowerLevelMessage args)
+  void DirtyUI(EntityUid uid, SpaceHeaterComponent? spaceHeater)
+  void UpdateAppearance(EntityUid uid)

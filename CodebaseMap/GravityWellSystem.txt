@@ -1,0 +1,21 @@
+# GravityWellSystem (GravityWellSystem, SharedGravityWellSystem) | Singularity
+Files:
+  [Shared] Content.Shared/Singularity/EntitySystems/SharedGravityWellSystem.cs
+  [Server] Content.Server/Singularity/EntitySystems/GravityWellSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming _timing, IViewVariablesManager _vvManager, SharedPhysicsSystem _physics, SharedTransformSystem _transform
+Queries: GravityWellComponent _wellQuery, MapComponent _mapQuery, MapGridComponent _gridQuery, PhysicsComponent _physicsQuery
+Sub: [GravityWellComponent] MapInitEvent->OnGravityWellMapInit
+## Public
+  void GravPulse(EntityUid uid, float maxRange, float minRange, in Matrix3x2 baseMatrixDeltaV, TransformComponent? xform = null) // Greates a gravitational pulse, shoving around all entities within some distance of an e...
+  void GravPulse(EntityUid uid, float maxRange, float minRange, float baseRadialDeltaV = 0.0f, float baseTangentialDeltaV = 0.0f, TransformComponent? xform = null) // Greates a gravitational pulse, shoving around all entities within some distance of an e...
+  void GravPulse(EntityCoordinates entityPos, float maxRange, float minRange, in Matrix3x2 baseMatrixDeltaV) // Greates a gravitational pulse, shoving around all entities within some distance of an e...
+  void GravPulse(EntityCoordinates entityPos, float maxRange, float minRange, float baseRadialDeltaV = 0.0f, float baseTangentialDeltaV = 0.0f) // Greates a gravitational pulse, shoving around all entities within some distance of an e...
+  void GravPulse(MapCoordinates mapPos, float maxRange, float minRange, in Matrix3x2 baseMatrixDeltaV) // Causes a gravitational pulse, shoving around all entities within some distance of an ep...
+  void GravPulse(MapCoordinates mapPos, float maxRange, float minRange = 0.0f, float baseRadialDeltaV = 0.0f, float baseTangentialDeltaV = 0.0f) // Causes a gravitational pulse, shoving around all entities within some distance of an ep...
+## Internals
+  void Initialize()
+  void OnGravityWellMapInit(Entity<GravityWellComponent> ent, ref MapInitEvent args)
+  void Shutdown()
+  void Update(float frameTime)
+  void Update(EntityUid uid, GravityWellComponent? gravWell = null, TransformComponent? xform = null)
+  void Update(EntityUid uid, TimeSpan frameTime, GravityWellComponent? gravWell = null, TransformComponent? xform = null)

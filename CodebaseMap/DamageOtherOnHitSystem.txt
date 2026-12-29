@@ -1,0 +1,15 @@
+# DamageOtherOnHitSystem (DamageOtherOnHitSystem, SharedDamageOtherOnHitSystem) | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/SharedDamageOtherOnHitSystem.cs
+  [Server] Content.Server/Damage/Systems/DamageOtherOnHitSystem.cs
+Deps: DamageExamineSystem _damageExamine, DamageableSystem _damageable, GunSystem _guns, IAdminLogManager _adminLogger, SharedCameraRecoilSystem _sharedCameraRecoil, SharedColorFlashEffectSystem _color
+Sub: [DamageOtherOnHitComponent] AttemptPacifiedThrowEvent->OnAttemptPacifiedThrow, [DamageOtherOnHitComponent] DamageExamineEvent->OnDamageExamine, [DamageOtherOnHitComponent] ThrowDoHitEvent->OnDoHit
+Raise: StaminaDamageOnHitAttemptEvent
+## Internals
+[Shared]
+  void Initialize()
+  void OnDamageExamine(Entity<DamageOtherOnHitComponent> ent, ref DamageExamineEvent args)
+  void OnAttemptPacifiedThrow(Entity<DamageOtherOnHitComponent> ent, ref AttemptPacifiedThrowEvent args)
+[Server]
+  void Initialize()
+  void OnDoHit(EntityUid uid, DamageOtherOnHitComponent component, ThrowDoHitEvent args)

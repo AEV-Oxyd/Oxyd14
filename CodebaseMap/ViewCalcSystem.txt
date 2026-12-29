@@ -1,0 +1,18 @@
+# ViewCalcSystem | _Oxyd/Framework
+Files:
+  [Server] Content.Server/_Oxyd/Framework/ViewCalc/ViewCalcSystem.cs
+Deps: EntityLookupSystem _entlook, IGameTiming _timing, IParallelManager _parallel, RayCastSystem _raycaster, SharedMapSystem _mapSystem, TransformSystem _transform
+Sub: [ViewTickerComponent] ComponentRemove->OnTickerRemove, [ViewTickerComponent] ComponentShutdown->OnTickerShutdown
+Raise: ViewTickEvent
+## Public
+  HashSet<EntityUid> GetEntsInView(MapCoordinates point, float range) // Legacy/utility method for finding entities in view of an arbitrary point. Uses the same...
+## Internals
+  void Initialize()
+  void OnTickerShutdown(EntityUid uid, ViewTickerComponent comp, ComponentShutdown args)
+  void OnTickerRemove(EntityUid uid, ViewTickerComponent comp, ComponentRemove args)
+  void Update(float frameTime)
+  void ProcessViewer(int index)
+  bool HasLineOfSight(ActiveViewerData viewer, EntityUid targetUid, TransformComponent targetXform, MapCoordinates targetMapPos)
+  bool HasGridTileLOS(EntityUid gridUid, MapGridComponent grid, Vector2i start, Vector2i end)
+  bool HasRaycastLOS(MapCoordinates from, MapCoordinates to, EntityUid targetUid)
+  bool IsOpaque(EntityUid uid)

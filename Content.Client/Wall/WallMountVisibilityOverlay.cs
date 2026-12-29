@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Graphics;
 using Content.Client.Wall.Systems;
 using Content.Shared.Wall;
@@ -63,6 +64,11 @@ public sealed partial class WallMountVisibilityOverlay : Overlay
     private const float FadeSpeed = 9f;
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye is not OxydZEye { IsPrimary: false };
+    }
 
     protected override void Draw(in OverlayDrawArgs args)
     {

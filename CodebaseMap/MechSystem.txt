@@ -1,0 +1,46 @@
+# MechSystem | Mech
+Files:
+  [Shared] Content.Shared/Mech/Systems/MechSystem.{cs, API.cs, Relay.cs}
+Deps: DamageableSystem _damageable, EntityWhitelistSystem _whitelistSystem, IGameTiming _timing, INetManager _net, ItemSlotsSystem _itemSlots, PowerCellSystem _powerCell, SharedActionsSystem _actions, SharedAppearanceSystem _appearance, SharedBatterySystem _battery, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedToolSystem _toolSystem, SharedUserInterfaceSystem _userInterface, VehicleSystem Vehicle
+Sub: [MechComponent] BatteryStateChangedEvent->OnBatteryStateChanged, [MechComponent] ComponentStartup->OnStartup, [MechComponent] ContainerVehicleEntryAttemptEvent->OnMechEntryAttempt, [MechComponent] ContainerVehicleExitAttemptEvent->OnMechExitAttempt, [MechComponent] DamageChangedEvent->OnDamageChanged, [MechComponent] DestructionEventArgs->OnDestruction, [MechComponent] EntityStorageIntoContainerAttemptEvent->OnEntityStorageDump, [MechComponent] GetVerbsEvent<AlternativeVerb>->OnAlternativeVerb, [MechComponent] GettingAttackedAttemptEvent->OnGettingAttackedAttempt, [MechComponent] InteractUsingEvent->OnInteractUsing, [MechComponent] ItemSlotInsertAttemptEvent->OnItemSlotInsertAttempt, [MechComponent] MechEjectPilotEvent->OnEjectPilotEvent, [MechComponent] MechOpenUiEvent->OnOpenUi, [MechComponent] MechToggleEquipmentEvent->OnToggleEquipmentAction, [MechComponent] PowerCellChangedEvent->OnPowerCellChanged, [MechComponent] RemoveBatteryEvent->OnRemoveBattery, [MechComponent] UserActivateInWorldEvent->RelayInteractionEvent, [MechComponent] VehicleCanRunEvent->OnMechCanMoveEvent, [MechComponent] VehicleOperatorSetEvent->OnOperatorSet, [PowerCellSlotComponent] ChargeChangedEvent->OnBatteryChargeChanged, [VehicleOperatorComponent] GetMeleeWeaponEvent->OnGetMeleeWeapon, [VehicleOperatorComponent] ToolUserAttemptUseEvent->OnToolUseAttempt
+Raise: AttemptRemoveMechEquipmentEvent, MechEquipmentRemovedEvent, MechEquipmentUiMessageRelayEvent
+## Public
+  void BreakMech(EntityUid uid, MechComponent? component = null) // Destroys the mech, removing the user and ejecting anything contained.
+  void CycleEquipment(EntityUid uid, MechComponent? component = null) // Cycles through the currently selected equipment.
+  void InsertEquipment(EntityUid uid, EntityUid toInsert, MechComponent? component = null, MechEquipmentComponent? equipmentComponent = null) // Inserts an equipment item into the mech.
+  void RemoveEquipment(EntityUid uid, EntityUid toRemove, MechComponent? component = null, MechEquipmentComponent? equipmentComponent = null, bool forced = false) // Removes an equipment item from a mech.
+  bool InsertBattery(EntityUid uid, EntityUid toInsert) // Inserts a power cell into the mech's battery slot.
+  bool RemoveBattery(EntityUid uid) // Ejects the power cell from the mech's battery slot.
+  bool TryUseEnergy(EntityUid uid, float amount) // Attempts to spend energy from the mech's battery.
+  bool CanUseEnergy(EntityUid uid, float amount) // Checks if the mech's battery has enough charge for the given energy cost.
+  void SetIntegrity(EntityUid uid, FixedPoint2 value, MechComponent? component = null) // Sets the integrity of the mech.
+  void UpdateUserInterface(EntityUid uid, MechComponent? component = null) // Updates the mech user interface.
+## Internals
+  void OnGettingAttackedAttempt(Entity<MechComponent> ent, ref GettingAttackedAttemptEvent args)
+  void OnMechCanMoveEvent(Entity<MechComponent> ent, ref VehicleCanRunEvent args)
+  void OnPowerCellChanged(Entity<MechComponent> ent, ref PowerCellChangedEvent args)
+  void OnBatteryStateChanged(Entity<MechComponent> ent, ref BatteryStateChangedEvent args)
+  void OnBatteryChargeChanged(Entity<PowerCellSlotComponent> ent, ref ChargeChangedEvent args)
+  void OnItemSlotInsertAttempt(Entity<MechComponent> mech, ref ItemSlotInsertAttemptEvent args)
+  void OnInteractUsing(Entity<MechComponent> mech, ref InteractUsingEvent args)
+  void OnRemoveBattery(Entity<MechComponent> mech, ref RemoveBatteryEvent args)
+  void UpdateMechBatteryState(EntityUid uid, MechComponent mech)
+  void OnToolUseAttempt(Entity<VehicleOperatorComponent> ent, ref ToolUserAttemptUseEvent args)
+  void OnDamageChanged(EntityUid uid, MechComponent component, DamageChangedEvent args)
+  void OnToggleEquipmentAction(EntityUid uid, MechComponent component, MechToggleEquipmentEvent args)
+  void OnEjectPilotEvent(EntityUid uid, MechComponent component, MechEjectPilotEvent args)
+  void OnOpenUi(EntityUid uid, MechComponent component, MechOpenUiEvent args)
+  void OnAlternativeVerb(EntityUid uid, MechComponent component, GetVerbsEvent<AlternativeVerb> args)
+  void RelayInteractionEvent(EntityUid uid, MechComponent component, UserActivateInWorldEvent args)
+  void OnStartup(EntityUid uid, MechComponent component, ComponentStartup args)
+  void OnDestruction(EntityUid uid, MechComponent component, DestructionEventArgs args)
+  void OnEntityStorageDump(Entity<MechComponent> entity, ref EntityStorageIntoContainerAttemptEvent args)
+  void SetupUser(EntityUid mech, EntityUid pilot, MechComponent? component = null)
+  void RemoveUser(EntityUid mech, EntityUid pilot)
+  void ToggleMechUi(EntityUid uid, MechComponent? component = null, EntityUid? user = null)
+  [protected] void ReceiveEquipmentUiMessages<T>(MechComponent component, T args)
+  void OnGetMeleeWeapon(Entity<VehicleOperatorComponent> ent, ref GetMeleeWeaponEvent args)
+  void UpdateAppearance(EntityUid uid, MechComponent? component = null, AppearanceComponent? appearance = null)
+  void OnMechEntryAttempt(Entity<MechComponent> ent, ref ContainerVehicleEntryAttemptEvent args)
+  void OnMechExitAttempt(Entity<MechComponent> ent, ref ContainerVehicleExitAttemptEvent args)
+  void OnOperatorSet(Entity<MechComponent> ent, ref VehicleOperatorSetEvent args)

@@ -1,0 +1,9 @@
+# FireStackOnTriggerSystem | Trigger
+Files:
+  [Server] Content.Server/Trigger/Systems/FireStackOnTriggerSystem.cs
+Deps: FlammableSystem _flame
+Sub: [ExtinguishOnTriggerComponent] TriggerEvent->OnTriggerExtinguish, [FireStackOnTriggerComponent] TriggerEvent->OnTriggerFlame
+## Internals
+  void Initialize()
+  void OnTriggerFlame(Entity<FireStackOnTriggerComponent> ent, ref TriggerEvent args)
+  void OnTriggerExtinguish(Entity<ExtinguishOnTriggerComponent> ent, ref TriggerEvent args)

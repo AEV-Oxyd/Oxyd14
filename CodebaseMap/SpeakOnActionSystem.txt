@@ -1,0 +1,8 @@
+# SpeakOnActionSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SpeakOnActionSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, IGameTiming _timing, SharedChatSystem _chat
+Sub: [SpeakOnActionComponent] ActionPerformedEvent->OnActionPerformed
+## Internals
+  void OnActionPerformed(Entity<SpeakOnActionComponent> ent, ref ActionPerformedEvent args)
+  string? GetDialogue(ProtoId<LocalizedDatasetPrototype>? dialogue, IRobustRandom random)

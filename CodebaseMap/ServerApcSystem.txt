@@ -1,0 +1,27 @@
+# ServerApcSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/ServerApcSystem.cs
+Deps: DeviceLinkSystem _deviceLink, EmagSystem _emag, IGameTiming _gameTiming, LockSystem _lock, ServerRemoteScreenSystem _remoteScreen, SharedAppearanceSystem _appearance, UserInterfaceSystem _ui
+Sub: [ApcComponent] BoundUIOpenedEvent->OnBoundUiOpen, [ApcComponent] ComponentStartup->OnApcStartup, [ApcComponent] EmpPulseEvent->OnEmpPulse, [ApcComponent] GotEmaggedEvent->OnEmagged, [ApcComponent] LockToggledEvent->OnLockToggled, [ApcComponent] SignalReceivedEvent->OnSignalReceived
+## Public
+  void UpdateApcState(EntityUid uid, ApcComponent? apc = null, PowerNetworkBatteryComponent? battery = null, bool forceChargeCheck = false) // Updates the UI and appearance of the given APC based on its status in the power network.
+  void UpdateUIState(EntityUid uid, ApcComponent? apc = null, PowerNetworkBatteryComponent? netBat = null, UserInterfaceComponent? ui = null) // Updates the UI of the given API. Sends off a new ApcBoundInterfaceState to anyone with...
+## Internals
+  void Initialize()
+  void OnSignalReceived(Entity<ApcComponent> ent, ref SignalReceivedEvent args)
+  void OnComputerPacketSignal(Entity<ApcComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void OnComputerDeviceLinkSignal(Entity<ApcComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void HandleDeviceLinkCommand(Entity<ApcComponent> ent, string? rawCmd, string rawArg, EntityUid? triggerOrActor, bool remoteAuthorized)
+  bool IsDeviceLinkActorAllowed(EntityUid apcUid, EntityUid? actor)
+  void EmitApcStatusPacket(EntityUid uid, ApcComponent apc, PowerNetworkBatteryComponent? netBat = null)
+  bool HasOpenApcUi(EntityUid uid, UserInterfaceComponent ui)
+  void Update(float deltaTime)
+  void OnApcStartup(Entity<ApcComponent> ent, ref ComponentStartup args)
+  void OnBoundUiOpen(Entity<ApcComponent> ent, ref BoundUIOpenedEvent args)
+  void OnLockToggled(Entity<ApcComponent> ent, ref LockToggledEvent args)
+  [protected] bool CanToggleMainBreaker(Entity<ApcComponent> ent, EntityUid user)
+  void OnEmagged(Entity<ApcComponent> ent, ref GotEmaggedEvent args)
+  void OnEmpPulse(Entity<ApcComponent> ent, ref EmpPulseEvent args)
+  [protected] void UpdateUI(Entity<ApcComponent> ent)
+  ApcExternalPowerState CalcExtPowerState(EntityUid uid, PowerState.Battery battery)
+  ApcChannelState CalcChannelState(Entity<ApcComponent> ent, PowerState.Battery battery)

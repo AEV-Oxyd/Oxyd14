@@ -1,0 +1,20 @@
+# SignalTimerSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/SignalTimerSystem.cs
+Deps: AccessReaderSystem _accessReader, DeviceLinkSystem _deviceLink, IGameTiming _gameTiming, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedUserInterfaceSystem _ui
+Queries: ActiveSignalTimerComponent _activeTimerQuery, AppearanceComponent _appearanceQuery
+Sub: [SignalTimerComponent] AfterActivatableUIOpenEvent->OnAfterActivatableUIOpen, [SignalTimerComponent] AfterAutoHandleStateEvent->OnAfterState, [SignalTimerComponent] ComponentInit->OnInit, [SignalTimerComponent] SignalReceivedEvent->OnSignalReceived, [SignalTimerComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived, [SignalTimerComponent] SignalTimerDelayChangedMessage->OnDelayChangedMessage, [SignalTimerComponent] SignalTimerStartMessage->OnTimerStartMessage, [SignalTimerComponent] SignalTimerTextChangedMessage->OnTextChangedMessage
+## Public
+  void StartTimer(Entity<SignalTimerComponent> ent)
+## Internals
+  void OnInit(Entity<SignalTimerComponent> ent, ref ComponentInit args)
+  void OnAfterActivatableUIOpen(Entity<SignalTimerComponent> ent, ref AfterActivatableUIOpenEvent args)
+  void OnAfterState(Entity<SignalTimerComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnTextChangedMessage(Entity<SignalTimerComponent> ent, ref SignalTimerTextChangedMessage args)
+  void OnDelayChangedMessage(Entity<SignalTimerComponent> ent, ref SignalTimerDelayChangedMessage args)
+  void OnTimerStartMessage(Entity<SignalTimerComponent> ent, ref SignalTimerStartMessage args)
+  void OnSignalReceived(Entity<SignalTimerComponent> ent, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<SignalTimerComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void Update(float frameTime)
+  bool IsMessageValid(EntityUid uid, BoundUserInterfaceMessage message)
+  void UpdateUi(Entity<SignalTimerComponent> ent)

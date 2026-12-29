@@ -1,0 +1,8 @@
+# SlurredSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SlurredSystem.cs
+Deps: IGameTiming _timing, StatusEffectsSystem _status
+## Public
+  string Accentuate(string message, Entity<SlurredAccentComponent>? ent = null)
+## Internals
+  float GetProbabilityScale(Entity<SlurredAccentComponent> ent)

@@ -1,0 +1,11 @@
+# NinjaConditionsSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/NinjaConditionsSystem.cs
+Deps: EntityWhitelistSystem _whitelist, IRobustRandom _random, MetaDataSystem _metaData, NumberObjectiveSystem _number, SharedRoleSystem _roles
+Sub: [SpiderChargeConditionComponent] ObjectiveAfterAssignEvent->OnSpiderChargeAfterAssign, [SpiderChargeConditionComponent] RequirementCheckEvent->OnSpiderChargeRequirementCheck, [StealResearchConditionComponent] ObjectiveGetProgressEvent->OnStealResearchGetProgress
+## Internals
+  void Initialize()
+  void OnSpiderChargeRequirementCheck(EntityUid uid, SpiderChargeConditionComponent comp, ref RequirementCheckEvent args)
+  void OnSpiderChargeAfterAssign(EntityUid uid, SpiderChargeConditionComponent comp, ref ObjectiveAfterAssignEvent args)
+  void OnStealResearchGetProgress(EntityUid uid, StealResearchConditionComponent comp, ref ObjectiveGetProgressEvent args)
+  float StealResearchProgress(StealResearchConditionComponent comp, int target)

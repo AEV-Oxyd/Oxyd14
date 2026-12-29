@@ -1,0 +1,6 @@
+# BatteryItemStatusSystem | Power
+Files:
+  [Client] Content.Client/Power/EntitySystems/BatteryItemStatusSystem.cs
+Deps: PowerCellSystem _powerCell, SharedBatterySystem _battery
+## Internals
+  void Initialize()

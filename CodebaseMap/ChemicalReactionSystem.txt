@@ -1,0 +1,16 @@
+# ChemicalReactionSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/Reaction/ChemicalReactionSystem.cs
+Deps: INetManager _netMan, ISharedAdminLogManager _adminLogger, SharedAudioSystem _audio, SharedEntityEffectsSystem _entityEffects, SharedTransformSystem _transformSystem
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded
+Raise: ReactionAttemptEvent
+## Public
+  void FullyReactSolution(Entity<SolutionComponent> soln, ReactionMixerComponent? mixerComponent = null) // Continually react a solution until no more reactions occur, with a volume constraint.
+## Internals
+  void Initialize()
+  void InitializeReactionCache()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs eventArgs)
+  bool CanReact(Entity<SolutionComponent> soln, ReactionPrototype reaction, ReactionMixerComponent? mixerComponent, out FixedPoint2 lowestUnitReactions)
+  List<ReagentQuantity> PerformReaction(Entity<SolutionComponent> soln, ReactionPrototype reaction, FixedPoint2 unitReactions)
+  void OnReaction(Entity<SolutionComponent> soln, ReactionPrototype reaction, ReagentPrototype? reagent, FixedPoint2 unitReactions)
+  bool ProcessReactions(Entity<SolutionComponent> soln, SortedSet<ReactionPrototype> reactions, ReactionMixerComponent? mixerComponent)

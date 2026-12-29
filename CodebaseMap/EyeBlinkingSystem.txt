@@ -1,0 +1,28 @@
+# EyeBlinkingSystem | Eye
+Files:
+  [Shared] Content.Shared/Eye/Blinking/EyeBlinkingSystem.cs
+Deps: BlindableSystem _blindable, SharedActionsSystem _actions
+Queries: EyeBlinkingComponent EyeBlinkingQuery, OrganComponent _organQuery, VisualOrganComponent VisualOrganQuery
+Sub: [EyeBlinkingComponent] ApplyOrganProfileDataEvent->OnApplyOrganProfileData, [EyeBlinkingComponent] BlindnessChangedEvent->OnBlindnessChanged, [EyeBlinkingComponent] BodyRelayedEvent<ApplyOrganProfileDataEvent>->OnApplyOrganProfileData, [EyeBlinkingComponent] BodyRelayedEvent<BlindnessChangedEvent>->OnBlindnessChanged, [EyeBlinkingComponent] BodyRelayedEvent<CanSeeAttemptEvent>->OnTrySee, [EyeBlinkingComponent] BodyRelayedEvent<CloningEvent>->OnCloning, [EyeBlinkingComponent] BodyRelayedEvent<MobStateChangedEvent>->OnMobStateChanged, [EyeBlinkingComponent] BodyRelayedEvent<OrganCopyAppearanceEvent>->OnOrganCopyAppearance, [EyeBlinkingComponent] BodyRelayedEvent<SleepStateChangedEvent>->OnSleepStateChanged, [EyeBlinkingComponent] BodyRelayedEvent<ToggleEyesActionEvent>->OnToggleAction, [EyeBlinkingComponent] CanSeeAttemptEvent->OnTrySee, [EyeBlinkingComponent] CloningEvent->OnCloning, [EyeBlinkingComponent] EntityUnpausedEvent->OnUnpaused, [EyeBlinkingComponent] MobStateChangedEvent->OnMobStateChanged, [EyeBlinkingComponent] SleepStateChangedEvent->OnSleepStateChanged, [EyeBlinkingComponent] ToggleEyesActionEvent->OnToggleAction
+## Public
+  [protected] void StatusChanged(Entity<EyeBlinkingComponent> ent, BlinkStatus oldValue)
+## Internals
+  void OnSleepStateChanged(Entity<EyeBlinkingComponent> ent, ref SleepStateChangedEvent args)
+  void OnSleepStateChanged(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<SleepStateChangedEvent> args)
+  void OnApplyOrganProfileData(Entity<EyeBlinkingComponent> ent, ref ApplyOrganProfileDataEvent args)
+  void OnApplyOrganProfileData(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<ApplyOrganProfileDataEvent> args)
+  void OnOrganCopyAppearance(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<OrganCopyAppearanceEvent> args)
+  void OnMobStateChanged(Entity<EyeBlinkingComponent> ent, ref MobStateChangedEvent args)
+  void OnMobStateChanged(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<MobStateChangedEvent> args)
+  void OnBlindnessChanged(Entity<EyeBlinkingComponent> ent, ref BlindnessChangedEvent args)
+  void OnBlindnessChanged(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<BlindnessChangedEvent> args)
+  void OnToggleAction(Entity<EyeBlinkingComponent> ent, ref ToggleEyesActionEvent args)
+  void OnToggleAction(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<ToggleEyesActionEvent> args)
+  void OnTrySee(Entity<EyeBlinkingComponent> ent, ref CanSeeAttemptEvent args)
+  void OnTrySee(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<CanSeeAttemptEvent> args)
+  void OnCloning(Entity<EyeBlinkingComponent> ent, ref CloningEvent args)
+  void OnCloning(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<CloningEvent> args)
+  void OnUnpaused(Entity<EyeBlinkingComponent> ent, ref EntityUnpausedEvent args)
+  [protected] void SetStatusFlag(Entity<EyeBlinkingComponent> ent, BlinkStatus flag, bool set)
+  [protected] EntityUid GetActiveEntity(EntityUid eyes)
+  void AddEyeAction(Entity<EyeBlinkingComponent> eyes, EntityUid holder)

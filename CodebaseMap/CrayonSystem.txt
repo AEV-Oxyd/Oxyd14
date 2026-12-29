@@ -1,0 +1,19 @@
+# CrayonSystem (CrayonSystem, SharedCrayonSystem) | Crayon
+Files:
+  [Shared] Content.Shared/Crayon/SharedCrayonSystem.cs
+  [Server] Content.Server/Crayon/CrayonSystem.cs
+  [Client] Content.Client/Crayon/CrayonSystem.cs
+Deps: DecalSystem _decals, IAdminLogManager _adminLogger, PopupSystem _popup, SharedAudioSystem _audio, SharedChargesSystem _charges, UserInterfaceSystem _uiSystem
+Sub: [CrayonComponent] AfterInteractEvent->OnCrayonAfterInteract, [CrayonComponent] CrayonColorMessage->OnCrayonBoundUIColor, [CrayonComponent] CrayonSelectMessage->OnCrayonBoundUI, [CrayonComponent] DroppedEvent->OnCrayonDropped, [CrayonComponent] MapInitEvent->OnMapInit, [CrayonComponent] UseInHandEvent->OnCrayonUse
+## Internals
+[Server]
+  void Initialize()
+  void OnMapInit(Entity<CrayonComponent> ent, ref MapInitEvent args)
+  void OnCrayonAfterInteract(EntityUid uid, CrayonComponent component, AfterInteractEvent args)
+  void OnCrayonUse(EntityUid uid, CrayonComponent component, UseInHandEvent args)
+  void OnCrayonBoundUI(EntityUid uid, CrayonComponent component, CrayonSelectMessage args)
+  void OnCrayonBoundUIColor(EntityUid uid, CrayonComponent component, CrayonColorMessage args)
+  void OnCrayonDropped(EntityUid uid, CrayonComponent component, DroppedEvent args)
+  void UseUpCrayon(EntityUid uid, EntityUid user)
+[Client]
+  void Initialize()

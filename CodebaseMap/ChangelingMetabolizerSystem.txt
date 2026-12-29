@@ -1,0 +1,7 @@
+# ChangelingMetabolizerSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingMetabolismSystem.cs
+Deps: MetabolizerSystem _metabolizer
+Sub: [AddMetabolismComponent] AfterChangelingTransformEvent->OnAfterTransform
+## Internals
+  void OnAfterTransform(Entity<AddMetabolismComponent> ent, ref AfterChangelingTransformEvent args)

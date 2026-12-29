@@ -1,6 +1,7 @@
 using Content.Client.Atmos.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Species;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -24,7 +25,7 @@ public sealed partial class GasTileFireOverlay : Overlay
     [Dependency] private IResourceCache _resourceCache = default!;
     [Dependency] private IEntityManager _entManager = default!;
 
-    public override OverlaySpace Space => OverlaySpace.WorldSpaceEntities | OverlaySpace.WorldSpaceBelowWorld;
+    public override OverlaySpace Space => OverlaySpace.WorldSpaceEntities;
     private static readonly ProtoId<ShaderPrototype> UnshadedShader = "unshaded";
 
     private readonly SharedTransformSystem _xformSys;
@@ -89,6 +90,11 @@ public sealed partial class GasTileFireOverlay : Overlay
         }
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.MapId != MapId.Nullspace && _entManager.Count<GasTileOverlayComponent>() > 0;
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (args.MapId == MapId.Nullspace)
@@ -145,6 +151,14 @@ public sealed partial class GasTileFireOverlay : Overlay
                 state.drawHandle.UseShader(state.shader);
                 foreach (var chunk in comp.Chunks.Values)
                 {
+                    if (chunk.Origin.X + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Left ||
+                        chunk.Origin.X > localBounds.Right ||
+                        chunk.Origin.Y + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Bottom ||
+                        chunk.Origin.Y > localBounds.Top)
+                    {
+                        continue;
+                    }
+
                     var enumerator = new GasChunkEnumerator(chunk);
 
                     while (enumerator.MoveNext(out var gas))

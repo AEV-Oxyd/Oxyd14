@@ -1,0 +1,10 @@
+# VomitSystem | Medical
+Files:
+  [Shared] Content.Shared/Medical/VomitSystem.cs
+Deps: BloodstreamSystem _bloodstream, ForensicsSystem _forensics, INetManager _netManager, MobStateSystem _mobState, MovementModStatusSystem _movementMod, SatiationSystem _satiation, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedPuddleSystem _puddle, SharedSolutionContainerSystem _solutionContainer
+Raise: TryVomitEvent
+## Public
+  void Vomit(EntityUid uid, float thirstAdded = -40f, float hungerAdded = -40f, bool force = false) // Make an entity vomit, if they have a stomach.
+## Internals
+  void Initialize()
+  void TryVomitSolution(Entity<StomachComponent> ent, ref BodyRelayedEvent<TryVomitEvent> args)

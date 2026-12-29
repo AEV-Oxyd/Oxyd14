@@ -49,6 +49,12 @@ public sealed partial class ContentTileDefinition : IPrototype, IInheritingProto
     [DataField] public ResPath? BorderSprites { get; private set; }
 
     /// <summary>
+    /// Optional editor/spawn-panel preview sprite shown only in mapping and tile-spawn UIs
+    /// (never used for world tilemap rendering). Useful for decal-only or transparent-base tiles.
+    /// </summary>
+    [DataField] public SpriteSpecifier? EditorSprite { get; private set; }
+
+    /// <summary>
     /// When true (default), rim art is rotation-canonical and oriented with Decal.Angle.
     /// When false (e.g. Eris lattices), bake states are absolute cardinal patterns — use
     /// cardinal dir_sum as the state key and leave Angle at zero.
@@ -121,6 +127,23 @@ public sealed partial class ContentTileDefinition : IPrototype, IInheritingProto
     /// Whether or not the tile is exposed to the map's atmosphere.
     /// </summary>
     [DataField("isSpace")] public bool MapAtmosphere { get; private set; }
+
+    /// <summary>
+    /// Whether this floor tile seals vertical atmospheric flow to the Z-level below.
+    /// False for open cutouts, lattices, catwalks, and stairwells.
+    /// </summary>
+    [DataField] public bool AirtightFloor = true;
+
+    /// <summary>
+    /// Whether this tile allows seeing down into the Z-level below (open cutouts, glass floors, lattices).
+    /// </summary>
+    [DataField] public bool TransparentZ = false;
+
+    /// <summary>
+    /// Whether entities physically fall through this tile to the Z-level below (open space / stairwell cutout).
+    /// Unlike <see cref="TransparentZ"/>, solid glass floors and lattices support standing entities.
+    /// </summary>
+    [DataField] public bool OpenFloorZ = false;
 
     /// <summary>
     /// Friction override for mob mover in <see cref="SharedMoverController"/>

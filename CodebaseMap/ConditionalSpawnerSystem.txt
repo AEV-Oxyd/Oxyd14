@@ -1,0 +1,22 @@
+# ConditionalSpawnerSystem | Spawners
+Files:
+  [Server] Content.Server/Spawners/EntitySystems/ConditionalSpawnerSystem.cs
+Deps: EntityTableSystem _entityTable, IRobustRandom _robustRandom, ServerGameTicker _ticker, StackSystem _stack, TransformSystem _xform
+Sub: GameRuleStartedEvent->OnRuleStarted, [ConditionalSpawnerComponent] MapInitEvent->OnCondSpawnMapInit, [EntityTableSpawnerComponent] MapInitEvent->OnEntityTableSpawnMapInit, [RandomSpawnerComponent] MapInitEvent->OnRandSpawnMapInit
+## Public
+  void RuleStarted(EntityUid uid, ConditionalSpawnerComponent component, GameRuleStartedEvent args)
+## Internals
+  void OnCondSpawnMapInit(Entity<ConditionalSpawnerComponent> ent, ref MapInitEvent args)
+  void OnRandSpawnMapInit(Entity<RandomSpawnerComponent> ent, ref MapInitEvent args)
+  void OnEntityTableSpawnMapInit(Entity<EntityTableSpawnerComponent> ent, ref MapInitEvent args)
+  void OnRuleStarted(ref GameRuleStartedEvent args)
+  void TrySpawn(EntityUid uid, ConditionalSpawnerComponent component)
+  void Spawn(EntityUid uid, ConditionalSpawnerComponent component)
+  void Spawn(EntityUid uid, RandomSpawnerComponent component)
+  void Spawn(Entity<EntityTableSpawnerComponent> ent)
+  void SpawnStackedWhenPossible(IEnumerable<EntProtoId> spawns, Entity<EntityTableSpawnerComponent> ent, MapCoordinates coords, float offset, Angle rotation)
+  void SpawnAtRandomOffset(IEnumerable<EntProtoId> spawns, MapCoordinates coords, float offset, Angle rotation)
+  EntityUid SpawnAtRandomOffset(EntProtoId proto, MapCoordinates coords, float offset, Angle rotation)
+  EntProtoId? GetPrototype(Entity<RandomSpawnerComponent> spawner)
+  List<EntProtoId>? GetPrototypes(Entity<RandomSpawnerComponent> spawner)
+  MapCoordinates GetRandomOffset(MapCoordinates coords, float offset)

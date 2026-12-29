@@ -1,0 +1,24 @@
+# TeleportLocationsSystem (SharedTeleportLocationsSystem, TeleportLocationsSystem) | Teleportation
+Files:
+  [Shared] Content.Shared/Teleportation/Systems/SharedTeleportLocationsSystem.cs
+  [Server] Content.Server/Teleportation/TeleportLocationsSystem.cs
+  [Client] Content.Client/Teleportation/TeleportLocationsSystem.cs
+Deps: ChatSystem _chat, EntityLookupSystem _lookup, EntityWhitelistSystem _whitelist, SharedPopupSystem _popup, SharedTransformSystem _xform, SharedUserInterfaceSystem _ui, UseDelaySystem _delay
+Sub: [TeleportLocationsComponent] ActivatableUIOpenAttemptEvent->OnUiOpenAttempt, [TeleportLocationsComponent] BeforeActivatableUIOpenEvent->OnBeforeUiOpen, [TeleportLocationsComponent] MapInitEvent->OnMapInit, [TeleportLocationsComponent] TeleportLocationDestinationMessage->OnTeleportToLocationRequest
+## Public
+  [protected] void OnTeleportToLocationRequest(Entity<TeleportLocationsComponent> ent, ref TeleportLocationDestinationMessage args)
+  [protected] void HandleTeleportDestinationObstructed(EntityUid userUid) // Called when the destination was obstructed and the user wasn't teleported.
+## Internals
+[Shared]
+  void Initialize()
+  [protected] bool IsDelayed(EntityUid entityUid)
+  void OnUiOpenAttempt(Entity<TeleportLocationsComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+  MapCoordinates? ChooseSafeLocation(Entity<TransformComponent> targetEntity, int maxDistance)
+  MapCoordinates? ChooseSafeLocation(MapCoordinates targetCoords, int maxDistance, Matrix3x2 gridTransform)
+[Server]
+  void Initialize()
+  void OnMapInit(Entity<TeleportLocationsComponent> ent, ref MapInitEvent args)
+  void OnBeforeUiOpen(Entity<TeleportLocationsComponent> ent, ref BeforeActivatableUIOpenEvent args)
+  [protected] void OnTeleportToLocationRequest(Entity<TeleportLocationsComponent> ent, ref TeleportLocationDestinationMessage args)
+  [protected] void HandleTeleportDestinationObstructed(EntityUid userUid)
+  void UpdateTeleportPoints(Entity<TeleportLocationsComponent> ent)

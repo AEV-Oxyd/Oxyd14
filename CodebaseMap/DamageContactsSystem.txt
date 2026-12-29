@@ -1,0 +1,11 @@
+# DamageContactsSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamageContactsSystem.cs
+Deps: DamageableSystem _damageable, EntityWhitelistSystem _whitelistSystem, IGameTiming _timing, SharedPhysicsSystem _physics
+Queries: DamageContactsComponent _damageQuery
+Sub: [DamageContactsComponent] EndCollideEvent->OnEntityExit, [DamageContactsComponent] StartCollideEvent->OnEntityEnter
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnEntityExit(EntityUid uid, DamageContactsComponent component, ref EndCollideEvent args)
+  void OnEntityEnter(EntityUid uid, DamageContactsComponent component, ref StartCollideEvent args)

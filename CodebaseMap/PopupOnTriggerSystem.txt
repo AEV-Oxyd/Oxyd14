@@ -1,0 +1,6 @@
+# PopupOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/PopupOnTriggerSystem.cs
+Deps: SharedPopupSystem _popup
+## Internals
+  [protected] void OnTrigger(Entity<PopupOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

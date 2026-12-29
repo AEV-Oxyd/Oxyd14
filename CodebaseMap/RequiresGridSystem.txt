@@ -1,0 +1,8 @@
+# RequiresGridSystem | RequiresGrid
+Files:
+  [Server] Content.Server/RequiresGrid/RequiresGridSystem.cs
+Deps: DestructibleSystem _destructible
+Sub: [RequiresGridComponent] EntParentChangedMessage->OnEntParentChanged
+## Internals
+  void Initialize()
+  void OnEntParentChanged(EntityUid owner, RequiresGridComponent component, EntParentChangedMessage args)

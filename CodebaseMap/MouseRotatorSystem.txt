@@ -1,0 +1,14 @@
+# MouseRotatorSystem (MouseRotatorSystem, SharedMouseRotatorSystem) | MouseRotator
+Files:
+  [Shared] Content.Shared/MouseRotator/SharedMouseRotatorSystem.cs
+  [Client] Content.Client/MouseRotator/MouseRotatorSystem.cs
+Deps: IEyeManager _eye, IGameTiming _timing, IInputManager _input, IPlayerManager _player, RotateToFaceSystem _rotate, SharedTransformSystem _transform
+Sub: RequestMouseRotatorRotationEvent->OnRequestRotation
+Raise: RequestMouseRotatorRotationEvent
+## Internals
+[Shared]
+  void Initialize()
+  void Update(float frameTime)
+  void OnRequestRotation(RequestMouseRotatorRotationEvent msg, EntitySessionEventArgs args)
+[Client]
+  void Update(float frameTime)

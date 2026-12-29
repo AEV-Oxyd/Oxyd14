@@ -3,6 +3,7 @@ using Content.Shared.Actions;
 using Content.Shared.Mapping;
 using Content.Shared.Maps;
 using Robust.Client.Placement;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
@@ -12,6 +13,7 @@ namespace Content.Client.Mapping;
 public sealed partial class MappingSystem : EntitySystem
 {
     [Dependency] private IPlacementManager _placementMan = default!;
+    [Dependency] private IResourceCache _resources = default!;
     [Dependency] private ITileDefinitionManager _tileMan = default!;
     [Dependency] private MetaDataSystem _metaData = default!;
     [Dependency] private SharedActionsSystem _actions = default!;
@@ -54,8 +56,8 @@ public sealed partial class MappingSystem : EntitySystem
                 if (_tileMan[_placementMan.CurrentPermission.TileType] is not ContentTileDefinition tileDef)
                     return;
 
-                if (!tileDef.MapAtmosphere && tileDef.Sprite is {} sprite)
-                    _actions.SetIcon(action, new SpriteSpecifier.Texture(sprite));
+                if (TilePreviewHelper.GetPreviewSpriteSpecifier(tileDef, _resources) is { } previewSpec)
+                    _actions.SetIcon(action, previewSpec);
                 ev.TileId = tileDef.ID;
                 _metaData.SetEntityName(action, Loc.GetString(tileDef.Name));
             }

@@ -1,0 +1,6 @@
+# AlertLevelInterceptionRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/AlertLevelInterceptionRule.cs
+Deps: AlertLevelSystem _alertLevel
+## Internals
+  [protected] void Started(Entity<AlertLevelInterceptionRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

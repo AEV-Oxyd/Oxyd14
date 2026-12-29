@@ -1,0 +1,11 @@
+# XATInteractWithSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATInteractWithSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, IRobustRandom _random, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedStackSystem _stack
+Sub: [XATInteractWithComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<XATInteractWithComponent> ent, ref MapInitEvent args)
+  void OnInteractUsing(Entity<XenoArtifactComponent> artifact, Entity<XATInteractWithComponent, XenoArtifactNodeComponent> node, ref InteractUsingEvent args)
+  void OnInteractWithComplete(Entity<XenoArtifactComponent> artifact, Entity<XATInteractWithComponent, XenoArtifactNodeComponent> node, ref XATInteractWithDoAfterEvent args)
+  void SetMaxCount(Entity<XATInteractWithComponent> ent)

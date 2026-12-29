@@ -1,0 +1,27 @@
+# KitchenSpikeSystem (SharedKitchenSpikeSystem) | Kitchen
+Files:
+  [Shared] Content.Shared/Kitchen/SharedKitchenSpikeSystem.cs
+Deps: DamageableSystem _damageableSystem, ExamineSystemShared _examineSystem, GibbingSystem _gibbing, IGameTiming _gameTiming, ISharedAdminLogManager _logger, MetaDataSystem _metaDataSystem, MobStateSystem _mobStateSystem, SharedAppearanceSystem _appearanceSystem, SharedAudioSystem _audioSystem, SharedContainerSystem _containerSystem, SharedDoAfterSystem _doAfterSystem, SharedInteractionSystem _interaction, SharedPopupSystem _popupSystem, SharedToolSystem _toolSystem
+Sub: [KitchenSpikeComponent] CanDropTargetEvent->OnCanDrop, [KitchenSpikeComponent] ComponentInit->OnInit, [KitchenSpikeComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt, [KitchenSpikeComponent] DestructionEventArgs->OnDestruction, [KitchenSpikeComponent] DragDropTargetEvent->OnDragDrop, [KitchenSpikeComponent] EntInsertedIntoContainerMessage->OnEntInsertedIntoContainer, [KitchenSpikeComponent] EntRemovedFromContainerMessage->OnEntRemovedFromContainer, [KitchenSpikeComponent] ExaminedEvent->OnSpikeExamined, [KitchenSpikeComponent] InteractHandEvent->OnInteractHand, [KitchenSpikeComponent] InteractUsingEvent->OnInteractUsing, [KitchenSpikeComponent] SpikeButcherDoAfterEvent->OnSpikeButcherDoAfter, [KitchenSpikeComponent] SpikeHookDoAfterEvent->OnSpikeHookDoAfter, [KitchenSpikeComponent] SpikeUnhookDoAfterEvent->OnSpikeUnhookDoAfter, [KitchenSpikeHookedComponent] AccessibleOverrideEvent->OnAccessibleOverride, [KitchenSpikeHookedComponent] AttackAttemptEvent->OnAttempt, [KitchenSpikeHookedComponent] ChangeDirectionAttemptEvent->OnAttempt, [KitchenSpikeHookedComponent] DropAttemptEvent->OnAttempt, [KitchenSpikeHookedComponent] IsEquippingAttemptEvent->OnAttempt, [KitchenSpikeHookedComponent] IsUnequippingAttemptEvent->OnAttempt, [KitchenSpikeHookedComponent] PickupAttemptEvent->OnAttempt, [KitchenSpikeHookedComponent] ThrowAttemptEvent->OnAttempt, [KitchenSpikeHookedComponent] UseAttemptEvent->OnAttempt, [KitchenSpikeVictimComponent] ExaminedEvent->OnVictimExamined
+## Internals
+  void Initialize()
+  void OnInit(Entity<KitchenSpikeComponent> ent, ref ComponentInit args)
+  void OnInsertAttempt(Entity<KitchenSpikeComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+  void OnEntInsertedIntoContainer(Entity<KitchenSpikeComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnEntRemovedFromContainer(Entity<KitchenSpikeComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnInteractHand(Entity<KitchenSpikeComponent> ent, ref InteractHandEvent args)
+  void OnInteractUsing(Entity<KitchenSpikeComponent> ent, ref InteractUsingEvent args)
+  void OnCanDrop(Entity<KitchenSpikeComponent> ent, ref CanDropTargetEvent args)
+  void OnDragDrop(Entity<KitchenSpikeComponent> ent, ref DragDropTargetEvent args)
+  void OnSpikeHookDoAfter(Entity<KitchenSpikeComponent> ent, ref SpikeHookDoAfterEvent args)
+  void OnSpikeUnhookDoAfter(Entity<KitchenSpikeComponent> ent, ref SpikeUnhookDoAfterEvent args)
+  void OnSpikeButcherDoAfter(Entity<KitchenSpikeComponent> ent, ref SpikeButcherDoAfterEvent args)
+  void OnSpikeExamined(Entity<KitchenSpikeComponent> ent, ref ExaminedEvent args)
+  void OnGetVerbs(Entity<KitchenSpikeComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnDestruction(Entity<KitchenSpikeComponent> ent, ref DestructionEventArgs args)
+  void OnVictimExamined(Entity<KitchenSpikeVictimComponent> ent, ref ExaminedEvent args)
+  void OnAttempt(EntityUid uid, KitchenSpikeHookedComponent component, CancellableEntityEventArgs args)
+  void OnAccessibleOverride(Entity<KitchenSpikeHookedComponent> ent, ref AccessibleOverrideEvent args)
+  void Update(float frameTime)
+  void ShowPopups(string selfLocMessageSelf, string selfLocMessageOthers, string locMessageSelf, string locMessageOthers, EntityUid user, EntityUid victim, EntityUid hook)
+  void TryUnhook(Entity<KitchenSpikeComponent> ent, EntityUid user, EntityUid target)

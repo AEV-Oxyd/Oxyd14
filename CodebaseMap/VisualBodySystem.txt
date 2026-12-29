@@ -1,0 +1,58 @@
+# VisualBodySystem (SharedVisualBodySystem, VisualBodySystem) | Body
+Files:
+  [Shared] Content.Shared/Body/SharedVisualBodySystem.{cs, Initial.cs, Modifiers.cs}
+  [Client] Content.Client/Body/VisualBodySystem.cs
+Deps: DisplacementMapSystem _displacement, IConfigurationManager _cfg, ISharedAdminManager _admin, MarkingManager _marking, SharedContainerSystem _container, SharedUserInterfaceSystem _userInterface, SpriteSystem _sprite
+Sub: [VisualBodyComponent] MapInitEvent->OnVisualMapInit, [VisualOrganComponent] AfterAutoHandleStateEvent->OnOrganState, [VisualOrganComponent] OrganGotInsertedEvent->OnOrganGotInserted, [VisualOrganComponent] OrganGotRemovedEvent->OnOrganGotRemoved, [VisualOrganMarkingsComponent] AfterAutoHandleStateEvent->OnMarkingsState, [VisualOrganMarkingsComponent] OrganGotInsertedEvent->OnMarkingsGotInserted, [VisualOrganMarkingsComponent] OrganGotRemovedEvent->OnMarkingsGotRemoved
+Raise: ApplyOrganMarkingsEvent, ApplyOrganProfileDataEvent, OrganCopyAppearanceEvent
+## Public
+  void CopyAppearanceFrom(Entity<BodyComponent?> source, Entity<BodyComponent?> target) // Copies the appearance of organs from one body to another
+  bool TryGatherMarkingsData(Entity<VisualBodyComponent?> ent, HashSet<HumanoidVisualLayers>? filter, [NotNullWhen(true)] out Dictionary<ProtoId<OrganCategoryPrototype>, OrganProfileData>? profiles, [NotNullWhen(true)] out Dictionary<ProtoId<OrganCategoryPrototype>, OrganMarkingData>? markings, [NotNullWhen(true)] out Dictionary<ProtoId<OrganCategoryPrototype>, Dictionary<HumanoidVisualLayers, List<Marking>>>? applied) // Gathers all the markings-relevant data from this entity
+  void ApplyMarkings(EntityUid ent, Dictionary<ProtoId<OrganCategoryPrototype>, Dictionary<HumanoidVisualLayers, List<Marking>>> markings) // Applies the given set of markings to the body.
+  void ApplyProfileTo(Entity<VisualBodyComponent?> ent, HumanoidCharacterProfile profile) // Applies the information contained with a HumanoidCharacterProfile to a visual body's ap...
+  void ApplyProfile(EntityUid ent, OrganProfileData profile) // Applies profile data to all visual organs within the body.
+  void ApplyProfiles(EntityUid ent, Dictionary<ProtoId<OrganCategoryPrototype>, OrganProfileData> profiles) // Applies profile data to the specified visual organs within the body. Organs not specifi...
+  [protected] void SetOrganColor(Entity<VisualOrganComponent> ent, Color color)
+  [protected] void SetOrganAppearance(Entity<VisualOrganComponent> ent, PrototypeLayerData data, ProtoId<DisplacementDataPrototype>? displacement)
+  [protected] void SetOrganMarkings(Entity<VisualOrganMarkingsComponent> ent, Dictionary<HumanoidVisualLayers, List<Marking>> markings, Dictionary<HumanoidVisualLayers, DisplacementData> displacement)
+  [protected] void SetOrganMarkings(Entity<VisualOrganMarkingsComponent> ent, Dictionary<HumanoidVisualLayers, List<Marking>> markings, Dictionary<HumanoidVisualLayers, DisplacementData> displacement, HashSet<Enum> hideability)
+## Internals
+[Shared]
+  void InitializeInitial()
+  void OnVisualMapInit(Entity<VisualBodyComponent> ent, ref MapInitEvent args)
+  void InitializeModifiers()
+  void OnGetVerbs(Entity<VisualBodyComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnModifiersOpened(Entity<VisualBodyComponent> ent, ref BoundUIOpenedEvent args)
+  void OnSetModifiers(Entity<VisualBodyComponent> ent, ref HumanoidMarkingModifierMarkingSetMessage args)
+  void ApplyAppearanceTo(Entity<VisualBodyComponent?> ent, HumanoidCharacterAppearance appearance, Sex sex)
+  void Initialize()
+  List<Marking> ResolveMarkings(List<Marking> markings, Color? skinColor, Color? eyeColor, Dictionary<Enum, MarkingsAppearance> appearances)
+  void OnVisualOrganCopyAppearance(Entity<VisualOrganComponent> ent, ref BodyRelayedEvent<OrganCopyAppearanceEvent> args)
+  void OnMarkingsOrganCopyAppearance(Entity<VisualOrganMarkingsComponent> ent, ref BodyRelayedEvent<OrganCopyAppearanceEvent> args)
+  void OnVisualOrganApplyProfile(Entity<VisualOrganComponent> ent, ref BodyRelayedEvent<ApplyOrganProfileDataEvent> args)
+  void OnMarkingsOrganApplyMarkings(Entity<VisualOrganMarkingsComponent> ent, ref BodyRelayedEvent<ApplyOrganMarkingsEvent> args)
+[Client]
+  void Initialize()
+  void OnCensorshipChanged(bool value)
+  void OnOrganGotInserted(Entity<VisualOrganComponent> ent, ref OrganGotInsertedEvent args)
+  void OnOrganGotRemoved(Entity<VisualOrganComponent> ent, ref OrganGotRemovedEvent args)
+  void OnOrganState(Entity<VisualOrganComponent> ent, ref AfterAutoHandleStateEvent args)
+  void ApplyVisual(Entity<VisualOrganComponent> ent, EntityUid target)
+  void RemoveVisual(Entity<VisualOrganComponent> ent, EntityUid target)
+  void OnMarkingsGotInserted(Entity<VisualOrganMarkingsComponent> ent, ref OrganGotInsertedEvent args)
+  void OnMarkingsGotRemoved(Entity<VisualOrganMarkingsComponent> ent, ref OrganGotRemovedEvent args)
+  void OnMarkingsState(Entity<VisualOrganMarkingsComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void SetOrganColor(Entity<VisualOrganComponent> ent, Color color)
+  [protected] void SetOrganMarkings(Entity<VisualOrganMarkingsComponent> ent, Dictionary<HumanoidVisualLayers, List<Marking>> markings, Dictionary<HumanoidVisualLayers, DisplacementData> displacement)
+  [protected] void SetOrganAppearance(Entity<VisualOrganComponent> ent, PrototypeLayerData data, ProtoId<DisplacementDataPrototype>? displacement)
+  IEnumerable<Marking> AllMarkings(Entity<VisualOrganMarkingsComponent> ent)
+  void ApplyMarkings(Entity<VisualOrganMarkingsComponent> ent, Entity<SpriteComponent?> target)
+  void ApplyMarkingLayers(Entity<SpriteComponent?> target, int baseLayerIndex, Marking markingConfig, MarkingPrototype markingProto, DisplacementData? displacement = null)
+  void ApplyMarkingLayer(Entity<SpriteComponent?> target, int markingLayer, int baseLayerIndex, Marking markingConfig, MarkingPrototype markingProto, ref int numDisplacements, DisplacementData? displacement = null)
+  int EnsureTargetLayer(Entity<SpriteComponent?> target, MarkingPrototype markingProto, MarkingLayerData layerData, int newLayerIndex, bool visible)
+  void UpdateLayerColor(Entity<SpriteComponent?> target, Marking markingConfig, int markingLayer, int spriteLayer)
+  void RemoveMarkings(Entity<VisualOrganMarkingsComponent> ent, Entity<SpriteComponent?> target)
+  void RemoveMarkingSpriteLayers(Entity<SpriteComponent?> target, MarkingPrototype proto)
+  void RemoveMarkingSprite(Entity<SpriteComponent?> target, string layerId, MarkingPrototype proto)
+  void OnMarkingsChangedVisibility(Entity<VisualOrganMarkingsComponent> ent, ref BodyRelayedEvent<HumanoidLayerVisibilityChangedEvent> args)
+  void UpdateMarkingLayerVisibility(MarkingPrototype proto, EntityUid body, bool visible)

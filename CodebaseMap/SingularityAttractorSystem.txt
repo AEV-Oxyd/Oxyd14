@@ -1,0 +1,10 @@
+# SingularityAttractorSystem | Singularity
+Files:
+  [Server] Content.Server/Singularity/EntitySystems/SingularityAttractorSystem.cs
+Deps: IGameTiming _timing, SharedTransformSystem _transform
+Sub: [SingularityAttractorComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void Update(EntityUid uid, SingularityAttractorComponent? attractor = null, TransformComponent? xform = null)
+  void OnMapInit(Entity<SingularityAttractorComponent> ent, ref MapInitEvent args)

@@ -1,0 +1,12 @@
+# SealableSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/SealableSystem.cs
+Deps: SharedAppearanceSystem _appearance
+Sub: [SealableComponent] ExaminedEvent->OnExamined, [SealableComponent] OpenableOpenedEvent->OnOpened
+## Public
+  void UpdateAppearance(EntityUid uid, SealableComponent? comp = null, AppearanceComponent? appearance = null) // Update seal visuals to the current value.
+  bool IsSealed(EntityUid uid, SealableComponent? comp = null) // Returns true if the entity's seal is intact. Items without SealableComponent are consid...
+## Internals
+  void Initialize()
+  void OnExamined(EntityUid uid, SealableComponent comp, ExaminedEvent args)
+  void OnOpened(EntityUid uid, SealableComponent comp, OpenableOpenedEvent args)

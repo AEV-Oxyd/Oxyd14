@@ -1,0 +1,6 @@
+# XATPressureSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAT/XATPressureSystem.cs
+Deps: AtmosphereSystem _atmosphere
+## Internals
+  [protected] void UpdateXAT(Entity<XenoArtifactComponent> artifact, Entity<XATPressureComponent, XenoArtifactNodeComponent> node, float frameTime)

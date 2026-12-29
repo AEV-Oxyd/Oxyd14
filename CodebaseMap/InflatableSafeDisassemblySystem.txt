@@ -1,0 +1,8 @@
+# InflatableSafeDisassemblySystem | Engineering
+Files:
+  [Shared] Content.Shared/Engineering/Systems/InflatableSafeDisassemblySystem.cs
+Deps: DisassembleOnAltVerbSystem _disassembleOnAltVerbSystem, SharedPopupSystem _popupSystem
+Sub: [InflatableSafeDisassemblyComponent] InteractUsingEvent->InteractHandler
+## Internals
+  void Initialize()
+  void InteractHandler(Entity<InflatableSafeDisassemblyComponent> ent, ref InteractUsingEvent args)

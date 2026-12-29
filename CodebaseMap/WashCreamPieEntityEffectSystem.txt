@@ -1,0 +1,6 @@
+# WashCreamPieEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/WashCreamPieEntityEffectSystem.cs
+Deps: SharedCreamPieSystem _creamPie
+## Internals
+  [protected] void Effect(Entity<CreamPiedComponent> entity, ref EntityEffectEvent<WashCreamPie> args)

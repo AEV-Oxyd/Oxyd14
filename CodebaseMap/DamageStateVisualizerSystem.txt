@@ -1,0 +1,5 @@
+# DamageStateVisualizerSystem | DamageState
+Files:
+  [Client] Content.Client/DamageState/DamageStateVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, DamageStateVisualsComponent component, ref AppearanceChangeEvent args)

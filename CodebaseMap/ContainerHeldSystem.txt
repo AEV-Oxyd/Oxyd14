@@ -1,0 +1,8 @@
+# ContainerHeldSystem | ContainerHeld
+Files:
+  [Shared] Content.Shared/ContainerHeld/ContainerHeldSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedItemSystem _item, SharedStorageSystem _storage
+Sub: [ContainerHeldComponent] EntInsertedIntoContainerMessage->OnContainerModified, [ContainerHeldComponent] EntRemovedFromContainerMessage->OnContainerModified
+## Internals
+  void Initialize()
+  void OnContainerModified(EntityUid uid, ContainerHeldComponent comp, ContainerModifiedMessage args)

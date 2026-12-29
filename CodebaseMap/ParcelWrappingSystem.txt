@@ -1,0 +1,28 @@
+# ParcelWrappingSystem | ParcelWrap
+Files:
+  [Shared] Content.Shared/ParcelWrap/Systems/ParcelWrappingSystem.{cs, ParcelWrap.cs, WrappedParcel.cs}
+Deps: EntityWhitelistSystem _whitelist, IGameTiming _timing, INetManager _net, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedChargesSystem _charges, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedItemSystem _item, SharedPopupSystem _popup, SharedTransformSystem _transform
+Queries: ItemComponent _itemQuery, MultiHandedItemComponent _multiHandedItemQuery, ParcelWrapOverrideComponent _parcelWrapOverrideQuery, PhysicsComponent _physicsQuery, WrappedParcelComponent _wrappedParcelQuery
+Sub: PrototypesReloadedEventArgs->OnPrototypeReload, [ParcelWrapComponent] AfterInteractEvent->OnAfterInteract, [ParcelWrapComponent] ParcelWrapItemDoAfterEvent->OnWrapItemDoAfter, [WrappedParcelComponent] ComponentInit->OnComponentInit, [WrappedParcelComponent] DestructionEventArgs->OnDestroyed, [WrappedParcelComponent] EntInsertedIntoContainerMessage->OnEntInsertedIntoContainer, [WrappedParcelComponent] GotReclaimedEvent->OnDestroyed, [WrappedParcelComponent] UnwrapWrappedParcelDoAfterEvent->OnUnwrapParcelDoAfter, [WrappedParcelComponent] UseInHandEvent->OnUseInHand
+## Public
+  bool IsWrappable(Entity<ParcelWrapComponent> wrapper, EntityUid target) // Returns whether or not wrapper can be used to wrap target.
+## Internals
+  void InitializeParcelWrap()
+  void OnPrototypeReload(PrototypesReloadedEventArgs args)
+  void SetFallbackParcelSize()
+  void OnAfterInteract(Entity<ParcelWrapComponent> entity, ref AfterInteractEvent args)
+  void OnGetVerbsForParcelWrap(Entity<ParcelWrapComponent> entity, ref GetVerbsEvent<UtilityVerb> args)
+  void OnWrapItemDoAfter(Entity<ParcelWrapComponent> wrapper, ref ParcelWrapItemDoAfterEvent args)
+  bool TryStartWrapDoAfter(EntityUid user, Entity<ParcelWrapComponent> wrapper, EntityUid target)
+  void WrapInternal(EntityUid user, Entity<ParcelWrapComponent> wrapper, EntityUid target)
+  EntProtoId<WrappedParcelComponent> GetParcelPrototype(Entity<ParcelWrapComponent> wrapper, Entity<ParcelWrapOverrideComponent?> target)
+  void InitializeWrappedParcel()
+  void OnComponentInit(Entity<WrappedParcelComponent> entity, ref ComponentInit args)
+  void OnEntInsertedIntoContainer(Entity<WrappedParcelComponent> entity, ref EntInsertedIntoContainerMessage args)
+  void OnUseInHand(Entity<WrappedParcelComponent> entity, ref UseInHandEvent args)
+  void OnGetVerbsForWrappedParcel(Entity<WrappedParcelComponent> entity, ref GetVerbsEvent<InteractionVerb> args)
+  void OnUnwrapParcelDoAfter(Entity<WrappedParcelComponent> entity, ref UnwrapWrappedParcelDoAfterEvent args)
+  void OnDestroyed<T>(Entity<WrappedParcelComponent> parcel, ref T args)
+  bool TryStartUnwrapDoAfter(EntityUid user, Entity<WrappedParcelComponent> parcel)
+  EntityUid? UnwrapInternal(EntityUid? user, Entity<WrappedParcelComponent> parcel)
+  void Initialize()

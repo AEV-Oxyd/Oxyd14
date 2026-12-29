@@ -1,0 +1,34 @@
+# ReagentGrinderSystem (ReagentGrinderSystem, SharedReagentGrinderSystem) | Kitchen
+Files:
+  [Shared] Content.Shared/Kitchen/EntitySystems/SharedReagentGrinderSystem.cs
+  [Client] Content.Client/Kitchen/EntitySystems/ReagentGrinderSystem.cs
+Deps: IGameTiming _timing, INetManager _net, ItemSlotsSystem _itemSlotsSystem, PowerStateSystem _powerState, SharedAppearanceSystem _appearanceSystem, SharedAudioSystem _audioSystem, SharedContainerSystem _containerSystem, SharedDestructibleSystem _destructible, SharedJitteringSystem _jitter, SharedPopupSystem _popupSystem, SharedPowerReceiverSystem _power, SharedSolutionContainerSystem _solutionContainersSystem, SharedStackSystem _stackSystem, SharedUserInterfaceSystem _userInterface
+Sub: [InsideReagentGrinderComponent] SolutionChangedEvent->OnBeakerSolutionContainerChanged, [ReagentGrinderComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState, [ReagentGrinderComponent] ComponentStartup->OnGrinderStartup, [ReagentGrinderComponent] ContainerIsRemovingAttemptEvent->OnEntRemovingAttempt, [ReagentGrinderComponent] EntInsertedIntoContainerMessage->OnEntInserted, [ReagentGrinderComponent] EntRemovedFromContainerMessage->OnEntRemoved, [ReagentGrinderComponent] InteractUsingEvent->OnInteractUsing, [ReagentGrinderComponent] ReagentGrinderEjectChamberAllMessage->OnEjectChamberAllMessage, [ReagentGrinderComponent] ReagentGrinderEjectChamberContentMessage->OnEjectChamberContentMessage, [ReagentGrinderComponent] ReagentGrinderStartMessage->OnStartMessage, [ReagentGrinderComponent] ReagentGrinderToggleAutoModeMessage->OnToggleAutoModeMessage
+## Public
+[Shared]
+  void UpdateUi(EntityUid uid) // Update the reagent grinder BUI for the client.
+  bool IsActive(Entity<ReagentGrinderComponent?> ent) // Is the given grinder currently grinding/juicing?
+  Solution? GetGrinderSolution(Entity<ExtractableComponent?> ent, GrinderProgram program) // Gets the solutions from an entity using the specified Grinder program.
+  bool CanGrind(Entity<ExtractableComponent?> ent) // Checks whether the entity can be ground using a ReagentGrinder.
+  bool CanJuice(Entity<ExtractableComponent?> ent) // Checks whether the entity can be juiced using a ReagentGrinder.
+[Client]
+  void UpdateUi(EntityUid uid)
+## Internals
+[Shared]
+  void Initialize()
+  void OnBeakerSolutionContainerChanged(Entity<InsideReagentGrinderComponent> ent, ref SolutionChangedEvent args)
+  void OnGrinderStartup(Entity<ReagentGrinderComponent> ent, ref ComponentStartup args)
+  void OnEntRemovingAttempt(Entity<ReagentGrinderComponent> ent, ref ContainerIsRemovingAttemptEvent args)
+  void Update(float frameTime)
+  void OnEntRemoved(EntityUid uid, ReagentGrinderComponent comp, EntRemovedFromContainerMessage args)
+  void OnEntInserted(EntityUid uid, ReagentGrinderComponent comp, EntInsertedIntoContainerMessage args)
+  void OnInteractUsing(Entity<ReagentGrinderComponent> ent, ref InteractUsingEvent args)
+  void OnStartMessage(Entity<ReagentGrinderComponent> ent, ref ReagentGrinderStartMessage message)
+  void OnToggleAutoModeMessage(Entity<ReagentGrinderComponent> ent, ref ReagentGrinderToggleAutoModeMessage message)
+  void OnEjectChamberAllMessage(Entity<ReagentGrinderComponent> ent, ref ReagentGrinderEjectChamberAllMessage message)
+  void OnEjectChamberContentMessage(Entity<ReagentGrinderComponent> ent, ref ReagentGrinderEjectChamberContentMessage message)
+  void StartGrinder(Entity<ReagentGrinderComponent> ent, GrinderProgram program)
+  void FinishGrinding(Entity<ReagentGrinderComponent> ent)
+[Client]
+  void Initialize()
+  void OnAfterAutoHandleState(Entity<ReagentGrinderComponent> ent, ref AfterAutoHandleStateEvent args)

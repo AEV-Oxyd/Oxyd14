@@ -1,0 +1,7 @@
+# MassHallucinationsRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/MassHallucinationsRule.cs
+Deps: ParacusiaSystem _paracusia
+## Internals
+  [protected] void Started(Entity<MassHallucinationsRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void Ended(Entity<MassHallucinationsRuleComponent> rule, ref GameRuleEndedEvent args)

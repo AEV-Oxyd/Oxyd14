@@ -1,0 +1,8 @@
+# TriggerOnHitscanSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnHitscanSystem.cs
+Sub: [TriggerOnHitscanFiredComponent] HitscanRaycastFiredEvent->OnFired, [TriggerOnHitscanHitComponent] HitscanRaycastFiredEvent->OnHit
+## Internals
+  void Initialize()
+  void OnHit(Entity<TriggerOnHitscanHitComponent> ent, ref HitscanRaycastFiredEvent args)
+  void OnFired(Entity<TriggerOnHitscanFiredComponent> ent, ref HitscanRaycastFiredEvent args)

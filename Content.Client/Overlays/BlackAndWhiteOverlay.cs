@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
 using Robust.Shared.Prototypes;
@@ -19,6 +20,11 @@ public sealed partial class BlackAndWhiteOverlay : Overlay
         IoCManager.InjectDependencies(this);
         _greyscaleShader = _prototypeManager.Index(Shader).InstanceUnique();
         ZIndex = 10; // draw this over the DamageOverlay, RainbowOverlay etc.
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye is not OxydZEye { IsPrimary: false };
     }
 
     protected override void Draw(in OverlayDrawArgs args)

@@ -1,0 +1,11 @@
+# ProximityTriggerAnimationSystem | Trigger
+Files:
+  [Client] Content.Client/Trigger/Systems/ProximityTriggerAnimationSystem.cs
+Deps: AnimationPlayerSystem _player, SharedAppearanceSystem _appearance, SpriteSystem _sprite
+Sub: [TriggerOnProximityComponent] AnimationCompletedEvent->OnProxAnimation, [TriggerOnProximityComponent] AppearanceChangeEvent->OnProxAppChange, [TriggerOnProximityComponent] ComponentInit->OnProximityInit
+## Internals
+  void Initialize()
+  void OnProxAnimation(EntityUid uid, TriggerOnProximityComponent component, AnimationCompletedEvent args)
+  void OnProximityInit(EntityUid uid, TriggerOnProximityComponent component, ComponentInit args)
+  void OnProxAppChange(EntityUid uid, TriggerOnProximityComponent component, ref AppearanceChangeEvent args)
+  void OnChangeData(EntityUid uid, TriggerOnProximityComponent component, AppearanceComponent appearance, SpriteComponent? spriteComponent = null)

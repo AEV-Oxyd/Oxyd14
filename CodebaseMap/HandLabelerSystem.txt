@@ -1,0 +1,21 @@
+# HandLabelerSystem (HandLabelerSystem, SharedHandLabelerSystem) | Labels
+Files:
+  [Shared] Content.Shared/Labels/EntitySystems/SharedHandLabelerSystem.cs
+  [Client] Content.Client/Labels/EntitySystems/HandLabelerSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, ISharedAdminLogManager _adminLogger, LabelSystem _labelSystem, SharedPopupSystem _popupSystem, SharedUserInterfaceSystem UserInterfaceSystem
+Sub: [HandLabelerComponent] AfterInteractEvent->AfterInteractOn, [HandLabelerComponent] ComponentGetState->OnGetState, [HandLabelerComponent] ComponentHandleState->OnHandleState, [HandLabelerComponent] ExaminedEvent->OnExamined, [HandLabelerComponent] HandLabelerLabelChangedMessage->OnHandLabelerLabelChanged
+## Public
+  [protected] void UpdateUI(Entity<HandLabelerComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetState(Entity<HandLabelerComponent> ent, ref ComponentGetState args)
+  void OnHandleState(Entity<HandLabelerComponent> ent, ref ComponentHandleState args)
+  void AddLabelTo(Entity<HandLabelerComponent> ent, EntityUid user, EntityUid target)
+  void RemoveLabelFrom(EntityUid uid, EntityUid user, EntityUid target)
+  void OnUtilityVerb(Entity<HandLabelerComponent> ent, ref GetVerbsEvent<UtilityVerb> args)
+  void AfterInteractOn(Entity<HandLabelerComponent> ent, ref AfterInteractEvent args)
+  void OnHandLabelerLabelChanged(EntityUid uid, HandLabelerComponent handLabeler, HandLabelerLabelChangedMessage args)
+  void OnExamined(Entity<HandLabelerComponent> ent, ref ExaminedEvent args)
+[Client]
+  [protected] void UpdateUI(Entity<HandLabelerComponent> ent)

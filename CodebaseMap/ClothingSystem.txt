@@ -1,0 +1,21 @@
+# ClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/ClothingSystem.cs
+Deps: InventorySystem _invSystem, SharedHandsSystem _handsSystem, SharedItemSystem _itemSys
+Queries: ClothingComponent ClothingQuery, HandsComponent _handsQuery, InventoryComponent InventoryQuery
+Sub: [ClothingComponent] AfterAutoHandleStateEvent->AfterAutoHandleState, [ClothingComponent] BeforeItemStrippedEvent->OnItemStripped, [ClothingComponent] ClothingEquipDoAfterEvent->OnEquipDoAfter, [ClothingComponent] ClothingUnequipDoAfterEvent->OnUnequipDoAfter, [ClothingComponent] GotEquippedEvent->OnGotEquipped, [ClothingComponent] GotUnequippedEvent->OnGotUnequipped
+Raise: ClothingDidEquippedEvent, ClothingDidUnequippedEvent, ClothingGotEquippedEvent, ClothingGotUnequippedEvent
+## Public
+  [protected] void OnGotEquipped(EntityUid uid, ClothingComponent component, GotEquippedEvent args)
+  [protected] void OnGotUnequipped(EntityUid uid, ClothingComponent component, GotUnequippedEvent args)
+  void SetEquippedPrefix(EntityUid uid, string? prefix, ClothingComponent? clothing = null)
+  void SetSlots(EntityUid uid, SlotFlags slots, ClothingComponent? clothing = null)
+  void CopyVisuals(EntityUid uid, ClothingComponent otherClothing, ClothingComponent? clothing = null, bool notifyVisualsChanged = true) // Copy all clothing specific visuals from another item.
+  void SetLayerColor(ClothingComponent clothing, string slot, string mapKey, Color? color)
+  void SetLayerState(ClothingComponent clothing, string slot, string mapKey, string state)
+## Internals
+  void QuickEquip(Entity<ClothingComponent> toEquipEnt, Entity<InventoryComponent, HandsComponent> userEnt)
+  void AfterAutoHandleState(Entity<ClothingComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnEquipDoAfter(Entity<ClothingComponent> ent, ref ClothingEquipDoAfterEvent args)
+  void OnUnequipDoAfter(Entity<ClothingComponent> ent, ref ClothingUnequipDoAfterEvent args)
+  void OnItemStripped(Entity<ClothingComponent> ent, ref BeforeItemStrippedEvent args)

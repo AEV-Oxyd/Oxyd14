@@ -1,0 +1,8 @@
+# RechargeCycleAmmoSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Ranged/Systems/RechargeCycleAmmoSystem.cs
+Deps: SharedGunSystem _gun
+Sub: [RechargeCycleAmmoComponent] ActivateInWorldEvent->OnRechargeCycled
+## Internals
+  void Initialize()
+  void OnRechargeCycled(Entity<RechargeCycleAmmoComponent> ent, ref ActivateInWorldEvent args)

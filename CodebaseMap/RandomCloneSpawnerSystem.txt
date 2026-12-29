@@ -1,0 +1,8 @@
+# RandomCloneSpawnerSystem | Cloning
+Files:
+  [Server] Content.Server/Cloning/RandomCloneSpawnerSystem.cs
+Deps: AliveHumanoidTargetSystem _target, CloningSystem _cloning, IRobustRandom _random, SharedTransformSystem _transformSystem
+Sub: [RandomCloneSpawnerComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<RandomCloneSpawnerComponent> ent, ref MapInitEvent args)

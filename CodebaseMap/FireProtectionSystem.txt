@@ -1,0 +1,8 @@
+# FireProtectionSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/FireProtectionSystem.cs
+Sub: [FireProtectionComponent] ArmorExamineEvent->OnArmorExamine
+## Internals
+  void Initialize()
+  void OnGetProtection(Entity<FireProtectionComponent> ent, ref InventoryRelayedEvent<GetFireProtectionEvent> args)
+  void OnArmorExamine(Entity<FireProtectionComponent> ent, ref ArmorExamineEvent args)

@@ -1,0 +1,10 @@
+# SpiderChargeSystem | Ninja
+Files:
+  [Server] Content.Server/Ninja/Systems/SpiderChargeSystem.cs
+Deps: MindSystem _mind, PopupSystem _popup, SharedRoleSystem _role, SharedTransformSystem _transform, SpaceNinjaSystem _ninja
+Sub: [SpiderChargeComponent] AttemptEntityStickEvent->OnAttemptStick, [SpiderChargeComponent] EntityStuckEvent->OnStuck, [SpiderChargeComponent] TriggerEvent->OnExplode
+## Internals
+  void Initialize()
+  void OnAttemptStick(EntityUid uid, SpiderChargeComponent comp, ref AttemptEntityStickEvent args)
+  void OnStuck(EntityUid uid, SpiderChargeComponent comp, ref EntityStuckEvent args)
+  void OnExplode(EntityUid uid, SpiderChargeComponent comp, TriggerEvent args)

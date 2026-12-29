@@ -1,0 +1,24 @@
+// Evaluates a single overhead PointLightComponent across open tiles on MapAbove using the same
+// attenuation curve as light_shared.swsl with an added vertical Z-deck height term.
+// Vertex UV carries world-space position (wx, wy).
+light_mode unshaded;
+blend_mode add;
+
+uniform highp vec3 lightColor;
+uniform highp vec2 lightCenter;
+uniform highp float lightRange;
+uniform highp float lightPower;
+uniform highp float lightFalloff;
+uniform highp float lightCurveFactor;
+uniform highp float verticalHeightSq;
+
+void fragment() {
+    highp vec2 diff = UV - lightCenter;
+    highp float sqrDist = dot(diff, diff) + verticalHeightSq;
+    highp float s = clamp(sqrt(sqrDist) / max(lightRange, 0.001), 0.0, 1.0);
+    highp float s2 = s * s;
+    highp float curveFactor = mix(s, s2, clamp(lightCurveFactor, 0.0, 1.0));
+    highp float val = clamp(((1.0 - s2) * (1.0 - s2)) / (1.0 + lightFalloff * curveFactor), 0.0, 1.0);
+    val *= lightPower;
+    COLOR = vec4(lightColor * val, 1.0);
+}

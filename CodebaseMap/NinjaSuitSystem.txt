@@ -1,0 +1,31 @@
+# NinjaSuitSystem (NinjaSuitSystem, SharedNinjaSuitSystem) | Ninja
+Files:
+  [Shared] Content.Shared/Ninja/Systems/SharedNinjaSuitSystem.cs
+  [Server] Content.Server/Ninja/Systems/NinjaSuitSystem.cs
+Deps: ActionContainerSystem _actionContainer, ItemToggleSystem _toggle, PowerCellSystem _powerCell, SharedAudioSystem _audio, SharedEmpSystem _emp, SharedHandsSystem _hands, SharedPopupSystem Popup, SharedSpaceNinjaSystem _ninja, SharedTransformSystem _transform, SpaceNinjaSystem _ninja, UseDelaySystem _useDelay
+Sub: [NinjaSuitComponent] ClothingGotEquippedEvent->OnEquipped, [NinjaSuitComponent] ContainerIsInsertingAttemptEvent->OnSuitInsertAttempt, [NinjaSuitComponent] CreateItemAttemptEvent->OnCreateEquipmentAttempt, [NinjaSuitComponent] GetItemActionsEvent->OnGetItemActions, [NinjaSuitComponent] GotUnequippedEvent->OnUnequipped, [NinjaSuitComponent] ItemToggleActivateAttemptEvent->OnActivateAttempt, [NinjaSuitComponent] MapInitEvent->OnMapInit, [NinjaSuitComponent] NinjaEmpEvent->OnEmp, [NinjaSuitComponent] RecallKatanaEvent->OnRecallKatana, [NinjaSuitComponent] ToggleClothingCheckEvent->OnCloakCheck
+Raise: NinjaBatteryChangedEvent
+## Public
+  [protected] void NinjaEquipped(Entity<NinjaSuitComponent> ent, Entity<SpaceNinjaComponent> user)
+  void RevealNinja(Entity<NinjaSuitComponent?> ent, EntityUid user, bool disable = true) // Force uncloaks the user and disables suit abilities.
+  bool IsDisabled(Entity<NinjaSuitComponent?, UseDelayComponent?> ent) // Returns true if the suit is currently disabled
+  [protected] void UserUnequippedSuit(Entity<NinjaSuitComponent> ent, Entity<SpaceNinjaComponent> user) // Called when a suit is unequipped, not necessarily by a space ninja. In the future it mi...
+## Internals
+[Shared]
+  void Initialize()
+  void OnEquipped(Entity<NinjaSuitComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnMapInit(Entity<NinjaSuitComponent> ent, ref MapInitEvent args)
+  void OnGetItemActions(Entity<NinjaSuitComponent> ent, ref GetItemActionsEvent args)
+  void OnCloakCheck(Entity<NinjaSuitComponent> ent, ref ToggleClothingCheckEvent args)
+  void OnCreateEquipmentAttempt(Entity<NinjaSuitComponent> ent, ref CreateItemAttemptEvent args)
+  void OnUnequipped(Entity<NinjaSuitComponent> ent, ref GotUnequippedEvent args)
+  void OnActivateAttempt(Entity<NinjaSuitComponent> ent, ref ItemToggleActivateAttemptEvent args)
+  [protected] bool CheckDisabled(Entity<NinjaSuitComponent> ent, EntityUid user)
+[Server]
+  void Initialize()
+  [protected] void NinjaEquipped(Entity<NinjaSuitComponent> ent, Entity<SpaceNinjaComponent> user)
+  void OnSuitInsertAttempt(EntityUid uid, NinjaSuitComponent comp, ContainerIsInsertingAttemptEvent args)
+  float GetCellScore(EntityUid uid, BatteryComponent battcomp)
+  [protected] void UserUnequippedSuit(Entity<NinjaSuitComponent> ent, Entity<SpaceNinjaComponent> user)
+  void OnRecallKatana(Entity<NinjaSuitComponent> ent, ref RecallKatanaEvent args)
+  void OnEmp(Entity<NinjaSuitComponent> ent, ref NinjaEmpEvent args)

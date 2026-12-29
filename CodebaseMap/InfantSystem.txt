@@ -1,0 +1,9 @@
+# InfantSystem | Nutrition
+Files:
+  [Client] Content.Client/Nutrition/EntitySystems/InfantSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [InfantComponent] ComponentShutdown->OnShutdown, [InfantComponent] ComponentStartup->OnStartup
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, InfantComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, InfantComponent component, ref ComponentShutdown args)

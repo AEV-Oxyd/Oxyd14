@@ -1,0 +1,22 @@
+# AfkSystem | Afk
+Files:
+  [Server] Content.Server/Afk/AfkSystem.cs
+Deps: IAdminManager _admin, IAfkManager _afkManager, IConfigurationManager _cfg, IGameTiming _timing, IPlayerManager _playerManager, ServerGameTicker _ticker
+Sub: BoundUserInterfaceMessageReceivedEvent->OnBoundUiMessageReceived, FullInputCmdMessage->HandleInputCmd, InstrumentMidiEventEvent->HandleMidiEvent, InstrumentSetChannelsEvent->HandleMidiSetChannels, InstrumentStartMidiEvent->HandleMidiStart, InstrumentStopMidiEvent->HandleMidiStop
+Raise: UnAfkEvent
+## Internals
+  void Initialize()
+  void HandleInputCmd(FullInputCmdMessage msg, EntitySessionEventArgs args)
+  void HandleMidiStart(InstrumentStartMidiEvent msg, EntitySessionEventArgs args)
+  void HandleMidiStop(InstrumentStopMidiEvent msg, EntitySessionEventArgs args)
+  void HandleMidiEvent(InstrumentMidiEventEvent msg, EntitySessionEventArgs args)
+  void HandleMidiSetChannels(InstrumentSetChannelsEvent msg, EntitySessionEventArgs args)
+  void OnBoundUiMessageReceived(ref BoundUserInterfaceMessageReceivedEvent args)
+  void OnPlayerChange(object? sender, SessionStatusEventArgs e)
+  void Shutdown()
+  void OnPlayerAction(ICommonSession session)
+  void Update(float frameTime)
+  bool CanFlagAfk(GameRunLevel runLevel)
+  void OnAdminAfkTimeChanged(float value)
+  void OnAfkTimeChanged(float value)
+  void MarkAllInGamePlayersActive()

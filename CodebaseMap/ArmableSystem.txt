@@ -1,0 +1,9 @@
+# ArmableSystem | Armable
+Files:
+  [Shared] Content.Shared/Armable/ArmableSystem.cs
+Deps: ItemToggleSystem _itemToggle
+Sub: [ArmableComponent] ExaminedEvent->OnExamine, [ArmableComponent] ItemToggledEvent->ArmingDone
+## Internals
+  void Initialize()
+  void OnExamine(EntityUid uid, ArmableComponent comp, ExaminedEvent args)
+  void ArmingDone(Entity<ArmableComponent> entity, ref ItemToggledEvent args)

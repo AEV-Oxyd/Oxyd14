@@ -1,0 +1,9 @@
+# AntagRandomSpawnSystem | Antag
+Files:
+  [Server] Content.Server/Antag/AntagRandomSpawnRule.cs
+Deps: ServerStationSystem _station, SharedTransformSystem _transform
+Sub: [AntagRandomSpawnComponent] AntagSelectLocationEvent->OnSelectLocation
+## Internals
+  void Initialize()
+  [protected] void Added(Entity<AntagRandomSpawnComponent, GameRuleComponent> rule, ref GameRuleAddedEvent args)
+  void OnSelectLocation(Entity<AntagRandomSpawnComponent> ent, ref AntagSelectLocationEvent args)

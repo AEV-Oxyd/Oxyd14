@@ -1,0 +1,128 @@
+# OxydComputerSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/OxydComputerSystem.{cs, Auth.cs, Boot.cs, DeviceLink.cs, Hardware.cs, Programs.cs, Ui.cs}
+Deps: AccessReaderSystem _access, ComputerRateLimitSystem _rateLimit, DeviceGuidSystem _guid, DeviceLinkSystem _deviceLink, IGameTiming _timing, IPrototypeManager _proto, ItemSlotsSystem _itemSlots, LockSystem _lock, NetworkBandwidthSystem _bandwidth, NetworkRouterSystem _router, PowerNetSystem _powerNet, PvsOverrideSystem _pvsOverride, ServerRemoteScreenSystem _remoteScreen, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedFileSystemSystem _fileSystem, SharedHandsSystem _hands, SharedIdCardSystem _idCard, SharedInteractionSystem _interaction, SharedOxydHelpers _help, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui
+Queries: ComputerStatsComponent _statsQuery, DeviceLinkSinkComponent _sinkQuery, DeviceLinkSourceComponent _sourceQuery, EmbeddedComputerHostComponent _hostQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: [EmbeddedComputerHostComponent] ComponentShutdown->OnHostShutdown, [EmbeddedComputerHostComponent] EmbeddedComputerHostActivatedEvent->OnHostActivated, [EmbeddedComputerHostComponent] EntInsertedIntoContainerMessage->OnHostContainerChanged, [EmbeddedComputerHostComponent] EntRemovedFromContainerMessage->OnHostContainerRemoved, [EmbeddedComputerHostComponent] FileSystemChangedEvent->OnHostFileSystemChanged, [EmbeddedComputerHostComponent] LockToggledEvent->OnHostLockToggled, [EmbeddedComputerHostComponent] MapInitEvent->OnHostMapInit, [EmbeddedComputerHostComponent] PowerChangedEvent->OnHostPowerChanged, [EmbeddedComputerHostComponent] SignalReceivedEvent->OnHostBoolSignalReceived, [EmbeddedComputerHostComponent] SignalReceivedEvent<ComputerDeviceLinkPayload>->OnHostDeviceLinkPayloadReceived, [EmbeddedComputerHostComponent] SignalReceivedEvent<ComputerPacket>->OnHostPacketReceived, [OxydComputerComponent] BoundUIClosedEvent->OnComputerUiClosed, [OxydComputerComponent] ComponentShutdown->OnComputerShutdown, [OxydComputerComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [OxydComputerComponent] ComputerRetryBootMessage->OnRetryBootMessage, [OxydComputerComponent] ComputerUnlockWithIdMessage->OnUnlockWithId, [OxydComputerComponent] ComputerUnlockWithKeyFileMessage->OnUnlockWithKeyFile, [OxydComputerComponent] ComputerUnlockWithPasswordMessage->OnUnlockWithPassword, [OxydComputerComponent] EntInsertedIntoContainerMessage->OnHardwareOrProgramInserted, [OxydComputerComponent] EntRemovedFromContainerMessage->OnHardwareOrProgramRemoved, [OxydComputerComponent] FileSystemChangedEvent->OnComputerFileSystemChanged, [OxydComputerComponent] MapInitEvent->OnComputerMapInit, [OxydComputerComponent] PowerChangedEvent->OnComputerPowerChanged, [OxydComputerComponent] SignalReceivedEvent->OnComputerBoolSignalReceived, [OxydComputerComponent] SignalReceivedEvent<ComputerDeviceLinkPayload>->OnComputerDeviceLinkPayloadReceived, [OxydComputerComponent] SignalReceivedEvent<ComputerPacket>->OnComputerPacketReceived, [UserInterfaceUserComponent] PlayerDetachedEvent->OnComputerUserDetached
+Raise: ComputerHardwareChangedEvent, ComputerSinkPacketReceivedEvent, ExecuteComputerCommandEvent, OsActiveChildChangedEvent, ProgramActivatedEvent, ProgramDeactivatedEvent, ProgramStartupEvent, ProgramTerminatedEvent
+## Public
+  bool TryUnlockWithCard(EntityUid compUid, EntityUid cardUid, out string message)
+  bool TryFindMatchingKeyFile(EntityUid compUid, string expectedSecret, bool includeLocalHdd, out string matchedPath)
+  HashSet<ProtoId<AccessLevelPrototype>> CollectAvailableAccessTags(EntityUid compUid, EntityUid? actor = null, OxydComputerComponent? comp = null) // Collects all available access tags from the computer's physically inserted ID cards, ac...
+  bool HasAnyAccessTag(EntityUid compUid, EntityUid? actor, IEnumerable<ProtoId<AccessLevelPrototype>> requiredTags, out string matchedSourceLabel, bool includeSystemAdmin = false, OxydComputerComponent? comp = null) // Checks whether the computer or acting user possesses ANY tag in requiredTags (also retu...
+  List<ProtoId<AccessLevelPrototype>> GetEffectiveAccessTags(EntityUid compUid, EntityUid? actor, OxydComputerComponent? comp = null) // Collects all distinct access level tags currently held by the computer's active authent...
+  bool HasSoftwareLockConfigured(OxydComputerComponent comp) // Returns true if the computer has any software lock credential configured (password, key...
+  bool AuthenticateOsSession(EntityUid compUid, EntityUid cardUid, EntityUid? user = null, OxydComputerComponent? comp = null) // Authenticates an OS-level user session on this computer from a swiped ID card. Read/con...
+  bool TryAuthenticateOsSessionFromActor(EntityUid compUid, EntityUid actor, out string message, OxydComputerComponent? comp = null) // Authenticates the OS-level session from the actor's held ID/PDA, an inserted slot ID ca...
+  bool ClearOsSession(EntityUid compUid, OxydComputerComponent? comp = null, bool suppressInsertedCards = false) // Clears any active OS-level user authentication session on this computer (swiped ID and...
+  bool TryLogoutOsSession(EntityUid compUid, EntityUid? actor, out string message, OxydComputerComponent? comp = null) // Logs out the OS-level user authentication session. If any ID card is physically inserte...
+  bool TryEjectInsertedIdCards(EntityUid compUid, EntityUid? actor, out int ejectedCount, OxydComputerComponent? comp = null)
+  bool TrySelectOsAccFile(EntityUid compUid, string? pathOrKey, out string message, OxydComputerComponent? comp = null)
+  bool SetOsSessionFromCredentials(EntityUid compUid, IEnumerable<ProtoId<AccessLevelPrototype>> tags, string userName, string jobTitle, string label, OxydComputerComponent? comp = null)
+  string GetEffectiveOsAuthDisplayLabel(EntityUid compUid, OxydComputerComponent? comp = null)
+  void GetEffectiveSessionCredentials(EntityUid compUid, out HashSet<ProtoId<AccessLevelPrototype>> tags, out string label, bool includeBareMetalPassiveAcc = true, OxydComputerComponent? comp = null)
+  bool CheckProgramAccess(EntityUid compUid, IEnumerable<ProtoId<AccessLevelPrototype>> requiredAnyTags, out string authorizedByLabel, bool includeSystemAdmin = true, OxydComputerComponent? comp = null)
+  bool CheckProgramTargetAccess(EntityUid compUid, EntityUid targetDevice, out string authorizedByLabel, bool includeSystemAdmin = true, OxydComputerComponent? comp = null)
+  void EngageSoftwareLock(EntityUid compUid, OxydComputerComponent comp) // Engages the computer's software lock and advances LockEpoch so any previously opened re...
+  bool SatisfiesRequiredAccess(OxydComputerComponent comp, ICollection<ProtoId<AccessLevelPrototype>> heldTags)
+  bool IsHostLocked(EntityUid compUid, OxydComputerComponent? comp = null)
+  bool CanExecuteProgramAction(EntityUid progUid, EntityUid? actor, out string blockReason, bool checkHostLock = true) // Central server validation guard for program BUI actions: ensures the program is still r...
+  bool IsJailbrokenOs(EntityUid compUid, OxydComputerComponent? comp = null) // Returns true if the computer's active BootProgram is a jailbroken OS kernel.
+  bool IsRemoteControlAllowed(EntityUid compUid, OxydComputerComponent? comp = null) // Returns true if remote control (SSH / remote screen / remote commands) is permitted on...
+  bool TrySetBootExecutable(EntityUid compUid, string executablePathOrName, out string message, bool rebootNow = true, OxydComputerComponent? comp = null) // Writes /sys/boot.cfg to select an installed .ntos or .nte executable as the computer's...
+  bool EnsureComputerBoundToHost(Entity<EmbeddedComputerHostComponent> host, out EntityUid compUid)
+  void RefreshComputerBootState(EntityUid compUid, OxydComputerComponent? comp = null)
+  void ShutDownComputer(EntityUid compUid, OxydComputerComponent? comp = null, bool updateUi = true, bool manualShutdown = false)
+  void RebootComputer(EntityUid compUid, OxydComputerComponent? comp = null)
+  void BindHostDeviceLinks(EntityUid hostUid, EntityUid compUid) // Connects the computer entity to ALL source and sink ports on its represented host machi...
+  List<MirroredDevicePortInfo> GetMirroredPorts(EntityUid compUid, OxydComputerComponent? comp = null) // Collects all DeviceLink source and sink ports from both the represented host machine an...
+  bool TryInvokeDeviceLinkPort(EntityUid compUid, string portId, bool isHostPort, string command, string argument, out string error, EntityUid? actor = null, ComputerPacket? packet = null, OxydComputerComponent? comp = null) // Invokes a mirrored DeviceLink port strictly through DeviceLink connectivity.
+  bool SendPacketToHost(EntityUid compUid, string hostSinkPortId, ComputerPacket packet, EntityUid? actor = null)
+  void LogDeviceLinkPacketTraffic(EntityUid sourceCompUid, EntityUid targetUid, string portId, bool isOutgoing, string command, ComputerPacket? packet = null, ComputerDeviceLinkPayload? payload = null)
+  bool ExecuteComputerCommand(EntityUid compUid, string commandText, out string output, EntityUid? actor = null)
+  bool TryInsertHardwarePartIntoSlot(EntityUid compUid, EntityUid partUid, bool playSound = true)
+  List<EntityUid> GetInstalledHardwareEntities(EntityUid compUid)
+  bool GetComputerOfHardware(EntityUid hardware, [NotNullWhen(true)] out Entity<OxydComputerComponent>? computer)
+  void RecalculateHardwareStats(EntityUid compUid, OxydComputerComponent? comp = null)
+  bool TryGetInsertedIdCard(EntityUid compUid, out EntityUid idCardUid) // Resolves an ID card currently inserted into this computer's host PDA, host ID slot, or...
+  List<EntityUid> GetInsertedIdCards(EntityUid compUid)
+  bool TryGetInsertedDisk(EntityUid compUid, out EntityUid diskUid, [NotNullWhen(true)] out FileSystemComponent? diskFs, out string diskName) // Resolves any physical data disk inserted into the computer's modular disk bay, its host...
+  bool TryEjectInsertedDisk(EntityUid compUid, EntityUid? actor, out string message)
+  List<(string Key, AccessCodesVirtualFile File)> GetAccessibleAccFiles(EntityUid compUid)
+  bool TryResolveAccFile(EntityUid compUid, string? pathOrKey, out string resolvedKey, [NotNullWhen(true)] out AccessCodesVirtualFile? accFile)
+  void RelayEvent<TEvent>(EntityUid hardwareOrCompUid, ref TEvent ev, bool relayToPrograms = true, bool relayToParent = false) // Relays an event from a computer or any of its installed hardware modules through the OS...
+  void SetProgramDynamicCpuBonus(EntityUid progUid, float bonus) // Updates a running program's dynamic runtime CPU workload bonus and recalculates compute...
+  bool TryLaunchExecutable(EntityUid compUid, string executablePathOrName, [NotNullWhen(true)] out EntityUid? launchedUid, out string error, EntityUid? actor = null, OxydComputerComponent? comp = null) // Launches an executable .nte file from the computer's hard drive into a program entity a...
+  bool SwitchActiveProgram(EntityUid compUid, EntityUid targetProgUid, OxydComputerComponent? comp = null, EntityUid? actor = null)
+  bool CloseProgram(EntityUid compUid, EntityUid targetProgUid, OxydComputerComponent? comp = null)
+  void ForEachRunningProgramOnHost<TProg>(EntityUid hostOrCompUid, Action<EntityUid, EntityUid, TProg> callback, bool onlyOpenUi = true) // Iterates running programs of type on the computer embedded in (or equal to) hostOrCompU...
+  void ForEachRunningProgramOnComputers<TProg>(IEnumerable<Entity<OxydComputerComponent>> computers, Action<EntityUid, EntityUid, TProg> callback, bool onlyOpenUi = true) // Iterates running programs of type across a pre-filtered set of computers (e.g. from Net...
+  Enum GetPrimaryUiKey(EntityUid compUid, OxydComputerComponent? comp = null)
+  void OpenComputerForActor(EntityUid compUid, EntityUid actor, OxydComputerComponent? comp = null)
+  void CloseComputerForActor(EntityUid compUid, EntityUid actor, Enum? keyOverride = null)
+  List<EntityUid> GetAllComputerViewers(EntityUid compUid, OxydComputerComponent? comp = null)
+  void GrantViewerPvsOverrides(EntityUid compUid, EntityUid actor, OxydComputerComponent? comp = null, ComputerStatsComponent? stats = null)
+  void RevokeViewerPvsOverrides(EntityUid compUid, EntityUid actor, OxydComputerComponent? comp = null)
+  void UpdateComputerDisplayUi(EntityUid compUid, OxydComputerComponent? comp = null)
+  void SendComputerToast(EntityUid compUid, string message, ComputerToastSeverity severity = ComputerToastSeverity.Info, string sourceTitle = "", EntityUid? actor = null, OxydComputerComponent? comp = null) // Sends an overlapping OS toast popup to any player viewing the computer's primary displa...
+  void SendProgramActionToast(EntityUid progUid, string message, EntityUid? actor = null, ComputerToastSeverity? severity = null) // Sends an overlapping OS toast popup sourced from progUid's enclosing computer UI.
+  ComputerToastSeverity InferToastSeverity(string message)
+  bool IsComputerUnpowered(EntityUid compUid, OxydComputerComponent? comp = null, ComputerStatsComponent? stats = null)
+  void OnRemoteControlCut(EntityUid compUid, OxydComputerComponent? comp = null)
+  string SanitizeFileName(string? raw, string fallback = "file", int maxLength = 48, bool allowDash = true, bool collapseUnderscores = false) // Sanitizes an arbitrary label into a safe lowercase virtual filesystem filename slug.
+## Internals
+  void OnUnlockWithPassword(Entity<OxydComputerComponent> ent, ref ComputerUnlockWithPasswordMessage args)
+  void OnUnlockWithKeyFile(Entity<OxydComputerComponent> ent, ref ComputerUnlockWithKeyFileMessage args)
+  void OnUnlockWithId(Entity<OxydComputerComponent> ent, ref ComputerUnlockWithIdMessage args)
+  bool TryFindMatchingAccFileForLock(EntityUid compUid, OxydComputerComponent comp, out string matchedPath)
+  bool IsUserPhysicallyNearHost(EntityUid compUid, EntityUid? hostUid, EntityUid user)
+  void ClearCardBackedOsSessionAuth(EntityUid compUid, OxydComputerComponent comp)
+  void OnCardReaderChanged(Entity<OxydComputerComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnHostLockToggled(Entity<EmbeddedComputerHostComponent> ent, ref LockToggledEvent args)
+  void OnHostContainerChanged(Entity<EmbeddedComputerHostComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnHostContainerRemoved(Entity<EmbeddedComputerHostComponent> ent, ref EntRemovedFromContainerMessage args)
+  void HandleHostSlotChanged(Entity<EmbeddedComputerHostComponent> ent, string containerId, EntityUid item, bool removed)
+  void RaiseOsAuthChanged(EntityUid compUid, OxydComputerComponent comp)
+  void UnlockSoftwareLock(EntityUid compUid, OxydComputerComponent comp, string logReason)
+  void OnRetryBootMessage(Entity<OxydComputerComponent> ent, ref ComputerRetryBootMessage args)
+  void FailBoot(EntityUid compUid, OxydComputerComponent comp, ComputerBootState failState, string message)
+  void TrimExcessProgramsToHardware(EntityUid compUid, OxydComputerComponent comp, ComputerStatsComponent stats)
+  void OnHostPacketReceived(Entity<EmbeddedComputerHostComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void OnHostDeviceLinkPayloadReceived(Entity<EmbeddedComputerHostComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void OnHostBoolSignalReceived(Entity<EmbeddedComputerHostComponent> ent, ref SignalReceivedEvent args)
+  void OnComputerPacketReceived(Entity<OxydComputerComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void OnComputerDeviceLinkPayloadReceived(Entity<OxydComputerComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void OnComputerBoolSignalReceived(Entity<OxydComputerComponent> ent, ref SignalReceivedEvent args)
+  void CollectEntityPorts(EntityUid ownerUid, bool isHost, List<MirroredDevicePortInfo> output)
+  void RelayDeviceLinkToPrograms(EntityUid compUid, EntityUid sourceEntity, string port, EntityUid? trigger, ComputerDeviceLinkPayload? payload, ComputerPacket? packet, bool? boolSignal)
+  ComputerPacket? BuildCommandPacket(string command, string rawArg)
+  void ClearHardwareParts(EntityUid compUid, OxydComputerComponent comp)
+  void EnsureHardwareSlotsAndDefaults(EntityUid compUid, OxydComputerComponent comp)
+  bool TryGetSlotSafe(EntityUid uid, string slotId, [NotNullWhen(true)] out ItemSlot? slot)
+  bool TryResolveExecutable(FileSystemComponent fs, string query, [NotNullWhen(true)] out string? fullPath, [NotNullWhen(true)] out ProgramVirtualFile? execFile, bool allowOs = false)
+  void CloseChildProgramUisForActor(EntityUid compUid, EntityUid actor, OxydComputerComponent comp)
+  void OpenRunningProgramUisForCurrentViewers(EntityUid compUid, OxydComputerComponent comp)
+  void OpenProgramUiForAllComputerViewers(EntityUid compUid, EntityUid progUid, EntityUid? extraActor = null)
+  void TrackAndGrantPvsOverride(EntityUid compUid, EntityUid targetUid, ICommonSession session)
+  void RevokeAllTrackedPvsForComputer(EntityUid compUid)
+  void RevokeAllTrackedPvsForSession(ICommonSession session)
+  void UpdateHostScreenVisuals(EntityUid compUid, OxydComputerComponent comp)
+  bool ShouldDockInViewport(EntityUid compUid, OxydComputerComponent comp)
+  void OnHostMapInit(Entity<EmbeddedComputerHostComponent> ent, ref MapInitEvent args)
+  void OnHostShutdown(Entity<EmbeddedComputerHostComponent> ent, ref ComponentShutdown args)
+  void OnComputerMapInit(Entity<OxydComputerComponent> ent, ref MapInitEvent args)
+  void OnComputerShutdown(Entity<OxydComputerComponent> ent, ref ComponentShutdown args)
+  void OnHostPowerChanged(Entity<EmbeddedComputerHostComponent> ent, ref PowerChangedEvent args)
+  void OnComputerPowerChanged(Entity<OxydComputerComponent> ent, ref PowerChangedEvent args)
+  void OnComputerFileSystemChanged(Entity<OxydComputerComponent> ent, ref FileSystemChangedEvent args)
+  void OnHostFileSystemChanged(Entity<EmbeddedComputerHostComponent> ent, ref FileSystemChangedEvent args)
+  void RelayFileSystemChangedToPrograms(OxydComputerComponent comp, ref FileSystemChangedEvent args)
+  bool ComputeHostPowerState(EntityUid hostUid, ApcPowerReceiverComponent? apcRecv = null)
+  bool SyncHostPowerState(EntityUid compUid, OxydComputerComponent comp)
+  void ApplyComputerPowerChange(EntityUid compUid, OxydComputerComponent comp, bool powered)
+  void HandlePowerLoss(EntityUid compUid, OxydComputerComponent comp)
+  void OnHostActivated(Entity<EmbeddedComputerHostComponent> ent, ref EmbeddedComputerHostActivatedEvent args)
+  void OnComputerUiClosed(Entity<OxydComputerComponent> ent, ref BoundUIClosedEvent args)
+  void OnHardwareOrProgramInserted(Entity<OxydComputerComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnHardwareOrProgramRemoved(Entity<OxydComputerComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnComputerUserDetached(Entity<UserInterfaceUserComponent> ent, ref PlayerDetachedEvent args)

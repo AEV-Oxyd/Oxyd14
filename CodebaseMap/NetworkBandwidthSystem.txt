@@ -1,0 +1,42 @@
+# NetworkBandwidthSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Network/NetworkBandwidthSystem.cs
+Deps: DeviceGuidSystem _guid, IGameTiming _timing, NetworkRouterSystem _router
+Queries: ActiveProgramTransfersComponent _progTransfersQuery, ActiveRouterTransferQueueComponent _queueQuery, ApcPowerReceiverComponent _powerQuery, ComputerStatsComponent _statsQuery, EmbeddedComputerHostComponent _hostQuery, NetworkBandwidthComponent _bwQuery, NetworkRouterComponent _routerQuery, OxydComputerComponent _computerQuery
+Sub: [NetworkBandwidthComponent] BeforePacketSentEvent->OnBeforePacketSent, [NetworkBandwidthComponent] DeviceNetworkPacketEvent<INetworkPayload>->OnPacketReceived
+Raise: RouterPacketRecordedEvent
+## Public
+  bool EnqueueRouterTransfer(Entity<NetworkRouterComponent> router, QueuedRouterTransfer transfer)
+  bool CancelRouterTransferByConnectionId(Entity<NetworkRouterComponent> router, string connectionId, string reason = "Transfer cancelled.")
+  int CancelTransfersForProgram(EntityUid programUid, string reason = "Transfer cancelled.")
+  int CancelTransfersForEndpoint(EntityUid endpointUid, string reason = "Endpoint disconnected.")
+  int CancelTransfersForGuid(Entity<NetworkRouterComponent> router, string guid, string reason = "Device blacklisted on router.")
+  bool HasActiveTransferForProgram(EntityUid programUid)
+  bool HasActiveTransferForProgramPath(EntityUid programUid, string targetPath, bool isUpload)
+  List<QueuedRouterTransfer> GetTransfersForProgram(EntityUid programUid)
+  bool CancelTransferForProgramByPath(EntityUid programUid, string targetPath, string reason = "Transfer cancelled.")
+  NetworkDataPacket StorePacket(EntityUid uid, string sourceAddr, string targetAddr, string protocol, string summary, int byteSize, bool isEncrypted = false, string rawPayload = "", bool dropped = false, NetworkBandwidthComponent? comp = null)
+  NetworkDataPacket StorePacket(EntityUid uid, NetworkDataPacket packet, NetworkBandwidthComponent? comp = null)
+  void LogPacketToRouters(NetworkDataPacket pkt, EntityUid? senderUid = null)
+  void LogPacketToSpecificRouter(Entity<NetworkRouterComponent> router, NetworkDataPacket pkt)
+  void RecordDataTransmitted(EntityUid uid, int byteCount, bool isUpload = false, NetworkBandwidthComponent? comp = null)
+  int GetEffectiveTransferRateBps(EntityUid senderUid, EntityUid receiverUid, EntityUid? explicitRouterHost = null, int senderConcurrency = 1, int receiverConcurrency = 1, IReadOnlyList<EntityUid>? routeHops = null)
+  void RecordScreenSharingBandwidth(EntityUid targetUid, EntityUid? viewerTerminalUid = null, int byteCount = 2048)
+## Internals
+  void Update(float frameTime)
+  void OnBeforePacketSent(Entity<NetworkBandwidthComponent> ent, ref BeforePacketSentEvent args)
+  void OnPacketReceived(Entity<NetworkBandwidthComponent> ent, ref DeviceNetworkPacketEvent<INetworkPayload> args)
+  void UpdateActiveBandwidthWindows(TimeSpan curTime)
+  void UpdateRouterTransferQueues(float frameTime, TimeSpan curTime)
+  NetworkDataPacket SanitizePacketForStorage(NetworkDataPacket pkt)
+  void RegisterTransferOnEndpoints(QueuedRouterTransfer transfer)
+  void UnregisterTransferFromEndpoints(QueuedRouterTransfer transfer)
+  void ActivateBandwidthWindow(EntityUid uid, NetworkBandwidthComponent comp)
+  EntityUid UnwrapComputerEntity(EntityUid uid)
+  bool IsRouterHostOperational(EntityUid routerHostOrComp)
+  Entity<NetworkRouterComponent>? FindNearestOperationalRouter(EntityUid origin)
+  bool ValidateTransferEndpoints(EntityUid routerUid, NetworkRouterComponent router, QueuedRouterTransfer xfer, out string reason)
+  bool IsEndpointActive(EntityUid compUid, EntityUid routerUid, NetworkRouterComponent router)
+  void AbortAllTransfersOnRouter(Entity<NetworkRouterComponent> router, ActiveRouterTransferQueueComponent queue, string reason)
+  bool RemoveRouterConnectionRecord(NetworkRouterComponent router, string connectionId)
+  void UpdateRouterConnectionProgress(NetworkRouterComponent router, QueuedRouterTransfer xfer, int pct)

@@ -1,0 +1,40 @@
+// Composites Deck +1 (upward) or Deck -1 (downward) through a dynamic viewer-oriented
+// perspective cone / wall-clipped visibility polygon.
+// Samples the cropped/scaled auxiliary viewport texture at exact framebuffer coordinates (immune to Y-flip
+// and vertex pixel-snapping). Per-vertex attributes carry exact world-space feather distances (in meters):
+//   UV.x  = perpendicular world distance to nearest left/right cone boundary
+//   UV.y  = 1.0 when ray reaches open-air max range, 0.0 when stopped by a target-deck wall
+//   UV2.x = world distance forward from near stair mouth
+//   UV2.y = world distance inward from far edge (rayLength at near, 0.0 at far)
+//   MODULATE.a = overall alignment visibility fade in [0, 1]
+light_mode unshaded;
+blend_mode mix;
+
+uniform highp vec2 portalTexOriginPx;
+uniform highp vec2 invPortalTexSize;
+uniform highp vec3 portalColorScale;
+
+void fragment() {
+    highp vec2 auxUv = (FRAGCOORD.xy - portalTexOriginPx) * invPortalTexSize;
+    if (auxUv.x < 0.0 || auxUv.x > 1.0 || auxUv.y < 0.0 || auxUv.y > 1.0) {
+        discard;
+    }
+
+    highp vec4 sampleCol = zTexture(auxUv);
+    if (sampleCol.a <= 0.0001) {
+        discard;
+    }
+
+    highp float sideFeather = smoothstep(0.0, 0.09, UV.x);
+    highp float nearFeather = smoothstep(0.0, 0.28, UV2.x);
+    highp float farFeatherLen = mix(0.035, 0.28, clamp(UV.y, 0.0, 1.0));
+    highp float farFeather = smoothstep(0.0, farFeatherLen, UV2.y);
+    highp float apertureAlpha = sideFeather * nearFeather * farFeather;
+
+    if (apertureAlpha <= 0.0001) {
+        discard;
+    }
+
+    highp vec3 rgb = sampleCol.rgb / sampleCol.a;
+    COLOR = vec4(rgb * portalColorScale, sampleCol.a * apertureAlpha);
+}

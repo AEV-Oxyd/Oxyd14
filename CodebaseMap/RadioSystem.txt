@@ -1,0 +1,19 @@
+# RadioSystem (RadioSystem, SharedRadioSystem) | Radio
+Files:
+  [Shared] Content.Shared/Radio/EntitySystems/SharedRadioSystem.cs
+  [Server] Content.Server/Radio/EntitySystems/RadioSystem.cs
+Deps: ChatSystem _chat, IAdminLogManager _adminLogger, INetManager _netMan, IReplayRecordingManager _replay, IRobustRandom _random
+Queries: TelecomExemptComponent _exemptQuery
+Sub: [IntrinsicRadioReceiverComponent] RadioReceiveEvent->OnIntrinsicReceive, [IntrinsicRadioTransmitterComponent] EntitySpokeEvent->OnIntrinsicSpeak
+Raise: RadioReceiveAttemptEvent, RadioReceiveEvent, RadioSendAttemptEvent, TransformSpeakerNameEvent
+## Public
+[Shared]
+  void SendRadioMessage(EntityUid messageSource, string message, ProtoId<RadioChannelPrototype> channel, EntityUid radioSource, bool escapeMarkup = true) // Send radio message to all active radio listeners.
+  void SendRadioMessage(EntityUid messageSource, string message, RadioChannelPrototype channel, EntityUid radioSource, bool escapeMarkup = true) // Sends a radio message to all active radio listeners.
+[Server]
+  void SendRadioMessage(EntityUid messageSource, string message, RadioChannelPrototype channel, EntityUid radioSource, bool escapeMarkup = true)
+## Internals
+  void Initialize()
+  void OnIntrinsicSpeak(EntityUid uid, IntrinsicRadioTransmitterComponent component, EntitySpokeEvent args)
+  void OnIntrinsicReceive(EntityUid uid, IntrinsicRadioReceiverComponent component, ref RadioReceiveEvent args)
+  bool HasActiveServer(MapId mapId, string channelId)

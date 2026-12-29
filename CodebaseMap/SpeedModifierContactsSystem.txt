@@ -1,0 +1,17 @@
+# SpeedModifierContactsSystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/SpeedModifierContactsSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, MovementSpeedModifierSystem _speedModifierSystem, SharedGravitySystem _gravity, SharedPhysicsSystem _physics
+Sub: [SpeedModifiedByContactComponent] RefreshMovementSpeedModifiersEvent->OnRefreshMovementSpeedModifiers, [SpeedModifierContactsComponent] ComponentShutdown->OnShutdown, [SpeedModifierContactsComponent] EndCollideEvent->OnEntityExit, [SpeedModifierContactsComponent] StartCollideEvent->OnEntityEnter
+Raise: GetSlowedOverSlipperyModifierEvent, GetSpeedModifierContactCapEvent
+## Public
+  void ChangeSpeedModifiers(EntityUid uid, float speed, SpeedModifierContactsComponent? component = null)
+  void ChangeSpeedModifiers(EntityUid uid, float walkSpeed, float sprintSpeed, SpeedModifierContactsComponent? component = null)
+  void AddModifiedEntity(EntityUid uid) // Add an entity to be checked for speed modification from contact with another entity.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnShutdown(EntityUid uid, SpeedModifierContactsComponent component, ref ComponentShutdown args)
+  void OnRefreshMovementSpeedModifiers(EntityUid uid, SpeedModifiedByContactComponent component, RefreshMovementSpeedModifiersEvent args)
+  void OnEntityExit(EntityUid uid, SpeedModifierContactsComponent component, ref EndCollideEvent args)
+  void OnEntityEnter(EntityUid uid, SpeedModifierContactsComponent component, ref StartCollideEvent args)

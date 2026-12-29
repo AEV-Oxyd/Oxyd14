@@ -1,0 +1,26 @@
+# FollowerSystem | Follower
+Files:
+  [Shared] Content.Shared/Follower/FollowerSystem.cs
+Deps: INetManager _netMan, IRobustRandom _random, ISharedAdminManager _adminManager, SharedContainerSystem _containerSystem, SharedJointSystem _jointSystem, SharedPhysicsSystem _physicsSystem, SharedTransformSystem _transform, TagSystem _tagSystem
+Sub: BeforeSerializationEvent->OnBeforeSave, [FollowedComponent] ComponentGetStateAttemptEvent->OnFollowedAttempt, [FollowedComponent] EntityTerminatingEvent->OnFollowedTerminating, [FollowedComponent] PolymorphedEvent->OnFollowedPolymorphed, [FollowedComponent] StationAiRemoteEntityReplacementEvent->OnFollowedStationAiRemoteEntityReplaced, [FollowerComponent] EntityTerminatingEvent->OnFollowerTerminating, [FollowerComponent] GotEquippedHandEvent->OnGotEquippedHand, [FollowerComponent] MoveInputEvent->OnFollowerMove, [FollowerComponent] PullStartedMessage->OnPullStarted
+Raise: EntityStartedFollowingEvent, EntityStoppedFollowingEvent, StartedFollowingEntityEvent, StoppedFollowingEntityEvent
+## Public
+  void StartFollowingEntity(EntityUid follower, EntityUid entity) // Makes an entity follow another entity, by parenting to it.
+  void StopFollowingEntity(EntityUid uid, EntityUid target, FollowedComponent? followed = null, bool deparent = true, bool removeComp = true) // Forces an entity to stop following another entity, if it is doing so.
+  void StopAllFollowers(EntityUid uid, FollowedComponent? followed=null) // Forces all of an entity's followers to stop following it.
+  void TransferFollowers(Entity<FollowedComponent?> from, EntityUid to) // Moves every follower of from over to to. Use this when an entity is being replaced (pol...
+  EntityUid? GetMostGhostFollowed(EntityUid? except = null) // Gets the player with the most non-admin ghosts following it. If there are multiple play...
+  EntityUid? GetRandomGhostFollowed(EntityUid? except = null) // Gets a random player that is being followed by at least one non-admin ghost.
+## Internals
+  void Initialize()
+  void OnFollowedAttempt(Entity<FollowedComponent> ent, ref ComponentGetStateAttemptEvent args)
+  void OnBeforeSave(BeforeSerializationEvent ev)
+  void OnGetAlternativeVerbs(GetVerbsEvent<AlternativeVerb> ev)
+  void OnFollowerMove(EntityUid uid, FollowerComponent component, ref MoveInputEvent args)
+  void OnPullStarted(EntityUid uid, FollowerComponent component, PullStartedMessage args)
+  void OnGotEquippedHand(EntityUid uid, FollowerComponent component, GotEquippedHandEvent args)
+  void OnFollowerTerminating(EntityUid uid, FollowerComponent component, ref EntityTerminatingEvent args)
+  void OnFollowedTerminating(EntityUid uid, FollowedComponent component, ref EntityTerminatingEvent args)
+  void OnFollowedPolymorphed(Entity<FollowedComponent> entity, ref PolymorphedEvent args)
+  void OnFollowedStationAiRemoteEntityReplaced(Entity<FollowedComponent> entity, ref StationAiRemoteEntityReplacementEvent args)
+  Dictionary<EntityUid, int> GetAllFollowed(EntityUid? except = null)

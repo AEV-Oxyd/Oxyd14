@@ -1,0 +1,8 @@
+# RuleGridsSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/RuleGridsSystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedTransformSystem _transform
+Sub: [RuleGridsComponent] AntagSelectLocationEvent->OnSelectLocation, [RuleGridsComponent] RuleLoadedGridsEvent->OnLoadedGrids
+## Internals
+  void OnLoadedGrids(Entity<RuleGridsComponent> ent, ref RuleLoadedGridsEvent args)
+  void OnSelectLocation(Entity<RuleGridsComponent> ent, ref AntagSelectLocationEvent args)

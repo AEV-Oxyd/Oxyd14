@@ -1,0 +1,8 @@
+# WeaponRandomSystem | Weapons
+Files:
+  [Server] Content.Server/Weapons/Melee/WeaponRandom/WeaponRandomSystem.cs
+Deps: IRobustRandom _random, SharedAudioSystem _audio
+Sub: [WeaponRandomComponent] MeleeHitEvent->OnMeleeHit
+## Internals
+  void Initialize()
+  void OnMeleeHit(EntityUid uid, WeaponRandomComponent component, MeleeHitEvent args)

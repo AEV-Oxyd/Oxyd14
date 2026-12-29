@@ -1,0 +1,6 @@
+# SetGodmodeEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/SetGodmodeEntityEffectSystem.cs
+Deps: SharedGodmodeSystem _godmode
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<SetGodmode> args)

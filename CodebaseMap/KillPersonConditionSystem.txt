@@ -1,0 +1,9 @@
+# KillPersonConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/KillPersonConditionSystem.cs
+Deps: EmergencyShuttleSystem _emergencyShuttle, IConfigurationManager _config, SharedMindSystem _mind, TargetObjectiveSystem _target
+Sub: [KillPersonConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, KillPersonConditionComponent comp, ref ObjectiveGetProgressEvent args)
+  float GetProgress(EntityUid target, bool requireDead, bool requireMaroon)

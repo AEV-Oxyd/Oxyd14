@@ -1,0 +1,5 @@
+# ContainerSpawnPointSystem | Spawners
+Files:
+  [Shared] Content.Shared/Spawners/EntitySystems/ContainerSpawnPointSystem.cs
+Deps: GameTicker _gameTicker, IRobustRandom _random, SharedContainerSystem _container, StationSpawningSystem _stationSpawning, StationSystem _station
+Raise: ContainerSpawnEvent

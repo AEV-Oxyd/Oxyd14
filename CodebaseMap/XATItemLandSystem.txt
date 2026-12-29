@@ -1,0 +1,6 @@
+# XATItemLandSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATItemLandSystem.cs
+## Internals
+  void Initialize()
+  void OnLand(Entity<XenoArtifactComponent> artifact, Entity<XATItemLandComponent, XenoArtifactNodeComponent> node, ref LandEvent args)

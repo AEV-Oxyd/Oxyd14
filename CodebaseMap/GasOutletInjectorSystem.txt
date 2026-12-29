@@ -1,0 +1,12 @@
+# GasOutletInjectorSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasOutletInjectorSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, NodeContainerSystem _nodeContainer, SharedAppearanceSystem _appearance
+Sub: [GasOutletInjectorComponent] ActivateInWorldEvent->OnActivate, [GasOutletInjectorComponent] AtmosDeviceUpdateEvent->OnOutletInjectorUpdated, [GasOutletInjectorComponent] MapInitEvent->OnMapInit
+## Public
+  void UpdateAppearance(EntityUid uid, GasOutletInjectorComponent component, AppearanceComponent? appearance = null)
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, GasOutletInjectorComponent component, MapInitEvent args)
+  void OnActivate(EntityUid uid, GasOutletInjectorComponent component, ActivateInWorldEvent args)
+  void OnOutletInjectorUpdated(EntityUid uid, GasOutletInjectorComponent injector, ref AtmosDeviceUpdateEvent args)

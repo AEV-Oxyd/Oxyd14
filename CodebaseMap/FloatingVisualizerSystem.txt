@@ -1,0 +1,20 @@
+# FloatingVisualizerSystem (FloatingVisualizerSystem, SharedFloatingVisualizerSystem) | Gravity
+Files:
+  [Shared] Content.Shared/Gravity/SharedFloatingVisualizerSystem.cs
+  [Client] Content.Client/Gravity/FloatingVisualizerSystem.cs
+Deps: AnimationPlayerSystem AnimationSystem, SharedGravitySystem _gravity
+Sub: [FloatingVisualsComponent] AnimationCompletedEvent->OnAnimationCompleted, [FloatingVisualsComponent] ComponentStartup->OnComponentStartup, [FloatingVisualsComponent] WeightlessnessChangedEvent->OnWeightlessnessChanged
+## Public
+[Shared]
+  void FloatAnimation(EntityUid uid, Vector2 offset, string animationKey, float animationTime, bool stop = false) // Offsets a sprite with a linear interpolation animation
+[Client]
+  void FloatAnimation(EntityUid uid, Vector2 offset, string animationKey, float animationTime, bool stop = false)
+## Internals
+[Shared]
+  void Initialize()
+  [protected] bool CanFloat(Entity<FloatingVisualsComponent> entity)
+  void OnComponentStartup(Entity<FloatingVisualsComponent> entity, ref ComponentStartup args)
+  void OnWeightlessnessChanged(Entity<FloatingVisualsComponent> entity, ref WeightlessnessChangedEvent args)
+[Client]
+  void Initialize()
+  void OnAnimationCompleted(EntityUid uid, FloatingVisualsComponent component, AnimationCompletedEvent args)

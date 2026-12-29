@@ -1,0 +1,18 @@
+# SkillSystem (SharedSkillSystem) | _Oxyd/Skills
+Files:
+  [Shared] Content.Shared/_Oxyd/Skills/SharedSkillSystem.cs
+Deps: IGameTiming timing
+Queries: MobSkillComponent sq
+Sub: [MobSkillComponent] ComponentInit->OnInit, [ToolComponent] OxydToolGetModifiersEvent->OnToolUse
+## Public
+  void ModifySkill(Entity<MobSkillComponent> ent, ProtoId<SkillPrototype> skill, int amount)
+  void ModifySkills(Entity<MobSkillComponent> ent, Dictionary<ProtoId<SkillPrototype>, int> skills)
+  BuffData AddBuff(Entity<MobSkillComponent> ent, string id, int amount,ProtoId<SkillPrototype> skill, TimeSpan? expires = null)
+  BuffData SetUniqueBuff(Entity<MobSkillComponent> ent, string id, int amount,ProtoId<SkillPrototype> skill, TimeSpan? expires)
+  void RemoveBuffs(Entity<MobSkillComponent> ent, ProtoId<SkillPrototype> proto, string id)
+  void RemoveBuff(Entity<MobSkillComponent> ent,ProtoId<SkillPrototype>proto, string id, MobSkillComponent.BuffData target)
+  void RecalculateBuffs(Entity<MobSkillComponent> ent)
+## Internals
+  void OnToolUse(Entity<ToolComponent> ent, ref OxydToolGetModifiersEvent args)
+  void OnInit(Entity<MobSkillComponent> ent, ref ComponentInit args)
+  void Update(float frameTime)

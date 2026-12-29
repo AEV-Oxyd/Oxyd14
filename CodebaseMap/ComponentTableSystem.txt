@@ -1,0 +1,8 @@
+# ComponentTableSystem (SharedComponentTableSystem) | ComponentTable
+Files:
+  [Shared] Content.Shared/ComponentTable/SharedComponentTableSystem.cs
+Deps: EntityTableSystem _entTable
+Sub: [ComponentTableComponent] MapInitEvent->OnTableInit
+## Internals
+  void Initialize()
+  void OnTableInit(Entity<ComponentTableComponent> ent, ref MapInitEvent args)

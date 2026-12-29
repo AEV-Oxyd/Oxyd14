@@ -211,7 +211,7 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
         /// <summary>
         ///     Updates a scrubber's appearance and ambience state.
         /// </summary>
-        private void UpdateState(EntityUid uid, GasVentScrubberComponent scrubber,
+        public void UpdateState(EntityUid uid, GasVentScrubberComponent scrubber,
             AppearanceComponent? appearance = null)
         {
             if (!Resolve(uid, ref appearance, false))

@@ -1,0 +1,8 @@
+# OxydDestructibleBridgeSystem | _Oxyd/Damage
+Files:
+  [Server] Content.Server/_Oxyd/Damage/OxydDestructibleBridgeSystem.cs
+Deps: DestructibleSystem _destructible
+Sub: [DestructibleComponent] OxydDamageChangedEvent->OnOxydDamageChanged
+Raise: DamageThresholdReached
+## Internals
+  void OnOxydDamageChanged(Entity<DestructibleComponent> ent, ref OxydDamageChangedEvent args)

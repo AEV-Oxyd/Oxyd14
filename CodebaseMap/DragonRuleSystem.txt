@@ -1,0 +1,9 @@
+# DragonRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/DragonRuleSystem.cs
+Deps: AntagSelectionSystem _antag, SharedMindSystem _mind, SharedRoleSystem _roleSystem, SharedTransformSystem _transform, StationSystem _station
+Sub: [DragonRoleComponent] GetBriefingEvent->UpdateBriefing, [DragonRuleComponent] AfterAntagEntitySelectedEvent->AfterAntagEntitySelected
+## Internals
+  void UpdateBriefing(Entity<DragonRoleComponent> entity, ref GetBriefingEvent args)
+  void AfterAntagEntitySelected(Entity<DragonRuleComponent> ent, ref AfterAntagEntitySelectedEvent args)
+  string MakeBriefing(EntityUid dragon)

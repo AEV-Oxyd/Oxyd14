@@ -1,0 +1,7 @@
+# StencilOverlaySystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/StencilOverlaySystem.cs
+Deps: IOverlayManager _overlay, ParallaxSystem _parallax, SharedMapSystem _map, SharedTransformSystem _transform, SpriteSystem _sprite, StatusEffectsSystem _status, WeatherSystem _weather
+## Internals
+  void Initialize()
+  void Shutdown()

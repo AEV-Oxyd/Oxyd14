@@ -1,0 +1,27 @@
+# GasVolumePumpSystem (GasVolumePumpSystem, SharedGasVolumePumpSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Piping/Binary/Systems/SharedGasVolumePumpSystem.cs
+  [Server] Content.Server/Atmos/Piping/Binary/EntitySystems/GasVolumePumpSystem.cs
+  [Client] Content.Client/Atmos/Piping/Binary/Systems/GasVolumePumpSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, DeviceNetworkSystem _deviceNetwork, ISharedAdminLogManager _adminLogger, NodeContainerSystem _nodeContainer, SharedAmbientSoundSystem _ambientSoundSystem, SharedAppearanceSystem _appearance, SharedPowerReceiverSystem _receiver, UserInterfaceSystem _ui/_userInterfaceSystem
+Sub: [GasVolumePumpComponent] AfterAutoHandleStateEvent->OnPumpState, [GasVolumePumpComponent] AtmosDeviceDisabledEvent->OnVolumePumpLeaveAtmosphere, [GasVolumePumpComponent] AtmosDeviceUpdateEvent->OnVolumePumpUpdated, [GasVolumePumpComponent] ComponentInit->OnInit, [GasVolumePumpComponent] DeviceNetworkPacketEvent<AtmosSyncPayload>->OnSyncPayload, [GasVolumePumpComponent] ExaminedEvent->OnExamined, [GasVolumePumpComponent] GasVolumePumpChangeTransferRateMessage->OnTransferRateChangeMessage, [GasVolumePumpComponent] GasVolumePumpToggleStatusMessage->OnToggleStatusMessage, [GasVolumePumpComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  [protected] void UpdateUi(Entity<GasVolumePumpComponent> entity)
+## Internals
+[Shared]
+  void Initialize()
+  void OnInit(Entity<GasVolumePumpComponent> ent, ref ComponentInit args)
+  void OnPowerChanged(Entity<GasVolumePumpComponent> ent, ref PowerChangedEvent args)
+  void OnToggleStatusMessage(EntityUid uid, GasVolumePumpComponent pump, GasVolumePumpToggleStatusMessage args)
+  void OnTransferRateChangeMessage(EntityUid uid, GasVolumePumpComponent pump, GasVolumePumpChangeTransferRateMessage args)
+  void OnExamined(EntityUid uid, GasVolumePumpComponent pump, ExaminedEvent args)
+  [protected] void UpdateAppearance(EntityUid uid, GasVolumePumpComponent? pump = null, AppearanceComponent? appearance = null)
+[Server]
+  void Initialize()
+  void OnVolumePumpUpdated(EntityUid uid, GasVolumePumpComponent pump, ref AtmosDeviceUpdateEvent args)
+  void OnVolumePumpLeaveAtmosphere(EntityUid uid, GasVolumePumpComponent pump, ref AtmosDeviceDisabledEvent args)
+  void OnSyncPayload(Entity<GasVolumePumpComponent> ent, ref DeviceNetworkPacketEvent<AtmosSyncPayload> args)
+[Client]
+  void Initialize()
+  [protected] void UpdateUi(Entity<GasVolumePumpComponent> entity)
+  void OnPumpState(Entity<GasVolumePumpComponent> ent, ref AfterAutoHandleStateEvent args)

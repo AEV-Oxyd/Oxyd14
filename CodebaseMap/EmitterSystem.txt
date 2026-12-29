@@ -1,0 +1,12 @@
+# EmitterSystem (EmitterSystem, SharedEmitterSystem) | Singularity
+Files:
+  [Shared] Content.Shared/Singularity/EntitySystems/SharedEmitterSystem.cs
+  [Server] Content.Server/Singularity/EntitySystems/EmitterSystem.cs
+Deps: LockSystem _lock, SharedPopupSystem _popup
+Sub: [EmitterComponent] GetVerbsEvent<Verb>->OnGetVerb, [EmitterComponent] SignalReceivedEvent->OnSignalReceived, [EmitterComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived
+## Internals
+[Shared]
+  void OnGetVerb(Entity<EmitterComponent> ent, ref GetVerbsEvent<Verb> args)
+[Server]
+  void OnSignalReceived(Entity<EmitterComponent> ent, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<EmitterComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)

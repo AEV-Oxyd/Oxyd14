@@ -1,0 +1,19 @@
+# ChangelingClonerSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingClonerSystem.cs
+Deps: ForensicsSystem _forensics, ISharedAdminLogManager _adminLogger, MetaDataSystem _metaData, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedChangelingIdentitySystem _changelingIdentity, SharedCloningSystem _cloning, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedVisualBodySystem _visualBody
+Sub: [ChangelingClonerComponent] AfterInteractEvent->OnAfterInteract, [ChangelingClonerComponent] ClonerDrawDoAfterEvent->OnDraw, [ChangelingClonerComponent] ClonerInjectDoAfterEvent->OnInject, [ChangelingClonerComponent] ComponentShutdown->OnShutDown, [ChangelingClonerComponent] ExaminedEvent->OnExamine
+## Public
+  bool TryDraw(Entity<ChangelingClonerComponent?> ent, EntityUid target, EntityUid user) // Start a DoAfter to draw a DNA sample from the target.
+  bool TryInject(Entity<ChangelingClonerComponent?> ent, EntityUid target, EntityUid user) // Start a DoAfter to inject a DNA sample into someone, turning them into a clone of the o...
+  void Draw(Entity<ChangelingClonerComponent?> ent, EntityUid target, EntityUid user) // Draw a DNA sample from the target. This will create a clone stored on a paused map for...
+  void Inject(Entity<ChangelingClonerComponent?> ent, EntityUid target, EntityUid user) // Inject a DNA sample into someone, turning them into a clone of the original.
+  void Reset(Entity<ChangelingClonerComponent?> ent, EntityUid? user) // Purge the stored DNA and allow to draw again.
+## Internals
+  void Initialize()
+  void OnShutDown(Entity<ChangelingClonerComponent> ent, ref ComponentShutdown args)
+  void OnExamine(Entity<ChangelingClonerComponent> ent, ref ExaminedEvent args)
+  void OnGetVerbs(Entity<ChangelingClonerComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnAfterInteract(Entity<ChangelingClonerComponent> ent, ref AfterInteractEvent args)
+  void OnDraw(Entity<ChangelingClonerComponent> ent, ref ClonerDrawDoAfterEvent args)
+  void OnInject(Entity<ChangelingClonerComponent> ent, ref ClonerInjectDoAfterEvent args)

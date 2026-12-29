@@ -1,0 +1,6 @@
+# EntityTargetSystem | Objectives
+Files:
+  [Shared] Content.Shared/Objectives/Systems/GenericTargetSystem.Entity.cs
+## Public
+  HashSet<EntityUid> GetEntities(EntityUid? exclude = null, params EntityCondition[] conditions)
+  void AddEntities(HashSet<EntityUid> entities, EntityUid? exclude = null, params EntityCondition[] conditions)

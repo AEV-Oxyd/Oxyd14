@@ -1,0 +1,12 @@
+# ChangelingObjectiveSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/ChangelingObjectiveSystem.cs
+Deps: NumberObjectiveSystem _number, SharedMindSystem _mind
+Sub: ChangelingDevouredEvent->OnChangelingDevoured, ChangelingGainedOrUpdatedIdentityEvent->OnChangelingGainedOrUpdatedIdentity, [ChangelingMostIdentitiesConditionComponent] ObjectiveGetProgressEvent->OnGetMostIdentitiesProgress, [ChangelingUniqueIdentityConditionComponent] ObjectiveGetProgressEvent->OnGetUniqueIdentitiesProgress
+## Internals
+  void OnChangelingDevoured(ref ChangelingDevouredEvent args)
+  void OnChangelingGainedOrUpdatedIdentity(ref ChangelingGainedOrUpdatedIdentityEvent args)
+  void OnGetUniqueIdentitiesProgress(Entity<ChangelingUniqueIdentityConditionComponent> ent, ref ObjectiveGetProgressEvent args)
+  void OnGetMostIdentitiesProgress(Entity<ChangelingMostIdentitiesConditionComponent> ent, ref ObjectiveGetProgressEvent args)
+  float GetUniqueIdentitiesProgress(EntityUid mind, int target, bool requireDevour)
+  float GetMostIdentitiesProgress(EntityUid mind, bool requireDevour)

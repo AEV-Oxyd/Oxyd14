@@ -1,0 +1,10 @@
+# FleetingClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/FleetingClothingSystem.cs
+Deps: ClothingSystem _clothing, IGameTiming _timing, INetManager _net, SharedAudioSystem _audio, SharedDestructibleSystem _destructibleSystem, SharedPopupSystem _popup
+Sub: [FleetingClothingComponent] BeforeGettingUnequippedEvent->OnBeforeGettingUnequipped, [FleetingClothingComponent] ExaminedEvent->OnExamine, [FleetingClothingComponent] GotUnequippedEvent->OnGotUnequipped
+## Internals
+  void Initialize()
+  void OnExamine(Entity<FleetingClothingComponent> ent, ref ExaminedEvent args)
+  void OnBeforeGettingUnequipped(Entity<FleetingClothingComponent> ent, ref BeforeGettingUnequippedEvent args)
+  void OnGotUnequipped(Entity<FleetingClothingComponent> ent, ref GotUnequippedEvent args)

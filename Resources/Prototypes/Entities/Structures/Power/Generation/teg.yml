@@ -60,6 +60,8 @@
     - type: AtmosDevice
     - type: TegGenerator
       thermalEfficiency: 1
+      maxPowerOutput: 10000000
+      overheatTemperature: 6273.15
 
     - type: DeviceNetwork
       deviceNetId: AtmosDevices
@@ -83,12 +85,30 @@
           component: TegCirculator
           offset: 0, 1
           rotation: 90
+          allowFlippedRotation: true
           ghostProto: TegCirculator
         enum.TegParts.CirculatorB:
           component: TegCirculator
           offset: 0, -1
           rotation: -90
+          allowFlippedRotation: true
           ghostProto: TegCirculator
+
+    - type: Destructible
+      thresholds:
+      - trigger:
+          !type:DamageTrigger
+          damage: 175
+        behaviors:
+        - !type:PlaySoundBehavior
+          sound:
+            collection: MetalBreak
+        - !type:ExplodeBehavior
+    - type: Explosive
+      explosionType: Default
+      maxIntensity: 100
+      intensitySlope: 2
+      totalIntensity: 200
 
     - type: Appearance
     - type: ApcPowerReceiver

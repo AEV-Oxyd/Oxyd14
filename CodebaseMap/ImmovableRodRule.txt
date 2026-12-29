@@ -1,0 +1,6 @@
+# ImmovableRodRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/ImmovableRodRule.cs
+Deps: EntityTableSystem _entityTable, GunSystem _gun, SharedTransformSystem _transform
+## Internals
+  [protected] void Started(Entity<ImmovableRodRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)

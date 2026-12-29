@@ -1,0 +1,5 @@
+# BurnStateVisualizerSystem | Smoking
+Files:
+  [Client] Content.Client/Smoking/BurnStateVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, BurnStateVisualsComponent component, ref AppearanceChangeEvent args)

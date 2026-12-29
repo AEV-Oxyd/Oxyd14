@@ -1,0 +1,27 @@
+# AmeControllerSystem | Ame
+Files:
+  [Server] Content.Server/Ame/EntitySystems/AmeControllerSystem.cs
+Deps: AppearanceSystem _appearanceSystem, IAdminLogManager _adminLogger, IGameTiming _gameTiming, ItemSlotsSystem _itemSlots, SharedAudioSystem _audioSystem, UserInterfaceSystem _userInterfaceSystem
+Sub: [AmeControllerComponent] ComponentInit->OnInit, [AmeControllerComponent] ComponentRemove->OnRemove, [AmeControllerComponent] EntInsertedIntoContainerMessage->OnItemSlotChanged, [AmeControllerComponent] EntRemovedFromContainerMessage->OnItemSlotChanged, [AmeControllerComponent] PowerChangedEvent->OnPowerChanged, [AmeControllerComponent] UiButtonPressedMessage->OnUiButtonPressed
+## Public
+  void UpdateUi(EntityUid uid, AmeControllerComponent? controller = null)
+  void TryEject(EntityUid uid, EntityUid? user = null, AmeControllerComponent? controller = null)
+  void SetInjecting(EntityUid uid, bool value, EntityUid? user = null, AmeControllerComponent? controller = null)
+  void ToggleInjecting(EntityUid uid, EntityUid? user = null, AmeControllerComponent? controller = null)
+  void SetInjectionAmount(EntityUid uid, int value, EntityUid? user = null, AmeControllerComponent? controller = null)
+  void AdjustInjectionAmount(EntityUid uid, int delta, EntityUid? user = null, AmeControllerComponent? controller = null)
+  int GetMaxInjectionAmount(Entity<AmeControllerComponent> ent)
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, AmeControllerComponent component, ComponentInit args)
+  void Update(float frameTime)
+  void OnRemove(EntityUid uid, AmeControllerComponent component, ComponentRemove args)
+  void OnItemSlotChanged(EntityUid uid, AmeControllerComponent component, ContainerModifiedMessage args)
+  void UpdateController(EntityUid uid, TimeSpan curTime, AmeControllerComponent? controller = null, NodeContainerComponent? nodes = null)
+  AmeControllerBoundUserInterfaceState GetUiState(EntityUid uid, AmeControllerComponent controller)
+  bool IsMasterController(EntityUid uid)
+  bool TryGetAMENodeGroup(EntityUid uid, [MaybeNullWhen(false)] out AmeNodeGroup group, NodeContainerComponent? nodes = null)
+  void UpdateDisplay(EntityUid uid, int stability, AmeControllerComponent? controller = null, AppearanceComponent? appearance = null)
+  void OnPowerChanged(EntityUid uid, AmeControllerComponent comp, ref PowerChangedEvent args)
+  void OnUiButtonPressed(EntityUid uid, AmeControllerComponent comp, UiButtonPressedMessage msg)
+  bool PlayerCanUseController(EntityUid uid, EntityUid playerEntity, bool needsPower = true, AmeControllerComponent? controller = null)

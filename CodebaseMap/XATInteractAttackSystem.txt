@@ -1,0 +1,13 @@
+# XATInteractAttackSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATInteractAttackSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, IRobustRandom _random, SharedPopupSystem _popup
+Sub: [XATInteractAttackComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<XATInteractAttackComponent> ent, ref MapInitEvent args)
+  void OnAttacked(Entity<XenoArtifactComponent> artifact, Entity<XATInteractAttackComponent, XenoArtifactNodeComponent> node, ref AttackedEvent args)
+  void OnStartCollide(Entity<XenoArtifactComponent> artifact, Entity<XATInteractAttackComponent, XenoArtifactNodeComponent> node, ref StartCollideEvent args)
+  void OnHitscan(Entity<XenoArtifactComponent> artifact, Entity<XATInteractAttackComponent, XenoArtifactNodeComponent> node, ref HitscanRaycastStrikeEvent args)
+  bool DoTriggerCountdown(Entity<XATInteractAttackComponent> ent, EntityUid artifact, EntityUid? user)
+  void SetMaxCount(Entity<XATInteractAttackComponent> ent)

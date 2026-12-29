@@ -1,0 +1,6 @@
+# LethalDamageEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Damage/LethalDamageEntityEffectSystem.cs
+Deps: SharedSuicideSystem _suicide
+## Internals
+  [protected] void Effect(Entity<DamageableComponent> entity, ref EntityEffectEvent<LethalDamage> args)

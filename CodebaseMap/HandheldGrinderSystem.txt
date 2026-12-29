@@ -1,0 +1,11 @@
+# HandheldGrinderSystem | Kitchen
+Files:
+  [Shared] Content.Shared/Kitchen/EntitySystems/HandheldGrinderSystem.cs
+Deps: INetManager _net, SharedAudioSystem _audio, SharedDestructibleSystem _destructibleSystem, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedPuddleSystem _puddle, SharedReagentGrinderSystem _reagentGrinder, SharedSolutionContainerSystem _solution, SharedStackSystem _stackSystem
+Sub: [HandheldGrinderComponent] EntRemovedFromContainerMessage->OnGrinderRemoved, [HandheldGrinderComponent] HandheldGrinderDoAfterEvent->OnHandheldDoAfter, [HandheldGrinderComponent] InteractUsingEvent->OnInteractUsing
+## Public
+  bool CanGrinderBeUsed(Entity<HandheldGrinderComponent> ent, EntityUid item, [NotNullWhen(false)] out string? reason) // Checks whether the respective handheld grinder can currently be used.
+## Internals
+  void OnGrinderRemoved(Entity<HandheldGrinderComponent> entity, ref EntRemovedFromContainerMessage args)
+  void OnInteractUsing(Entity<HandheldGrinderComponent> ent, ref InteractUsingEvent args)
+  void OnHandheldDoAfter(Entity<HandheldGrinderComponent> ent, ref HandheldGrinderDoAfterEvent args)

@@ -1,0 +1,6 @@
+# PlantAffectGrowthEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAffectGrowthEntityEffectSystem.cs
+Deps: PlantHarvestSystem _plantHarvest, PlantHolderSystem _plantHolder
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantAffectGrowth> args)

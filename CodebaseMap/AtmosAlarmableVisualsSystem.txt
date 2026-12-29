@@ -1,0 +1,5 @@
+# AtmosAlarmableVisualsSystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/Monitor/AtmosAlarmableVisualsSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, AtmosAlarmableVisualsComponent component, ref AppearanceChangeEvent args)

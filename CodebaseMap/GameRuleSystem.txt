@@ -1,0 +1,26 @@
+# GameRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/GameRuleSystem.{cs, Utility.cs}
+Deps: GameTicker GameTicker, IGameTiming Timing, IRobustRandom RobustRandom
+Queries: T RuleQuery
+Sub: RoundEndTextAppendEvent->OnRoundEndTextAppend, [T] GameRuleAddedEvent->OnGameRuleAdded, [T] GameRuleEndedEvent->OnGameRuleEnded, [T] GameRuleStartedEvent->OnGameRuleStarted
+## Public
+  [protected] void Added(EntityUid uid, T component, GameRuleComponent gameRule, GameRuleAddedEvent args) // Called when the gamerule is added.
+  [protected] void Added(Entity<T, GameRuleComponent> rule, ref GameRuleAddedEvent args) // Called when the gamerule is added.
+  [protected] void Started(EntityUid uid, T component, GameRuleComponent gameRule, GameRuleStartedEvent args) // Called when the gamerule begins.
+  [protected] void Started(Entity<T, GameRuleComponent> rule, ref GameRuleStartedEvent args) // Called when the gamerule begins.
+  [protected] void Ended(Entity<T> rule, ref GameRuleEndedEvent args) // Called when the gamerule is added
+  [protected] void AppendRoundEndText(Entity<T> rule, ref RoundEndTextAppendEvent args) // w Called at the end of a round when text needs to be added for a game rule.
+  [protected] void ActiveTick(EntityUid uid, T component, GameRuleComponent gameRule, float frameTime) // Called on an active gamerule entity in the Update function
+## Internals
+  [protected] EntityQueryEnumerator<T, ActiveGameRuleComponent, GameRuleComponent> QueryActiveRules()
+  [protected] EntityQueryEnumerator<T, DelayedStartRuleComponent, GameRuleComponent> QueryDelayedRules()
+  [protected] EntityQueryEnumerator<T, GameRuleComponent> QueryAllRules()
+  [protected] void ForceEndSelf(Entity<GameRuleComponent?> entity)
+  [protected] void ForceEndSelf(EntityUid uid, GameRuleComponent? component = null)
+  void Initialize()
+  void OnGameRuleAdded(Entity<T> entity, ref GameRuleAddedEvent args)
+  void OnGameRuleStarted(Entity<T> entity, ref GameRuleStartedEvent args)
+  void OnGameRuleEnded(Entity<T> entity, ref GameRuleEndedEvent args)
+  void OnRoundEndTextAppend(ref RoundEndTextAppendEvent ev)
+  void Update(float frameTime)

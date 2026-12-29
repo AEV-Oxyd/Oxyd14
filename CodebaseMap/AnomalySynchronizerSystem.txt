@@ -1,0 +1,19 @@
+# AnomalySynchronizerSystem | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/AnomalySynchronizerSystem.cs
+Deps: AnomalySystem _anomaly, DeviceLinkSystem _deviceLink, EntityLookupSystem _entityLookup, IGameTiming _timing, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedPowerReceiverSystem _power, SharedTransformSystem _transform
+Sub: AnomalyPulseEvent->OnAnomalyPulse, AnomalySeverityChangedEvent->OnAnomalySeverityChanged, AnomalyStabilityChangedEvent->OnAnomalyStabilityChanged, [AnomalySynchronizerComponent] ExaminedEvent->OnExamined, [AnomalySynchronizerComponent] InteractHandEvent->OnInteractHand, [AnomalySynchronizerComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  bool TryAttachNearbyAnomaly(Entity<AnomalySynchronizerComponent> ent, EntityUid? user = null) // If powered, try to attach a nearby anomaly.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnPowerChanged(Entity<AnomalySynchronizerComponent> ent, ref PowerChangedEvent args)
+  void OnExamined(Entity<AnomalySynchronizerComponent> ent, ref ExaminedEvent args)
+  void OnGetInteractionVerbs(Entity<AnomalySynchronizerComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void OnInteractHand(Entity<AnomalySynchronizerComponent> ent, ref InteractHandEvent args)
+  void ConnectToAnomaly(Entity<AnomalySynchronizerComponent> ent, Entity<AnomalyComponent> anomaly, EntityUid? user = null)
+  void DisconnectFromAnomaly(Entity<AnomalySynchronizerComponent> ent, EntityUid? user = null)
+  void OnAnomalyPulse(ref AnomalyPulseEvent args)
+  void OnAnomalySeverityChanged(ref AnomalySeverityChangedEvent args)
+  void OnAnomalyStabilityChanged(ref AnomalyStabilityChangedEvent args)

@@ -1,0 +1,6 @@
+# SolutionItemStatusSystem | Chemistry
+Files:
+  [Client] Content.Client/Chemistry/EntitySystems/SolutionItemStatusSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainerSystem
+## Internals
+  void Initialize()

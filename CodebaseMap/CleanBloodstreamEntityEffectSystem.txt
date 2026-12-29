@@ -1,0 +1,6 @@
+# CleanBloodstreamEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/CleanBloodstreamEntityEffectSystem.cs
+Deps: BloodstreamSystem _bloodstream
+## Internals
+  [protected] void Effect(Entity<BloodstreamComponent> entity, ref EntityEffectEvent<CleanBloodstream> args)

@@ -1,0 +1,10 @@
+# PowerSinkSystem | PowerSink
+Files:
+  [Server] Content.Server/PowerSink/PowerSinkSystem.cs
+Deps: BatterySystem _battery, ChatSystem _chat, ExplosionSystem _explosionSystem, IGameTiming _gameTiming, ServerStationSystem _station, SharedAudioSystem _audio
+Sub: [PowerSinkComponent] ExaminedEvent->OnExamine
+## Internals
+  void Initialize()
+  void OnExamine(EntityUid uid, PowerSinkComponent component, ExaminedEvent args)
+  void Update(float frameTime)
+  void NotifyStationOfImminentExplosion(EntityUid uid, PowerSinkComponent powerSinkComponent)

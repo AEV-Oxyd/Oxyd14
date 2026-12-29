@@ -1,0 +1,7 @@
+# RCDConstructionGhostSystem | RCD
+Files:
+  [Client] Content.Client/RCD/RCDConstructionGhostSystem.cs
+Deps: HandsSystem _hands, IPlacementManager _placementManager, IPlayerManager _playerManager
+Raise: RCDConstructionGhostRotationEvent
+## Internals
+  void Update(float frameTime)

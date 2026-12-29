@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Graphics;
 using Content.Shared.Light.Components;
 using Robust.Client.Graphics;
@@ -37,6 +38,11 @@ public sealed partial class SunShadowOverlay : Overlay
     }
 
     private List<Entity<MapGridComponent>> _grids = new();
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye is not OxydZEye { IsPrimary: false };
+    }
 
     protected override void Draw(in OverlayDrawArgs args)
     {

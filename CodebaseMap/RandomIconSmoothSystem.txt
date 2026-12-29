@@ -1,0 +1,9 @@
+# RandomIconSmoothSystem (RandomIconSmoothSystem, SharedRandomIconSmoothSystem) | IconSmoothing
+Files:
+  [Shared] Content.Shared/IconSmoothing/SharedRandomIconSmoothSystem.cs
+  [Server] Content.Server/IconSmoothing/RandomIconSmoothSystem.cs
+Deps: IRobustRandom _random, SharedAppearanceSystem _appearance
+Sub: [RandomIconSmoothComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<RandomIconSmoothComponent> ent, ref MapInitEvent args)

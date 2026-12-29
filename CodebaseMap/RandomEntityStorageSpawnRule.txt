@@ -1,0 +1,6 @@
+# RandomEntityStorageSpawnRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/RandomEntityStorageSpawnRule.cs
+Deps: EntityStorageSystem _entityStorage
+## Internals
+  [protected] void Started(Entity<RandomEntityStorageSpawnRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

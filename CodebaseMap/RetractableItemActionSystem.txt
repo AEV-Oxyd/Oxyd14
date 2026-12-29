@@ -1,0 +1,14 @@
+# RetractableItemActionSystem | RetractableItemAction
+Files:
+  [Shared] Content.Shared/RetractableItemAction/RetractableItemActionSystem.cs
+Deps: SharedActionsSystem _actions, SharedAudioSystem _audio, SharedContainerSystem _containers, SharedHandsSystem _hands, SharedPopupSystem _popups
+Sub: [ActionRetractableItemComponent] ComponentShutdown->OnActionSummonedShutdown, [RetractableItemActionComponent] MapInitEvent->OnActionInit, [RetractableItemActionComponent] OnRetractableItemActionEvent->OnRetractableItemAction
+## Internals
+  void Initialize()
+  void OnActionInit(Entity<RetractableItemActionComponent> ent, ref MapInitEvent args)
+  void OnRetractableItemAction(Entity<RetractableItemActionComponent> ent, ref OnRetractableItemActionEvent args)
+  void OnActionSummonedShutdown(Entity<ActionRetractableItemComponent> ent, ref ComponentShutdown args)
+  void OnItemHandcuffed(Entity<ActionRetractableItemComponent> ent, ref BeforeTargetHandcuffedEvent args)
+  void PopulateActionItem(Entity<RetractableItemActionComponent?> ent)
+  void RetractRetractableItem(EntityUid user, EntityUid item, Entity<RetractableItemActionComponent?> action)
+  void SummonRetractableItem(EntityUid holder, EntityUid item, string hand, Entity<RetractableItemActionComponent?> action)

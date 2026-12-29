@@ -1,0 +1,6 @@
+# ScreechOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/ScreechOnTriggerSystem.cs
+Deps: ScreechSystem _screech
+## Internals
+  [protected] void OnTrigger(Entity<ScreechOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

@@ -1,0 +1,5 @@
+# SmesVisualizerSystem | Power
+Files:
+  [Client] Content.Client/Power/SMES/SmesSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, SmesComponent comp, ref AppearanceChangeEvent args)

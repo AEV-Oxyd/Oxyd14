@@ -1,0 +1,6 @@
+# SpawnEntityEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/EntitySpawning/SpawnEntityEntityEffectSystem.cs
+Deps: INetManager _net
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<SpawnEntity> args)

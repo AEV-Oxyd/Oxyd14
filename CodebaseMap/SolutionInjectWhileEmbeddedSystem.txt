@@ -1,0 +1,10 @@
+# SolutionInjectWhileEmbeddedSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/SolutionInjectWhileEmbeddedSystem.cs
+Deps: IGameTiming _gameTiming
+Sub: [SolutionInjectWhileEmbeddedComponent] MapInitEvent->OnMapInit
+Raise: InjectOverTimeEvent
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<SolutionInjectWhileEmbeddedComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)

@@ -1,0 +1,6 @@
+# ServerGunChargeDecaySystem | _Oxyd/Guns
+Files:
+  [Server] Content.Server/_Oxyd/Guns/ServerGunChargeDecaySystem.cs
+Raise: SetGunChargeEvent
+## Internals
+  void Update(float frameTime)

@@ -1,0 +1,11 @@
+# CrewMonitoringConsoleSystem | Medical
+Files:
+  [Server] Content.Server/Medical/CrewMonitoring/CrewMonitoringConsoleSystem.cs
+Deps: PowerCellSystem _cell, StationSystem _station, UserInterfaceSystem _uiSystem
+Sub: [CrewMonitoringConsoleComponent] BoundUIOpenedEvent->OnUIOpened, [CrewMonitoringConsoleComponent] ComponentRemove->OnRemove, [CrewMonitoringConsoleComponent] DeviceNetworkPacketEvent<BroadcastSuitSensorStatePayload>->OnSuitSensorBroadcast
+## Internals
+  void Initialize()
+  void OnRemove(EntityUid uid, CrewMonitoringConsoleComponent component, ComponentRemove args)
+  void OnSuitSensorBroadcast(Entity<CrewMonitoringConsoleComponent> ent, ref DeviceNetworkPacketEvent<BroadcastSuitSensorStatePayload> args)
+  void OnUIOpened(EntityUid uid, CrewMonitoringConsoleComponent component, BoundUIOpenedEvent args)
+  void UpdateUserInterface(EntityUid uid, CrewMonitoringConsoleComponent? component = null)

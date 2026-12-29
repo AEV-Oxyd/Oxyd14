@@ -1,0 +1,7 @@
+// Lossless raw copy of premultiplied RGBA pixels between multi-Z render targets (no blending).
+light_mode unshaded;
+blend_mode none;
+
+void fragment() {
+    COLOR = zTexture(UV);
+}

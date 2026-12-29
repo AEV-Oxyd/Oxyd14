@@ -1,0 +1,19 @@
+# KioskOsSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/KioskOsSystem.cs
+Deps: AccessReaderSystem _accessReader, ComputerRateLimitSystem _rateLimit, OxydComputerSystem _computer, SharedAudioSystem _audio, SharedHandsSystem _hands, SharedIdCardSystem _idCard, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui
+Queries: ComputerStatsComponent _statsQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: [KioskOsProgramComponent] ComputerHardwareChangedEvent->OnKioskHardwareChanged, [KioskOsProgramComponent] OsActiveChildChangedEvent->OnKioskActiveChildChanged, [KioskOsProgramComponent] ProgramActivatedEvent->OnKioskActivated, [KioskOsProgramComponent] ProgramCardScannedEvent->OnKioskCardScanned, [KioskOsProgramComponent] ProgramStartupEvent->OnKioskStartup
+## Public
+  void TrySwipeAuthFromActor(Entity<KioskOsProgramComponent> ent, EntityUid actor)
+## Internals
+  void Initialize()
+  void OnKioskStartup(Entity<KioskOsProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnKioskActivated(Entity<KioskOsProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnKioskHardwareChanged(Entity<KioskOsProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnKioskActiveChildChanged(Entity<KioskOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
+  void OnKioskCardScanned(Entity<KioskOsProgramComponent> ent, ref ProgramCardScannedEvent args)
+  void OnKioskBuiOpened(Entity<KioskOsProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnKioskSwipeAuth(Entity<KioskOsProgramComponent> ent, ref KioskOsSwipeAuthMessage args)
+  void TryUnlockKioskWithCard(Entity<KioskOsProgramComponent> ent, EntityUid compUid, EntityUid cardUid, EntityUid actor)
+  void UpdateKioskUi(EntityUid progUid)

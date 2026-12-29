@@ -1,0 +1,11 @@
+# IgniteOnBuckleSystem | Buckle
+Files:
+  [Server] Content.Server/Buckle/Systems/IgniteOnBuckleSystem.cs
+Deps: FlammableSystem _flammable, IGameTiming _timing
+Sub: [ActiveIgniteOnBuckleComponent] MapInitEvent->ActiveOnInit, [IgniteOnBuckleComponent] StrappedEvent->OnStrapped, [IgniteOnBuckleComponent] UnstrappedEvent->OnUnstrapped
+## Internals
+  void Initialize()
+  void OnStrapped(Entity<IgniteOnBuckleComponent> ent, ref StrappedEvent args)
+  void ActiveOnInit(Entity<ActiveIgniteOnBuckleComponent> ent, ref MapInitEvent args)
+  void OnUnstrapped(Entity<IgniteOnBuckleComponent> ent, ref UnstrappedEvent args)
+  void Update(float frameTime)

@@ -1,0 +1,5 @@
+# AddComponentsEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/AddComponentsEntityEffectSystem.cs
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<AddComponents> args)

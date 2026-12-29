@@ -1,0 +1,12 @@
+# RandomGiftSystem | Holiday
+Files:
+  [Server] Content.Server/Holiday/Christmas/RandomGiftSystem.cs
+Deps: AudioSystem _audio, EntityWhitelistSystem _whitelistSystem, HandsSystem _hands, IAdminLogManager _adminLogger, IRobustRandom _random, SharedTransformSystem _transform
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded, [RandomGiftComponent] ExaminedEvent->OnExamined, [RandomGiftComponent] MapInitEvent->OnGiftMapInit, [RandomGiftComponent] UseInHandEvent->OnUseInHand
+## Internals
+  void Initialize()
+  void OnExamined(EntityUid uid, RandomGiftComponent component, ExaminedEvent args)
+  void OnUseInHand(EntityUid uid, RandomGiftComponent component, UseInHandEvent args)
+  void OnGiftMapInit(EntityUid uid, RandomGiftComponent component, MapInitEvent args)
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs obj)
+  void BuildIndex()

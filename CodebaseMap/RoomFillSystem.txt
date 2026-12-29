@@ -1,0 +1,8 @@
+# RoomFillSystem | Procedural
+Files:
+  [Server] Content.Server/Procedural/RoomFillSystem.cs
+Deps: DungeonSystem _dungeon, IRobustRandom _random, SharedMapSystem _maps
+Sub: [RoomFillComponent] MapInitEvent->OnRoomFillMapInit
+## Internals
+  void Initialize()
+  void OnRoomFillMapInit(EntityUid uid, RoomFillComponent component, MapInitEvent args)

@@ -1,0 +1,10 @@
+# FoamVisualizerSystem | Chemistry
+Files:
+  [Client] Content.Client/Chemistry/Visualizers/FoamVisualizerSystem.cs
+Deps: IGameTiming _timing
+Sub: [FoamVisualsComponent] AnimationCompletedEvent->OnAnimationComplete, [FoamVisualsComponent] ComponentInit->OnComponentInit
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnComponentInit(EntityUid uid, FoamVisualsComponent comp, ComponentInit args)
+  void OnAnimationComplete(EntityUid uid, FoamVisualsComponent component, AnimationCompletedEvent args)

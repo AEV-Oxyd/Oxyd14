@@ -1,0 +1,2436 @@
+# Oxyd14 CodebaseMap Index (1731 systems)
+# Direct lookup: read CodebaseMap/<SystemName>.txt (strip leading 'Shared', e.g. SharedHandsSystem -> HandsSystem.txt).
+# Discovery: grep this file by domain/system/component, or grep CodebaseMap/ for any event or method name.
+
+[_Oxyd/Armour]
+  OxydArmourSystem [Shared] — InventoryComponent, OxydArmourComponent
+
+[_Oxyd/Chat]
+  ChatSystem [Shared/Server/Client] — GhostHearingComponent, LanguageKnowledgeComponent
+
+[_Oxyd/ComputerSystems]
+  DigitalDataSystem [Shared] — DigitalDataHolderComponent
+
+[_Oxyd/Computers]
+  AccessEncoderSystem [Server] — AccessEncoderProgramComponent, IdCardComponent, OxydComputerComponent, PdaComponent
+  AnalysisConsoleProgramSystem [Server] — AnalysisConsoleComponent, AnalysisConsoleProgramComponent, ArtifactAnalyzerComponent, DeviceLinkSinkComponent
+  ChemDispenserProgramSystem [Server] — ChemDispenserProgramComponent, ChemRecipeCreatorProgramComponent, OxydComputerComponent, ProgramComponent
+  ChemMasterProgramSystem [Server] — ChemMasterProgramComponent, ChemMixerProgramComponent, ProgramComponent
+  ClientComputerUiSystem [Client] — DamageableComponent, OxydComputerComponent, OxydDamageableComponent, ProgramComponent
+  ClientRemoteScreenSystem [Client] — EmbeddedComputerHostComponent, UserInterfaceComponent
+  CloningConsoleProgramSystem [Server] — ActiveCloningPodComponent, CloningConsoleComponent, CloningConsoleProgramComponent, CloningPodComponent
+  ComputerCardReaderSystem [Server] — ComputerIdCardSlotModuleComponent, EmbeddedComputerHostComponent, IdCardComponent, OxydComputerComponent
+  ComputerRateLimitSystem [Server] — ActorComponent
+  CryoPodProgramSystem [Server] — CryoPodComponent, CryoPodProgramComponent, OxydComputerComponent, ProgramComponent
+  DataServerSystem [Server] — ComputerStatsComponent, DataServerComponent, OxydComputerComponent, TerminalProgramComponent
+  DeviceGuidSystem [Server] — DeviceGuidComponent, EmbeddedComputerHostComponent, TransformComponent
+  DeviceProgramsSystem [Server] — AirAlarmComponent, ApcComponent, ApcControlProgramComponent, AtmosControlProgramComponent
+  DownloadServerProgramSystem [Server] — DownloadServerProgramComponent, ProgramComponent
+  DownloaderSystem [Server] — DataServerComponent, DownloaderProgramComponent, ProgramComponent
+  EmbeddedComputerHostSystem [Shared] — EmbeddedComputerHostComponent, OxydComputerComponent
+  FileBrowserSystem [Server] — FileBrowserProgramComponent, ProgramComponent
+  FileSystemSystem [Shared] — FileSystemComponent, MapComponent, MapGridComponent, TransformComponent
+  HardwareDebuggerSystem [Server] — HardwareDebuggerComponent
+  IdModifierSystem [Server] — AccessComponent, IdCardComponent, IdModifierProgramComponent, OxydComputerComponent
+  KioskOsSystem [Server] — ComputerStatsComponent, KioskOsProgramComponent, OxydComputerComponent, ProgramComponent
+  NetworkBandwidthSystem [Server] — ActiveProgramTransfersComponent, ActiveRouterTransferQueueComponent, ApcPowerReceiverComponent, ComputerStatsComponent
+  NetworkCommandSystem [Server] — OxydComputerComponent
+  NetworkCoreOsSystem [Server] — ComputerStatsComponent, NetworkCoreOsProgramComponent, NetworkRouterComponent, OxydComputerComponent
+  NetworkMasterSystem [Server] — DeviceGuidComponent, MapGridComponent, NetworkMasterProgramComponent, NetworkRouterComponent
+  NetworkRouterSystem [Server] — AccessReaderComponent, ActiveMobileNetworkEndpointComponent, ActiveNetworkConnectionsComponent, ActiveOpenPacketSnifferUiComponent
+  NewsProgramsSystem [Server] — NewsReaderProgramComponent, NewsServiceProgramComponent, NewsWriterProgramComponent, OxydComputerComponent
+  OsProgramSystem [Server] — ComputerStatsComponent, EmbeddedOsProgramComponent, OsProgramComponent, OsShellComponent
+  OxydCameraSystem [Server] — ActiveSeenByComponent, ApcPowerReceiverComponent, EmpDisabledComponent, MobStateComponent
+  OxydComputerSystem [Server] — ComputerStatsComponent, DeviceLinkSinkComponent, DeviceLinkSourceComponent, EmbeddedComputerHostComponent
+  PdaOsSystem [Server] — ComputerStatsComponent, IdCardComponent, OsShellComponent, OxydComputerComponent
+  PhysicalDebugControllerSystem [Server] — EmbeddedComputerHostComponent, OxydComputerComponent, PhysicalDebugControllerComponent, TerminalProgramComponent
+  RecordSyncProgramSystem [Server] — ProgramComponent, RecordSyncProgramComponent
+  RecordsProgramsSystem [Server] — CriminalRecordsProgramComponent, OxydComputerComponent, ProgramComponent, StationRecordsProgramComponent
+  RemoteScreenSystem [Shared] — ActiveRemoteScreenViewerComponent, EmbeddedComputerHostComponent
+  ResearchConsoleProgramSystem [Server] — AccessReaderComponent, OxydComputerComponent, ProgramComponent, ResearchConsoleProgramComponent
+  RoboticsControlProgramSystem [Server] — AccessReaderComponent, OxydComputerComponent, ProgramComponent, RoboticsConsoleComponent
+  SecurityLockSystem [Server] — OxydComputerComponent, PdaComponent, ProgramComponent, SecurityLockProgramComponent
+  ServerOsSystem [Server] — ComputerStatsComponent, DataServerOsProgramComponent, OsShellComponent, OxydComputerComponent
+  ServerRemoteScreenSystem [Server] — ActiveRemoteScreenViewerComponent
+  SimpleServiceProgramSystem [Server] — ProgramComponent, SimpleServiceProgramComponent
+  StationAppsSystem [Server] — AstroNavProgramComponent, CargoOrdersProgramComponent, CommsConsoleProgramComponent, CrewManifestProgramComponent
+  TerminalSystem [Server] — OxydComputerComponent, PhysicalDebugControllerComponent, ProgramComponent, TerminalProgramComponent
+  ThermomachineProgramSystem [Server] — ApcPowerReceiverComponent, GasThermoMachineComponent, OxydComputerComponent, ProgramComponent
+  VendingProgramSystem [Server] — KioskOsProgramComponent, OxydComputerComponent, ProgramComponent, VendingProgramComponent
+
+[_Oxyd/Damage]
+  OxydDamageBridgeSystem [Shared] — DamageableComponent
+  OxydDamageModifiersBridgeSystem [Shared] — BlockingUserComponent, GodmodeComponent, MobStateComponent, StatusEffectContainerComponent
+  OxydDamageSystem [Shared] — OxydDamageableComponent
+  OxydDestructibleBridgeSystem [Server] — DestructibleComponent
+  OxydMobThresholdSystem [Shared] — OxydMobThresholdsComponent
+
+[_Oxyd/Framework]
+  BundleSystem [Shared] — BundableComponent, BundleComponent, BundleGenericInteractionComponent
+  ClientOxydPredContainerSystem [Client]
+  ComponentLifecycleDispatchSystem [Server]
+  InventorySystem [Shared] — InventoryComponent
+  OxydObjectiveMonitorSystem [Server] — ObjectiveEventOnCompleteComponent
+  OxydPredContainerSystem [Shared] — OxydPredContComponent
+  OxydVirtualSystem [Shared]
+  RadialMenuSystem [Shared]
+  ServerOxydHelpers [Server]
+  ServerRadialMenuSystem [Server]
+  SharedOxydHelpers [Shared]
+  TileSpreadEffectsSystem [Shared]
+  ViewCalcSystem [Server] — ViewTickerComponent
+
+[_Oxyd/Frameworks]
+  BundleVisualiserSystem [Client] — BundleComponent
+  ClientBundleSystem [Client]
+  ClientInventorySystem [Client] — InventoryComponent, InventorySlotsComponent
+  ClientOxydHelpers [Client]
+  ClientRadialMenuSystem [Client]
+  OxydClientsidePleaseIgnoreSystem [Client] — ClientsidePleaseIgnoreComponent
+  OxydMouseHandlingSystem [Client]
+
+[_Oxyd/Guns]
+  ClientGunChargeDecaySystem [Client]
+  ClientOxydGunSystem [Client] — OxydGunComponent, OxydHandheldGunComponent
+  ClientOxydProjectileSystem [Client]
+  GunChargeDecaySystem [Shared]
+  OxydGunSystem [Shared] — OxydChamberComponent, OxydChargeComponent, OxydGunComponent, OxydGunLaserProviderComponent
+  OxydModifiersSystem [Shared] — OxydAttachmentHolderComponent, OxydAttachmentSpawnerComponent
+  OxydProjectileSystem [Shared] — OxydProjectileComponent
+  RecoilBacktrackerSystem [Server] — PlayerRecoilBacktrackerComponent
+  ServerGunChargeDecaySystem [Server]
+  ServerOxydGunSystem [Server] — OxydHandheldGunComponent, OxydMagazineComponent, RecoilHandlerComponent
+  ServerOxydProjectileSystem [Server] — ServerOxydShooterProjectilesComponent
+
+[_Oxyd/LagCompensation]
+  OxydLagCompensationSystem [Server] — OxydLagCompensatedComponent
+
+[_Oxyd/Languages]
+  LanguageSystem [Shared]
+
+[_Oxyd/Limbs]
+  ClientLimbTargetSystem [Client]
+
+[_Oxyd/Objectives]
+  OxydObjectiveSystem [Server] — ExperienceFlavourObjectiveComponent, ExperienceFlavourObjectiveTrackerComponent, MetabolizeReagentObjectiveComponent, MetabolizeReagentObjectiveTrackerComponent
+
+[_Oxyd/Sanity]
+  ClientSanityUIHandler [Client] — SanityComponent
+  SanitySystem [Shared/Server] — InfluenceSanityOnTasteComponent, InfluenceSanityOnViewComponent, ObjectiveGiveInsightComponent, ObjectiveGiveRestComponent
+
+[_Oxyd/SanityInsightAndResting]
+  GiveSanityEffectSystem [Server]
+
+[_Oxyd/Skill]
+  ServerSkillSystem [Server] — SkillOnEatComponent
+
+[_Oxyd/Skills]
+  ClientSkillSystem [Client]
+  SkillSystem [Shared] — MobSkillComponent, ToolComponent
+
+[_Oxyd/Supermatter]
+  SupermatterCrystalSystem [Server] — GhostComponent, ItemComponent, MetaDataComponent, MobStateComponent
+  SupermatterEmitterSystem [Shared/Server] — OxydGunComponent, PowerStateComponent, SupermatterEmitterComponent
+
+[_Oxyd/TileBorder]
+  TileBorderSystem [Server] — ChunkContainerComponent, MapComponent, MapGridComponent
+
+[_Oxyd/UI]
+  StatusBarSystem [Client]
+  StatusPanelSystem [Client]
+
+[_Oxyd/Visibility]
+  TileVisibilitySystem [Shared] — MapGridComponent
+
+[_Oxyd/ZLevels]
+  ClientZLevelsSystem [Client]
+  ClientZLookUpSystem [Client]
+  ClientZMovementSystem [Client]
+  PerfFpsTelemetrySystem [Client]
+  ServerMappingZLevelsSystem [Server]
+  ServerMultiZDebugMapSystem [Server]
+  ServerShipSensorsSystem [Server] — MapGridComponent
+  ServerShipWeaponsSystem [Server]
+  ServerZBuildingSystem [Server] — FloorTileComponent, RCDComponent
+  ServerZFallingImpactSystem [Server] — TransformComponent
+  ServerZLadderSystem [Server] — TransformComponent, ZLadderComponent
+  ServerZLevelsSystem [Server] — MultiZGridDeckComponent, ZMapComponent
+  ServerZLookUpSystem [Server] — ZLookUpComponent
+  ServerZMovementSystem [Server]
+  ServerZRiserVisualsSystem [Server] — ZRiserVisualizerComponent
+  ServerZStairSystem [Server]
+  VerticalCableSystem [Server] — MapGridComponent, NodeContainerComponent, TransformComponent
+  VerticalConveyorSystem [Shared] — VerticalConveyorComponent
+  VerticalPipeSystem [Server] — MapGridComponent, NodeContainerComponent, TransformComponent
+  ZAudioSystem [Server] — MapGridComponent, ZPhysicsComponent
+  ZBallisticSystem [Shared] — OxydProjectileComponent, ZHeightBoundsComponent
+  ZLadderSystem [Shared] — ZLadderComponent
+  ZLevelsSystem [Shared] — MultiZGridComponent, ZMapNetworkComponent
+  ZLookUpSystem [Shared] — GhostComponent, MapComponent, TransformComponent, ZLookUpComponent
+  ZMovementSystem [Shared] — TransformComponent, ZMovementComponent
+  ZNetworkRiserSystem [Shared] — ZNetworkRiserComponent
+  ZOpenTilePlacementSystem [Shared] — ConveyorComponent, DisposalVerticalTubeComponent, VerticalConveyorComponent, ZNetworkRiserComponent
+  ZOpeningCacheSystem [Shared] — DoorComponent, MapComponent, MapGridComponent, OccluderComponent
+  ZPhysicsSystem [Shared] — FixturesComponent, ZPhysicsComponent
+  ZPullingSystem [Shared] — PullerComponent
+  ZRiserVisualizerSystem [Client] — ZRiserVisualizerComponent
+  ZStairSystem [Shared] — ZStairComponent
+  ZThrowingSystem [Shared] — ZThrowDropTargetComponent
+  ZVisibilityPvsSystem [Server] — ActiveZViewerPvsComponent, DecalChunkComponent, EyeComponent, GhostComponent
+
+[APC]
+  ApcSystem [Shared] — ApcComponent
+
+[Abilities]
+  GoliathTentacleSystem [Shared]
+  MimePowersSystem [Shared] — MimePowersComponent
+
+[Access]
+  AccessOverriderSystem [Shared/Server] — AccessOverriderComponent
+  AccessReaderSystem [Shared] — AccessReaderComponent
+  AccessStealerSystem [Shared] — AccessComponent, AccessStealerComponent, IdCardComponent
+  AccessSystem [Shared] — AccessComponent
+  AccessToggleSystem [Shared] — AccessToggleComponent
+  ActivatableUIRequiresAccessSystem [Shared] — ActivatableUIRequiresAccessComponent
+  AgentIdCardSystem [Shared/Server/Client] — AgentIDCardComponent
+  IdBindSystem [Server] — IdBindComponent
+  IdCardConsoleSystem [Shared/Server/Client] — IdCardConsoleComponent
+  IdCardSystem [Shared/Server] — IdCardComponent
+  IdExaminableSystem [Shared]
+  JobStatusSystem [Shared/Client] — JobStatusComponent
+  PresetIdCardSystem [Server] — PresetIdCardComponent, StationJobsComponent
+
+[ActionBlocker]
+  ActionBlockerSystem [Shared] — ComplexInteractionComponent
+
+[Actions]
+  ActionContainerSystem [Shared] — ActionComponent, ActionsContainerComponent
+  ActionDrainsSatiationSystem [Shared] — ActionDrainsSatiationComponent
+  ActionGrantSystem [Shared] — ActionGrantComponent, ItemActionGrantComponent
+  ActionIconVisualsSystem [Client]
+  ActionOnInteractSystem [Server] — ActionOnInteractComponent
+  ActionRequirementsSystem [Shared] — ActionRequirementsComponent
+  ActionRestrictionsSystem [Shared] — ActionProviderHeldComponent, ActionUserWhitelistComponent
+  ActionToggleOnIgniteSystem [Shared] — ActionToggleOnIgniteComponent
+  ActionUpgradeSystem [Shared] — ActionUpgradeComponent
+  ActionsSystem [Shared/Client] — ActionComponent, ActionsComponent, DoAfterArgsComponent, EntityTargetActionComponent
+  ChargeCostActionSystem [Shared] — ChargeCostActionComponent
+  ConfirmableActionSystem [Shared] — ActionComponent, ConfirmableActionComponent
+  DangerousActionSystem [Shared] — DangerousActionComponent, PacifiedComponent
+  EntityEffectActionSystem [Shared] — EntityEffectActionComponent
+  ItemCreateActionSystem [Shared] — ActionsContainerComponent
+  PopupOnActionSystem [Shared] — PopupOnActionComponent
+
+[Administration]
+  AdminFrozenSystem [Shared] — AdminFrozenComponent
+  AdminGunSystem [Shared] — AdminMinigunComponent
+  AdminLogSystem [Server]
+  AdminNotesSystem [Shared]
+  AdminQuickInfoSystem [Server/Client]
+  AdminSystem [Server/Client] — ActorComponent
+  AdminTestArenaSystem [Server]
+  AdminVerbSystem [Server/Client] — ActorComponent, HumanoidProfileComponent, MindContainerComponent
+  BufferingSystem [Shared/Server]
+  BwoinkSystem [Shared/Server/Client]
+  HeadstandSystem [Client] — HeadstandComponent
+  KillSignSystem [Client] — KillSignComponent
+  QuickDialogSystem [Server/Client]
+  RejuvenateSystem [Shared]
+  ServerAdminNotesSystem [Server]
+  SuperBonkSystem [Server] — SuperBonkComponent, TransformComponent
+
+[Advertise]
+  SpeakOnUIClosedSystem [Shared/Server] — SpeakOnUIClosedComponent
+
+[Afk]
+  AfkConfirmSystem [Server]
+  AfkSystem [Server]
+
+[Alert]
+  AlertsSystem [Shared] — AlertAutoRemoveComponent, AlertsComponent
+  ServerAlertsSystem [Server] — AlertsComponent
+
+[AlertLevel]
+  AlertLevelDisplaySystem [Server/Client] — AlertLevelDisplayComponent
+  AlertLevelSystem [Shared]
+
+[Alerts]
+  ClientAlertsSystem [Client] — AlertsComponent
+  GenericCounterAlertSystem [Client] — GenericCounterAlertComponent
+
+[Ame]
+  AmeControllerSystem [Server] — AmeControllerComponent
+  AmeFuelContainerSystem [Shared] — AmeFuelContainerComponent
+  AmeShieldingSystem [Server]
+
+[Animals]
+  EntityProducerActionSystem [Server] — EntityProducerActionComponent
+  EntityProducerSystem [Server] — EntityProducerComponent
+  ParrotMemorySystem [Shared/Server] — ParrotListenerComponent, ParrotMemoryComponent
+  SatiationProductionSystem [Server] — ActorComponent, SatiationComponent, SatiationProductionComponent
+  ShearableSystem [Shared] — ShearableComponent
+  SolutionProducerSystem [Server] — SolutionComponent, SolutionProducerComponent
+
+[Animations]
+  EntityPickupAnimationSystem [Client] — EntityPickupAnimationComponent
+  SineWaveAnimationSystem [Client] — SineWaveAnimationComponent
+
+[Anomaly]
+  AnomalyCoreSystem [Shared/Server] — AnomalyCoreComponent, CorePoweredThrowerComponent
+  AnomalyScannerSystem [Shared] — AnomalyScannerComponent
+  AnomalySynchronizerSystem [Shared] — AnomalySynchronizerComponent
+  AnomalySystem [Shared] — AnomalyComponent, PhysicsComponent
+  BluespaceAnomalySystem [Server] — BluespaceAnomalyComponent
+  ClientAnomalyScannerSystem [Client] — AnomalyScannerScreenComponent
+  ClientAnomalySystem [Client] — AnomalyComponent, AnomalySupercriticalComponent
+  ClientInnerBodyAnomalySystem [Client] — InnerBodyAnomalyComponent, InnerBodyAnomalyVisualsComponent
+  ElectricityAnomalySystem [Server] — ElectricityAnomalyComponent
+  EntityAnomalySystem [Shared/Server] — EntitySpawnAnomalyComponent
+  ExplosionAnomalySystem [Server] — ExplosionAnomalyComponent
+  GasProducerAnomalySystem [Server] — GasProducerAnomalyComponent
+  GravityAnomalySystem [Shared/Server] — GravityAnomalyComponent, PhysicsComponent
+  InjectionAnomalySystem [Server] — InjectableSolutionComponent, InjectionAnomalyComponent
+  InnerBodyAnomalySystem [Shared/Server] — AnomalyComponent, InnerBodyAnomalyComponent, InnerBodyAnomalyInjectorComponent
+  ProjectileAnomalySystem [Server] — MobStateComponent, ProjectileAnomalyComponent
+  PuddleCreateAnomalySystem [Server] — PuddleCreateAnomalyComponent
+  PyroclasticAnomalySystem [Server] — PyroclasticAnomalyComponent
+  ReagentProducerAnomalySystem [Server] — ReagentProducerAnomalyComponent
+  SecretDataAnomalySystem [Server] — SecretDataAnomalyComponent
+  ServerAnomalyScannerSystem [Server]
+  ServerAnomalySystem [Server] — AnomalyComponent, AnomalyGeneratorComponent, AnomalyVesselComponent, PhysicsComponent
+  ShuffleParticlesAnomalySystem [Server] — ShuffleParticlesAnomalyComponent
+  TechAnomalySystem [Server] — TechAnomalyComponent
+  TempAffectingAnomalySystem [Server]
+  TileAnomalySystem [Shared/Server] — TileSpawnAnomalyComponent
+
+[Antag]
+  AntagMultipleRoleSpawnerSystem [Server] — AntagMultipleRoleSpawnerComponent
+  AntagObjectivesSystem [Server] — AntagObjectivesComponent
+  AntagRandomObjectivesSystem [Server] — AntagRandomObjectivesComponent
+  AntagRandomSpawnSystem [Server] — AntagRandomSpawnComponent
+  AntagSelectionSystem [Shared]
+  AntagSpawnerSystem [Server] — AntagSpawnerComponent
+  ClientAntagSelectionSystem [Client]
+  MobReplacementRuleSystem [Server]
+  ServerAntagSelectionSystem [Server] — AntagSelectionComponent, GhostRoleAntagSpawnerComponent
+
+[Arcade]
+  ArcadeSystem [Server]
+  BlockGameArcadeSystem [Server] — BlockGameArcadeComponent
+  SpaceVillainArcadeSystem [Server] — SpaceVillainArcadeComponent
+
+[Armable]
+  ArmableSystem [Shared] — ArmableComponent
+
+[Armor]
+  ArmorSystem [Shared/Server] — ArmorComponent
+
+[Atmos]
+  AirAlarmSystem [Server] — AirAlarmComponent, DeviceNetworkComponent
+  AirFilterSystem [Server] — AirFilterComponent, AirIntakeComponent
+  AirtightSystem [Server] — AirtightComponent
+  AtmosAlarmableSystem [Server] — AtmosAlarmableComponent
+  AtmosAlarmableVisualsSystem [Client]
+  AtmosAlertsComputerSystem [Shared/Server] — AtmosAlertsComputerComponent, AtmosAlertsDeviceComponent
+  AtmosDebugOverlaySystem [Shared/Server/Client]
+  AtmosDeviceNetworkSystem [Server]
+  AtmosDeviceSystem [Server] — AtmosDeviceComponent
+  AtmosMonitorSystem [Server] — AtmosMonitorComponent
+  AtmosMonitoringConsoleSystem [Shared/Server/Client] — AtmosMonitoringConsoleComponent, AtmosMonitoringConsoleDeviceComponent
+  AtmosPipeAppearanceSystem [Shared/Server/Client] — PipeAppearanceComponent
+  AtmosPipeColorSystem [Server] — AtmosPipeColorComponent
+  AtmosPipeLayersSystem [Shared/Server/Client] — AtmosPipeLayersComponent
+  AtmosUnsafeUnanchorSystem [Server] — AtmosUnsafeUnanchorComponent
+  AtmosphereSystem [Shared/Server/Client] — AirtightComponent, AtmosFixMarkerComponent, BreathToolComponent, FirelockComponent
+  AutomaticAtmosSystem [Server] — MapGridComponent
+  BarotraumaSystem [Server] — BarotraumaComponent, PressureProtectionComponent
+  ContainerAirSystem [Server] — ContainerAirComponent, TransformComponent
+  DeltaPressureSystem [Shared/Server] — DeltaPressureComponent
+  ExtinguishableSetCollisionWakeSystem [Shared] — ExtinguishableSetCollisionWakeComponent
+  FireAlarmSystem [Server] — DeviceNetworkComponent, FireAlarmComponent
+  FireVisualizerSystem [Client] — FireVisualsComponent
+  FirestarterSystem [Shared/Server/Client] — FirestarterComponent
+  FlammableSystem [Shared]
+  GasAnalyzerSystem [Server] — GasAnalyzerComponent
+  GasCanisterAppearanceSystem [Client]
+  GasCanisterSystem [Shared/Server/Client] — GasCanisterComponent
+  GasCondenserSystem [Server] — GasCondenserComponent
+  GasFilterSystem [Shared/Server/Client] — GasFilterComponent
+  GasMaxPressureSystem [Shared] — T
+  GasMinerSystem [Shared/Server/Client] — GasMinerComponent
+  GasMixerSystem [Shared/Server/Client] — GasMixerComponent
+  GasOutletInjectorSystem [Server] — GasOutletInjectorComponent
+  GasPassiveGateSystem [Server] — GasPassiveGateComponent
+  GasPassiveVentSystem [Server] — GasPassiveVentComponent
+  GasPipeManifoldSystem [Server] — GasPipeManifoldComponent
+  GasPortableSystem [Server] — GasPortableComponent
+  GasPressurePumpSystem [Shared/Server/Client] — GasPressurePumpComponent
+  GasPressureRegulatorSystem [Shared/Server/Client] — GasPressureRegulatorComponent
+  GasRecyclerSystem [Server] — GasRecyclerComponent
+  GasTankSystem [Shared/Server/Client] — GasTankComponent
+  GasThermoMachineSystem [Shared/Server/Client] — GasThermoMachineComponent
+  GasTileFireOverlaySystem [Client]
+  GasTileHeatBlurOverlaySystem [Client]
+  GasTileOverlaySystem [Shared/Server/Client] — GasTileOverlayComponent
+  GasTileVacuumOverlaySystem [Client]
+  GasTileVisibleGasOverlaySystem [Client]
+  GasValveSystem [Shared/Server/Client] — GasValveComponent
+  GasVentPumpSystem [Server] — GasVentPumpComponent
+  GasVentScrubberSystem [Server] — GasVentScrubberComponent
+  GasVolumePumpSystem [Shared/Server/Client] — GasVolumePumpComponent
+  HeatExchangerSystem [Server] — HeatExchangerComponent
+  MaxPressureVisualsSystem [Client] — MaxPressureVisualsComponent
+  PipeColorVisualizerSystem [Client]
+  PipeRestrictOverlapSystem [Server] — NodeContainerComponent, PipeRestrictOverlapComponent
+  PortableScrubberSystem [Server/Client] — PortableScrubberComponent
+  PressureControlledValveSystem [Server] — PressureControlledValveComponent
+  PressureImmunityStatusEffectSystem [Server] — PressureImmunityStatusEffectComponent
+  RottingSystem [Shared/Server] — PerishableComponent, RottingComponent, TemperatureComponent
+  ServerFlammableSystem [Server] — ExtinguishOnInteractComponent, FlammableComponent, IgniteOnCollideComponent, IgniteOnHeatDamageComponent
+  SignalControlledValveSystem [Server] — SignalControlledValveComponent
+  SpaceHeaterSystem [Server] — SpaceHeaterComponent
+
+[Audio]
+  AmbientSoundSystem [Shared/Server/Client] — AmbientOnPoweredComponent, AmbientSoundComponent
+  AmbientSoundTreeSystem [Client]
+  ClientGlobalSoundSystem [Client]
+  ContentAudioSystem [Shared/Server/Client]
+  GlobalSoundSystem [Shared]
+  JukeboxSystem [Shared/Server/Client] — JukeboxComponent
+  ServerGlobalSoundSystem [Server]
+
+[BarSign]
+  BarSignSystem [Shared] — BarSignComponent
+  BarSignVisualizerSystem [Client]
+
+[Beam]
+  BeamSystem [Shared/Server/Client] — BeamComponent
+
+[Bed]
+  BedSystem [Shared] — HealOnBuckleComponent, SleepingComponent, StasisBedBuckledComponent, StasisBedComponent
+  CryostorageSystem [Shared/Server] — CryostorageComponent, CryostorageContainedComponent
+  SleepingSystem [Shared] — ActionsContainerComponent, ForcedSleepingStatusEffectComponent, MobStateComponent, SleepingComponent
+
+[Beeper]
+  BeeperSystem [Shared]
+  ProximityBeeperSystem [Shared] — ProximityBeeperComponent
+
+[Bible]
+  BibleSystem [Shared] — BibleComponent, FamiliarComponent, SummonableComponent
+
+[Blocking]
+  BlockingSystem [Shared] — BlockingComponent, BlockingUserComponent, HandsComponent, MobStateComponent
+
+[Body]
+  BloodstreamSystem [Shared] — BloodstreamComponent
+  BodySystem [Shared] — BodyComponent, OrganComponent
+  BrainSystem [Shared] — BrainComponent
+  DetachableOrganSystem [Shared] — DetachableOrganComponent, OrganComponent
+  GibbableOrganSystem [Shared]
+  HandOrganSystem [Shared] — HandOrganComponent
+  HealthSeveritySystem [Shared]
+  InitialBodySystem [Shared] — InitialBodyComponent
+  InternalsSystem [Shared/Server/Client] — InternalsComponent
+  LungSystem [Shared] — BreathToolComponent, LungComponent
+  OrganRelationSystem [Shared] — ChildOrganComponent, ParentOrganComponent
+  RespiratorSystem [Server] — RespiratorComponent
+  StomachSystem [Shared]
+  ThermalRegulatorSystem [Server] — ThermalRegulatorComponent
+  VisualBodySystem [Shared/Client] — VisualBodyComponent, VisualOrganComponent, VisualOrganMarkingsComponent
+
+[Botany]
+  BotanyHoeSystem [Shared] — BotanyHoeComponent, PlantTrayComponent
+  BotanyProduceSystem [Shared] — PlantTrayComponent, ProduceComponent
+  BotanySampleTakerSystem [Shared] — BotanySampleTakerComponent, PlantComponent, PlantDataComponent, PlantHolderComponent
+  BotanySeedSystem [Shared] — PaperLabelComponent, PlantDataComponent, PlantTrayComponent, SeedComponent
+  BotanyShovelSystem [Shared] — PlantTrayComponent, ShovelComponent
+  BotanySwabSystem [Shared] — BotanySwabComponent, PlantComponent
+  BotanySystem [Shared] — BotanySwabComponent, ProduceComponent, SeedComponent
+  PlantAnalyzerSystem [Shared] — PlantAnalyzerComponent
+  PlantAtmosphericSystem [Shared/Server] — PlantAtmosphericComponent, PlantHolderComponent
+  PlantChemicalsSystem [Shared] — PlantChemicalsComponent
+  PlantConsumeExudeGasSystem [Shared/Server] — PlantConsumeExudeGasComponent
+  PlantGrowthSystem [Shared] — PlantGrowthComponent, PlantHolderComponent, PlantTrayComponent
+  PlantHarvestSystem [Shared] — PlantComponent, PlantDataComponent, PlantHarvestComponent, PlantHolderComponent
+  PlantHolderSystem [Shared] — PlantComponent, PlantHolderComponent
+  PlantMutationSystem [Shared] — PlantChemicalsComponent, PlantComponent
+  PlantSystem [Shared] — PlantComponent, PlantHolderComponent, PlantToxinsComponent, PlantTrayComponent
+  PlantToxinsSystem [Shared] — PlantHolderComponent, PlantToxinsComponent, PlantTrayComponent
+  PlantTraitKudzuSystem [Shared] — PlantTraitKudzuComponent, PlantTrayComponent
+  PlantTraitLigneousSystem [Shared] — PlantHolderComponent, PlantTraitLigneousComponent
+  PlantTraitSampledSystem [Shared] — PlantTraitSampledComponent
+  PlantTraitScreamSystem [Shared] — PlantTraitScreamComponent
+  PlantTraitUnviableSystem [Shared] — PlantTraitUnviableComponent
+  PlantTraySystem [Shared] — PlantComponent, PlantDataComponent, PlantHolderComponent, PlantTrayComponent
+  PlantTrayVisualizerSystem [Client] — PlantTrayComponent, PlantTrayVisualsComponent
+  PlantVisualizerSystem [Client] — PlantAtmosphericComponent, PlantChemicalsComponent, PlantComponent, PlantConsumeExudeGasComponent
+  PlantWeedPestSystem [Shared] — PlantTrayComponent, PlantWeedPestComponent
+  PotencyVisualsSystem [Client]
+  SeedExtractorSystem [Shared] — ProduceComponent, SeedExtractorComponent
+
+[Buckle]
+  AntiRotOnBuckleSystem [Server] — AntiRotOnBuckleComponent, BuckleComponent
+  BuckleSystem [Shared/Client] — BuckleComponent, SpriteComponent, StrapComponent
+  IgniteOnBuckleSystem [Server] — ActiveIgniteOnBuckleComponent, IgniteOnBuckleComponent
+
+[Burial]
+  BurialSystem [Shared] — GraveComponent
+
+[Cabinet]
+  ItemCabinetSystem [Shared] — ItemCabinetComponent
+
+[Camera]
+  CameraRecoilSystem [Shared/Server/Client] — CameraRecoilComponent
+
+[CardboardBox]
+  CardboardBoxSystem [Shared/Client] — CardboardBoxComponent
+
+[Cargo]
+  CargoSystem [Shared/Server/Client] — CargoBountyConsoleComponent, CargoBountyLabelComponent, CargoOrderConsoleComponent, CargoPalletConsoleComponent
+  ClientPriceGunSystem [Client]
+  PriceGunSystem [Shared/Server] — PriceGunComponent
+  PricingSystem [Server] — MobPriceComponent, RandomPriceComponent
+
+[ChangeNameInContainer]
+  ChangeNameInContainerSystem [Shared] — ChangeVoiceInContainerComponent
+
+[Changeling]
+  ChangelingAbilitySystem [Shared] — ChangelingBiodegradeAbilityComponent, ChangelingIdentityComponent
+  ChangelingClonerSystem [Shared] — ChangelingClonerComponent
+  ChangelingDevourSystem [Shared] — ChangelingDevourComponent
+  ChangelingFleshClothingSystem [Shared] — ChangelingFleshClothingAbilityComponent
+  ChangelingHorrorSystem [Shared] — ChangelingHorrorComponent, ChangelingHorrorItemsComponent, ChangelingIdentityComponent, ChangelingTransformComponent
+  ChangelingIdentitySystem [Shared/Server/Client] — ChangelingDevouredComponent, ChangelingIdentityComponent, ChangelingStoredIdentityComponent, RecentlyDevouredComponent
+  ChangelingLastResortSystem [Shared] — ChangelingLastResortAbilityComponent, ChangelingSlugComponent
+  ChangelingMetabolizerSystem [Shared] — AddMetabolismComponent
+  ChangelingTransformSystem [Shared] — ChangelingTransformComponent, StorageComponent
+  ClientChangelingHorrorSystem [Client] — ChangelingHorrorComponent
+  DestructionResistanceSystem [Shared] — DestructionResistanceComponent
+  RegenerativeStasisSystem [Shared] — RegenerativeStasisActionComponent
+  ServerChangelingHorrorSystem [Server]
+  ServerChangelingLastResortSystem [Server] — ChangelingSlugComponent
+
+[CharacterInfo]
+  CharacterInfoSystem [Server/Client]
+
+[Charges]
+  ChargesSystem [Shared/Client] — LimitedChargesComponent
+
+[Chasm]
+  ChasmFallingVisualsSystem [Client] — AnimationPlayerComponent, ChasmFallingComponent, SpriteComponent
+  ChasmSystem [Shared] — ChasmComponent, ChasmFallingComponent
+
+[Chat]
+  AnnounceOnSpawnSystem [Server] — AnnounceOnSpawnComponent
+  AutoEmoteSystem [Server] — AutoEmoteComponent
+  ChatNotificationSystem [Server] — ActorComponent
+  ChatRepositorySystem [Server]
+  EmoteOnDamageSystem [Server] — EmoteOnDamageComponent
+  TypingIndicatorSystem [Shared/Client] — TypingIndicatorClothingComponent, TypingIndicatorComponent
+  TypingIndicatorVisualizerSystem [Client]
+
+[Chemistry]
+  ChemMasterSystem [Server] — ChemMasterComponent
+  ChemicalReactionSystem [Shared]
+  ChemistryGuideDataSystem [Shared/Server/Client]
+  DeleteOnSolutionEmptySystem [Server] — DeleteOnSolutionEmptyComponent
+  FoamVisualizerSystem [Client] — FoamVisualsComponent
+  HarvestableSolutionSystem [Shared] — HarvestableSolutionComponent, RefillableSolutionComponent
+  InjectorStatusControlSystem [Client]
+  InjectorSystem [Shared] — InjectorComponent
+  PillSystem [Client] — PillComponent
+  ReactionMixerSystem [Shared] — ReactionMixerComponent
+  ReactiveContainerSystem [Shared] — ReactiveContainerComponent
+  ReactiveSystem [Shared]
+  ReagentDispenserSystem [Server] — ReagentDispenserComponent
+  RehydratableSystem [Shared] — RehydratableComponent
+  RiggableSystem [Shared] — RiggableComponent
+  ScoopableSolutionSystem [Shared] — ScoopableSolutionComponent
+  SmokeVisualizerSystem [Client]
+  SolutionContainerMixerSystem [Shared/Server] — SolutionContainerMixerComponent
+  SolutionContainerSystem [Shared] — ContainedSolutionComponent, ExaminableSolutionComponent, SolutionComponent, SolutionContainerManagerComponent
+  SolutionContainerVisualsSystem [Client] — SolutionContainerVisualsComponent
+  SolutionHeaterSystem [Server] — SolutionHeaterComponent
+  SolutionInjectOnCollideSystem [Server] — MeleeChemicalInjectorComponent, SolutionInjectOnEmbedComponent, SolutionInjectOnProjectileHitComponent, SolutionInjectWhileEmbeddedComponent
+  SolutionInjectWhileEmbeddedSystem [Server] — SolutionInjectWhileEmbeddedComponent
+  SolutionItemStatusSystem [Client]
+  SolutionPurgeSystem [Shared] — SolutionPurgeComponent
+  SolutionRandomFillSystem [Server] — RandomFillSolutionComponent
+  SolutionRegenerationSystem [Shared] — SolutionRegenerationComponent
+  SolutionScannerSystem [Shared] — SolutionScannerComponent
+  SolutionSpikerSystem [Shared] — RefillableSolutionComponent
+  SolutionTransferSystem [Shared] — DrainableSolutionComponent, RefillableSolutionComponent, SolutionTransferComponent
+  TransformableContainerSystem [Server] — TransformableContainerComponent
+  VaporSystem [Server] — VaporComponent
+  VaporVisualizerSystem [Client] — VaporVisualsComponent
+
+[Chunking]
+  ChunkingSystem [Server]
+
+[Clickable]
+  ClickableSystem [Client] — ClickableComponent, FadingSpriteComponent, TransformComponent
+
+[Clock]
+  ClockSystem [Shared/Server/Client] — ClockComponent, GlobalTimeManagerComponent
+
+[Cloning]
+  CloningConsoleSystem [Server] — CloningConsoleComponent
+  CloningPodSystem [Server] — BeingClonedComponent, CloningPodComponent
+  CloningSystem [Shared/Server] — BloodstreamComponent, ChameleonClothingComponent, CloneableStatusEffectComponent, CreamPiedComponent
+  RandomCloneSpawnerSystem [Server] — RandomCloneSpawnerComponent
+
+[Clothing]
+  AntiGravityClothingSystem [Shared] — AntiGravityClothingComponent
+  ChameleonClothingSystem [Shared/Server/Client] — ChameleonClothingComponent
+  ClientClothingSystem [Client] — ClothingComponent, InventoryComponent, InventorySlotsComponent, SpriteComponent
+  ClothingSpeedModifierSystem [Shared] — ClothingSpeedModifierComponent
+  ClothingSystem [Shared] — ClothingComponent, HandsComponent, InventoryComponent
+  CursedMaskSystem [Shared/Server] — CursedMaskComponent
+  FactionClothingSystem [Shared] — FactionClothingComponent
+  FireProtectionSystem [Shared] — FireProtectionComponent
+  FleetingClothingSystem [Shared] — FleetingClothingComponent
+  FlippableClothingVisualizerSystem [Client] — FlippableClothingVisualsComponent
+  FoldableClothingSystem [Shared] — FoldableClothingComponent
+  HideLayerClothingSystem [Shared] — HideLayerClothingComponent
+  LoadoutSystem [Shared] — LoadoutComponent
+  MagbootsSystem [Shared] — MagbootsComponent, MovedByPressureComponent
+  MaskSystem [Shared] — MaskComponent
+  OutfitSystem [Server]
+  PilotedByClothingSystem [Client] — PilotedByClothingComponent
+  PilotedClothingSystem [Shared] — PilotedClothingComponent
+  SelfUnremovableClothingSystem [Shared] — SelfUnremovableClothingComponent
+  SkatesSystem [Shared] — SkatesComponent
+  SpeedModifierContactCapClothingSystem [Shared]
+  ToggleClothingPrefixSystem [Shared] — ToggleClothingPrefixComponent
+  ToggleClothingSystem [Shared] — ToggleClothingComponent
+  ToggleableClothingSystem [Shared] — AttachedClothingComponent, ToggleableClothingComponent
+
+[Clumsy]
+  ClumsyStatusEffectSystem [Shared] — ClumsyDefibStatusEffectComponent, ClumsyGrabStatusEffectComponent, ClumsyGunStatusEffectComponent, ClumsyInjectorStatusEffectComponent
+
+[Cluwne]
+  CluwneSystem [Server] — CluwneComponent
+
+[Codewords]
+  CodewordSystem [Shared] — RoleCodewordComponent
+
+[CombatMode]
+  CombatModeSystem [Shared/Client] — CombatModeComponent
+  PacificationSystem [Shared] — PacifiedComponent, PacifismDangerousAttackComponent
+
+[Communications]
+  CommsHackerSystem [Shared/Server] — CommsHackerComponent
+  CommunicationsConsoleSystem [Server] — CommunicationsConsoleComponent
+
+[ComponentTable]
+  ComponentTableSystem [Shared] — ComponentTableComponent
+
+[Computer]
+  ComputerVisualizerSystem [Client] — ComputerVisualsComponent, SpriteComponent
+
+[Configurable]
+  ConfigurationSystem [Shared/Client] — ConfigurationComponent
+
+[Construction]
+  AnchorOnlyOnStationSystem [Server]
+  AnchorableSystem [Shared] — AnchorOnlyOnStationComponent, AnchorableComponent, PhysicsComponent
+  BlockAnchorOnSystem [Shared] — BlockAnchorOnComponent
+  ConstructionSystem [Shared/Server/Client] — ComputerComponent, ConstructionComponent, ConstructionGhostComponent, MachineComponent
+  FlatpackSystem [Shared/Server/Client] — FlatpackComponent, FlatpackCreatorComponent
+  MachineFrameSystem [Server] — MachineFrameComponent
+  MachinePartSystem [Shared] — MachineBoardComponent
+  PartAssemblySystem [Shared] — PartAssemblyComponent
+
+[ContainerHeld]
+  ContainerHeldSystem [Shared] — ContainerHeldComponent
+
+[Containers]
+  ContainerCompSystem [Shared] — ContainerCompComponent
+  ContainerFillSystem [Shared] — ContainerFillComponent, EntityTableContainerFillComponent
+  DragInsertContainerSystem [Shared] — DragInsertContainerComponent
+  EmptyOnMachineDeconstructSystem [Server] — EmptyOnMachineDeconstructComponent, ItemSlotsComponent
+  ExitContainerOnMoveSystem [Shared] — ExitContainerOnMoveComponent
+  ItemSlotsSystem [Shared] — ActivatableUIRequiresFilledItemSlotComponent, ItemSlotsComponent, ItemSlotsLockComponent
+  SlotBasedConnectedContainerSystem [Shared] — SlotBasedConnectedContainerComponent
+  ThrowInsertContainerSystem [Server] — ThrowInsertContainerComponent
+
+[Contraband]
+  ContrabandSystem [Shared]
+  ShowContrabandSystem [Shared]
+
+[Coordinates]
+  SpawnRandomOffsetSystem [Server] — SpawnRandomOffsetComponent
+
+[Crayon]
+  CrayonSystem [Shared/Server/Client] — CrayonComponent
+
+[CrewManifest]
+  CrewManifestSystem [Server/Client] — CrewManifestViewerComponent
+
+[CriminalRecords]
+  CriminalRecordsConsoleSystem [Shared/Server] — CriminalRecordsConsoleComponent
+  CriminalRecordsHackerSystem [Shared/Server] — CriminalRecordsHackerComponent
+  CriminalRecordsSystem [Shared/Server]
+
+[Cuffs]
+  CuffableSystem [Shared/Server/Client] — CuffableComponent, HandcuffComponent
+
+[Damage]
+  DamageContactsSystem [Shared] — DamageContactsComponent
+  DamageExamineSystem [Shared]
+  DamageForceSaySystem [Server] — DamageForceSayComponent
+  DamageModifierStatusEffectSystem [Shared]
+  DamageOnAttackedSystem [Shared] — DamageOnAttackedComponent
+  DamageOnHighSpeedImpactSystem [Shared] — DamageOnHighSpeedImpactComponent
+  DamageOnHitSystem [Server] — DamageOnHitComponent
+  DamageOnHoldingSystem [Shared] — DamageOnHoldingComponent
+  DamageOnInteractSystem [Shared] — DamageOnInteractComponent
+  DamageOnLandSystem [Server] — DamageOnLandComponent
+  DamageOnToolInteractSystem [Server] — DamageOnToolInteractComponent
+  DamageOtherOnHitSystem [Shared/Server] — DamageOtherOnHitComponent
+  DamagePopupSystem [Shared] — DamagePopupComponent, DamageableComponent
+  DamageRandomPopupSystem [Server] — DamageRandomPopupComponent
+  DamageVisualsSystem [Client] — DamageVisualsComponent
+  DamageableSystem [Shared] — AppearanceComponent, DamageableComponent, InjurableComponent
+  ExaminableDamageSystem [Server] — ExaminableDamageComponent
+  GodmodeSystem [Shared/Server] — GodmodeComponent
+  PassiveDamageSystem [Shared] — PassiveDamageComponent
+  RequireProjectileTargetSystem [Shared] — RequireProjectileTargetComponent
+  SlowOnDamageSystem [Shared] — ClothingSlowOnDamageModifierComponent, IgnoreSlowOnDamageComponent, SlowOnDamageComponent
+  StaminaSystem [Shared/Server/Client] — ActiveStaminaComponent, StaminaComponent, StaminaDamageOnCollideComponent, StaminaDamageOnEmbedComponent
+
+[DamageOverlay]
+  DamageOverlaySystem [Shared/Client] — DamageOverlayComponent, DamageableComponent, InjurableComponent, MobStateComponent
+
+[DamageState]
+  DamageStateVisualizerSystem [Client]
+
+[Decals]
+  DecalPlacementSystem [Client]
+  DecalSystem [Shared/Server/Client] — ChunkEntityComponent, DecalChunkComponent, DecalGridComponent, MapGridComponent
+
+[Defusable]
+  DefusableSystem [Shared/Server] — DefusableComponent
+
+[Delivery]
+  DeliveryModifierSystem [Shared] — DeliveryBombComponent, DeliveryFragileComponent, DeliveryPriorityComponent, DeliveryRandomMultiplierComponent
+  DeliverySystem [Shared/Server] — CargoDeliveryDataComponent, DeliveryComponent, DeliverySpawnerComponent
+  DeliveryVisualizerSystem [Client]
+
+[Destructible]
+  DestructibleSystem [Shared/Server] — DestructibleComponent
+
+[DetailExaminable]
+  DetailExaminableSystem [Shared]
+
+[DeviceConfigurator]
+  DeviceListSystem [Shared] — DeviceListComponent, DeviceNetworkComponent, LinkedDeviceNetworkComponent
+  LinkedDeviceNetworkSystem [Shared] — LinkedDeviceNetworkComponent
+  NetworkConfiguratorSystem [Shared] — DeviceLinkSinkComponent, DeviceLinkSourceComponent, DeviceListComponent, DeviceNetworkComponent
+
+[DeviceLinking]
+  AutoLinkSystem [Server] — AutoLinkTransmitterComponent
+  DeviceLinkSystem [Shared] — DeviceLinkSinkComponent, DeviceLinkSourceComponent, DeviceNetworkComponent
+  DoorSignalControlSystem [Shared] — DoorBoltComponent, DoorComponent, DoorSignalControlComponent
+  EdgeDetectorSystem [Shared] — EdgeDetectorComponent
+  EntityEffectOnDeviceOverloadSystem [Shared] — EntityEffectOnDeviceOverloadComponent
+  GunSignalControlSystem [Shared] — AutoShootGunComponent, GunComponent, GunSignalControlComponent
+  LogicGateSystem [Shared] — LogicGateComponent, UseDelayComponent
+  MemoryCellSystem [Shared] — MemoryCellComponent
+  PowerSensorSystem [Server] — PowerSensorComponent
+  RandomGateSystem [Shared] — RandomGateComponent
+  SignalSwitchSystem [Shared] — SignalSwitchComponent
+  SignalTimerSystem [Shared] — ActiveSignalTimerComponent, AppearanceComponent, SignalTimerComponent
+  SignallerSystem [Shared] — SignallerComponent
+  TwoWayLeverSystem [Shared] — TwoWayLeverComponent
+
+[DeviceNetwork]
+  ApcNetSwitchSystem [Shared] — ApcNetSwitchComponent, DeviceNetworkComponent
+  ApcNetworkSystem [Server] — ApcNetworkComponent
+  DeviceNetworkJammerSystem [Shared] — TransformComponent
+  DeviceNetworkRequiresPowerSystem [Shared] — DeviceNetworkRequiresPowerComponent
+  DeviceNetworkRouterSystem [Shared] — DeviceNetworkComponent
+  DeviceNetworkSystem [Shared] — DeviceNetworkComponent
+  SingletonDeviceNetServerSystem [Shared] — SingletonDeviceNetServerComponent
+  StationLimitedNetworkSystem [Shared] — StationLimitedNetworkComponent, StationTrackerComponent
+  WiredNetworkSystem [Shared] — WiredNetworkComponent
+  WirelessNetworkSystem [Shared] — WirelessNetworkComponent
+
+[Devour]
+  DevourSystem [Shared] — DevourerComponent
+
+[Dice]
+  DiceSystem [Shared/Client] — DiceComponent
+
+[DirectionalArrowIndicator]
+  DirectionalArrowIndicatorSystem [Client] — DirectionalArrowIndicatorComponent
+
+[DisplacementMap]
+  DisplacementMapSystem [Client]
+
+[Disposal]
+  BeingDisposedSystem [Shared] — BeingDisposedComponent
+  DisposalHolderSystem [Shared/Server] — ActorComponent, BeingDisposedComponent, DisposalHolderComponent, DisposalTubeComponent
+  DisposalRouterSystem [Shared] — DisposalRouterComponent
+  DisposalSignalRouterSystem [Shared] — DisposalSignalRouterComponent
+  DisposalSignallerSystem [Shared] — DisposalSignallerComponent
+  DisposalTaggerSystem [Shared] — DisposalTaggerComponent
+  DisposalTubeSystem [Shared] — DisposalTubeComponent
+  DisposalUnitSystem [Shared/Server/Client] — DisposalUnitComponent
+  MailingUnitSystem [Shared/Client] — MailingUnitComponent
+
+[DoAfter]
+  DoAfterSystem [Shared/Client] — DoAfterComponent, HandsComponent
+
+[Doors]
+  AirlockSystem [Shared/Client] — AirlockComponent, DoorComponent
+  DoorElectronicsSystem [Server] — DoorElectronicsComponent
+  DoorSystem [Shared/Server/Client] — DoorBoltComponent, DoorComponent
+  FirelockSystem [Shared/Server/Client] — AirtightComponent, AppearanceComponent, AtmosAlarmableComponent, DoorComponent
+  TurnstileSystem [Shared/Client] — TurnstileComponent
+
+[DragDrop]
+  DragDropSystem [Shared/Client] — SpriteComponent
+
+[Dragon]
+  DragonRiftSystem [Server] — DragonRiftComponent
+  DragonSystem [Server/Client] — CarpRiftsConditionComponent, DragonComponent, DragonRiftComponent
+
+[Drowsiness]
+  DrowsinessSystem [Shared/Server/Client] — DrowsinessStatusEffectComponent
+
+[Drugs]
+  DrugOverlaySystem [Client] — SeeingRainbowsStatusEffectComponent
+
+[Drunk]
+  DrunkSystem [Shared/Client] — DrunkStatusEffectComponent, LightweightDrunkComponent
+
+[Effects]
+  ColorFlashEffectSystem [Shared/Server/Client] — ColorFlashEffectComponent
+  EffectVisualizerSystem [Client] — EffectVisualsComponent
+  ParticleEmitterSystem [Shared/Client] — ActiveParticleEmitterComponent
+  ScreechShockWaveSystem [Client] — ScreechShockWaveComponent
+
+[Electrocution]
+  ElectrocutionHUDVisualizerSystem [Client] — ShowElectrocutionHUDComponent
+  ElectrocutionSystem [Shared/Server] — ElectrifiedComponent, InsulatedComponent, PoweredLightComponent, RandomInsulationComponent
+  InsulatedSystem [Shared]
+
+[Emag]
+  EmagSystem [Shared] — EmagComponent, EmaggedComponent
+
+[Emoting]
+  BodyEmotesSystem [Server] — BodyEmotesComponent
+  EmoteSystem [Shared]
+
+[Emp]
+  EmpSystem [Shared/Server/Client] — EmpDisabledComponent, EmpResistanceComponent
+
+[Engineering]
+  DisassembleOnAltVerbSystem [Shared] — DisassembleOnAltVerbComponent
+  InflatableSafeDisassemblySystem [Shared] — InflatableSafeDisassemblyComponent
+
+[Ensnaring]
+  EnsnareableSystem [Shared/Client] — EnsnareableComponent, EnsnaringComponent
+
+[EntityConditions]
+  AntagonistEntityConditionSystem [Shared]
+  AntagonistTagEntityConditionSystem [Shared]
+  BloodLevelEntityConditionSystem [Shared]
+  BodyWhitelistEntityConditionSystem [Shared]
+  DifferentDepartmentConditionSystem [Shared]
+  EntityConditionSystem [Shared]
+  EntityConditionsSystem [Shared]
+  GridInRangeConditionSystem [Shared]
+  HasAllTagsEntityConditionSystem [Shared]
+  HasAnyTagEntityConditionSystem [Shared]
+  HasTagEntityConditionSystem [Shared]
+  InSpaceConditionSystem [Shared]
+  InternalsOnEntityConditionSystem [Shared]
+  IsBreathingEntityConditionSystem [Server]
+  IsGhostConditionSystem [Shared]
+  MetabolizerTypeEntityConditionSystem [Shared]
+  MindContainerJobEntityConditionSystem [Shared]
+  MindContainerRoleEntityConditionSystem [Shared]
+  MindJobEntityConditionSystem [Shared]
+  MindRoleEntityConditionSystem [Shared]
+  MobStateEntityConditionSystem [Shared]
+  MouthUncoveredEntityConditionSystem [Shared]
+  NearbyAccessConditionSystem [Shared]
+  NearbyComponentsConditionSystem [Shared]
+  NearbyEntitiesConditionSystem [Shared]
+  NearbyTilesPercentConditionSystem [Shared] — PhysicsComponent
+  NestedConditionSystem [Shared]
+  ObjectiveEntityConditionSystem [Shared]
+  ObjectiveTargetEntityConditionSystem [Server] — TargetObjectiveComponent
+  OnFireEntityConditionSystem [Shared]
+  OnMapGridConditionSystem [Shared]
+  ReagentEntityConditionSystem [Shared]
+  SatiationEntityConditionSystem [Shared]
+  SolutionTemperatureEntityConditionSystem [Shared]
+  TemperatureEntityConditionSystem [Shared]
+  TemplateEntityConditionSystem [Shared]
+  WhitelistEntityConditionSystem [Shared]
+
+[EntityEffects]
+  AddActionEntityEffectSystem [Shared]
+  AddComponentsEntityEffectSystem [Shared]
+  AddMindRoleEntityEffectSystem [Shared]
+  AddObjectiveEntityEffectSystem [Shared]
+  AddReagentToBloodstreamEntityEffectSystem [Shared]
+  AddReagentToSolutionEntityEffectSystem [Shared]
+  AddUserInterfacesEntityEffectSystem [Shared]
+  AdjustAlertEntityEffectSystem [Shared]
+  AdjustReagentEntityEffectSystem [Shared]
+  AdjustSolutionTemperatureEntityEffectSystem [Shared]
+  AdjustSolutionThermalEnergyEntityEffectSystem [Shared]
+  AdjustTemperatureEntityEffectSystem [Shared]
+  AreaReactionEntityEffectsSystem [Server]
+  ArtifactDurabilityRestoreEntityEffectsSystem [Shared]
+  ArtifactUnlockEntityEffectSystem [Shared]
+  CauseZombieInfectionEntityEffectsSystem [Shared]
+  CleanBloodstreamEntityEffectSystem [Shared]
+  CreateGasEntityEffectSystem [Server]
+  CureZombieInfectionEntityEffectsSystem [Shared]
+  DeleteEntityEntityEffectSystem [Shared]
+  DestructibleActEntityEffectSystem [Shared]
+  DisarmEntityEffectSystem [Shared]
+  DistributedHealthChangeEntityEffectSystem [Shared]
+  DnaImprintEntityEffectSystem [Server] — DNALeaderComponent, NPCImprintedComponent, PlantComponent
+  DrunkEntityEffectSystem [Shared]
+  ElectrocuteEntityEffectSystem [Shared]
+  EmoteEntityEffectSystem [Shared]
+  EmpEntityEffectSystem [Shared]
+  EntityEffectSystem [Shared]
+  EntityEffectsSystem [Shared] — EntityEffectOnMapInitComponent, ReactiveComponent
+  EntitySpawnVariationPassEntityEffectSystem [Shared]
+  EvenHealthChangeEntityEffectSystem [Shared]
+  ExplodeEntityEffectSystem [Server]
+  ExplosionEntityEffectSystem [Server]
+  ExtinguishEntityEffectSystem [Shared]
+  EyeDamageEntityEffectSystem [Shared]
+  FlammableEntityEffectSystem [Server]
+  FlashEntityEffectSystem [Shared]
+  FlingEntityEffectSystem [Shared]
+  GenericStatusEffectEntityEffectSystem [Shared]
+  GhostKickEntityEffectSystem [Server]
+  GlowEntityEffectSystem [Shared]
+  HealthChangeEntityEffectSystem [Shared]
+  HomingRodEntityEffectSystem [Server]
+  IngiteEntityEffectSystem [Server]
+  JitterEntityEffectSystem [Shared]
+  LethalDamageEntityEffectSystem [Shared]
+  MakeSentientEntityEffectSystem [Server]
+  ModifyBleedEntityEffectSystem [Shared]
+  ModifyBloodLevelEntityEffectSystem [Shared]
+  ModifyKnockdownEntityEffectSystem [Shared]
+  ModifyLungGasEntityEffectSystem [Shared]
+  ModifyParalysisEntityEffectSystem [Shared]
+  ModifyStatusEffectEntityEffectSystem [Shared]
+  MovementSpeedModifierEntityEffectSystem [Shared]
+  NestedEffectSystem [Shared]
+  OxygenateEntityEffectsSystem [Server]
+  PlantAdjustEnduranceEntityEffectSystem [Shared]
+  PlantAdjustHealthEntityEffectSystem [Shared]
+  PlantAdjustHighHeatToleranceEntityEffectSystem [Shared]
+  PlantAdjustHighPressureToleranceEntityEffectSystem [Shared]
+  PlantAdjustLifespanEntityEffectSystem [Shared]
+  PlantAdjustLowHeatToleranceEntityEffectSystem [Shared]
+  PlantAdjustLowPressureToleranceEntityEffectSystem [Shared]
+  PlantAdjustMaturationEntityEffectSystem [Shared]
+  PlantAdjustMutationLevelEntityEffectSystem [Shared]
+  PlantAdjustMutationModEntityEffectSystem [Shared]
+  PlantAdjustNutrientConsumptionEntityEffectSystem [Shared]
+  PlantAdjustNutritionEntityEffectSystem [Shared]
+  PlantAdjustPestToleranceEntityEffectSystem [Shared]
+  PlantAdjustPestsEntityEffectSystem [Shared]
+  PlantAdjustPotencyEntityEffectSystem [Shared]
+  PlantAdjustProductionEntityEffectSystem [Shared]
+  PlantAdjustToxinsEntityEffectSystem [Shared]
+  PlantAdjustToxinsToleranceEntityEffectSystem [Shared]
+  PlantAdjustWaterConsumptionEntityEffectSystem [Shared]
+  PlantAdjustWaterEntityEffectSystem [Shared]
+  PlantAdjustWeedToleranceEntityEffectSystem [Shared]
+  PlantAdjustWeedsEntityEffectSystem [Shared]
+  PlantAdjustYieldEntityEffectSystem [Shared]
+  PlantAffectGrowthEntityEffectSystem [Shared]
+  PlantChangeStatEntityEffectSystem [Server]
+  PlantChangeTraitsEntityEffectSystem [Shared]
+  PlantCryoxadoneEntityEffectSystem [Shared]
+  PlantDestroySeedsEntityEffectSystem [Shared]
+  PlantDiethylamineEntityEffectSystem [Shared]
+  PlantMutateChemicalsEntityEffectSystem [Shared]
+  PlantMutateConsumeGasesEntityEffectSystem [Shared]
+  PlantMutateExudeGasesEntityEffectSystem [Shared]
+  PlantMutateHarvestEntityEffectSystem [Shared]
+  PlantMutateSpeciesChangeEntityEffectSystem [Shared]
+  PlantRestoreSeedsEntityEffectSystem [Shared]
+  PlaySoundEntityEffectSystem [Shared]
+  PolymorphEntityEffectSystem [Server]
+  PopupMessageEntityEffectSystem [Shared]
+  ReduceRottingEntityEffectSystem [Shared]
+  RemoveOrgansEntityEffectSystem [Shared]
+  ResetNarcolepsyEntityEffectSystem [Shared]
+  RobustHarvestEntityEffectSystem [Shared]
+  SatiateEntityEffectsSystem [Shared]
+  ScaleEyeZoomEntityEffectSystem [Shared]
+  SetCreamPiedEntityEffectSystem [Shared]
+  SetGodmodeEntityEffectSystem [Shared]
+  SetSolutionTemperatureEntityEffectSystem [Shared]
+  SiliconLawBoundEntityEffectSystem [Server]
+  SlipEntityEffectSystem [Shared]
+  SlipifyEntityEffectSystem [Shared]
+  SpawnEntityEntityEffectSystem [Shared]
+  SpawnEntityInContainerEntityEffectSystem [Shared]
+  SpawnEntityInContainerOrDropEntityEffectSystem [Shared]
+  SpawnEntityInInventoryEntityEffectSystem [Shared]
+  SpawnEntityTableEntityEffectSystem [Shared]
+  SpillBloodstreamEntityEffectSystem [Shared]
+  StaminaDamageEntityEffectSystem [Shared]
+  SwapMovementSpeedsEntityEffectSystem [Shared]
+  TabletopDimensionEntityEffectSystem [Server]
+  TemplateEntityEffectSystem [Shared]
+  TrapInContainerEntityEffectSystem [Shared]
+  VomitEntityEffectSystem [Shared]
+  WashCreamPieEntityEffectSystem [Shared]
+
+[EntityTable]
+  EntityTableSystem [Shared]
+
+[Examine]
+  ExamineSystem [Server/Client] — ItemComponent
+  ExamineSystemShared [Shared] — ActiveCameraViewerComponent, GhostComponent, OccluderComponent, SurveillanceCameraComponent
+
+[Execution]
+  ExecutionSystem [Shared] — ExecutionComponent
+
+[Explosion]
+  ClusterGrenadeVisualizerSystem [Client]
+  ExplosionOverlaySystem [Client] — ExplosionVisualsComponent, ExplosionVisualsTexturesComponent
+  ExplosionSystem [Shared/Server] — ActorComponent, AirtightComponent, DamageableComponent, DestructibleComponent
+  ProjectileGrenadeSystem [Server] — ProjectileGrenadeComponent
+  ScatteringGrenadeSystem [Shared/Server] — ScatteringGrenadeComponent
+
+[Eye]
+  ActivatableUIRequiresVisionSystem [Shared] — ActivatableUIRequiresVisionComponent, BlindableComponent
+  BlindableSystem [Shared] — BlindableComponent
+  BlindfoldSystem [Shared] — BlindfoldComponent
+  BlindingSystem [Client] — BlindableComponent
+  BlindnessSystem [Shared] — BlindnessStatusEffectComponent
+  BlurryVisionSystem [Shared/Client] — BlurryVisionComponent, VisionCorrectionComponent
+  ClientEyeBlinkingSystem [Client] — EyeBlinkingComponent, SpriteComponent
+  EyeBlinkingSystem [Shared] — EyeBlinkingComponent, OrganComponent, VisualOrganComponent
+  EyeLerpingSystem [Client] — EyeComponent, LerpingEyeComponent
+  EyeProtectionSystem [Shared] — EyeProtectionComponent, RequiresEyeProtectionComponent
+  ServerEyeBlinkingSystem [Server] — EyeBlinkingComponent
+
+[Fax]
+  FaxSystem [Server] — FaxMachineComponent
+  FaxVisualsSystem [Client] — FaxMachineComponent
+  FaxecuteSystem [Shared]
+
+[FeedbackSystem]
+  FeedbackSystem [Server]
+
+[FingerprintReader]
+  FingerprintReaderSystem [Shared] — FingerprintReaderComponent
+
+[Flash]
+  DamagedByFlashingSystem [Shared] — DamagedByFlashingComponent
+  FlashSystem [Shared/Client] — DamagedByFlashingComponent, FlashComponent, FlashImmunityComponent, FlashedStatusEffectComponent
+
+[Fluids]
+  AbsorbentSystem [Shared/Client] — AbsorbentComponent
+  DrainSystem [Shared] — DrainComponent
+  PuddleDebugDebugOverlaySystem [Server]
+  PuddleDebugOverlaySystem [Shared/Client]
+  PuddleSystem [Shared/Server/Client] — EvaporationComponent, EvaporationSparkleComponent, PuddleComponent, ReactiveComponent
+  SmokeSystem [Server] — SmokeAffectedComponent, SmokeComponent
+  SolutionDumpingSystem [Shared] — DrainableSolutionComponent, DumpableSolutionComponent
+  SpillWhenWornSystem [Shared] — SpillWhenWornComponent
+  SpraySafetySystem [Shared] — SpraySafetyComponent
+  SpraySystem [Shared/Server] — SprayComponent
+
+[Foldable]
+  DeployFoldableSystem [Shared] — DeployFoldableComponent
+  FoldableSystem [Shared] — FoldableComponent
+
+[Follower]
+  FollowerSystem [Shared] — FollowedComponent, FollowerComponent
+
+[Forensics]
+  FingerprintMaskSystem [Shared] — FingerprintMaskComponent
+  ForensicPadSystem [Shared] — ForensicPadComponent
+  ForensicScannerSystem [Shared] — ForensicScannerComponent
+  ForensicsSystem [Shared] — CleansForensicsComponent, DnaComponent, DnaSubstanceTraceComponent, FiberComponent
+
+[Friends]
+  PettableFriendSystem [Shared] — FactionExceptionComponent, PettableFriendComponent, UseDelayComponent
+
+[GPS]
+  HandheldGpsSystem [Shared/Client] — HandheldGPSComponent
+
+[GameTicking]
+  AntagLoadProfileRuleSystem [Server] — AntagLoadProfileRuleComponent
+  BaseEntityReplaceVariationPassSystem [Server]
+  ClientGameTicker [Client]
+  CutWireVariationPassSystem [Server]
+  DeathMatchRuleSystem [Server] — DeathMatchRuleComponent
+  DragonRuleSystem [Shared] — DragonRoleComponent, DragonRuleComponent
+  DynamicRuleSystem [Server] — DynamicRuleCostComponent
+  EntitySpawnVariationPassSystem [Server]
+  GameRuleSystem [Shared] — T
+  GameTicker [Shared] — ActiveGameRuleComponent, GameRuleComponent
+  InactivityTimeRestartRuleSystem [Server]
+  KillCalloutRuleSystem [Server]
+  LoadMapRuleSystem [Server]
+  MaxTimeRestartRuleSystem [Server]
+  NukeopsRuleSystem [Shared] — NukeopsRoleComponent, NukeopsRuleComponent
+  ParadoxCloneRuleSystem [Shared] — ParadoxCloneRuleComponent
+  PoweredLightVariationPassSystem [Server]
+  PuddleMessVariationPassSystem [Server]
+  RespawnRuleSystem [Server]
+  RevolutionaryRuleSystem [Shared] — RevolutionaryRoleComponent
+  RoundstartStationVariationRuleSystem [Server]
+  RuleGridsSystem [Shared] — RuleGridsComponent
+  SandboxRuleSystem [Server]
+  SecretRuleSystem [Server]
+  ServerGameTicker [Server]
+  ServerNukeopsRuleSystem [Server] — NukeOperativeComponent, NukeopsRuleComponent
+  ServerRevolutionaryRuleSystem [Server] — CommandStaffComponent, HeadRevolutionaryComponent
+  ServerRuleGridsSystem [Server]
+  ServerTraitorRuleSystem [Server] — TraitorRuleComponent
+  ServerXenoborgsRuleSystem [Server]
+  ServerZombieRuleSystem [Server] — IncurableZombieComponent
+  SubGamemodesSystem [Server]
+  SurvivorRuleSystem [Shared] — SurvivorRoleComponent
+  ThiefRuleSystem [Shared] — ThiefRoleComponent, ThiefRuleComponent
+  TraitorRuleSystem [Shared] — TraitorRuleComponent
+  VariationPassSystem [Server] — T
+  XenoborgsRuleSystem [Shared]
+  ZombieRuleSystem [Shared] — InitialInfectedRoleComponent, ZombieComponent, ZombieRoleComponent
+
+[Gatherable]
+  GatherableSystem [Shared] — GatherableComponent, GatheringProjectileComponent
+
+[Ghost]
+  GhostRoleSystem [Server] — GhostRoleComponent, GhostRoleMobSpawnerComponent, GhostRoleRaffleComponent, GhostTakeoverAvailableComponent
+  GhostSystem [Shared/Server/Client] — BlinkingPoweredLightComponent, EyeComponent, FollowerComponent, GhostComponent
+  ToggleableGhostRoleSystem [Server] — ToggleableGhostRoleComponent
+
+[GhostTypes]
+  GhostSpriteStateSystem [Shared]
+  StoreDamageTakenOnMindSystem [Shared] — StoreDamageTakenOnMindComponent
+
+[Gibbing]
+  GibOnRoundEndSystem [Server]
+  GibbingSystem [Shared]
+
+[Glue]
+  GlueSystem [Shared] — GlueComponent, GluedComponent, GluedImmuneComponent
+
+[Gravity]
+  FloatingVisualizerSystem [Shared/Client] — FloatingVisualsComponent
+  GravityGeneratorSystem [Shared/Server] — GravityGeneratorComponent
+  GravitySystem [Shared/Server/Client] — AlertsComponent, GravityAffectedComponent, GravityComponent, GravityGeneratorComponent
+
+[GridPreloader]
+  GridPreloaderSystem [Shared/Server]
+
+[Guardian]
+  GuardianSystem [Shared] — GuardianComponent, GuardianCreatorComponent, GuardianHostComponent
+
+[Guidebook]
+  GuidebookDataSystem [Server/Client]
+  GuidebookSystem [Client] — GuideHelpComponent, GuidebookControlsTestComponent
+
+[Hands]
+  ExtraHandsEquipmentSystem [Shared] — ExtraHandsEquipmentComponent
+  HandsSystem [Shared/Server/Client] — HandsComponent, PhysicsComponent, PreventForcedThrowComponent
+
+[HealthExaminable]
+  HealthExaminableSystem [Shared]
+
+[HijackBeacon]
+  HijackBeaconSystem [Shared] — HijackBeaconComponent
+
+[Holiday]
+  HolidaySystem [Shared/Server/Client] — HolidayRsiSwapComponent, HolidayVisualsComponent
+  LimitedItemGiverSystem [Server] — LimitedItemGiverComponent
+  RandomGiftSystem [Server] — RandomGiftComponent
+
+[Holopad]
+  HolopadSystem [Shared/Server/Client] — HolopadComponent, HolopadHologramComponent, HolopadUserComponent
+
+[Holosign]
+  HolosignSystem [Shared] — HolosignProjectorComponent
+
+[HotPotato]
+  HotPotatoSystem [Shared/Client] — HotPotatoComponent
+
+[Humanoid]
+  HideableHumanoidLayersSystem [Shared/Client] — HideableHumanoidLayersComponent, VisualOrganComponent
+  HumanoidProfileSystem [Shared] — HumanoidProfileComponent
+  NamingSystem [Shared]
+  RandomHumanoidAppearanceSystem [Server] — RandomHumanoidAppearanceComponent
+  RandomHumanoidSystem [Server] — RandomHumanoidSpawnerComponent
+
+[IconSmoothing]
+  ClientRandomIconSmoothSystem [Client] — RandomIconSmoothComponent
+  IconSmoothSystem [Client] — IconSmoothComponent, IconSmoothGridComponent, MapGridComponent, SpriteComponent
+  RandomIconSmoothSystem [Shared/Server] — RandomIconSmoothComponent
+
+[IdentityManagement]
+  IdentitySystem [Shared] — IdentityBlockerComponent, IdentityComponent
+
+[IgnitionSource]
+  IgnitionSourceSystem [Shared/Server] — IgnitionSourceComponent, ItemToggleHotComponent
+  MatchboxSystem [Shared] — MatchboxComponent
+  MatchstickSystem [Shared] — MatchstickComponent
+
+[ImmovableRod]
+  ImmovableRodSystem [Server] — ImmovableRodComponent
+
+[Implants]
+  AutoImplantSystem [Server] — AutoImplantComponent
+  ChameleonControllerSystem [Shared/Server] — ChameleonControllerImplantComponent
+  ImplanterSystem [Shared/Client] — ImplantedComponent, ImplanterComponent, SubdermalImplantComponent
+  MindshieldImplantSystem [Shared] — MindShieldImplantComponent
+  RadioImplantSystem [Server] — RadioImplantComponent
+  ReplacementImplantSystem [Shared] — ReplacementImplantComponent
+  StorageImplantSystem [Shared] — StorageImplantComponent
+  SubdermalImplantSystem [Shared] — ImplantedComponent, SubdermalImplantComponent
+
+[Instruments]
+  InstrumentSystem [Shared/Server/Client] — ActiveInstrumentComponent, InstrumentComponent
+  SwappableInstrumentSystem [Shared] — SwappableInstrumentComponent
+
+[Interaction]
+  InteractionPopupSystem [Shared] — InteractionPopupComponent
+  InteractionSystem [Shared/Client] — ActivatableUIComponent, BlockMovementComponent, CombatModeComponent, FixturesComponent
+  RotateToFaceSystem [Shared]
+  SmartEquipSystem [Shared]
+
+[Inventory]
+  SelfEquipOnlySystem [Shared] — SelfEquipOnlyComponent
+  ServerInventorySystem [Server] — InventoryComponent
+  SlotBlockSystem [Shared]
+  VirtualItemSystem [Shared/Client] — VirtualItemComponent
+
+[Item]
+  BindItemOnEquipSystem [Shared] — BindItemOnEquipComponent
+  ComponentTogglerSystem [Shared] — ComponentTogglerComponent
+  ForcedItemStatusEffectSystem [Shared] — ForcedItemStatusEffectComponent, ForcedItemStatusEffectItemComponent
+  HeldSpeedModifierSystem [Shared] — HeldSpeedModifierComponent
+  ItemSystem [Shared/Client] — ItemComponent, ItemToggleSizeComponent, SpriteComponent
+  ItemTogglePrefixSystem [Shared] — ItemTogglePrefixComponent
+  ItemToggleSystem [Shared] — ItemToggleActiveSoundComponent, ItemToggleComponent, ItemToggleExaminableStatusComponent, ItemToggleHotComponent
+  MultiHandedItemSystem [Shared] — MultiHandedItemComponent
+
+[ItemRecall]
+  ItemRecallSystem [Shared/Server/Client] — ItemRecallComponent, RecallMarkerComponent
+
+[Jaunt]
+  JauntSystem [Shared] — JauntComponent
+
+[Jittering]
+  JitteringSystem [Shared/Client] — JitteringComponent
+
+[KillTracking]
+  KillTrackingSystem [Server] — KillTrackerComponent
+
+[Kitchen]
+  ClientMicrowaveSystem [Client]
+  HandheldGrinderSystem [Shared] — HandheldGrinderComponent
+  KitchenSpikeSystem [Shared] — KitchenSpikeComponent, KitchenSpikeHookedComponent, KitchenSpikeVictimComponent
+  MicrowaveSystem [Shared] — ActiveMicrowaveComponent, ActivelyMicrowavedComponent, FoodRecipeProviderComponent, ItemComponent
+  ReagentGrinderSystem [Shared/Client] — InsideReagentGrinderComponent, ReagentGrinderComponent
+  RecipeSystem [Shared]
+  ServerMicrowaveSystem [Server] — ActivelyMicrowavedComponent, DamageableComponent, MachineComponent, MicrowaveComponent
+
+[Kudzu]
+  KudzuVisualsSystem [Client]
+
+[Labels]
+  HandLabelerSystem [Shared/Client] — HandLabelerComponent
+  LabelSystem [Shared] — LabelComponent, PaperLabelComponent
+
+[LandMines]
+  LandMineSystem [Server] — LandMineComponent
+
+[Lathe]
+  LatheProducingSystem [Server] — LatheProducingComponent
+  LatheSystem [Shared/Server/Client] — EmagLatheRecipesComponent, LatheAnnouncingComponent, LatheComponent, LatheHeatProducingComponent
+
+[Light]
+  EmergencyLightSystem [Shared/Server/Client] — EmergencyLightComponent
+  ExpendableLightSystem [Shared] — AppearanceComponent, ExpendableLightComponent, StackComponent
+  ExpendableLightVisualsSystem [Client]
+  GridStencilSystem [Client]
+  HandheldLightSystem [Shared/Server/Client] — HandheldLightComponent
+  ItemTogglePointLightSystem [Shared] — ItemTogglePointLightComponent
+  LightBehaviorSystem [Client] — LightBehaviourComponent
+  LightBulbSystem [Shared/Client] — LightBulbComponent
+  LightCycleSystem [Shared/Server/Client] — LightCycleComponent
+  LightFadeSystem [Client] — LightFadeComponent
+  LightReplacerStatusControlSystem [Client]
+  LightReplacerSystem [Shared] — LightBulbComponent, LightReplacerComponent
+  LitOnPoweredSystem [Server] — LitOnPoweredComponent
+  PlanetLightSystem [Client]
+  PoweredLightSystem [Shared/Server] — BlinkingPoweredLightComponent, PoweredLightComponent
+  PoweredLightVisualizerSystem [Client] — PoweredLightVisualsComponent
+  RandomPointLightSystem [Shared] — RandomPointLightComponent
+  RgbLightControllerSystem [Shared/Client] — RgbLightControllerComponent
+  RoofSystem [Shared/Server] — MapGridComponent, SetRoofComponent
+  RotatingLightSystem [Shared/Server/Client] — RotatingLightComponent
+  SlimPoweredLightSystem [Shared] — SlimPoweredLightComponent
+  SpaceLightSystem [Server]
+  SunShadowSystem [Shared/Client] — SunShadowCycleComponent
+  UnpoweredFlashlightSystem [Shared] — UnpoweredFlashlightComponent
+
+[Lightning]
+  LightningSystem [Shared/Server] — LightningComponent
+  LightningTargetSystem [Server] — LightningTargetComponent
+
+[Lock]
+  BypassLockSystem [Shared] — BypassLockComponent, BypassLockRequiresMobStateComponent, LockComponent
+  LockSystem [Shared] — ItemToggleRequiresLockComponent, LockComponent, LockedAnchorableComponent, LockedStorageComponent
+  LockVisualizerSystem [Client]
+  LockingWhitelistSystem [Shared] — LockingWhitelistComponent
+
+[Lube]
+  LubeSystem [Shared] — LubeComponent
+  LubedSystem [Shared] — LubedComponent, LubedImmuneComponent
+
+[Machines]
+  MultipartMachineSystem [Shared/Server/Client] — MultipartMachineComponent, MultipartMachineGhostComponent, MultipartMachinePartComponent, SpriteComponent
+
+[Magic]
+  AnimateSpellSystem [Shared] — AnimateComponent
+  MagicSystem [Shared/Server] — MagicComponent, PhysicsComponent
+  SpellbookSystem [Shared] — SpellbookComponent
+
+[MagicMirror]
+  MagicMirrorSystem [Shared] — MagicMirrorComponent
+
+[MapText]
+  MapTextSystem [Server/Client] — MapTextComponent
+
+[Mapping]
+  ClientMappingNetworkOverlaySystem [Client]
+  MappingSystem [Server/Client]
+  ServerMappingNetworkOverlaySystem [Server] — AirAlarmComponent, AirlockComponent, ApcComponent, ApcPowerProviderComponent
+  StructureAlignerSystem [Shared] — StructureAlignerComponent
+
+[Maps]
+  GridDraggingSystem [Shared/Server/Client]
+  MapMigrationSystem [Server]
+  TileGridSplitSystem [Server]
+  TileSystem [Shared] — TileHistoryComponent
+  TurfSystem [Shared] — FixturesComponent
+
+[Markers]
+  MarkerSystem [Client] — MarkerComponent
+
+[MassMedia]
+  NewsSystem [Shared/Server] — NewsWriterComponent
+
+[Materials]
+  MaterialReclaimerSystem [Shared/Server] — ActiveMaterialReclaimerComponent, CollideMaterialReclaimerComponent, MaterialReclaimerComponent, SolutionTransferComponent
+  MaterialStorageSystem [Shared/Server/Client] — MaterialStorageComponent
+  OreSiloSystem [Shared/Server] — OreSiloClientComponent, OreSiloComponent
+  ProduceMaterialExtractorSystem [Server] — ProduceMaterialExtractorComponent
+  RecyclerVisualizerSystem [Client]
+  ServerTileReclaimerSystem [Server]
+  TileReclaimerSystem [Shared] — PhysicsComponent, TileReclaimerComponent
+
+[Mech]
+  BaseMechInstallSystem [Shared] — MechComponent
+  ClientMechSystem [Client] — MechComponent
+  MechAssemblyVisualizerSystem [Client]
+  MechEquipmentSystem [Shared] — MechEquipmentComponent
+  MechGrabberSystem [Shared] — MechGrabberComponent
+  MechSoundboardSystem [Shared] — MechSoundboardComponent
+  MechSystem [Shared] — MechComponent, PowerCellSlotComponent, VehicleOperatorComponent
+  ServerMechSystem [Server] — MechComponent
+
+[Medical]
+  BiomassReclaimerSystem [Shared] — ActiveBiomassReclaimerComponent, BiomassReclaimerComponent, BloodstreamComponent, MobStateComponent
+  CrewMonitoringConsoleSystem [Server] — CrewMonitoringConsoleComponent
+  CrewMonitoringServerSystem [Server] — CrewMonitoringServerComponent
+  CryoPodSystem [Shared/Server/Client] — BloodstreamComponent, CryoPodComponent, FitsInDispenserComponent, InsideCryoPodComponent
+  DefibrillatorSystem [Shared/Server] — DefibrillatorComponent
+  HealingSystem [Shared] — DamageableComponent, HealingComponent
+  HealthAnalyzerSystem [Shared] — BloodstreamComponent, HealthAnalyzerComponent, MobStateComponent, TransformComponent
+  MedicalScannerSystem [Server] — MedicalScannerComponent
+  ServerBiomassReclaimerSystem [Server] — BiomassReclaimerComponent
+  ServerHealthAnalyzerSystem [Server] — TemperatureComponent
+  StethoscopeSystem [Shared] — StethoscopeComponent
+  SuitSensorSystem [Shared/Server] — SuitSensorComponent
+  VomitSystem [Shared]
+
+[Metabolism]
+  MetabolizerSystem [Shared] — MetabolizerComponent, OrganComponent, RushedMetabolismStatusEffectComponent, SolutionManagerComponent
+
+[Mind]
+  IsDeadICSystem [Shared] — IsDeadICComponent
+  MindExamineSystem [Shared] — MindExaminableComponent
+  MindSystem [Shared/Server/Client] — MindComponent, MindContainerComponent, VisitingMindComponent
+  TransferMindOnGibSystem [Server] — TransferMindOnGibComponent
+
+[Mindshield]
+  FakeMindShieldSystem [Shared] — FakeMindShieldComponent
+  MindShieldSystem [Shared] — MindShieldComponent
+
+[Mining]
+  MeteorSystem [Server] — MeteorComponent
+  MiningOverlaySystem [Client] — MiningScannerViewerComponent
+  MiningScannerSystem [Shared] — MiningScannerComponent
+  MiningSystem [Server] — OreVeinComponent
+
+[Mobs]
+  CritMobActionsSystem [Server] — MobStateActionsComponent
+  DeathgaspSystem [Shared/Server] — DeathgaspComponent
+  MobStateActionsSystem [Shared] — MobStateActionsComponent, MobStateComponent
+  MobStateSystem [Shared] — MobStateComponent
+  MobThresholdSystem [Shared] — MobThresholdsComponent
+
+[Morgue]
+  CrematoriumSystem [Shared/Server] — ActiveCrematoriumComponent, CrematoriumComponent
+  EntityStorageLayingDownOverrideSystem [Shared] — EntityStorageLayingDownOverrideComponent
+  MorgueSystem [Shared/Server] — MorgueComponent
+
+[Motd]
+  MOTDSystem [Server]
+
+[MouseRotator]
+  MouseRotatorSystem [Shared/Client]
+
+[Mousetrap]
+  MousetrapSystem [Shared] — MousetrapComponent
+
+[Movement]
+  AutoOrientSystem [Shared] — AutoOrientComponent
+  BoundarySystem [Server] — BoundaryComponent
+  ClientSpriteMovementSystem [Client] — SpriteComponent, SpriteMovementComponent
+  ContentEyeSystem [Shared/Client] — ContentEyeComponent
+  EyeCursorOffsetSystem [Client] — CursorOffsetInHandComponent, EyeCursorOffsetComponent
+  FloorOcclusionSystem [Shared/Client] — FloorOccluderComponent, FloorOcclusionComponent, SpriteComponent
+  FrictionContactsSystem [Shared] — FrictionContactsComponent, FrictionModifiedByContactComponent
+  JetpackSystem [Shared/Server/Client] — JetpackComponent, JetpackUserComponent
+  JumpAbilitySystem [Shared] — ActiveLeaperComponent, JumpAbilityComponent
+  LagCompensationSystem [Server] — LagCompensationComponent
+  MobCollisionSystem [Shared/Server/Client] — ActorComponent, MobCollisionComponent, PhysicsComponent
+  MovementIgnoreGravitySystem [Shared] — MovementAlwaysTouchingComponent, MovementIgnoreGravityComponent
+  MovementModStatusSystem [Shared] — FrictionStatusEffectComponent, MovementModStatusEffectComponent
+  MovementSoundSystem [Shared] — MovementSoundComponent
+  MovementSpeedModifierSystem [Shared] — MovementSpeedModifierComponent
+  PullingSystem [Shared] — ActivePullerComponent, HandsComponent, PullableComponent, PullerComponent
+  SpeedModifierContactsSystem [Shared] — SpeedModifiedByContactComponent, SpeedModifierContactsComponent
+  SpriteMovementSystem [Shared] — SpriteMovementComponent
+  WormSystem [Shared] — WormComponent
+
+[NPC]
+  HTNSystem [Server/Client] — HTNComponent
+  NPCCombatSystem [Server] — CombatModeComponent, NPCMeleeCombatComponent, NPCRangedCombatComponent, NPCSteeringComponent
+  NPCImprintingOnSpawnBehaviourSystem [Shared/Server] — NPCImprintingOnSpawnBehaviourComponent
+  NPCJukeSystem [Server] — NPCJukeComponent, NPCMeleeCombatComponent, NPCRangedCombatComponent, PhysicsComponent
+  NPCPerceptionSystem [Server]
+  NPCPointCommandSystem [Server]
+  NPCRetaliationSystem [Server] — NPCRetaliationComponent
+  NPCSteeringSystem [Shared/Server/Client] — ClimbableComponent, DestructibleComponent, DoorComponent, FixturesComponent
+  NPCSystem [Shared/Server/Client]
+  NPCUseActionOnTargetSystem [Server] — NPCUseActionOnTargetComponent
+  NPCUtilitySystem [Server] — PuddleComponent
+  NpcFactionSystem [Shared] — FactionExceptionComponent, FactionExceptionTrackerComponent, NpcFactionMemberComponent
+  PathfindingSystem [Shared/Server/Client] — AccessReaderComponent, ClimbableComponent, DestructibleComponent, DoorComponent
+
+[NameIdentifier]
+  NameIdentifierSystem [Shared/Server] — NameIdentifierComponent
+
+[NameModifier]
+  NameModifierSystem [Shared] — ModifyNameStatusEffectComponent, ModifyWearerNameComponent, NameModifierComponent
+
+[NetworkConfigurator]
+  NetworkConfiguratorOverlaySystem [Client] — NetworkConfiguratorComponent
+
+[NewPlayer]
+  NewPlayerSystem [Server/Client] — GhostComponent, NewPlayerIconComponent, ShowNewPlayerIconComponent
+
+[NightVision]
+  NightVisionSystem [Shared/Client] — NightVisionComponent
+
+[Ninja]
+  BatteryDrainerSystem [Shared/Server] — BatteryDrainerComponent
+  EmagProviderSystem [Shared] — EmagProviderComponent
+  NinjaGlovesSystem [Shared/Server] — NinjaGlovesComponent
+  NinjaSuitSystem [Shared/Server] — NinjaSuitComponent
+  SpaceNinjaSystem [Shared/Server] — SpaceNinjaComponent
+  SpiderChargeSystem [Server] — SpiderChargeComponent
+  StunProviderSystem [Shared/Server] — StunProviderComponent
+
+[NodeContainer]
+  NodeContainerSystem [Shared/Server] — NodeContainerComponent
+  NodeGroupSystem [Server/Client] — NodeContainerComponent, TransformComponent
+
+[Nuke]
+  NukeCodePaperSystem [Server] — NukeCodePaperComponent
+  NukeLabelSystem [Server] — NukeLabelComponent
+  NukeSystem [Server] — NukeComponent, NukeDiskComponent
+
+[NukeOps]
+  WarDeclaratorSystem [Server] — WarDeclaratorComponent
+
+[Nutrition]
+  AnimalHusbandrySystem [Server] — InfantComponent, ReproductiveComponent
+  BaseSatiationEffectSystem [Shared] — SatiationComponent, TComp
+  ClientFoodSequenceSystem [Client] — FoodSequenceStartPointComponent
+  ClientSatiationSystem [Client] — SatiationComponent, SatiationCounterAlertComponent
+  CreamPieSystem [Shared/Client] — CreamPieComponent, CreamPiedComponent
+  ExaminableSatiationSystem [Shared] — ExaminableSatiationComponent
+  FatExtractorSystem [Server] — FatExtractorComponent
+  FlavorProfileSystem [Shared]
+  FoodSequenceSystem [Shared] — FoodMetamorphableByAddingComponent, FoodSequenceStartPointComponent
+  InfantSystem [Client] — InfantComponent
+  IngestionSystem [Shared] — BodyComponent, DrainableSolutionComponent, EdibleComponent, IngestionBlockerComponent
+  MessyDrinkerSystem [Shared] — MessyDrinkerComponent
+  OpenableSystem [Shared] — OpenableComponent
+  PressurizedSolutionSystem [Shared] — PressurizedSolutionComponent
+  SatiationDamageSystem [Shared]
+  SatiationGrantSystem [Shared] — SatiationGrantComponent
+  SatiationSpeedModifierSystem [Shared] — SatiationSpeedModifierComponent
+  SatiationSystem [Shared] — SatiationComponent
+  SealableSystem [Shared] — SealableComponent
+  ShakeableSystem [Shared] — ShakeableComponent
+  SmokingSystem [Server] — CigarComponent, SmokableComponent, SmokingPipeComponent, VapeComponent
+  TrashOnSolutionEmptySystem [Server] — TrashOnSolutionEmptyComponent
+
+[Objectives]
+  AliveAiTargetSystem [Shared]
+  AliveHumanoidTargetSystem [Shared]
+  CarpRiftsConditionSystem [Server] — CarpRiftsConditionComponent
+  ChangelingEscapeDepartmentConditionSystem [Server] — ChangelingEscapeDepartmentConditionComponent
+  ChangelingEscapeIdentityConditionSystem [Server] — ChangelingEscapeIdentityConditionComponent
+  ChangelingObjectiveSystem [Server] — ChangelingMostIdentitiesConditionComponent, ChangelingUniqueIdentityConditionComponent
+  CodeConditionSystem [Server] — CodeConditionComponent
+  CounterConditionSystem [Server] — CounterConditionComponent
+  DieConditionSystem [Server] — DieConditionComponent
+  DoorJackObjectiveConditionSystem [Server] — SpaceNinjaComponent
+  EntityTargetSystem [Shared]
+  EscapeShuttleConditionSystem [Server] — EscapeShuttleConditionComponent
+  FreeObjectiveSystem [Server] — FreeObjectiveComponent
+  GenericTargetSystem [Shared]
+  HelpProgressConditionSystem [Server] — HelpProgressConditionComponent
+  HijackShuttleConditionSystem [Server] — CuffableComponent, HijackShuttleConditionComponent, HumanoidProfileComponent
+  HijackTradeStationConditionSystem [Server] — HijackTradeStationConditionComponent
+  KeepAliveConditionSystem [Server] — KeepAliveConditionComponent
+  KillLimitConditionSystem [Server] — KillLimitConditionComponent
+  KillPersonConditionSystem [Server] — KillPersonConditionComponent
+  MailFraudObjectiveSystem [Server] — DeliveryComponent
+  MindTargetSystem [Shared]
+  MultipleAntagsRequirementSystem [Shared] — MultipleAntagsRequirementComponent
+  NinjaConditionsSystem [Server] — SpiderChargeConditionComponent, StealResearchConditionComponent
+  NotCommandRequirementSystem [Server] — NotCommandRequirementComponent
+  NotJobRequirementSystem [Server] — NotJobRequirementComponent
+  NumberObjectiveSystem [Server] — NumberObjectiveComponent
+  ObjectiveBlacklistRequirementSystem [Server] — ObjectiveBlacklistRequirementComponent
+  ObjectiveLimitSystem [Server] — ObjectiveLimitComponent
+  ObjectivesSystem [Shared/Server]
+  PickObjectiveTargetSystem [Server] — PickRandomPersonComponent, PickSpecificPersonComponent
+  RoleRequirementSystem [Server] — RoleRequirementComponent
+  SpeciesRequirementSystem [Server] — SpeciesRequirementComponent
+  StealConditionSystem [Server] — ContainerManagerComponent, StealConditionComponent
+  SupercriticalAnomaliesConditionSystem [Server] — SupercriticalAnomaliesConditionComponent
+  SurviveConditionSystem [Server] — SurviveConditionComponent
+  TargetObjectiveSystem [Server] — TargetObjectiveComponent
+
+[Options]
+  OptionsVisualizerSystem [Client] — OptionsVisualizerComponent
+
+[Orbit]
+  OrbitVisualsSystem [Client] — OrbitVisualsComponent
+
+[Outline]
+  InteractionOutlineSystem [Client] — InteractionOutlineComponent, SpriteComponent
+  TargetOutlineSystem [Client] — SpriteComponent
+
+[Overlays]
+  BlackAndWhiteOverlaySystem [Client]
+  EquipmentHudSystem [Client] — T
+  ImageOverlaySystem [Client] — ImageOverlayComponent
+  NoirOverlaySystem [Client]
+  ShowCrewIconsSystem [Client] — ShowCrewIconsComponent
+  ShowCriminalRecordIconsSystem [Client] — CriminalRecordComponent
+  ShowHealthBarsSystem [Client] — ShowHealthBarsComponent
+  ShowHealthIconsSystem [Client] — InjurableComponent, ShowHealthIconsComponent
+  ShowMindShieldIconsSystem [Client] — StatusIconComponent
+  ShowSatiationIconsSystem [Client] — SatiationComponent
+  ShowSyndicateIconsSystem [Client] — NukeOperativeComponent
+  StencilOverlaySystem [Client]
+  ThermalSightOverlaySystem [Client]
+
+[PAI]
+  PAISystem [Server] — PAIComponent
+
+[PDA]
+  PdaSystem [Shared/Server] — PdaComponent
+  PdaVisualizerSystem [Client]
+  RingerSystem [Shared/Server/Client] — RingerAccessUplinkComponent, RingerComponent
+
+[Paper]
+  BlockWritingSystem [Shared] — BlockWritingComponent
+  EnvelopeSystem [Shared/Client] — EnvelopeComponent
+  PaperRandomStorySystem [Server] — PaperRandomStoryComponent
+  PaperSystem [Shared] — ActivateOnPaperOpenedComponent, PaperComponent, RandomPaperContentComponent
+  PaperVisualizerSystem [Client]
+
+[Parallax]
+  BiomeSystem [Shared/Server] — BiomeComponent, FixturesComponent, GhostComponent, TransformComponent
+  ParallaxSystem [Shared/Server/Client] — ParallaxComponent
+
+[ParcelWrap]
+  ParcelWrappingSystem [Shared] — ItemComponent, MultiHandedItemComponent, ParcelWrapComponent, ParcelWrapOverrideComponent
+
+[ParticleAccelerator]
+  ParticleAcceleratorPartVisualizerSystem [Client]
+  ParticleAcceleratorSystem [Server] — ParticleAcceleratorControlBoxComponent, ParticleAcceleratorPowerBoxComponent
+
+[Payload]
+  ChemicalPayloadSystem [Shared] — ChemicalPayloadComponent
+  PayloadSystem [Server] — ChemicalPayloadComponent, PayloadCaseComponent, PayloadTriggerComponent
+
+[Photography]
+  PhotographySystem [Shared] — PhotographComponent, PictureTakerComponent
+
+[Physics]
+  JointVisualsSystem [Client]
+  PreventCollideSystem [Shared] — PreventCollideComponent
+
+[Pinpointer]
+  ClientNavMapSystem [Client] — NavMapComponent
+  NavMapSystem [Shared] — ConfigurableNavMapBeaconComponent, NavMapDoorComponent, WallComponent
+  PinpointerSystem [Shared/Server/Client] — PinpointerComponent
+  ServerNavMapSystem [Server] — AirtightComponent, ConfigurableNavMapBeaconComponent, MapGridComponent, NavMapBeaconComponent
+  StationMapSystem [Server] — NukeopsStationMapComponent, StationMapComponent, StationMapUserComponent
+
+[Placeable]
+  ItemPlacerSystem [Shared] — ItemPlacerComponent
+  PlaceableSurfaceSystem [Shared] — PlaceableSurfaceComponent
+
+[Placement]
+  PlacementLoggerSystem [Server]
+
+[Players]
+  JobWhitelistSystem [Server]
+  PlayTimeTrackingSystem [Server]
+  PlayerSystem [Shared/Server/Client]
+
+[Plunger]
+  PlungerSystem [Shared] — PlungerComponent
+
+[PneumaticCannon]
+  PneumaticCannonSystem [Shared/Server] — PneumaticCannonComponent
+
+[Pointing]
+  PointingSystem [Shared/Server/Client] — InventoryComponent, PointingArrowComponent, RoguePointingArrowComponent
+  RoguePointingSystem [Server]
+
+[Points]
+  PointSystem [Shared/Server/Client] — PointManagerComponent
+
+[Polymorph]
+  ChameleonProjectorSystem [Shared/Client] — AppearanceComponent, ChameleonDisguiseComponent, ChameleonDisguisedComponent, ChameleonProjectorComponent
+  PolymorphSystem [Server] — PolymorphableComponent, PolymorphedEntityComponent
+
+[Popups]
+  PopupSystem [Shared/Server/Client]
+
+[Power]
+  ActivatableUIRequiresPowerSystem [Shared/Server] — ActivatableUIRequiresPowerComponent
+  ActiveGeneratorRevvingSystem [Shared] — ActiveGeneratorRevvingComponent
+  ApcVisualizerSystem [Client] — PointLightComponent
+  BatteryInterfaceSystem [Server]
+  BatteryItemStatusSystem [Client]
+  BatterySystem [Shared/Server] — BatteryComponent, BatterySelfRechargerComponent, BatteryVisualsComponent, PowerNetworkBatteryComponent
+  CableMultitoolSystem [Shared] — CableComponent
+  CableSystem [Server] — CableComponent, CablePlacerComponent
+  CableVisSystem [Server] — CableVisComponent
+  CableVisualizerSystem [Client] — CableVisualizerComponent
+  ChargerSystem [Shared] — ChargerComponent, InsideChargerComponent
+  ClientApcSystem [Client] — ApcComponent
+  ClientPowerStateSystem [Client] — PowerStateComponent
+  ExtensionCableSystem [Server] — ExtensionCableProviderComponent, ExtensionCableReceiverComponent
+  GasPowerReceiverSystem [Server] — GasPowerReceiverComponent
+  GeneratorExhaustGasSystem [Server] — GeneratorExhaustGasComponent
+  GeneratorSignalControlSystem [Server] — GeneratorSignalControlComponent
+  GeneratorSystem [Shared/Server] — ChemicalFuelGeneratorAdapterComponent, FuelGeneratorComponent, SolidFuelGeneratorAdapterComponent
+  ItemSlotRequiresPowerSystem [Shared] — ItemSlotRequiresPowerComponent
+  PortableGeneratorSystem [Shared/Server] — FuelGeneratorComponent, PortableGeneratorComponent
+  PowerConsumerBatteryChargerSystem [Server]
+  PowerMonitoringConsoleSystem [Shared/Server] — CableComponent, PowerMonitoringCableNetworksComponent, PowerMonitoringConsoleComponent, PowerMonitoringDeviceComponent
+  PowerNetConnectorSystem [Server] — ApcPowerProviderComponent, BatteryChargerComponent, BatteryDischargerComponent
+  PowerNetSystem [Shared/Server/Client] — ApcPowerReceiverBatteryComponent, ApcPowerReceiverComponent, AppearanceComponent, BatteryComponent
+  PowerReceiverSystem [Shared/Server/Client] — ApcPowerProviderComponent, ApcPowerReceiverComponent, HandsComponent, PowerSwitchComponent
+  PowerStateSystem [Shared] — PowerStateComponent
+  PowerSwitchableSystem [Shared/Server] — PowerSwitchableComponent
+  ServerApcSystem [Server] — ApcComponent
+  ServerCableMultitoolSystem [Server]
+  ServerPowerChargeSystem [Server] — PowerChargeComponent
+  ServerPowerStateSystem [Server] — PowerConsumerComponent, PowerStateComponent
+  SmesSystem [Server] — SmesComponent
+  SmesVisualizerSystem [Client]
+  SpawnOnBatteryFullSystem [Server] — SpawnOnBatteryFullComponent
+  TegSystem [Server] — MultipartMachineComponent, NodeContainerComponent, TegCirculatorComponent, TegGeneratorComponent
+  UIPowerStateSystem [Shared] — UIPowerStateComponent
+
+[PowerCell]
+  PowerCellSystem [Shared] — PowerCellComponent, PowerCellDrawComponent, PowerCellSlotComponent
+  PowerChargerVisualizerSystem [Client]
+  ToggleCellDrawSystem [Shared] — ToggleCellDrawComponent
+
+[PowerSink]
+  PowerSinkSystem [Server] — PowerSinkComponent
+
+[Prayer]
+  PrayerSystem [Shared] — PrayableComponent
+  ServerPrayerSystem [Server]
+
+[Procedural]
+  DungeonSystem [Shared/Server]
+  RoomFillSystem [Server] — RoomFillComponent
+
+[Projectiles]
+  ProjectileSystem [Shared/Server/Client] — ComplexProjectileDamageComponent, EmbeddableProjectileComponent, EmbeddedContainerComponent, ProjectileComponent
+
+[ProximityDetection]
+  ProximityDetectionSystem [Shared] — ProximityDetectorComponent
+
+[Prying]
+  PryingSystem [Shared] — DoorComponent, PryingComponent
+
+[Puppet]
+  VentriloquistPuppetSystem [Shared/Server] — VentriloquistPuppetComponent
+
+[RCD]
+  RCDAmmoSystem [Shared] — RCDAmmoComponent
+  RCDConstructionGhostSystem [Client]
+  RCDSystem [Shared] — RCDComponent
+
+[Radiation]
+  GeigerSystem [Shared/Server/Client] — GeigerComponent
+  RadiationPulseSystem [Shared] — RadiationPulseComponent
+  RadiationSystem [Shared/Server/Client] — MapGridComponent, RadiationBlockerComponent, RadiationBlockingContainerComponent, RadiationGridResistanceComponent
+
+[Radio]
+  EncryptionKeySystem [Shared] — EncryptionKeyComponent, EncryptionKeyHolderComponent
+  HeadsetSystem [Shared/Server] — HeadsetComponent, WearingHeadsetComponent
+  JammerSystem [Shared] — RadioJammerComponent
+  NotifyOnNonFunctioningSystem [Server] — ApcPowerReceiverComponent, NotifyOnNonFunctioningComponent, PowerConsumerComponent
+  RadioDeviceSystem [Shared/Client] — IntercomComponent, RadioMicrophoneComponent, RadioSpeakerComponent
+  RadioSystem [Shared/Server] — IntrinsicRadioReceiverComponent, IntrinsicRadioTransmitterComponent, TelecomExemptComponent
+
+[Random]
+  RandomHelperSystem [Shared]
+  RandomSystem [Shared]
+
+[RandomAppearance]
+  RandomAppearanceSystem [Server] — RandomAppearanceComponent
+
+[RandomMetadata]
+  RandomMetadataSystem [Server] — RandomMetadataComponent
+
+[RatKing]
+  RatKingSystem [Shared] — InstantActionComponent, RatKingComponent, RatKingServantComponent
+  RummagerSystem [Shared] — RummageableComponent, RummagerComponent
+  ServerRatKingSystem [Server] — HTNComponent, RatKingComponent
+
+[ReagentSpeed]
+  ReagentSpeedSystem [Shared]
+
+[Remotes]
+  DoorRemoteSystem [Shared/Client] — DoorRemoteComponent
+
+[Repairable]
+  RepairableSystem [Shared] — RepairableComponent
+
+[Replay]
+  ReplaySpectatorSystem [Client] — ReplaySpectatorComponent
+
+[RepulseAttract]
+  RepulseAttractSystem [Shared] — PhysicsComponent, RepulseAttractComponent
+
+[RequiresGrid]
+  RequiresGridSystem [Server] — RequiresGridComponent
+
+[Research]
+  BlueprintSystem [Shared] — BlueprintReceiverComponent
+  DiskConsoleSystem [Server] — DiskConsoleComponent, DiskConsolePrintingComponent
+  ResearchDiskSystem [Server] — ResearchDiskComponent
+  ResearchStealerSystem [Shared/Server] — ResearchStealerComponent
+  ResearchSystem [Shared/Server] — ResearchClientComponent, ResearchConsoleComponent, ResearchPointSourceComponent, ResearchServerComponent
+  TechnologyDiskSystem [Shared] — TechnologyDiskComponent
+
+[Resist]
+  EscapeInventorySystem [Server] — CanEscapeInventoryComponent
+  ResistLockerSystem [Server] — ResistLockerComponent
+
+[Respawn]
+  SpecialRespawnSystem [Shared/Server] — SpecialRespawnComponent
+
+[RetractableItemAction]
+  RetractableItemActionSystem [Shared] — ActionRetractableItemComponent, RetractableItemActionComponent
+
+[Revenant]
+  CorporealSystem [Shared/Server] — CorporealComponent
+  EssenceSystem [Server] — EssenceComponent
+  RevenantOverloadedLightsSystem [Shared/Server/Client] — RevenantOverloadedLightsComponent
+  RevenantSystem [Server/Client] — ItemComponent, MobStateComponent, PoweredLightComponent, RevenantComponent
+
+[Revolutionary]
+  RevolutionarySystem [Shared] — HeadRevolutionaryComponent, RevolutionaryComponent, RevolutionaryImmuneComponent, ShowAntagIconsComponent
+
+[Robotics]
+  RoboticsConsoleSystem [Server] — DeviceNetworkComponent, RoboticsConsoleComponent
+
+[Roles]
+  JobSystem [Shared/Server]
+  ParadoxCloneRoleSystem [Server]
+  RoleBriefingSystem [Server] — RoleBriefingComponent
+  RoleSystem [Shared/Server] — StartingMindRoleComponent
+
+[Rootable]
+  RootableSystem [Shared] — PhysicsComponent, PuddleComponent, RootableComponent
+
+[Rotatable]
+  RotatableSystem [Shared]
+
+[Rotation]
+  RotationVisualizerSystem [Client] — RotationVisualsComponent
+  RotationVisualsSystem [Shared]
+
+[RoundEnd]
+  RoundEndSystem [Server]
+
+[RuntimeFun]
+  SpeakOnExceptionSystem [Server] — SpeakOnExceptionComponent
+
+[SSDIndicator]
+  SSDIndicatorSystem [Shared/Client] — SSDIndicatorComponent
+
+[Salvage]
+  FultonSystem [Shared/Server/Client] — FultonComponent, FultonedComponent
+  RestrictedRangeSystem [Shared/Server] — RestrictedRangeComponent
+  SalvageJobBoardSystem [Server] — SalvageJobBoardConsoleComponent
+  SalvageSystem [Shared/Server/Client] — MapGridComponent, MobStateComponent, SalvageExpeditionComponent, SalvageExpeditionConsoleComponent
+
+[Sandbox]
+  SandboxSystem [Shared/Server/Client] — SandboxCopyableComponent
+
+[Screech]
+  ScreechSystem [Shared] — NoiseProtectionComponent, ScreechActionComponent, ScreechShockWaveComponent, StatusEffectsComponent
+
+[Screens]
+  ScreenSystem [Server] — AppearanceComponent, ScreenComponent
+
+[SecretLocks]
+  VoiceTriggerLockSystem [Shared] — VoiceTriggerLockComponent
+
+[Security]
+  DeployableBarrierSystem [Shared] — DeployableBarrierComponent
+  GenpopSystem [Shared/Server] — GenpopIdCardComponent, GenpopLockerComponent
+
+[SelectableComponentAdder]
+  SelectableComponentAdderSystem [Shared]
+
+[SensorMonitoring]
+  BatterySensorSystem [Server] — BatterySensorComponent
+  SensorMonitoringConsoleSystem [Server] — DeviceNetworkComponent, SensorMonitoringConsoleComponent
+
+[Sericulture]
+  SericultureSystem [Shared/Server/Client] — SericultureComponent
+
+[Shuttles]
+  ArrivalsSystem [Shared] — ArrivalsShuttleComponent
+  DockingSignalControlSystem [Server] — DockingSignalControlComponent
+  DockingSystem [Shared/Server] — DockingComponent, MapGridComponent, PhysicsComponent, ShuttleConsoleComponent
+  EmergencyShuttleSystem [Shared/Server] — EmergencyShuttleComponent, EmergencyShuttleConsoleComponent, StationCentcommComponent, StationEmergencyShuttleComponent
+  RadarConsoleSystem [Shared/Server] — RadarConsoleComponent
+  ServerArrivalsSystem [Server] — ArrivalsBlacklistComponent, ArrivalsShuttleComponent, MobStateComponent, PendingClockInComponent
+  ShuttleConsoleSystem [Shared/Server/Client] — DroneConsoleComponent, FTLBeaconComponent, FTLDestinationComponent, FTLExclusionComponent
+  ShuttleSystem [Shared/Server/Client] — BodyComponent, BroadphaseComponent, BuckleComponent, DamageableComponent
+  SpaceGarbageSystem [Server] — SpaceGarbageComponent
+  StationAnchorSystem [Server] — StationAnchorComponent
+  ThrusterSystem [Server/Client] — AppearanceComponent, MultiZGridComponent, MultiZGridDeckComponent, ShuttleComponent
+
+[Silicons]
+  BorgSwitchableTypeSystem [Shared/Server/Client] — BorgSwitchableTypeComponent
+  BorgSystem [Shared/Server/Client] — BorgBrainComponent, BorgChassisComponent, BorgModuleComponent, BorgModuleWhitelistComponent
+  HugBotSystem [Shared/Server] — HugBotComponent
+  IonLawLocalizationSystem [Server]
+  IonLawSystem [Server]
+  IonStormSystem [Server]
+  MedibotSystem [Shared] — EmaggableMedibotComponent, MedibotComponent
+  SiliconLawSystem [Shared/Server] — EmagSiliconLawComponent, SiliconLawBoundComponent, SiliconLawProviderComponent, SiliconLawUpdaterComponent
+  StartIonStormedSystem [Server] — StartIonStormedComponent
+  StationAiFixerConsoleSystem [Shared/Server/Client] — StationAiCustomizationComponent, StationAiFixerConsoleComponent
+  StationAiSystem [Shared/Server/Client] — AirlockComponent, BroadphaseComponent, DoorBoltComponent, ElectrifiedComponent
+  StationAiVisionSystem [Shared] — OccluderComponent
+
+[Singularity]
+  ContainmentFieldGeneratorSystem [Server] — ContainmentFieldGeneratorComponent
+  ContainmentFieldSystem [Server] — ContainmentFieldComponent
+  EmitterSystem [Shared/Server] — EmitterComponent
+  EventHorizonSystem [Shared/Server] — ContainerManagerComponent, EventHorizonComponent, MapGridComponent, PhysicsComponent
+  GravityWellSystem [Shared/Server] — GravityWellComponent, MapComponent, MapGridComponent, PhysicsComponent
+  RadiationCollectorSystem [Server/Client] — RadiationCollectorComponent
+  SingularityAttractorSystem [Server] — SingularityAttractorComponent
+  SingularityGeneratorSystem [Shared/Server] — ContainmentFieldComponent, ParticleProjectileComponent, SingularityGeneratorComponent
+  SingularitySystem [Shared/Server/Client] — GravityWellComponent, RandomWalkComponent, SingularityComponent, SingularityDistortionComponent
+
+[Slippery]
+  SlidingSystem [Shared] — SlidingComponent, SlipperyComponent
+  SlipperySystem [Shared] — KnockedDownComponent, NoSlipComponent, PhysicsComponent, SlidingComponent
+
+[SmartFridge]
+  SmartFridgeSystem [Shared/Client] — SmartFridgeComponent
+
+[Smoking]
+  BurnStateVisualizerSystem [Client]
+
+[Solar]
+  PowerSolarControlConsoleSystem [Server] — SolarControlConsoleComponent
+  PowerSolarSystem [Server] — SolarPanelComponent
+
+[Sound]
+  EmitSoundSystem [Shared/Server] — EmitSoundOnActivateComponent, EmitSoundOnCollideComponent, EmitSoundOnDropComponent, EmitSoundOnInteractUsingComponent
+  SpamEmitSoundRequirePowerSystem [Shared/Server] — SpamEmitSoundRequirePowerComponent
+
+[Spawners]
+  ConditionalSpawnerSystem [Server] — ConditionalSpawnerComponent, EntityTableSpawnerComponent, RandomSpawnerComponent
+  ContainerSpawnPointSystem [Shared]
+  RandomDecalSpawnerSystem [Server] — RandomDecalSpawnerComponent
+  SpawnOnDespawnSystem [Server] — SpawnOnDespawnComponent
+  SpawnPointSystem [Shared]
+  SpawnerSystem [Server] — TimedSpawnerComponent
+
+[Species]
+  GibActionSystem [Shared] — GibActionComponent
+  NymphSystem [Server] — NymphComponent
+  ReformSystem [Shared] — ReformComponent
+
+[Speech]
+  AccentSystem [Shared]
+  AllCapsAccentSystem [Shared]
+  BackwardsAccentSystem [Shared]
+  BarkAccentSystem [Shared]
+  BleatingAccentSystem [Shared]
+  BlockListeningSystem [Shared] — BlockListeningComponent
+  DamagedSiliconAccentSystem [Shared/Server]
+  EmoteBlockerSystem [Shared] — EmoteBlockerComponent
+  EmotesMenuSystem [Shared]
+  FrenchAccentSystem [Shared]
+  FrontalLispSystem [Shared]
+  GermanAccentSystem [Shared]
+  ListeningSystem [Shared]
+  LizardAccentSystem [Shared]
+  MeleeSpeechSystem [Shared] — MeleeSpeechComponent
+  MobsterAccentSystem [Shared]
+  MonkeyAccentSystem [Shared]
+  MothAccentSystem [Shared]
+  MumbleAccentSystem [Shared] — MumbleAccentComponent
+  MutedStatusEffectSystem [Shared]
+  OwOAccentSystem [Shared]
+  ParrotAccentSystem [Shared]
+  PirateAccentSystem [Shared]
+  RatvarianLanguageSystem [Shared]
+  RelayAccentSystem [Shared] — T
+  ReplacementAccentSystem [Shared]
+  RussianAccentSystem [Shared]
+  ScrambledAccentSystem [Shared]
+  SkeletonAccentSystem [Shared]
+  SlowAccentSystem [Shared]
+  SlurredSystem [Shared]
+  SouthernAccentSystem [Shared]
+  SpanishAccentSystem [Shared]
+  SpeakOnActionSystem [Shared] — SpeakOnActionComponent
+  SpeechSoundSystem [Shared] — SpeechComponent
+  SpeechSystem [Shared]
+  StutteringSystem [Shared]
+  UnblockableSpeechSystem [Shared] — UnblockableSpeechComponent
+  VocalSystem [Shared] — VocalComponent
+  VoiceOverrideSystem [Shared] — VoiceOverrideComponent
+
+[Spider]
+  SpiderSystem [Shared/Server] — SpiderComponent
+
+[SprayPainter]
+  SprayPainterAmmoSystem [Shared] — SprayPainterAmmoComponent
+  SprayPainterSystem [Shared/Server/Client] — AtmosPipeColorComponent, GasCanisterComponent, PaintableComponent, PaintedComponent
+
+[Spreader]
+  KudzuSystem [Server] — AppearanceComponent, DamageableComponent, KudzuComponent
+  SpreaderSystem [Server] — AirtightComponent, DockingComponent, EdgeSpreaderComponent
+
+[Sprite]
+  ContentSpriteSystem [Client]
+  RandomSpriteSystem [Shared/Server/Client] — RandomSpriteComponent
+  ScaleVisualsSystem [Shared/Client] — ScaleVisualsComponent
+  SimpleSpriteOverlaySystem [Client] — SimpleSpriteOverlayComponent
+  SpriteFadeSystem [Client] — FadingSpriteComponent, FixturesComponent, SpriteComponent, SpriteFadeComponent
+
+[Stacks]
+  StackSystem [Shared/Server/Client] — StackComponent
+
+[Standing]
+  StandingStateSystem [Shared] — StandingStateComponent
+
+[Station]
+  FlingTowardStationSystem [Shared] — FlingTowardStationComponent
+  ServerStationJobsSystem [Server] — StationJobsComponent
+  ServerStationSystem [Server] — StationDataComponent, StationMemberComponent
+  StationBiomeSystem [Server] — StationBiomeComponent
+  StationNameSystem [Server] — StationNameSetupComponent
+  StationSpawningSystem [Shared] — HandsComponent, InventoryComponent, StorageComponent, TransformComponent
+  StationSystem [Shared] — MapGridComponent, StationMemberComponent, StationTrackerComponent
+
+[StationEvents]
+  AlertLevelInterceptionRule [Server]
+  AnomalySpawnRule [Server]
+  BasicStationEventSchedulerSystem [Server]
+  BluespaceArtifactRule [Server]
+  BluespaceLockerRule [Server]
+  BreakerFlipRule [Server]
+  BureaucraticErrorRule [Server]
+  CargoGiftsRule [Server]
+  ClericalErrorRule [Server]
+  EventManagerSystem [Server]
+  FalseAlarmRule [Server]
+  GasLeakRule [Server]
+  GreytideVirusRule [Server] — AccessReaderComponent, FirelockComponent
+  ImmovableRodRule [Server]
+  IonStormRule [Server]
+  KudzuGrowthRule [Server]
+  MassHallucinationsRule [Server]
+  MeteorSwarmSystem [Server]
+  PowerGridCheckRule [Server] — PowerGridCheckNotifyComponent, PowerGridCheckRuleComponent
+  RampingStationEventSchedulerSystem [Server]
+  RandomEntityStorageSpawnRule [Server]
+  RandomSentienceRule [Server]
+  RandomSpawnRule [Server]
+  SolarFlareRule [Server] — HeadsetComponent
+  SpaceSpawnRule [Server] — MapGridComponent, SpaceSpawnRuleComponent
+  StationEventSystem [Shared]
+  VendorMalfunctionRule [Server]
+  VentClogRule [Server]
+  VentCrittersRule [Server]
+  VentHordeRule [Server]
+
+[StationRecords]
+  GeneralStationRecordConsoleSystem [Shared/Client] — GeneralStationRecordConsoleComponent, StationRecordsComponent
+  StationRecordKeyStorageSystem [Shared] — StationRecordKeyStorageComponent
+  StationRecordsSystem [Shared] — DnaComponent, FingerprintComponent, IdCardComponent, PdaComponent
+
+[StationTeleporter]
+  StationTeleporterSystem [Shared/Server/Client] — LabelComponent, StationTeleporterComponent, StationTeleporterConsoleComponent, TeleporterChipComponent
+
+[StatusEffect]
+  StatusEffectsSystem [Shared] — StatusEffectComponent, StatusEffectContainerComponent, StatusEffectsComponent
+
+[StatusEffectNew]
+  ExaminableStatusEffectSystem [Shared] — ExaminableStatusEffectComponent
+  PermanentStatusEffectsSystem [Shared] — PermanentStatusEffectsComponent
+  StatusEffectAlertSystem [Shared] — StatusEffectAlertComponent, StatusEffectComponent
+
+[StatusIcon]
+  StatusIconSystem [Shared/Client]
+
+[Stealth]
+  ClientStealthSystem [Client] — InStealthComponent
+  StealthSystem [Shared] — InStealthComponent, StealthComponent, TogglableStealthComponent
+
+[StepTrigger]
+  StepTriggerImmuneSystem [Shared] — PreventableStepTriggerComponent
+  StepTriggerSystem [Shared] — PhysicsComponent, StepTriggerComponent
+
+[Sticky]
+  StickySystem [Shared] — StickyComponent
+  StickyVisualizerSystem [Client] — SpriteComponent, StickyVisualizerComponent
+
+[Storage]
+  AnchoredStorageFilterSystem [Shared] — AnchoredStorageFilterComponent
+  BinSystem [Shared] — BinComponent
+  BluespaceLockerSystem [Server] — BluespaceLockerComponent
+  CursedEntityStorageSystem [Server] — CursedEntityStorageComponent
+  DumpableSystem [Shared] — DumpableComponent, ItemComponent
+  EntityProviderSystem [Shared] — EntityProviderComponent, StorageComponent
+  EntityStorageSystem [Shared/Server] — EntityStorageComponent, InsideEntityStorageComponent
+  EntityStorageVisualizerSystem [Client] — EntityStorageVisualsComponent
+  ItemCounterSystem [Shared/Server/Client] — ItemCounterComponent
+  ItemMapperSystem [Shared/Server/Client] — ItemMapperComponent
+  MagnetPickupSystem [Shared] — MagnetPickupComponent, PhysicsComponent
+  PickRandomSystem [Shared]
+  SecretStashSystem [Shared] — SecretStashComponent
+  SpawnAfterInteractSystem [Shared] — SpawnAfterInteractComponent
+  SpawnItemsOnUseSystem [Server] — SpawnItemsOnUseComponent
+  SpawnTableOnUseSystem [Server] — SpawnTableOnUseComponent
+  StorageContainerVisualsSystem [Client]
+  StorageFillVisualizerSystem [Client]
+  StorageSystem [Shared/Server/Client] — ItemComponent, MetaDataComponent, StackComponent, StorageComponent
+  StoreAfterFailedInteractSystem [Shared] — StoreAfterFailedInteractComponent
+  StoreOnCollideSystem [Shared] — StoreOnCollideComponent
+
+[Store]
+  StoreSystem [Shared/Server] — CurrencyComponent, RemoteStoreComponent, StoreComponent, StoreCurrencyGeneratorComponent
+
+[StoreDiscount]
+  StoreDiscountSystem [Server]
+
+[StoryGen]
+  StoryGeneratorSystem [Shared]
+
+[Strip]
+  StrippableSystem [Shared/Client] — HandsComponent, StrippableComponent, StrippingComponent
+  ThievingSystem [Shared] — ThievingComponent
+
+[Stunnable]
+  StunOnCollideSystem [Server] — StunOnCollideComponent
+  StunSystem [Shared/Client] — CrawlerComponent, FixturesComponent, GravityAffectedComponent, KnockdownStatusEffectComponent
+
+[SubFloor]
+  SubFloorHideSystem [Shared/Server/Client] — SubFloorHideComponent
+  TRayScannerSystem [Shared/Client] — ItemToggleComponent, SubFloorHideComponent, TRayScannerComponent, TRayScannerUserComponent
+  TrayScanRevealSystem [Client]
+
+[Suicide]
+  SuicideSystem [Shared/Server] — ItemComponent, MindContainerComponent, MobStateComponent
+
+[SurveillanceCamera]
+  SurveillanceCameraMapSystem [Server] — SurveillanceCameraComponent
+  SurveillanceCameraMicrophoneSystem [Server] — SurveillanceCameraMicrophoneComponent
+  SurveillanceCameraMonitorSystem [Server/Client] — SurveillanceCameraMapComponent, SurveillanceCameraMonitorComponent
+  SurveillanceCameraRouterSystem [Server] — SurveillanceCameraRouterComponent
+  SurveillanceCameraSpeakerSystem [Server] — SurveillanceCameraSpeakerComponent
+  SurveillanceCameraSystem [Shared/Server] — CameraActiveOnCollideColliderComponent, CameraActiveOnCollideComponent, SurveillanceCameraComponent, SurveillanceCameraRouterComponent
+  SurveillanceCameraVisualsSystem [Client] — SurveillanceCameraVisualsComponent
+
+[Tabletop]
+  TabletopSystem [Shared/Server/Client] — TabletopDraggableComponent, TabletopGameComponent, TabletopGamerComponent
+
+[Tag]
+  TagSystem [Shared] — TagComponent
+
+[Telephone]
+  TelephoneSystem [Shared/Server] — TelephoneComponent
+
+[Teleportation]
+  HandTeleporterSystem [Server] — HandTeleporterComponent
+  LinkedEntitySystem [Shared] — LinkedEntityComponent
+  PortalSystem [Shared/Server] — PortalComponent
+  SwapTeleporterSystem [Shared] — SwapTeleporterComponent
+  TeleportActionSystem [Shared]
+  TeleportLocationsSystem [Shared/Server/Client] — TeleportLocationsComponent
+
+[Temperature]
+  AlwaysHotSystem [Shared] — AlwaysHotComponent
+  EntityHeaterSystem [Shared/Server] — EntityHeaterComponent
+  TemperatureSystem [Shared/Server] — AlertsComponent, ChangeTemperatureOnCollideComponent, ContainerTemperatureComponent, InternalTemperatureComponent
+
+[Tesla]
+  LightningArcShooterSystem [Server] — LightningArcShooterComponent
+  LightningSparkingSystem [Server] — LightningSparkingComponent
+  TeslaCoilSystem [Server] — TeslaCoilComponent
+  TeslaEnergyBallSystem [Server] — TeslaEnergyBallComponent
+
+[TextScreen]
+  TextScreenSystem [Client] — SpriteComponent, TextScreenTimerVisualsComponent, TextScreenVisualsComponent
+
+[Thief]
+  ThiefBeaconSystem [Shared] — ThiefBeaconComponent
+  ThiefUndeterminedBackpackSystem [Server] — ThiefUndeterminedBackpackComponent
+
+[Throwing]
+  CatchableSystem [Shared] — CatchableComponent, CombatModeComponent, HandsComponent
+  ThrowingSystem [Shared] — AnchorableComponent, PhysicsComponent, ProjectileComponent
+  ThrownItemSystem [Shared] — ThrownItemComponent
+  ThrownItemVisualizerSystem [Client] — ThrownItemComponent
+
+[Tiles]
+  FloorTileSystem [Shared] — FloorTileComponent, PhysicsComponent
+  ProtectedGridSystem [Shared] — ProtectedGridComponent
+  ReplaceFloorOnSpawnSystem [Shared] — ReplaceFloorOnSpawnComponent
+  RequiresTileSystem [Server] — RequiresTileComponent
+  TileEntityEffectSystem [Server] — TileEntityEffectComponent
+
+[Timing]
+  UseDelaySystem [Shared] — UseDelayComponent
+
+[Tips]
+  TipsSystem [Shared/Server]
+
+[Toggleable]
+  ToggleableVisualsSystem [Client] — ToggleableVisualsComponent
+
+[Toilet]
+  ToiletSystem [Shared] — ToiletComponent
+
+[Tools]
+  InnateToolSystem [Server] — InnateToolComponent
+  SimpleToolUsageSystem [Shared] — SimpleToolUsageComponent
+  ToolOpenableSystem [Shared] — ToolOpenableComponent
+  ToolRefinableSystem [Shared] — ToolRefinableComponent
+  ToolSystem [Shared/Client] — MultipleToolComponent, ToolComponent, ToolTileCompatibleComponent, WelderComponent
+  WeldableSystem [Shared] — LayerChangeOnWeldComponent, WeldableComponent
+  WeldableVisualizerSystem [Client]
+
+[Traitor]
+  AutoTraitorSystem [Server] — AutoTraitorComponent
+  SurplusBundleSystem [Server] — SurplusBundleComponent
+  TraitorCodePaperSystem [Server] — TraitorCodePaperComponent
+  UplinkSystem [Server] — RemoteStoreComponent
+
+[Traits]
+  AccentlessSystem [Shared] — AccentlessComponent
+  BuckleOnMapInitSystem [Server] — BuckleOnMapInitComponent
+  HemophiliaSystem [Shared]
+  ImpairedMobilitySystem [Shared] — ImpairedMobilityComponent
+  LegsParalyzedSystem [Shared] — LegsParalyzedComponent
+  MobilityAidSystem [Shared] — MobilityAidComponent
+  NarcolepsySystem [Shared] — NarcolepsyComponent
+  PainNumbnessSystem [Shared] — PainNumbnessStatusEffectComponent
+  ParacusiaSystem [Shared/Server/Client] — ParacusiaComponent
+  PermanentBlindnessSystem [Shared] — PermanentBlindnessComponent
+  TraitSystem [Server]
+  UnrevivableSystem [Server] — UnrevivableComponent
+
+[Trigger]
+  AddComponentsOnTriggerSystem [Shared]
+  AddTagsOnTriggerSystem [Shared]
+  AdminLogOnTriggerSystem [Shared]
+  AlertLevelChangeOnTriggerSystem [Shared] — AlertLevelChangeOnTriggerComponent
+  CleanContainersOnTriggerSystem [Shared]
+  DamageOnTriggerSystem [Shared]
+  DnaScrambleOnTriggerSystem [Shared]
+  EmitSoundOnTriggerSystem [Shared]
+  EmpOnTriggerSystem [Shared]
+  EmptyContainersOnTriggerSystem [Shared]
+  EntityEffectOnTriggerSystem [Shared]
+  ExplodeOnTriggerSystem [Shared]
+  ExplosionOnTriggerSystem [Shared]
+  FireStackOnTriggerSystem [Server] — ExtinguishOnTriggerComponent, FireStackOnTriggerComponent
+  FlashOnTriggerSystem [Shared]
+  GameRuleTriggerSystem [Server] — AddGameRuleOnTriggerComponent
+  GhostKickUserOnTriggerSystem [Server] — GhostKickOnTriggerComponent
+  GibOnTriggerSystem [Shared]
+  HandTriggerSystem [Shared] — TriggerOnDidEquipHandComponent, TriggerOnDidUnequipHandComponent, TriggerOnDroppedComponent, TriggerOnGotEquippedHandComponent
+  IgniteOnTriggerSystem [Server] — IgniteOnTriggerComponent
+  JitterOnTriggerSystem [Shared]
+  KnockdownOnTriggerSystem [Shared]
+  LaunchOnTriggerSystem [Shared]
+  LightBehaviorOnTriggerSystem [Client]
+  LockOnTriggerSystem [Shared]
+  PolymorphOnTriggerSystem [Server] — PolymorphOnTriggerComponent
+  PopupOnTriggerSystem [Shared]
+  ProximityTriggerAnimationSystem [Client] — TriggerOnProximityComponent
+  RandomTriggerOnTriggerSystem [Shared]
+  RattleOnTriggerSystem [Server] — RattleOnTriggerComponent
+  RejuvenateOnTriggerSystem [Shared]
+  ReleaseGasOnTriggerSystem [Shared/Server] — ReleaseGasOnTriggerComponent
+  RemoveComponentsOnTriggerSystem [Shared]
+  RemoveStatusEffectOnTriggerSystem [Shared]
+  RemoveTagsOnTriggerSystem [Shared]
+  RepulseAttractOnTriggerSystem [Shared]
+  ScramOnTriggerSystem [Shared]
+  ScreechOnTriggerSystem [Shared]
+  SetStatusEffectOnTriggerSystem [Shared]
+  ShockOnTriggerSystem [Shared]
+  SmokeOnTriggerSystem [Server] — SmokeOnTriggerComponent
+  SolutionTriggerSystem [Shared]
+  SpeakOnTriggerSystem [Server] — SpeakOnTriggerComponent
+  StaminaDamageOnTriggerSystem [Shared]
+  StunOnTriggerSystem [Shared]
+  SwapLocationOnTriggerSystem [Shared] — SwapLocationOnTriggerComponent
+  TimerTriggerItemStatusSystem [Client]
+  TimerTriggerVisualizerSystem [Client] — TimerTriggerVisualsComponent
+  TippyOnTriggerSystem [Shared] — TippyOnTriggerComponent
+  ToggleComponentsOnTriggerSystem [Shared]
+  TriggerOnActivateImplantSystem [Shared] — TriggerOnActivateImplantComponent
+  TriggerOnContainerInteractionSystem [Shared] — TriggerOnGotInsertedIntoContainerComponent, TriggerOnGotRemovedFromContainerComponent, TriggerOnInsertedIntoContainerComponent, TriggerOnRemovedFromContainerComponent
+  TriggerOnEmbedSystem [Shared] — TriggerOnEmbedComponent, TriggerOnUnembedComponent
+  TriggerOnEmptyGunshotSystem [Shared] — TriggerOnEmptyGunshotComponent
+  TriggerOnEquipmentSystem [Shared] — TriggerOnDidEquipComponent, TriggerOnDidUnequipComponent, TriggerOnGotEquippedComponent, TriggerOnGotUnequippedComponent
+  TriggerOnHitscanSystem [Shared] — TriggerOnHitscanFiredComponent, TriggerOnHitscanHitComponent
+  TriggerOnIngestedSystem [Shared] — TriggerOnIngestedComponent
+  TriggerOnLandSystem [Shared] — TriggerOnLandComponent
+  TriggerOnMeleeTriggerSystem [Shared] — TriggerOnMeleeHitComponent, TriggerOnMeleeMissComponent, TriggerOnMeleeSwingComponent
+  TriggerOnMobstateChangeSystem [Shared] — TriggerOnMobstateChangeComponent
+  TriggerOnRotSystem [Shared] — TriggerOnRotComponent
+  TriggerOnRoundEndSystem [Shared]
+  TriggerOnSlipSystem [Shared] — TriggerOnSlipComponent
+  TriggerOnStrappedOrBuckledSystem [Shared] — TriggerOnBuckledComponent, TriggerOnStrappedComponent, TriggerOnUnbuckledComponent, TriggerOnUnstrappedComponent
+  TriggerOnStuckSystem [Shared] — TriggerOnStuckComponent
+  TriggerOnThrowDoHitSystem [Shared] — TriggerOnThrowDoHitComponent
+  TriggerOnToolUseSystem [Shared] — TriggerOnSimpleToolUsageComponent
+  TriggerOnVerbSystem [Shared]
+  TriggerOnXSystem [Shared]
+  TriggerSystem [Shared] — AnchorOnTriggerComponent, DeleteOnTriggerComponent, ItemToggleOnTriggerComponent, MindRoleTriggerConditionComponent
+  TwoStageTriggerSystem [Shared] — TwoStageTriggerComponent
+  UncuffOnTriggerSystem [Shared]
+  WeatherTriggerSystem [Shared]
+  XOnTriggerSystem [Shared] — T
+
+[TurretController]
+  DeployableTurretControllerSystem [Shared/Server] — DeployableTurretControllerComponent
+
+[Turrets]
+  DeployableTurretSystem [Shared/Server/Client] — DeployableTurretComponent, DeviceNetworkComponent
+  TurretTargetSettingsSystem [Shared]
+
+[UserInterface]
+  ActivatableUIRequiresAnchorSystem [Shared] — ActivatableUIRequiresAnchorComponent
+  ActivatableUISystem [Shared] — ActivatableUIComponent, ActivatableUIRequiresPowerCellComponent, UserInterfaceComponent
+  BuiPreTickUpdateSystem [Client] — UserInterfaceUserComponent
+  IntrinsicUISystem [Shared] — IntrinsicUIComponent
+  ProgressColorSystem [Client]
+
+[Vehicle]
+  VehicleSystem [Shared] — AppearanceComponent, ContainerVehicleComponent, ContainerVehicleEntryComponent, GenericKeyedVehicleComponent
+
+[VendingMachines]
+  VendingMachineSystem [Shared/Server/Client] — VendingMachineComponent, VendingMachineEjectComponent, VendingMachineRestockComponent, VendingMachineVisualsComponent
+
+[VentHorde]
+  VentHordeSystem [Server] — VentHordeSpawnerComponent
+
+[Verbs]
+  VerbSystem [Shared/Server/Client] — SpriteComponent
+
+[Vocalization]
+  DatasetVocalizationSystem [Server] — DatasetVocalizerComponent
+  RadioVocalizationSystem [Server] — RadioVocalizerComponent
+  VocalizationSystem [Server] — VocalizerComponent, VocalizerRequiresPowerComponent
+
+[VoiceMask]
+  VoiceMaskSystem [Server] — VoiceMaskComponent
+
+[VoiceTrigger]
+  StorageVoiceControlSystem [Server] — StorageVoiceControlComponent
+
+[Voting]
+  VotingSystem [Server/Client]
+
+[Wagging]
+  WaggingSystem [Shared] — WaggingComponent
+
+[Wall]
+  WallMountTreeSystem [Client]
+  WallMountVisibilitySystem [Client] — SpriteComponent, WallComponent, WallMountComponent
+
+[Warps]
+  WarpPointSystem [Shared] — WarpPointComponent
+
+[Waypointer]
+  WaypointerSystem [Shared/Server/Client] — ActionComponent, ActiveWaypointerComponent, ClothingShowWaypointerComponent, InnateWaypointerComponent
+
+[Weapons]
+  BalloonPopperSystem [Server] — BalloonPopperComponent
+  BatteryWeaponFireModesSystem [Shared] — BatteryWeaponFireModesComponent
+  BonusDamageOnMetabolismSystem [Shared] — BonusDamageOnMetabolismComponent
+  ChemicalAmmoSystem [Server] — ChemicalAmmoComponent
+  DamageMarkerSystem [Shared/Client] — DamageMarkerComponent, DamageMarkerOnCollideComponent
+  EnergySwordSystem [Shared] — EnergySwordComponent
+  FlyBySoundSystem [Shared/Client] — FlyBySoundComponent
+  GrapplingGunSystem [Client]
+  GunSpreadModifierSystem [Shared] — GunSpreadModifierComponent
+  GunSystem [Shared/Server/Client] — AmmoCounterComponent, BallisticAmmoInteractLoaderComponent, BallisticAmmoProviderComponent, BallisticAmmoSelfRefillerComponent
+  GunUpgradeSystem [Shared] — GunUpgradeDamageComponent, GunUpgradeFireRateComponent, GunUpgradeSpeedComponent, UpgradeableGunComponent
+  HitscanBasicDamageSystem [Shared] — HitscanBasicDamageComponent
+  HitscanBasicEffectsSystem [Shared] — HitscanBasicEffectsComponent
+  HitscanBasicRaycastSystem [Shared] — BatteryAmmoProviderComponent, HitscanBasicRaycastComponent
+  HitscanIgniteSystem [Server] — HitscanIgniteComponent
+  HitscanReflectSystem [Shared] — HitscanReflectComponent
+  HitscanStunSystem [Shared] — HitscanStaminaDamageComponent
+  MeleeBatteryHitsLeftSystem [Shared] — MeleeBatteryHitsLeftComponent
+  MeleeSoundSystem [Shared]
+  MeleeThrowOnHitSystem [Shared] — MeleeThrowOnHitComponent
+  MeleeWeaponSystem [Shared/Server/Client] — BonusMeleeAttackRateComponent, BonusMeleeDamageComponent, DamageableComponent, EntityEffectMeleeComponent
+  NetworkPoweredAmmoProviderSystem [Shared] — NetworkPoweredAmmoProviderComponent
+  RechargeBasicEntityAmmoSystem [Shared] — RechargeBasicEntityAmmoComponent
+  RechargeCycleAmmoSystem [Shared] — RechargeCycleAmmoComponent
+  ReflectSystem [Shared] — ReflectComponent
+  ServerNetworkPoweredAmmoProviderSystem [Server] — NetworkPoweredAmmoProviderComponent
+  TetherGunSystem [Shared/Server/Client] — ForceGunComponent, TetherGunComponent, TetheredComponent
+  UseDelayOnMeleeHitSystem [Shared] — UseDelayOnMeleeHitComponent
+  UseDelayOnShootSystem [Shared] — UseDelayOnShootComponent
+  WeaponRandomSystem [Server] — WeaponRandomComponent
+
+[Weather]
+  WeatherSystem [Shared/Server/Client] — AudioComponent, BlockWeatherComponent, MapGridComponent, MultiZGridDeckComponent
+
+[Whistle]
+  WhistleSystem [Shared] — WhistleComponent
+
+[Whitelist]
+  EntityWhitelistSystem [Shared] — ItemComponent
+
+[Wieldable]
+  WieldableSystem [Shared/Server/Client] — CursorOffsetRequiresWieldComponent, GunRequiresWieldComponent, GunWieldBonusComponent, IncreaseDamageOnWieldComponent
+
+[Wires]
+  CutWireOnMapInitSystem [Server] — CutWireOnMapInitComponent
+  WiresSystem [Shared/Server] — ActivatableUIRequiresPanelComponent, WiresComponent, WiresPanelComponent, WiresPanelSecurityComponent
+  WiresVisualizerSystem [Client]
+
+[Xenoarchaeology]
+  ArtifactAnalyzerSystem [Shared/Server/Client] — AnalysisConsoleComponent, ArtifactAnalyzerComponent
+  ArtifactCrusherSystem [Shared/Server] — ArtifactCrusherComponent
+  BaseQueryUpdateXATSystem [Shared] — XenoArtifactComponent
+  BaseXAESystem [Shared] — T
+  BaseXATSystem [Shared] — XenoArtifactUnlockingComponent
+  NodeScannerSystem [Shared] — NodeScannerComponent, NodeScannerConnectedComponent
+  RandomArtifactSpriteSystem [Server/Client] — RandomArtifactSpriteComponent
+  SuppressArtifactContainerSystem [Shared] — SuppressArtifactContainerComponent
+  XAEApplyComponentsSystem [Shared]
+  XAEChargeBatterySystem [Server]
+  XAECreateGasSystem [Server]
+  XAECreatePuddleSystem [Server] — XAECreatePuddleComponent
+  XAEDamageInAreaSystem [Shared]
+  XAEEmpInAreaSystem [Server]
+  XAEFoamSystem [Server] — XAEFoamComponent
+  XAEIgniteSystem [Server] — FlammableComponent
+  XAEKnockSystem [Shared]
+  XAELightFlickerSystem [Server] — PoweredLightComponent
+  XAEPolymorphSystem [Server]
+  XAEPortalSystem [Server]
+  XAERandomTeleportInvokerSystem [Server]
+  XAERemoveCollisionSystem [Shared]
+  XAEShuffleSystem [Server] — MobStateComponent
+  XAETelepathicSystem [Server]
+  XAETemperatureSystem [Server]
+  XAEThrowThingsAroundSystem [Server] — PhysicsComponent
+  XAETriggerExplosivesSystem [Server]
+  XATCompNearbySystem [Shared]
+  XATDamageThresholdReachedSystem [Shared]
+  XATDeathSystem [Shared] — XenoArtifactComponent
+  XATExaminableTextSystem [Shared]
+  XATExamineSystem [Shared]
+  XATGasSystem [Server]
+  XATInteractAttackSystem [Shared] — XATInteractAttackComponent
+  XATInteractWithSystem [Shared] — XATInteractWithComponent
+  XATInteractionSystem [Shared]
+  XATItemLandSystem [Shared]
+  XATMagnetSystem [Server]
+  XATMicrowaveSystem [Shared]
+  XATPressureSystem [Server]
+  XATReactiveSystem [Shared]
+  XATShockSystem [Shared]
+  XATStaminaDamageThresholdReachedSystem [Shared]
+  XATTemperatureSystem [Server]
+  XATTimerSystem [Shared] — XATTimerComponent
+  XATToolUseSystem [Shared]
+  XenoArtifactSystem [Shared/Server] — XenoArtifactComponent, XenoArtifactNodeComponent, XenoArtifactUnlockingComponent
+
+[Xenoborgs]
+  XenoborgSystem [Server] — MothershipCoreComponent, XenoborgComponent
+
+[Zombies]
+  ZombieSystem [Shared/Server/Client] — IncurableZombieComponent, InitialInfectedComponent, PendingZombieComponent, ZombieComponent

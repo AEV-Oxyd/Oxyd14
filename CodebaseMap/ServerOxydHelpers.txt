@@ -1,0 +1,7 @@
+# ServerOxydHelpers | _Oxyd/Framework
+Files:
+  [Server] Content.Server/_Oxyd/Framework/ServerOxydHelpers.cs
+Deps: IConfigurationManager _config, IPlayerManager _playerManager, TransformSystem _transform
+## Public
+  List<ICommonSession> lookupPlayerSessions(MapId map, Box2Rotated box)
+  List<EntityUid> lookupPlayerEntities(MapId map, Box2Rotated box)

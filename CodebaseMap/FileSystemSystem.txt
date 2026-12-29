@@ -1,0 +1,41 @@
+# FileSystemSystem (SharedFileSystemSystem) | _Oxyd/Computers
+Files:
+  [Shared] Content.Shared/_Oxyd/Computers/FileSystem/SharedFileSystemSystem.cs
+Deps: IComponentFactory _compFactory, IGameTiming _timing, IPrototypeManager _proto, SharedContainerSystem _container
+Queries: MapComponent _mapQuery, MapGridComponent _gridQuery, TransformComponent _xformQuery
+Sub: [FileSystemComponent] ComponentStartup->OnStartup, [FileSystemComponent] MapInitEvent->OnMapInit
+Raise: FileSystemChangedEvent
+## Public
+  bool IsAppExecutable(VirtualFile file)
+  bool IsOsExecutable(VirtualFile file)
+  bool IsBootableExecutable(VirtualFile file)
+  string NormalizePath(string rawPath)
+  string NormalizeDirectory(string rawDir)
+  bool IsCopyProtected(VirtualFile file) // Returns true when a file is copy-protected (explicitly flagged via IsCopyProtected or a...
+  void NotifyFileModified(EntityUid uid, string fullPath, FileSystemComponent? comp = null) // Refreshes storage usage, modification timestamp, networked headers, and change notifica...
+  void RecalculateStorageUsage(FileSystemComponent comp)
+  bool TryFindFileSystem(EntityUid entity, [NotNullWhen(true)] out EntityUid? driveUid, [NotNullWhen(true)] out FileSystemComponent? fsComp)
+  bool TryGetFirstExecutable(EntityUid driveUid, [NotNullWhen(true)] out string? fullPath, [NotNullWhen(true)] out ProgramVirtualFile? execFile, FileSystemComponent? fs = null) // Returns the configured boot executable from /sys/boot.cfg if present and valid, otherwi...
+  List<string> GetBootAlwaysRunApps(FileSystemComponent? fs) // Reads always-run executable paths from lines 2+ of /sys/boot.cfg. Line 1 is reserved fo...
+  bool SetBootAlwaysRunApps(EntityUid driveUid, FileSystemComponent fs, IEnumerable<string> alwaysRunApps, string defaultBootTarget = "/bin/server_os.ntos") // Updates lines 2+ of /sys/boot.cfg with the provided always-run executable paths, preser...
+  bool TryGetFile<T>(EntityUid uid, string fullPath, [NotNullWhen(true)] out T? file, FileSystemComponent? comp = null)
+  IEnumerable<T> GetFilesByType<T>(EntityUid uid, FileSystemComponent? comp = null)
+  List<string> GetDirectories(FileSystemComponent comp)
+  List<FileHeader> GetHeadersInDirectory(FileSystemComponent comp, string directory)
+  bool TryWriteFile(EntityUid uid, VirtualFile file, FileSystemComponent? comp = null)
+  bool TryDeleteFile(EntityUid uid, string fullPath, FileSystemComponent? comp = null)
+  int GetFilePosition(FileSystemComponent comp, string fullPath) // Returns the 0-based position index of a file in the drive's ordered file table, or -1 i...
+  bool TrySetFilePosition(EntityUid uid, string fullPath, int targetIndex, FileSystemComponent? comp = null) // Moves an existing file to the specified 0-based position in the drive's ordered file ta...
+  bool TryMoveFileBefore(EntityUid uid, string sourcePath, string targetPath, FileSystemComponent? comp = null) // Moves sourcePath immediately before targetPath in the drive's file table.
+  bool TryMoveFileAfter(EntityUid uid, string sourcePath, string targetPath, FileSystemComponent? comp = null) // Moves sourcePath immediately after targetPath in the drive's file table.
+  void LogSystemActivity(EntityUid uid, string sessionType, string command, string? fileName = null, string? packageName = null, string? extra = null, FileSystemComponent? comp = null)
+  string SanitizeFileName(string? raw, string fallback = "file", int maxLength = 48, bool allowDash = true, bool collapseUnderscores = false) // Sanitizes an arbitrary display name or label into a safe lowercase virtual filesystem f...
+## Internals
+  void OnStartup(Entity<FileSystemComponent> ent, ref ComponentStartup args)
+  void OnMapInit(Entity<FileSystemComponent> ent, ref MapInitEvent args)
+  void SyncProgramFileMetadata(VirtualFile file, bool updateSize = true)
+  void InitializeFileTimestamps(EntityUid uid, FileSystemComponent comp)
+  int EstimatePayloadBytes(VirtualFile file)
+  long CalculateDrivePayloadBytes(FileSystemComponent comp)
+  long GetOtherComputerDrivesPayloadBytes(EntityUid driveUid)
+  void RaiseFileSystemChanged(EntityUid driveUid, string normPath)

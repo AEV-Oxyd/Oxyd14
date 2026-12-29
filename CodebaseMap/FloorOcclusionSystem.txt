@@ -1,0 +1,21 @@
+# FloorOcclusionSystem (FloorOcclusionSystem, SharedFloorOcclusionSystem) | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/SharedFloorOcclusionSystem.cs
+  [Client] Content.Client/Movement/Systems/FloorOcclusionSystem.cs
+Deps: SpriteSystem _sprite
+Queries: SpriteComponent _spriteQuery
+Sub: [FloorOccluderComponent] EndCollideEvent->OnEndCollide, [FloorOccluderComponent] StartCollideEvent->OnStartCollide, [FloorOcclusionComponent] AfterAutoHandleStateEvent->OnOcclusionAuto, [FloorOcclusionComponent] ComponentShutdown->OnOcclusionShutdown, [FloorOcclusionComponent] ComponentStartup->OnOcclusionStartup
+## Public
+  [protected] void SetEnabled(Entity<FloorOcclusionComponent> entity)
+## Internals
+[Shared]
+  void Initialize()
+  void OnStartCollide(Entity<FloorOccluderComponent> entity, ref StartCollideEvent args)
+  void OnEndCollide(Entity<FloorOccluderComponent> entity, ref EndCollideEvent args)
+[Client]
+  void Initialize()
+  void OnOcclusionAuto(Entity<FloorOcclusionComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnOcclusionStartup(Entity<FloorOcclusionComponent> ent, ref ComponentStartup args)
+  void OnOcclusionShutdown(Entity<FloorOcclusionComponent> ent, ref ComponentShutdown args)
+  [protected] void SetEnabled(Entity<FloorOcclusionComponent> entity)
+  void SetShader(Entity<SpriteComponent?> sprite, bool enabled)

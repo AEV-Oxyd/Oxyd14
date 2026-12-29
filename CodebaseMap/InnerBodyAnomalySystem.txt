@@ -1,0 +1,20 @@
+# InnerBodyAnomalySystem (InnerBodyAnomalySystem, SharedInnerBodyAnomalySystem) | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/Effects/SharedInnerBodyAnomalySystem.cs
+  [Server] Content.Server/Anomaly/Effects/InnerBodyAnomalySystem.cs
+Deps: EntityWhitelistSystem _whitelist, GibbingSystem _gibbing, IAdminLogManager _adminLog, IChatManager _chat, ISharedPlayerManager _player, JitteringSystem _jitter, MindSystem _mind, ServerAnomalySystem _anomaly, SharedAudioSystem _audio, SharedPopupSystem _popup, StunSystem _stun
+Sub: [AnomalyComponent] ActionAnomalyPulseEvent->OnActionPulse, [InnerBodyAnomalyComponent] AnomalyPulseEvent->OnAnomalyPulse, [InnerBodyAnomalyComponent] AnomalySeverityChangedEvent->OnSeverityChanged, [InnerBodyAnomalyComponent] AnomalyShutdownEvent->OnAnomalyShutdown, [InnerBodyAnomalyComponent] AnomalySupercriticalEvent->OnAnomalySupercritical, [InnerBodyAnomalyComponent] ComponentShutdown->OnCompShutdown, [InnerBodyAnomalyComponent] MapInitEvent->OnMapInit, [InnerBodyAnomalyComponent] MobStateChangedEvent->OnMobStateChanged, [InnerBodyAnomalyInjectorComponent] StartCollideEvent->OnStartCollideInjector
+Raise: BeforeRemoveAnomalyOnDeathEvent
+## Internals
+  void Initialize()
+  void OnActionPulse(Entity<AnomalyComponent> ent, ref ActionAnomalyPulseEvent args)
+  void OnStartCollideInjector(Entity<InnerBodyAnomalyInjectorComponent> ent, ref StartCollideEvent args)
+  void OnMapInit(Entity<InnerBodyAnomalyComponent> ent, ref MapInitEvent args)
+  void AddAnomalyToBody(Entity<InnerBodyAnomalyComponent> ent)
+  void OnAnomalyPulse(Entity<InnerBodyAnomalyComponent> ent, ref AnomalyPulseEvent args)
+  void OnAnomalySupercritical(Entity<InnerBodyAnomalyComponent> ent, ref AnomalySupercriticalEvent args)
+  void OnSeverityChanged(Entity<InnerBodyAnomalyComponent> ent, ref AnomalySeverityChangedEvent args)
+  void OnMobStateChanged(Entity<InnerBodyAnomalyComponent> ent, ref MobStateChangedEvent args)
+  void OnAnomalyShutdown(Entity<InnerBodyAnomalyComponent> ent, ref AnomalyShutdownEvent args)
+  void OnCompShutdown(Entity<InnerBodyAnomalyComponent> ent, ref ComponentShutdown args)
+  void RemoveAnomalyFromBody(Entity<InnerBodyAnomalyComponent> ent)

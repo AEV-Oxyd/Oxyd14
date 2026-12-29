@@ -1,0 +1,15 @@
+# FloorTileSystem | Tiles
+Files:
+  [Shared] Content.Shared/Tiles/FloorTileSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming _timing, INetManager _netManager, ISharedAdminLogManager _adminLogger, ITileDefinitionManager _tileDefinitionManager, SharedAudioSystem _audio, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedStackSystem _stackSystem, SharedTransformSystem _transform, TileSystem _tile, TurfSystem _turf
+Queries: PhysicsComponent _physicsQuery
+Sub: [FloorTileComponent] AfterInteractEvent->OnAfterInteract
+Raise: FloorTileAttemptEvent, FloorTileOffGridZExpandEvent
+## Public
+  bool HasBaseTurf(ContentTileDefinition tileDef, ProtoId<ContentTileDefinition> baseTurf)
+  bool CanPlaceTile(EntityUid gridUid, MapGridComponent component, Vector2i gridIndices, [NotNullWhen(false)] out string? reason)
+## Internals
+  void Initialize()
+  void OnAfterInteract(EntityUid uid, FloorTileComponent component, AfterInteractEvent args)
+  bool CanPlaceOn(ContentTileDefinition tileDef, ProtoId<ContentTileDefinition> currentTurfId)
+  void PlaceAt(EntityUid user, EntityUid gridUid, MapGridComponent mapGrid, EntityCoordinates location, ushort tileId, SoundSpecifier placeSound, float offset = 0)

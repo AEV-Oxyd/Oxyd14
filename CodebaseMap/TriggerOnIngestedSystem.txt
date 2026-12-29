@@ -1,0 +1,7 @@
+# TriggerOnIngestedSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnIngestedSystem.cs
+Sub: [TriggerOnIngestedComponent] IngestedEvent->OnIngested
+## Internals
+  void Initialize()
+  void OnIngested(Entity<TriggerOnIngestedComponent> ent, ref IngestedEvent args)

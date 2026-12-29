@@ -1,0 +1,6 @@
+# FlashEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Transform/FlashEntityEffectSystem.cs
+Deps: SharedFlashSystem _flash, SharedPointLightSystem _pointLight, SharedTransformSystem _xform
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<Flash> args)

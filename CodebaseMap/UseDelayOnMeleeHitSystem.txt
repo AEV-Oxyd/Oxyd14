@@ -1,0 +1,10 @@
+# UseDelayOnMeleeHitSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Melee/UseDelayOnMeleeHitSystem.cs
+Deps: UseDelaySystem _delay
+Sub: [UseDelayOnMeleeHitComponent] MeleeHitEvent->OnMeleeHit, [UseDelayOnMeleeHitComponent] ThrowDoHitEvent->OnThrowHitEvent
+## Internals
+  void Initialize()
+  void OnThrowHitEvent(Entity<UseDelayOnMeleeHitComponent> ent, ref ThrowDoHitEvent args)
+  void OnMeleeHit(Entity<UseDelayOnMeleeHitComponent> ent, ref MeleeHitEvent args)
+  void TryResetDelay(Entity<UseDelayOnMeleeHitComponent> ent)

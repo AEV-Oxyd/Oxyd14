@@ -1,0 +1,9 @@
+# SignalControlledValveSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Binary/EntitySystems/SignalControlledValveSystem.cs
+Deps: DeviceLinkSystem _signal, GasValveSystem _valve
+Sub: [SignalControlledValveComponent] ComponentInit->OnInit, [SignalControlledValveComponent] SignalReceivedEvent->OnSignalReceived
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, SignalControlledValveComponent comp, ComponentInit args)
+  void OnSignalReceived(EntityUid uid, SignalControlledValveComponent comp, ref SignalReceivedEvent args)

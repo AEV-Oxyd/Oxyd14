@@ -1,0 +1,126 @@
+# CargoSystem (CargoSystem, SharedCargoSystem) | Cargo
+Files:
+  [Shared] Content.Shared/Cargo/SharedCargoSystem.cs
+  [Server] Content.Server/Cargo/Systems/CargoSystem.{cs, Bounty.cs, Funds.cs, Orders.cs, Telepad.cs, TradeStation.cs}
+  [Client] Content.Client/Cargo/Systems/CargoSystem.{cs, Telepad.cs}
+Deps: AccessReaderSystem _accessReaderSystem, AnimationPlayerSystem _player, ContainerSystem _container, DeviceLinkSystem _linker, EmagSystem _emag, EntityLookupSystem _lookup, EntityWhitelistSystem _whitelistSys, IConfigurationManager _cfg, IGameTiming Timing/_timing, IPrototypeManager ProtoMan, IRobustRandom _random, ISharedAdminLogManager _adminLogger, IdentitySystem _identity, ItemSlotsSystem _slots, MetaDataSystem _metaSystem, NameIdentifierSystem _nameIdentifier, PaperSystem _paperSystem, PopupSystem _popup, PricingSystem _pricing, RadioSystem _radio, ServerStationSystem _station, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedTransformSystem _transform, SpriteSystem _sprite, StackSystem _stack, UserInterfaceSystem _uiSystem
+Queries: CargoBountyLabelComponent _cargoBountyLabelQuery, CargoOrderConsoleComponent _consoleQuery, CargoSellBlacklistComponent _cargoSellBlacklistQuery, CargoSlipComponent _slipQuery, CashComponent _cashQuery, ContainerManagerComponent _containerManagerQuery, MobStateComponent _mobStateQuery, PaperComponent _paperQuery, PaperLabelComponent _paperLabelQuery, StackComponent _stackQuery, StationBankAccountComponent _bankQuery, StationCargoOrderDatabaseComponent _orderQuery, StationDataComponent _stationQuery, TradeStationComponent _tradeStationQuery
+Sub: EntitySoldEvent->OnSold, FulfillCargoOrderEvent->OnTelepadFulfillCargoOrder, HijackBeaconSuccessEvent->OnHijackSuccess, [CargoBountyConsoleComponent] BoundUIOpenedEvent->OnBountyConsoleOpened, [CargoBountyConsoleComponent] BountyClaimedMessage->OnBountyClaimedMessage, [CargoBountyConsoleComponent] BountyPrintLabelMessage->OnPrintLabelMessage, [CargoBountyConsoleComponent] BountySetStatusMessage->OnSetBountyStatusMessage, [CargoBountyConsoleComponent] BountySkipMessage->OnSkipBountyMessage, [CargoBountyLabelComponent] PriceCalculationEvent->OnGetBountyPrice, [CargoOrderConsoleComponent] BoundUIOpenedEvent->OnOrderUIOpened, [CargoOrderConsoleComponent] CargoConsoleAddOrderMessage->OnAddOrderMessage, [CargoOrderConsoleComponent] CargoConsoleApproveOrderMessage->OnApproveOrderMessage, [CargoOrderConsoleComponent] CargoConsoleRemoveOrderMessage->OnRemoveOrderMessage, [CargoOrderConsoleComponent] CargoConsoleToggleLimitMessage->OnToggleLimit, [CargoOrderConsoleComponent] CargoConsoleWithdrawFundsMessage->OnWithdrawFunds, [CargoOrderConsoleComponent] ComponentInit->OnInit, [CargoOrderConsoleComponent] GotEmaggedEvent->OnEmagged, [CargoOrderConsoleComponent] InteractUsingEvent->OnInteractUsing, [CargoPalletConsoleComponent] BoundUIOpenedEvent->OnPalletUIOpen, [CargoPalletConsoleComponent] CargoPalletAppraiseMessage->OnPalletAppraise, [CargoPalletConsoleComponent] CargoPalletSellMessage->OnPalletSale, [CargoTelepadComponent] AnchorStateChangedEvent->OnTelepadAnchorChange, [CargoTelepadComponent] AnimationCompletedEvent->OnCargoAnimComplete, [CargoTelepadComponent] AppearanceChangeEvent->OnCargoAppChange, [CargoTelepadComponent] CargoOrderRemovedEvent->OnOrderRemoved, [CargoTelepadComponent] ComponentInit->OnInit, [CargoTelepadComponent] ComponentShutdown->OnShutdown, [CargoTelepadComponent] PowerChangedEvent->OnTelepadPowerChange, [FundingAllocationConsoleComponent] BeforeActivatableUIOpenEvent->OnFundAllocationBuiOpen, [FundingAllocationConsoleComponent] SetFundingAllocationBuiMessage->OnSetFundingAllocation, [StationBankAccountComponent] MapInitEvent->OnMapInit, [StationCargoBountyDatabaseComponent] MapInitEvent->OnMapInit, [StationCargoOrderDatabaseComponent] ComponentInit->OnStationInit, [TradeStationComponent] GridSplitEvent->OnTradeSplit
+Raise: BankBalanceUpdatedEvent, EntitySoldEvent, FulfillCargoOrderEvent
+## Public
+[Shared]
+  int GetBalanceFromAccount(Entity<StationBankAccountComponent?> station, ProtoId<CargoAccountPrototype> account) // For a given station, retrieves the balance in a specific account.
+  Dictionary<ProtoId<CargoAccountPrototype>, double> CreateAccountDistribution(Entity<StationBankAccountComponent> stationBank) // For a station, creates a distribution between one the bank's account and the other acco...
+  bool TryGetAccount(Entity<StationBankAccountComponent?> station, ProtoId<CargoAccountPrototype> accountPrototypeId, out int money) // Returns information about the given bank account.
+  IReadOnlyDictionary<ProtoId<CargoAccountPrototype>, int> GetAccounts(Entity<StationBankAccountComponent?> station) // Returns a readonly dictionary of all accounts and their money info.
+  bool TryAdjustBankAccount(Entity<StationBankAccountComponent?> station, ProtoId<CargoAccountPrototype> accountPrototypeId, int money, bool createAccount = false, bool dirty = true) // Attempts to adjust the money of a certain bank account.
+  bool TrySetBankAccount(Entity<StationBankAccountComponent?> station, ProtoId<CargoAccountPrototype> accountPrototypeId, int money, bool createAccount = false, bool dirty = true) // Attempts to set the money of a certain bank account.
+  void UpdateBankAccount(Entity<StationBankAccountComponent?> ent, int balanceAdded, ProtoId<CargoAccountPrototype> account, bool dirty = true)
+  void UpdateBankAccount(Entity<StationBankAccountComponent?> ent, int balanceAdded, Dictionary<ProtoId<CargoAccountPrototype>, double> accountDistribution, bool dirty = true) // Adds or removes funds from the StationBankAccountComponent.
+  bool TryAuthenticateBankAccount(Entity<StationBankAccountComponent?> station, string? rawAccountId, string? rawPin, out ProtoId<CargoAccountPrototype> matchedAccount, out string resolvedAccountId, out int balance) // Authenticates a Bank Account ID + PIN against StationBankAccountComponent. Accepts eith...
+  string GetAccountIdentifier(Entity<StationBankAccountComponent> station, ProtoId<CargoAccountPrototype> account) // Gets the public bank account id string for a cargo account (instance override or Defaul...
+  string GetAccountPin(Entity<StationBankAccountComponent> station, ProtoId<CargoAccountPrototype> account) // Gets the PIN for a cargo account (instance override or DefaultPin).
+  bool TryWithdrawFromAuthenticatedAccount(Entity<StationBankAccountComponent?> station, string? rawAccountId, string? rawPin, int amount, out ProtoId<CargoAccountPrototype> matchedAccount, out string resolvedAccountId, out int remainingBalance) // Authenticates a Bank Account ID + PIN and withdraws amount directly from that account.
+[Server]
+  void SetupBountyLabel(EntityUid uid, EntityUid stationId, CargoBountyData bounty, PaperComponent? paper = null, CargoBountyLabelComponent? label = null)
+  void FillBountyDatabase(EntityUid uid, StationCargoBountyDatabaseComponent? component = null) // Fills up the bounty database with random bounties.
+  void RerollBountyDatabase(Entity<StationCargoBountyDatabaseComponent?> entity)
+  bool IsBountyComplete(EntityUid container, out HashSet<EntityUid> bountyEntities)
+  bool IsBountyComplete(EntityUid container, CargoBountyData data)
+  bool IsBountyComplete(EntityUid container, CargoBountyData data, out HashSet<EntityUid> bountyEntities)
+  bool IsBountyComplete(EntityUid container, string id)
+  bool IsBountyComplete(EntityUid container, ProtoId<CargoBountyPrototype> prototypeId)
+  bool IsBountyComplete(EntityUid container, CargoBountyPrototype prototype)
+  bool IsBountyComplete(EntityUid container, IEnumerable<CargoBountyItemEntry> entries)
+  bool IsBountyComplete(EntityUid container, IEnumerable<CargoBountyItemEntry> entries, out HashSet<EntityUid> bountyEntities)
+  bool IsValidBountyEntry(EntityUid entity, CargoBountyItemEntry entry) // Determines whether the entity meets the criteria for the bounty entry.
+  bool IsBountyComplete(HashSet<EntityUid> entities, IEnumerable<CargoBountyItemEntry> entries, out HashSet<EntityUid> bountyEntities)
+  bool TryAddBounty(EntityUid uid, StationCargoBountyDatabaseComponent? component = null)
+  bool TryAddBounty(EntityUid uid, string bountyId, StationCargoBountyDatabaseComponent? component = null)
+  bool TryAddBounty(EntityUid uid, CargoBountyPrototype bounty, StationCargoBountyDatabaseComponent? component = null)
+  bool TryRemoveBounty(Entity<StationCargoBountyDatabaseComponent?> ent, string bountyId, bool skipped, EntityUid? actor = null) // Tries to remove a bounty from the bounty list and add to the history
+  bool TryGetBountyIndexFromId(EntityUid uid, string id, out int index, StationCargoBountyDatabaseComponent? component = null)
+  bool TryGetBountyFromId(EntityUid uid, string id, [NotNullWhen(true)] out CargoBountyData? bounty, StationCargoBountyDatabaseComponent? component = null)
+  void UpdateBountyConsoles()
+  void InitializeFunds()
+  void RemoveOrder(EntityUid dbUid, int index, StationCargoOrderDatabaseComponent orderDb)
+  void ClearOrders(StationCargoOrderDatabaseComponent component)
+  int GetOutstandingOrderCount(Entity<StationCargoOrderDatabaseComponent> station, ProtoId<CargoAccountPrototype> account)
+  List<ProtoId<CargoProductPrototype>> GetAvailableProducts(Entity<CargoOrderConsoleComponent> ent)
+  bool AddAndApproveOrder(EntityUid dbUid, CargoProductPrototype product, int quantity, string sender, string description, string destination, StationCargoOrderDatabaseComponent component, ProtoId<CargoAccountPrototype> account)
+  void TryDeliverAllUndeliveredOrders(Entity<StationCargoOrderDatabaseComponent> ent)
+  IEnumerable<(Entity<CargoPalletComponent> Entity, TransformComponent Transform)> GetFreeCargoPallets(EntityUid gridUid, BuySellType requestType = BuySellType.Buy, IEnumerable<(Entity<CargoPalletComponent> Entity, TransformComponent PalletXform)>? pallets = null) // Returns all unoccupied cargo pallets on a grid, filtered by buy/sell type. A pallet is...
+  bool IsPalletOccupied((Entity<CargoPalletComponent> Entity, TransformComponent PalletXform) pallet) // Checks whether the given pallet intersects any dynamic entities.
+  IEnumerable<EntityUid> GetEntitiesOnCargoPallets(EntityUid gridUid, BuySellType requestType = BuySellType.Sell, IEnumerable<(Entity<CargoPalletComponent> Entity, TransformComponent PalletXform)>? pallets = null) // Returns all dynamic entities currently sitting on pallets on a grid, filtered by buy/se...
+  HashSet<(EntityUid ent, OverrideSellComponent? overrideSellComponent, double price)> GetPalletGoods(EntityUid gridUid, IEnumerable<(Entity<CargoPalletComponent> Entity, TransformComponent PalletXform)>? pallets = null) // Collects all sellable goods from cargo pallets on a grid, along with their prices and a...
+  bool CanSell(EntityUid uid) // Determines whether an entity is eligible to be sold. An entity cannot be sold if it is...
+## Internals
+[Shared]
+  void OnMapInit(Entity<StationBankAccountComponent> ent, ref MapInitEvent args)
+  void OnHijackSuccess(ref HijackBeaconSuccessEvent args)
+[Server]
+  void InitializeBounty()
+  void OnBountyConsoleOpened(EntityUid uid, CargoBountyConsoleComponent component, BoundUIOpenedEvent args)
+  void OnPrintLabelMessage(EntityUid uid, CargoBountyConsoleComponent component, BountyPrintLabelMessage args)
+  void OnSkipBountyMessage(EntityUid uid, CargoBountyConsoleComponent component, BountySkipMessage args)
+  void OnSetBountyStatusMessage(Entity<CargoBountyConsoleComponent> ent, ref BountySetStatusMessage args)
+  void OnBountyClaimedMessage(Entity<CargoBountyConsoleComponent> ent, ref BountyClaimedMessage args)
+  void OnGetBountyPrice(EntityUid uid, CargoBountyLabelComponent component, ref PriceCalculationEvent args)
+  void OnSold(ref EntitySoldEvent args)
+  bool TryGetBountyLabel(EntityUid uid, [NotNullWhen(true)] out EntityUid? labelEnt, [NotNullWhen(true)] out CargoBountyLabelComponent? labelComp)
+  void OnMapInit(EntityUid uid, StationCargoBountyDatabaseComponent component, MapInitEvent args)
+  HashSet<EntityUid> GetBountyEntities(EntityUid uid)
+  void UpdateBountyConsole(Entity<UserInterfaceComponent?> ent)
+  void UpdateBounty()
+  void PlayDenySound(Entity<CargoBountyConsoleComponent> ent)
+  void OnWithdrawFunds(Entity<CargoOrderConsoleComponent> ent, ref CargoConsoleWithdrawFundsMessage args)
+  void OnToggleLimit(Entity<CargoOrderConsoleComponent> ent, ref CargoConsoleToggleLimitMessage args)
+  void OnSetFundingAllocation(Entity<FundingAllocationConsoleComponent> ent, ref SetFundingAllocationBuiMessage args)
+  void OnFundAllocationBuiOpen(Entity<FundingAllocationConsoleComponent> ent, ref BeforeActivatableUIOpenEvent args)
+  void OnInit(Entity<CargoOrderConsoleComponent> ent, ref ComponentInit args)
+  void OnStationInit(EntityUid uid, StationCargoOrderDatabaseComponent orderDatabase, ComponentInit args)
+  void OnInteractUsing(Entity<CargoOrderConsoleComponent> ent, ref InteractUsingEvent args)
+  void OnEmagged(Entity<CargoOrderConsoleComponent> ent, ref GotEmaggedEvent args)
+  void OnRemoveOrderMessage(Entity<CargoOrderConsoleComponent> ent, ref CargoConsoleRemoveOrderMessage args)
+  void OnOrderUIOpened(Entity<CargoOrderConsoleComponent> ent, ref BoundUIOpenedEvent args)
+  void OnAddOrderMessage(Entity<CargoOrderConsoleComponent> ent, ref CargoConsoleAddOrderMessage args)
+  void OnApproveOrderMessage(Entity<CargoOrderConsoleComponent> ent, ref CargoConsoleApproveOrderMessage args)
+  bool OnSameMap(EntityUid uid, EntityUid? station)
+  void OnInteractUsingSlip(Entity<CargoOrderConsoleComponent> ent, ref InteractUsingEvent args, CargoSlipComponent slip)
+  void OnInteractUsingCash(Entity<CargoOrderConsoleComponent> ent, ref InteractUsingEvent args)
+  void OnAddOrderMessageSlipPrinter(Entity<CargoOrderConsoleComponent> ent, CargoConsoleAddOrderMessage args, CargoProductPrototype product)
+  bool TryFulfillOrder(Entity<StationDataComponent> stationData, CargoOrderData order, StationCargoOrderDatabaseComponent orderDatabase)
+  bool FulfillOrder(CargoOrderData order, EntityCoordinates spawn, string? paperProto)
+  bool TryAddOrder(EntityUid dbUid, CargoOrderData data, StationCargoOrderDatabaseComponent component)
+  bool TryDeliverOrder(CargoOrderData order, StationCargoOrderDatabaseComponent orderDatabase)
+  int GenerateOrderId(StationCargoOrderDatabaseComponent orderDb)
+  void UpdateConsole()
+  bool TryExternalFulfillment(Entity<StationDataComponent> station, CargoOrderData order)
+  void UpdateOrders(EntityUid dbUid)
+  void UpdateOrderState(EntityUid consoleUid, EntityUid? station)
+  List<CargoOrderData> RelevantOrders(Entity<StationCargoOrderDatabaseComponent> station, ProtoId<CargoAccountPrototype> account, bool? approved = null, bool onlyShowThisAccount = false)
+  bool TryGetOrderDatabase([NotNullWhen(true)] EntityUid? stationUid, [MaybeNullWhen(false)] out StationCargoOrderDatabaseComponent dbComp)
+  IEnumerable<EntityUid> GetTradeStations(StationDataComponent data)
+  void PlayDenySound(Entity<CargoOrderConsoleComponent> ent)
+  void OnInit(Entity<CargoTelepadComponent> ent, ref ComponentInit args)
+  void OnTelepadPowerChange(Entity<CargoTelepadComponent> ent, ref PowerChangedEvent args)
+  void OnTelepadAnchorChange(Entity<CargoTelepadComponent> ent, ref AnchorStateChangedEvent args)
+  void OnShutdown(Entity<CargoTelepadComponent> ent, ref ComponentShutdown args)
+  void OnTelepadFulfillCargoOrder(ref FulfillCargoOrderEvent args)
+  void OnOrderRemoved(Entity<CargoTelepadComponent> ent, ref CargoOrderRemovedEvent args)
+  void UpdateTelepad()
+  bool IsLinkedToConsole(EntityUid uid, EntityUid? approvingConsole)
+  void SetEnabled(Entity<CargoTelepadComponent> ent, ApcPowerReceiverComponent? receiver = null, TransformComponent? xform = null)
+  void InitializeTradeStation()
+  void OnPalletUIOpen(Entity<CargoPalletConsoleComponent> ent, ref BoundUIOpenedEvent args)
+  void OnPalletAppraise(Entity<CargoPalletConsoleComponent> ent, ref CargoPalletAppraiseMessage args)
+  void OnTradeSplit(Entity<TradeStationComponent> ent, ref GridSplitEvent args)
+  void OnPalletSale(Entity<CargoPalletConsoleComponent> ent, ref CargoPalletSellMessage args)
+  void Initialize()
+  void Update(float frameTime)
+[Client]
+  void InitializeCargoTelepad()
+  void OnCargoAppChange(EntityUid uid, CargoTelepadComponent component, ref AppearanceChangeEvent args)
+  void OnCargoAnimComplete(EntityUid uid, CargoTelepadComponent component, AnimationCompletedEvent args)
+  void OnChangeData(EntityUid uid, SpriteComponent? sprite = null)
+  void Initialize()

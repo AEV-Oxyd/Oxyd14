@@ -1,0 +1,16 @@
+# SpecialRespawnSystem (SharedSpecialRespawnSystem, SpecialRespawnSystem) | Respawn
+Files:
+  [Shared] Content.Shared/Respawn/SharedSpecialRespawnSystem.cs
+  [Server] Content.Server/Respawn/SpecialRespawnSystem.cs
+Deps: AtmosphereSystem _atmosphere, IAdminLogManager _adminLog, IChatManager _chat, IRobustRandom _random, SharedMapSystem _map, SharedTransformSystem _transform, TurfSystem _turf
+Sub: GameRunLevelChangedEvent->OnRunLevelChanged, SpecialRespawnSetupEvent->OnSpecialRespawnSetup, [SpecialRespawnComponent] ComponentStartup->OnStartup, [SpecialRespawnComponent] EntityTerminatingEvent->OnTermination
+## Public
+  bool TryFindRandomTile(EntityUid targetGrid, EntityUid targetMap, int maxAttempts, out EntityCoordinates targetCoords) // Try to find a random safe tile on the supplied grid
+## Internals
+  void Initialize()
+  void OnRunLevelChanged(GameRunLevelChangedEvent ev)
+  void OnSpecialRespawnSetup(SpecialRespawnSetupEvent ev)
+  void OnRoundEnd()
+  void OnStartup(EntityUid uid, SpecialRespawnComponent component, ComponentStartup args)
+  void OnTermination(EntityUid uid, SpecialRespawnComponent component, ref EntityTerminatingEvent args)
+  void Respawn(EntityUid oldEntity, string prototype, EntityCoordinates coords)

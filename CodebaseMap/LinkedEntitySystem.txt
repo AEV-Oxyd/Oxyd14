@@ -1,0 +1,13 @@
+# LinkedEntitySystem | Teleportation
+Files:
+  [Shared] Content.Shared/Teleportation/Systems/LinkedEntitySystem.cs
+Deps: SharedAppearanceSystem _appearance
+Sub: [LinkedEntityComponent] ComponentShutdown->OnLinkShutdown
+Raise: LinkedEntityChangedEvent
+## Public
+  bool OneWayLink(EntityUid source, EntityUid target, bool deleteOnEmptyLinks=false) // Does a one-way link from source to target.
+  bool TryUnlink(EntityUid first, EntityUid second, LinkedEntityComponent? firstLink = null, LinkedEntityComponent? secondLink = null) // Unlinks two entities. Deletes either entity if DeleteOnEmptyLinks was true and its link...
+  bool GetLink(EntityUid uid, [NotNullWhen(true)] out EntityUid? dest, LinkedEntityComponent? comp = null) // Get the first entity this entity is linked to. If multiple are linked only the first on...
+## Internals
+  void Initialize()
+  void OnLinkShutdown(EntityUid uid, LinkedEntityComponent component, ref ComponentShutdown args)

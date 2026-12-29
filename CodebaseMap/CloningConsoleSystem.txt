@@ -1,0 +1,22 @@
+# CloningConsoleSystem | Cloning
+Files:
+  [Server] Content.Server/Cloning/CloningConsoleSystem.cs
+Deps: CloningPodSystem _cloningPodSystem, DeviceLinkSystem _signalSystem, IAdminLogManager _adminLogger, IPlayerManager _playerManager, MobStateSystem _mobStateSystem, PowerReceiverSystem _powerReceiverSystem, SharedMindSystem _mindSystem, UserInterfaceSystem _uiSystem
+Sub: [CloningConsoleComponent] AnchorStateChangedEvent->OnAnchorChanged, [CloningConsoleComponent] ComponentInit->OnInit, [CloningConsoleComponent] MapInitEvent->OnMapInit, [CloningConsoleComponent] NewLinkEvent->OnNewLink, [CloningConsoleComponent] PowerChangedEvent->OnPowerChanged, [CloningConsoleComponent] SourcePortDisconnectedEvent->OnPortDisconnected
+Raise: CloningConsoleUpdatedEvent
+## Public
+  void UpdateUserInterface(EntityUid consoleUid, CloningConsoleComponent consoleComponent)
+  void TryClone(EntityUid uid, EntityUid cloningPodUid, EntityUid scannerUid, CloningPodComponent? cloningPod = null, MedicalScannerComponent? scannerComp = null, CloningConsoleComponent? consoleComponent = null)
+  void RecheckConnections(EntityUid console, EntityUid? cloningPod, EntityUid? scanner, CloningConsoleComponent? consoleComp = null)
+  CloningConsoleBoundUserInterfaceState GetUserInterfaceState(CloningConsoleComponent consoleComponent)
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, CloningConsoleComponent component, ComponentInit args)
+  void OnPowerChanged(EntityUid uid, CloningConsoleComponent component, ref PowerChangedEvent args)
+  void OnMapInit(EntityUid uid, CloningConsoleComponent component, MapInitEvent args)
+  void OnNewLink(EntityUid uid, CloningConsoleComponent component, ref NewLinkEvent args)
+  void OnPortDisconnected(EntityUid uid, CloningConsoleComponent component, ref SourcePortDisconnectedEvent args)
+  void OnAnchorChanged(EntityUid uid, CloningConsoleComponent component, ref AnchorStateChangedEvent args)
+  void OnConsoleDeviceLinkSignal(Entity<CloningConsoleComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void OnConsoleComputerPacket(Entity<CloningConsoleComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void EmitConsoleStatus(Entity<CloningConsoleComponent> ent)

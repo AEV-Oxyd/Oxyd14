@@ -1,0 +1,7 @@
+# InsulatedSystem | Electrocution
+Files:
+  [Shared] Content.Shared/Electrocution/InsulatedSystem.cs
+Deps: ExamineSystemShared _examine
+## Internals
+  void Initialize()
+  void OnDetailedExamine(EntityUid ent, InsulatedComponent component, ref GetVerbsEvent<ExamineVerb> args)

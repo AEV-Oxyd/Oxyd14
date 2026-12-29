@@ -1,0 +1,21 @@
+# ExpendableLightSystem | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/ExpendableLightSystem.cs
+Deps: IGameTiming _timing, INetManager _net, NameModifierSystem _nameModifier, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedItemSystem _item, SharedStackSystem _stackSystem, TagSystem _tagSystem
+Queries: AppearanceComponent _appearanceQuery, StackComponent _stackQuery
+Sub: [ExpendableLightComponent] ComponentShutdown->OnLightShutdown, [ExpendableLightComponent] ComponentStartup->OnExpLightStartup, [ExpendableLightComponent] GetVerbsEvent<ActivationVerb>->AddIgniteVerb, [ExpendableLightComponent] InteractUsingEvent->OnInteractUsing, [ExpendableLightComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers, [ExpendableLightComponent] UseInHandEvent->OnExpLightUse
+Raise: IgnitionEvent
+## Public
+  bool TryActivate(Entity<ExpendableLightComponent> ent, EntityUid user) // Enables the light if it is not active. Once active it cannot be turned off.
+## Internals
+  void Update(float frameTime)
+  void OnInteractUsing(Entity<ExpendableLightComponent> ent, ref InteractUsingEvent args)
+  void OnRefreshNameModifiers(Entity<ExpendableLightComponent> entity, ref RefreshNameModifiersEvent args)
+  void OnExpLightStartup(Entity<ExpendableLightComponent> ent, ref ComponentStartup args)
+  void OnExpLightUse(Entity<ExpendableLightComponent> ent, ref UseInHandEvent args)
+  void AddIgniteVerb(Entity<ExpendableLightComponent> ent, ref GetVerbsEvent<ActivationVerb> args)
+  void OnLightShutdown(Entity<ExpendableLightComponent> ent, ref ComponentShutdown args)
+  void UpdateLight(Entity<ExpendableLightComponent> ent)
+  void UpdateVisualizer(Entity<ExpendableLightComponent> ent)
+  void PlayDieOutSound(Entity<ExpendableLightComponent> ent)
+  void PlayIgniteSound(Entity<ExpendableLightComponent> ent, EntityUid user)

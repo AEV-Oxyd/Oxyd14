@@ -1,0 +1,34 @@
+# ZLadderSystem (SharedZLadderSystem) | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Ladders/SharedZLadderSystem.cs
+Deps: INetManager _net, SharedAudioSystem _audio, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels, SharedZStairSystem _stairs
+Sub: MultiZGridDeckChangedEvent->OnMultiZDeckChanged, [ZLadderComponent] ActivateInWorldEvent->OnActivate, [ZLadderComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [ZLadderComponent] AnchorStateChangedEvent->OnLadderAnchorChanged, [ZLadderComponent] ComponentShutdown->OnLadderShutdown, [ZLadderComponent] ComponentStartup->OnLadderStartup, [ZLadderComponent] ExaminedEvent->OnExamined, [ZLadderComponent] GetVerbsEvent<AlternativeVerb>->OnGetAlternativeVerbs, [ZLadderComponent] GetVerbsEvent<InteractionVerb>->OnGetInteractionVerbs
+Raise: ZLadderLinkChangedEvent, ZLevelAfterMapMoveEvent, ZLevelBeforeMapMoveEvent
+## Public
+  void TryAutoLink(Entity<ZLadderComponent> ent) // Attempts to link ent with aligned ladders on z + 1 and z - 1.
+  bool TryClimb(EntityUid user, Entity<ZLadderComponent> ladder, int deltaZ) // Moves user vertically along ladder by deltaZ (+1 or -1), firing ZLevelBeforeMapMoveEven...
+  bool CanClimb(ZLadderComponent comp, int deltaZ)
+  bool TryGetActiveLadderPreview(EntityUid viewer, out LadderPreviewInfo preview, int? forceDeltaZ = null) // Checks whether viewer is standing on/at an anchored linked ZLadderComponent and returns...
+  bool IsPointOnLadderTile(LadderPreviewInfo info, Vector2 worldPos) // Returns true if worldPos falls on the 1x1 grid tile occupied by info's local ladder.
+  bool IsWithinLadderShootZone(LadderPreviewInfo info, Vector2 worldPos) // Returns true if worldPos lies inside the 3x3 shooting ring (radius 1.5 tiles) centered...
+  bool TryResolvePairedLadderForUser(EntityUid user, EntityUid clickedLadder, out Entity<ZLadderComponent> localLadder, out EntityCoordinates localCoords, out int deltaZ) // Resolves an interaction targeting a paired ZLadderComponent on an adjacent deck (for ex...
+  bool TryResolveCursorThroughLadderPreview(EntityUid viewer, MapCoordinates cursorPos, out MapCoordinates targetPos, bool allowLadderTileTarget = false) // Returns true if viewer is standing on a linked ladder and cursorPos lies inside the wal...
+  bool TryGetLadderCrossZOrigin(EntityUid actor, MapCoordinates targetPos, out MapCoordinates originOnTargetDeck, out int deltaZ, float maxRange = LadderCrossZActionMaxRange) // Checks whether actor is sitting at a linked ladder connected to targetPos's map within...
+  bool HasLinkedLadderAt(MapId mapId, Vector2 worldPos, int deltaZ) // Returns true if the tile at worldPos on mapId contains an anchored linked ZLadderCompon...
+## Internals
+  void Initialize()
+  void OnLadderStartup(Entity<ZLadderComponent> ent, ref ComponentStartup args)
+  void OnLadderShutdown(Entity<ZLadderComponent> ent, ref ComponentShutdown args)
+  void OnLadderAnchorChanged(Entity<ZLadderComponent> ent, ref AnchorStateChangedEvent args)
+  void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
+  void OnActivate(Entity<ZLadderComponent> ent, ref ActivateInWorldEvent args)
+  void OnAfterInteractUsing(Entity<ZLadderComponent> ent, ref AfterInteractUsingEvent args)
+  bool TryClimbDefault(EntityUid user, Entity<ZLadderComponent> ent)
+  void OnGetInteractionVerbs(Entity<ZLadderComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void OnGetAlternativeVerbs(Entity<ZLadderComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnExamined(Entity<ZLadderComponent> ent, ref ExaminedEvent args)
+  bool CanPredictLadderClimb(EntityUid user, TransformComponent dstXform)
+  bool TryMatchLocalLadder(EntityUid candidateUid, MapId userMapId, Vector2 userWorldPos, int climbDir, out Entity<ZLadderComponent> localLadder, out EntityCoordinates localCoords)
+  void TryLinkDirection(Entity<ZLadderComponent> ent, EntityUid gridUid, Vector2i tile, int deltaZ)
+  void UnlinkAll(Entity<ZLadderComponent> ent)
+  void UnlinkPair(EntityUid uid, ZLadderComponent comp, bool isUpperDirection)

@@ -1,0 +1,26 @@
+# GasMixerSystem (GasMixerSystem, SharedGasMixerSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Piping/Trinary/EntitySystems/SharedGasMixerSystem.cs
+  [Server] Content.Server/Atmos/Piping/Trinary/EntitySystems/GasMixerSystem.cs
+  [Client] Content.Client/Atmos/Piping/Trinary/EntitySystems/GasMixerSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, ISharedAdminLogManager _adminLogger, NodeContainerSystem _nodeContainer, SharedAmbientSoundSystem _ambientSoundSystem, SharedAppearanceSystem _appearance, SharedUserInterfaceSystem _ui, UserInterfaceSystem _ui
+Sub: [GasMixerComponent] AfterAutoHandleStateEvent->OnMixerState, [GasMixerComponent] AtmosDeviceDisabledEvent->OnMixerLeaveAtmosphere, [GasMixerComponent] AtmosDeviceUpdateEvent->OnMixerUpdated, [GasMixerComponent] ComponentInit->OnInit, [GasMixerComponent] ExaminedEvent->OnExamined, [GasMixerComponent] GasAnalyzerScanEvent->OnMixerAnalyzed, [GasMixerComponent] GasMixerChangeNodePercentageMessage->OnChangeNodePercentageMessage, [GasMixerComponent] GasMixerChangeOutputPressureMessage->OnOutputPressureChangeMessage, [GasMixerComponent] GasMixerToggleStatusMessage->OnToggleStatusMessage
+## Public
+  [protected] void UpdateUi(Entity<GasMixerComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamined(Entity<GasMixerComponent> ent, ref ExaminedEvent args)
+  void OnToggleStatusMessage(Entity<GasMixerComponent> ent, ref GasMixerToggleStatusMessage args)
+  void OnOutputPressureChangeMessage(Entity<GasMixerComponent> ent, ref GasMixerChangeOutputPressureMessage args)
+  void OnChangeNodePercentageMessage(Entity<GasMixerComponent> ent, ref GasMixerChangeNodePercentageMessage args)
+  [protected] void UpdateAppearance(Entity<GasMixerComponent> ent)
+[Server]
+  void OnInit(Entity<GasMixerComponent> ent, ref ComponentInit args)
+  void OnMixerUpdated(Entity<GasMixerComponent> ent, ref AtmosDeviceUpdateEvent args)
+  void OnMixerLeaveAtmosphere(Entity<GasMixerComponent> ent, ref AtmosDeviceDisabledEvent args)
+  void OnMixerAnalyzed(Entity<GasMixerComponent> ent, ref GasAnalyzerScanEvent args)
+[Client]
+  void Initialize()
+  [protected] void UpdateUi(Entity<GasMixerComponent> ent)
+  void OnMixerState(Entity<GasMixerComponent> ent, ref AfterAutoHandleStateEvent args)

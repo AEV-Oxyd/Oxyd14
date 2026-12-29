@@ -1,0 +1,18 @@
+# DiceSystem (DiceSystem, SharedDiceSystem) | Dice
+Files:
+  [Shared] Content.Shared/Dice/SharedDiceSystem.cs
+  [Client] Content.Client/Dice/DiceSystem.cs
+Deps: IGameTiming _timing, SharedAudioSystem _audio, SharedPopupSystem _popup, SpriteSystem _sprite
+Sub: [DiceComponent] AfterAutoHandleStateEvent->OnDiceAfterHandleState, [DiceComponent] ExaminedEvent->OnExamined, [DiceComponent] LandEvent->OnLand, [DiceComponent] UseInHandEvent->OnUseInHand
+## Public
+  void SetCurrentValue(Entity<DiceComponent> entity, int value)
+## Internals
+[Shared]
+  void OnUseInHand(Entity<DiceComponent> entity, ref UseInHandEvent args)
+  void OnLand(Entity<DiceComponent> entity, ref LandEvent args)
+  void OnExamined(Entity<DiceComponent> entity, ref ExaminedEvent args)
+  void SetCurrentSide(Entity<DiceComponent> entity, int side)
+  void Roll(Entity<DiceComponent> entity, EntityUid? user = null)
+  string GetRolledValueString(Entity<DiceComponent> entity)
+[Client]
+  void OnDiceAfterHandleState(Entity<DiceComponent> entity, ref AfterAutoHandleStateEvent args)

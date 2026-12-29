@@ -1,0 +1,6 @@
+# RepulseAttractOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/RepulseAttractOnTriggerSystem.cs
+Deps: RepulseAttractSystem _repulse, SharedTransformSystem _transform
+## Internals
+  [protected] void OnTrigger(Entity<RepulseAttractOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

@@ -1,0 +1,8 @@
+# EntityStorageLayingDownOverrideSystem | Morgue
+Files:
+  [Shared] Content.Shared/Morgue/EntityStorageLayingDownOverrideSystem.cs
+Deps: StandingStateSystem _standing
+Sub: [EntityStorageLayingDownOverrideComponent] StorageBeforeCloseEvent->OnBeforeClose
+## Internals
+  void Initialize()
+  void OnBeforeClose(EntityUid uid, EntityStorageLayingDownOverrideComponent component, ref StorageBeforeCloseEvent args)

@@ -1,0 +1,10 @@
+# RoundstartStationVariationRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/RoundstartStationVariationRuleSystem.cs
+Deps: IRobustRandom _random
+Sub: StationPostInitEvent->OnStationPostInit
+Raise: StationVariationPassEvent
+## Internals
+  void Initialize()
+  [protected] void Added(Entity<RoundstartStationVariationRuleComponent, GameRuleComponent> ent, ref GameRuleAddedEvent args)
+  void OnStationPostInit(ref StationPostInitEvent ev)

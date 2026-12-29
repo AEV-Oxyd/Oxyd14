@@ -1,0 +1,21 @@
+# VotingSystem | Voting
+Files:
+  [Server] Content.Server/Voting/VotingSystem.cs
+  [Client] Content.Client/Voting/VotingSystem.cs
+Deps: IAdminManager _adminManager, IConfigurationManager _cfg, IGameTiming _gameTiming, IPlayerManager _playerManager, ISharedPlaytimeManager _playtimeManager, JobSystem _jobs, ServerGameTicker _gameTicker, WhitelistManager _whitelistManager
+Sub: VotePlayerListRequestEvent->OnVotePlayerListRequestEvent, VotePlayerListResponseEvent->OnVotePlayerListResponseEvent
+Raise: VotePlayerListRequestEvent
+## Public
+[Server]
+  string GetPlayerVoteListName(EntityUid attached)
+  bool CheckVotekickInitEligibility(ICommonSession? initiator) // Used to check whether the player initiating a votekick is allowed to do so serverside.
+  bool CheckVotekickTargetEligibility(ICommonSession? target) // Used to check whether the player being targetted for a votekick is a valid target.
+[Client]
+  void RequestVotePlayerList()
+## Internals
+[Server]
+  void Initialize()
+  void OnVotePlayerListRequestEvent(VotePlayerListRequestEvent msg, EntitySessionEventArgs args)
+[Client]
+  void Initialize()
+  void OnVotePlayerListResponseEvent(VotePlayerListResponseEvent msg)

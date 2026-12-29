@@ -1,0 +1,6 @@
+# RemoveStatusEffectOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/StatusEffectOnTriggerSystem.cs
+Deps: StatusEffectsSystem _status
+## Internals
+  [protected] void OnTrigger(Entity<RemoveStatusEffectOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

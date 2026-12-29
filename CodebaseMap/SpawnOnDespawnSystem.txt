@@ -1,0 +1,9 @@
+# SpawnOnDespawnSystem | Spawners
+Files:
+  [Server] Content.Server/Spawners/EntitySystems/SpawnOnDespawnSystem.cs
+Sub: [SpawnOnDespawnComponent] TimedDespawnEvent->OnDespawn
+## Public
+  void SetPrototype(Entity<SpawnOnDespawnComponent> entity, EntProtoId prototype)
+## Internals
+  void Initialize()
+  void OnDespawn(EntityUid uid, SpawnOnDespawnComponent comp, ref TimedDespawnEvent args)

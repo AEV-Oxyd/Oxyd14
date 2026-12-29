@@ -1,0 +1,28 @@
+# ObjectivesSystem (ObjectivesSystem, SharedObjectivesSystem) | Objectives
+Files:
+  [Shared] Content.Shared/Objectives/Systems/SharedObjectivesSystem.cs
+  [Server] Content.Server/Objectives/ObjectivesSystem.cs
+Deps: EmergencyShuttleSystem _emergencyShuttle, IConfigurationManager _cfg, IPlayerManager _player, IRobustRandom _random, SharedJobSystem _job, SharedMindSystem _mind
+Sub: RoundEndTextAppendEvent->OnRoundEndText
+Raise: ObjectiveAfterAssignEvent, ObjectiveGetProgressEvent, ObjectivesTextGetInfoEvent, ObjectivesTextPrependEvent
+## Public
+[Shared]
+  bool CanBeAssigned(EntityUid uid, EntityUid mindId, MindComponent mind, ObjectiveComponent? comp = null) // Checks requirements and duplicate objectives to see if an objective can be assigned.
+  EntityUid? TryCreateObjective(EntityUid mindId, MindComponent mind, string proto) // Spawns and assigns an objective for a mind. The objective is not added to the mind's ob...
+  bool TryCreateObjective(Entity<MindComponent> mind, EntProtoId proto, [NotNullWhen(true)] out EntityUid? objective) // Spawns and assigns an objective for a mind. The objective is not added to the mind's ob...
+  ObjectiveInfo? GetInfo(EntityUid uid, EntityUid mindId, MindComponent? mind = null) // Get the title, description, icon and progress of an objective using ObjectiveGetInfoEve...
+  float? GetProgress(EntityUid uid, Entity<MindComponent> mind) // Gets the progress of an objective using ObjectiveGetProgressEvent. Returning null is a...
+  bool IsCompleted(EntityUid uid, Entity<MindComponent> mind) // Returns true if an objective is completed.
+  void SetIcon(EntityUid uid, SpriteSpecifier icon, ObjectiveComponent? comp = null) // Sets the objective's icon to the one specified. Intended for ObjectiveAfterAssignEvent...
+[Server]
+  EntityUid? GetRandomObjective(EntityUid mindId, MindComponent mind, ProtoId<WeightedRandomPrototype> objectiveGroupProto, float maxDifficulty)
+  bool IsInCustody(EntityUid mindId, MindComponent? mind = null) // Returns whether a target is considered 'in custody' (cuffed on the shuttle).
+  string GetTitle(Entity<MindComponent?> mind, string name) // Get the title for a player's mind used in round end. Pass in the original entity name w...
+  IEnumerable<string> Objectives() // Get all objective prototypes by their IDs. This is used for completions in AddObjective...
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnRoundEndText(ref RoundEndTextAppendEvent ev)
+  void AddSummary(StringBuilder result, string agent, List<(EntityUid, string)> minds)
+  void CreateCompletions(PrototypesReloadedEventArgs unused)
+  void CreateCompletions()

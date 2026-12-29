@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
@@ -6,9 +7,12 @@ using Content.Server.Decals;
 using Content.Shared._Oxyd.TileBorder;
 using Content.Shared.Decals;
 using Content.Shared.Maps;
+using Robust.Shared.EntitySerialization;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
@@ -360,6 +364,220 @@ public sealed class TileBorderDecalTest : GameTest
             Assert.That(GeneratedAt(decals, grid.Owner, new Vector2i(9, 8)),
                 Is.EqualTo(new[] { "TileBorder-lattices-0d" }),
                 "edge lattice expected N+E+W dir_sum 0d");
+        });
+    }
+
+    [Test]
+    public async Task LoadedUninitializedMap_InitializesDirectionalDecalsAndSavesCleanly()
+    {
+        var pair = Pair;
+        var server = pair.Server;
+        var sourceMap = await pair.CreateTestMap(initialized: false);
+        var sourceGrid = sourceMap.Grid;
+        var savedYaml = string.Empty;
+
+        await server.WaitPost(() =>
+        {
+            var tiles = server.ResolveDependency<ITileDefinitionManager>();
+            var maps = server.System<SharedMapSystem>();
+            var decals = server.System<DecalSystem>();
+            var loader = server.System<MapLoaderSystem>();
+
+            var plating = new Tile(tiles["Plating"].TileId);
+            var steel = new Tile(tiles["FloorSteel"].TileId);
+            var lattice = new Tile(tiles["Lattice"].TileId);
+
+            for (var x = 0; x <= 4; x++)
+            {
+                for (var y = 0; y <= 4; y++)
+                {
+                    maps.SetTile(sourceGrid.Owner, sourceGrid.Comp, new Vector2i(x, y), plating);
+                }
+            }
+
+            for (var x = 1; x <= 3; x++)
+            {
+                for (var y = 1; y <= 3; y++)
+                {
+                    maps.SetTile(sourceGrid.Owner, sourceGrid.Comp, new Vector2i(x, y), steel);
+                }
+            }
+
+            // Directional lattice pair attached to east edge of the plating block so it stays on the main grid:
+            // (5,1) links W (plating) + E (lattice) → dir_sum 0x0c; (6,1) links W (lattice) → dir_sum 0x08.
+            maps.SetTile(sourceGrid.Owner, sourceGrid.Comp, new Vector2i(5, 1), lattice);
+            maps.SetTile(sourceGrid.Owner, sourceGrid.Comp, new Vector2i(6, 1), lattice);
+
+            // Isolated floor tile in a separate chunk (1,1) with no mapper decals (also exercises
+            // PostGridSplitEvent during uninitialized deserialization when saved DecalChunks exist).
+            maps.SetTile(sourceGrid.Owner, sourceGrid.Comp, new Vector2i(25, 25), steel);
+
+            // Mapper-placed decal in chunk (0,0) so the saved map includes a real DecalChunk entity
+            Assert.That(decals.TryAddDecal(
+                "WoodTrimThinBox",
+                new EntityCoordinates(sourceGrid.Owner, new Vector2(2, 2)),
+                out _,
+                zIndex: 0,
+                cleanable: false), Is.True);
+
+            using var writer = new StringWriter();
+            Assert.That(loader.TrySaveMap(sourceMap.MapUid, writer), Is.True);
+            savedYaml = writer.ToString();
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            var decals = server.System<DecalSystem>();
+
+            // Saved YAML must contain the mapper decal, zero generated borders, and no empty ChunkEntity for chunk (1,1)
+            Assert.That(savedYaml, Does.Contain("WoodTrimThinBox"));
+            Assert.That(savedYaml, Does.Not.Contain("TileBorder-"));
+            Assert.That(savedYaml, Does.Not.Contain("chunk: 1,1"),
+                "Border-only chunk (1,1) must not serialize as an empty ChunkEntity");
+            Assert.That(savedYaml, Does.Not.Contain("nodes: []"),
+                "No empty DecalChunk nodes should be serialized");
+
+            // AfterSerializationEvent must restore live borders on the still-open mapping grid
+            Assert.That(GeneratedAt(decals, sourceGrid.Owner, new Vector2i(2, 3)),
+                Is.EqualTo(new[] { "TileBorder-tiles_steel-1f" }));
+            Assert.That(GeneratedAt(decals, sourceGrid.Owner, new Vector2i(25, 25)),
+                Is.EqualTo(new[] { "TileBorder-tiles_steel-00" }));
+        });
+
+        Entity<MapComponent> loadedMap = default;
+        List<Entity<MapGridComponent>> loadedGrids = new();
+
+        await server.WaitPost(() =>
+        {
+            var loader = server.System<MapLoaderSystem>();
+            var opts = new DeserializationOptions
+            {
+                InitializeMaps = false,
+                PauseMaps = true,
+            };
+
+            using var reader = new StringReader(savedYaml);
+            Assert.That(loader.TryLoadMap(reader, "tileborder_uninit_test.yml", out var map, out var grids, opts), Is.True);
+            loadedMap = map!.Value;
+            loadedGrids = grids!.ToList();
+        });
+
+        // One tick allows PendingTileBorderRebuildComponent to rebuild after all deserialized DecalChunks start up.
+        await server.WaitRunTicks(1);
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = server.System<SharedMapSystem>();
+            var decals = server.System<DecalSystem>();
+
+            Assert.That(maps.IsInitialized(loadedMap.Owner), Is.False, "Map must remain uninitialized (mapping mode)");
+            Assert.That(maps.IsPaused(loadedMap.Owner), Is.True, "Uninitialized mapping map must remain paused");
+            Assert.That(loadedGrids, Is.Not.Empty);
+
+            // Main grid holds the 5x5 plating+steel block and mapper decal at (2,2)
+            var mainGrid = loadedGrids.Single(g =>
+                maps.TryGetTile(g.Comp, new Vector2i(2, 3), out var t) && !t.IsEmpty);
+
+            // Floor rim decals initialized
+            Assert.That(GeneratedAt(decals, mainGrid.Owner, new Vector2i(2, 2)), Is.Empty,
+                "Interior steel tile must have no rim decals");
+            Assert.That(GeneratedAt(decals, mainGrid.Owner, new Vector2i(2, 3)),
+                Is.EqualTo(new[] { "TileBorder-tiles_steel-1f" }),
+                "North edge of 3x3 steel must initialize directional rim decal on uninitialized map");
+
+            // Directional lattice frames initialized on main grid
+            Assert.That(GeneratedAt(decals, mainGrid.Owner, new Vector2i(5, 1)),
+                Is.EqualTo(new[] { "TileBorder-lattices-0c" }),
+                "Lattice between plating and lattice must initialize E+W frame on uninitialized map");
+            Assert.That(GeneratedAt(decals, mainGrid.Owner, new Vector2i(6, 1)),
+                Is.EqualTo(new[] { "TileBorder-lattices-08" }),
+                "East lattice must initialize W-connected frame on uninitialized map");
+
+            // Isolated (25,25) tile (either still on mainGrid or split into its own grid at (0,0)) must also have its border!
+            var mapGrids = new List<Entity<MapGridComponent>>();
+            var gridQuery = server.EntMan.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+            while (gridQuery.MoveNext(out var gridUid, out var gridComp, out var xform))
+            {
+                if (xform.MapID == loadedMap.Comp.MapId)
+                    mapGrids.Add((gridUid, gridComp));
+            }
+
+            var isolatedHasBorder = GeneratedAt(decals, mainGrid.Owner, new Vector2i(25, 25))
+                .SequenceEqual(new[] { "TileBorder-tiles_steel-00" }) ||
+                mapGrids.Any(g =>
+                    g.Owner != mainGrid.Owner &&
+                    GeneratedAt(decals, g.Owner, Vector2i.Zero).SequenceEqual(new[] { "TileBorder-tiles_steel-00" }));
+            Assert.That(isolatedHasBorder, Is.True,
+                "Isolated steel tile in separate chunk must initialize rim decal on uninitialized map");
+
+            // Mapper decal survived both save and reload without duplicate chunk conflicts
+            var mapper = decals.GetDecalsIntersecting(mainGrid.Owner, new Box2(new Vector2(2, 2), new Vector2(3, 3)))
+                .Where(d => d.Decal.Id == "WoodTrimThinBox")
+                .ToList();
+            Assert.That(mapper, Is.Not.Empty, "Mapper decal must survive uninitialized map save/load");
+
+            maps.DeleteMap(loadedMap.Comp.MapId);
+        });
+    }
+
+    [Test]
+    public async Task LoadedGridOntoUninitializedMap_InitializesDirectionalDecals()
+    {
+        var pair = Pair;
+        var server = pair.Server;
+        var sourceMap = await pair.CreateTestMap(initialized: false);
+        var sourceGrid = sourceMap.Grid;
+        var gridYaml = string.Empty;
+
+        await server.WaitPost(() =>
+        {
+            var tiles = server.ResolveDependency<ITileDefinitionManager>();
+            var maps = server.System<SharedMapSystem>();
+            var loader = server.System<MapLoaderSystem>();
+
+            var lattice = new Tile(tiles["Lattice"].TileId);
+            var steel = new Tile(tiles["FloorSteel"].TileId);
+
+            maps.SetTile(sourceGrid.Owner, sourceGrid.Comp, new Vector2i(1, 1), lattice);
+            maps.SetTile(sourceGrid.Owner, sourceGrid.Comp, new Vector2i(2, 1), steel);
+
+            using var writer = new StringWriter();
+            Assert.That(loader.TrySaveGrid(sourceGrid.Owner, writer), Is.True);
+            gridYaml = writer.ToString();
+        });
+
+        MapId targetMapId = default;
+        Entity<MapGridComponent> loadedGrid = default;
+
+        await server.WaitPost(() =>
+        {
+            var maps = server.System<SharedMapSystem>();
+            var loader = server.System<MapLoaderSystem>();
+
+            maps.CreateMap(out targetMapId, runMapInit: false);
+            maps.SetPaused(targetMapId, true);
+
+            using var reader = new StringReader(gridYaml);
+            Assert.That(loader.TryLoadGrid(targetMapId, reader, "tileborder_grid_uninit.yml", out var grid), Is.True);
+            loadedGrid = grid!.Value;
+        });
+
+        await server.WaitRunTicks(1);
+
+        await server.WaitAssertion(() =>
+        {
+            var maps = server.System<SharedMapSystem>();
+            var decals = server.System<DecalSystem>();
+
+            Assert.That(maps.IsInitialized(targetMapId), Is.False);
+            Assert.That(GeneratedAt(decals, loadedGrid.Owner, new Vector2i(1, 1)),
+                Is.EqualTo(new[] { "TileBorder-lattices-04" }),
+                "Lattice next to FloorSteel on loaded uninitialized grid must initialize E-link frame");
+            Assert.That(GeneratedAt(decals, loadedGrid.Owner, new Vector2i(2, 1)),
+                Is.EqualTo(new[] { "TileBorder-tiles_steel-00" }),
+                "Isolated FloorSteel on loaded uninitialized grid must initialize border frame");
+
+            maps.DeleteMap(targetMapId);
         });
     }
 

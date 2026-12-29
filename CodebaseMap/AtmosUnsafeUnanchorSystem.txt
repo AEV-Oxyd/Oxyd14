@@ -1,0 +1,12 @@
+# AtmosUnsafeUnanchorSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/EntitySystems/AtmosUnsafeUnanchorSystem.cs
+Deps: AtmosphereSystem _atmosphere, NodeGroupSystem _group, PopupSystem _popup
+Sub: [AtmosUnsafeUnanchorComponent] BreakageEventArgs->OnBreak, [AtmosUnsafeUnanchorComponent] UnanchorAttemptEvent->OnUnanchorAttempt, [AtmosUnsafeUnanchorComponent] UserUnanchoredEvent->OnUserUnanchored
+## Public
+  void LeakGas(EntityUid uid, bool removeFromPipe = true) // Leak gas from the uid's NodeContainer into the tile atmosphere. Setting removeFromPipe...
+## Internals
+  void Initialize()
+  void OnUnanchorAttempt(EntityUid uid, AtmosUnsafeUnanchorComponent component, UnanchorAttemptEvent args)
+  void OnUserUnanchored(EntityUid uid, AtmosUnsafeUnanchorComponent component, UserUnanchoredEvent args)
+  void OnBreak(EntityUid uid, AtmosUnsafeUnanchorComponent component, BreakageEventArgs args)

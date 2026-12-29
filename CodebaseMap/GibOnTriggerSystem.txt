@@ -1,0 +1,6 @@
+# GibOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/GibOnTriggerSystem.cs
+Deps: GibbingSystem _gibbing, InventorySystem _inventory
+## Internals
+  [protected] void OnTrigger(Entity<GibOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

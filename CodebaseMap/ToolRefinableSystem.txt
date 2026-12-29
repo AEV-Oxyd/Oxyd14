@@ -1,0 +1,14 @@
+# ToolRefinableSystem | Tools
+Files:
+  [Shared] Content.Shared/Tools/Systems/ToolRefinableSystem.cs
+Deps: GibbingSystem _gib, IGameTiming _gameTiming, SharedAudioSystem _audio, SharedContainerSystem _container, SharedDestructibleSystem _destructible, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, SharedToolSystem _toolSystem
+Sub: [ToolRefinableComponent] GetVerbsEvent<InteractionVerb>->AddVerb, [ToolRefinableComponent] InteractUsingEvent->OnInteractUsing, [ToolRefinableComponent] ToolRefineDoAfterEvent->OnDoAfter
+Raise: AttemptToolRefineEvent, BeforeToolRefinedEvent
+## Internals
+  void OnInteractUsing(Entity<ToolRefinableComponent> ent, ref InteractUsingEvent args)
+  void AddVerb(Entity<ToolRefinableComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void OnDoAfter(Entity<ToolRefinableComponent> ent, ref ToolRefineDoAfterEvent args)
+  void SpawnRefinement(List<EntitySpawnEntry> spawnList, EntityUid source, IRobustRandom rng)
+  bool TryGetSourceSolutionForTransfer(EntityUid source, string solutionName, [NotNullWhen(true)] out (Entity<SolutionComponent> sourceSoln, Solution sourceSolution)? solutionInfo)
+  void FillResult(EntityUid refineResultUid, string solutionName, Solution solution)
+  bool UseTool(EntityUid uid, ToolRefinableComponent component, EntityUid used, EntityUid user)

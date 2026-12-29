@@ -1,0 +1,20 @@
+# ServerZLookUpSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/LookUp/ServerZLookUpSystem.cs
+Deps: SharedEyeSystem _eye, SharedPopupSystem _popup, SharedTransformSystem _transform
+Sub: ZLookUpToggleRequestEvent->OnLookUpToggleRequest, [ZLookUpComponent] EntityTerminatingEvent->OnTerminating, [ZLookUpComponent] MobStateChangedEvent->OnMobStateChanged, [ZLookUpComponent] PlayerDetachedEvent->OnPlayerDetached, [ZLookUpComponent] ZLevelAfterMapMoveEvent->OnAfterZMove, [ZLookUpComponent] ZLookUpActionEvent->OnLookUpAction
+## Public
+  bool SetLookUp(Entity<ZLookUpComponent> ent, bool active, bool notify = true)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  [protected] void OnModeUpdated(ZLookUpMode newMode)
+  void OnLookUpAction(Entity<ZLookUpComponent> ent, ref ZLookUpActionEvent args)
+  void OnLookUpToggleRequest(ZLookUpToggleRequestEvent ev, EntitySessionEventArgs args)
+  void OnAfterZMove(Entity<ZLookUpComponent> ent, ref ZLevelAfterMapMoveEvent args)
+  void OnMobStateChanged(Entity<ZLookUpComponent> ent, ref MobStateChangedEvent args)
+  void OnPlayerDetached(Entity<ZLookUpComponent> ent, ref PlayerDetachedEvent args)
+  void OnTerminating(Entity<ZLookUpComponent> ent, ref EntityTerminatingEvent args)
+  void ApplyActiveModeState(Entity<ZLookUpComponent> ent, ZLookUpMode mode)
+  void EnsureAndSyncEyeAnchor(EntityUid viewerUid, ZLookUpComponent comp, TransformComponent viewerXform, MapId upperMapId)
+  void CleanupEyeAnchor(EntityUid viewerUid, ZLookUpComponent comp)

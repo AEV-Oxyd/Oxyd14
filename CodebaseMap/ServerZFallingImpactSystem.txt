@@ -1,0 +1,15 @@
+# ServerZFallingImpactSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Systems/ServerZFallingImpactSystem.cs
+Deps: DamageableSystem _damageable, EntityLookupSystem _lookup, IPrototypeManager _proto, IRobustRandom _random, InventorySystem _inventory, OxydDamageSystem _oxydDamage, SharedAudioSystem _audio, SharedContainerSystem _containers, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutions, SharedStunSystem _stun, SharedTransformSystem _transform, TagSystem _tags
+Sub: [TransformComponent] ZLevelFallImpactEvent->OnFallImpact
+## Public
+  float ComputeEffectiveFallingMassKg(EntityUid uid) // Computes the effective falling mass (kg) of uid including its physics fixture mass, con...
+  bool HasProtectiveHelmet(EntityUid victim, out bool hasOxydHeadArmour) // Determines whether victim is wearing a protective helmet in their head slot. Cloth hats...
+  FallingObjectImpactProfile ComputeImpactProfile(float effectiveMassKg, int decksFallen, bool hasHelmet) // Computes the deterministic head-impact damage and stun profile for an object of effecti...
+  float ComputeMobFallDamage(int decksFallen, float impactSpeed) // Computes total whole-body blunt damage for a mob falling decksFallen Z-levels. Scales q...
+## Internals
+  void Initialize()
+  void OnFallImpact(Entity<TransformComponent> ent, ref ZLevelFallImpactEvent args)
+  void ApplyImpactToVictim(EntityUid fallingEnt, string objectName, EntityUid victimUid, FallingObjectImpactProfile profile, bool hasHelmet, bool hasOxydHeadArmour)
+  void ApplyMobSelfFallDamage(EntityUid mobUid, int decksFallen, float impactSpeed)

@@ -1,0 +1,5 @@
+# VentCrittersRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/VentCrittersRule.cs
+## Internals
+  [protected] void Started(Entity<VentCrittersRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

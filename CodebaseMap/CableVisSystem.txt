@@ -1,0 +1,8 @@
+# CableVisSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/CableVisSystem.cs
+Deps: NodeContainerSystem _nodeContainer, SharedAppearanceSystem _appearance, SharedMapSystem _map
+Sub: [CableVisComponent] NodeGroupsRebuilt->UpdateAppearance
+## Internals
+  void Initialize()
+  void UpdateAppearance(EntityUid uid, CableVisComponent cableVis, ref NodeGroupsRebuilt args)

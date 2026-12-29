@@ -1,0 +1,6 @@
+# MouthUncoveredEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Body/MouthUncoveredEntityConditionSystem.cs
+Deps: IngestionSystem _ingestion
+## Internals
+  [protected] void Condition(Entity<InventoryComponent> entity, ref EntityConditionEvent<MouthUncoveredCondition> args)

@@ -1,0 +1,47 @@
+// Samples an adjacent Z-level's LightRenderTarget across open floor tiles into a light-transmission
+// scratch buffer, subtracting max(subtractLightMap, ambientLightMap) so previously injected light
+// never creates feedback loops, outer-space starlight/sunlight never leaks or double-counts, and
+// overlapping ambient + opposite-deck light is never double-subtracted.
+// Uses blend_mode none so seams or adjacent quads can never double-add transmitted light.
+light_mode unshaded;
+blend_mode none;
+
+uniform sampler2D sourceLightMap;
+uniform sampler2D subtractLightMap;
+uniform sampler2D ambientLightMap;
+uniform highp float hasSubtractMap;
+uniform highp float hasAmbientMap;
+uniform highp vec2 ambientUvOffset;
+uniform highp vec2 ambientUvScale;
+uniform highp float clampOverscan;
+uniform highp float transmitScale;
+uniform highp float maxSourceLuminance;
+
+void fragment() {
+    highp vec2 sampleUv = UV;
+    if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) {
+        if (clampOverscan < 0.5) {
+            discard;
+        }
+
+        // For overscanned downward aux viewports, clamp slightly out-of-viewport UVs to the primary
+        // lightmap border instead of discarding to black so smooth cached movement never slides an unlit
+        // edge band onto screen for several frames before the aux cache refreshes.
+        sampleUv = clamp(sampleUv, vec2(0.0), vec2(1.0));
+    }
+
+    highp vec3 src = texture2D(sourceLightMap, sampleUv).rgb;
+    highp vec3 baseBg = vec3(0.0);
+    if (hasSubtractMap > 0.5) {
+        baseBg = max(baseBg, texture2D(subtractLightMap, sampleUv).rgb);
+    }
+
+    if (hasAmbientMap > 0.5) {
+        highp vec2 ambUv = ambientUvOffset + sampleUv * ambientUvScale;
+        baseBg = max(baseBg, texture2D(ambientLightMap, ambUv).rgb);
+    }
+
+    src = max(vec3(0.0), src - baseBg);
+    src = min(src, vec3(maxSourceLuminance));
+    COLOR = vec4(src * transmitScale, 1.0);
+}

@@ -1,0 +1,8 @@
+# ReplaceFloorOnSpawnSystem | Tiles
+Files:
+  [Shared] Content.Shared/Tiles/ReplaceFloorOnSpawnSystem.cs
+Deps: IRobustRandom _random, ITileDefinitionManager _tile, SharedMapSystem _map
+Sub: [ReplaceFloorOnSpawnComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ReplaceFloorOnSpawnComponent> ent, ref MapInitEvent args)

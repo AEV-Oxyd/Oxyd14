@@ -33,6 +33,11 @@ public sealed partial class ExplosionOverlay : Overlay
         _appearance = appearanceSystem;
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.MapId != MapId.Nullspace && _entMan.Count<ExplosionVisualsComponent>() > 0;
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         var drawHandle = args.WorldHandle;

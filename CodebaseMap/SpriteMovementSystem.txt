@@ -1,0 +1,6 @@
+# SpriteMovementSystem (SharedSpriteMovementSystem) | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/SharedSpriteMovementSystem.cs
+Sub: [SpriteMovementComponent] SpriteMoveEvent->OnSpriteMoveInput
+## Public
+  [protected] void OnSpriteMoveInput(Entity<SpriteMovementComponent> ent, ref SpriteMoveEvent args)

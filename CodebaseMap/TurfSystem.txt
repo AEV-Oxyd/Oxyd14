@@ -1,0 +1,28 @@
+# TurfSystem | Maps
+Files:
+  [Shared] Content.Shared/Maps/TurfSystem.{cs, TileDefinitions.cs}
+Deps: EntityLookupSystem _entityLookup, IPrototypeManager _prototypeManager, ITileDefinitionManager _tileDefinitions, SharedMapSystem _mapSystem, SharedTransformSystem _transform
+Queries: FixturesComponent _fixtureQuery
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded
+## Public
+  bool IsTileAirtightFloor(Tile tile) // Fast O(1) lookup of whether a tile seals vertical atmospheric flow to the deck below. E...
+  bool IsTileTransparentZ(Tile tile) // Fast O(1) lookup of whether a tile permits downward Z-level visibility (empty tiles, cu...
+  bool IsTileOpenFloorZ(Tile tile) // Fast O(1) lookup of whether entities fall through this tile to the deck below.
+  TileRef? GetTileRef(EntityCoordinates coordinates) // Attempts to get the turf at or under some given coordinates or null if no such turf exi...
+  bool TryGetTileRef(EntityCoordinates coordinates, [NotNullWhen(true)] out TileRef? tile) // Attempts to get the turf at or under some given coordinates.
+  bool IsTileBlocked(TileRef turf, CollisionGroup mask, float minIntersectionArea = 0.1f) // Returns true if a given tile is blocked by physics-enabled entities.
+  bool IsTileBlocked(EntityUid gridUid, Vector2i indices, CollisionGroup mask, MapGridComponent? grid = null, TransformComponent? gridXform = null, float minIntersectionArea = 0.1f) // Returns true if a given tile is blocked by physics-enabled entities.
+  bool IsSpace(Tile tile) // Returns whether a tile is considered to be space or directly exposed to space.
+  bool IsSpace(TileRef tile) // Returns whether a tile is considered to be space or directly exposed to space.
+  EntityCoordinates GetTileCenter(TileRef turf) // Returns the location of the centre of the tile in grid coordinates.
+  ContentTileDefinition GetContentTileDefinition(Tile tile) // Returns the content tile definition for a tile.
+  ContentTileDefinition GetContentTileDefinition(TileRef tile) // Returns the content tile definition for a tile ref.
+  void GetEntitiesInTile(EntityCoordinates coords, HashSet<EntityUid> intersecting, LookupFlags flags = LookupFlags.Static) // Collects all of the entities intersecting with the turf at a given position into a prov...
+  HashSet<EntityUid> GetEntitiesInTile(EntityCoordinates coords, LookupFlags flags = LookupFlags.Static) // Returns a collection containing all of the entities overlapping with the turf at a give...
+## Internals
+  void RegisterTileDefinitions()
+  void PreserveTileIds()
+  void Initialize()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void RebuildTileAtmosphereCache()
+  void Shutdown()

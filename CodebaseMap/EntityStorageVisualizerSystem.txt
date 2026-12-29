@@ -1,0 +1,7 @@
+# EntityStorageVisualizerSystem | Storage
+Files:
+  [Client] Content.Client/Storage/Visualizers/EntityStorageVisualizerSystem.cs
+Sub: [EntityStorageVisualsComponent] ComponentInit->OnComponentInit
+## Internals
+  void OnComponentInit(Entity<EntityStorageVisualsComponent> ent, ref ComponentInit args)
+  [protected] void OnAppearanceChange(EntityUid uid, EntityStorageVisualsComponent comp, ref AppearanceChangeEvent args)

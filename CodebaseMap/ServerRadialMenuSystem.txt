@@ -1,0 +1,18 @@
+# ServerRadialMenuSystem | _Oxyd/Framework
+Files:
+  [Server] Content.Server/_Oxyd/Framework/RadialMenu/ServerRadialMenuSystem.cs
+Deps: IGameTiming _timing, IPlayerManager _playerManager
+Sub: RadialMenuCancelEvent->OnCancel, RadialMenuSelectionEvent->OnSelection
+Raise: RadialMenuCloseEvent, RadialMenuOpenEvent
+## Public
+  Guid? ShowRadial(ICommonSession player, List<RadialMenuOption> options, Action<RadialBaseSelection> callback, EntityUid? target = null, bool server = true, bool client = true, bool forceChoice = false, Action? onCancel = null)
+  bool CancelRadial(Guid requestId, bool invokeCancel = false) // Cancels a pending radial menu request on the server.
+## Internals
+  void Initialize()
+  void Shutdown()
+  void Update(float frameTime)
+  void OnSelection(RadialMenuSelectionEvent ev, EntitySessionEventArgs args)
+  void OnCancel(RadialMenuCancelEvent ev, EntitySessionEventArgs args)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
+  void DecrementPlayerCount(ICommonSession player)
+  [protected] void OpenMenu(Guid requestId, List<RadialMenuOption> options, bool forceChoice = false, EntityUid? target = null)

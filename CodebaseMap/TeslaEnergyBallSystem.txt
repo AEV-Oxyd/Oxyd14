@@ -1,0 +1,10 @@
+# TeslaEnergyBallSystem | Tesla
+Files:
+  [Server] Content.Server/Tesla/EntitySystem/TeslaEnergyBallSystem.cs
+Deps: AudioSystem _audio
+Sub: [TeslaEnergyBallComponent] EntityConsumedByEventHorizonEvent->OnConsumed
+## Public
+  void AdjustEnergy(EntityUid uid, TeslaEnergyBallComponent component, float delta)
+## Internals
+  void Initialize()
+  void OnConsumed(Entity<TeslaEnergyBallComponent> tesla, ref EntityConsumedByEventHorizonEvent args)

@@ -1,0 +1,9 @@
+# PressureImmunityStatusEffectSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/PressureImmunityStatusEffectSystem.cs
+Deps: BarotraumaSystem _barotrauma
+Sub: [PressureImmunityStatusEffectComponent] StatusEffectAppliedEvent->OnPressureImmunityStatusApplied, [PressureImmunityStatusEffectComponent] StatusEffectRelayedEvent<RefreshPressureImmunityEvent>->OnRefreshPressureImmunity, [PressureImmunityStatusEffectComponent] StatusEffectRemovedEvent->OnPressureImmunityStatusRemoved
+## Internals
+  void OnPressureImmunityStatusApplied(Entity<PressureImmunityStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnPressureImmunityStatusRemoved(Entity<PressureImmunityStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnRefreshPressureImmunity(Entity<PressureImmunityStatusEffectComponent> ent, ref StatusEffectRelayedEvent<RefreshPressureImmunityEvent> args)

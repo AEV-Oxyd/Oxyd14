@@ -1,0 +1,9 @@
+# ReactiveContainerSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/ReactiveContainerSystem.cs
+Deps: IGameTiming _timing, ReactiveSystem _reactiveSystem, SharedContainerSystem _containerSystem, SharedSolutionContainerSystem _solutionContainerSystem
+Sub: [ReactiveContainerComponent] EntInsertedIntoContainerMessage->OnInserted, [ReactiveContainerComponent] SolutionChangedEvent->OnSolutionChange
+## Internals
+  void Initialize()
+  void OnInserted(EntityUid uid, ReactiveContainerComponent comp, EntInsertedIntoContainerMessage args)
+  void OnSolutionChange(EntityUid uid, ReactiveContainerComponent comp, SolutionChangedEvent args)

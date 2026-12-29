@@ -1,0 +1,8 @@
+# AntagMultipleRoleSpawnerSystem | Antag
+Files:
+  [Server] Content.Server/Antag/AntagMultipleRoleSpawnerSystem.cs
+Deps: IRobustRandom _random
+Sub: [AntagMultipleRoleSpawnerComponent] AntagSelectEntityEvent->OnSelectEntity
+## Internals
+  void Initialize()
+  void OnSelectEntity(Entity<AntagMultipleRoleSpawnerComponent> ent, ref AntagSelectEntityEvent args)

@@ -1,0 +1,6 @@
+# AdminLogOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/AdminLogOnTriggerSystem.cs
+Deps: ISharedAdminLogManager _adminLogger
+## Internals
+  [protected] void OnTrigger(Entity<AdminLogOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

@@ -1,0 +1,39 @@
+# ClientOxydGunSystem | _Oxyd/Guns
+Files:
+  [Client] Content.Client/_Oxyd/Guns/ClientOxydGunSystem.{cs, Effects.cs, FX.cs}
+Deps: AnimationPlayerSystem _animPlayer, ClientLimbTargetSystem _limbTarget, ClientOxydProjectileSystem _clientProjectiles, IClientGameTiming _clientTiming, IPlayerManager _playerManager, ItemSystem items, OxydMouseHandlingSystem _mouseSys, SharedPointLightSystem _lightSystem, SharedPopupSystem _popup, SpriteSystem _spriteSystem
+Sub: GunCompareFired->onCompare, LocalPlayerAttachedEvent->OnLocalPlayerAttached, LocalPlayerDetachedEvent->OnLocalPlayerDetached, SetGunChargeEvent->onChargeSet, [OxydGunComponent] GunAfterFireIndividualProjectileEvent->afterFireIndividual, [OxydHandheldGunComponent] DroppedEvent->onDrop, [OxydHandheldGunComponent] GetInhandVisualsKeyEvent->onGetInhandVisuals, [OxydHandheldGunComponent] ItemStatusCollectMessage->onInventoryControlRequest
+Raise: ClientSideDoneInterpretingFiremode, ClientSideInterpretingFiremode, FiremodeChangedEvent, FiremodeClientsideFiredEvent, FiremodeMouseStatus, GunSafetyChangedEvent
+## Public
+  void BroadcastMouseStatus(Entity<OxydGunComponent> gun)
+  bool InterpretStep(GunFiremodePrototype firemodePrototype, OxydGunEffect effect, Entity<OxydGunComponent> gun, EntityUid? shooter)
+  bool InterpretStep(GunFiremodePrototype firemodePrototype, GunEffectTryFireMouseDirection effect, Entity<OxydGunComponent> gun, EntityUid? shooter)
+  bool InterpretStep(GunFiremodePrototype firemodePrototype, GunEffectRepeatMouseHeld effect, Entity<OxydGunComponent> gun, EntityUid? shooter)
+  void afterFireIndividual(Entity<OxydGunComponent> ent, ref GunAfterFireIndividualProjectileEvent args)
+  void doVisUpdate(EntityUid gun)
+  void updateGunIcon(Entity<OxydGunComponent> target)
+  void visualUpdate()
+  void onGetInhandVisuals(Entity<OxydHandheldGunComponent> ent, ref GetInhandVisualsKeyEvent args)
+  void onDrop(Entity<OxydHandheldGunComponent> ent, ref DroppedEvent args)
+  void onChargeSet(SetGunChargeEvent ev)
+  void HandleUnjam(Entity<OxydHandheldGunComponent> ent, EntityUid user)
+  void onCompare(GunCompareFired args)
+  void onInventoryControlRequest(Entity<OxydHandheldGunComponent> ent, ref ItemStatusCollectMessage args)
+  void HandleFiremodeSwitch(BaseButton.ButtonEventArgs args, Entity<OxydHandheldGunComponent> gun)
+  void HandleSafetySwitch(BaseButton.ButtonEventArgs args, Entity<OxydHandheldGunComponent> gun)
+  void HandleHandheldGun(Entity<OxydHandheldGunComponent> obj, ref SyncedEntityEventArgs<UsingMouseDownEvent> args)
+  void DoInterpret(Entity<OxydGunComponent> gun, EntityUid shooter)
+  List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter, MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots, uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest, EntityUid? aimedEntity = null)
+## Internals
+  void Initialize()
+  void OnLocalPlayerAttached(LocalPlayerAttachedEvent args)
+  void OnLocalPlayerDetached(LocalPlayerDetachedEvent args)
+  [protected] NetEntity GetLocalGunActorNetEntity()
+  [protected] GameTick GetRevolverExpiryReferenceTick()
+  [protected] void OnRevolverPendingOpRecorded(EntityUid gun)
+  void UpdateActiveRevolverPendingOps()
+  uint AllocateClientProjectileIds(EntityUid gun, int count)
+  void CollectMaxActorAck(EntityUid uid, NetEntity localActor, ref uint maxAck)
+  void OnGetInteractionVerbs(Entity<OxydHandheldGunComponent> ent,ref GetVerbsEvent<InteractionVerb> args)
+  void QueueDeferredFire(EntityUid gun, EntityUid shooter, MapCoordinates clickMap)
+  void Update(float frameTime)

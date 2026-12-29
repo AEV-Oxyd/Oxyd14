@@ -1,0 +1,6 @@
+# ReduceRottingEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/ReduceRottingEntityEffectSystem.cs
+Deps: SharedRottingSystem _rotting
+## Internals
+  [protected] void Effect(Entity<PerishableComponent> entity, ref EntityEffectEvent<ReduceRotting> args)

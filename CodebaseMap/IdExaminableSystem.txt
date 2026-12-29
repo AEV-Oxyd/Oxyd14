@@ -1,0 +1,11 @@
+# IdExaminableSystem | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/IdExaminableSystem.cs
+Deps: ExamineSystemShared _examineSystem, InventorySystem _inventorySystem
+## Public
+  string GetMessage(EntityUid uid)
+  string? GetInfo(EntityUid uid)
+## Internals
+  void Initialize()
+  void OnGetExamineVerbs(EntityUid uid, IdExaminableComponent component, GetVerbsEvent<ExamineVerb> args)
+  string GetNameAndJob(IdCardComponent id)

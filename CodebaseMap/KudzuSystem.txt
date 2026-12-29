@@ -1,0 +1,11 @@
+# KudzuSystem | Spreader
+Files:
+  [Server] Content.Server/Spreader/KudzuSystem.cs
+Deps: DamageableSystem _damageable, IGameTiming _timing, IRobustRandom _robustRandom, SharedAppearanceSystem _appearance, SharedMapSystem _map
+Queries: AppearanceComponent _appearanceQuery, DamageableComponent _damageableQuery, KudzuComponent _kudzuQuery
+Sub: [KudzuComponent] ComponentStartup->SetupKudzu, [KudzuComponent] DamageChangedEvent->OnDamageChanged, [KudzuComponent] SpreadNeighborsEvent->OnKudzuSpread
+## Internals
+  void OnDamageChanged(Entity<KudzuComponent> ent, ref DamageChangedEvent args)
+  void OnKudzuSpread(Entity<KudzuComponent> ent, ref SpreadNeighborsEvent args)
+  void SetupKudzu(Entity<KudzuComponent> ent, ref ComponentStartup args)
+  void Update(float frameTime)

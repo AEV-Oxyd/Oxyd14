@@ -1,0 +1,13 @@
+# SingletonDeviceNetServerSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/SingletonDeviceNetServerSystem.cs
+Deps: DeviceNetworkSystem _deviceNetworkSystem, StationSystem _stationSystem
+Sub: [SingletonDeviceNetServerComponent] PowerChangedEvent->OnPowerChanged
+Raise: DeviceNetServerConnectedEvent, DeviceNetServerDisconnectedEvent
+## Public
+  bool IsActiveServer(EntityUid serverId, SingletonDeviceNetServerComponent? serverComponent = default) // Returns whether the given entity is an active server or not.
+  bool TryGetActiveServerAddress<TComp>(EntityUid stationId, [NotNullWhen(true)] out DeviceAddress? address) // Returns the address of the currently active server for the given station id if there is...
+## Internals
+  void OnPowerChanged(Entity<SingletonDeviceNetServerComponent> ent, ref PowerChangedEvent args)
+  void ConnectServer(Entity<SingletonDeviceNetServerComponent?, DeviceNetworkComponent?> ent)
+  void DisconnectServer(Entity<SingletonDeviceNetServerComponent?, DeviceNetworkComponent?> ent)

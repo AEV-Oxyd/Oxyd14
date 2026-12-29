@@ -1,0 +1,8 @@
+# DestructionResistanceSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/DestructionResistanceSystem.cs
+Sub: [DestructionResistanceComponent] DestructionAttemptEvent->OnDestruction
+## Public
+  void SetEnabled(Entity<DestructionResistanceComponent?> ent, bool enabled) // Enable or disable the DestructionResistanceComponent.
+## Internals
+  void OnDestruction(Entity<DestructionResistanceComponent> ent, ref DestructionAttemptEvent args)

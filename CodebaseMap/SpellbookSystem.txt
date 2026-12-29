@@ -1,0 +1,11 @@
+# SpellbookSystem | Magic
+Files:
+  [Shared] Content.Shared/Magic/SpellbookSystem.cs
+Deps: ActionContainerSystem _actionContainer, INetManager _netManager, SharedActionsSystem _actions, SharedChargesSystem _sharedCharges, SharedDoAfterSystem _doAfter, SharedMindSystem _mind
+Sub: [SpellbookComponent] MapInitEvent->OnInit, [SpellbookComponent] SpellbookDoAfterEvent->OnDoAfter, [SpellbookComponent] UseInHandEvent->OnUse
+## Internals
+  void Initialize()
+  void OnInit(Entity<SpellbookComponent> ent, ref MapInitEvent args)
+  void OnUse(Entity<SpellbookComponent> ent, ref UseInHandEvent args)
+  void OnDoAfter<T>(Entity<SpellbookComponent> ent, ref T args)
+  void AttemptLearn(Entity<SpellbookComponent> ent, UseInHandEvent args)

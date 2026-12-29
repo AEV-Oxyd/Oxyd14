@@ -1,0 +1,19 @@
+# LightBulbSystem (LightBulbSystem, SharedLightBulbSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/SharedLightBulbSystem.cs
+  [Client] Content.Client/Light/EntitySystems/LightBulbSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SpriteSystem _sprite
+Sub: [LightBulbComponent] AppearanceChangeEvent->OnAppearanceChange, [LightBulbComponent] BreakageEventArgs->OnBreak, [LightBulbComponent] ComponentInit->OnInit, [LightBulbComponent] LandEvent->HandleLand
+## Public
+  void SetColor(EntityUid uid, Color color, LightBulbComponent? bulb = null) // Set a new color for a light bulb and raise event about change
+  void SetState(EntityUid uid, LightBulbState state, LightBulbComponent? bulb = null) // Set a new state for a light bulb (broken, burned) and raise event about change
+  void PlayBreakSound(EntityUid uid, LightBulbComponent? bulb = null, EntityUid? user = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnInit(EntityUid uid, LightBulbComponent bulb, ComponentInit args)
+  void HandleLand(EntityUid uid, LightBulbComponent bulb, ref LandEvent args)
+  void OnBreak(EntityUid uid, LightBulbComponent component, BreakageEventArgs args)
+  void UpdateAppearance(EntityUid uid, LightBulbComponent? bulb = null, AppearanceComponent? appearance = null)
+[Client]
+  void OnAppearanceChange(Entity<LightBulbComponent> ent, ref AppearanceChangeEvent args)

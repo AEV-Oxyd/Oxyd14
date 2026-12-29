@@ -1,0 +1,8 @@
+# SignalSwitchSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/SignalSwitchSystem.cs
+Deps: DeviceLinkSystem _deviceLink, LockSystem _lock, SharedAudioSystem _audio
+Sub: [SignalSwitchComponent] ActivateInWorldEvent->OnActivated, [SignalSwitchComponent] ComponentInit->OnInit
+## Internals
+  void OnInit(Entity<SignalSwitchComponent> ent, ref ComponentInit args)
+  void OnActivated(Entity<SignalSwitchComponent> ent, ref ActivateInWorldEvent args)

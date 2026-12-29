@@ -1,0 +1,14 @@
+# StealConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/StealConditionSystem.cs
+Deps: EntityLookupSystem _lookup, IRobustRandom _random, MetaDataSystem _metaData, MobStateSystem _mobState, SharedInteractionSystem _interaction, SharedObjectivesSystem _objectives
+Queries: ContainerManagerComponent _containerQuery
+Sub: [StealConditionComponent] ObjectiveAfterAssignEvent->OnAfterAssign, [StealConditionComponent] ObjectiveAssignedEvent->OnAssigned, [StealConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnAssigned(Entity<StealConditionComponent> condition, ref ObjectiveAssignedEvent args)
+  void OnAfterAssign(Entity<StealConditionComponent> condition, ref ObjectiveAfterAssignEvent args)
+  void OnGetProgress(Entity<StealConditionComponent> condition, ref ObjectiveGetProgressEvent args)
+  float GetProgress(Entity<MindComponent> mind, StealConditionComponent condition)
+  void CheckEntity(EntityUid entity, StealConditionComponent condition, ref Stack<ContainerManagerComponent> containerStack, ref int counter)
+  int CheckStealTarget(EntityUid entity, StealConditionComponent condition)

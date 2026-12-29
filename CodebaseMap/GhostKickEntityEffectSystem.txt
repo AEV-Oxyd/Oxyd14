@@ -1,0 +1,6 @@
+# GhostKickEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Smite/GhostKickEntityEffectSystem.cs
+Deps: GhostKickManager _ghostKick
+## Internals
+  [protected] void Effect(Entity<ActorComponent> entity, ref EntityEffectEvent<GhostKickEffect> args)

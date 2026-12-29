@@ -1,0 +1,14 @@
+# GasMaxPressureSystem | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/GasMaxPressureSystem.cs
+Deps: IConfigurationManager _cfg, SharedAppearanceSystem Appearance, SharedAtmosphereSystem Atmos, SharedAudioSystem Audio, SharedDestructibleSystem _destructible, SharedExplosionSystem _explosions
+Sub: [T] AtmosDeviceUpdateEvent->OnDeviceUpdated
+## Public
+  [protected] void BeforeDeviceFailure(Entity<T> entity) // Handler for when this atmos device is about to break due to exceeding its maximum press...
+  [protected] void AfterDeviceFailure(Entity<T> entity) // Handler for when this atmos device loses integrity due to overpressure
+  [protected] void IntegrityLost(Entity<T> entity) // Handler for when this atmos device loses integrity due to overpressure
+  [protected] void SafetyMeasures(Entity<T> entity) // Handler for when this atmos device exceeds its safety parameters
+## Internals
+  void Initialize()
+  void OnDeviceUpdated(Entity<T> entity, ref AtmosDeviceUpdateEvent args)
+  [protected] bool CheckStatus(Entity<T> entity, float dt)

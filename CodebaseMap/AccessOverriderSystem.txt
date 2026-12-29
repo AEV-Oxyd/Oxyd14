@@ -1,0 +1,22 @@
+# AccessOverriderSystem (AccessOverriderSystem, SharedAccessOverriderSystem) | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/SharedAccessOverriderSystem.cs
+  [Server] Content.Server/Access/Systems/AccessOverriderSystem.cs
+Deps: AccessReaderSystem _accessReader, ISharedAdminLogManager _adminLogger, ItemSlotsSystem _itemSlotsSystem, PopupSystem _popupSystem, SharedAudioSystem _audioSystem, SharedDoAfterSystem _doAfterSystem, SharedInteractionSystem _interactionSystem, UserInterfaceSystem _userInterface
+Sub: [AccessOverriderComponent] AccessOverriderDoAfterEvent->OnDoAfter, [AccessOverriderComponent] AfterInteractEvent->AfterInteractOn, [AccessOverriderComponent] ComponentInit->OnComponentInit, [AccessOverriderComponent] ComponentRemove->OnComponentRemove, [AccessOverriderComponent] ComponentStartup->UpdateUserInterface, [AccessOverriderComponent] EntInsertedIntoContainerMessage->UpdateUserInterface, [AccessOverriderComponent] EntRemovedFromContainerMessage->UpdateUserInterface
+Raise: OnAccessOverriderAccessUpdatedEvent
+## Internals
+[Shared]
+  void Initialize()
+  void OnComponentInit(EntityUid uid, AccessOverriderComponent component, ComponentInit args)
+  void OnComponentRemove(EntityUid uid, AccessOverriderComponent component, ComponentRemove args)
+[Server]
+  void Initialize()
+  void AfterInteractOn(EntityUid uid, AccessOverriderComponent component, AfterInteractEvent args)
+  void OnDoAfter(EntityUid uid, AccessOverriderComponent component, AccessOverriderDoAfterEvent args)
+  void OnClose(EntityUid uid, AccessOverriderComponent component, BoundUIClosedEvent args)
+  void OnWriteToTargetAccessReaderIdMessage(EntityUid uid, AccessOverriderComponent component, WriteToTargetAccessReaderIdMessage args)
+  void UpdateUserInterface(EntityUid uid, AccessOverriderComponent component, EntityEventArgs args)
+  List<ProtoId<AccessLevelPrototype>> ConvertAccessHashSetsToList(List<HashSet<ProtoId<AccessLevelPrototype>>> accessHashsets)
+  void TryWriteToTargetAccessReaderId(EntityUid uid, List<ProtoId<AccessLevelPrototype>> newAccessList, EntityUid player, AccessOverriderComponent? component = null)
+  bool PrivilegedIdIsAuthorized(EntityUid uid, AccessOverriderComponent? component = null)

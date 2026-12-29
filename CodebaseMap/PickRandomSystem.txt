@@ -1,0 +1,8 @@
+# PickRandomSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/PickRandomSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, INetManager _net, IRobustRandom _random, SharedContainerSystem _container, SharedHandsSystem _hands
+## Internals
+  void Initialize()
+  void OnGetAlternativeVerbs(EntityUid uid, PickRandomComponent comp, GetVerbsEvent<AlternativeVerb> args)
+  void TryPick(EntityUid uid, PickRandomComponent comp, StorageComponent storage, EntityUid user)

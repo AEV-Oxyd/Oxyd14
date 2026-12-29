@@ -1,0 +1,43 @@
+# ZombieSystem (SharedZombieSystem, ZombieSystem) | Zombies
+Files:
+  [Shared] Content.Shared/Zombies/SharedZombieSystem.cs
+  [Server] Content.Server/Zombies/ZombieSystem.{cs, Transform.cs}
+  [Client] Content.Client/Zombies/ZombieSystem.cs
+Deps: ActionsSystem _actions, AutoEmoteSystem _autoEmote, BloodstreamSystem _bloodstream, BodySystem _body, ChatSystem _chat, DamageableSystem _damageable, EmoteOnDamageSystem _emoteOnDamage, GhostSystem _ghost, IBanManager _ban, IChatManager _chatMan, IGameTiming _timing, IRobustRandom _random, ISharedPlayerManager _player, IdentitySystem _identity, MindSystem _mind, MobStateSystem _mobState, MovementSpeedModifierSystem _movementSpeedModifier, NPCSystem _npc, NameModifierSystem _nameMod, NpcFactionSystem _faction, ReplacementAccentSystem _replacementAccent, ServerInventorySystem _inventory, SharedAudioSystem _audio, SharedCombatModeSystem _combat, SharedContainerSystem _containerSystem, SharedCuffableSystem _cuffable, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedRoleSystem _role, SharedVisualBodySystem _visualBody, SpriteSystem _sprite, StatusEffectsSystem _statusEffects, TagSystem _tag
+Sub: [IncurableZombieComponent] MapInitEvent->OnPendingMapInit, [InitialInfectedComponent] GetStatusIconsEvent->GetInitialInfectedIcon, [PendingZombieComponent] BeforeRemoveAnomalyOnDeathEvent->OnBeforeRemoveAnomalyOnDeath, [PendingZombieComponent] MapInitEvent->OnPendingMapInit, [ZombieComponent] AttemptConvertRevolutionaryEvent->OnAttemptConvert, [ZombieComponent] CloningEvent->OnZombieCloning, [ZombieComponent] CombatModeShouldHandInteractUserEvent->OnCombatModeShouldHandInteractUser, [ZombieComponent] ComponentStartup->OnStartup, [ZombieComponent] EmoteEvent->OnEmote, [ZombieComponent] GetCharactedDeadIcEvent->OnGetCharacterDeadIC, [ZombieComponent] GetCharacterUnrevivableIcEvent->OnGetCharacterUnrevivableIC, [ZombieComponent] GetStatusIconsEvent->GetZombieIcon, [ZombieComponent] MeleeHitEvent->OnMeleeHit, [ZombieComponent] MindAddedMessage->OnMindAdded, [ZombieComponent] MindRemovedMessage->OnMindRemoved, [ZombieComponent] MobStateChangedEvent->OnMobState, [ZombieComponent] RefreshMovementSpeedModifiersEvent->OnRefreshSpeed, [ZombieComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers, [ZombieComponent] TryingToSleepEvent->OnSleepAttempt, [ZombificationResistanceComponent] ArmorExamineEvent->OnArmorExamine, [ZombifyOnDeathComponent] MobStateChangedEvent->OnDamageChanged
+Raise: CoefficientQueryEvent, EntityZombifiedEvent, ZombificationResistanceQueryEvent
+## Public
+  void ZombifyEntity(EntityUid target, MobStateComponent? mobState = null) // This is the general purpose function to call if you want to zombify an entity. It handl...
+  bool UnZombify(EntityUid source, EntityUid target, ZombieComponent? zombiecomp) // This is the function to call if you want to unzombify an entity.
+## Internals
+[Shared]
+  void Initialize()
+  void OnResistanceQuery(Entity<ZombificationResistanceComponent> ent, ref InventoryRelayedEvent<ZombificationResistanceQueryEvent> query)
+  void OnArmorExamine(Entity<ZombificationResistanceComponent> ent, ref ArmorExamineEvent args)
+  void OnCombatModeShouldHandInteractUser(Entity<ZombieComponent> entity, ref CombatModeShouldHandInteractUserEvent args)
+  void OnRefreshSpeed(EntityUid uid, ZombieComponent component, RefreshMovementSpeedModifiersEvent args)
+  void OnRefreshNameModifiers(Entity<ZombieComponent> entity, ref RefreshNameModifiersEvent args)
+[Server]
+  void OnDamageChanged(EntityUid uid, ZombifyOnDeathComponent component, MobStateChangedEvent args)
+  void Initialize()
+  void OnBeforeRemoveAnomalyOnDeath(Entity<PendingZombieComponent> ent, ref BeforeRemoveAnomalyOnDeathEvent args)
+  void OnPendingMapInit(EntityUid uid, IncurableZombieComponent component, MapInitEvent args)
+  void OnPendingMapInit(EntityUid uid, PendingZombieComponent component, MapInitEvent args)
+  void Update(float frameTime)
+  void OnSleepAttempt(EntityUid uid, ZombieComponent component, ref TryingToSleepEvent args)
+  void OnGetCharacterDeadIC(EntityUid uid, ZombieComponent component, ref GetCharactedDeadIcEvent args)
+  void OnGetCharacterUnrevivableIC(EntityUid uid, ZombieComponent component, ref GetCharacterUnrevivableIcEvent args)
+  void OnEmote(EntityUid uid, ZombieComponent component, ref EmoteEvent args)
+  void OnMobState(EntityUid uid, ZombieComponent component, MobStateChangedEvent args)
+  float GetZombieInfectionChance(EntityUid uid, ZombieComponent zombieComponent)
+  void OnMeleeHit(Entity<ZombieComponent> entity, ref MeleeHitEvent args)
+  void OnZombieCloning(Entity<ZombieComponent> ent, ref CloningEvent args)
+  void OnMindAdded(Entity<ZombieComponent> ent, ref MindAddedMessage args)
+  void OnMindRemoved(Entity<ZombieComponent> ent, ref MindRemovedMessage args)
+  void OnAttemptConvert(Entity<ZombieComponent> ent, ref AttemptConvertRevolutionaryEvent args)
+  void MakeGhostRole(EntityUid ent)
+[Client]
+  void Initialize()
+  void GetZombieIcon(Entity<ZombieComponent> ent, ref GetStatusIconsEvent args)
+  void GetInitialInfectedIcon(Entity<InitialInfectedComponent> ent, ref GetStatusIconsEvent args)
+  void OnStartup(EntityUid uid, ZombieComponent component, ComponentStartup args)

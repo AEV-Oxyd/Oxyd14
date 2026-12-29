@@ -1,0 +1,9 @@
+# LatheProducingSystem | Lathe
+Files:
+  [Server] Content.Server/Lathe/LatheProducingSystem.cs
+Deps: PowerStateSystem _powerState
+Sub: [LatheProducingComponent] ComponentShutdown->OnComponentShutdown, [LatheProducingComponent] ComponentStartup->OnComponentStartup
+## Internals
+  void Initialize()
+  void OnComponentShutdown(Entity<LatheProducingComponent> ent, ref ComponentShutdown args)
+  void OnComponentStartup(Entity<LatheProducingComponent> ent, ref ComponentStartup args)

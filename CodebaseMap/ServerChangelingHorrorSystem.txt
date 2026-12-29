@@ -1,0 +1,6 @@
+# ServerChangelingHorrorSystem | Changeling
+Files:
+  [Server] Content.Server/Changeling/Systems/ServerChangelingHorrorSystem.cs
+Deps: ChangelingIdentitySystem _identitySystem, ChangelingTransformSystem _transform, SharedPopupSystem _popups, SharedStunSystem _stuns
+## Internals
+  void Update(float frameTime)

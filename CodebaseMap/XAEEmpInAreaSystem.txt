@@ -1,0 +1,6 @@
+# XAEEmpInAreaSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEEmpInAreaSystem.cs
+Deps: EmpSystem _emp
+## Internals
+  [protected] void OnActivated(Entity<XAEEmpInAreaComponent> ent, ref XenoArtifactNodeActivatedEvent args)

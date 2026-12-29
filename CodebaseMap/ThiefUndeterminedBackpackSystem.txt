@@ -1,0 +1,11 @@
+# ThiefUndeterminedBackpackSystem | Thief
+Files:
+  [Server] Content.Server/Thief/Systems/ThiefUndeterminedBackpackSystem.cs
+Deps: AudioSystem _audio, SharedHandsSystem _hands, SharedStorageSystem _storage, SharedTransformSystem _transform, UserInterfaceSystem _ui
+Sub: [ThiefUndeterminedBackpackComponent] BoundUIOpenedEvent->OnUIOpened, [ThiefUndeterminedBackpackComponent] ThiefBackpackApproveMessage->OnApprove, [ThiefUndeterminedBackpackComponent] ThiefBackpackChangeSetMessage->OnChangeSet
+## Internals
+  void Initialize()
+  void OnUIOpened(Entity<ThiefUndeterminedBackpackComponent> backpack, ref BoundUIOpenedEvent args)
+  void OnApprove(Entity<ThiefUndeterminedBackpackComponent> backpack, ref ThiefBackpackApproveMessage args)
+  void OnChangeSet(Entity<ThiefUndeterminedBackpackComponent> backpack, ref ThiefBackpackChangeSetMessage args)
+  void UpdateUI(EntityUid uid, ThiefUndeterminedBackpackComponent? component = null)

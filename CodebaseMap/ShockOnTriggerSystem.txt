@@ -1,0 +1,6 @@
+# ShockOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/ShockOnTriggerSystem.cs
+Deps: SharedContainerSystem _container, SharedElectrocutionSystem _electrocution
+## Internals
+  [protected] void OnTrigger(Entity<ShockOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

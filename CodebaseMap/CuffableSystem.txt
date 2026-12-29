@@ -1,0 +1,57 @@
+# CuffableSystem (CuffableSystem, SharedCuffableSystem) | Cuffs
+Files:
+  [Shared] Content.Shared/Cuffs/SharedCuffableSystem.{cs, Relay.cs}
+  [Server] Content.Server/Cuffs/CuffableSystem.cs
+  [Client] Content.Client/Cuffs/CuffableSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, AlertsSystem _alerts, IGameTiming _timing, INetManager _net, IResourceCache _cache, ISharedAdminLogManager _adminLog, SharedAudioSystem _audio, SharedCombatModeSystem _combatMode, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedTransformSystem _transform, SharedVirtualItemSystem _virtualItem, SpriteSystem _sprite, UseDelaySystem _delay
+Sub: UncuffAttemptEvent->OnUncuffAttempt, [CuffableComponent] AccentGetEvent->RefRelayCuffedEvent, [CuffableComponent] AttackAttemptEvent->CheckAct, [CuffableComponent] AttemptExecutionStartEvent->OnExecutionStarted, [CuffableComponent] AttemptStopPullingEvent->HandleStopPull, [CuffableComponent] BeforeEmoteEvent->RefRelayCuffedEvent, [CuffableComponent] BeingPulledAttemptEvent->OnBeingPulledAttempt, [CuffableComponent] BuckleAttemptEvent->OnBuckleAttemptEvent, [CuffableComponent] ComponentGetState->OnCuffableGetState, [CuffableComponent] ComponentHandleState->OnCuffableHandleState, [CuffableComponent] ComponentInit->OnStartup, [CuffableComponent] ComponentShutdown->OnCuffableShutdown, [CuffableComponent] DamageDealtEvent->OnDamage, [CuffableComponent] DropAttemptEvent->CheckAct, [CuffableComponent] EntInsertedIntoContainerMessage->OnCuffsInsertedIntoContainer, [CuffableComponent] EntRemovedFromContainerMessage->OnCuffsRemovedFromContainer, [CuffableComponent] GetVerbsEvent<Verb>->AddUncuffVerb, [CuffableComponent] HandCountChangedEvent->OnHandCountChanged, [CuffableComponent] InteractionAttemptEvent->CheckInteract, [CuffableComponent] IsEquippingAttemptEvent->OnEquipAttempt, [CuffableComponent] IsUnequippingAttemptEvent->OnUnequipAttempt, [CuffableComponent] PickupAttemptEvent->CheckAct, [CuffableComponent] PullStartedMessage->OnPullStarted, [CuffableComponent] PullStoppedMessage->OnPullStopped, [CuffableComponent] RejuvenateEvent->OnRejuvenate, [CuffableComponent] RemoveCuffsAlertEvent->OnRemoveCuffsAlert, [CuffableComponent] UnCuffDoAfterEvent->OnCuffableDoAfter, [CuffableComponent] UnbuckleAttemptEvent->OnUnbuckleAttemptEvent, [CuffableComponent] UpdateCanMoveEvent->HandleMoveAttempt, [CuffableComponent] UseAttemptEvent->CheckAct, [HandcuffComponent] AddCuffDoAfterEvent->OnAddCuffDoAfter, [HandcuffComponent] AfterInteractEvent->OnCuffAfterInteract, [HandcuffComponent] MeleeHitEvent->OnCuffMeleeHit, [HandcuffComponent] VirtualItemDeletedEvent->OnCuffVirtualItemDeleted
+Raise: BeforeTargetHandcuffedEvent, CheckIncapacitatedCuffEvent, CuffedStateChangeEvent, CuffsAppliedEvent, DisarmedEvent, ModifyUncuffDurationEvent, UncuffAttemptEvent
+## Public
+  void RelayCuffedEvent<T>(Entity<CuffableComponent> ent, ref T args)
+  void UpdateCuffState(Entity<CuffableComponent> ent)
+  bool TryAddNewCuffs(EntityUid target, EntityUid user, EntityUid handcuff, CuffableComponent? component = null, HandcuffComponent? cuff = null) // Add a set of cuffs to an existing CuffedComponent.
+  bool TryCuffing(EntityUid user, Entity<CuffableComponent?> target, Entity<HandcuffComponent?> handcuff) // False if the target entity isn't cuffable.
+  bool IsCuffed(Entity<CuffableComponent?> target, bool requireFullyCuffed = true) // Checks if the target is handcuffed.
+  void TryUncuff(Entity<CuffableComponent?> target, EntityUid user)
+  void TryUncuff(Entity<CuffableComponent?> target, EntityUid user, Entity<HandcuffComponent?> cuff) // Attempt to uncuff a cuffed entity. Can be called by the cuffed entity, or another entit...
+  void Uncuff(Entity<CuffableComponent?> target, EntityUid? user, Entity<HandcuffComponent?> cuffsToRemove, bool allowDisarm = true) // Attempts to uncuff the target and place the cuffs in the hands of the user, if possible.
+  IReadOnlyList<EntityUid> GetAllCuffs(Entity<CuffableComponent?> entity) // Tries to get a list of all the handcuffs stored in an entity's CuffableComponent.
+  bool TryGetLastCuff(Entity<CuffableComponent?> entity, [NotNullWhen(true)] out EntityUid? cuff) // Tries to get the most recently added pair of handcuffs added to an entity with Cuffable...
+  EntityUid? GetLastCuffOrNull(Entity<CuffableComponent?> entity) // Tries to get the most recently added pair of handcuffs added to an entity with Cuffable...
+## Internals
+[Shared]
+  [protected] void InitializeRelay()
+  [protected] void RefRelayCuffedEvent<T>(Entity<CuffableComponent> ent, ref T args)
+  void Initialize()
+  void CheckInteract(Entity<CuffableComponent> ent, ref InteractionAttemptEvent args)
+  void OnUncuffAttempt(ref UncuffAttemptEvent args)
+  void OnStartup(Entity<CuffableComponent> ent, ref ComponentInit args)
+  void OnRejuvenate(Entity<CuffableComponent> ent, ref RejuvenateEvent args)
+  void OnCuffsRemovedFromContainer(Entity<CuffableComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnCuffsInsertedIntoContainer(Entity<CuffableComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnBeingPulledAttempt(Entity<CuffableComponent> ent, ref BeingPulledAttemptEvent args)
+  void OnBuckleAttempt(Entity<CuffableComponent> ent, EntityUid? user, ref bool cancelled, bool buckling, bool popup)
+  void OnBuckleAttemptEvent(Entity<CuffableComponent> ent, ref BuckleAttemptEvent args)
+  void OnUnbuckleAttemptEvent(Entity<CuffableComponent> ent, ref UnbuckleAttemptEvent args)
+  void OnPullStarted(Entity<CuffableComponent> ent, ref PullStartedMessage args)
+  void OnPullStopped(Entity<CuffableComponent> ent, ref PullStoppedMessage args)
+  void HandleMoveAttempt(Entity<CuffableComponent> ent, ref UpdateCanMoveEvent args)
+  void HandleStopPull(Entity<CuffableComponent> ent, ref AttemptStopPullingEvent args)
+  void OnRemoveCuffsAlert(Entity<CuffableComponent> ent, ref RemoveCuffsAlertEvent args)
+  void AddUncuffVerb(Entity<CuffableComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnCuffableDoAfter(Entity<CuffableComponent> cuffed, ref UnCuffDoAfterEvent args)
+  void OnCuffAfterInteract(Entity<HandcuffComponent> cuff, ref AfterInteractEvent args)
+  void OnDamage(Entity<CuffableComponent> ent, ref DamageDealtEvent args)
+  void OnExecutionStarted(Entity<CuffableComponent> ent, ref AttemptExecutionStartEvent args)
+  void OnCuffMeleeHit(Entity<HandcuffComponent> cuff, ref MeleeHitEvent args)
+  void OnAddCuffDoAfter(Entity<HandcuffComponent> cuff, ref AddCuffDoAfterEvent args)
+  void OnCuffVirtualItemDeleted(Entity<HandcuffComponent> cuff, ref VirtualItemDeletedEvent args)
+  void OnHandCountChanged(Entity<CuffableComponent> ent, ref HandCountChangedEvent message)
+  void UpdateHeldItems(EntityUid uid, EntityUid handcuff, CuffableComponent? component = null)
+  void OnEquipAttempt(Entity<CuffableComponent> ent, ref IsEquippingAttemptEvent args)
+  void OnUnequipAttempt(Entity<CuffableComponent> ent, ref IsUnequippingAttemptEvent args)
+[Server]
+  void OnCuffableGetState(Entity<CuffableComponent> entity, ref ComponentGetState args)
+[Client]
+  void OnCuffableShutdown(EntityUid uid, CuffableComponent component, ref ComponentShutdown args)
+  void OnCuffableHandleState(EntityUid uid, CuffableComponent component, ref ComponentHandleState args)

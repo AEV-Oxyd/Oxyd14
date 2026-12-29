@@ -1,0 +1,11 @@
+# DeleteOnSolutionEmptySystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/DeleteOnSolutionEmptySystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainerSystem
+Sub: [DeleteOnSolutionEmptyComponent] ComponentStartup->OnStartup, [DeleteOnSolutionEmptyComponent] SolutionChangedEvent->OnSolutionChange
+## Public
+  void OnStartup(Entity<DeleteOnSolutionEmptyComponent> entity, ref ComponentStartup args)
+  void OnSolutionChange(Entity<DeleteOnSolutionEmptyComponent> entity, ref SolutionChangedEvent args)
+  void CheckSolutions(Entity<DeleteOnSolutionEmptyComponent> entity)
+## Internals
+  void Initialize()

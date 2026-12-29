@@ -1,0 +1,19 @@
+# RoboticsControlProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/RoboticsControlProgramSystem.cs
+Deps: AccessReaderSystem _accessReader, OxydComputerSystem _computer, RoboticsConsoleSystem _roboticsConsole, SharedUserInterfaceSystem _ui
+Queries: AccessReaderComponent _accessQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery, RoboticsConsoleComponent _roboticsQuery
+Sub: RoboticsConsoleUpdatedEvent->OnRoboticsConsoleUpdated, [RoboticsControlProgramComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [RoboticsControlProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [RoboticsControlProgramComponent] ComputerOsAuthChangedEvent->OnOsAuthChanged, [RoboticsControlProgramComponent] ProgramActivatedEvent->OnActivated, [RoboticsControlProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid compUid, RoboticsControlProgramComponent comp, EntityUid? actor = null)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<RoboticsControlProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<RoboticsControlProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnHardwareChanged(Entity<RoboticsControlProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnCardReaderChanged(Entity<RoboticsControlProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnOsAuthChanged(Entity<RoboticsControlProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnRoboticsConsoleUpdated(ref RoboticsConsoleUpdatedEvent ev)
+  void OnBuiOpened(Entity<RoboticsControlProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<RoboticsControlProgramComponent> ent, ref RoboticsControlActionMessage args)
+  bool CanActorControlDangerous(EntityUid hostUid, EntityUid actor)

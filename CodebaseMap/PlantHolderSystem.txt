@@ -1,0 +1,22 @@
+# PlantHolderSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantHolderSystem.{cs, Relay.cs}
+Deps: ISerializationManager _serialization, PlantSystem _plant
+Queries: PlantComponent _plantQuery
+Sub: [PlantHolderComponent] CloningEvent->OnCloning, [PlantHolderComponent] DamageDealtEvent->OnDamageDealt, [PlantHolderComponent] InteractUsingEvent->RelayPlantHolderEvent
+## Public
+  void AdjustsHealth(Entity<PlantHolderComponent?> ent, float amount) // Adjusts the health of the plant.
+  void AdjustsMutationLevel(Entity<PlantHolderComponent?> ent, ProtoId<RandomPlantMutationListPrototype> mutationTableId, float amount) // Adjusts the mutation level of the plant.
+  void AdjustsMutationMod(Entity<PlantHolderComponent?> ent, float amount) // Adjusts the mutation mod of the plant.
+  void AdjustsAge(Entity<PlantHolderComponent?> ent, int amount) // Adjusts the age of the plant.
+  void AdjustsYieldMod(Entity<PlantHolderComponent?> ent, int amount) // Adjusts the yield mod of the plant.
+  void AdjustsSkipAging(Entity<PlantHolderComponent?> ent, int amount) // Adjusts the skip aging of the plant.
+  bool IsDead(Entity<PlantHolderComponent?> ent) // Checks if the plant is dead.
+  void CheckHealth(Entity<PlantHolderComponent?> ent) // Checks if the plant is dead.
+  void KillPlant(Entity<PlantHolderComponent?> ent) // Kills the plant.
+  bool GetHealthThreshold(Entity<PlantHolderComponent?> ent) // Checks whether the plant's health is at or below half its endurance.
+## Internals
+  void InitializeRelay()
+  void Initialize()
+  void OnCloning(Entity<PlantHolderComponent> ent, ref CloningEvent args)
+  void OnDamageDealt(Entity<PlantHolderComponent> ent, ref DamageDealtEvent args)

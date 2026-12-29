@@ -1,0 +1,8 @@
+# WirelessNetworkSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/WirelessNetworkSystem.cs
+Deps: SharedTransformSystem _transformSystem
+Queries: WirelessNetworkComponent _wirelessQuery
+Sub: [WirelessNetworkComponent] BeforePacketSentEvent->OnBeforePacketSent
+## Internals
+  void OnBeforePacketSent(Entity<WirelessNetworkComponent> ent, ref BeforePacketSentEvent args)

@@ -1,0 +1,10 @@
+# TraitorCodePaperSystem | Traitor
+Files:
+  [Server] Content.Server/Traitor/Systems/TraitorCodePaperSystem.cs
+Deps: CodewordSystem _codewordSystem, IRobustRandom _random, PaperSystem _paper
+Sub: [TraitorCodePaperComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, TraitorCodePaperComponent component, MapInitEvent args)
+  void SetupPaper(EntityUid uid, TraitorCodePaperComponent? component = null)
+  bool TryGetTraitorCode([NotNullWhen(true)] out string? traitorCode, TraitorCodePaperComponent component)

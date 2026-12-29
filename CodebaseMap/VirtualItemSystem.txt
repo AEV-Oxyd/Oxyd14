@@ -1,0 +1,26 @@
+# VirtualItemSystem (SharedVirtualItemSystem, VirtualItemSystem) | Inventory
+Files:
+  [Shared] Content.Shared/Inventory/VirtualItem/SharedVirtualItemSystem.cs
+  [Client] Content.Client/Inventory/VirtualItemSystem.cs
+Deps: InventorySystem _inventorySystem, SharedContainerSystem _containerSystem, SharedHandsSystem _handsSystem, SharedItemSystem _itemSystem, SharedPopupSystem _popup
+Sub: [VirtualItemComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState, [VirtualItemComponent] BeforeRangedInteractEvent->OnBeforeRangedInteract, [VirtualItemComponent] BeingEquippedAttemptEvent->OnBeingEquippedAttempt, [VirtualItemComponent] BeingUnequippedAttemptEvent->OnBeingUnequippedAttempt, [VirtualItemComponent] GetUsedEntityEvent->OnGetUsedEntity, [VirtualItemComponent] GettingInteractedWithAttemptEvent->OnGettingInteractedWithAttemptEvent
+Raise: VirtualItemDeletedEvent
+## Public
+  bool TrySpawnVirtualItemInHand(EntityUid blockingEnt, EntityUid user, [NotNullWhen(true)] out EntityUid? virtualItem, bool dropOthers = false, string? empty = null, bool silent = false)
+  bool TrySpawnUnremoveableVirtualItemInHand(EntityUid blockingEnt, EntityUid user, int count = 1, bool dropOthers = false, bool silent = false) // Spawns unremoveable virtual items in empty hands.
+  bool TrySpawnUnremoveableVirtualItemInHand(EntityUid blockingEnt, EntityUid user, [NotNullWhen(true)] out EntityUid? virtualItem, bool dropOthers = false, string? empty = null, bool silent = false) // Spawns an unremoveable virtual item in an empty hand.
+  void DeleteInHandsMatching(EntityUid user, EntityUid matching) // Scan the user's hands until we find the virtual entity, if the virtual entity is a copy...
+  bool TrySpawnVirtualItemInInventory(EntityUid blockingEnt, EntityUid user, string slot, bool force, [NotNullWhen(true)] out EntityUid? virtualItem)
+  void DeleteInSlotMatching(EntityUid user, EntityUid matching, string? slotName = null) // Scan the user's inventory slots until we find a virtual entity, when that's done check...
+  void DeleteVirtualItem(Entity<VirtualItemComponent> item, EntityUid user) // Queues a deletion for a virtual item and notifies the blocking entity and user.
+## Internals
+[Shared]
+  void Initialize()
+  void OnAfterAutoHandleState(Entity<VirtualItemComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnBeingEquippedAttempt(Entity<VirtualItemComponent> ent, ref BeingEquippedAttemptEvent args)
+  void OnBeingUnequippedAttempt(Entity<VirtualItemComponent> ent, ref BeingUnequippedAttemptEvent args)
+  void OnBeforeRangedInteract(Entity<VirtualItemComponent> ent, ref BeforeRangedInteractEvent args)
+  void OnGettingInteractedWithAttemptEvent(Entity<VirtualItemComponent> ent, ref GettingInteractedWithAttemptEvent args)
+  void OnGetUsedEntity(Entity<VirtualItemComponent> ent, ref GetUsedEntityEvent args)
+[Client]
+  void Initialize()

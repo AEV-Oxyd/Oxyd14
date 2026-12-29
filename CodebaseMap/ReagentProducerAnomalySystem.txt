@@ -1,0 +1,12 @@
+# ReagentProducerAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/ReagentProducerAnomalySystem.cs
+Deps: IRobustRandom _random, PointLightSystem _light, SharedAudioSystem _audio, SharedSolutionContainerSystem _solutionContainer
+Sub: [ReagentProducerAnomalyComponent] AnomalyPulseEvent->OnPulse, [ReagentProducerAnomalyComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnPulse(Entity<ReagentProducerAnomalyComponent> entity, ref AnomalyPulseEvent args)
+  void ChangeReagent(Entity<ReagentProducerAnomalyComponent> entity, float severity)
+  void Update(float frameTime)
+  void OnMapInit(Entity<ReagentProducerAnomalyComponent> entity, ref MapInitEvent args)
+  string GetRandomReagentType(Entity<ReagentProducerAnomalyComponent> entity, float severity)

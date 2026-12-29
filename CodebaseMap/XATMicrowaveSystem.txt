@@ -1,0 +1,6 @@
+# XATMicrowaveSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATMicrowaveSystem.cs
+## Internals
+  void Initialize()
+  void OnMicrowaved(Entity<XenoArtifactComponent> artifact, Entity<XATMicrowaveComponent, XenoArtifactNodeComponent> node, ref BeingMicrowavedEvent args)

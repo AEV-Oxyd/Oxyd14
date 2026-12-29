@@ -1,0 +1,28 @@
+# StatusBarSystem | _Oxyd/UI
+Files:
+  [Client] Content.Client/_Oxyd/UI/StatusBarSystem.cs
+Deps: ClientAlertsSystem _alerts, ClientSatiationSystem _satiation, DamageableSystem _damageable, IPlayerManager _playerManager, IUserInterfaceManager _uiManager, InternalsSystem _internals, MobThresholdSystem _mobThreshold, OxydMobThresholdSystem _oxydMobThreshold
+Sub: LocalPlayerAttachedEvent->OnLocalPlayerAttached, LocalPlayerDetachedEvent->OnLocalPlayerDetached
+Raise: ToggleInternalsRequestEvent
+## Internals
+  void Initialize()
+  void Shutdown()
+  void FrameUpdate(float frameTime)
+  void OnScreenLoad()
+  void OnScreenUnload()
+  void OnSyncAlerts(object? sender, IReadOnlyDictionary<AlertKey, AlertState> alerts)
+  void OnClearAlerts(object? sender, EventArgs e)
+  void OnLocalPlayerAttached(LocalPlayerAttachedEvent ev)
+  void OnLocalPlayerDetached(LocalPlayerDetachedEvent ev)
+  void SyncAll()
+  StatusBar? GetStatusBar()
+  void UnsubscribeBar()
+  void OnInternalPressed()
+  void ResetNonSanityBars(StatusBar bar)
+  void ResetAlertOnlyBars(StatusBar bar)
+  void UpdateFromAlerts(StatusBar bar, IReadOnlyDictionary<AlertKey, AlertState> alerts)
+  void UpdateHealth(StatusBar bar, EntityUid player)
+  void UpdateNutrition(StatusBar bar, EntityUid player)
+  void UpdateEnergy(StatusBar bar, EntityUid player)
+  void UpdatePressure(StatusBar bar, EntityUid player)
+  void UpdateInternals(StatusBar bar, EntityUid player)

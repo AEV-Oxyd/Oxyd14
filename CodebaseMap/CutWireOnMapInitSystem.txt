@@ -1,0 +1,8 @@
+# CutWireOnMapInitSystem | Wires
+Files:
+  [Server] Content.Server/Wires/CutWireOnMapInitSystem.cs
+Deps: IRobustRandom _random
+Sub: [CutWireOnMapInitComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<CutWireOnMapInitComponent> entity, ref MapInitEvent args)

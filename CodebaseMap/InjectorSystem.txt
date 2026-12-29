@@ -1,0 +1,21 @@
+# InjectorSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/InjectorSystem.cs
+Deps: ForensicsSystem _forensics, ISharedAdminLogManager _adminLogger, OpenableSystem _openable, ReactiveSystem _reactiveSystem, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, StandingStateSystem _standingState, UseDelaySystem _useDelay
+Sub: [InjectorComponent] AfterInteractEvent->OnInjectorAfterInteract, [InjectorComponent] InjectorDoAfterEvent->OnInjectDoAfter, [InjectorComponent] MeleeHitEvent->OnAttack, [InjectorComponent] UseInHandEvent->OnInjectorUse
+Raise: SelfBeforeInjectEvent, TargetBeforeInjectEvent
+## Public
+  void ToggleMode(Entity<InjectorComponent> injector, EntityUid user) // Toggle the mode of the injector to the next allowed mode.
+## Internals
+  void Initialize()
+  void OnInjectorAfterInteract(Entity<InjectorComponent> injector, ref AfterInteractEvent args)
+  void OnInjectDoAfter(Entity<InjectorComponent> injector, ref InjectorDoAfterEvent args)
+  void OnAttack(Entity<InjectorComponent> injector, ref MeleeHitEvent args)
+  void AddVerbs(Entity<InjectorComponent> injector, ref GetVerbsEvent<AlternativeVerb> args)
+  bool GetMobsDoAfterTime(Entity<InjectorComponent> injector, EntityUid user, EntityUid target, out TimeSpan doAfterTime, out FixedPoint2 amount)
+  bool GetContainerDoAfterTime(Entity<InjectorComponent> injector, EntityUid user, EntityUid target, out TimeSpan doAfterTime)
+  bool TryInject(Entity<InjectorComponent> injector, EntityUid user, EntityUid target, Entity<SolutionComponent> targetSolution, bool asRefill)
+  bool TryDraw(Entity<InjectorComponent> injector, EntityUid user, Entity<BloodstreamComponent?> target, Entity<SolutionComponent> targetSolution)
+  void DrawFromBlood(Entity<InjectorComponent> injector, EntityUid user, Entity<BloodstreamComponent> target, Entity<SolutionComponent> injectorSolution, FixedPoint2 transferAmount)
+  void AfterInject(Entity<InjectorComponent> injector, EntityUid user, EntityUid target)
+  void AfterDraw(Entity<InjectorComponent> injector, EntityUid user, EntityUid target)

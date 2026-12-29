@@ -1,0 +1,14 @@
+# ResearchStealerSystem (ResearchStealerSystem, SharedResearchStealerSystem) | Research
+Files:
+  [Shared] Content.Shared/Research/Systems/SharedResearchStealerSystem.cs
+  [Server] Content.Server/Research/Systems/ResearchStealerSystem.cs
+Deps: IRobustRandom _random, SharedDoAfterSystem _doAfter, SharedNinjaGlovesSystem _gloves, SharedPopupSystem _popup, SharedResearchSystem _research
+Sub: [ResearchStealerComponent] BeforeInteractHandEvent->OnBeforeInteractHand, [ResearchStealerComponent] ResearchStealDoAfterEvent->OnDoAfter
+Raise: ResearchStolenEvent
+## Internals
+[Shared]
+  void Initialize()
+  void OnBeforeInteractHand(EntityUid uid, ResearchStealerComponent comp, BeforeInteractHandEvent args)
+[Server]
+  void Initialize()
+  void OnDoAfter(EntityUid uid, ResearchStealerComponent comp, ResearchStealDoAfterEvent args)

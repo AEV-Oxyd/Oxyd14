@@ -106,6 +106,9 @@ namespace Content.Shared.Input
 
         // OXYD
         public static readonly BoundKeyFunction AltInteractionMode = "AltInteractionMode";
+        public static readonly BoundKeyFunction ZMoveUp = "ZMoveUp";
+        public static readonly BoundKeyFunction ZMoveDown = "ZMoveDown";
+        public static readonly BoundKeyFunction ZLookUp = "ZLookUp";
 
         public static BoundKeyFunction[] GetHotbarBoundKeys() =>
             new[]

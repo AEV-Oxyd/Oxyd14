@@ -1,0 +1,8 @@
+# HeadstandSystem | Administration
+Files:
+  [Client] Content.Client/Administration/Systems/HeadstandSystem.cs
+Sub: [HeadstandComponent] ComponentShutdown->OnHeadstandRemoved, [HeadstandComponent] ComponentStartup->OnHeadstandAdded
+## Internals
+  void Initialize()
+  void OnHeadstandAdded(EntityUid uid, HeadstandComponent component, ComponentStartup args)
+  void OnHeadstandRemoved(EntityUid uid, HeadstandComponent component, ref ComponentShutdown args)

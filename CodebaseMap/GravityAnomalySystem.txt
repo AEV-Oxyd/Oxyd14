@@ -1,0 +1,16 @@
+# GravityAnomalySystem (GravityAnomalySystem, SharedGravityAnomalySystem) | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/Effects/SharedGravityAnomalySystem.cs
+  [Server] Content.Server/Anomaly/Effects/GravityAnomalySystem.cs
+Deps: EntityLookupSystem _lookup, RadiationSystem _radiation, SharedMapSystem _mapSystem, SharedTransformSystem _xform, ThrowingSystem _throwing
+Queries: PhysicsComponent _physQuery
+Sub: [GravityAnomalyComponent] AnomalyPulseEvent->OnAnomalyPulse, [GravityAnomalyComponent] AnomalySeverityChangedEvent->OnSeverityChanged, [GravityAnomalyComponent] AnomalyStabilityChangedEvent->OnStabilityChanged, [GravityAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+[Shared]
+  void Initialize()
+  void OnAnomalyPulse(EntityUid uid, GravityAnomalyComponent component, ref AnomalyPulseEvent args)
+  void OnSupercritical(EntityUid uid, GravityAnomalyComponent component, ref AnomalySupercriticalEvent args)
+[Server]
+  void Initialize()
+  void OnSeverityChanged(Entity<GravityAnomalyComponent> anomaly, ref AnomalySeverityChangedEvent args)
+  void OnStabilityChanged(Entity<GravityAnomalyComponent> anomaly, ref AnomalyStabilityChangedEvent args)

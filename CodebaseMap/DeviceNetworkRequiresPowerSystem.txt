@@ -1,0 +1,7 @@
+# DeviceNetworkRequiresPowerSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/DeviceNetworkRequiresPowerSystem.cs
+Deps: SharedPowerReceiverSystem _power
+Sub: [DeviceNetworkRequiresPowerComponent] BeforePacketSentEvent->OnBeforePacketSent
+## Internals
+  void OnBeforePacketSent(Entity<DeviceNetworkRequiresPowerComponent> ent, ref BeforePacketSentEvent args)

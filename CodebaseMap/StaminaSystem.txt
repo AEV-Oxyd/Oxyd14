@@ -1,0 +1,59 @@
+# StaminaSystem (SharedStaminaSystem, StaminaSystem) | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/SharedStaminaSystem.{cs, Modifier.cs, Resistance.cs}
+  [Server] Content.Server/Damage/Systems/StaminaSystem.cs
+  [Client] Content.Client/Damage/Systems/StaminaSystem.cs
+Deps: AnimationPlayerSystem _animation, DamageExamineSystem _damageExamine, IConfigurationManager _config, IGameTiming Timing, INetManager _net, ISharedAdminLogManager _adminLogger, ItemToggleSystem _itemToggle, MeleeBatteryHitsLeftSystem _meleeBattery, MetaDataSystem _metadata, MobStateSystem _mobState, MovementModStatusSystem _movementMod, SharedAudioSystem _audio, SharedBatterySystem _battery, SharedColorFlashEffectSystem _color, SharedStunSystem StunSystem, SpriteSystem _sprite, StatusEffectsSystem _status, StunSystem _stun
+Queries: StaminaComponent _stamQuery
+Sub: [ActiveStaminaComponent] ComponentShutdown->OnActiveStaminaShutdown, [StaminaComponent] AfterAutoHandleStateEvent->OnStamHandleState, [StaminaComponent] AnimationCompletedEvent->OnAnimationCompleted, [StaminaComponent] CheckIncapacitatedCuffEvent->OnIncapCuffCheck, [StaminaComponent] ComponentShutdown->OnShutdown, [StaminaComponent] ComponentStartup->OnStartup, [StaminaComponent] DisarmedEvent->OnDisarmed, [StaminaComponent] MobStateChangedEvent->OnMobStateChanged, [StaminaComponent] RejuvenateEvent->OnRejuvenate, [StaminaDamageOnCollideComponent] DamageExamineEvent->OnDamageExamine, [StaminaDamageOnCollideComponent] ProjectileHitEvent->OnProjectileHit, [StaminaDamageOnCollideComponent] ThrowDoHitEvent->OnThrowHit, [StaminaDamageOnEmbedComponent] EmbedEvent->OnProjectileEmbed, [StaminaDamageOnHitComponent] MeleeHitEvent->OnMeleeHit, [StaminaDamageOnHitRequiresChargeComponent] ComponentRemove->OnRemove, [StaminaDamageOnHitRequiresChargeComponent] MapInitEvent->OnInit, [StaminaDamageOnHitRequiresChargeComponent] ModifyHitPowerCostEvent->OnGetPowerCost, [StaminaDamageOnHitRequiresChargeComponent] StaminaDamageOnHitAttemptEvent->OnHitAttemptCheckCharge, [StaminaDamageOnHitRequiresChargeComponent] StaminaMeleeHitEvent->OnHitTakeCharge, [StaminaDamageOnHitRequiresToggleComponent] StaminaDamageOnHitAttemptEvent->OnHitAttemptCheckToggle, [StaminaModifierStatusEffectComponent] StatusEffectAppliedEvent->OnEffectApplied, [StaminaModifierStatusEffectComponent] StatusEffectRemovedEvent->OnEffectRemoved, [StaminaResistanceComponent] ArmorExamineEvent->OnArmorExamine, [StaminaResistanceComponent] BeforeStaminaDamageEvent->OnGetResistance
+Raise: BeforeStaminaDamageEvent, RefreshStaminaCritThresholdEvent, StaminaDamageOnHitAttemptEvent, StaminaMeleeHitEvent
+## Public
+  void RefreshStaminaCritThreshold(Entity<StaminaComponent?> entity)
+  [protected] void OnStamHandleState(Entity<StaminaComponent> entity, ref AfterAutoHandleStateEvent args)
+  [protected] void OnShutdown(Entity<StaminaComponent> entity, ref ComponentShutdown args)
+  float GetStaminaDamage(EntityUid uid, StaminaComponent? component = null)
+  [protected] void SetStaminaAnimation(Entity<StaminaComponent> entity)
+  bool TryTakeStamina(EntityUid uid, float value, StaminaComponent? component = null, EntityUid? source = null, EntityUid? with = null, bool visual = false) // Tries to take stamina damage without raising the entity over the crit threshold.
+  void TakeStaminaDamage(EntityUid uid, float value, StaminaComponent? component = null, EntityUid? source = null, EntityUid? with = null, bool visual = true, SoundSpecifier? sound = null, bool ignoreResist = false)
+## Internals
+[Shared]
+  void InitializeModifier()
+  void OnEffectApplied(Entity<StaminaModifierStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnEffectRemoved(Entity<StaminaModifierStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnRefreshCritThreshold(Entity<StaminaModifierStatusEffectComponent> ent, ref StatusEffectRelayedEvent<RefreshStaminaCritThresholdEvent> args)
+  void InitializeResistance()
+  void OnGetResistance(Entity<StaminaResistanceComponent> ent, ref BeforeStaminaDamageEvent args)
+  void RelayedResistance(Entity<StaminaResistanceComponent> ent, ref InventoryRelayedEvent<BeforeStaminaDamageEvent> args)
+  void OnArmorExamine(Entity<StaminaResistanceComponent> ent, ref ArmorExamineEvent args)
+  void Initialize()
+  void OnInit(Entity<StaminaDamageOnHitRequiresChargeComponent> ent, ref MapInitEvent args)
+  void OnRemove(Entity<StaminaDamageOnHitRequiresChargeComponent> ent, ref ComponentRemove args)
+  void OnStartup(Entity<StaminaComponent> entity, ref ComponentStartup args)
+  void OnRejuvenate(Entity<StaminaComponent> entity, ref RejuvenateEvent args)
+  void OnIncapCuffCheck(Entity<StaminaComponent> ent, ref CheckIncapacitatedCuffEvent args)
+  void OnDisarmed(EntityUid uid, StaminaComponent component, ref DisarmedEvent args)
+  void OnMeleeHit(EntityUid uid, StaminaDamageOnHitComponent component, MeleeHitEvent args)
+  void OnProjectileHit(EntityUid uid, StaminaDamageOnCollideComponent component, ref ProjectileHitEvent args)
+  void OnProjectileEmbed(EntityUid uid, StaminaDamageOnEmbedComponent component, ref EmbedEvent args)
+  void OnThrowHit(EntityUid uid, StaminaDamageOnCollideComponent component, ThrowDoHitEvent args)
+  void OnHitTakeCharge(Entity<StaminaDamageOnHitRequiresChargeComponent> ent, ref StaminaMeleeHitEvent args)
+  void OnHitAttemptCheckCharge(Entity<StaminaDamageOnHitRequiresChargeComponent> ent, ref StaminaDamageOnHitAttemptEvent args)
+  void OnHitAttemptCheckToggle(Entity<StaminaDamageOnHitRequiresToggleComponent> ent, ref StaminaDamageOnHitAttemptEvent args)
+  void OnDamageExamine(Entity<StaminaDamageOnCollideComponent> ent, ref DamageExamineEvent args)
+  void OnGetPowerCost(Entity<StaminaDamageOnHitRequiresChargeComponent> ent, ref ModifyHitPowerCostEvent args)
+  void OnCollide(EntityUid uid, StaminaDamageOnCollideComponent component, EntityUid target)
+  void UpdateStaminaVisuals(Entity<StaminaComponent> entity)
+  void Update(float frameTime)
+  void EnterStamCrit(EntityUid uid, StaminaComponent? component = null)
+  void ExitStamCrit(EntityUid uid, StaminaComponent? component = null)
+  void AdjustStatus(Entity<StaminaComponent?> ent)
+[Client]
+  void Initialize()
+  [protected] void OnStamHandleState(Entity<StaminaComponent> entity, ref AfterAutoHandleStateEvent args)
+  void OnActiveStaminaShutdown(Entity<ActiveStaminaComponent> entity, ref ComponentShutdown args)
+  [protected] void OnShutdown(Entity<StaminaComponent> entity, ref ComponentShutdown args)
+  void OnMobStateChanged(Entity<StaminaComponent> ent, ref MobStateChangedEvent args)
+  void TryStartAnimation(Entity<StaminaComponent> entity)
+  void StopAnimation(Entity<StaminaComponent, SpriteComponent?> entity)
+  void OnAnimationCompleted(Entity<StaminaComponent> entity, ref AnimationCompletedEvent args)
+  void PlayAnimation(Entity<StaminaComponent, SpriteComponent> entity)

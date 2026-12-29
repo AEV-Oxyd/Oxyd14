@@ -1,0 +1,6 @@
+# VoiceOverrideSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/VoiceOverrideSystem.cs
+Sub: [VoiceOverrideComponent] TransformSpeakerNameEvent->OnTransformSpeakerName
+## Internals
+  void OnTransformSpeakerName(Entity<VoiceOverrideComponent> ent, ref TransformSpeakerNameEvent args)

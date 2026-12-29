@@ -1,0 +1,8 @@
+# TransferMindOnGibSystem | Mind
+Files:
+  [Server] Content.Server/Mind/TransferMindOnGibSystem.cs
+Deps: IRobustRandom _random, SharedMindSystem _mindSystem, TagSystem _tag
+Sub: [TransferMindOnGibComponent] GibbedBeforeDeletionEvent->OnGib
+## Internals
+  void Initialize()
+  void OnGib(Entity<TransferMindOnGibComponent> ent, ref GibbedBeforeDeletionEvent args)

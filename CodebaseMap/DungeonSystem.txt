@@ -1,0 +1,31 @@
+# DungeonSystem (DungeonSystem, SharedDungeonSystem) | Procedural
+Files:
+  [Shared] Content.Shared/Procedural/SharedDungeonSystem.cs
+  [Server] Content.Server/Procedural/DungeonSystem.{cs, Commands.cs, Helpers.cs, Rooms.cs}
+Deps: AnchorableSystem _anchorable, DecalSystem _decals, EntityLookupSystem _lookup, IConfigurationManager _configManager, IConsoleHost _console, IRobustRandom _random, ITileDefinitionManager _tileDefManager, MapLoaderSystem _loader, SharedMapSystem _maps, SharedTransformSystem _transform, TileSystem _tile, TurfSystem _turf
+Sub: PrototypesReloadedEventArgs->PrototypeReload, RoundRestartCleanupEvent->OnRoundCleanup, RoundStartingEvent->OnRoundStart
+## Public
+  List<(Vector2i Start, Vector2i End)> MinimumSpanningTree(List<Vector2i> tiles, IRobustRandom random)
+  void GetCorridorNodes(HashSet<Vector2i> corridorTiles, List<(Vector2i Start, Vector2i End)> edges, int pathLimit, HashSet<Vector2i>? forbiddenTiles = null, Func<Vector2i, float>? tileCallback = null) // Primarily for dungeon usage.
+  DungeonRoomPrototype? GetRoomPrototype(Vector2i size, IRobustRandom random, EntityWhitelist? whitelist = null) // Gets a random dungeon room matching the specified area, whitelist and size.
+  DungeonRoomPrototype? GetRoomPrototype(IRobustRandom random, EntityWhitelist? whitelist = null, Vector2i? minSize = null, Vector2i? maxSize = null) // Gets a random dungeon room matching the specified area and whitelist and size range
+  void SpawnRoom(EntityUid gridUid, MapGridComponent grid, Vector2i origin, DungeonRoomPrototype room, IRobustRandom random, HashSet<Vector2i>? reservedTiles, bool clearExisting = false, bool rotation = false)
+  Angle GetRoomRotation(DungeonRoomPrototype room, IRobustRandom random)
+  void SpawnRoom(EntityUid gridUid, MapGridComponent grid, Matrix3x2 roomTransform, DungeonRoomPrototype room, HashSet<Vector2i>? reservedTiles = null, bool clearExisting = false)
+  MapId GetOrCreateTemplate(DungeonRoomPrototype proto)
+  void GenerateDungeon(DungeonConfig gen, EntityUid gridUid, MapGridComponent grid, Vector2i position, int seed, EntityCoordinates? coordinates = null) // Generates a dungeon in the background with the specified config.
+  Task<List<Dungeon>> GenerateDungeonAsync(DungeonConfig gen, EntityUid gridUid, MapGridComponent grid, Vector2i position, int seed)
+  Angle GetDungeonRotation(int seed)
+## Internals
+  void GenerateDungeon(IConsoleShell shell, string argstr, string[] args)
+  CompletionResult CompletionCallback(IConsoleShell shell, string[] args)
+  void DungeonPackVis(IConsoleShell shell, string argstr, string[] args)
+  void DungeonPresetVis(IConsoleShell shell, string argstr, string[] args)
+  CompletionResult PresetCallback(IConsoleShell shell, string[] args)
+  CompletionResult PackCallback(IConsoleShell shell, string[] args)
+  void Initialize()
+  void Update(float frameTime)
+  void OnRoundCleanup(RoundRestartCleanupEvent ev)
+  void OnRoundStart(RoundStartingEvent ev)
+  void Shutdown()
+  void PrototypeReload(PrototypesReloadedEventArgs obj)

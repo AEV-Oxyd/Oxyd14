@@ -1,0 +1,16 @@
+# RandomArtifactSpriteSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/RandomArtifactSpriteSystem.cs
+  [Client] Content.Client/Xenoarchaeology/XenoArtifacts/RandomArtifactSpriteSystem.cs
+Deps: AppearanceSystem _appearance, IGameTiming _time, IRobustRandom _random, SharedItemSystem _item
+Sub: [RandomArtifactSpriteComponent] ArtifactUnlockingFinishedEvent->UnlockingStageFinished, [RandomArtifactSpriteComponent] ArtifactUnlockingStartedEvent->UnlockingStageStarted, [RandomArtifactSpriteComponent] MapInitEvent->OnMapInit, [RandomArtifactSpriteComponent] XenoArtifactActivatedEvent->ArtifactActivated
+## Internals
+[Server]
+  void Initialize()
+  void Update(float frameTime)
+  void OnMapInit(EntityUid uid, RandomArtifactSpriteComponent component, MapInitEvent args)
+  void UnlockingStageStarted(Entity<RandomArtifactSpriteComponent> ent, ref ArtifactUnlockingStartedEvent args)
+  void UnlockingStageFinished(Entity<RandomArtifactSpriteComponent> ent, ref ArtifactUnlockingFinishedEvent args)
+  void ArtifactActivated(Entity<RandomArtifactSpriteComponent> ent, ref XenoArtifactActivatedEvent args)
+[Client]
+  [protected] void OnAppearanceChange(EntityUid uid, RandomArtifactSpriteComponent component, ref AppearanceChangeEvent args)

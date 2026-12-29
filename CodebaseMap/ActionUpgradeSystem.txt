@@ -1,0 +1,16 @@
+# ActionUpgradeSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ActionUpgradeSystem.cs
+Deps: ActionContainerSystem _actionContainer, SharedActionsSystem _actions
+Sub: [ActionUpgradeComponent] ActionUpgradeEvent->OnActionUpgradeEvent
+Raise: ActionUpgradeEvent
+## Public
+  bool TryUpgradeAction(EntityUid? actionId, out EntityUid? upgradeActionId, ActionUpgradeComponent? actionUpgradeComponent = null, int newLevel = 0)
+  EntityUid? UpgradeAction(EntityUid? actionId, ActionUpgradeComponent? actionUpgradeComponent = null, EntProtoId? newActionProto = null, int newLevel = 0) // Raises a level by one
+  bool TryGetActionUpgrade([NotNullWhen(true)] EntityUid? uid, [NotNullWhen(true)] out ActionUpgradeComponent? result, bool logError = true)
+## Internals
+  void Initialize()
+  void OnActionUpgradeEvent(EntityUid uid, ActionUpgradeComponent component, ActionUpgradeEvent args)
+  bool CanLevelUp(int newLevel, Dictionary<int, EntProtoId> levelDict)
+  bool CanUpgrade(int newLevel, Dictionary<int, EntProtoId> levelDict, [NotNullWhen(true)]out EntProtoId? newLevelProto)
+  void RaiseActionUpgradeEvent(int level, EntityUid actionId)

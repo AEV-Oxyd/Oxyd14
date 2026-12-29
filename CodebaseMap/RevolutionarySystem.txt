@@ -1,0 +1,14 @@
+# RevolutionarySystem | Revolutionary
+Files:
+  [Shared] Content.Shared/Revolutionary/RevolutionarySystem.cs
+Sub: [HeadRevolutionaryComponent] ComponentGetStateAttemptEvent->OnRevCompGetStateAttempt, [HeadRevolutionaryComponent] ComponentStartup->DirtyRevComps, [HeadRevolutionaryComponent] GetStatusIconsEvent->GetHeadRevIcon, [RevolutionaryComponent] AttemptConvertRevolutionaryEvent->OnAttemptConvert, [RevolutionaryComponent] ComponentGetStateAttemptEvent->OnRevCompGetStateAttempt, [RevolutionaryComponent] ComponentStartup->DirtyRevComps, [RevolutionaryComponent] GetStatusIconsEvent->GetRevIcon, [RevolutionaryImmuneComponent] AttemptConvertRevolutionaryEvent->OnAttemptConvertImmune, [ShowAntagIconsComponent] ComponentStartup->DirtyRevComps
+## Internals
+  void Initialize()
+  void OnRevCompGetStateAttempt(EntityUid uid, HeadRevolutionaryComponent comp, ref ComponentGetStateAttemptEvent args)
+  void OnRevCompGetStateAttempt(EntityUid uid, RevolutionaryComponent comp, ref ComponentGetStateAttemptEvent args)
+  bool CanGetState(ICommonSession? player)
+  void DirtyRevComps<T>(EntityUid someUid, T someComp, ComponentStartup ev)
+  void OnAttemptConvert(Entity<RevolutionaryComponent> ent, ref AttemptConvertRevolutionaryEvent args)
+  void OnAttemptConvertImmune(Entity<RevolutionaryImmuneComponent> ent, ref AttemptConvertRevolutionaryEvent args)
+  void GetRevIcon(Entity<RevolutionaryComponent> ent, ref GetStatusIconsEvent args)
+  void GetHeadRevIcon(Entity<HeadRevolutionaryComponent> ent, ref GetStatusIconsEvent args)

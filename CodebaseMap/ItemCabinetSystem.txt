@@ -1,0 +1,17 @@
+# ItemCabinetSystem | Cabinet
+Files:
+  [Shared] Content.Shared/Cabinet/ItemCabinetSystem.cs
+Deps: ItemSlotsSystem _slots, OpenableSystem _openable, SharedAppearanceSystem _appearance
+Sub: [ItemCabinetComponent] ComponentStartup->OnStartup, [ItemCabinetComponent] EntInsertedIntoContainerMessage->OnContainerModified, [ItemCabinetComponent] EntRemovedFromContainerMessage->OnContainerModified, [ItemCabinetComponent] MapInitEvent->OnMapInit, [ItemCabinetComponent] OpenableClosedEvent->OnClosed, [ItemCabinetComponent] OpenableOpenedEvent->OnOpened
+## Public
+  bool TryGetSlot(Entity<ItemCabinetComponent> ent, [NotNullWhen(true)] out ItemSlot? slot) // Tries to get the cabinet's item slot.
+  bool HasItem(Entity<ItemCabinetComponent> ent) // Returns true if the cabinet contains an item.
+  void SetSlotLock(Entity<ItemCabinetComponent> ent, bool closed) // Lock or unlock the underlying item slot.
+## Internals
+  void Initialize()
+  void OnStartup(Entity<ItemCabinetComponent> ent, ref ComponentStartup args)
+  void OnMapInit(Entity<ItemCabinetComponent> ent, ref MapInitEvent args)
+  void UpdateAppearance(Entity<ItemCabinetComponent> ent)
+  void OnContainerModified(EntityUid uid, ItemCabinetComponent component, ContainerModifiedMessage args)
+  void OnOpened(Entity<ItemCabinetComponent> ent, ref OpenableOpenedEvent args)
+  void OnClosed(Entity<ItemCabinetComponent> ent, ref OpenableClosedEvent args)

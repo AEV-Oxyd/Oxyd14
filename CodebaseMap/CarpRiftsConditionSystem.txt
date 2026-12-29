@@ -1,0 +1,12 @@
+# CarpRiftsConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/CarpRiftsConditionSystem.cs
+Deps: NumberObjectiveSystem _number
+Sub: [CarpRiftsConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Public
+  void RiftCharged(EntityUid uid, CarpRiftsConditionComponent? comp = null) // Increments RiftsCharged, called after a rift fully charges.
+  void ResetRifts(EntityUid uid, CarpRiftsConditionComponent? comp = null) // Resets RiftsCharged to 0, called after rifts get destroyed.
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, CarpRiftsConditionComponent comp, ref ObjectiveGetProgressEvent args)
+  float GetProgress(CarpRiftsConditionComponent comp, int target)

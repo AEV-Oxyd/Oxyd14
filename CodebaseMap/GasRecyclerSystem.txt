@@ -1,0 +1,14 @@
+# GasRecyclerSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Binary/EntitySystems/GasRecyclerSystem.cs
+Deps: AppearanceSystem _appearance, AtmosphereSystem _atmosphereSystem, NodeContainerSystem _nodeContainer, SharedAmbientSoundSystem _ambientSoundSystem
+Sub: [GasRecyclerComponent] AtmosDeviceDisabledEvent->OnDisabled, [GasRecyclerComponent] AtmosDeviceEnabledEvent->OnEnabled, [GasRecyclerComponent] AtmosDeviceUpdateEvent->OnUpdate, [GasRecyclerComponent] ExaminedEvent->OnExamined
+## Public
+  float PassiveTransferVol(GasMixture inlet, GasMixture outlet)
+## Internals
+  void Initialize()
+  void OnEnabled(EntityUid uid, GasRecyclerComponent comp, ref AtmosDeviceEnabledEvent args)
+  void OnExamined(Entity<GasRecyclerComponent> ent, ref ExaminedEvent args)
+  void OnUpdate(Entity<GasRecyclerComponent> ent, ref AtmosDeviceUpdateEvent args)
+  void OnDisabled(EntityUid uid, GasRecyclerComponent comp, ref AtmosDeviceDisabledEvent args)
+  void UpdateAppearance(EntityUid uid, GasRecyclerComponent? comp = null)

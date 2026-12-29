@@ -1,0 +1,15 @@
+# ServerMechSystem | Mech
+Files:
+  [Server] Content.Server/Mech/Systems/ServerMechSystem.cs
+Deps: ContainerAirSystem _containerAir, SharedBatterySystem _battery, UserInterfaceSystem _ui
+Sub: [MechComponent] GetFilterAirEvent->OnGetFilterAir, [MechComponent] MapInitEvent->OnMapInit, [MechComponent] MechEquipmentRemoveMessage->OnRemoveEquipmentMessage, [MechComponent] MechGrabberEjectMessage->RelayGrabberUiMessage, [MechComponent] MechSoundboardPlayMessage->RelaySoundboardUiMessage
+Raise: MechEquipmentUiStateReadyEvent
+## Public
+  void UpdateUserInterface(EntityUid uid, MechComponent? component = null)
+  void BreakMech(EntityUid uid, MechComponent? component = null)
+## Internals
+  void OnMapInit(EntityUid uid, MechComponent component, MapInitEvent args)
+  void OnRemoveEquipmentMessage(EntityUid uid, MechComponent component, MechEquipmentRemoveMessage args)
+  void RelayGrabberUiMessage(Entity<MechComponent> ent, ref MechGrabberEjectMessage args)
+  void RelaySoundboardUiMessage(Entity<MechComponent> ent, ref MechSoundboardPlayMessage args)
+  void OnGetFilterAir(Entity<MechComponent> ent, ref GetFilterAirEvent args)

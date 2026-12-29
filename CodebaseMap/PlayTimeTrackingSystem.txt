@@ -1,0 +1,32 @@
+# PlayTimeTrackingSystem | Players
+Files:
+  [Server] Content.Server/Players/PlayTimeTracking/PlayTimeTrackingSystem.cs
+Deps: IAdminManager _adminManager, IAfkManager _afk, IConfigurationManager _cfg, IPlayerManager _playerManager, IServerPreferencesManager _preferencesManager, PlayTimeTrackingManager _tracking, SharedRoleSystem _roles
+Sub: AfkEvent->OnAfk, GetDisallowedJobsEvent->OnGetDisallowedJobs, IsRoleAllowedEvent->OnIsRoleAllowed, MobStateChangedEvent->OnMobStateChanged, PlayerAttachedEvent->OnPlayerAttached, PlayerDetachedEvent->OnPlayerDetached, PlayerJoinedLobbyEvent->OnPlayerJoinedLobby, RoleAddedEvent->OnRoleEvent, RoleRemovedEvent->OnRoleEvent, RoundRestartCleanupEvent->OnRoundEnd, StationJobsGetCandidatesEvent->OnStationJobsGetCandidates, UnAfkEvent->OnUnAfk
+## Public
+  IEnumerable<string> GetTimedRoles(EntityUid mindId)
+  bool IsAllowed(ICommonSession player, List<ProtoId<JobPrototype>>? jobs) // Checks if the player meets role requirements.
+  bool IsAllowed(ICommonSession player, List<ProtoId<AntagPrototype>>? antags) // Checks if the player meets role requirements.
+  bool IsAllowed(ICommonSession player, ProtoId<JobPrototype> job) // Checks if the player meets role requirements.
+  bool IsAllowed(ICommonSession player, ProtoId<AntagPrototype> antag) // Checks if the player meets role requirements.
+  HashSet<ProtoId<JobPrototype>> GetDisallowedJobs(ICommonSession player)
+  void RemoveDisallowedJobs(NetUserId userId, List<ProtoId<JobPrototype>> jobs)
+  void PlayerRolesChanged(ICommonSession player)
+## Internals
+  void Initialize()
+  void Shutdown()
+  void CalcTrackers(ICommonSession player, HashSet<string> trackers)
+  bool IsPlayerAlive(ICommonSession session)
+  IEnumerable<string> GetTimedRoles(ICommonSession session)
+  void OnRoleEvent(RoleEvent ev)
+  void OnRoundEnd(RoundRestartCleanupEvent ev)
+  void OnUnAfk(ref UnAfkEvent ev)
+  void OnAfk(ref AfkEvent ev)
+  void AdminPermsChanged(AdminPermsChangedEventArgs admin)
+  void OnPlayerAttached(PlayerAttachedEvent ev)
+  void OnPlayerDetached(PlayerDetachedEvent ev)
+  void OnMobStateChanged(MobStateChangedEvent ev)
+  void OnPlayerJoinedLobby(PlayerJoinedLobbyEvent ev)
+  void OnStationJobsGetCandidates(ref StationJobsGetCandidatesEvent ev)
+  void OnIsRoleAllowed(ref IsRoleAllowedEvent ev)
+  void OnGetDisallowedJobs(ref GetDisallowedJobsEvent ev)

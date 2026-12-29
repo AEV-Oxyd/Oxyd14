@@ -1,0 +1,5 @@
+# DeliveryVisualizerSystem | Delivery
+Files:
+  [Client] Content.Client/Delivery/DeliveryVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, DeliveryComponent component, ref AppearanceChangeEvent args)

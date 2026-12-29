@@ -1,0 +1,19 @@
+# GasVentScrubberSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentScrubberSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, DeviceNetworkSystem _deviceNetSystem, ISharedAdminLogManager _adminLogger, NodeContainerSystem _nodeContainer, PowerReceiverSystem _powerReceiverSystem, SharedAmbientSoundSystem _ambientSoundSystem, SharedAppearanceSystem _appearance, TransformSystem _transformSystem, WeldableSystem _weldable
+Sub: [GasVentScrubberComponent] AtmosAlarmEvent->OnAtmosAlarm, [GasVentScrubberComponent] AtmosDeviceDisabledEvent->OnVentScrubberLeaveAtmosphere, [GasVentScrubberComponent] AtmosDeviceEnabledEvent->OnVentScrubberEnterAtmosphere, [GasVentScrubberComponent] AtmosDeviceUpdateEvent->OnVentScrubberUpdated, [GasVentScrubberComponent] DeviceNetworkPacketEvent<AtmosSyncPayload>->OnSyncPayload, [GasVentScrubberComponent] DeviceNetworkPacketEvent<GasVentScrubberSetDataPayload>->OnSetPayload, [GasVentScrubberComponent] PowerChangedEvent->OnPowerChanged, [GasVentScrubberComponent] WeldableChangedEvent->OnWeldChanged
+## Public
+  bool Scrub(float timeDelta, float transferRate, ScrubberPumpDirection mode, HashSet<Gas> filterGases, GasMixture? tile, GasMixture destination) // True if we were able to scrub, false if we were not.
+  void UpdateState(EntityUid uid, GasVentScrubberComponent scrubber, AppearanceComponent? appearance = null) // Updates a scrubber's appearance and ambience state.
+## Internals
+  void Initialize()
+  void OnVentScrubberUpdated(EntityUid uid, GasVentScrubberComponent scrubber, ref AtmosDeviceUpdateEvent args)
+  void OnVentScrubberLeaveAtmosphere(EntityUid uid, GasVentScrubberComponent component, AtmosDeviceDisabledEvent args)
+  void OnVentScrubberEnterAtmosphere(EntityUid uid, GasVentScrubberComponent component, AtmosDeviceEnabledEvent args)
+  void Scrub(float timeDelta, GasVentScrubberComponent scrubber, GasMixture? tile, PipeNode outlet)
+  void OnAtmosAlarm(EntityUid uid, GasVentScrubberComponent component, AtmosAlarmEvent args)
+  void OnPowerChanged(EntityUid uid, GasVentScrubberComponent component, ref PowerChangedEvent args)
+  void OnSyncPayload(Entity<GasVentScrubberComponent> ent, ref DeviceNetworkPacketEvent<AtmosSyncPayload> args)
+  void OnSetPayload(Entity<GasVentScrubberComponent> ent, ref DeviceNetworkPacketEvent<GasVentScrubberSetDataPayload> args)
+  void OnWeldChanged(EntityUid uid, GasVentScrubberComponent component, ref WeldableChangedEvent args)

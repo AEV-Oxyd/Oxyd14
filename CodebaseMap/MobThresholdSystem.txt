@@ -1,0 +1,27 @@
+# MobThresholdSystem | Mobs
+Files:
+  [Shared] Content.Shared/Mobs/Systems/MobThresholdSystem.cs
+Deps: DamageableSystem _damageable, MobStateSystem _mobStateSystem
+Sub: [MobThresholdsComponent] ComponentGetState->OnGetState, [MobThresholdsComponent] ComponentHandleState->OnHandleState, [MobThresholdsComponent] ComponentStartup->MobThresholdStartup, [MobThresholdsComponent] DamageChangedEvent->OnDamaged, [MobThresholdsComponent] MobStateChangedEvent->OnThresholdsMobState
+Raise: BeforeMobThresholdCheckEvent
+## Public
+  FixedPoint2 GetThresholdForState(EntityUid target, MobState mobState, MobThresholdsComponent? thresholdComponent = null) // Get the Damage Threshold for the appropriate state if it exists
+  bool TryGetThresholdForState(EntityUid target, MobState mobState, [NotNullWhen(true)] out FixedPoint2? threshold, MobThresholdsComponent? thresholdComponent = null) // Try to get the Damage Threshold for the appropriate state if it exists
+  bool TryGetPercentageForState(EntityUid target, MobState mobState, FixedPoint2 damage, [NotNullWhen(true)] out FixedPoint2? percentage, MobThresholdsComponent? thresholdComponent = null) // Try to get the a percentage of the Damage Threshold for the appropriate state if it exists
+  bool TryGetIncapThreshold(EntityUid target, [NotNullWhen(true)] out FixedPoint2? threshold, MobThresholdsComponent? thresholdComponent = null) // Try to get the Damage Threshold for crit or death. Outputs the first found threshold.
+  bool TryGetIncapPercentage(EntityUid target, FixedPoint2 damage, [NotNullWhen(true)] out FixedPoint2? percentage, MobThresholdsComponent? thresholdComponent = null) // Try to get a percentage of the Damage Threshold for crit or death. Outputs the first fo...
+  bool TryGetDeadThreshold(EntityUid target, [NotNullWhen(true)] out FixedPoint2? threshold, MobThresholdsComponent? thresholdComponent = null) // Try to get the Damage Threshold for death
+  bool TryGetDeadPercentage(EntityUid target, FixedPoint2 damage, [NotNullWhen(true)] out FixedPoint2? percentage, MobThresholdsComponent? thresholdComponent = null) // Try to get a percentage of the Damage Threshold for death
+  bool GetScaledDamage(EntityUid target1, EntityUid target2, out DamageSpecifier? damage) // Takes the damage from one entity and scales it relative to the health of another
+  void SetMobStateThreshold(EntityUid target, FixedPoint2 damage, MobState mobState, MobThresholdsComponent? threshold = null) // Set a MobState Threshold or create a new one if it doesn't exist
+  void VerifyThresholds(EntityUid target, MobThresholdsComponent? threshold = null, MobStateComponent? mobState = null, DamageableComponent? damageable = null) // Checks to see if we should change states based on thresholds. Call this if you change t...
+  void SetAllowRevives(EntityUid uid, bool val, MobThresholdsComponent? component = null)
+## Internals
+  void Initialize()
+  void OnGetState(EntityUid uid, MobThresholdsComponent component, ref ComponentGetState args)
+  void OnHandleState(EntityUid uid, MobThresholdsComponent component, ref ComponentHandleState args)
+  void TriggerThreshold(EntityUid target, MobState newState, MobStateComponent? mobState = null, MobThresholdsComponent? thresholds = null, EntityUid? origin = null)
+  void OnDamaged(Entity<MobThresholdsComponent> ent, ref DamageChangedEvent args)
+  void MobThresholdStartup(EntityUid target, MobThresholdsComponent thresholds, ComponentStartup args)
+  void UpdateAllEffects(Entity<MobThresholdsComponent, MobStateComponent?, DamageableComponent?> ent, MobState currentState)
+  void OnThresholdsMobState(Entity<MobThresholdsComponent> ent, ref MobStateChangedEvent args)

@@ -1,0 +1,17 @@
+# CharacterInfoSystem | CharacterInfo
+Files:
+  [Server] Content.Server/CharacterInfo/CharacterInfoSystem.cs
+  [Client] Content.Client/CharacterInfo/CharacterInfoSystem.cs
+Deps: IPlayerManager _players, JobSystem _jobs, MindSystem _minds, RoleSystem _roles, SharedObjectivesSystem _objectives
+Sub: CharacterInfoEvent->OnCharacterInfoEvent, RequestCharacterInfoEvent->OnRequestCharacterInfoEvent
+Raise: CharacterInfoEvent, GetCharacterInfoControlsEvent, RequestCharacterInfoEvent
+## Public
+  void RequestCharacterInfo()
+  GetCharacterInfoControlsEvent GetCharacterInfoControls(EntityUid uid)
+## Internals
+[Server]
+  void Initialize()
+  void OnRequestCharacterInfoEvent(RequestCharacterInfoEvent msg, EntitySessionEventArgs args)
+[Client]
+  void Initialize()
+  void OnCharacterInfoEvent(CharacterInfoEvent msg, EntitySessionEventArgs args)

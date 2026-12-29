@@ -1,0 +1,10 @@
+# LightningArcShooterSystem | Tesla
+Files:
+  [Server] Content.Server/Tesla/EntitySystem/LightningArcShooterSystem.cs
+Deps: IGameTiming _gameTiming, IRobustRandom _random, LightningSystem _lightning
+Sub: [LightningArcShooterComponent] MapInitEvent->OnShooterMapInit
+## Internals
+  void Initialize()
+  void OnShooterMapInit(EntityUid uid, LightningArcShooterComponent component, ref MapInitEvent args)
+  void Update(float frameTime)
+  void ArcShoot(EntityUid uid, LightningArcShooterComponent component)

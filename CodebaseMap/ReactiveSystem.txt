@@ -1,0 +1,7 @@
+# ReactiveSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/ReactiveSystem.cs
+Raise: ReactionEntityEvent
+## Public
+  void DoEntityReaction(EntityUid uid, Solution solution, ReactionMethod method)
+  void ReactionEntity(EntityUid uid, ReactionMethod method, ReagentQuantity reagentQuantity)

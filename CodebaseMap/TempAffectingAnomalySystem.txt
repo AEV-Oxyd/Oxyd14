@@ -1,0 +1,6 @@
+# TempAffectingAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/TempAffectingAnomalySystem.cs
+Deps: AtmosphereSystem _atmosphere, TransformSystem _xform
+## Internals
+  void Update(float frameTime)

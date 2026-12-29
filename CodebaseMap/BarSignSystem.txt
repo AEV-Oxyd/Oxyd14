@@ -1,0 +1,15 @@
+# BarSignSystem | BarSign
+Files:
+  [Shared] Content.Shared/BarSign/BarSignSystem.cs
+Deps: IRobustRandom _random, MetaDataSystem _metaData, SharedAppearanceSystem _appearance, SharedUserInterfaceSystem _ui
+Sub: [BarSignComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState, [BarSignComponent] BoundUserInterfaceMessageAttempt->OnBoundUIAttempt, [BarSignComponent] EmpPulseEvent->OnEmpPulse, [BarSignComponent] MapInitEvent->OnMapInit
+## Public
+  void SetBarSign(Entity<BarSignComponent> ent, BarSignPrototype newPrototype) // Set the sprite, name and description of the bar sign to a given BarSignPrototype.
+  List<BarSignPrototype> GetAllBarSigns(IPrototypeManager prototypeManager) // Returns a list of all BarSignPrototypes that are not hidden.
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<BarSignComponent> ent, ref MapInitEvent args)
+  void OnAfterAutoHandleState(Entity<BarSignComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnSetBarSignMessage(Entity<BarSignComponent> ent, ref SetBarSignMessage args)
+  void OnEmpPulse(Entity<BarSignComponent> ent, ref EmpPulseEvent args)
+  void OnBoundUIAttempt(Entity<BarSignComponent> ent, ref BoundUserInterfaceMessageAttempt args)

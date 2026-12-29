@@ -1,0 +1,13 @@
+# RiggableSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/RiggableSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, SharedBatterySystem _battery, SharedExplosionSystem _explosionSystem, SharedSolutionContainerSystem _solution
+Sub: [RiggableComponent] BeingMicrowavedEvent->OnMicrowaved, [RiggableComponent] ChargeChangedEvent->OnChargeChanged, [RiggableComponent] ItemToggledEvent->OnToggled, [RiggableComponent] RejuvenateEvent->OnRejuvenate, [RiggableComponent] SolutionChangedEvent->OnSolutionChanged
+## Public
+  void Explode(Entity<RiggableComponent> entity, float charge, EntityUid? cause = null)
+## Internals
+  void OnRejuvenate(Entity<RiggableComponent> entity, ref RejuvenateEvent args)
+  void OnMicrowaved(Entity<RiggableComponent> entity, ref BeingMicrowavedEvent args)
+  void OnSolutionChanged(Entity<RiggableComponent> entity, ref SolutionChangedEvent args)
+  void OnChargeChanged(Entity<RiggableComponent> entity, ref ChargeChangedEvent args)
+  void OnToggled(Entity<RiggableComponent> entity, ref ItemToggledEvent args)

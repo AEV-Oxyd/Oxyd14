@@ -1,0 +1,8 @@
+# SolutionProducerSystem | Animals
+Files:
+  [Server] Content.Server/Animals/Systems/SolutionProducerSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainer
+Queries: SolutionComponent _solutionQuery
+Sub: [SolutionProducerComponent] ProductionAttemptEvent->OnProduce
+## Internals
+  void OnProduce(Entity<SolutionProducerComponent> ent, ref ProductionAttemptEvent args)

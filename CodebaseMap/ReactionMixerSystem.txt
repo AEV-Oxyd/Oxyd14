@@ -1,0 +1,15 @@
+# ReactionMixerSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/Reaction/ReactionMixerSystem.cs
+Deps: SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer
+Sub: [ReactionMixerComponent] AfterInteractEvent->OnAfterInteract, [ReactionMixerComponent] ReactionMixDoAfterEvent->OnDoAfter, [ReactionMixerComponent] ShakeEvent->OnShake, [ReactionMixerComponent] UseInHandEvent->OnUseInHand
+Raise: AfterMixingEvent, MixingAttemptEvent
+## Public
+  bool CanMix(Entity<ReactionMixerComponent?> ent, EntityUid target) // Returns true if given reaction mixer is able to mix the solution inside the target enti...
+  bool TryMix(Entity<ReactionMixerComponent?> ent, EntityUid target) // Attempts to mix the solution inside the target entity using the given reaction mixer.
+## Internals
+  void Initialize()
+  void OnUseInHand(Entity<ReactionMixerComponent> ent, ref UseInHandEvent args)
+  void OnAfterInteract(Entity<ReactionMixerComponent> ent, ref AfterInteractEvent args)
+  void OnDoAfter(Entity<ReactionMixerComponent> ent, ref ReactionMixDoAfterEvent args)
+  void OnShake(Entity<ReactionMixerComponent> ent, ref ShakeEvent args)

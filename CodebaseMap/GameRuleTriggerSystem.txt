@@ -1,0 +1,8 @@
+# GameRuleTriggerSystem | Trigger
+Files:
+  [Server] Content.Server/Trigger/Systems/GameRuleTriggerSystem.cs
+Deps: IAdminLogManager _adminLogger, ServerGameTicker _ticker
+Sub: [AddGameRuleOnTriggerComponent] TriggerEvent->AddRuleOnTrigger
+## Internals
+  void Initialize()
+  void AddRuleOnTrigger(Entity<AddGameRuleOnTriggerComponent> ent, ref TriggerEvent args)

@@ -550,7 +550,10 @@ namespace Content.Server.Atmos.EntitySystems
                 }
 
                 InvalidateVisuals(ent, otherTile);
-                HandleDecompressionFloorRip((owner, mapGrid), otherTile, otherTile.MonstermosInfo.CurrentTransferAmount);
+                if (otherTile.GridIndex == owner)
+                    HandleDecompressionFloorRip((owner, mapGrid), otherTile, otherTile.MonstermosInfo.CurrentTransferAmount);
+                else if (_mapGridQuery.TryComp(otherTile.GridIndex, out var otherDeckGrid))
+                    HandleDecompressionFloorRip((otherTile.GridIndex, otherDeckGrid), otherTile, otherTile.MonstermosInfo.CurrentTransferAmount);
             }
 
             if (GridImpulse && tileCount > 0)
@@ -580,14 +583,20 @@ namespace Content.Server.Atmos.EntitySystems
         {
             var reconsiderAdjacent = false;
 
-            var mapGrid = ent.Comp3;
-            foreach (var entity in _map.GetAnchoredEntities(ent.Owner, mapGrid, tile.GridIndices))
+            var tileGrid = tile.GridIndex == ent.Owner
+                ? ent.Comp3
+                : (_mapGridQuery.TryComp(tile.GridIndex, out var tg) ? tg : ent.Comp3);
+            var otherGrid = other.GridIndex == ent.Owner
+                ? ent.Comp3
+                : (_mapGridQuery.TryComp(other.GridIndex, out var og) ? og : ent.Comp3);
+
+            foreach (var entity in _map.GetAnchoredEntities(tile.GridIndex, tileGrid, tile.GridIndices))
             {
                 if (_firelockQuery.TryGetComponent(entity, out var firelock))
                     reconsiderAdjacent |= _firelockSystem.EmergencyPressureStop(entity, firelock);
             }
 
-            foreach (var entity in _map.GetAnchoredEntities(ent.Owner, mapGrid, other.GridIndices))
+            foreach (var entity in _map.GetAnchoredEntities(other.GridIndex, otherGrid, other.GridIndices))
             {
                 if (_firelockQuery.TryGetComponent(entity, out var firelock))
                     reconsiderAdjacent |= _firelockSystem.EmergencyPressureStop(entity, firelock);
@@ -601,11 +610,13 @@ namespace Content.Server.Atmos.EntitySystems
             // This ensures that UpdateAdjacentTiles has updated data before updating flags.
             // This allows monstermos' floodfill check that determines if firelocks have dropped
             // to work correctly.
-            UpdateAirtightData(ent.Owner, ent.Comp1, ent.Comp3, tile);
-            UpdateAirtightData(ent.Owner, ent.Comp1, ent.Comp3, other);
+            UpdateAirtightData(tile.GridIndex, ent.Comp1, tileGrid, tile);
+            UpdateAirtightData(other.GridIndex, ent.Comp1, otherGrid, other);
 
-            UpdateAdjacentTiles(ent, tile);
-            UpdateAdjacentTiles(ent, other);
+            if (TryResolveDeckAtmosEntity(tile.GridIndex, out var tileDeckEnt))
+                UpdateAdjacentTiles(tileDeckEnt, tile, schedulerAtmos: ent.Comp1);
+            if (TryResolveDeckAtmosEntity(other.GridIndex, out var otherDeckEnt))
+                UpdateAdjacentTiles(otherDeckEnt, other, schedulerAtmos: ent.Comp1);
 
             InvalidateVisuals(ent, tile);
             InvalidateVisuals(ent, other);

@@ -1,0 +1,17 @@
+# SurveillanceCameraMapSystem | SurveillanceCamera
+Files:
+  [Server] Content.Server/SurveillanceCamera/Systems/SurveillanceCameraMapSystem.cs
+Deps: PowerReceiverSystem _power, SharedTransformSystem _transform
+Sub: [SurveillanceCameraComponent] DeviceAddressChangedEvent->OnAddressChanged, [SurveillanceCameraComponent] DeviceReceiveFrequencyChangedEvent->OnFrequencyChanged, [SurveillanceCameraComponent] MapInitEvent->OnCameraInit, [SurveillanceCameraComponent] MoveEvent->OnCameraMoved
+Raise: SurveillanceCameraMapMarkersChangedEvent
+## Public
+  void UpdateCameraMarker(Entity<SurveillanceCameraComponent> camera) // Updates camera data in the SurveillanceCameraMapComponent for the specified camera.
+  void SetCameraVisibility(EntityUid cameraUid, bool visible) // Sets the visibility state of the camera on the camera map.
+  bool IsCameraVisible(EntityUid cameraUid) // Checks if the camera is currently visible on the camera map.
+## Internals
+  void OnCameraInit(Entity<SurveillanceCameraComponent> ent, ref MapInitEvent args)
+  void OnCameraMoved(Entity<SurveillanceCameraComponent> ent, ref MoveEvent args)
+  void OnFrequencyChanged(Entity<SurveillanceCameraComponent> ent, ref DeviceReceiveFrequencyChangedEvent args)
+  void OnAddressChanged(Entity<SurveillanceCameraComponent> ent, ref DeviceAddressChangedEvent args)
+  void Update(float frameTime)
+  void RemoveCameraMarker(EntityUid cameraUid, EntityUid gridUid)

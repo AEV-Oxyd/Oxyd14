@@ -1,0 +1,8 @@
+# SeedExtractorSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/SeedExtractorSystem.cs
+Deps: BotanySystem _botany, IGameTiming _timing, SharedPopupSystem _popup, SharedPowerReceiverSystem _powerReceiver
+Queries: ProduceComponent _produceQuery
+Sub: [SeedExtractorComponent] InteractUsingEvent->OnInteractUsing
+## Internals
+  void OnInteractUsing(Entity<SeedExtractorComponent> ent, ref InteractUsingEvent args)

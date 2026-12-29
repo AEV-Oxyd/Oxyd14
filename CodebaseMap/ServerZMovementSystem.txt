@@ -1,0 +1,10 @@
+# ServerZMovementSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Movement/ServerZMovementSystem.cs
+Deps: GasTankSystem _gasTank, IRobustRandom _random, ThrowingSystem _throwing
+Raise: GhostZDownActionEvent, GhostZUpActionEvent
+## Internals
+  void Initialize()
+  [protected] bool TryForwardGhostZMove(EntityUid entity, int deltaZ)
+  [protected] bool TryGetAndConsumeJetpack(EntityUid user, out EntityUid jetpackUid)
+  [protected] void OnUnroofedZeroGBoost(EntityUid user)

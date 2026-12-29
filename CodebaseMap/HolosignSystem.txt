@@ -1,0 +1,8 @@
+# HolosignSystem | Holosign
+Files:
+  [Shared] Content.Shared/Holosign/HolosignSystem.cs
+Deps: INetManager _net, PowerCellSystem _powerCell
+Sub: [HolosignProjectorComponent] BeforeRangedInteractEvent->OnBeforeInteract, [HolosignProjectorComponent] ExaminedEvent->OnExamine
+## Internals
+  void OnExamine(Entity<HolosignProjectorComponent> ent, ref ExaminedEvent args)
+  void OnBeforeInteract(Entity<HolosignProjectorComponent> ent, ref BeforeRangedInteractEvent args)

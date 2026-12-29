@@ -1,0 +1,12 @@
+# ServerRatKingSystem | RatKing
+Files:
+  [Server] Content.Server/RatKing/ServerRatKingSystem.cs
+Deps: AtmosphereSystem _atmos, ChatSystem _chat, HTNSystem _htn, IRobustRandom _random, NPCPointCommandSystem _pointCommands, NPCSystem _npc, PopupSystem _popup
+Queries: HTNComponent _htnQuery
+Sub: [RatKingComponent] AfterPointedAtEvent->OnPointedAt, [RatKingComponent] RatKingDomainActionEvent->OnDomain, [RatKingComponent] RatKingRaiseArmyActionEvent->OnRaiseArmy
+## Internals
+  void OnRaiseArmy(Entity<RatKingComponent> ent, ref RatKingRaiseArmyActionEvent args)
+  void OnDomain(Entity<RatKingComponent> ent, ref RatKingDomainActionEvent args)
+  void OnPointedAt(Entity<RatKingComponent> ent, ref AfterPointedAtEvent args)
+  [protected] void UpdateServantNpc(EntityUid uid, RatKingOrderType orderType)
+  [protected] void DoCommandCallout(Entity<RatKingComponent> ent)

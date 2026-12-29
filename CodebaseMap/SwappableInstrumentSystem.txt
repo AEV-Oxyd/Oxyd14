@@ -1,0 +1,7 @@
+# SwappableInstrumentSystem | Instruments
+Files:
+  [Shared] Content.Shared/Instruments/SwappableInstrumentSystem.cs
+Deps: SharedInstrumentSystem _sharedInstrument, SharedPopupSystem _popup
+Sub: [SwappableInstrumentComponent] GetVerbsEvent<AlternativeVerb>->AddStyleVerb
+## Internals
+  void AddStyleVerb(Entity<SwappableInstrumentComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)

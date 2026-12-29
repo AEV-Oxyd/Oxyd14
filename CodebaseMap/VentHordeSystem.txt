@@ -1,0 +1,15 @@
+# VentHordeSystem | VentHorde
+Files:
+  [Server] Content.Server/VentHorde/Systems/VentHordeSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random, SharedAudioSystem _audio, SharedJitteringSystem _jitter, ThrowingSystem _throwing
+Sub: [VentHordeSpawnerComponent] AnchorStateChangedEvent->OnSpawnerAnchored, [VentHordeSpawnerComponent] BreakageEventArgs->OnSpawnerBreakage, [VentHordeSpawnerComponent] ComponentShutdown->OnSpawnerShutdown, [VentHordeSpawnerComponent] MapInitEvent->OnSpawnerInit
+## Public
+  void StartHordeSpawn(EntityUid uid, List<EntProtoId> spawns, TimeSpan spawnDelay, bool append = true) // Starts a horde spawn at an entity.
+  void EndHordeSpawn(Entity<VentHordeSpawnerComponent> entity) // Ends a horde spawn, causing all entities to spawn at once.
+## Internals
+  void Initialize()
+  void OnSpawnerInit(Entity<VentHordeSpawnerComponent> entity, ref MapInitEvent args)
+  void OnSpawnerShutdown(Entity<VentHordeSpawnerComponent> entity, ref ComponentShutdown args)
+  void OnSpawnerBreakage(Entity<VentHordeSpawnerComponent> entity, ref BreakageEventArgs args)
+  void OnSpawnerAnchored(Entity<VentHordeSpawnerComponent> entity, ref AnchorStateChangedEvent args)
+  void Update(float frameTime)

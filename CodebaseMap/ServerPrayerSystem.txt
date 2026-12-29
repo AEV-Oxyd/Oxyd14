@@ -1,0 +1,9 @@
+# ServerPrayerSystem | Prayer
+Files:
+  [Server] Content.Server/Prayer/ServerPrayerSystem.cs
+Deps: IAdminLogManager _adminLogger, IChatManager _chat, PopupSystem _popup, QuickDialogSystem _quickDialog
+## Public
+  void Pray(Entity<PrayableComponent> ent, ICommonSession sender, string message)
+  void SendSubtleMessage(ICommonSession target, ICommonSession? source, string messageString, string popupMessage) // Subtly messages a player by giving them a popup and a chat message.
+## Internals
+  [protected] void OpenPrayerDialog(Entity<PrayableComponent> ent, EntityUid user, ICommonSession session)

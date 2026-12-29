@@ -1,0 +1,8 @@
+# SurviveConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/SurviveConditionSystem.cs
+Deps: SharedMindSystem _mind
+Sub: [SurviveConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, SurviveConditionComponent comp, ref ObjectiveGetProgressEvent args)

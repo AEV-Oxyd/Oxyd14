@@ -1,0 +1,10 @@
+# ForensicPadSystem | Forensics
+Files:
+  [Shared] Content.Shared/Forensics/Systems/ForensicPadSystem.cs
+Deps: ForensicsSystem _forensics, LabelSystem _label, SharedDoAfterSystem _doAfterSystem, SharedPopupSystem _popupSystem
+Sub: [ForensicPadComponent] AfterInteractEvent->OnAfterInteract, [ForensicPadComponent] ExaminedEvent->OnExamined, [ForensicPadComponent] ForensicPadDoAfterEvent->OnDoAfter
+## Internals
+  void OnExamined(Entity<ForensicPadComponent> pad, ref ExaminedEvent args)
+  void OnAfterInteract(Entity<ForensicPadComponent> pad, ref AfterInteractEvent args)
+  void StartScan(EntityUid used, EntityUid user, EntityUid target, ForensicPadComponent pad, string sample, bool skipDelay = false)
+  void OnDoAfter(Entity<ForensicPadComponent> pad, ref ForensicPadDoAfterEvent args)

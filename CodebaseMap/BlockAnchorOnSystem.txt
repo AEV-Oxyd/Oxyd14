@@ -1,0 +1,10 @@
+# BlockAnchorOnSystem | Construction
+Files:
+  [Shared] Content.Shared/Construction/EntitySystems/BlockAnchorOnSystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedMapSystem _map, SharedPopupSystem _popup, SharedTransformSystem _xform
+Sub: [BlockAnchorOnComponent] AnchorAttemptEvent->OnAnchorAttempt, [BlockAnchorOnComponent] AnchorStateChangedEvent->OnAnchorStateChanged
+## Internals
+  void Initialize()
+  void OnAnchorStateChanged(Entity<BlockAnchorOnComponent> ent, ref AnchorStateChangedEvent args)
+  void OnAnchorAttempt(Entity<BlockAnchorOnComponent> ent, ref AnchorAttemptEvent args)
+  bool HasOverlap(Entity<BlockAnchorOnComponent, TransformComponent> ent)

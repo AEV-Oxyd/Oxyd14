@@ -1,0 +1,103 @@
+# PathfindingSystem (PathfindingSystem, SharedPathfindingSystem) | NPC
+Files:
+  [Shared] Content.Shared/NPC/SharedPathfindingSystem.{cs, Line.cs}
+  [Server] Content.Server/NPC/Pathfinding/PathfindingSystem.{cs, AStar.cs, BFS.cs, Breadth.cs, Common.cs, Distance.cs, Grid.cs, Helper.cs, Simple.cs, Splines.cs, Widen.cs}
+  [Client] Content.Client/NPC/PathfindingSystem.cs
+Deps: DestructibleSystem _destructible, EntityLookupSystem _lookup, FixtureSystem _fixtures, IAdminManager _adminManager, IConfigurationManager _cfg, IEyeManager _eyeManager, IGameTiming _timing, IInputManager _inputManager, IOverlayManager _overlayManager, IParallelManager _parallel, IPlayerManager _playerManager, IResourceCache _cache, IRobustRandom _random, MapSystem _mapSystem, NPCSteeringSystem _steering, NPCSystem _npc, SharedMapSystem _maps, SharedPhysicsSystem _physics, SharedTransformSystem _transform/_transformSystem, SharedZLevelsSystem _zLevels
+Queries: AccessReaderComponent _accessReaderQuery, ClimbableComponent _climbableQuery, DestructibleComponent _destructibleQuery, DoorComponent _doorQuery, FixturesComponent _fixturesQuery, MapGridComponent _mapGridQuery
+Sub: CollisionChangeEvent->OnCollisionChange, CollisionLayerChangeEvent->OnCollisionLayerChange, GridInitializeEvent->OnGridInit, GridRemovalEvent->OnGridRemoved, PathBreadcrumbsMessage->OnBreadcrumbs, PathBreadcrumbsRefreshMessage->OnBreadcrumbsRefresh, PathPolysMessage->OnPolys, PathPolysRefreshMessage->OnPolysRefresh, PathRouteMessage->OnRoute, PhysicsBodyTypeChangedEvent->OnBodyTypeChange, RequestPathfindingDebugMessage->OnBreadcrumbs, TileChangedEvent->OnTileChange, [GridPathfindingComponent] ComponentShutdown->OnGridPathShutdown
+Raise: PathRouteMessage, RequestPathfindingDebugMessage
+## Public
+[Shared]
+  void GridCast(Vector2i start, Vector2i end, Vector2iCallback callback)
+  Vector2 GetCoordinate(Vector2i chunk, Vector2i index)
+  float ManhattanDistance(Vector2i start, Vector2i end)
+  float OctileDistance(Vector2i start, Vector2i end)
+  IEnumerable<Vector2i> GetTileOutline(Vector2i center, float radius)
+[Server]
+  SimplePathResult GetBreadthPath(BreadthPathArgs args) // Gets a BFS path from start to any end. Can also supply an optional tile-cost for tiles.
+  float EuclideanDistance(PathPoly start, PathPoly end)
+  float ManhattanDistance(PathPoly start, PathPoly end)
+  float OctileDistance(PathPoly start, PathPoly end)
+  List<Vector2i> GetPath(Vector2i start, Vector2i end, bool diagonal = false) // Finds a generic path from start to end.
+  SimplePathResult GetPath(SimplePathArgs args) // Gets simple A* path from start to end. Can also supply an optional tile-cost for tiles.
+  SplinePathResult GetSplinePath(SplinePathArgs args, IRobustRandom random) // Gets a spline path from start to end.
+  List<Vector2i> SimplifyPath(SimplifyPathArgs args) // Does a simpler pathfinder over the nodes to prune unnecessary branches.
+  HashSet<Vector2i> GetWiden(WidenArgs args, IRobustRandom random) // Widens the path by the specified amount.
+  bool TryCreatePortal(EntityCoordinates coordsA, EntityCoordinates coordsB, out int handle) // Creates neighbouring edges at both locations, each leading to the other.
+  bool RemovePortal(int handle)
+  Task<PathResultEvent> GetRandomPath(EntityUid entity, float maxRange, CancellationToken cancelToken, int limit = 40, PathFlags flags = PathFlags.None)
+  Task<float?> GetPathDistance(EntityUid entity, EntityCoordinates end, float range, CancellationToken cancelToken, PathFlags flags = PathFlags.None) // Gets the estimated distance from the entity to the target node.
+  Task<PathResultEvent> GetPath(EntityUid entity, EntityUid target, float range, CancellationToken cancelToken, PathFlags flags = PathFlags.None)
+  Task<PathResultEvent> GetPath(EntityUid entity, EntityCoordinates start, EntityCoordinates end, float range, CancellationToken cancelToken, PathFlags flags = PathFlags.None)
+  Task<PathResultEvent> GetPathSafe(EntityUid entity, EntityCoordinates start, EntityCoordinates end, float range, CancellationToken cancelToken, PathFlags flags = PathFlags.None) // Gets a path in a thread-safe way.
+  Task<PathResultEvent> GetPath(EntityCoordinates start, EntityCoordinates end, float range, int layer, int mask, CancellationToken cancelToken, PathFlags flags = PathFlags.None) // Asynchronously gets a path.
+  void GetPathEvent(EntityUid uid, EntityCoordinates start, EntityCoordinates end, float range, CancellationToken cancelToken, PathFlags flags = PathFlags.None) // Raises the pathfinding result event on the entity when finished.
+  PathPoly? GetPoly(EntityCoordinates coordinates) // Gets the relevant poly for the specified coordinates if it exists.
+  PathFlags GetFlags(EntityUid uid)
+  PathFlags GetFlags(NPCBlackboard blackboard)
+## Internals
+[Server]
+  PathResult UpdateAStarPath(AStarPathRequest request)
+  PathResult UpdateBFSPath(IRobustRandom random, BFSPathRequest request)
+  List<PathPoly> ReconstructPath(Dictionary<PathPoly, PathPoly> path, PathPoly currentNodeRef)
+  float GetTileCost(PathRequest request, PathPoly start, PathPoly end)
+  bool IsCollinear(PathPoly prev, PathPoly current, PathPoly next, float tolerance)
+  float Area(PathPoly a, PathPoly b, PathPoly c)
+  bool FloatInRange(float value, float min, float max)
+  Vector2 GetDiff(PathPoly start, PathPoly end)
+  void InitializeGrid()
+  void OnTileChange(ref TileChangedEvent ev)
+  void OnGridPathShutdown(EntityUid uid, GridPathfindingComponent component, ref ComponentShutdown args)
+  void UpdateGrid(ParallelOptions options)
+  bool IsBodyRelevant(FixturesComponent fixtures)
+  void OnCollisionChange(ref CollisionChangeEvent ev)
+  void OnCollisionLayerChange(ref CollisionLayerChangeEvent ev)
+  void OnBodyTypeChange(ref PhysicsBodyTypeChangedEvent ev)
+  void OnMoveEvent(ref MoveEvent ev)
+  void OnGridInit(GridInitializeEvent ev)
+  void EnsureGridPathfinding(EntityUid uid, MapGridComponent mapGrid)
+  void OnGridRemoved(GridRemovalEvent ev)
+  void DirtyChunk(EntityUid gridUid, EntityCoordinates coordinates)
+  void DirtyChunkArea(EntityUid gridUid, Box2 aabb)
+  GridPathfindingChunk GetChunk(Vector2i origin, EntityUid uid, GridPathfindingComponent? component = null)
+  bool TryGetChunk(Vector2i origin, GridPathfindingComponent component, [NotNullWhen(true)] out GridPathfindingChunk? chunk)
+  byte GetIndex(int x, int y)
+  Vector2i GetOrigin(Vector2 localPos)
+  Vector2i GetOrigin(EntityCoordinates coordinates, EntityUid gridUid)
+  void BuildBreadcrumbs(GridPathfindingChunk chunk, Entity<MapGridComponent> grid)
+  void ClearTilePolys(List<PathPoly> polys)
+  void ClearPoly(PathPoly poly)
+  void ClearOldPolys(GridPathfindingChunk chunk)
+  void BuildNavmesh(GridPathfindingChunk chunk, Entity<GridPathfindingComponent> pathfinding)
+  void AddNeighbors(PathPoly polyA, PathPoly polyB)
+  List<Vector2i> ReconstructPath(Vector2i end, Dictionary<Vector2i, Vector2i> cameFrom)
+  void Initialize()
+  void Shutdown()
+  void Update(float frameTime)
+  PathRequest GetRequest(EntityUid entity, EntityCoordinates start, EntityCoordinates end, float range, CancellationToken cancelToken, PathFlags flags)
+  void SetPathfindingEnabled(bool value)
+  void Cleanup()
+  Task<PathResultEvent> GetPath(PathRequest request, bool safe = false)
+  void SendDebug(PathRequest request)
+  void OnBreadcrumbs(RequestPathfindingDebugMessage msg, EntitySessionEventArgs args)
+  bool IsCrumb(PathfindingDebugMode mode)
+  bool IsPoly(PathfindingDebugMode mode)
+  bool IsRoute(PathfindingDebugMode mode)
+  void SendBreadcrumbs(ICommonSession pSession)
+  void SendRoute(PathRequest request)
+  void SendPolys(ICommonSession pSession)
+  void SendBreadcrumbs(GridPathfindingChunk chunk, EntityUid gridUid)
+  void SendPolys(GridPathfindingChunk chunk, EntityUid gridUid, List<PathPoly>[] tilePolys)
+  List<PathfindingBreadcrumb> GetCrumbs(GridPathfindingChunk chunk)
+  Dictionary<Vector2i, List<DebugPathPoly>> GetPolys(GridPathfindingChunk chunk)
+  void OnPlayerChange(object? sender, SessionStatusEventArgs e)
+[Client]
+  void Initialize()
+  void Update(float frameTime)
+  void OnRoute(PathRouteMessage ev)
+  void OnPolys(PathPolysMessage ev)
+  void OnPolysRefresh(PathPolysRefreshMessage ev)
+  void Shutdown()
+  void OnBreadcrumbs(PathBreadcrumbsMessage ev)
+  void OnBreadcrumbsRefresh(PathBreadcrumbsRefreshMessage ev)

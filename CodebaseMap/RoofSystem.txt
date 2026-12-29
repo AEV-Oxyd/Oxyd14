@@ -1,0 +1,14 @@
+# RoofSystem (RoofSystem, SharedRoofSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/SharedRoofSystem.cs
+  [Server] Content.Server/Light/EntitySystems/RoofSystem.cs
+Deps: EntityLookupSystem _lookup, SharedMapSystem _maps
+Queries: MapGridComponent _mapGridQuery
+Sub: [SetRoofComponent] ComponentStartup->OnFlagStartup
+## Public
+  bool IsRooved(Entity<MapGridComponent, RoofComponent> grid, Vector2i index) // Returns whether the specified tile is roof-occupied.
+  Color? GetColor(Entity<MapGridComponent, RoofComponent> grid, Vector2i index)
+  void SetRoof(Entity<MapGridComponent?, RoofComponent?> grid, Vector2i index, bool value)
+## Internals
+  void Initialize()
+  void OnFlagStartup(Entity<SetRoofComponent> ent, ref ComponentStartup args)

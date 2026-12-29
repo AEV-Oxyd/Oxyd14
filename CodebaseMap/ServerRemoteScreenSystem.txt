@@ -1,0 +1,25 @@
+# ServerRemoteScreenSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/ScreenSharing/ServerRemoteScreenSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, NetworkBandwidthSystem _bandwidth, NetworkRouterSystem _router, OxydComputerSystem _computer, PvsOverrideSystem _pvsOverride, SharedTransformSystem _transform, SharedUserInterfaceSystem _ui
+Queries: ActiveRemoteScreenViewerComponent _activeViewerQuery
+Sub: RemoteScreenLocalWindowStateEvent->OnLocalWindowState, [ActiveRemoteScreenViewerComponent] ComponentShutdown->OnViewerShutdown, [ActiveRemoteScreenViewerComponent] PlayerDetachedEvent->OnViewerDetached
+Raise: RemoteScreenBringToFrontEvent
+## Public
+  bool TryBuildRemoteScreenState(EntityUid terminalProgUid, EntityUid targetComputerUid, EntityUid actor, out RemoteScreenState? state, out string error, int depth = 0)
+  void AttachViewer(EntityUid terminalProgUid, EntityUid actor, EntityUid targetComputerUid)
+  void AuthorizeNewProgramForRemoteViewers(EntityUid compUid, EntityUid newProgUid) // Ensures any actor remotely viewing a computer is immediately authorized to interact wit...
+  void RevokeClosedProgramForRemoteViewers(EntityUid closedProgUid) // Prunes a closed or terminating program entity from all active remote screen viewers so...
+  void DetachViewer(EntityUid terminalProgUid, EntityUid? actor = null, EntityUid? targetComputerUid = null)
+  bool IsDetachingViewer(EntityUid actor, EntityUid targetCompUid)
+  void HandleLocalOpenWhileViewing(EntityUid targetUid, Enum key, EntityUid actor) // Handles re-activating/re-opening a device locally while it is actively streamed in Remo...
+  void HandleTargetUiClosedWhileViewing(EntityUid compUid, EntityUid actor) // Ensures a remote-viewed computer UI stays open (moving it offscreen cleanly on the clie...
+  string GetDeviceCategory(EntityUid uid, OxydComputerComponent? comp = null)
+## Internals
+  void OnLocalWindowState(RemoteScreenLocalWindowStateEvent ev, EntitySessionEventArgs args)
+  bool IsActorInPhysicalRange(EntityUid actor, EntityUid compUid)
+  void OnViewerShutdown(Entity<ActiveRemoteScreenViewerComponent> ent, ref ComponentShutdown args)
+  void OnViewerDetached(Entity<ActiveRemoteScreenViewerComponent> ent, ref PlayerDetachedEvent args)
+  void RevokeTrackedPvs(ActiveRemoteScreenViewerComponent comp, ICommonSession? session)
+  void DetachSpecificTarget(EntityUid actorUid, ICommonSession session, ActiveRemoteScreenViewerComponent rem, EntityUid targetCompUid)
+  void RevokeAllForActor(EntityUid actorUid, ICommonSession session)

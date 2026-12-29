@@ -1,0 +1,5 @@
+# InternalsOnEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Body/InternalsEntityConditionSystem.cs
+## Internals
+  [protected] void Condition(Entity<InternalsComponent> entity, ref EntityConditionEvent<InternalsCondition> args)

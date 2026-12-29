@@ -1,0 +1,6 @@
+# MindContainerRoleEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Mind/RoleEntityConditionSystem.cs
+Deps: SharedRoleSystem _role
+## Internals
+  [protected] void Condition(Entity<MindContainerComponent> entity, ref EntityConditionEvent<RoleCondition> args)

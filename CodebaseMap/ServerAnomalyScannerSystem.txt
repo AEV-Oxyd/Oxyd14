@@ -1,0 +1,18 @@
+# ServerAnomalyScannerSystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/ServerAnomalyScannerSystem.cs
+Deps: SecretDataAnomalySystem _secretData, ServerAnomalySystem _serverAnomaly
+Sub: AnomalyBehaviorChangedEvent->OnScannerAnomalyBehaviorChanged, AnomalyHealthChangedEvent->OnScannerAnomalyHealthChanged, AnomalySeverityChangedEvent->OnScannerAnomalySeverityChanged, AnomalyStabilityChangedEvent->OnScannerAnomalyStabilityChanged
+## Public
+  void UpdateScannerWithNewAnomaly(EntityUid scanner, EntityUid anomaly, AnomalyScannerComponent? scannerComp = null, AnomalyComponent? anomalyComp = null) // Updates device with passed anomaly data.
+  void UpdateScannerUi(EntityUid uid, AnomalyScannerComponent? component = null) // Update scanner interface.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  [protected] void OnDoAfter(Entity<AnomalyScannerComponent> ent, ref ScannerDoAfterEvent args)
+  void OnScannerAnomalyHealthChanged(ref AnomalyHealthChangedEvent args)
+  void OnScannerUiOpened(EntityUid uid, AnomalyScannerComponent component, BoundUIOpenedEvent args)
+  void OnScannerAnomalySeverityChanged(ref AnomalySeverityChangedEvent args)
+  void OnScannerAnomalyStabilityChanged(ref AnomalyStabilityChangedEvent args)
+  void OnScannerAnomalyBehaviorChanged(ref AnomalyBehaviorChangedEvent args)
+  void UpdateScannerPulseTimers(Entity<AnomalyComponent> anomalyEnt, double secondsUntilNextPulse)

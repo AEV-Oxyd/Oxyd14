@@ -1,0 +1,6 @@
+# AmbientSoundTreeSystem | Audio
+Files:
+  [Client] Content.Client/Audio/AmbientSoundTreeSystem.cs
+## Internals
+  [protected] Box2 ExtractAabb(in ComponentTreeEntry<AmbientSoundComponent> entry, Vector2 pos, Angle rot)
+  [protected] Box2 ExtractAabb(in ComponentTreeEntry<AmbientSoundComponent> entry)

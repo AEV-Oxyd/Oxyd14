@@ -1,0 +1,8 @@
+# FaxecuteSystem | Fax
+Files:
+  [Shared] Content.Shared/Fax/Systems/FaxecuteSystem.cs
+Deps: DamageableSystem _damageable, SharedPopupSystem _popupSystem
+## Public
+  void Faxecute(EntityUid uid, FaxMachineComponent component, DamageOnFaxecuteEvent? args = null)
+## Internals
+  void Initialize()

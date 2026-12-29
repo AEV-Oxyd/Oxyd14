@@ -1,0 +1,11 @@
+# ChunkingSystem | Chunking
+Files:
+  [Server] Content.Server/Chunking/ChunkingSystem.cs
+Deps: IConfigurationManager _configurationManager, SharedMapSystem _maps, SharedTransformSystem _transform
+## Public
+  Dictionary<NetEntity, HashSet<Vector2i>> GetChunksForSession(ICommonSession session, int chunkSize, ObjectPool<HashSet<Vector2i>> indexPool, ObjectPool<Dictionary<NetEntity, HashSet<Vector2i>>> viewerPool, float? viewEnlargement = null)
+## Internals
+  void Initialize()
+  void OnPvsRangeChanged(float value)
+  void AddViewerChunks(EntityUid viewer, Dictionary<NetEntity, HashSet<Vector2i>> chunks, ObjectPool<HashSet<Vector2i>> indexPool, int chunkSize, float viewEnlargement)
+  bool AddGridChunks(EntityUid uid, MapGridComponent grid, ref QueryState state)

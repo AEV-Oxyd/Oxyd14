@@ -1,0 +1,15 @@
+# RotatableSystem | Rotatable
+Files:
+  [Shared] Content.Shared/Rotatable/RotatableSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, SharedContainerSystem _container, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedTransformSystem _transform
+## Public
+  void Flip(EntityUid uid, FlippableComponent component) // Replace a flippable entity with it's flipped / mirror-symmetric entity.
+## Internals
+  void Initialize()
+  void AddFlipVerb(EntityUid uid, FlippableComponent component, GetVerbsEvent<Verb> args)
+  void AddRotateVerbs(EntityUid uid, RotatableComponent component, GetVerbsEvent<Verb> args)
+  bool HandleRotateObjectClockwise(ICommonSession? playerSession, EntityCoordinates coordinates, EntityUid entity)
+  bool HandleRotateObjectCounterclockwise(ICommonSession? playerSession, EntityCoordinates coordinates, EntityUid entity)
+  bool HandleFlipObject(ICommonSession? playerSession, EntityCoordinates coordinates, EntityUid entity)
+  void Rotate(Entity<TransformComponent?> ent, Angle angle)
+  void ResetRotation(Entity<TransformComponent?> ent)

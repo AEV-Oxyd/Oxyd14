@@ -1,0 +1,7 @@
+# JointVisualsSystem | Physics
+Files:
+  [Client] Content.Client/Physics/JointVisualsSystem.cs
+Deps: IOverlayManager _overlay
+## Internals
+  void Initialize()
+  void Shutdown()

@@ -1,0 +1,8 @@
+# DieConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/DieConditionSystem.cs
+Deps: SharedMindSystem _mind
+Sub: [DieConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, DieConditionComponent comp, ref ObjectiveGetProgressEvent args)

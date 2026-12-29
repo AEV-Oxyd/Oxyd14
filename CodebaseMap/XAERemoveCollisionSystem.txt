@@ -1,0 +1,6 @@
+# XAERemoveCollisionSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAE/XAERemoveCollisionSystem.cs
+Deps: SharedPhysicsSystem _physics
+## Internals
+  [protected] void OnActivated(Entity<XAERemoveCollisionComponent> ent, ref XenoArtifactNodeActivatedEvent args)

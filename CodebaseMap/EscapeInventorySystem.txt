@@ -1,0 +1,11 @@
+# EscapeInventorySystem | Resist
+Files:
+  [Server] Content.Server/Resist/EscapeInventorySystem.cs
+Deps: ActionBlockerSystem _actionBlockerSystem, PopupSystem _popupSystem, SharedContainerSystem _containerSystem, SharedDoAfterSystem _doAfterSystem, SharedHandsSystem _handsSystem
+Sub: [CanEscapeInventoryComponent] DroppedEvent->OnDropped, [CanEscapeInventoryComponent] EscapeInventoryEvent->OnEscape, [CanEscapeInventoryComponent] MoveInputEvent->OnRelayMovement
+## Internals
+  void Initialize()
+  void OnRelayMovement(EntityUid uid, CanEscapeInventoryComponent component, ref MoveInputEvent args)
+  void AttemptEscape(EntityUid user, EntityUid container, CanEscapeInventoryComponent component, float multiplier = 1f)
+  void OnEscape(EntityUid uid, CanEscapeInventoryComponent component, EscapeInventoryEvent args)
+  void OnDropped(EntityUid uid, CanEscapeInventoryComponent component, DroppedEvent args)

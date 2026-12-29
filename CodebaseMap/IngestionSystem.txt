@@ -1,0 +1,69 @@
+# IngestionSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/IngestionSystem.{cs, API.cs, Blockers.cs, Utensils.cs}
+Deps: BodySystem _body, EntityWhitelistSystem _whitelistSystem, FlavorProfileSystem _flavorProfile, ForensicsSystem _forensics, IGameTiming _timing, ISharedAdminLogManager _adminLogger, MobStateSystem _mobState, OpenableSystem _openable, ReactiveSystem _reaction, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedInteractionSystem _interactionSystem, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, SharedTransformSystem _transform, StomachSystem _stomach
+Queries: UtensilComponent _utensilsQuery
+Sub: [BodyComponent] AttemptIngestEvent->OnTryIngest, [BodyComponent] EatingDoAfterEvent->OnEatingDoAfter, [DrainableSolutionComponent] IsDigestibleEvent->OnDrainableIsDigestible, [EdibleComponent] AfterInteractEvent->OnEdibleInteract, [EdibleComponent] AttemptShakeEvent->OnAttemptShake, [EdibleComponent] BeforeIngestedEvent->OnBeforeIngested, [EdibleComponent] BeforeToolRefinedEvent->OnBeforeToolRefined, [EdibleComponent] EdibleEvent->OnEdible, [EdibleComponent] FullyEatenEvent->OnFullyEaten, [EdibleComponent] GetUtensilsEvent->OnGetEdibleUtensils, [EdibleComponent] IngestedEvent->OnEdibleIngested, [EdibleComponent] IsDigestibleEvent->OnEdibleIsDigestible, [EdibleComponent] MapInitEvent->OnEdibleInit, [EdibleComponent] SolutionChangedEvent->OnSolutionContainerChanged, [EdibleComponent] UseInHandEvent->OnUseEdibleInHand, [IngestionBlockerComponent] FoldedEvent->OnBlockerFolded, [IngestionBlockerComponent] IngestionAttemptEvent->OnIngestionBlockerAttempt, [IngestionBlockerComponent] ItemMaskToggledEvent->OnBlockerMaskToggled, [ItemSlotsComponent] EdibleEvent->OnItemSlotsEdible, [OpenableComponent] EdibleEvent->OnOpenableEdible, [PillComponent] BeforeIngestedEvent->OnPillBeforeEaten, [PuddleComponent] IsDigestibleEvent->OnPuddleIsDigestible, [StorageComponent] EdibleEvent->OnStorageEdible, [UnremoveableComponent] IngestibleEvent->OnUnremovableIngestion, [UtensilComponent] AfterInteractEvent->OnAfterInteract
+Raise: AttemptIngestEvent, BeforeIngestedEvent, DestructionAttemptEvent, DestructionEventArgs, FullyEatenEvent, GetEdibleTypeEvent, GetUtensilsEvent, IngestedEvent, IngestibleEvent, IngestingEvent, IngestionAttemptEvent
+## Public
+  bool TryIngest(EntityUid user, EntityUid target, EntityUid ingested) // Overload of TryIngest for if an entity is trying to make another entity ingest an entity
+  bool CanIngest(EntityUid user, EntityUid ingested) // Checks if we can ingest a given entity without actually ingesting it.
+  bool HasMouthAvailable(EntityUid user, SlotFlags flags = DefaultFlags) // Check if the action user has an unblocked mouth.
+  bool HasMouthAvailable(EntityUid user, EntityUid target, bool showPopup = true) // Check whether we have an open pie-hole that's in range.
+  bool HasMouthAvailable(EntityUid user, EntityUid target, SlotFlags flags, bool showPopup = true) // Overflow which takes custom flags for a mouth being blocked, in case the entity has a m...
+  bool CanConsume(EntityUid user, EntityUid ingested) // The entity that is consuming The entity that is being consumed
+  bool CanConsume(EntityUid user, EntityUid target, EntityUid ingested) // Checks if we can feed an edible solution from an entity to a target.
+  bool CanConsume(EntityUid user, EntityUid target, EntityUid ingested, [NotNullWhen(true)] out Entity<SolutionComponent>? solution, out TimeSpan? time) // The one doing the feeding The one being fed. The food item being eaten. The solution we...
+  void AddTrash(Entity<EdibleComponent> entity, List<EntProtoId> newTrash)
+  FixedPoint2 EdibleVolume(Entity<EdibleComponent> entity)
+  bool IsEmpty(Entity<EdibleComponent> entity)
+  float TotalNutrition(Entity<EdibleComponent?> entity, EntityUid consumer) // Gets the total metabolizable nutrition from an entity, checks first if we can metaboliz...
+  float TotalNutrition(Entity<EdibleComponent?> entity) // Gets the total metabolizable nutrition from an entity, assumes we can eat and metaboliz...
+  float TotalHydration(Entity<EdibleComponent?> entity, EntityUid consumer) // Gets the total metabolizable hydration from an entity, checks first if we can metaboliz...
+  float TotalHydration(Entity<EdibleComponent?> entity) // Gets the total metabolizable hydration from an entity, assumes we can eat and metaboliz...
+  int GetUsesRemaining(EntityUid uid, string solutionName, FixedPoint2 splitVol) // Estimate the number of bites this food has left, based on how much food solution there...
+  ProtoId<EdiblePrototype>? GetEdibleType(Entity<EdibleComponent?> entity) // Returns the most accurate edible prototype for an entity if one exists.
+  string GetEdibleNoun(Entity<EdibleComponent?> entity)
+  string GetProtoNoun([ForbidLiteral] ProtoId<EdiblePrototype> proto)
+  string GetProtoNoun(EdiblePrototype proto)
+  string GetEdibleVerb(Entity<EdibleComponent?> entity)
+  string GetProtoVerb([ForbidLiteral] ProtoId<EdiblePrototype> proto)
+  string GetProtoVerb(EdiblePrototype proto)
+  void InitializeBlockers()
+  void InitializeUtensils()
+  bool TryUseUtensil(EntityUid user, EntityUid target, Entity<UtensilComponent> utensil)
+  void TryBreak(Entity<UtensilComponent?> entity, EntityUid userUid) // Attempt to break the utensil after interaction.
+  bool TryGetUtensils(Entity<HandsComponent?> entity, EntityUid food, out List<EntityUid> utensils) // Checks if we have the utensils required to eat a certain food item.
+  bool TryGetUtensils(Entity<HandsComponent?> entity, UtensilType types, UtensilType requiredTypes, out List<EntityUid> utensils)
+  bool HasRequiredUtensils(EntityUid entity, UtensilType types) // Checks if you have the required utensils based on a list of types. Note it is assumed i...
+  bool IsDigestibleBy(EntityUid food, Entity<StomachComponent> stomach) // Generic method which takes a single stomach into account, and checks if a given food it...
+## Internals
+  void OnUnremovableIngestion(Entity<UnremoveableComponent> entity, ref IngestibleEvent args)
+  void OnBlockerMaskToggled(Entity<IngestionBlockerComponent> entity, ref ItemMaskToggledEvent args)
+  void OnBlockerFolded(Entity<IngestionBlockerComponent> entity, ref FoldedEvent args)
+  void OnIngestionBlockerAttempt(Entity<IngestionBlockerComponent> entity, ref IngestionAttemptEvent args)
+  void OnIngestionBlockerAttempt(Entity<IngestionBlockerComponent> entity, ref InventoryRelayedEvent<IngestionAttemptEvent> args)
+  void OnEdible(Entity<EdibleComponent> entity, ref EdibleEvent args)
+  void OnStorageEdible(Entity<StorageComponent> ent, ref EdibleEvent args)
+  void OnItemSlotsEdible(Entity<ItemSlotsComponent> ent, ref EdibleEvent args)
+  void OnOpenableEdible(Entity<OpenableComponent> ent, ref EdibleEvent args)
+  void OnEdibleIsDigestible(Entity<EdibleComponent> ent, ref IsDigestibleEvent args)
+  void OnDrainableIsDigestible(Entity<DrainableSolutionComponent> ent, ref IsDigestibleEvent args)
+  void OnPuddleIsDigestible(Entity<PuddleComponent> ent, ref IsDigestibleEvent args)
+  void OnPillBeforeEaten(Entity<PillComponent> ent, ref BeforeIngestedEvent args)
+  void OnAfterInteract(Entity<UtensilComponent> entity, ref AfterInteractEvent ev)
+  void OnGetEdibleUtensils(Entity<EdibleComponent> entity, ref GetUtensilsEvent args)
+  void Initialize()
+  void OnUseEdibleInHand(Entity<EdibleComponent> entity, ref UseInHandEvent ev)
+  void OnEdibleInteract(Entity<EdibleComponent> entity, ref AfterInteractEvent args)
+  bool AttemptIngest(EntityUid user, EntityUid target, EntityUid ingested, bool ingest)
+  void OnEdibleInit(Entity<EdibleComponent> entity, ref MapInitEvent args)
+  void OnSolutionContainerChanged(Entity<EdibleComponent> entity, ref SolutionChangedEvent args)
+  void OnTryIngest(Entity<BodyComponent> entity, ref AttemptIngestEvent args)
+  void OnEatingDoAfter(Entity<BodyComponent> entity, ref EatingDoAfterEvent args)
+  DoAfterArgs GetEdibleDoAfterArgs(EntityUid user, EntityUid target, EntityUid food, TimeSpan delay = default)
+  void OnEdibleIngested(Entity<EdibleComponent> entity, ref IngestedEvent args)
+  void OnFullyEaten(Entity<EdibleComponent> entity, ref FullyEatenEvent args)
+  void OnBeforeToolRefined(Entity<EdibleComponent> entity, ref BeforeToolRefinedEvent args)
+  void AddEdibleVerbs(Entity<EdibleComponent> entity, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnAttemptShake(Entity<EdibleComponent> entity, ref AttemptShakeEvent args)

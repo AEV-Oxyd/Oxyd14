@@ -1,0 +1,46 @@
+# SurveillanceCameraSystem (SharedSurveillanceCameraSystem, SurveillanceCameraSystem) | SurveillanceCamera
+Files:
+  [Shared] Content.Shared/SurveillanceCamera/SharedSurveillanceCameraSystem.cs
+  [Server] Content.Server/SurveillanceCamera/Systems/SurveillanceCameraSystem.{cs, Collide.cs}
+Deps: DeviceNetworkRouterSystem _deviceNetworkRouter, DeviceNetworkSystem _deviceNetworkSystem, IAdminLogManager _adminLogger, SharedAppearanceSystem _appearance, SharedPhysicsSystem _physics, SharedPowerReceiverSystem _power, SurveillanceCameraMapSystem _cameraMapSystem, UserInterfaceSystem _userInterface, ViewSubscriberSystem _viewSubscriberSystem
+Queries: CameraActiveOnCollideComponent _cameraQuery, SurveillanceCameraRouterComponent _routerQuery
+Sub: [CameraActiveOnCollideColliderComponent] ComponentShutdown->OnCollideShutdown, [CameraActiveOnCollideColliderComponent] EndCollideEvent->OnEnd, [CameraActiveOnCollideColliderComponent] PreventCollideEvent->OnPreventCollide, [CameraActiveOnCollideColliderComponent] StartCollideEvent->OnStart, [CameraActiveOnCollideComponent] SurveillanceCameraGetIsViewedExternallyEvent->OnOverrideState, [SurveillanceCameraComponent] ComponentShutdown->OnShutdown, [SurveillanceCameraComponent] DeviceNetworkPacketEvent<SurveillanceCameraConnectRequestPayload>->OnConnectRequest, [SurveillanceCameraComponent] DeviceNetworkPacketEvent<SurveillanceCameraHeartbeatRequestPayload>->OnHeartbeatRequest, [SurveillanceCameraComponent] DeviceNetworkPacketEvent<SurveillanceCameraPingPayload>->OnPing, [SurveillanceCameraComponent] EmpDisabledRemovedEvent->OnEmpDisabledRemoved, [SurveillanceCameraComponent] EmpPulseEvent->OnEmpPulse, [SurveillanceCameraComponent] PowerChangedEvent->OnPowerChanged, [SurveillanceCameraComponent] SurveillanceCameraSetupSetName->OnSetName, [SurveillanceCameraComponent] SurveillanceCameraSetupSetNetwork->OnSetNetwork
+Raise: SurveillanceCameraGetIsViewedExternallyEvent, SurveillanceCameraSetActiveAttemptEvent
+## Public
+[Shared]
+  void SetActive(EntityUid camera, bool setting, SurveillanceCameraComponent? component = null)
+  [protected] void OpenSetupInterface(EntityUid uid, EntityUid player, SurveillanceCameraComponent? camera = null)
+[Server]
+  void InitializeCollide()
+  bool IsGettingViewed(Entity<SurveillanceCameraComponent?> ent) // Checks whether the camera is being viewed through by anyone at all.
+  void SetActive(EntityUid camera, bool setting, SurveillanceCameraComponent? component = null)
+  void AddActiveViewer(EntityUid camera, EntityUid player, EntityUid? monitor = null, SurveillanceCameraComponent? component = null, ActorComponent? actor = null)
+  void AddActiveViewers(EntityUid camera, HashSet<EntityUid> players, EntityUid? monitor = null, SurveillanceCameraComponent? component = null)
+  void SwitchActiveViewers(EntityUid oldCamera, EntityUid newCamera, HashSet<EntityUid> players, EntityUid? monitor = null, SurveillanceCameraComponent? oldCameraComponent = null, SurveillanceCameraComponent? newCameraComponent = null)
+  void RemoveActiveViewer(EntityUid camera, EntityUid player, EntityUid? monitor = null, SurveillanceCameraComponent? component = null, ActorComponent? actor = null)
+  void RemoveActiveViewerSession(EntityUid camera, Robust.Shared.Player.ICommonSession session, EntityUid player, EntityUid? monitor = null, SurveillanceCameraComponent? component = null)
+  void RemoveActiveViewers(EntityUid camera, HashSet<EntityUid> players, EntityUid? monitor = null, SurveillanceCameraComponent? component = null)
+## Internals
+[Shared]
+  void Initialize()
+  void AddVerbs(EntityUid uid, SurveillanceCameraComponent component, GetVerbsEvent<AlternativeVerb> args)
+  void OnEmpPulse(EntityUid uid, SurveillanceCameraComponent component, ref EmpPulseEvent args)
+  void OnEmpDisabledRemoved(EntityUid uid, SurveillanceCameraComponent component, ref EmpDisabledRemovedEvent args)
+[Server]
+  void OnCollideShutdown(Entity<CameraActiveOnCollideColliderComponent> ent, ref ComponentShutdown args)
+  void OnPreventCollide(Entity<CameraActiveOnCollideColliderComponent> ent, ref PreventCollideEvent args)
+  void OnEnd(Entity<CameraActiveOnCollideColliderComponent> ent, ref EndCollideEvent args)
+  void OnStart(Entity<CameraActiveOnCollideColliderComponent> ent, ref StartCollideEvent args)
+  void OnOverrideState(Entity<CameraActiveOnCollideComponent> ent, ref SurveillanceCameraGetIsViewedExternallyEvent args)
+  void Initialize()
+  void OnConnectRequest(Entity<SurveillanceCameraComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraConnectRequestPayload> args)
+  void OnHeartbeatRequest(Entity<SurveillanceCameraComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraHeartbeatRequestPayload> args)
+  void OnPing(Entity<SurveillanceCameraComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraPingPayload> args)
+  void OnPowerChanged(EntityUid camera, SurveillanceCameraComponent component, ref PowerChangedEvent args)
+  void OnShutdown(EntityUid camera, SurveillanceCameraComponent component, ref ComponentShutdown args)
+  void OnSetName(EntityUid uid, SurveillanceCameraComponent component, SurveillanceCameraSetupSetName args)
+  void OnSetNetwork(Entity<SurveillanceCameraComponent> ent, ref SurveillanceCameraSetupSetNetwork args)
+  [protected] void OpenSetupInterface(EntityUid uid, EntityUid player, SurveillanceCameraComponent? camera = null)
+  void UpdateSetupInterface(EntityUid uid, SurveillanceCameraComponent? camera = null, DeviceNetworkComponent? deviceNet = null)
+  void Deactivate(EntityUid camera, SurveillanceCameraComponent? component = null)
+  void UpdateVisuals(EntityUid uid, SurveillanceCameraComponent? component = null, AppearanceComponent? appearance = null)

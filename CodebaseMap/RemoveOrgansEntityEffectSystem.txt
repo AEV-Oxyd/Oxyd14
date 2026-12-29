@@ -1,0 +1,6 @@
+# RemoveOrgansEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/RemoveOrgansEntityEffectSystem.cs
+Deps: BodySystem _body, EntityWhitelistSystem _whitelist, SharedTransformSystem _transform
+## Internals
+  [protected] void Effect(Entity<BodyComponent> entity, ref EntityEffectEvent<RemoveOrgans> args)

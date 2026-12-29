@@ -1,0 +1,6 @@
+# WallMountTreeSystem | Wall
+Files:
+  [Client] Content.Client/Wall/Systems/WallMountTreeSystem.cs
+Deps: SpriteSystem _sprite
+## Internals
+  [protected] Box2 ExtractAabb(in ComponentTreeEntry<WallMountComponent> entry, Vector2 pos, Angle rot)

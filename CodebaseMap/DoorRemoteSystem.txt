@@ -1,0 +1,14 @@
+# DoorRemoteSystem (DoorRemoteSystem, SharedDoorRemoteSystem) | Remotes
+Files:
+  [Shared] Content.Shared/Remotes/EntitySystems/SharedDoorRemoteSystem.cs
+  [Client] Content.Client/Remotes/Systems/DoorRemoteSystem.cs
+Deps: ExamineSystemShared _examine, IGameTiming Timing, ISharedAdminLogManager _adminLogger, SharedAirlockSystem _airlock, SharedAudioSystem _audio, SharedDoorSystem _doorSystem, SharedElectrocutionSystem _electrify, SharedPopupSystem _popup, SharedPowerReceiverSystem _powerReceiver, TagSystem _tagSystem
+Sub: [DoorRemoteComponent] AfterAutoHandleStateEvent->OnAutoHandleState, [DoorRemoteComponent] BeforeRangedInteractEvent->OnBeforeInteract, [DoorRemoteComponent] DoorRemoteModeChangeMessage->OnDoorRemoteModeChange
+## Internals
+[Shared]
+  void Initialize()
+  void OnDoorRemoteModeChange(Entity<DoorRemoteComponent> ent, ref DoorRemoteModeChangeMessage args)
+  void OnBeforeInteract(Entity<DoorRemoteComponent> entity, ref BeforeRangedInteractEvent args)
+[Client]
+  void Initialize()
+  void OnAutoHandleState(Entity<DoorRemoteComponent> ent, ref AfterAutoHandleStateEvent args)

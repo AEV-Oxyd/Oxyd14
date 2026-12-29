@@ -1,0 +1,11 @@
+# BlindnessSystem | Eye
+Files:
+  [Shared] Content.Shared/Eye/Blinding/Systems/BlindnessSystem.cs
+Deps: BlindableSystem _blindableSystem
+Sub: [BlindnessStatusEffectComponent] StatusEffectAppliedEvent->OnApplied, [BlindnessStatusEffectComponent] StatusEffectRemovedEvent->OnRemoved
+## Internals
+  void Initialize()
+  void OnApplied(Entity<BlindnessStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnRemoved(Entity<BlindnessStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnBlindTrySee(Entity<BlindnessStatusEffectComponent> ent, ref StatusEffectRelayedEvent<CanSeeAttemptEvent> args)
+  void OnFlashAttempt(Entity<BlindnessStatusEffectComponent> ent, ref StatusEffectRelayedEvent<FlashAttemptEvent> args)

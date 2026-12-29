@@ -44,4 +44,11 @@ public sealed partial class GravityGeneratorComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField, Access(typeof(SharedGravityGeneratorSystem))]
     public bool GravityActive = false;
+
+    /// <summary>
+    /// When true and placed on a member deck of a <c>MultiZGridComponent</c> ship or station,
+    /// this gravity generator supplies gravity across all decks of the assembly.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool AssemblyWide = true;
 }

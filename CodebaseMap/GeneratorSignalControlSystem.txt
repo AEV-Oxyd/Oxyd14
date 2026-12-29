@@ -1,0 +1,8 @@
+# GeneratorSignalControlSystem | Power
+Files:
+  [Server] Content.Server/Power/Generator/GeneratorSignalControlSystem.cs
+Deps: ActiveGeneratorRevvingSystem _revving, GeneratorSystem _generator
+Sub: [GeneratorSignalControlComponent] SignalReceivedEvent->OnSignalReceived, [GeneratorSignalControlComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived
+## Internals
+  void OnSignalReceived(Entity<GeneratorSignalControlComponent> ent, ref SignalReceivedEvent args)
+  void OnSignalReceived(Entity<GeneratorSignalControlComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)

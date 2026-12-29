@@ -1,0 +1,8 @@
+# StorageImplantSystem | Implants
+Files:
+  [Shared] Content.Shared/Implants/StorageImplantSystem.cs
+Deps: INetManager _net, SharedContainerSystem _container, SharedTransformSystem _transform
+Sub: [StorageImplantComponent] ImplantRemovedEvent->OnImplantRemoved
+## Internals
+  void Initialize()
+  void OnImplantRemoved(Entity<StorageImplantComponent> ent, ref ImplantRemovedEvent args)

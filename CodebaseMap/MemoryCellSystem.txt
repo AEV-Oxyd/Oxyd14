@@ -1,0 +1,11 @@
+# MemoryCellSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/MemoryCellSystem.cs
+Deps: DeviceLinkSystem _deviceLink
+Sub: [MemoryCellComponent] ComponentInit->OnInit, [MemoryCellComponent] SignalReceivedEvent->OnSignalReceived, [MemoryCellComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived
+## Internals
+  void Update(float deltaTime)
+  void OnInit(Entity<MemoryCellComponent> ent, ref ComponentInit args)
+  void OnSignalReceived(Entity<MemoryCellComponent> ent, ref SignalReceivedEvent args)
+  void OnSignalReceived(Entity<MemoryCellComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void UpdateOutput(Entity<MemoryCellComponent, DeviceLinkSourceComponent?> ent)

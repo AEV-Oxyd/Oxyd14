@@ -1,0 +1,11 @@
+# ServerNetworkPoweredAmmoProviderSystem | Weapons
+Files:
+  [Server] Content.Server/Weapons/Ranged/Systems/ServerNetworkPoweredAmmoProviderSystem.cs
+Deps: IAdminLogManager _adminLogger
+Sub: [NetworkPoweredAmmoProviderComponent] OperatingStateChanged->OnOperatingChanged
+## Public
+  void SwitchOn(Entity<NetworkPoweredAmmoProviderComponent?> ent) // >
+  void SwitchOff(Entity<NetworkPoweredAmmoProviderComponent?> ent) // >
+## Internals
+  void OnOperatingChanged(Entity<NetworkPoweredAmmoProviderComponent> ent, ref OperatingStateChanged operatingState)
+  [protected] void ToggleActive(Entity<NetworkPoweredAmmoProviderComponent> ent, EntityUid user)

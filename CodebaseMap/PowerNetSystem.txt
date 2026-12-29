@@ -1,0 +1,64 @@
+# PowerNetSystem (PowerNetSystem, SharedPowerNetSystem) | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/SharedPowerNetSystem.cs
+  [Server] Content.Server/Power/EntitySystems/PowerNetSystem.cs
+  [Client] Content.Client/Power/EntitySystems/PowerNetSystem.cs
+Deps: AppearanceSystem _appearance, BatterySystem _battery, IConfigurationManager _cfg, IParallelManager _parMan, PowerNetConnectorSystem _powerNetConnector, SharedAppearanceSystem _appearance
+Queries: ApcPowerReceiverBatteryComponent _apcBatteryQuery, BatteryComponent _batteryQuery, PowerNetworkBatteryComponent _powerNetworkBatteryQuery
+Sub: [ApcPowerReceiverComponent] ComponentInit->ApcPowerReceiverInit, [ApcPowerReceiverComponent] ComponentRemove->ApcPowerReceiverRemove, [ApcPowerReceiverComponent] ComponentShutdown->ApcPowerReceiverShutdown, [ApcPowerReceiverComponent] EntityPausedEvent->ApcPowerReceiverPaused, [ApcPowerReceiverComponent] EntityUnpausedEvent->ApcPowerReceiverUnpaused, [ApcPowerReceiverComponent] MapInitEvent->ApcPowerReceiverMapInit, [AppearanceComponent] PowerChangedEvent->OnPowerAppearance, [PowerConsumerComponent] ComponentInit->PowerConsumerInit, [PowerConsumerComponent] ComponentShutdown->PowerConsumerShutdown, [PowerConsumerComponent] EntityPausedEvent->PowerConsumerPaused, [PowerConsumerComponent] EntityUnpausedEvent->PowerConsumerUnpaused, [PowerNetworkBatteryComponent] ComponentInit->BatteryInit, [PowerNetworkBatteryComponent] ComponentShutdown->BatteryShutdown, [PowerNetworkBatteryComponent] EntityPausedEvent->BatteryPaused, [PowerNetworkBatteryComponent] EntityUnpausedEvent->BatteryUnpaused, [PowerSupplierComponent] ComponentInit->PowerSupplierInit, [PowerSupplierComponent] ComponentShutdown->PowerSupplierShutdown, [PowerSupplierComponent] EntityPausedEvent->PowerSupplierPaused, [PowerSupplierComponent] EntityUnpausedEvent->PowerSupplierUnpaused
+Raise: ApcPowerReceiverBatteryChangedEvent, NetworkBatteryPostSync, NetworkBatteryPreSync, PowerNetBatterySupplyEvent
+## Public
+[Server]
+  void InitPowerNet(PowerNet powerNet)
+  void DestroyPowerNet(PowerNet powerNet)
+  void QueueReconnectPowerNet(PowerNet powerNet)
+  void InitApcNet(ApcNet apcNet)
+  void DestroyApcNet(ApcNet apcNet)
+  void QueueReconnectApcNet(ApcNet apcNet)
+  PowerStatistics GetStatistics()
+  NetworkPowerStatistics GetNetworkStatistics(PowerState.Network network)
+  bool CanProvidePower(ApcNet net) // Returns true if the given APC network currently has an enabled power supply or a discha...
+  bool IsPoweredCalculate(SharedApcPowerReceiverComponent comp)
+  void Validate() // Validate integrity of the power state data. Throws if an error is found.
+[Client]
+  bool IsPoweredCalculate(SharedApcPowerReceiverComponent comp)
+## Internals
+[Shared]
+  void Initialize()
+  void OnPowerAppearance(Entity<AppearanceComponent> ent, ref PowerChangedEvent args)
+[Server]
+  void Initialize()
+  void DebugPow3rDisableParallelChanged(bool val)
+  void ApcPowerReceiverMapInit(Entity<ApcPowerReceiverComponent> ent, ref MapInitEvent args)
+  void ApcPowerReceiverInit(EntityUid uid, ApcPowerReceiverComponent component, ComponentInit args)
+  void ApcPowerReceiverShutdown(EntityUid uid, ApcPowerReceiverComponent component, ref ComponentShutdown args)
+  void ApcPowerReceiverRemove(EntityUid uid, ApcPowerReceiverComponent component, ComponentRemove args)
+  void ApcPowerReceiverPaused(EntityUid uid, ApcPowerReceiverComponent component, ref EntityPausedEvent args)
+  void ApcPowerReceiverUnpaused(EntityUid uid, ApcPowerReceiverComponent component, ref EntityUnpausedEvent args)
+  void BatteryInit(EntityUid uid, PowerNetworkBatteryComponent component, ComponentInit args)
+  void BatteryShutdown(EntityUid uid, PowerNetworkBatteryComponent component, ref ComponentShutdown args)
+  void BatteryPaused(EntityUid uid, PowerNetworkBatteryComponent component, ref EntityPausedEvent args)
+  void BatteryUnpaused(EntityUid uid, PowerNetworkBatteryComponent component, ref EntityUnpausedEvent args)
+  void PowerConsumerInit(EntityUid uid, PowerConsumerComponent component, ComponentInit args)
+  void PowerConsumerShutdown(EntityUid uid, PowerConsumerComponent component, ref ComponentShutdown args)
+  void PowerConsumerPaused(EntityUid uid, PowerConsumerComponent component, ref EntityPausedEvent args)
+  void PowerConsumerUnpaused(EntityUid uid, PowerConsumerComponent component, ref EntityUnpausedEvent args)
+  void PowerSupplierInit(EntityUid uid, PowerSupplierComponent component, ComponentInit args)
+  void PowerSupplierShutdown(EntityUid uid, PowerSupplierComponent component, ref ComponentShutdown args)
+  void PowerSupplierPaused(EntityUid uid, PowerSupplierComponent component, ref EntityPausedEvent args)
+  void PowerSupplierUnpaused(EntityUid uid, PowerSupplierComponent component, ref EntityUnpausedEvent args)
+  void Update(float frameTime)
+  void ReconnectNetworks()
+  bool IsPoweredCalculate(ApcPowerReceiverComponent comp)
+  void UpdateApcPowerReceiver(float frameTime)
+  void UpdatePowerConsumer()
+  void UpdateNetworkBattery()
+  void AllocLoad(PowerState.Load load)
+  void AllocSupply(PowerState.Supply supply)
+  void AllocBattery(PowerState.Battery battery)
+  void AllocNetwork(PowerState.Network network)
+  void DoReconnectApcNet(ApcNet net)
+  void DoReconnectPowerNet(PowerNet net)
+  void DoReconnectBasePowerNet<TNetType>(BasePowerNet<TNetType> net, PowerState.Network netNode)
+[Client]
+  bool IsPoweredCalculate(ApcPowerReceiverComponent comp)

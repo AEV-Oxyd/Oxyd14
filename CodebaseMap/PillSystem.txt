@@ -1,0 +1,8 @@
+# PillSystem | Chemistry
+Files:
+  [Client] Content.Client/Chemistry/EntitySystems/PillSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [PillComponent] AfterAutoHandleStateEvent->OnHandleState
+## Internals
+  void Initialize()
+  void OnHandleState(EntityUid uid, PillComponent component, ref AfterAutoHandleStateEvent args)

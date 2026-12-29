@@ -1,0 +1,9 @@
+# DisplacementMapSystem | DisplacementMap
+Files:
+  [Client] Content.Client/DisplacementMap/DisplacementMapSystem.cs
+Deps: ISerializationManager _serialization, SpriteSystem _sprite
+## Public
+  bool TryAddDisplacement(DisplacementData data, Entity<SpriteComponent> sprite, int index, object key, [NotNullWhen(true)] out string? displacementKey) // Attempting to apply a displacement map to a specific layer of SpriteComponent
+  bool EnsureDisplacementIsNotOnSprite(Entity<SpriteComponent> sprite, object key) // Ensures that the displacement map associated with the given layer key is not in the Spr...
+## Internals
+  string? BuildDisplacementLayerKey(object key)

@@ -1,0 +1,6 @@
+# DrunkEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/StatusEffects/DrunkEntityEffectSystem.cs
+Deps: SharedDrunkSystem _drunk
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Drunk> args)

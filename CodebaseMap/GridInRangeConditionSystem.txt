@@ -1,0 +1,6 @@
+# GridInRangeConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Generic/GridInRangeConditionSystem.cs
+Deps: SharedMapSystem _map, SharedTransformSystem _transform
+## Internals
+  [protected] void Condition(Entity<TransformComponent> entity, ref EntityConditionEvent<GridInRangeCondition> args)

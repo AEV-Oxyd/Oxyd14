@@ -1,0 +1,18 @@
+# GeneralStationRecordConsoleSystem (GeneralStationRecordConsoleSystem, SharedGeneralStationRecordConsoleSystem) | StationRecords
+Files:
+  [Shared] Content.Shared/StationRecords/Systems/SharedGeneralStationRecordConsoleSystem.cs
+  [Client] Content.Client/StationRecords/GeneralStationRecordConsoleSystem.cs
+Deps: SharedUserInterfaceSystem _ui, StationRecordsSystem StationRecordsSys, StationSystem StationSys
+Queries: StationRecordsComponent RecordsQuery
+Sub: [GeneralStationRecordConsoleComponent] DeleteStationRecord->OnRecordDelete, [GeneralStationRecordConsoleComponent] GeneralRecordCreatedEvent->OnGeneralRecordCreated, [GeneralStationRecordConsoleComponent] RecordModifiedEvent->OnRecordModified, [GeneralStationRecordConsoleComponent] RecordRemovedEvent->OnRecordRemoved, [StationRecordsComponent] AfterAutoHandleStateEvent->OnAfterHandleState
+## Public
+  [protected] void UpdateUserInterface(Entity<GeneralStationRecordConsoleComponent> ent)
+## Internals
+[Shared]
+  void OnRecordModified(Entity<GeneralStationRecordConsoleComponent> ent, ref RecordModifiedEvent args)
+  void OnGeneralRecordCreated(Entity<GeneralStationRecordConsoleComponent> ent, ref GeneralRecordCreatedEvent args)
+  void OnRecordRemoved(Entity<GeneralStationRecordConsoleComponent> ent, ref RecordRemovedEvent args)
+  void OnRecordDelete(Entity<GeneralStationRecordConsoleComponent> ent, ref DeleteStationRecord args)
+[Client]
+  [protected] void UpdateUserInterface(Entity<GeneralStationRecordConsoleComponent> ent)
+  void OnAfterHandleState(Entity<StationRecordsComponent> ent, ref AfterAutoHandleStateEvent args)

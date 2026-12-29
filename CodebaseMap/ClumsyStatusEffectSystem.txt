@@ -1,0 +1,11 @@
+# ClumsyStatusEffectSystem | Clumsy
+Files:
+  [Shared] Content.Shared/Clumsy/ClumsyStatusEffectSystem.cs
+Deps: ClimbSystem _climb, DamageableSystem _damageable, IConfigurationManager _cfg, IGameTiming _timing, INetManager _net, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedStunSystem _stun
+Sub: [ClumsyDefibStatusEffectComponent] StatusEffectRelayedEvent<SelfBeforeDefibrillatorZapsEvent>->OnBeforeDefibrillatorZapsEvent, [ClumsyGrabStatusEffectComponent] StatusEffectRelayedEvent<BeforeEquippingHandEvent>->OnBeforeEquippingHandEvent, [ClumsyGunStatusEffectComponent] StatusEffectRelayedEvent<SelfBeforeGunShotEvent>->OnBeforeGunShotEvent, [ClumsyInjectorStatusEffectComponent] StatusEffectRelayedEvent<SelfBeforeInjectEvent>->OnBeforeInjectEvent, [ClumsyVaultStatusEffectComponent] StatusEffectRelayedEvent<SelfBeforeClimbEvent>->OnBeforeClimbEvent
+## Internals
+  void OnBeforeDefibrillatorZapsEvent(Entity<ClumsyDefibStatusEffectComponent> status, ref StatusEffectRelayedEvent<SelfBeforeDefibrillatorZapsEvent> args)
+  void OnBeforeEquippingHandEvent(Entity<ClumsyGrabStatusEffectComponent> status, ref StatusEffectRelayedEvent<BeforeEquippingHandEvent> args)
+  void OnBeforeGunShotEvent(Entity<ClumsyGunStatusEffectComponent> status, ref StatusEffectRelayedEvent<SelfBeforeGunShotEvent> args)
+  void OnBeforeInjectEvent(Entity<ClumsyInjectorStatusEffectComponent> status, ref StatusEffectRelayedEvent<SelfBeforeInjectEvent> args)
+  void OnBeforeClimbEvent(Entity<ClumsyVaultStatusEffectComponent> status, ref StatusEffectRelayedEvent<SelfBeforeClimbEvent> args)

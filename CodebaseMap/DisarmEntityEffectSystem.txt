@@ -1,0 +1,6 @@
+# DisarmEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/DisarmEntityEffectSystem.cs
+Raise: DisarmedEvent
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Disarm> args)

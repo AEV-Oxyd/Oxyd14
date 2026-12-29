@@ -1,0 +1,6 @@
+# PlantAdjustMutationLevelEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAdjustMutationLevelEntityEffectSystem.cs
+Deps: PlantHolderSystem _plantHolder
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantAdjustMutationLevel> args)

@@ -1,0 +1,6 @@
+# OxygenateEntityEffectsSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Body/OxygenateEntityEffectsSystem.cs
+Deps: RespiratorSystem _respirator
+## Internals
+  [protected] void Effect(Entity<RespiratorComponent> entity, ref EntityEffectEvent<Oxygenate> args)

@@ -1,0 +1,18 @@
+# ChangelingTransformSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingTransformSystem.cs
+Deps: INetManager _net, ISharedAdminLogManager _adminLogger, IdentitySystem _identity, MetaDataSystem _metaData, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedChangelingIdentitySystem _changelingIdentity, SharedCloningSystem _cloning, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui, SharedVisualBodySystem _visualBody
+Sub: [ChangelingTransformComponent] ChangelingTransformActionEvent->OnTransformAction, [ChangelingTransformComponent] ChangelingTransformDoAfterEvent->OnSuccessfulTransform, [ChangelingTransformComponent] ChangelingTransformIdentityDropMessage->OnTransformDrop, [ChangelingTransformComponent] ChangelingTransformIdentitySelectMessage->OnTransformSelected, [ChangelingTransformComponent] ComponentShutdown->OnShutdown, [ChangelingTransformComponent] MapInitEvent->OnMapInit, [StorageComponent] BeforeChangelingTransformEvent->StorageBeforeTransform
+Raise: AfterChangelingTransformEvent, BeforeChangelingTransformEvent, ChangelingAttemptTransformEvent, ChangelingAttemptTransformIntoEvent
+## Public
+  void TransformInto(Entity<ChangelingTransformComponent?> ent, EntityUid targetIdentity) // Transform the changeling into another identity. This can be any cloneable humanoid and...
+  void TransformIntoNow(Entity<ChangelingTransformComponent> ent, EntityUid targetIdentity) // Transforms the changeling into the given identity, but without doafters or popups. Keep...
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ChangelingTransformComponent> ent, ref MapInitEvent init)
+  void OnShutdown(Entity<ChangelingTransformComponent> ent, ref ComponentShutdown args)
+  void OnTransformAction(Entity<ChangelingTransformComponent> ent, ref ChangelingTransformActionEvent args)
+  void OnTransformSelected(Entity<ChangelingTransformComponent> ent, ref ChangelingTransformIdentitySelectMessage args)
+  void OnTransformDrop(Entity<ChangelingTransformComponent> ent, ref ChangelingTransformIdentityDropMessage args)
+  void OnSuccessfulTransform(Entity<ChangelingTransformComponent> ent, ref ChangelingTransformDoAfterEvent args)
+  void StorageBeforeTransform(Entity<StorageComponent> ent, ref BeforeChangelingTransformEvent args)

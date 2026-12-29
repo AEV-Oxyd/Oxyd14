@@ -1,0 +1,32 @@
+# ArtifactAnalyzerSystem (ArtifactAnalyzerSystem, SharedArtifactAnalyzerSystem) | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Equipment/SharedArtifactAnalyzerSystem.cs
+  [Server] Content.Server/Xenoarchaeology/Equipment/ArtifactAnalyzerSystem.cs
+  [Client] Content.Client/Xenoarchaeology/Equipment/ArtifactAnalyzerSystem.cs
+Deps: DeviceLinkSystem _deviceLink, NetworkRouterSystem _router, ResearchSystem _research, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedPowerReceiverSystem _powerReceiver, UserInterfaceSystem _ui, XenoArtifactSystem _xenoArtifact
+Sub: [AnalysisConsoleComponent] AfterAutoHandleStateEvent->OnAnalysisConsoleAfterAutoHandleState, [AnalysisConsoleComponent] AnalysisConsoleExtractButtonPressedMessage->OnExtractButtonPressed, [AnalysisConsoleComponent] LinkAttemptEvent->OnLinkAttemptConsole, [AnalysisConsoleComponent] MapInitEvent->OnMapInit, [AnalysisConsoleComponent] NewLinkEvent->OnNewLinkConsole, [AnalysisConsoleComponent] SourcePortDisconnectedEvent->OnPortDisconnectedConsole, [ArtifactAnalyzerComponent] AfterAutoHandleStateEvent->OnAnalyzerAfterAutoHandleState, [ArtifactAnalyzerComponent] ItemPlacedEvent->OnItemPlaced, [ArtifactAnalyzerComponent] ItemRemovedEvent->OnItemRemoved, [ArtifactAnalyzerComponent] LinkAttemptEvent->OnLinkAttemptAnalyzer, [ArtifactAnalyzerComponent] NewLinkEvent->OnNewLinkAnalyzer, [ArtifactAnalyzerComponent] SinkPortDisconnectedEvent->OnPortDisconnectedAnalyzer
+Raise: ArtifactAnalyzerStateChangedEvent
+## Public
+  bool TryGetAnalyzer(Entity<AnalysisConsoleComponent> ent, [NotNullWhen(true)] out Entity<ArtifactAnalyzerComponent>? analyzer)
+  bool TryGetArtifactFromConsole(Entity<AnalysisConsoleComponent> ent, [NotNullWhen(true)] out Entity<XenoArtifactComponent>? artifact)
+  bool TryGetAnalysisConsole(Entity<ArtifactAnalyzerComponent> ent, [NotNullWhen(true)] out Entity<AnalysisConsoleComponent>? analysisConsole)
+## Internals
+[Shared]
+  void Initialize()
+  void OnItemPlaced(Entity<ArtifactAnalyzerComponent> ent, ref ItemPlacedEvent args)
+  void OnItemRemoved(Entity<ArtifactAnalyzerComponent> ent, ref ItemRemovedEvent args)
+  void OnMapInit(Entity<AnalysisConsoleComponent> ent, ref MapInitEvent args)
+  void OnNewLinkConsole(Entity<AnalysisConsoleComponent> ent, ref NewLinkEvent args)
+  void OnNewLinkAnalyzer(Entity<ArtifactAnalyzerComponent> ent, ref NewLinkEvent args)
+  void OnLinkAttemptConsole(Entity<AnalysisConsoleComponent> ent, ref LinkAttemptEvent args)
+  void OnLinkAttemptAnalyzer(Entity<ArtifactAnalyzerComponent> ent, ref LinkAttemptEvent args)
+  void OnPortDisconnectedConsole(Entity<AnalysisConsoleComponent> ent, ref SourcePortDisconnectedEvent args)
+  void OnPortDisconnectedAnalyzer(Entity<ArtifactAnalyzerComponent> ent, ref SinkPortDisconnectedEvent args)
+[Server]
+  void Initialize()
+  void OnExtractButtonPressed(Entity<AnalysisConsoleComponent> ent, ref AnalysisConsoleExtractButtonPressedMessage args)
+[Client]
+  void Initialize()
+  void OnAnalysisConsoleAfterAutoHandleState(Entity<AnalysisConsoleComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnAnalyzerAfterAutoHandleState(Entity<ArtifactAnalyzerComponent> ent, ref AfterAutoHandleStateEvent args)
+  void UpdateBuiIfCanGetAnalysisConsoleUi(Entity<AnalysisConsoleComponent> analysisConsole)

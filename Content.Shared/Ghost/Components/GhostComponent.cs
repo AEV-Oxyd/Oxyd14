@@ -45,6 +45,18 @@ public sealed partial class GhostComponent : Component
     [DataField, AutoNetworkedField]
     public EntityUid? BooActionEntity;
 
+    [DataField]
+    public EntProtoId MoveUpZLevelAction = "ActionGhostZUp";
+
+    [DataField, AutoNetworkedField]
+    public EntityUid? MoveUpZLevelActionEntity;
+
+    [DataField]
+    public EntProtoId MoveDownZLevelAction = "ActionGhostZDown";
+
+    [DataField, AutoNetworkedField]
+    public EntityUid? MoveDownZLevelActionEntity;
+
     // End actions
 
     /// <summary>
@@ -137,3 +149,7 @@ public sealed partial class ToggleGhostHearingActionEvent : InstantActionEvent {
 public sealed partial class ToggleGhostVisibilityToAllEvent : InstantActionEvent { }
 
 public sealed partial class BooActionEvent : InstantActionEvent { }
+
+public sealed partial class GhostZUpActionEvent : InstantActionEvent { }
+
+public sealed partial class GhostZDownActionEvent : InstantActionEvent { }

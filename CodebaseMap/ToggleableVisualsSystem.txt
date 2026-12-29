@@ -1,0 +1,10 @@
+# ToggleableVisualsSystem | Toggleable
+Files:
+  [Client] Content.Client/Toggleable/ToggleableVisualsSystem.cs
+Deps: ISerializationManager _seriMan, SharedItemSystem _item, SharedPointLightSystem _pointLight
+Sub: [ToggleableVisualsComponent] GetEquipmentVisualsEvent->OnGetEquipmentVisuals, [ToggleableVisualsComponent] GetInhandVisualsEvent->OnGetHeldVisuals
+## Internals
+  void Initialize()
+  [protected] void OnAppearanceChange(EntityUid uid, ToggleableVisualsComponent component, ref AppearanceChangeEvent args)
+  void OnGetEquipmentVisuals(EntityUid uid, ToggleableVisualsComponent component, GetEquipmentVisualsEvent args)
+  void OnGetHeldVisuals(EntityUid uid, ToggleableVisualsComponent component, GetInhandVisualsEvent args)

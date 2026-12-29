@@ -1,0 +1,10 @@
+# StationEventSystem | StationEvents
+Files:
+  [Shared] Content.Shared/StationEvents/Events/StationEventSystem.cs
+Deps: ISharedAdminLogManager AdminLogManager, SharedAudioSystem Audio, SharedChatSystem ChatSystem, StationSystem Station
+## Internals
+  void Initialize()
+  [protected] void Added(Entity<T, GameRuleComponent> ent, ref GameRuleAddedEvent args)
+  [protected] void Started(Entity<T, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void Ended(Entity<T> rule, ref GameRuleEndedEvent args)
+  void Update(float frameTime)

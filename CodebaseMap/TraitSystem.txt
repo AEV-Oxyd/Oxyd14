@@ -1,0 +1,8 @@
+# TraitSystem | Traits
+Files:
+  [Server] Content.Server/Traits/TraitSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, SharedHandsSystem _sharedHandsSystem
+Sub: PlayerSpawnCompleteEvent->OnPlayerSpawnComplete
+## Internals
+  void Initialize()
+  void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent args)

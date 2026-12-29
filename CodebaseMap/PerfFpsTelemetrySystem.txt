@@ -1,0 +1,11 @@
+# PerfFpsTelemetrySystem | _Oxyd/ZLevels
+Files:
+  [Client] Content.Client/_Oxyd/ZLevels/Systems/PerfFpsTelemetrySystem.cs
+Deps: IClientNetManager _net, IConfigurationManager _cfg, IGameTiming _timing, IPlayerManager _player
+## Internals
+  void Initialize()
+  void Shutdown()
+  void FrameUpdate(float frameTime)
+  void OnIntervalChanged(float value)
+  void ResetWindowCounters()
+  void FlushWindow()

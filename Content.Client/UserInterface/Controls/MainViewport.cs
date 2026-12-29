@@ -68,7 +68,7 @@ namespace Content.Client.UserInterface.Controls
         {
             field = value;
             UpdateCfg();
-        } }= "nearest";
+        } }= "bilinear";
 
         public ScalingViewport Viewport { get; }
 
@@ -122,13 +122,12 @@ namespace Content.Client.UserInterface.Controls
             var fixedFactor = ViewportFixedScaleFactor;
             var verticalFit = ViewportVerticalFit;
             var filterMode = ViewportScalingFilterMode;
-            
-            if (ViewportControlSize)
-                Viewport.FixedStretchSize = (Vector2i)Size;
+
+            Viewport.StretchToFill = false;
 
             if (stretch)
             {
-                var snapFactor = CalcSnappingFactor();
+                var snapFactor = ViewportControlSize ? null : CalcSnappingFactor();
                 if (snapFactor == null)
                 {
                     // Did not find a snap, enable stretching.
@@ -137,7 +136,7 @@ namespace Content.Client.UserInterface.Controls
                     {
                         "nearest" => ScalingViewportStretchMode.Nearest,
                         "bilinear" => ScalingViewportStretchMode.Bilinear,
-                        _ => ScalingViewportStretchMode.Nearest
+                        _ => ScalingViewportStretchMode.Bilinear
                     };
                     Viewport.IgnoreDimension = verticalFit ? ScalingViewportIgnoreDimension.Horizontal : ScalingViewportIgnoreDimension.None;
 
@@ -158,11 +157,8 @@ namespace Content.Client.UserInterface.Controls
                 fixedFactor = snapFactor.Value;
             }
 
-            if (!ViewportControlSize)
-            {
-                Viewport.FixedStretchSize = Viewport.ViewportSize * fixedFactor;
-                Viewport.StretchMode = ScalingViewportStretchMode.Nearest;
-            }
+            Viewport.FixedStretchSize = Viewport.ViewportSize * fixedFactor;
+            Viewport.StretchMode = ScalingViewportStretchMode.Nearest;
 
             if (renderScaleUp)
             {

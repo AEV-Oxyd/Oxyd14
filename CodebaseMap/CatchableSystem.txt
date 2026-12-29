@@ -1,0 +1,10 @@
+# CatchableSystem | Throwing
+Files:
+  [Shared] Content.Shared/Throwing/CatchableSystem.cs
+Deps: EntityWhitelistSystem _whitelist, IGameTiming _timing, INetManager _net, SharedAudioSystem _audio, SharedHandsSystem _hands, SharedPopupSystem _popup, ThrownItemSystem _thrown
+Queries: CombatModeComponent _combatModeQuery, HandsComponent _handsQuery
+Sub: [CatchableComponent] ThrowDoHitEvent->OnDoHit
+Raise: CatchAttemptEvent
+## Internals
+  void Initialize()
+  void OnDoHit(Entity<CatchableComponent> ent, ref ThrowDoHitEvent args)

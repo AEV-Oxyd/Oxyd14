@@ -1,0 +1,16 @@
+# ConfigurationSystem (ConfigurationSystem, SharedConfigurationSystem) | Configurable
+Files:
+  [Shared] Content.Shared/Configurable/SharedConfigurationSystem.cs
+  [Client] Content.Client/Configurable/ConfigurationSystem.cs
+Deps: SharedToolSystem _toolSystem, SharedUserInterfaceSystem _uiSystem
+Sub: [ConfigurationComponent] AfterAutoHandleStateEvent->OnConfigurationState, [ConfigurationComponent] ConfigurationUpdatedMessage->OnUpdate, [ConfigurationComponent] ContainerIsInsertingAttemptEvent->OnInsert, [ConfigurationComponent] InteractUsingEvent->OnInteractUsing
+Raise: ConfigurationUpdatedEvent
+## Internals
+[Shared]
+  void Initialize()
+  void OnInteractUsing(EntityUid uid, ConfigurationComponent component, InteractUsingEvent args)
+  void OnUpdate(EntityUid uid, ConfigurationComponent component, ConfigurationUpdatedMessage args)
+  void OnInsert(EntityUid uid, ConfigurationComponent component, ContainerIsInsertingAttemptEvent args)
+[Client]
+  void Initialize()
+  void OnConfigurationState(Entity<ConfigurationComponent> ent, ref AfterAutoHandleStateEvent args)

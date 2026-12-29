@@ -1,0 +1,12 @@
+# ClientAnomalySystem | Anomaly
+Files:
+  [Client] Content.Client/Anomaly/ClientAnomalySystem.cs
+Deps: FloatingVisualizerSystem _floating, IGameTiming _timing, SpriteSystem _sprite
+Sub: [AnomalyComponent] AnimationCompletedEvent->OnAnimationComplete, [AnomalyComponent] AppearanceChangeEvent->OnAppearanceChanged, [AnomalyComponent] ComponentStartup->OnStartup, [AnomalySupercriticalComponent] ComponentShutdown->OnShutdown
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, AnomalyComponent component, ComponentStartup args)
+  void OnAnimationComplete(EntityUid uid, AnomalyComponent component, AnimationCompletedEvent args)
+  void OnAppearanceChanged(EntityUid uid, AnomalyComponent component, ref AppearanceChangeEvent args)
+  void Update(float frameTime)
+  void OnShutdown(Entity<AnomalySupercriticalComponent> ent, ref ComponentShutdown args)

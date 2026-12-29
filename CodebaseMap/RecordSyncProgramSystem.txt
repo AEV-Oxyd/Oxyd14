@@ -1,0 +1,15 @@
+# RecordSyncProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/RecordSyncProgramSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, NetworkCoreOsSystem _networkCore, OxydComputerSystem _computer, UserInterfaceSystem _ui
+Queries: ProgramComponent _programQuery
+Sub: [RecordSyncProgramComponent] ProgramActivatedEvent->OnActivated, [RecordSyncProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  void UpdateUi(EntityUid progUid)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<RecordSyncProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<RecordSyncProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnBuiOpened(Entity<RecordSyncProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnActionMessage(Entity<RecordSyncProgramComponent> ent, ref RecordSyncActionMessage msg)
+  bool TryGetRecordSyncServer(EntityUid compUid, out Entity<DataServerComponent> dsEnt)

@@ -5,6 +5,8 @@ using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Audio;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
 using Content.Shared.DeviceNetwork.Events;
 using Content.Shared.Examine;
 using Content.Shared.Machines.Components;
@@ -15,6 +17,9 @@ using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Power.Generation.Teg;
 using Content.Shared.Rounding;
+using Content.Shared.Verbs;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.Server.Power.Generation.Teg;
 
@@ -46,6 +51,23 @@ namespace Content.Server.Power.Generation.Teg;
 /// <seealso cref="TegSensorPayload"/>
 public sealed partial class TegSystem : EntitySystem
 {
+    // 1. EntitySystem dependencies
+    [Dependency] private IPrototypeManager _prototype = default!;
+    [Dependency] private DamageableSystem _damageable = default!;
+    [Dependency] private DeviceNetworkSystem _deviceNetwork = default!;
+    [Dependency] private SharedAmbientSoundSystem _ambientSound = default!;
+    [Dependency] private SharedAtmosphereSystem _atmosphere = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
+    [Dependency] private SharedPointLightSystem _pointLight = default!;
+    [Dependency] private SharedPowerReceiverSystem _receiver = default!;
+    [Dependency] private SharedMultipartMachineSystem _multipart = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    // 2. EntityQuery dependencies
+    [Dependency] private EntityQuery<NodeContainerComponent> _nodeContainerQuery;
+    [Dependency] private EntityQuery<MultipartMachineComponent> _multipartQuery;
+
+    // 4. Constant values
     /// <summary>
     /// Node name for the inlet pipe of a circulator.
     /// </summary>
@@ -56,16 +78,7 @@ public sealed partial class TegSystem : EntitySystem
     /// </summary>
     private const string NodeNameOutlet = "outlet";
 
-    [Dependency] private DeviceNetworkSystem _deviceNetwork = default!;
-    [Dependency] private SharedAmbientSoundSystem _ambientSound = default!;
-    [Dependency] private SharedAtmosphereSystem _atmosphere = default!;
-    [Dependency] private SharedAppearanceSystem _appearance = default!;
-    [Dependency] private SharedPointLightSystem _pointLight = default!;
-    [Dependency] private SharedPowerReceiverSystem _receiver = default!;
-    [Dependency] private SharedMultipartMachineSystem _multipart = default!;
-
-    [Dependency] private EntityQuery<NodeContainerComponent> _nodeContainerQuery;
-    [Dependency] private EntityQuery<MultipartMachineComponent> _multipartQuery;
+    // 7. Methods
 
     [SubscribeLocalEvent]
     private void GeneratorExamined(EntityUid uid, TegGeneratorComponent component, ref ExaminedEvent args)
@@ -107,6 +120,12 @@ public sealed partial class TegSystem : EntitySystem
 
         var (inletA, outletA) = GetPipes(circA.Value);
         var (inletB, outletB) = GetPipes(circB.Value);
+
+        var maxInputTemp = 0f;
+        if (inletA.Air.TotalMoles > Atmospherics.GasMinMoles)
+            maxInputTemp = MathF.Max(maxInputTemp, inletA.Air.Temperature);
+        if (inletB.Air.TotalMoles > Atmospherics.GasMinMoles)
+            maxInputTemp = MathF.Max(maxInputTemp, inletB.Air.Temperature);
 
         var (airA, δpA) = GetCirculatorAirTransfer(inletA.Air, outletA.Air);
         var (airB, δpB) = GetCirculatorAirTransfer(inletB.Air, outletB.Air);
@@ -166,6 +185,9 @@ public sealed partial class TegSystem : EntitySystem
             }
         }
 
+        if (component.MaxPowerOutput >= 0f)
+            electricalEnergy = MathF.Min(electricalEnergy, component.MaxPowerOutput * args.dt);
+
         component.LastGeneration = electricalEnergy;
 
         // Turn energy (at atmos tick rate) into wattage.
@@ -174,8 +196,11 @@ public sealed partial class TegSystem : EntitySystem
         // Add ramp factor. This magics slight power into existence, but allows us to ramp up.
         // Also apply an exponential moving average to smooth out fluttering, as it was causing
         // seizures.
-        supplier.MaxSupply = component.PowerSmoothingFactor * (power * component.RampFactor) +
-                             (1 - component.PowerSmoothingFactor) * supplier.MaxSupply;
+        var maxSupply = component.PowerSmoothingFactor * (power * component.RampFactor) +
+                        (1 - component.PowerSmoothingFactor) * supplier.MaxSupply;
+        if (component.MaxPowerOutput >= 0f)
+            maxSupply = MathF.Min(maxSupply, component.MaxPowerOutput);
+        supplier.MaxSupply = maxSupply;
 
         var circAComp = Comp<TegCirculatorComponent>(circA.Value);
         var circBComp = Comp<TegCirculatorComponent>(circB.Value);
@@ -187,6 +212,20 @@ public sealed partial class TegSystem : EntitySystem
 
         _atmosphere.Merge(outletA.Air, airA);
         _atmosphere.Merge(outletB.Air, airB);
+
+        if (maxInputTemp >= component.OverheatTemperature)
+        {
+            var excess = maxInputTemp - component.OverheatTemperature;
+            var multiplier = component.OverheatDamageTempScale > 0f
+                ? 1f + excess / component.OverheatDamageTempScale
+                : 1f;
+            var damageAmount = component.OverheatDamagePerSecond * multiplier * args.dt;
+            var damage = new DamageSpecifier(_prototype.Index(component.OverheatDamageType), damageAmount);
+            _damageable.TryChangeDamage(uid, damage, ignoreResistances: true);
+
+            if (TerminatingOrDeleted(uid))
+                return;
+        }
 
         UpdateAppearance(uid, component, powerReceiver);
     }
@@ -329,6 +368,25 @@ public sealed partial class TegSystem : EntitySystem
         var outlet = (PipeNode) nodeContainer.Nodes[NodeNameOutlet];
 
         return (inlet, outlet);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCirculatorGetVerbs(Entity<TegCirculatorComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+    {
+        if (!args.CanAccess || !args.CanInteract)
+            return;
+
+        args.Verbs.Add(new AlternativeVerb
+        {
+            Text = Loc.GetString("teg-circulator-flip-verb"),
+            Icon = new SpriteSpecifier.Texture(new ResPath("/Textures/Interface/VerbIcons/flip.svg.192dpi.png")),
+            DoContactInteraction = true,
+            Act = () =>
+            {
+                var xform = Transform(ent.Owner);
+                _transform.SetLocalRotation(ent.Owner, xform.LocalRotation.Opposite());
+            },
+        });
     }
 
     [SubscribeLocalEvent]

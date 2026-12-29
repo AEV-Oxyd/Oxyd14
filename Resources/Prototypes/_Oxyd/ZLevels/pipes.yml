@@ -1,0 +1,34 @@
+- type: entity
+  parent: GasPipeBase
+  id: GasPipeVertical
+  name: vertical gas pipe riser
+  description: A vertical atmospheric conduit connecting pipe networks across adjacent decks.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: NodeContainer
+    nodes:
+      pipe:
+        !type:VerticalPipeNode
+        nodeGroupID: Pipe
+        pipeDirection: Fourway
+        volume: 100
+        up: true
+        down: true
+  - type: Sprite
+    sprite: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
+    layers:
+    - sprite: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
+      state: pipeFourway
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+  - type: ZRiserVisualizer
+    upState: pipe_up
+    downState: pipe_down
+    usePipeColor: true
+  - type: AtmosPipeLayers
+    pipeLayer: 0
+    spriteLayersRsiPaths:
+      enum.PipeVisualLayers.Pipe:
+        Primary: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
+        Secondary: _Oxyd/Structures/ZLevels/pipe_vertical.rsi
+        Tertiary: _Oxyd/Structures/ZLevels/pipe_vertical.rsi

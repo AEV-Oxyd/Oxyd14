@@ -1,0 +1,6 @@
+# XAETelepathicSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAETelepathicSystem.cs
+Deps: EntityLookupSystem _lookup, IRobustRandom _random, SharedPopupSystem _popupSystem
+## Internals
+  [protected] void OnActivated(Entity<XAETelepathicComponent> ent, ref XenoArtifactNodeActivatedEvent args)

@@ -1,0 +1,21 @@
+# IdCardConsoleSystem (IdCardConsoleSystem, SharedIdCardConsoleSystem) | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/SharedIdCardConsoleSystem.cs
+  [Server] Content.Server/Access/Systems/IdCardConsoleSystem.cs
+  [Client] Content.Client/Access/IdCardConsoleSystem.cs
+Deps: AccessReaderSystem _accessReader, AccessSystem _access, ChatSystem _chat, IConfigurationManager _cfgManager, IRobustRandom _random, ISharedAdminLogManager _adminLogger, IdCardSystem _idCard, ItemSlotsSystem _itemSlotsSystem, SharedContainerSystem _container, StationRecordsSystem _record, ThrowingSystem _throwing, UserInterfaceSystem _userInterface
+Sub: [IdCardConsoleComponent] ComponentInit->OnComponentInit, [IdCardConsoleComponent] ComponentRemove->OnComponentRemove, [IdCardConsoleComponent] ComponentStartup->UpdateUserInterface, [IdCardConsoleComponent] DamageDealtEvent->OnDamageDealt, [IdCardConsoleComponent] EntInsertedIntoContainerMessage->UpdateUserInterface, [IdCardConsoleComponent] EntRemovedFromContainerMessage->UpdateUserInterface, [IdCardConsoleComponent] MachineDeconstructedEvent->OnMachineDeconstructed, [IdCardConsoleComponent] WriteToTargetIdMessage->OnWriteToTargetIdMessage
+## Internals
+[Shared]
+  void Initialize()
+  void OnComponentInit(EntityUid uid, IdCardConsoleComponent component, ComponentInit args)
+  void OnComponentRemove(EntityUid uid, IdCardConsoleComponent component, ComponentRemove args)
+[Server]
+  void Initialize()
+  void OnWriteToTargetIdMessage(EntityUid uid, IdCardConsoleComponent component, WriteToTargetIdMessage args)
+  void UpdateUserInterface(EntityUid uid, IdCardConsoleComponent component, EntityEventArgs args)
+  void TryWriteToTargetId(EntityUid uid, string newFullName, string newJobTitle, List<ProtoId<AccessLevelPrototype>> newAccessList, ProtoId<JobPrototype>? newJobProto, EntityUid player, IdCardConsoleComponent? component = null)
+  bool PrivilegedIdIsAuthorized(EntityUid uid, IdCardConsoleComponent component, [NotNullWhen(true)] out EntityUid? id)
+  void UpdateStationRecord(EntityUid uid, EntityUid targetId, string newFullName, string newJobTitle, JobPrototype? newJobProto)
+  void OnMachineDeconstructed(Entity<IdCardConsoleComponent> entity, ref MachineDeconstructedEvent args)
+  void OnDamageDealt(Entity<IdCardConsoleComponent> entity, ref DamageDealtEvent args)

@@ -1,0 +1,6 @@
+# PuddleMessVariationPassSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/VariationPass/PuddleMessVariationPassSystem.cs
+Deps: PuddleSystem _puddle
+## Internals
+  [protected] void ApplyVariation(Entity<PuddleMessVariationPassComponent> ent, ref StationVariationPassEvent args)

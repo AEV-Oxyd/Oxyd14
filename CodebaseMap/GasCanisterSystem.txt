@@ -1,0 +1,38 @@
+# GasCanisterSystem (GasCanisterSystem, SharedGasCanisterSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Piping/Unary/Systems/SharedGasCanisterSystem.cs
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasCanisterSystem.cs
+  [Client] Content.Client/Atmos/Piping/Unary/Systems/GasCanisterSystem.cs
+Deps: AtmosphereSystem _atmos, ISharedAdminLogManager AdminLogger, ItemSlotsSystem _slots, NodeContainerSystem _nodeContainer, SharedAppearanceSystem _appearance, SharedPopupSystem _popup, SharedUserInterfaceSystem UI
+Sub: [GasCanisterComponent] AfterAutoHandleStateEvent->OnGasState, [GasCanisterComponent] BoundUIOpenedEvent->OnCanisterUIOpened, [GasCanisterComponent] ComponentStartup->OnCanisterStartup, [GasCanisterComponent] EntInsertedIntoContainerMessage->OnCanisterContainerModified, [GasCanisterComponent] EntRemovedFromContainerMessage->OnCanisterContainerModified, [GasCanisterComponent] GasAnalyzerScanEvent->OnAnalyzed, [GasCanisterComponent] GasCanisterChangeReleasePressureMessage->OnCanisterChangeReleasePressure, [GasCanisterComponent] GasCanisterChangeReleaseValveMessage->OnCanisterChangeReleaseValve, [GasCanisterComponent] GasCanisterHoldingTankEjectMessage->OnHoldingTankEjectMessage, [GasCanisterComponent] ItemSlotInsertAttemptEvent->OnCanisterInsertAttempt, [GasCanisterComponent] MapInitEvent->OnCanisterMapInit, [GasCanisterComponent] PriceCalculationEvent->CalculateCanisterPrice
+## Public
+  void PurgeContents(EntityUid uid, GasCanisterComponent? canister = null, TransformComponent? transform = null) // Completely dumps the content of the canister into the world.
+  void MixContainerWithPipeNet(GasMixture containerAir, GasMixture pipeNetAir) // Mix air from a gas container into a pipe net. Useful for anything that uses connector p...
+## Internals
+[Shared]
+  void Initialize()
+  void OnCanisterUIOpened(Entity<GasCanisterComponent> ent, ref BoundUIOpenedEvent args)
+  void OnCanisterMapInit(Entity<GasCanisterComponent> ent, ref MapInitEvent args)
+  void OnCanisterStartup(Entity<GasCanisterComponent> ent, ref ComponentStartup args)
+  void OnCanisterContainerModified(EntityUid uid, GasCanisterComponent component, ContainerModifiedMessage args)
+  string GetContainedGasesString(Entity<GasCanisterComponent> canister)
+  void OnHoldingTankEjectMessage(EntityUid uid, GasCanisterComponent canister, GasCanisterHoldingTankEjectMessage args)
+  void OnCanisterChangeReleasePressure(EntityUid uid, GasCanisterComponent canister, GasCanisterChangeReleasePressureMessage args)
+  void OnCanisterChangeReleaseValve(Entity<GasCanisterComponent> entity, ref GasCanisterChangeReleaseValveMessage args)
+  [protected] void ToggleValve(Entity<GasCanisterComponent> entity, EntityUid? user = null)
+  [protected] void ToggleValve(Entity<GasCanisterComponent> entity, bool open, EntityUid? user = null)
+  void OnCanisterInsertAttempt(EntityUid uid, GasCanisterComponent component, ref ItemSlotInsertAttemptEvent args)
+  [protected] void UpdateAppearance(Entity<GasCanisterComponent> entity)
+[Server]
+  void Initialize()
+  [protected] void DirtyUI(EntityUid uid, GasCanisterComponent? canister = null, NodeContainerComponent? nodeContainer = null)
+  [protected] void SafetyMeasures(Entity<GasCanisterComponent> entity)
+  void ToggleSafetyValve(Entity<GasCanisterComponent> entity, bool open)
+  [protected] void DeviceUpdated(Entity<GasCanisterComponent> entity, ref AtmosDeviceUpdateEvent args)
+  void CalculateCanisterPrice(EntityUid uid, GasCanisterComponent component, ref PriceCalculationEvent args)
+  void OnAnalyzed(EntityUid uid, GasCanisterComponent canisterComponent, GasAnalyzerScanEvent args)
+[Client]
+  void Initialize()
+  [protected] void DeviceUpdated(Entity<GasCanisterComponent> entity, ref AtmosDeviceUpdateEvent args)
+  void OnGasState(Entity<GasCanisterComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void DirtyUI(EntityUid uid, GasCanisterComponent? component = null, NodeContainerComponent? nodes = null)

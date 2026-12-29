@@ -1,0 +1,8 @@
+# ReplacementImplantSystem | Implants
+Files:
+  [Shared] Content.Shared/Implants/ReplacementImplantSystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedContainerSystem _container
+Sub: [ReplacementImplantComponent] ImplantImplantedEvent->OnImplantImplanted
+## Internals
+  void Initialize()
+  void OnImplantImplanted(Entity<ReplacementImplantComponent> ent, ref ImplantImplantedEvent args)

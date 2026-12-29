@@ -1,0 +1,11 @@
+# ShowHealthIconsSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ShowHealthIconsSystem.cs
+Sub: [InjurableComponent] GetStatusIconsEvent->OnGetStatusIconsEvent, [ShowHealthIconsComponent] AfterAutoHandleStateEvent->OnHandleState
+## Internals
+  void Initialize()
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<ShowHealthIconsComponent> component)
+  [protected] void DeactivateInternal()
+  void OnHandleState(Entity<ShowHealthIconsComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnGetStatusIconsEvent(Entity<InjurableComponent> entity, ref GetStatusIconsEvent args)
+  IReadOnlyList<StatusIconPrototype> DecideHealthIcons(Entity<InjurableComponent> entity)

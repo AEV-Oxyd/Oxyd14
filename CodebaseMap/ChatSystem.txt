@@ -1,0 +1,80 @@
+# ChatSystem (ChatSystem, SharedChatSystem) | _Oxyd/Chat
+Files:
+  [Shared] Content.Shared/Chat/SharedChatSystem.{cs, Emote.cs}
+  [Server] Content.Server/Chat/Systems/ChatSystem.{cs, Announcements.cs, PrivateAPI.cs, Utility.cs}, Content.Server/_Oxyd/Chat/ChatSystem.Language.cs
+  [Client] Content.Client/Chat/ChatSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, EntityWhitelistSystem _whitelist, ExamineSystemShared _examineSystem, IAdminLogManager _adminLogger, IAdminManager _adminManager, IChatManager _chatManager, IChatSanitizationManager _sanitizer, IConfigurationManager Config/_configurationManager, IGameTiming timing, INetManager _net, IPlayerManager _playerManager, IReplayRecordingManager _replay, IRobustRandom Random/_random, ISharedPlayerManager _player, MobStateSystem _mobStateSystem, ReplacementAccentSystem _wordreplacement, ServerStationSystem _stationSystem, SharedAudioSystem _audio, SharedPopupSystem _popup
+Queries: GhostHearingComponent _ghostHearingQuery, LanguageKnowledgeComponent langquery
+Sub: ChatLinkClickedRequestEvent->OnChatMessageLinkClicked, GameRunLevelChangedEvent->OnGameChange, PrototypesReloadedEventArgs->OnPrototypeReload, RoundEndMessageEvent->LanguageInitialize, RoundStartingEvent->LanguageInitialize
+Raise: BeforeEmoteEvent, CheckIgnoreSpeechBlockerEvent, EmoteEvent, EntitySpokeEvent, ExpandICChatRecipientsEvent, GetDefaultRadioChannelEvent, InGameOocMessageAttemptEvent, TransformSpeakerNameEvent
+## Public
+[Shared]
+  bool TryEmoteWithChat(EntityUid source, string emoteId, ChatTransmitRange range = ChatTransmitRange.Normal, bool hideLog = false, string? nameOverride = null, bool ignoreActionBlocker = false, bool forceEmote = false) // Makes the selected entity emote using the given EmotePrototype and sends a message to c...
+  bool TryEmoteWithChat(EntityUid source, EmotePrototype emote, ChatTransmitRange range = ChatTransmitRange.Normal, bool hideLog = false, string? nameOverride = null, bool ignoreActionBlocker = false, bool forceEmote = false) // Makes the selected entity emote using the given EmotePrototype and sends a message to c...
+  bool TryEmoteWithoutChat(EntityUid uid, string emoteId, bool ignoreActionBlocker = false) // Makes the selected entity emote using the given EmotePrototype without sending any mess...
+  bool TryEmoteWithoutChat(EntityUid uid, EmotePrototype proto, bool ignoreActionBlocker = false) // Makes the selected entity emote using the given EmotePrototype without sending any mess...
+  bool TryPlayEmoteSound(EntityUid uid, EmoteSoundsPrototype? proto, EmotePrototype emote, AudioParams? audioParams = null) // Tries to find and play the relevant emote sound in an emote sounds collection.
+  bool TryPlayEmoteSound(EntityUid uid, EmoteSoundsPrototype? proto, string emoteId, AudioParams? audioParams = null) // Tries to find and play the relevant emote sound in an emote sounds collection.
+  bool AllowedToUseEmote(EntityUid source, EmotePrototype emote) // Checks if we can use this emote based on the emotes whitelist, blacklist, and availabil...
+  [protected] void OnPrototypeReload(PrototypesReloadedEventArgs obj)
+  SpeechVerbPrototype GetSpeechVerb(EntityUid source, string message, SpeechComponent? speech = null) // Attempts to find an applicable SpeechVerbPrototype for a speaking entity's message. If...
+  void GetRadioKeycodePrefix(EntityUid source, string input, out string output, out string prefix) // Splits the input message into a radio prefix part and the rest to preserve it during sa...
+  bool TryProcessRadioMessage(EntityUid source, string input, out string output, out RadioChannelPrototype? channel, bool quiet = false) // Attempts to resolve radio prefixes in chat messages (e.g., remove a leading ":e" and re...
+  string SanitizeMessageCapital(string message)
+  string SanitizeMessageCapitalizeTheWordI(string message, string theWordI = "i")
+  string SanitizeAnnouncement(string message, int maxLength = 0, int maxNewlines = 2)
+  string InjectTagInsideTag(ChatMessage message, string outerTag, string innerTag, string? tagValue = null, params (string Key, string Value)[]? tagParameters) // Injects a tag inside the first found instance of a specific outerTag string in a ChatMe...
+[Server]
+  void DispatchGlobalAnnouncement(string message, string? sender = null, bool playSound = true, SoundSpecifier? announcementSound = null, Color? colorOverride = null, string? signature = null)
+  void DispatchFilteredAnnouncement(Filter filter, string message, EntityUid? source = null, string? sender = null, bool playSound = true, SoundSpecifier? announcementSound = null, Color? colorOverride = null, string? signature = null)
+  void DispatchStationAnnouncement(EntityUid source, string message, string? sender = null, bool playDefaultSound = true, SoundSpecifier? announcementSound = null, Color? colorOverride = null, string? signature = null)
+  string TransformSpeech(EntityUid sender, string message)
+  bool CheckIgnoreSpeechBlocker(EntityUid sender, bool ignoreBlocker)
+  string SanitizeMessageReplaceWords(string message)
+  string BuildGibberishString(IReadOnlyList<char> charOptions, int length)
+  void TrySendInGameICMessage(EntityUid source, string message, InGameICChatType desiredType, bool hideChat, bool hideLog = false, IConsoleShell? shell = null, ICommonSession? player = null, string? nameOverride = null, bool checkRadioPrefix = true, bool ignoreActionBlocker = false)
+  void TrySendInGameICMessage(EntityUid source, string message, InGameICChatType desiredType, ChatTransmitRange range, bool hideLog = false, IConsoleShell? shell = null, ICommonSession? player = null, string? nameOverride = null, bool checkRadioPrefix = true, bool ignoreActionBlocker = false)
+  void TrySendInGameOOCMessage(EntityUid source, string message, InGameOOCChatType type, bool hideChat, IConsoleShell? shell = null, ICommonSession? player = null)
+  void LanguageInitialize(RoundStartingEvent ev)
+  void LanguageInitialize(RoundEndMessageEvent ev)
+  void LanguagePrototypesInitialize()
+  void LanguageCachesBake(int count)
+  MessageData BuildMessage(EntityUid speaker, string message, ChatTransmitRange range, InGameICChatType category, ProtoId<LanguagePrototype> defaultLang, HashSet<ProtoId<LanguagePrototype>> validLanguages)
+  List<MessageBlock> BuildLanguageBlocks(string message, ProtoId<LanguagePrototype> defaultLang, HashSet<ProtoId<LanguagePrototype>> validLanguages) // Message is assumed to have already been processed for the radio string
+  string generateWord(string original, ProtoId<LanguagePrototype> language)
+  string getWord(ReadOnlySpan<char> original, ProtoId<LanguagePrototype> language)
+  string CreateNonSpeakerMessage(ReadOnlySpan<char> message, ProtoId<LanguagePrototype> language) // Assumed to be a message stripped of all radio+languge markers
+## Internals
+[Shared]
+  void CacheEmotes()
+  [protected] bool TryEmoteChatInput(EntityUid source, string textInput)
+  bool TryInvokeEmoteEvent(EntityUid uid, EmotePrototype proto)
+  string TrimPunctuation(string textInput)
+  void Initialize()
+  void OnChatMessageLinkClicked(ChatLinkClickedRequestEvent msg, EntitySessionEventArgs args)
+  void CacheRadios()
+  string OopsConcat(string a, string b)
+[Server]
+  string WrapAnnouncement(string sender, string message, string? signature)
+  void SendEntitySpeak(MessageData msg, string? nameOverride, bool hideLog = false, bool ignoreActionBlocker = false)
+  void SendEntityWhisper(MessageData msg, RadioChannelPrototype? channel, string? nameOverride, bool hideLog = false, bool ignoreActionBlocker = false)
+  [protected] void SendEntityEmote(EntityUid source, string action, ChatTransmitRange range, string? nameOverride, bool hideLog = false, bool checkEmote = true, bool ignoreActionBlocker = false, NetUserId? author = null)
+  void SendLOOC(EntityUid source, ICommonSession player, string message, bool hideChat)
+  void SendDeadChat(EntityUid source, ICommonSession player, string message, bool hideChat)
+  bool MessageRangeHideChatForReplay(ChatTransmitRange range)
+  MessageRangeCheckResult MessageRangeCheck(ICommonSession session, ICChatRecipientData data, ChatTransmitRange range)
+  void SendInVoiceRange(ChatChannel channel, string message, string wrappedMessage, EntityUid source, ChatTransmitRange range, NetUserId? author = null)
+  bool CanSendInGame(string message, IConsoleShell? shell = null, ICommonSession? player = null)
+  string SanitizeInGameICMessage(EntityUid source, string message, out string? emoteStr, bool capitalize = true, bool punctuate = false, bool capitalizeTheWordI = true)
+  string SanitizeInGameOOCMessage(string message)
+  IEnumerable<INetChannel> GetDeadChatClients()
+  string SanitizeMessagePeriod(string message)
+  Dictionary<ICommonSession, ICChatRecipientData> GetRecipients(EntityUid source, float voiceGetRange)
+  string ObfuscateMessageReadability(string message, float chance)
+  void Initialize()
+  void OnLoocEnabledChanged(bool val)
+  void OnDeadLoocEnabledChanged(bool val)
+  void OnCritLoocEnabledChanged(bool val)
+  void OnDeadChatEnabledChanged(bool val)
+  void OnGameChange(GameRunLevelChangedEvent ev)
+  void Update(float frameTime)

@@ -1,0 +1,7 @@
+# AccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/AccentSystem.cs
+Sub: TransformSpeechEvent->AccentHandler
+Raise: AccentGetEvent
+## Internals
+  void AccentHandler(TransformSpeechEvent args)

@@ -1,0 +1,6 @@
+# ExpendableLightVisualsSystem | Light
+Files:
+  [Client] Content.Client/Light/EntitySystems/ExpendableLightSystem.cs
+Deps: LightBehaviorSystem _lightBehavior, PointLightSystem _pointLightSystem
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, ExpendableLightComponent comp, ref AppearanceChangeEvent args)

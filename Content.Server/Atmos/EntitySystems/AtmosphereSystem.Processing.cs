@@ -38,10 +38,12 @@ namespace Content.Server.Atmos.EntitySystems
                 return tile;
 
             if (invalidateNew)
-                atmosphere.InvalidatedCoords.Add(index);
+                InvalidateTile((owner, atmosphere), index);
 
             tile.GridIndex = owner;
             tile.GridIndices = index;
+            if (_multiZDeckQuery.TryComp(owner, out var deck))
+                tile.DeckZ = deck.Depth;
             return tile;
         }
 
@@ -68,16 +70,35 @@ namespace Content.Server.Atmos.EntitySystems
             if (!atmosphere.ProcessingPaused)
             {
                 atmosphere.CurrentRunInvalidatedTiles.Clear();
-                atmosphere.CurrentRunInvalidatedTiles.EnsureCapacity(atmosphere.InvalidatedCoords.Count);
+                atmosphere.CurrentRunInvalidatedTiles.EnsureCapacity(
+                    atmosphere.InvalidatedCoords.Count + atmosphere.MultiZInvalidatedCoords.Count);
+
                 foreach (var indices in atmosphere.InvalidatedCoords)
                 {
                     var tile = GetOrNewTile(uid, atmosphere, indices, invalidateNew: false);
                     atmosphere.CurrentRunInvalidatedTiles.Enqueue(tile);
 
                     // Update tile.IsSpace and tile.MapAtmosphere, and tile.AirtightData.
-                    UpdateTileData(ent, mapAtmos, tile);
+                    UpdateTileData(ent, mapAtmos, tile, atmosphere);
                 }
                 atmosphere.InvalidatedCoords.Clear();
+
+                if (atmosphere.MultiZInvalidatedCoords.Count > 0)
+                {
+                    foreach (var (deckUid, indices) in atmosphere.MultiZInvalidatedCoords)
+                    {
+                        if (TerminatingOrDeleted(deckUid) || !TryResolveDeckAtmosEntity(deckUid, out var deckEnt))
+                            continue;
+
+                        var tile = GetOrNewTile(deckUid, deckEnt.Comp1, indices, invalidateNew: false);
+                        atmosphere.CurrentRunInvalidatedTiles.Enqueue(tile);
+
+                        TryComp(deckEnt.Comp4.MapUid, out MapAtmosphereComponent? deckMapAtmos);
+                        UpdateTileData(deckEnt, deckMapAtmos, tile, atmosphere);
+                    }
+
+                    atmosphere.MultiZInvalidatedCoords.Clear();
+                }
 
                 if (_simulationStopwatch.Elapsed.TotalMilliseconds >= AtmosMaxProcessTime)
                     return false;
@@ -86,9 +107,19 @@ namespace Content.Server.Atmos.EntitySystems
             var number = 0;
             while (atmosphere.CurrentRunInvalidatedTiles.TryDequeue(out var tile))
             {
-                DebugTools.Assert(atmosphere.Tiles.GetValueOrDefault(tile.GridIndices) == tile);
-                UpdateAdjacentTiles(ent, tile, activate: true);
-                UpdateTileAir(ent, tile, volume);
+                var tileDeckEnt = ent;
+                var tileVolume = volume;
+                if (tile.GridIndex != uid)
+                {
+                    if (!TryResolveDeckAtmosEntity(tile.GridIndex, out tileDeckEnt))
+                        continue;
+
+                    tileVolume = GetVolumeForTiles(tileDeckEnt.Comp3);
+                }
+
+                DebugTools.Assert(tileDeckEnt.Comp1.Tiles.GetValueOrDefault(tile.GridIndices) == tile);
+                UpdateAdjacentTiles(tileDeckEnt, tile, activate: true, schedulerAtmos: atmosphere);
+                UpdateTileAir(tileDeckEnt, tile, tileVolume);
                 InvalidateVisuals(ent, tile);
 
                 if (number++ < InvalidCoordinatesLagCheckIterations)
@@ -115,7 +146,7 @@ namespace Content.Server.Atmos.EntitySystems
                 atmos.PossiblyDisconnectedTiles.Add(tile);
             }
 
-            for (var i = 0; i < Atmospherics.Directions; i++)
+            for (var i = 0; i < Atmospherics.CardinalDirections; i++)
             {
                 var direction = (AtmosDirection) (1 << i);
                 var indices = tile.GridIndices.Offset(direction);
@@ -146,7 +177,7 @@ namespace Content.Server.Atmos.EntitySystems
                     continue;
 
                 var connected = false;
-                for (var i = 0; i < Atmospherics.Directions; i++)
+                for (var i = 0; i < Atmospherics.CardinalDirections; i++)
                 {
                     var indices = tile.GridIndices.Offset((AtmosDirection) (1 << i));
                     if (_map.TryGetTile(ent.Comp3, indices, out var gridTile) && !gridTile.IsEmpty)
@@ -158,6 +189,8 @@ namespace Content.Server.Atmos.EntitySystems
 
                 if (!connected)
                 {
+                    UnlinkVerticalDirection(tile, 4);
+                    UnlinkVerticalDirection(tile, 5);
                     RemoveActiveTile(atmos, tile);
                     atmos.Tiles.Remove(tile.GridIndices);
                 }
@@ -173,16 +206,27 @@ namespace Content.Server.Atmos.EntitySystems
         private void UpdateTileData(
             Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> ent,
             MapAtmosphereComponent? mapAtmos,
-            TileAtmosphere tile)
+            TileAtmosphere tile,
+            GridAtmosphereComponent? schedulerAtmos = null)
         {
+            var scheduler = schedulerAtmos ?? ResolveSchedulerAtmosphere(ent.Comp1);
             var idx = tile.GridIndices;
             bool mapAtmosphere;
             if (_map.TryGetTile(ent.Comp3, idx, out var gTile) && !gTile.IsEmpty)
             {
                 var contentDef = (ContentTileDefinition) _tileDefinitionManager[gTile.TypeId];
-                mapAtmosphere = contentDef.MapAtmosphere;
+                mapAtmosphere = contentDef.MapAtmosphere && !IsInteriorVerticalVoid(ent.Owner, idx);
                 tile.ThermalConductivity = contentDef.ThermalConductivity;
                 tile.HeatCapacity = contentDef.HeatCapacity;
+                tile.NoGridTile = false;
+            }
+            else if (IsInteriorVerticalVoid(ent.Owner, idx))
+            {
+                // Empty/breached floor directly above an interior lower deck on the same MultiZGrid:
+                // holds simulated mutable air and mixes vertically with Deck(z-1) instead of spawning outer-space vacuum.
+                mapAtmosphere = false;
+                tile.ThermalConductivity = 0.4f;
+                tile.HeatCapacity = 10000f;
                 tile.NoGridTile = false;
             }
             else
@@ -201,7 +245,7 @@ namespace Content.Server.Atmos.EntitySystems
                 }
             }
 
-            UpdateAirtightData(ent.Owner, ent.Comp1, ent.Comp3, tile);
+            UpdateAirtightData(ent.Owner, scheduler, ent.Comp3, tile);
 
             if (mapAtmosphere)
             {
@@ -527,6 +571,35 @@ namespace Content.Server.Atmos.EntitySystems
                 TryRemoveDeltaPressureEntity(ent.AsNullable(), invalidEnt);
             }
 
+            // Also process sibling MultiZGrid decks' DeltaPressureEntities while MasterDeck runs.
+            if (_multiZDeckQuery.TryComp(ent.Owner, out var deckComp) &&
+                _multiZGridQuery.TryComp(deckComp.AssemblyUid, out var assembly))
+            {
+                foreach (var (_, siblingUid) in assembly.Decks)
+                {
+                    if (siblingUid == ent.Owner || !TryResolveDeckAtmosEntity(siblingUid, out var siblingEnt))
+                        continue;
+
+                    if (siblingEnt.Comp1.DeltaPressureEntities.Count == 0)
+                        continue;
+
+                    var siblingAtmos = siblingEnt.Comp1;
+                    siblingAtmos.DeltaPressureDamageResults.Clear();
+                    var sibJob = new DeltaPressureParallelBulkJob(this, siblingAtmos, 0, DeltaPressureParallelBatchSize);
+                    _parallel.ProcessNow(sibJob, siblingAtmos.DeltaPressureEntities.Count);
+
+                    while (siblingAtmos.DeltaPressureDamageResults.TryDequeue(out var sibRes))
+                    {
+                        PerformDamage(sibRes.Ent, sibRes.Pressure, sibRes.DeltaPressure);
+                    }
+
+                    while (_deltaPressureInvalidEntityQueue.TryDequeue(out var sibInvalid))
+                    {
+                        TryRemoveDeltaPressureEntity(siblingEnt.AsNullable(), sibInvalid);
+                    }
+                }
+            }
+
             return true;
         }
 
@@ -611,6 +684,29 @@ namespace Content.Server.Atmos.EntitySystems
                 if (_simulationStopwatch.Elapsed.TotalMilliseconds >= AtmosMaxProcessTime)
                 {
                     return false;
+                }
+            }
+
+            // Also tick AtmosDevices on sibling decks of the same MultiZGrid assembly.
+            if (_multiZDeckQuery.TryComp(ent.Owner, out var deckComp) &&
+                _multiZGridQuery.TryComp(deckComp.AssemblyUid, out var assembly))
+            {
+                var dt = RealAtmosTime();
+                foreach (var (_, siblingUid) in assembly.Decks)
+                {
+                    if (siblingUid == ent.Owner || !TryResolveDeckAtmosEntity(siblingUid, out var sibEnt))
+                        continue;
+
+                    if (sibEnt.Comp1.AtmosDevices.Count == 0 || sibEnt.Comp4.MapUid is not { } sibMapUid)
+                        continue;
+
+                    var sibMap = new Entity<MapAtmosphereComponent?>(sibMapUid, _mapAtmosQuery.CompOrNull(sibMapUid));
+                    var sibEv = new AtmosDeviceUpdateEvent(dt, (sibEnt.Owner, sibEnt.Comp1, sibEnt.Comp2), sibMap);
+                    foreach (var sibDevice in sibEnt.Comp1.AtmosDevices)
+                    {
+                        RaiseLocalEvent(sibDevice, ref sibEv);
+                        sibDevice.Comp.LastProcess = time;
+                    }
                 }
             }
 

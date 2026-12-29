@@ -1,0 +1,14 @@
+# ShakeableSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/ShakeableSystem.cs
+Deps: SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedPopupSystem _popup
+Sub: [ShakeableComponent] ShakeDoAfterEvent->OnShakeDoAfter
+Raise: AttemptShakeEvent, ShakeEvent
+## Public
+  bool TryStartShake(Entity<ShakeableComponent?> entity, EntityUid user) // Attempts to start the doAfter to shake the entity. Fails and returns false if the entit...
+  bool TryShake(Entity<ShakeableComponent?> entity, EntityUid? user = null) // Attempts to shake the entity, skipping the doAfter. Fails and returns false if the enti...
+  bool CanShake(Entity<ShakeableComponent?> entity, EntityUid? user = null) // Is it possible for the given user to shake the entity?
+## Internals
+  void Initialize()
+  void AddShakeVerb(EntityUid uid, ShakeableComponent component, GetVerbsEvent<Verb> args)
+  void OnShakeDoAfter(Entity<ShakeableComponent> entity, ref ShakeDoAfterEvent args)

@@ -1,0 +1,84 @@
+# StunSystem (SharedStunSystem, StunSystem) | Stunnable
+Files:
+  [Shared] Content.Shared/Stunnable/SharedStunSystem.{cs, Knockdown.cs, Visualizer.cs}
+  [Client] Content.Client/Stunnable/StunSystem.cs
+Deps: ActionBlockerSystem Blocker, AlertsSystem Alerts, EntityLookupSystem _entityLookup, EntityWhitelistSystem _entityWhitelist, IConfigurationManager _cfgManager, IGameTiming GameTiming, IRobustRandom _random, ISharedAdminLogManager _adminLogger, MovementSpeedModifierSystem _movementSpeedModifier, SharedAppearanceSystem Appearance, SharedAudioSystem _audio, SharedCombatModeSystem _combat, SharedDoAfterSystem DoAfter, SharedHandsSystem _hands, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedStaminaSystem Stamina, SpriteSystem _spriteSystem, StandingStateSystem _standingState, StatusEffectsSystem _status
+Queries: CrawlerComponent _crawlerQuery, FixturesComponent _fixtureQuery
+Sub: ForceStandUpEvent->OnForceStandup, [CrawlerComponent] DamageDealtEvent->OnDamaged, [CrawlerComponent] KnockedDownRefreshEvent->OnKnockdownRefresh, [GravityAffectedComponent] GetStandUpTimeEvent->OnGetStandUpTime, [GravityAffectedComponent] KnockDownAttemptEvent->OnKnockdownAttempt, [KnockdownStatusEffectComponent] StatusEffectAppliedEvent->OnKnockdownStatusApplied, [KnockedDownComponent] BuckleAttemptEvent->OnBuckleAttempt, [KnockedDownComponent] ComponentInit->OnKnockInit, [KnockedDownComponent] ComponentShutdown->OnKnockShutdown, [KnockedDownComponent] DidEquipHandEvent->OnHandEquipped, [KnockedDownComponent] DidUnequipHandEvent->OnHandUnequipped, [KnockedDownComponent] HandCountChangedEvent->OnHandCountChanged, [KnockedDownComponent] KnockedDownAlertEvent->OnKnockedDownAlert, [KnockedDownComponent] RefreshFrictionModifiersEvent->OnRefreshFriction, [KnockedDownComponent] RefreshMovementSpeedModifiersEvent->OnRefreshKnockedSpeed, [KnockedDownComponent] RejuvenateEvent->OnRejuvenate, [KnockedDownComponent] StandAttemptEvent->OnStandAttempt, [KnockedDownComponent] TileFrictionEvent->OnKnockedTileFriction, [KnockedDownComponent] TryStandDoAfterEvent->OnStandDoAfter, [KnockedDownComponent] WeightlessnessChangedEvent->OnWeightlessnessChanged, [MobStateComponent] MobStateChangedEvent->OnMobStateChanged, [StunOnContactComponent] StartCollideEvent->OnStunOnContactCollide, [StunVisualsComponent] AppearanceChangeEvent->OnAppearanceChanged, [StunVisualsComponent] ComponentInit->OnComponentInit, [StunVisualsComponent] MobStateChangedEvent->OnStunMobStateChanged, [StunVisualsComponent] SleepStateChangedEvent->OnSleepStateChanged, [StunnedComponent] AttackAttemptEvent->OnAttempt, [StunnedComponent] ChangeDirectionAttemptEvent->OnAttempt, [StunnedComponent] ComponentShutdown->OnStunShutdown, [StunnedComponent] ComponentStartup->UpdateCanMove, [StunnedComponent] DropAttemptEvent->OnAttempt, [StunnedComponent] InteractionAttemptEvent->OnAttemptInteract, [StunnedComponent] IsEquippingAttemptEvent->OnEquipAttempt, [StunnedComponent] IsUnequippingAttemptEvent->OnUnequipAttempt, [StunnedComponent] PickupAttemptEvent->OnAttempt, [StunnedComponent] ThrowAttemptEvent->OnAttempt, [StunnedComponent] UpdateCanMoveEvent->OnMoveAttempt, [StunnedComponent] UseAttemptEvent->OnAttempt, [StunnedStatusEffectComponent] StatusEffectAppliedEvent->OnStunStatusApplied, [StunnedStatusEffectComponent] StatusEffectRemovedEvent->OnStunStatusRemoved
+Raise: DropHandItemsEvent, ForceStandUpEvent, KnockDownAttemptEvent, KnockedDownEvent, KnockedDownRefreshEvent, StunEndAttemptEvent
+## Public
+[Shared]
+  void CancelKnockdownDoAfter(Entity<KnockedDownComponent?> entity) // Cancels the DoAfter of an entity with the KnockedDownComponent who is trying to stand.
+  void SetKnockdownTime(Entity<KnockedDownComponent?> entity, TimeSpan time) // Sets the time left of the knockdown timer to the inputted value.
+  void UpdateKnockdownTime(Entity<KnockedDownComponent?> entity, TimeSpan time, bool refresh = true) // Updates the knockdown timer of a knocked down entity with a given inputted time, then d...
+  void RefreshKnockdownTime(Entity<KnockedDownComponent?> entity, TimeSpan time) // Refreshes the amount of time an entity is knocked down to the inputted time, if it is g...
+  void AddKnockdownTime(Entity<KnockedDownComponent?> entity, TimeSpan time) // Adds our inputted time to an entity's knocked down timer, or sets it to the given time...
+  bool TryStanding(Entity<KnockedDownComponent?> entity)
+  bool KnockdownOver(Entity<KnockedDownComponent> entity)
+  bool TryStand(Entity<KnockedDownComponent> entity) // A variant of CanStand used when we're actually trying to stand. Main difference is this...
+  bool CanStand(Entity<KnockedDownComponent> entity) // Checks if an entity is able to stand, returns true if it can, returns false if it cannot.
+  void ForceStandUp(Entity<KnockedDownComponent?> entity, bool popUp = true)
+  void InitializeAppearance()
+  void TrySeeingStars(Entity<AppearanceComponent?> entity)
+  bool TryAddStunDuration(EntityUid uid, TimeSpan duration, bool visualized = false)
+  bool TryUpdateStunDuration(EntityUid uid, TimeSpan? duration, bool visualized = false)
+  bool TryCrawling(Entity<CrawlerComponent?> entity, TimeSpan? time, bool refresh = true, bool autoStand = true, bool drop = true, bool force = false) // Tries to knock an entity to the ground, but will fail if they aren't able to crawl. Use...
+  bool TryCrawling(Entity<CrawlerComponent?> entity, bool refresh = true, bool autoStand = true, bool drop = true, bool force = false) // An overload of TryCrawling which uses the default crawling time from the CrawlerCompone...
+  bool CanKnockdown(Entity<StandingStateComponent?> entity, ref TimeSpan? time, ref bool autoStand, ref bool drop, bool force = false) // Checks if we can knock down an entity to the ground...
+  bool TryKnockdown(Entity<CrawlerComponent?> entity, TimeSpan? time, bool refresh = true, bool autoStand = true, bool drop = true, bool force = false) // Knocks down the entity, making it fall to the ground.
+  bool TryAddParalyzeDuration(EntityUid uid, TimeSpan? duration, bool visualized = false)
+  bool TryUpdateParalyzeDuration(EntityUid uid, TimeSpan? duration, bool visualized = false)
+  bool TryUnstun(Entity<StunnedComponent?> entity)
+[Client]
+  Animation GetFatigueAnimation(SpriteComponent sprite, float frequency, int jitters, Vector2 minJitter, Vector2 maxJitter, float breathing, Vector2 startOffset, ref Vector2 lastJitter) // A simple fatigue animation, a mild modification of the jittering animation. The animati...
+## Internals
+[Shared]
+  void InitializeKnockdown()
+  void Update(float frameTime)
+  void OnRejuvenate(Entity<KnockedDownComponent> entity, ref RejuvenateEvent args)
+  void OnKnockInit(Entity<KnockedDownComponent> entity, ref ComponentInit args)
+  void OnKnockShutdown(Entity<KnockedDownComponent> entity, ref ComponentShutdown args)
+  void HandleToggleKnockdown(ICommonSession? session)
+  void ToggleKnockdown(Entity<CrawlerComponent?, KnockedDownComponent?> entity)
+  bool StandingBlocked(Entity<KnockedDownComponent> entity)
+  void OnForceStandup(ForceStandUpEvent msg, EntitySessionEventArgs args)
+  void OnKnockedDownAlert(Entity<KnockedDownComponent> entity, ref KnockedDownAlertEvent args)
+  bool TryForceStand(Entity<StaminaComponent?> entity, bool popUp)
+  bool IntersectingStandingColliders(Entity<TransformComponent?> entity)
+  void OnKnockdownRefresh(Entity<CrawlerComponent> entity, ref KnockedDownRefreshEvent args)
+  void OnWeightlessnessChanged(Entity<KnockedDownComponent> entity, ref WeightlessnessChangedEvent args)
+  void OnHandEquipped(Entity<KnockedDownComponent> entity, ref DidEquipHandEvent args)
+  void OnHandUnequipped(Entity<KnockedDownComponent> entity, ref DidUnequipHandEvent args)
+  void OnHandCountChanged(Entity<KnockedDownComponent> entity, ref HandCountChangedEvent args)
+  void OnKnockdownAttempt(Entity<GravityAffectedComponent> entity, ref KnockDownAttemptEvent args)
+  void OnGetStandUpTime(Entity<GravityAffectedComponent> entity, ref GetStandUpTimeEvent args)
+  void OnBuckleAttempt(Entity<KnockedDownComponent> entity, ref BuckleAttemptEvent args)
+  void OnRefreshKnockedSpeed(Entity<KnockedDownComponent> entity, ref RefreshMovementSpeedModifiersEvent args)
+  void OnKnockedTileFriction(Entity<KnockedDownComponent> entity, ref TileFrictionEvent args)
+  void OnRefreshFriction(Entity<KnockedDownComponent> entity, ref RefreshFrictionModifiersEvent args)
+  bool GetStarsData(Entity<StunVisualsComponent, StunnedComponent?> entity)
+  void OnStunMobStateChanged(Entity<StunVisualsComponent> entity, ref MobStateChangedEvent args)
+  void OnSleepStateChanged(Entity<StunVisualsComponent> entity, ref SleepStateChangedEvent args)
+  void Initialize()
+  void OnAttemptInteract(Entity<StunnedComponent> ent, ref InteractionAttemptEvent args)
+  void OnMobStateChanged(EntityUid uid, MobStateComponent component, MobStateChangedEvent args)
+  void OnStunShutdown(Entity<StunnedComponent> ent, ref ComponentShutdown args)
+  void UpdateCanMove(EntityUid uid, StunnedComponent component, EntityEventArgs args)
+  void OnStunOnContactCollide(Entity<StunOnContactComponent> ent, ref StartCollideEvent args)
+  void OnStunnedSuccessfully(EntityUid uid, TimeSpan? duration, bool visualized)
+  void Crawl(Entity<CrawlerComponent?> entity, TimeSpan? time, bool refresh, bool autoStand, bool drop)
+  void Knockdown(EntityUid uid, TimeSpan? time, bool refresh, bool autoStand, bool drop)
+  void OnStunStatusApplied(Entity<StunnedStatusEffectComponent> entity, ref StatusEffectAppliedEvent args)
+  void OnStunStatusRemoved(Entity<StunnedStatusEffectComponent> entity, ref StatusEffectRemovedEvent args)
+  void OnStunEndAttempt(Entity<StunnedStatusEffectComponent> entity, ref StatusEffectRelayedEvent<StunEndAttemptEvent> args)
+  void OnKnockdownStatusApplied(Entity<KnockdownStatusEffectComponent> entity, ref StatusEffectAppliedEvent args)
+  void OnStandUpAttempt(Entity<KnockdownStatusEffectComponent> entity, ref StatusEffectRelayedEvent<StandUpAttemptEvent> args)
+  void OnAttempt(EntityUid uid, StunnedComponent stunned, CancellableEntityEventArgs args)
+  void OnEquipAttempt(EntityUid uid, StunnedComponent stunned, IsEquippingAttemptEvent args)
+  void OnUnequipAttempt(EntityUid uid, StunnedComponent stunned, IsUnequippingAttemptEvent args)
+[Client]
+  void Initialize()
+  bool OnUseSecondary(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  void OnComponentInit(Entity<StunVisualsComponent> entity, ref ComponentInit args)
+  void OnAppearanceChanged(Entity<StunVisualsComponent> entity, ref AppearanceChangeEvent args)
+  void UpdateAppearance(Entity<SpriteComponent?> entity, string state)

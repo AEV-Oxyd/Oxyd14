@@ -1,0 +1,37 @@
+# PoweredLightSystem (PoweredLightSystem, SharedPoweredLightSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/SharedPoweredLightSystem.cs
+  [Server] Content.Server/Light/EntitySystems/PoweredLightSystem.cs
+Deps: DamageOnInteractSystem _damageOnInteractSystem, DeviceLinkSystem _deviceLink, IGameTiming GameTiming, SharedAmbientSoundSystem _ambientSystem, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem ContainerSystem, SharedDoAfterSystem _doAfterSystem, SharedHandsSystem _handsSystem, SharedLightBulbSystem _bulbSystem, SharedPointLightSystem _pointLight, SharedPowerReceiverSystem _receiver, SharedStorageSystem _storage
+Sub: [BlinkingPoweredLightComponent] ComponentShutdown->OnBlinkingShutdown, [BlinkingPoweredLightComponent] MapInitEvent->OnBlinkingMapInit, [PoweredLightComponent] ComponentInit->OnInit, [PoweredLightComponent] DamageDealtEvent->HandleLightDamaged, [PoweredLightComponent] DeviceNetworkPacketEvent<ApcNetTogglePayload>->OnPacketReceived, [PoweredLightComponent] EmpPulseEvent->OnEmpPulse, [PoweredLightComponent] EntInsertedIntoContainerMessage->OnInserted, [PoweredLightComponent] EntRemovedFromContainerMessage->OnRemoved, [PoweredLightComponent] InteractHandEvent->OnInteractHand, [PoweredLightComponent] InteractUsingEvent->OnInteractUsing, [PoweredLightComponent] MapInitEvent->OnMapInit, [PoweredLightComponent] PowerChangedEvent->OnPowerChanged, [PoweredLightComponent] PoweredLightDoAfterEvent->OnDoAfter, [PoweredLightComponent] SignalReceivedEvent->OnSignalReceived, [PoweredLightComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived
+## Public
+  bool InsertBulb(EntityUid uid, EntityUid bulbUid, PoweredLightComponent? light = null, EntityUid? user = null, bool playAnimation = false) // Inserts the bulb if possible.
+  EntityUid? EjectBulb(EntityUid uid, EntityUid? userUid = null, PoweredLightComponent? light = null) // Ejects the bulb to a mob's hand if possible.
+  bool ReplaceSpawnedPrototype(Entity<PoweredLightComponent> light, string bulb) // Replaces the spawned prototype of a pre-mapinit powered light with a different variant.
+  bool ReplaceBulb(EntityUid uid, EntityUid bulb, PoweredLightComponent? light = null) // Try to replace current bulb with a new one If succeed old bulb just drops on floor
+  EntityUid? GetBulb(EntityUid uid, PoweredLightComponent? light = null) // Try to get light bulb inserted in powered light
+  bool TryDestroyBulb(EntityUid uid, PoweredLightComponent? light = null, EntityUid? user = null) // Try to break bulb inside light fixture
+  void HandleLightDamaged(Entity<PoweredLightComponent> ent, ref DamageDealtEvent args) // Destroy the light bulb if the light took any damage.
+  void ToggleLight(EntityUid uid, PoweredLightComponent? light = null)
+  void SetState(EntityUid uid, bool state, PoweredLightComponent? light = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnInit(EntityUid uid, PoweredLightComponent light, ComponentInit args)
+  void OnRemoved(Entity<PoweredLightComponent> light, ref EntRemovedFromContainerMessage args)
+  void OnInserted(Entity<PoweredLightComponent> light, ref EntInsertedIntoContainerMessage args)
+  void OnInteractUsing(EntityUid uid, PoweredLightComponent component, InteractUsingEvent args)
+  void OnInteractHand(EntityUid uid, PoweredLightComponent light, InteractHandEvent args)
+  void OnSignalReceived(Entity<PoweredLightComponent> ent, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<PoweredLightComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void OnPacketReceived(Entity<PoweredLightComponent> ent, ref DeviceNetworkPacketEvent<ApcNetTogglePayload> args)
+  [protected] void UpdateLight(EntityUid uid, PoweredLightComponent? light = null, SharedApcPowerReceiverComponent? powerReceiver = null, AppearanceComponent? appearance = null, EntityUid? user = null)
+  void OnPowerChanged(EntityUid uid, PoweredLightComponent component, ref PowerChangedEvent args)
+  void OnEmpPulse(EntityUid uid, PoweredLightComponent component, ref EmpPulseEvent args)
+  void SetLight(EntityUid uid, bool value, Color? color = null, PoweredLightComponent? light = null, float? radius = null, float? energy = null, float? softness = null)
+  void OnDoAfter(EntityUid uid, PoweredLightComponent component, DoAfterEvent args)
+  void OnBlinkingMapInit(Entity<BlinkingPoweredLightComponent> ent, ref MapInitEvent args)
+  void OnBlinkingShutdown(Entity<BlinkingPoweredLightComponent> ent, ref ComponentShutdown args)
+  void Update(float frameTime)
+[Server]
+  void OnMapInit(Entity<PoweredLightComponent> ent, ref MapInitEvent args)

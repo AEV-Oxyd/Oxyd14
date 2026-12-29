@@ -1,0 +1,9 @@
+# BodyEmotesSystem | Emoting
+Files:
+  [Server] Content.Server/Emoting/Systems/BodyEmotesSystem.cs
+Deps: ChatSystem _chat
+Sub: [BodyEmotesComponent] EmoteEvent->OnEmote
+## Internals
+  void Initialize()
+  void OnEmote(EntityUid uid, BodyEmotesComponent component, ref EmoteEvent args)
+  bool TryEmoteHands(EntityUid uid, EmotePrototype emote, BodyEmotesComponent component)

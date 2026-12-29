@@ -1,0 +1,15 @@
+# VocalSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/VocalSystem.cs
+Deps: IGameTiming _timing, INetManager _net, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedChatSystem _chat
+Sub: [VocalComponent] ComponentShutdown->OnShutdown, [VocalComponent] EmoteActionEvent->OnEmoteAction, [VocalComponent] EmoteEvent->OnEmote, [VocalComponent] MapInitEvent->OnMapInit, [VocalComponent] VoiceChangedEvent->OnVoiceChanged
+## Public
+  void CopyComponent(Entity<VocalComponent?> source, EntityUid target) // Copy this component's datafields from one entity to another. This can't use CopyComp be...
+## Internals
+  void OnMapInit(Entity<VocalComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<VocalComponent> ent, ref ComponentShutdown args)
+  void OnVoiceChanged(Entity<VocalComponent> ent, ref VoiceChangedEvent args)
+  void OnEmote(Entity<VocalComponent> ent, ref EmoteEvent args)
+  void OnEmoteAction(Entity<VocalComponent> ent, ref EmoteActionEvent args)
+  bool TryPlayScreamSound(Entity<VocalComponent> ent, EntityUid user)
+  void LoadSounds(Entity<VocalComponent> ent, ProtoId<EmoteSoundsPrototype>? protoId = null)

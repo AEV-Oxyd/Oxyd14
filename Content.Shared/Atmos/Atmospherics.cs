@@ -343,10 +343,15 @@ namespace Content.Shared.Atmos
         public const float WindowHeatTransferCoefficient = 0.1f;
 
         /// <summary>
-        ///     Directions that atmos currently supports. Modify in case of multi-z.
-        ///     See <see cref="AtmosDirection"/> on the server.
+        ///     Horizontal cardinal directions (N, S, E, W) for 2D grid offsets, rotations, and horizontal wall delta pressure.
         /// </summary>
-        public const int Directions = 4;
+        public const int CardinalDirections = 4;
+
+        /// <summary>
+        ///     Total 3D directions that atmos supports (N, S, E, W, Up, Down).
+        ///     See <see cref="AtmosDirection"/>.
+        /// </summary>
+        public const int Directions = 6;
 
         /// <summary>
         ///     The normal body temperature in degrees Celsius.

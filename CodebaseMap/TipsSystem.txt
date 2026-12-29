@@ -1,0 +1,24 @@
+# TipsSystem (SharedTipsSystem, TipsSystem) | Tips
+Files:
+  [Shared] Content.Shared/Tips/SharedTipsSystem.cs
+  [Server] Content.Server/Tips/TipsSystem.cs
+Deps: IChatManager _chat, IConfigurationManager _cfg, IGameTiming _timing, IRobustRandom _random, ServerGameTicker _ticker
+Sub: GameRunLevelChangedEvent->OnGameRunLevelChanged
+Raise: TippyEvent
+## Public
+[Shared]
+  void SendTippy(string message, EntProtoId? prototype = null, float speakTime = 5f, float slideTime = 3f, float waddleInterval = 0.5f) // Send a tippy message to all clients.
+  void SendTippy(ICommonSession session, string message, EntProtoId? prototype = null, float speakTime = 5f, float slideTime = 3f, float waddleInterval = 0.5f) // Send a tippy message to the given player session.
+  void AnnounceRandomTip() // Send a random tippy message from the dataset given in TipsDataset.
+  void RecalculateNextTipTime() // Set a random time stamp for the next automatic game tip.
+  float GetSpeechTime(string text) // Calculate the recommended speak time for a given message.
+[Server]
+  void RecalculateNextTipTime()
+  void SendTippy(string message, EntProtoId? prototype = null, float speakTime = 5f, float slideTime = 3f, float waddleInterval = 0.5f)
+  void SendTippy(ICommonSession session, string message, EntProtoId? prototype = null, float speakTime = 5f, float slideTime = 3f, float waddleInterval = 0.5f)
+  void AnnounceRandomTip()
+## Internals
+  void Initialize()
+  void OnGameRunLevelChanged(GameRunLevelChangedEvent ev)
+  void SetEnabled(bool value)
+  void Update(float frameTime)

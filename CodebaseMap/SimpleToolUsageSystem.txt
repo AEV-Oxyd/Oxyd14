@@ -1,0 +1,12 @@
+# SimpleToolUsageSystem | Tools
+Files:
+  [Shared] Content.Shared/Tools/Systems/SimpleToolUsageSystem.cs
+Deps: SharedDoAfterSystem _doAfterSystem, SharedToolSystem _tools
+Sub: [SimpleToolUsageComponent] AfterInteractUsingEvent->OnAfterInteract
+Raise: AttemptSimpleToolUseEvent
+## Public
+  void OnGetInteractionVerbs(Entity<SimpleToolUsageComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+## Internals
+  void Initialize()
+  void OnAfterInteract(Entity<SimpleToolUsageComponent> ent, ref AfterInteractUsingEvent args)
+  void AttemptToolUsage(Entity<SimpleToolUsageComponent> ent, EntityUid user, EntityUid tool)

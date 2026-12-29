@@ -126,13 +126,13 @@ namespace Content.Server.Atmos.EntitySystems
 
         private AtmosDirection Rotate(AtmosDirection myDirection, Angle myAngle)
         {
-            var newAirBlockedDirs = AtmosDirection.Invalid;
-
             if (myAngle == Angle.Zero)
                 return myDirection;
 
-            // TODO ATMOS MULTIZ: When we make multiZ atmos, special case this.
-            for (var i = 0; i < Atmospherics.Directions; i++)
+            // Preserve vertical Up/Down flags unchanged when rotating in the 2D XY plane.
+            var newAirBlockedDirs = myDirection & AtmosDirection.VerticalAll;
+
+            for (var i = 0; i < Atmospherics.CardinalDirections; i++)
             {
                 var direction = (AtmosDirection) (1 << i);
                 if (!myDirection.IsFlagSet(direction))

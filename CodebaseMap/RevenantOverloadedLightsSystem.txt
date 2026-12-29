@@ -1,0 +1,18 @@
+# RevenantOverloadedLightsSystem (RevenantOverloadedLightsSystem, SharedRevenantOverloadedLightsSystem) | Revenant
+Files:
+  [Shared] Content.Shared/Revenant/EntitySystems/SharedRevenantOverloadedLightsSystem.cs
+  [Server] Content.Server/Revenant/EntitySystems/RevenantOverloadedLightsSystem.cs
+  [Client] Content.Client/Revenant/RevenantOverloadedLightsSystem.cs
+Deps: BeamSystem _beam, SharedPointLightSystem _lights
+Sub: [RevenantOverloadedLightsComponent] ComponentShutdown->OnShutdown, [RevenantOverloadedLightsComponent] ComponentStartup->OnStartup
+## Internals
+[Shared]
+  void Update(float frameTime)
+[Server]
+  [protected] void OnZap(Entity<RevenantOverloadedLightsComponent> lights)
+[Client]
+  void Initialize()
+  void Update(float frameTime)
+  void OnStartup(EntityUid uid, RevenantOverloadedLightsComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, RevenantOverloadedLightsComponent component, ref ComponentShutdown args)
+  [protected] void OnZap(Entity<RevenantOverloadedLightsComponent> component)

@@ -1,0 +1,51 @@
+# TabletopSystem (SharedTabletopSystem, TabletopSystem) | Tabletop
+Files:
+  [Shared] Content.Shared/Tabletop/SharedTabletopSystem.{cs, Session.cs}
+  [Server] Content.Server/Tabletop/TabletopSystem.{cs, Map.cs, Session.cs}
+  [Client] Content.Client/Tabletop/TabletopSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, EyeSystem _eye, IConfigurationManager _cfg, IGameTiming _gameTiming, IInputManager _inputManager, IPlayerManager _playerManager, IUserInterfaceManager _uiManger, SharedAppearanceSystem _appearance, SharedHandsSystem _hands, SharedInteractionSystem _interaction, SharedMapSystem _map, SharedPopupSystem _popup, SharedTransformSystem _transform/_transforms, SpriteSystem _sprite, ViewSubscriberSystem _viewSubscriberSystem
+Sub: RoundRestartCleanupEvent->OnRoundRestart, TabletopDraggingPlayerChangedEvent->OnDraggingPlayerChanged, TabletopMoveEvent->OnTabletopMove, TabletopPlayEvent->OnTabletopPlay, TabletopRequestTakeOut->OnTabletopRequestTakeOut, TabletopStopPlayingEvent->OnStopPlaying, [TabletopDraggableComponent] AppearanceChangeEvent->OnAppearanceChange, [TabletopDraggableComponent] ComponentRemove->HandleDraggableRemoved, [TabletopGameComponent] ActivateInWorldEvent->OnTabletopActivate, [TabletopGameComponent] ComponentShutdown->OnGameShutdown, [TabletopGameComponent] InteractUsingEvent->OnInteractUsing, [TabletopGamerComponent] ComponentShutdown->OnGamerShutdown, [TabletopGamerComponent] PlayerDetachedEvent->OnPlayerDetached
+Raise: TabletopDraggingPlayerChangedEvent, TabletopMoveEvent, TabletopPlayEvent, TabletopStopPlayingEvent
+## Public
+[Shared]
+  void OpenSessionFor(ICommonSession player, EntityUid uid) // Adds a player to a tabletop game session, sending a message so the tabletop window open...
+  [protected] void OnTabletopMove(TabletopMoveEvent msg, EntitySessionEventArgs args) // Move an entity which is dragged by the user, but check if they are allowed to do so and...
+[Server]
+  TabletopSession EnsureSession(TabletopGameComponent tabletop) // Ensures that a TabletopSession exists on a TabletopGameComponent. Creates it and sets i...
+  void CleanupSession(EntityUid uid) // Cleans up a tabletop game session, deleting every entity in it.
+  void OpenSessionFor(ICommonSession player, EntityUid uid)
+  void CloseSessionFor(ICommonSession player, EntityUid uid, bool removeGamerComponent = true) // Removes a player from a tabletop game session, and sends them a message so their tablet...
+## Internals
+[Shared]
+  void Initialize()
+  void OnTabletopRequestTakeOut(TabletopRequestTakeOut msg, EntitySessionEventArgs args)
+  void OnInteractUsing(Entity<TabletopGameComponent> ent, ref InteractUsingEvent args)
+  void AddPlayGameVerb(Entity<TabletopGameComponent> ent, ref GetVerbsEvent<ActivationVerb> args)
+  void OnDraggingPlayerChanged(TabletopDraggingPlayerChangedEvent msg, EntitySessionEventArgs args)
+  [protected] bool CanDrag(EntityUid playerEntity, EntityUid target, [NotNullWhen(true)] out TabletopDraggableComponent? draggable)
+[Server]
+  void InitializeMap()
+  Vector2 GetNextTabletopPosition()
+  void EnsureTabletopMap()
+  void OnRoundRestart(RoundRestartCleanupEvent _)
+  EntityUid CreateCamera(TabletopGameComponent tabletop, ICommonSession player, Vector2 offset = default)
+  void Initialize()
+  [protected] void OnTabletopMove(TabletopMoveEvent msg, EntitySessionEventArgs args)
+  void OnTabletopActivate(Entity<TabletopGameComponent> ent, ref ActivateInWorldEvent args)
+  void OnGameShutdown(Entity<TabletopGameComponent> ent, ref ComponentShutdown args)
+  void OnStopPlaying(TabletopStopPlayingEvent msg, EntitySessionEventArgs args)
+  void OnPlayerDetached(Entity<TabletopGamerComponent> ent, ref PlayerDetachedEvent args)
+  void OnGamerShutdown(Entity<TabletopGamerComponent> ent, ref ComponentShutdown args)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void HandleDraggableRemoved(EntityUid uid, TabletopDraggableComponent component, ComponentRemove args)
+  void Update(float frameTime)
+  void OnWindowClose()
+  bool OnUse(in PointerInputCmdArgs args)
+  bool OnUseSecondary(in PointerInputCmdArgs args)
+  bool OnMouseDown(in PointerInputCmdArgs args)
+  bool OnMouseUp(in PointerInputCmdArgs args)
+  void OnAppearanceChange(Entity<TabletopDraggableComponent> ent, ref AppearanceChangeEvent args)
+  void StopDragging(bool broadcast = true)
+  MapCoordinates ClampPositionToViewport(MapCoordinates coordinates, ScalingViewport viewport)

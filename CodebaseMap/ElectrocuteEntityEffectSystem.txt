@@ -1,0 +1,6 @@
+# ElectrocuteEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/StatusEffects/ElectrocuteEntityEffectSystem.cs
+Deps: SharedElectrocutionSystem _electrocution
+## Internals
+  [protected] void Effect(Entity<StatusEffectsComponent> entity, ref EntityEffectEvent<Electrocute> args)

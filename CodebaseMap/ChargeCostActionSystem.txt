@@ -1,0 +1,8 @@
+# ChargeCostActionSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ChargeCostActionSystem.cs
+Deps: PowerCellSystem _powerCell, SharedBatterySystem _battery, SharedPopupSystem _popup
+Sub: [ChargeCostActionComponent] ActionAttemptEvent->OnActionAttempt, [ChargeCostActionComponent] ActionPerformedEvent->OnActionPerformed
+## Internals
+  void OnActionAttempt(Entity<ChargeCostActionComponent> ent, ref ActionAttemptEvent args)
+  void OnActionPerformed(Entity<ChargeCostActionComponent> ent, ref ActionPerformedEvent args)

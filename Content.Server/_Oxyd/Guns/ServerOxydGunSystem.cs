@@ -104,8 +104,14 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
             return true;
 
         var serverMapCoords = _transformSystem.GetMapCoordinates(user);
-        if (firingPos.MapId == MapId.Nullspace || firingPos.MapId != serverMapCoords.MapId)
+        if (firingPos.MapId == MapId.Nullspace)
             return false;
+
+        if (firingPos.MapId != serverMapCoords.MapId)
+        {
+            return _zLadders.TryGetLadderCrossZOrigin(user, firingPos, out var ladderOrigin, out _) &&
+                   Vector2.Distance(ladderOrigin.Position, firingPos.Position) <= acceptableOffset;
+        }
 
         if (_lagComp.TryGetSnapshotAtTick(user, clientTick, out var snap, 2) &&
             snap.MapId == firingPos.MapId &&
@@ -183,12 +189,12 @@ public sealed partial class ServerOxydGunSystem : SharedOxydGunSystem
     }
 
     public override List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter,
-        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots,
-        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest)
+        MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots = 1,
+        uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest, EntityUid? aimedEntity = null)
     {
         if (!preFireChecks(gun))
             return null;
-        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots, baseProjectileId, targetLimb);
+        return base.TryFireGunAt(gun, shooter, targetCoordinates, firingCoordinates, shots, baseProjectileId, targetLimb, aimedEntity);
     }
 
 

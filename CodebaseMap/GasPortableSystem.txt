@@ -1,0 +1,11 @@
+# GasPortableSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasPortableSystem.cs
+Deps: NodeContainerSystem _nodeContainer, SharedMapSystem _mapSystem
+Sub: [GasPortableComponent] AnchorAttemptEvent->OnPortableAnchorAttempt, [GasPortableComponent] AnchorStateChangedEvent->OnAnchorChanged
+## Public
+  bool FindGasPortIn(EntityUid? gridId, EntityCoordinates coordinates, [NotNullWhen(true)] out GasPortComponent? port)
+## Internals
+  void Initialize()
+  void OnPortableAnchorAttempt(EntityUid uid, GasPortableComponent component, AnchorAttemptEvent args)
+  void OnAnchorChanged(EntityUid uid, GasPortableComponent portable, ref AnchorStateChangedEvent args)

@@ -1,0 +1,8 @@
+# TimerTriggerVisualizerSystem | Trigger
+Files:
+  [Client] Content.Client/Trigger/Systems/TimerTriggerVisualizerSystem.cs
+Deps: SharedAudioSystem _audioSystem
+Sub: [TimerTriggerVisualsComponent] ComponentInit->OnComponentInit
+## Internals
+  void OnComponentInit(Entity<TimerTriggerVisualsComponent> ent, ref ComponentInit args)
+  [protected] void OnAppearanceChange(EntityUid uid, TimerTriggerVisualsComponent comp, ref AppearanceChangeEvent args)

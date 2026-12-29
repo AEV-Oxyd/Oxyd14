@@ -1,0 +1,11 @@
+# ServerChangelingLastResortSystem | Changeling
+Files:
+  [Server] Content.Server/Changeling/Systems/ServerChangelingLastResortSystem.cs
+Deps: AntagSelectionSystem _antag, FollowerSystem _follower, MobStateSystem _mobState, SharedDoAfterSystem _doAfter, SharedMindSystem _mind, SharedPopupSystem _popup
+Sub: [ChangelingSlugComponent] ChangelingTakeOverCorpseActionEvent->OnTakeOverCorpseAction, [ChangelingSlugComponent] ChangelingTakeOverCorpseDoAfterEvent->OnTakeOverCorpseDoAfter
+Raise: BodyTakenByHeadslugEvent
+## Internals
+  void OnTakeOverCorpseAction(Entity<ChangelingSlugComponent> ent, ref ChangelingTakeOverCorpseActionEvent args)
+  bool CanTakeOver(EntityUid user, EntityUid target, bool showPopups = true)
+  void OnTakeOverCorpseDoAfter(Entity<ChangelingSlugComponent> ent, ref ChangelingTakeOverCorpseDoAfterEvent args)
+  void TakeOverCorpse(Entity<ChangelingSlugComponent> ent, EntityUid target, EntityUid mindId, MindComponent mind)

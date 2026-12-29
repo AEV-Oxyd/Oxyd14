@@ -1,0 +1,45 @@
+# PointingSystem (PointingSystem, SharedPointingSystem) | Pointing
+Files:
+  [Shared] Content.Shared/Pointing/SharedPointingSystem.cs
+  [Server] Content.Server/Pointing/EntitySystems/PointingSystem.cs
+  [Client] Content.Client/Pointing/PointingSystem.{cs, Visualizer.cs}
+Deps: AnimationPlayerSystem _animationPlayer, ExamineSystemShared Examine, IAdminLogManager _adminLogger, IConfigurationManager _config, IEyeManager _eyeManager, IGameTiming GameTiming, ISharedPlayerManager PlayerManager, ITileDefinitionManager _tileDefinitionManager, RotateToFaceSystem RotateToFace, SharedContainerSystem _container, SharedMapSystem _map, SharedPopupSystem Popup, SharedTransformSystem TransformSystem, SharedVisibilitySystem Visibility, SpriteSystem _sprite, TransformSystem _transformSystem
+Queries: InventoryComponent _inventoryQuery
+Sub: NetworkPointAttemptEvent->OnPointNetworkEvent, [PointingArrowComponent] AnimationCompletedEvent->OnAnimationCompleted, [PointingArrowComponent] ComponentStartup->OnArrowStartup, [RoguePointingArrowComponent] ComponentStartup->OnRogueArrowStartup
+Raise: AfterGotPointedAtEvent, AfterPointedAtEvent, NetworkPointAttemptEvent
+## Public
+[Shared]
+  bool TryPoint(ICommonSession? session, EntityCoordinates coordsPointed, EntityUid pointed)
+  bool TryPoint(EntityUid pointer, EntityCoordinates coordsPointed, EntityUid pointed)
+  bool CanPoint(EntityUid pointer, EntityCoordinates coordinates, EntityUid pointed)
+  EntityUid Point(EntityUid pointer, EntityCoordinates coordinates, EntityUid pointed)
+  bool InRange(EntityUid pointer, EntityCoordinates coordinates)
+  [protected] void AfterPoint(EntityUid pointer, MapCoordinates mapCoordinates, EntityUid pointed)
+  [protected] bool ShouldPointingArrowGoRogue()
+[Client]
+  void InitializeVisualizer()
+  void TryPointAtEntity(EntityUid uid)
+## Internals
+[Shared]
+  void Initialize()
+  void OnPointNetworkEvent(NetworkPointAttemptEvent msg, EntitySessionEventArgs args)
+  void Update(float frameTime)
+  bool HandlePointInput(ICommonSession? session, EntityCoordinates coordsPointed, EntityUid pointed)
+  [protected] void BeforePoint(EntityUid pointer, MapCoordinates coordinates)
+  [protected] void ConfigureArrow(EntityUid pointer, EntityUid arrow, PointingArrowComponent component)
+  bool IsPointingArrow(EntityUid uid)
+  (EntityUid Pointed, string Self, string Others, string? Target) GetPointingMessages(EntityUid pointer, EntityUid pointed, MapCoordinates mapCoordinates)
+  [protected] EntityUid GetPointingTarget(EntityUid pointed)
+  [protected] string GetTileName(MapCoordinates mapCoordinates)
+  [protected] string GetTileLogPosition(MapCoordinates mapCoordinates)
+  Tile? GetTile(MapCoordinates mapCoordinates)
+  void AddPointingVerb(GetVerbsEvent<Verb> args)
+[Server]
+  [protected] bool ShouldPointingArrowGoRogue()
+  [protected] void AfterPoint(EntityUid player, MapCoordinates mapCoordsPointed, EntityUid pointed)
+[Client]
+  void OnAnimationCompleted(EntityUid uid, PointingArrowComponent component, AnimationCompletedEvent args)
+  void BeginPointAnimation(EntityUid uid, Vector2 startPosition)
+  void Initialize()
+  void OnArrowStartup(EntityUid uid, PointingArrowComponent component, ComponentStartup args)
+  void OnRogueArrowStartup(EntityUid uid, RoguePointingArrowComponent arrow, ComponentStartup args)

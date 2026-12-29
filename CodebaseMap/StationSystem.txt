@@ -1,0 +1,41 @@
+# StationSystem | Station
+Files:
+  [Shared] Content.Shared/Station/Systems/StationSystem.{cs, Event.cs, Tracker.cs}
+Deps: IRobustRandom Random, ISharedPlayerManager _player, MetaDataSystem Meta, SharedChatSystem _chat, SharedMapSystem Map, SharedTransformSystem _transform
+Queries: MapGridComponent GridQuery, StationMemberComponent _stationMemberQuery
+Sub: [StationTrackerComponent] ComponentRemove->OnTrackerRemove, [StationTrackerComponent] ExaminedEvent->OnExamine, [StationTrackerComponent] GridUidChangedEvent->OnTrackerGridChanged, [StationTrackerComponent] MapInitEvent->OnTrackerMapInit, [StationTrackerComponent] MetaFlagRemoveAttemptEvent->OnMetaFlagRemoveAttempt
+Raise: StationGridAddedEvent, StationGridRemovedEvent, StationPostInitEvent, StationRenamedEvent
+## Public
+  bool TryGetRandomStation([NotNullWhen(true)] out Entity<StationDataComponent>? station, Func<EntityUid, bool>? filter = null) // Utility function for finding a random event-eligible station entity TODO: Make calls of...
+  bool TryGetRandomStation<T>([NotNullWhen(true)] out Entity<StationDataComponent, T>? station, Func<EntityUid, bool>? filter = null) // Tries to get a random station with a given component.
+  bool TryFindRandomTile(out Vector2i tile, [NotNullWhen(true)] out Entity<StationDataComponent>? targetStation, [NotNullWhen(true)] out Entity<MapGridComponent>? targetGrid, out EntityCoordinates targetCoords)
+  bool TryFindRandomTile<T>(out Vector2i tile, [NotNullWhen(true)] out Entity<StationDataComponent, T>? targetStation, [NotNullWhen(true)] out Entity<MapGridComponent>? targetGrid, out EntityCoordinates targetCoords) // Returns a random tile on a random station with the given T component.
+  bool TryFindRandomTileOnStation(Entity<StationDataComponent> station, out Vector2i tile, [NotNullWhen(true)] out Entity<MapGridComponent>? targetGrid, out EntityCoordinates targetCoords, int numAttempts = 10)
+  void UpdateStationTracker(Entity<StationTrackerComponent?, TransformComponent?> ent) // Updates the station tracker component based on entity's current location.
+  void SetStation(Entity<StationTrackerComponent?> ent, EntityUid? station) // Sets the station for a StationTrackerComponent.
+  EntityUid InitializeNewStation(StationConfig stationConfig, IEnumerable<EntityUid>? gridIds, string? name = null, GameMapPrototype? gameMap = null) // Initializes a new station with the given information.
+  void AddGridToStation(EntityUid station, EntityUid mapGrid, MapGridComponent? gridComponent = null, StationDataComponent? stationData = null, string? name = null) // Adds the given grid to a station.
+  void RemoveGridFromStation(EntityUid station, EntityUid mapGrid, MapGridComponent? gridComponent = null, StationDataComponent? stationData = null) // Removes the given grid from a station.
+  void RenameStation(EntityUid station, string name, bool loud = true, StationDataComponent? stationData = null, MetaDataComponent? metaData = null) // Renames the given station.
+  void DeleteStation(EntityUid station, StationDataComponent? stationData = null) // Deletes the given station.
+  HashSet<Entity<TComponent>> GetEntitiesWithComponentOnStation<TComponent>(bool onlyAnchored) // Get entities with TComponent on a random event-eligible station's largest grid.
+  HashSet<Entity<TComponent>> GetEntitiesWithComponentOnStation<TComponent>(bool onlyAnchored, out Entity<StationDataComponent>? station) // The station picked to search for the entities.
+  EntityUid? GetLargestGrid(Entity<StationDataComponent?> ent) // Gets the largest member grid from a station.
+  int GetTileCount(Entity<StationDataComponent?> ent) // Returns the total number of tiles contained in the station's grids.
+  EntityUid? GetOwningStation(EntityUid? entity, TransformComponent? xform = null)
+  EntityUid? GetOwningStation(EntityUid entity, TransformComponent? xform = null) // Gets the station that "owns" the given entity (essentially, the station the grid it's o...
+  List<Entity<StationDataComponent>> GetStations()
+  HashSet<EntityUid> GetStationsSet()
+  List<(string Name, NetEntity Entity)> GetStationNames()
+  EntityUid? GetStationInMap(MapId map) // Returns the first station that has a grid in a certain map. If the map has no stations,...
+  Filter GetInOwningStation(EntityUid source, float range = 32f) // Tries to retrieve a filter for everything in the station the source is on.
+  Filter GetOnMap(StationDataComponent dataComponent) // Retrieves a filter for everything on the same map as a given station.
+  Filter GetInStation(StationDataComponent dataComponent, float range = 32f) // Retrieves a filter for everything in a particular station or near its member grids.
+  bool IsOnStation(EntityUid entity, bool onlyCountLargestGrid = true) // Returns true if an entity's parent is the station, and false if the entity is not on th...
+## Internals
+  void OnTrackerMapInit(Entity<StationTrackerComponent> ent, ref MapInitEvent args)
+  void OnTrackerRemove(Entity<StationTrackerComponent> ent, ref ComponentRemove args)
+  void OnTrackerGridChanged(Entity<StationTrackerComponent> ent, ref GridUidChangedEvent args)
+  void OnMetaFlagRemoveAttempt(Entity<StationTrackerComponent> ent, ref MetaFlagRemoveAttemptEvent args)
+  void OnExamine(Entity<StationTrackerComponent> ent, ref ExaminedEvent args)
+  void Initialize()

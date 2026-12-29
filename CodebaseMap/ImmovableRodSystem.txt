@@ -1,0 +1,11 @@
+# ImmovableRodSystem | ImmovableRod
+Files:
+  [Server] Content.Server/ImmovableRod/ImmovableRodSystem.cs
+Deps: DamageableSystem _damageable, DestructibleSystem _destructible, GibbingSystem _gibbing, IRobustRandom _random, ISharedAdminLogManager _adminLogger, PopupSystem _popup, SharedAudioSystem _audio, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedTransformSystem _transform
+Sub: [ImmovableRodComponent] ExaminedEvent->OnExamined, [ImmovableRodComponent] MapInitEvent->OnMapInit, [ImmovableRodComponent] StartCollideEvent->OnCollide
+## Internals
+  void Update(float frameTime)
+  void Initialize()
+  void OnMapInit(EntityUid uid, ImmovableRodComponent component, MapInitEvent args)
+  void OnCollide(EntityUid uid, ImmovableRodComponent component, ref StartCollideEvent args)
+  void OnExamined(EntityUid uid, ImmovableRodComponent component, ExaminedEvent args)

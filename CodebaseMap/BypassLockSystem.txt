@@ -1,0 +1,15 @@
+# BypassLockSystem | Lock
+Files:
+  [Shared] Content.Shared/Lock/BypassLock/Systems/BypassLockSystem.{cs, MobState.cs}
+Deps: ISharedAdminLogManager _adminLogger, LockSystem _lock, SharedToolSystem _tool, SharedWiresSystem _wires
+Sub: [BypassLockComponent] InteractUsingEvent->OnInteractUsing, [BypassLockRequiresMobStateComponent] CheckBypassLockVerbRequirements->OnGetVerb, [BypassLockRequiresMobStateComponent] ForceOpenLockAttemptEvent->OnForceOpenLockAttempt, [LockComponent] ForceOpenLockDoAfterEvent->OnBypassAccessDoAfterEvent
+Raise: ForceOpenLockAttemptEvent
+## Internals
+  void InitializeMobStateLockSystem()
+  void OnForceOpenLockAttempt(Entity<BypassLockRequiresMobStateComponent> target, ref ForceOpenLockAttemptEvent args)
+  void OnGetVerb(Entity<BypassLockRequiresMobStateComponent> target, ref CheckBypassLockVerbRequirements args)
+  void Initialize()
+  void OnInteractUsing(Entity<BypassLockComponent> target, ref InteractUsingEvent args)
+  bool TryStartDoAfter(Entity<BypassLockComponent> target, EntityUid user, EntityUid used)
+  void OnBypassAccessDoAfterEvent(Entity<LockComponent> target, ref ForceOpenLockDoAfterEvent args)
+  void OnGetVerb(Entity<BypassLockComponent> target, ref GetVerbsEvent<InteractionVerb> args)

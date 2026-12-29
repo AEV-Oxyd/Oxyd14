@@ -1,0 +1,11 @@
+# TriggerOnEquipmentSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnEquipmentSystem.cs
+Deps: IGameTiming _timing
+Sub: [TriggerOnDidEquipComponent] DidEquipEvent->OnDidEquip, [TriggerOnDidUnequipComponent] DidUnequipEvent->OnDidUnequip, [TriggerOnGotEquippedComponent] GotEquippedEvent->OnGotEquipped, [TriggerOnGotUnequippedComponent] GotUnequippedEvent->OnGotUnequipped
+## Internals
+  void Initialize()
+  void OnDidEquip(Entity<TriggerOnDidEquipComponent> ent, ref DidEquipEvent args)
+  void OnDidUnequip(Entity<TriggerOnDidUnequipComponent> ent, ref DidUnequipEvent args)
+  void OnGotEquipped(Entity<TriggerOnGotEquippedComponent> ent, ref GotEquippedEvent args)
+  void OnGotUnequipped(Entity<TriggerOnGotUnequippedComponent> ent, ref GotUnequippedEvent args)

@@ -1,0 +1,9 @@
+# SolutionRegenerationSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/SolutionRegenerationSystem.cs
+Deps: IGameTiming _timing, SharedSolutionContainerSystem _solutionContainer
+Sub: [SolutionRegenerationComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<SolutionRegenerationComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)

@@ -1,0 +1,20 @@
+# NodeContainerSystem (NodeContainerSystem, SharedNodeContainerSystem) | NodeContainer
+Files:
+  [Shared] Content.Shared/NodeContainer/SharedNodeContainerSystem.cs
+  [Server] Content.Server/NodeContainer/EntitySystems/NodeContainerSystem.cs
+Deps: NodeGroupSystem _nodeGroupSystem, VerticalCableSystem _verticalCableSystem, VerticalPipeSystem _verticalPipeSystem
+Queries: NodeContainerComponent _nodeContainerQuery
+Sub: [NodeContainerComponent] AnchorStateChangedEvent->OnAnchorStateChanged, [NodeContainerComponent] ComponentInit->OnInitEvent, [NodeContainerComponent] ComponentShutdown->OnShutdownEvent, [NodeContainerComponent] ComponentStartup->OnStartupEvent, [NodeContainerComponent] ExaminedEvent->OnExamine, [NodeContainerComponent] MoveEvent->OnMoveEvent
+## Public
+  bool TryGetNode<T>(NodeContainerComponent component, string? identifier, [NotNullWhen(true)] out T? node)
+  bool TryGetNode<T>(Entity<NodeContainerComponent?> ent, string identifier, [NotNullWhen(true)] out T? node)
+  bool TryGetNodes<T1, T2>(Entity<NodeContainerComponent?> ent, string id1, string id2, [NotNullWhen(true)] out T1? node1, [NotNullWhen(true)] out T2? node2)
+  bool TryGetNodes<T1, T2, T3>(Entity<NodeContainerComponent?> ent, string id1, string id2, string id3, [NotNullWhen(true)] out T1? node1, [NotNullWhen(true)] out T2? node2, [NotNullWhen(true)] out T3? node3)
+## Internals
+  void Initialize()
+  void OnInitEvent(EntityUid uid, NodeContainerComponent component, ComponentInit args)
+  void OnStartupEvent(EntityUid uid, NodeContainerComponent component, ComponentStartup args)
+  void OnShutdownEvent(EntityUid uid, NodeContainerComponent component, ref ComponentShutdown args)
+  void OnAnchorStateChanged(EntityUid uid, NodeContainerComponent component, ref AnchorStateChangedEvent args)
+  void OnMoveEvent(EntityUid uid, NodeContainerComponent container, ref MoveEvent ev)
+  void OnExamine(EntityUid uid, NodeContainerComponent component, ExaminedEvent args)

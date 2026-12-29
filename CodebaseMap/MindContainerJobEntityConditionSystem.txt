@@ -1,0 +1,6 @@
+# MindContainerJobEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Mind/JobEntityConditionSystem.cs
+Deps: SharedJobSystem _job
+## Internals
+  [protected] void Condition(Entity<MindContainerComponent> entity, ref EntityConditionEvent<JobCondition> args)

@@ -313,7 +313,7 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
             OnSignalReceived(ent.Owner, ent.Comp, ref ev);
         }
 
-        private void UpdateState(EntityUid uid, GasVentPumpComponent vent, AppearanceComponent? appearance = null)
+        public void UpdateState(EntityUid uid, GasVentPumpComponent vent, AppearanceComponent? appearance = null)
         {
             if (!Resolve(uid, ref appearance, false))
                 return;

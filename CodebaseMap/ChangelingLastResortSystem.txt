@@ -1,0 +1,9 @@
+# ChangelingLastResortSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingLastResortSystem.cs
+Deps: DestructionResistanceSystem _destructionResistance, FollowerSystem _follower, GibbingSystem _gibbing, INetManager _net, SharedActionsSystem _actions, SharedAudioSystem Audio, SharedMindSystem _mind
+Sub: [ChangelingLastResortAbilityComponent] ChangelingLastResortActionEvent->OnLastResortAction, [ChangelingSlugComponent] ComponentShutdown->OnTakeOverShutdown, [ChangelingSlugComponent] MapInitEvent->OnTakeOverMapInit
+## Internals
+  void OnTakeOverMapInit(Entity<ChangelingSlugComponent> ent, ref MapInitEvent args)
+  void OnTakeOverShutdown(Entity<ChangelingSlugComponent> ent, ref ComponentShutdown args)
+  void OnLastResortAction(Entity<ChangelingLastResortAbilityComponent> ent, ref ChangelingLastResortActionEvent args)

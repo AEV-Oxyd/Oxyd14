@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
+using Content.Shared._Oxyd.ZLevels.Movement;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
 using Content.Shared.Interaction;
@@ -155,12 +156,39 @@ public sealed partial class FloorTileSystem : EntitySystem
             }
             else if (HasBaseTurf(currentTileDefinition, new ProtoId<ContentTileDefinition>(ContentTileDefinition.SpaceID)))
             {
+                if (_netManager.IsClient)
+                {
+                    if (!_stackSystem.TryUse((uid, stack), 1))
+                        continue;
+
+                    args.Handled = true;
+                    return;
+                }
+
+                // Allow Multi-Z expansion to snap off-grid placement directly above/below an existing grid
+                // into an aligned sibling deck (enforcing the 6-level player limit).
+                var expandEv = new FloorTileOffGridZExpandEvent(args.User, locationMap);
+                RaiseLocalEvent(ref expandEv);
+                if (expandEv.Cancelled)
+                {
+                    if (!string.IsNullOrEmpty(expandEv.CancelReason))
+                        _popup.PopupEntity(expandEv.CancelReason, args.User, args.User);
+                    return;
+                }
+
                 if (!_stackSystem.TryUse((uid, stack), 1))
                     continue;
 
                 args.Handled = true;
-                if (_netManager.IsClient)
+
+                if (expandEv.ResolvedGrid is { Valid: true } expandedGridUid &&
+                    TryComp<MapGridComponent>(expandedGridUid, out var expandedGrid))
+                {
+                    var expandedTileIdx = _map.WorldToTile(expandedGridUid, expandedGrid, locationMap.Position);
+                    var expandedCoords = _map.GridTileToLocal(expandedGridUid, expandedGrid, expandedTileIdx);
+                    PlaceAt(args.User, expandedGridUid, expandedGrid, expandedCoords, currentTileDefinition.TileId, component.PlaceTileSound);
                     return;
+                }
 
                 var grid = _map.CreateGridEntity(locationMap.MapId);
                 var gridXform = Transform(grid);

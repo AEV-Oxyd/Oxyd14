@@ -1,0 +1,8 @@
+# PopupOnActionSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/PopupOnActionSystem.cs
+Deps: SharedPopupSystem _popup
+Sub: [PopupOnActionComponent] ActionPerformedEvent->OnActionPerformed
+## Internals
+  void Initialize()
+  void OnActionPerformed(Entity<PopupOnActionComponent> ent, ref ActionPerformedEvent args)

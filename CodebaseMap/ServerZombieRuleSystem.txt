@@ -1,0 +1,9 @@
+# ServerZombieRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/ServerZombieRuleSystem.cs
+Deps: ChatSystem _chat, PopupSystem _popup, RoundEndSystem _roundEnd, ZombieSystem _zombie
+Sub: [IncurableZombieComponent] ZombifySelfActionEvent->OnZombifySelf
+## Internals
+  [protected] void ActiveTick(EntityUid uid, ZombieRuleComponent component, GameRuleComponent gameRule, float frameTime)
+  void CheckRoundEnd(ZombieRuleComponent zombieRuleComponent)
+  void OnZombifySelf(EntityUid uid, IncurableZombieComponent component, ZombifySelfActionEvent args)

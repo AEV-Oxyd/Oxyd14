@@ -1,0 +1,9 @@
+# ServerTraitorRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/ServerTraitorRuleSystem.cs
+Deps: UplinkSystem _uplink
+Sub: [TraitorRuleComponent] ObjectivesTextPrependEvent->OnObjectivesTextPrepend
+## Internals
+  void Initialize()
+  [protected] (Note[]?, string) RequestUplink(EntityUid traitor, FixedPoint2 startingBalance, string briefing)
+  void OnObjectivesTextPrepend(EntityUid uid, TraitorRuleComponent comp, ref ObjectivesTextPrependEvent args)

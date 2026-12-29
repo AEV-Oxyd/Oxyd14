@@ -1,0 +1,12 @@
+# XenoborgsRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/XenoborgsRuleSystem.cs
+Deps: AliveHumanoidTargetSystem _target, AntagSelectionSystem _antag, MobStateSystem _mobState, SharedMindSystem _mindSystem
+## Public
+  void SendXenoborgDeathAnnouncement(Entity<XenoborgsRuleComponent> ent, bool mothershipCoreAlive)
+  void SendMothershipDeathAnnouncement(Entity<XenoborgsRuleComponent> ent)
+## Internals
+  [protected] void AppendRoundEndText(Entity<XenoborgsRuleComponent> rule, ref RoundEndTextAppendEvent args)
+  [protected] void Started(Entity<XenoborgsRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+  [protected] int GetNumberXenoborgs(bool playerControlled = true, bool alive = true)
+  int GetNumberMothershipCores()

@@ -1,0 +1,28 @@
+# SecurityLockSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/SecurityLockSystem.cs
+Deps: ComputerCardReaderSystem _cardReaders, ComputerRateLimitSystem _rateLimit, DeviceGuidSystem _guid, IPrototypeManager _proto, ItemSlotsSystem _itemSlots, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem, SharedUserInterfaceSystem _ui
+Queries: OxydComputerComponent _computerQuery, PdaComponent _pdaQuery, ProgramComponent _programQuery
+Sub: [SecurityLockProgramComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [SecurityLockProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [SecurityLockProgramComponent] ComputerOsAuthChangedEvent->OnOsAuthChanged, [SecurityLockProgramComponent] ProgramActivatedEvent->OnActivated, [SecurityLockProgramComponent] ProgramCardScannedEvent->OnCardScanned, [SecurityLockProgramComponent] ProgramDeactivatedEvent->OnDeactivated, [SecurityLockProgramComponent] ProgramStartupEvent->OnStartup, [SecurityLockProgramComponent] ProgramTerminatedEvent->OnTerminated
+## Public
+  bool HasAnyConfiguredAuthMethod(OxydComputerComponent comp)
+  string SanitizeKeyFileName(string rawLabel)
+  void UpdateUi(EntityUid progUid, EntityUid compUid, SecurityLockProgramComponent progComp)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<SecurityLockProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<SecurityLockProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnDeactivated(Entity<SecurityLockProgramComponent> ent, ref ProgramDeactivatedEvent args)
+  void OnTerminated(Entity<SecurityLockProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnHardwareChanged(Entity<SecurityLockProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnCardReaderChanged(Entity<SecurityLockProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnOsAuthChanged(Entity<SecurityLockProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnCardScanned(Entity<SecurityLockProgramComponent> ent, ref ProgramCardScannedEvent args)
+  void RevokeSystemAdminAuth(Entity<SecurityLockProgramComponent> ent)
+  void OnBuiOpened(Entity<SecurityLockProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<SecurityLockProgramComponent> ent, ref SecurityLockActionMessage msg)
+  void HandleGenerateKey(EntityUid compUid, OxydComputerComponent comp, SecurityLockProgramComponent progComp, string rawLabel)
+  void HandleBindKeyFile(EntityUid compUid, OxydComputerComponent comp, SecurityLockProgramComponent progComp, string filePath, bool fromDisk)
+  void HandleExportKeyToDisk(EntityUid compUid, OxydComputerComponent comp, SecurityLockProgramComponent progComp)
+  bool TryGetInsertedDisk(EntityUid compUid, out EntityUid diskUid, out FileSystemComponent? diskFs, out string? diskName)
+  void LogSecurityEvent(EntityUid compUid, string message)

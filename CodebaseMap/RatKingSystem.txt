@@ -1,0 +1,15 @@
+# RatKingSystem | RatKing
+Files:
+  [Shared] Content.Shared/RatKing/Systems/RatKingSystem.cs
+Deps: SharedActionsSystem _action
+Queries: InstantActionComponent _instantActionQuery, RatKingServantComponent _servantQuery
+Sub: [RatKingComponent] ComponentShutdown->OnShutdown, [RatKingComponent] RatKingOrderActionEvent->OnOrderAction, [RatKingServantComponent] ComponentShutdown->OnServantShutdown
+## Public
+  [protected] void UpdateServantNpc(EntityUid uid, RatKingOrderType orderType)
+  [protected] void DoCommandCallout(Entity<RatKingComponent> ent)
+## Internals
+  void OnShutdown(Entity<RatKingComponent> ent, ref ComponentShutdown args)
+  void OnOrderAction(Entity<RatKingComponent> ent, ref RatKingOrderActionEvent args)
+  void OnServantShutdown(Entity<RatKingServantComponent> ent, ref ComponentShutdown args)
+  void UpdateOrderActions(Entity<RatKingComponent> ent)
+  void UpdateAllServants(Entity<RatKingComponent> ent)

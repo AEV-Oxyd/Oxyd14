@@ -1,0 +1,8 @@
+# TrayScanRevealSystem | SubFloor
+Files:
+  [Client] Content.Client/SubFloor/TrayScanRevealSystem.cs
+Deps: SharedMapSystem _map, SharedTransformSystem _transform
+## Public
+  bool IsUnderRevealingEntity(EntityUid uid)
+## Internals
+  bool HasTrayScanReveal(Entity<MapGridComponent> ent, Vector2i position)

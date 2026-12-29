@@ -1,0 +1,5 @@
+# StorageFillVisualizerSystem | Storage
+Files:
+  [Client] Content.Client/Storage/Visualizers/StorageFillVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, StorageFillVisualizerComponent component, ref AppearanceChangeEvent args)

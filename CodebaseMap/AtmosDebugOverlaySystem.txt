@@ -1,0 +1,30 @@
+# AtmosDebugOverlaySystem (AtmosDebugOverlaySystem, SharedAtmosDebugOverlaySystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedAtmosDebugOverlaySystem.cs
+  [Server] Content.Server/Atmos/EntitySystems/AtmosDebugOverlaySystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/AtmosDebugOverlaySystem.cs
+Deps: IConfigurationManager _configManager, IOverlayManager _overlayManager, IPlayerManager _playerManager, MapSystem _mapSystem, SharedTransformSystem _transform
+Sub: AtmosDebugOverlayDisableMessage->HandleAtmosDebugOverlayDisableMessage, AtmosDebugOverlayMessage->HandleAtmosDebugOverlayMessage, GridRemovalEvent->OnGridRemoved, RoundRestartCleanupEvent->Reset
+## Public
+[Server]
+  bool AddObserver(ICommonSession observer)
+  bool HasObserver(ICommonSession observer)
+  bool RemoveObserver(ICommonSession observer)
+  bool ToggleObserver(ICommonSession observer) // Adds the given observer if it doesn't exist, removes it otherwise.
+[Client]
+  void Reset(RoundRestartCleanupEvent ev)
+  bool HasData(EntityUid gridId)
+## Internals
+[Server]
+  void Initialize()
+  void Shutdown()
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  AtmosDebugOverlayData? ConvertTileToData(TileAtmosphere tile)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void OnGridRemoved(GridRemovalEvent ev)
+  void HandleAtmosDebugOverlayMessage(AtmosDebugOverlayMessage message)
+  void HandleAtmosDebugOverlayDisableMessage(AtmosDebugOverlayDisableMessage ev)
+  void Shutdown()
+  void RemoveOverlay()

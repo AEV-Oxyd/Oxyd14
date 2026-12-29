@@ -1,0 +1,11 @@
+# StoreOnCollideSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/StoreOnCollideSystem.cs
+Deps: EntityWhitelistSystem _whitelist, IGameTiming _gameTiming, INetManager _netMan, LockSystem _lock, SharedEntityStorageSystem _storage
+Sub: [StoreOnCollideComponent] StartCollideEvent->OnCollide, [StoreOnCollideComponent] StorageAfterOpenEvent->AfterOpen
+## Internals
+  void Initialize()
+  void OnCollide(Entity<StoreOnCollideComponent> ent, ref StartCollideEvent args)
+  void AfterOpen(Entity<StoreOnCollideComponent> ent, ref StorageAfterOpenEvent args)
+  void TryStoreTarget(Entity<StoreOnCollideComponent> ent, EntityUid target)
+  void TryLockStorage(Entity<StoreOnCollideComponent> ent)

@@ -1,0 +1,15 @@
+# DecalPlacementSystem | Decals
+Files:
+  [Client] Content.Client/Decals/DecalPlacementSystem.cs
+Deps: IInputManager _inputManager, IOverlayManager _overlay, InputSystem _inputSystem, MetaDataSystem _metaData, SharedActionsSystem _actions, SharedMapSystem _maps, SharedTransformSystem _transform, SpriteSystem _sprite
+Sub: FillActionSlotEvent->OnFillSlot, PlaceDecalActionEvent->OnPlaceDecalAction
+Raise: RequestDecalPlacementEvent, RequestDecalRemovalEvent
+## Public
+  (DecalPrototype? Decal, bool Snap, Angle Angle, Color Color) GetActiveDecal()
+  void UpdateDecalInfo(string id, Color color, float rotation, bool snap, int zIndex, bool cleanable)
+  void SetActive(bool active)
+## Internals
+  void Initialize()
+  void OnPlaceDecalAction(PlaceDecalActionEvent args)
+  void OnFillSlot(FillActionSlotEvent ev)
+  void Shutdown()

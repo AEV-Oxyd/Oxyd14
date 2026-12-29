@@ -1,0 +1,9 @@
+# HeatExchangerSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/HeatExchangerSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, IConfigurationManager _cfg, NodeContainerSystem _nodeContainer, SharedTransformSystem _transform
+Sub: [HeatExchangerComponent] AtmosDeviceUpdateEvent->OnAtmosUpdate
+## Internals
+  void Initialize()
+  void CacheTileLoss(float val)
+  void OnAtmosUpdate(EntityUid uid, HeatExchangerComponent comp, ref AtmosDeviceUpdateEvent args)

@@ -1,0 +1,47 @@
+# RadiationSystem (RadiationSystem, SharedRadiationSystem) | Radiation
+Files:
+  [Shared] Content.Shared/Radiation/Systems/SharedRadiationSystem.cs
+  [Server] Content.Server/Radiation/Systems/RadiationSystem.{cs, Blockers.cs, Cvar.cs, Debug.cs, GridCast.cs}
+  [Client] Content.Client/Radiation/Systems/RadiationSystem.cs
+Deps: IConfigurationManager _cfg, IOverlayManager _overlayMan, SharedMapSystem _maps, SharedStackSystem _stack, SharedTransformSystem _transform
+Queries: MapGridComponent _gridQuery, RadiationBlockingContainerComponent _blockerQuery, RadiationGridResistanceComponent _resistanceQuery, RadiationSourceComponent SourceQuery
+Sub: OnRadiationOverlayResistanceUpdateEvent->OnResistanceUpdate, OnRadiationOverlayToggledEvent->OnOverlayToggled, OnRadiationOverlayUpdateEvent->OnOverlayUpdate, [RadiationBlockerComponent] AnchorStateChangedEvent->OnAnchorChanged, [RadiationBlockerComponent] ComponentInit->OnInit, [RadiationBlockerComponent] ComponentShutdown->OnShutdown, [RadiationBlockerComponent] DoorStateChangedEvent->OnDoorChanged, [RadiationGridResistanceComponent] EntityTerminatingEvent->OnGridRemoved
+Raise: OnIrradiatedEvent, RadiationSystemUpdatedEvent
+## Public
+[Shared]
+  void SetIntensity(Entity<RadiationSourceComponent?> entity, float intensity) // Sets the intensity of a RadiationSourceComponent to the passed intensity.
+  void ChangeIntensity(Entity<RadiationSourceComponent?> ent, float intensityChange) // Change intensity of a RadiationSourceComponent using the passed intensity.
+[Server]
+  void SetEnabled(EntityUid uid, bool isEnabled, RadiationBlockerComponent? component = null)
+  void ToggleDebugView(ICommonSession session) // Toggle radiation debug overlay for selected player.
+  void IrradiateEntity(EntityUid uid, float radsPerSecond, float time, EntityUid? origin = null)
+  void SetSourceEnabled(Entity<RadiationSourceComponent?> entity, bool val)
+  void SetCanReceive(EntityUid uid, bool canReceive) // Marks entity to receive/ignore radiation rays.
+## Internals
+[Server]
+  void InitRadBlocking()
+  void OnInit(EntityUid uid, RadiationBlockerComponent component, ComponentInit args)
+  void OnShutdown(EntityUid uid, RadiationBlockerComponent component, ref ComponentShutdown args)
+  void OnAnchorChanged(EntityUid uid, RadiationBlockerComponent component, ref AnchorStateChangedEvent args)
+  void OnDoorChanged(EntityUid uid, RadiationBlockerComponent component, DoorStateChangedEvent args)
+  void OnGridRemoved(EntityUid uid, RadiationGridResistanceComponent component, ref EntityTerminatingEvent args)
+  void AddTile(EntityUid uid, RadiationBlockerComponent component)
+  void RemoveTile(EntityUid uid, RadiationBlockerComponent component)
+  void AddToTile(EntityUid gridUid, Vector2i tilePos, float radResistance)
+  void RemoveFromTile(EntityUid gridUid, Vector2i tilePos, float radResistance)
+  void SubscribeCvars()
+  void UpdateDebugOverlay(EntityEventArgs ev)
+  void UpdateResistanceDebugOverlay()
+  void UpdateGridcastDebugOverlay(double elapsedTime, int totalSources, int totalReceivers, List<DebugRadiationRay>? rays)
+  void UpdateGridcast()
+  RadiationRay? Irradiate(SourceData source, EntityUid destUid, TransformComponent destTrs, Vector2 destWorld, bool saveVisitedTiles)
+  RadiationRay Gridcast(Entity<MapGridComponent, TransformComponent> grid, ref RadiationRay ray, bool saveVisitedTiles, TransformComponent sourceTrs, TransformComponent destTrs)
+  float GetAdjustedRadiationIntensity(EntityUid uid, float rads)
+  void Initialize()
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void Shutdown()
+  void OnOverlayToggled(OnRadiationOverlayToggledEvent ev)
+  void OnOverlayUpdate(OnRadiationOverlayUpdateEvent ev)
+  void OnResistanceUpdate(OnRadiationOverlayResistanceUpdateEvent ev)

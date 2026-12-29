@@ -1,0 +1,39 @@
+# MaterialReclaimerSystem (MaterialReclaimerSystem, SharedMaterialReclaimerSystem) | Materials
+Files:
+  [Shared] Content.Shared/Materials/SharedMaterialReclaimerSystem.cs
+  [Server] Content.Server/Materials/MaterialReclaimerSystem.cs
+Deps: AppearanceSystem _appearance, DamageableSystem _damage, EmagSystem _emag, EntityWhitelistSystem _whitelist, GhostSystem _ghost, GibbingSystem _gibbing, IAdminLogManager _adminLogger, IGameTiming Timing, ISharedAdminLogManager _adminLog, MaterialStorageSystem _materialStorage, OpenableSystem _openable, PopupSystem _popup, PuddleSystem _puddle, SharedAmbientSoundSystem AmbientSound, SharedAudioSystem _audio, SharedContainerSystem Container, SharedDestructibleSystem _destructible, SharedMindSystem _mind, SharedSolutionContainerSystem _solutionContainer
+Queries: MaterialReclaimerComponent _materialReclaimerQuery, SolutionTransferComponent _solutionTransferQuery
+Sub: [ActiveMaterialReclaimerComponent] ComponentStartup->OnActiveStartup, [ActiveMaterialReclaimerComponent] PowerChangedEvent->OnActivePowerChanged, [CollideMaterialReclaimerComponent] StartCollideEvent->OnCollide, [MaterialReclaimerComponent] BreakageEventArgs->OnBreakage, [MaterialReclaimerComponent] ComponentShutdown->OnShutdown, [MaterialReclaimerComponent] ExaminedEvent->OnExamined, [MaterialReclaimerComponent] GotEmaggedEvent->OnEmagged, [MaterialReclaimerComponent] InteractUsingEvent->OnInteractUsing, [MaterialReclaimerComponent] MapInitEvent->OnMapInit, [MaterialReclaimerComponent] PowerChangedEvent->OnPowerChanged, [MaterialReclaimerComponent] RepairedEvent->OnRepaired, [MaterialReclaimerComponent] SuicideByEnvironmentEvent->OnSuicideByEnvironment
+Raise: GotReclaimedEvent
+## Public
+[Shared]
+  bool TryStartProcessItem(EntityUid uid, EntityUid item, MaterialReclaimerComponent? component = null, EntityUid? user = null) // Tries to start processing an item via a MaterialReclaimerComponent.
+  bool TryFinishProcessItem(EntityUid uid, MaterialReclaimerComponent? component = null, ActiveMaterialReclaimerComponent? active = null) // Finishes processing an item, freeing up the the reclaimer.
+  void Reclaim(EntityUid uid, EntityUid item, float completion = 1f, MaterialReclaimerComponent? component = null) // Spawns the materials and chemicals associated with an entity. Also deletes the item.
+  bool SetReclaimerEnabled(EntityUid uid, bool enabled, MaterialReclaimerComponent? component = null) // Sets the Enabled field on the reclaimer.
+  bool CanStart(EntityUid uid, MaterialReclaimerComponent component) // Whether or not the specified reclaimer can currently begin reclaiming another entity.
+  bool CanDamageAndGib(EntityUid uid, EntityUid victim, MaterialReclaimerComponent component) // Whether or not the reclaimer satisfies the conditions allowing it to gib/reclaim a livi...
+  TimeSpan GetReclaimingDuration(EntityUid reclaimer, EntityUid item, MaterialReclaimerComponent? reclaimerComponent = null, PhysicalCompositionComponent? compositionComponent = null) // Gets the duration of processing a specified entity. Processing is calculated from the s...
+[Server]
+  void SetBroken(Entity<MaterialReclaimerComponent> ent, bool val)
+  bool TryFinishProcessItem(EntityUid uid, MaterialReclaimerComponent? component = null, ActiveMaterialReclaimerComponent? active = null)
+  void Reclaim(EntityUid uid, EntityUid item, float completion = 1f, MaterialReclaimerComponent? component = null)
+## Internals
+[Shared]
+  void OnInteractUsing(Entity<MaterialReclaimerComponent> entity, ref InteractUsingEvent args)
+  void OnMapInit(Entity<MaterialReclaimerComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<MaterialReclaimerComponent> ent, ref ComponentShutdown args)
+  void OnExamined(Entity<MaterialReclaimerComponent> ent, ref ExaminedEvent args)
+  void OnEmagged(Entity<MaterialReclaimerComponent> ent, ref GotEmaggedEvent args)
+  void OnCollide(Entity<CollideMaterialReclaimerComponent> ent, ref StartCollideEvent args)
+  void OnActiveStartup(Entity<ActiveMaterialReclaimerComponent> ent, ref ComponentStartup args)
+  void Update(float frameTime)
+[Server]
+  void OnPowerChanged(Entity<MaterialReclaimerComponent> entity, ref PowerChangedEvent args)
+  void OnSuicideByEnvironment(Entity<MaterialReclaimerComponent> entity, ref SuicideByEnvironmentEvent args)
+  void OnActivePowerChanged(Entity<ActiveMaterialReclaimerComponent> entity, ref PowerChangedEvent args)
+  void OnBreakage(Entity<MaterialReclaimerComponent> ent, ref BreakageEventArgs args)
+  void OnRepaired(Entity<MaterialReclaimerComponent> ent, ref RepairedEvent args)
+  void SpawnMaterialsFromComposition(EntityUid reclaimer, EntityUid item, float efficiency, MaterialStorageComponent? storage = null, TransformComponent? xform = null, PhysicalCompositionComponent? composition = null)
+  void SpawnChemicalsFromComposition(EntityUid reclaimer, EntityUid item, float efficiency, bool sound = true, MaterialReclaimerComponent? reclaimerComponent = null, TransformComponent? xform = null, PhysicalCompositionComponent? composition = null)

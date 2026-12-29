@@ -1,0 +1,20 @@
+# AgentIdCardSystem (AgentIdCardSystem, SharedAgentIdCardSystem) | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/SharedAgentIDCardSystem.cs
+  [Server] Content.Server/Access/Systems/AgentIDCardSystem.cs
+  [Client] Content.Client/Access/AgentIdCardSystem.cs
+Deps: ChameleonClothingSystem _chameleon, ChameleonControllerSystem _chamController, SharedIdCardSystem _card, SharedJobStatusSystem _jobStatus, SharedJobSystem _job, UserInterfaceSystem _ui
+Sub: [AgentIDCardComponent] AgentIDCardJobChangedMessage->OnJobChanged, [AgentIDCardComponent] AgentIDCardJobIconChangedMessage->OnJobIconChanged, [AgentIDCardComponent] AgentIDCardNameChangedMessage->OnNameChanged, [AgentIDCardComponent] InventoryRelayedEvent<ChameleonControllerOutfitSelectedEvent>->OnChameleonControllerOutfitChangedItem, [AgentIDCardComponent] InventoryRelayedEvent<VoiceMaskNameUpdatedEvent>->OnVoiceMaskNameChanged
+## Public
+[Shared]
+  void UpdateUi(EntityUid entity) // Update the agent id UI with new component info.
+[Client]
+  void UpdateUi(EntityUid entity)
+## Internals
+[Shared]
+  void OnVoiceMaskNameChanged(Entity<AgentIDCardComponent> ent, ref InventoryRelayedEvent<VoiceMaskNameUpdatedEvent> args)
+  void OnNameChanged(Entity<AgentIDCardComponent> ent, ref AgentIDCardNameChangedMessage args)
+  void OnJobChanged(Entity<AgentIDCardComponent> ent, ref AgentIDCardJobChangedMessage args)
+  void OnJobIconChanged(Entity<AgentIDCardComponent> ent, ref AgentIDCardJobIconChangedMessage args)
+[Server]
+  void OnChameleonControllerOutfitChangedItem(Entity<AgentIDCardComponent> ent, ref InventoryRelayedEvent<ChameleonControllerOutfitSelectedEvent> args)

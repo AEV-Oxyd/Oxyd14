@@ -1,0 +1,13 @@
+# MiningScannerSystem | Mining
+Files:
+  [Shared] Content.Shared/Mining/MiningScannerSystem.cs
+Deps: IGameTiming _timing, INetManager _net, InventorySystem _inventory, SharedAudioSystem _audio, SharedContainerSystem _container
+Sub: [MiningScannerComponent] EntGotInsertedIntoContainerMessage->OnInserted, [MiningScannerComponent] EntGotRemovedFromContainerMessage->OnRemoved, [MiningScannerComponent] ItemToggledEvent->OnToggled
+## Public
+  void UpdateViewerComponent(EntityUid uid)
+## Internals
+  void Initialize()
+  void OnInserted(Entity<MiningScannerComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnRemoved(Entity<MiningScannerComponent> ent, ref EntGotRemovedFromContainerMessage args)
+  void OnToggled(Entity<MiningScannerComponent> ent, ref ItemToggledEvent args)
+  void Update(float frameTime)

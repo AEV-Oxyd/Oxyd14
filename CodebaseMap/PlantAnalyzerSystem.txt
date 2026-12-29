@@ -1,0 +1,22 @@
+# PlantAnalyzerSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantAnalyzerSystem.cs
+Deps: ItemToggleSystem _toggle, PlantSystem _plant, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interaction, SharedUserInterfaceSystem _ui
+Sub: PlantMutationsChangedEvent->OnPlantChanged, PlantSpeciesChangedEvent->OnSpeciesChanged, [PlantAnalyzerComponent] AfterInteractEvent->OnAfterInteract, [PlantAnalyzerComponent] BoundUIClosedEvent->OnUiClosed, [PlantAnalyzerComponent] BoundUserInterfaceCheckRangeEvent->OnUiRangeCheck, [PlantAnalyzerComponent] DroppedEvent->OnDropped, [PlantAnalyzerComponent] EntGotInsertedIntoContainerMessage->OnInserted, [PlantAnalyzerComponent] ItemToggledEvent->OnToggled, [PlantAnalyzerComponent] PlantAnalyzerDoAfterEvent->OnDoAfter
+## Public
+  void UpdatePlantUi(EntityUid plantUid) // Updates the analyzer currently observing the specified plant.
+  void ReplacePlantUi(EntityUid oldPlantUid, EntityUid newPlantUid, EntProtoId newPlantProto) // Updates analyzers observing a plant that changed its species.
+## Internals
+  void OnPlantChanged(ref PlantMutationsChangedEvent args)
+  void OnSpeciesChanged(ref PlantSpeciesChangedEvent args)
+  void OnAfterInteract(Entity<PlantAnalyzerComponent> ent, ref AfterInteractEvent args)
+  void OnUiRangeCheck(Entity<PlantAnalyzerComponent> ent, ref BoundUserInterfaceCheckRangeEvent args)
+  void OnUiClosed(Entity<PlantAnalyzerComponent> ent, ref BoundUIClosedEvent args)
+  void OnDoAfter(Entity<PlantAnalyzerComponent> ent, ref PlantAnalyzerDoAfterEvent args)
+  bool TryAnalyze(ref EntityUid target, EntityUid user, out PlantAnalyzerAttemptEvent analyze)
+  void OnToggled(Entity<PlantAnalyzerComponent> ent, ref ItemToggledEvent args)
+  void OnDropped(Entity<PlantAnalyzerComponent> ent, ref DroppedEvent args)
+  void OnInserted(Entity<PlantAnalyzerComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void UpdateAnalyzerUi(Entity<PlantAnalyzerComponent> ent)
+  void Stop(Entity<PlantAnalyzerComponent> ent, bool deactivate = true)
+  BotanyAnalyzerState BuildAnalyzerState(EntityUid target, EntityUid? plant, EntProtoId? plantProtoId)

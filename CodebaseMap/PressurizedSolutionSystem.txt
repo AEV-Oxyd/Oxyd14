@@ -1,0 +1,20 @@
+# PressurizedSolutionSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/PressurizedSolutionSystem.cs
+Deps: IGameTiming _timing, INetManager _net, IRobustRandom _random, OpenableSystem _openable, SharedAudioSystem _audio, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedPuddleSystem _puddle, SharedSolutionContainerSystem _solutionContainer
+Sub: [PressurizedSolutionComponent] LandEvent->OnLand, [PressurizedSolutionComponent] OpenableOpenedEvent->OnOpened, [PressurizedSolutionComponent] ShakeEvent->OnShake, [PressurizedSolutionComponent] SolutionChangedEvent->OnSolutionUpdate
+Raise: AttemptAddFizzinessEvent
+## Public
+  bool TrySpray(Entity<PressurizedSolutionComponent?> entity, EntityUid? target = null) // Attempts to spray the solution onto the given entity, or the ground if none is given. F...
+  double Fizziness(Entity<PressurizedSolutionComponent?> entity) // What is the current fizziness level of the solution, from 0 to 1?
+  void TryClearFizziness(Entity<PressurizedSolutionComponent?> entity) // Attempts to clear any fizziness in the solution.
+## Internals
+  void Initialize()
+  bool SprayCheck(Entity<PressurizedSolutionComponent> entity, float chanceMod = 0)
+  float SolutionFizzability(Entity<PressurizedSolutionComponent> entity)
+  void AddFizziness(Entity<PressurizedSolutionComponent> entity, float amount)
+  void SprayOrAddFizziness(Entity<PressurizedSolutionComponent> entity, float chanceMod = 0, float fizzinessToAdd = 0, EntityUid? user = null)
+  void RollSprayThreshold(Entity<PressurizedSolutionComponent> entity)
+  void OnShake(Entity<PressurizedSolutionComponent> entity, ref ShakeEvent args)
+  void OnLand(Entity<PressurizedSolutionComponent> entity, ref LandEvent args)
+  void OnSolutionUpdate(Entity<PressurizedSolutionComponent> entity, ref SolutionChangedEvent args)

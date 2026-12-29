@@ -1,0 +1,16 @@
+# ScreechSystem | Screech
+Files:
+  [Shared] Content.Shared/Screech/ScreechSystem.cs
+Deps: EntityLookupSystem _entityLookup, IGameTiming _timing, SharedAudioSystem _audio, SharedEntityEffectsSystem _effects
+Queries: StatusEffectsComponent _statusEffectsQuery
+Sub: [NoiseProtectionComponent] ExaminedEvent->OnExamine, [NoiseProtectionComponent] ScreechEffectAttemptEvent->OnScreechProtected, [ScreechActionComponent] ScreechActionEvent->OnScreechAction, [ScreechShockWaveComponent] ComponentInit->OnComponentInit
+Raise: ScreechEffectAttemptEvent
+## Public
+  EntityUid? Screech(EntityUid source, float range, EntProtoId? vfx = null, SoundSpecifier? screechSound = null, List<EntityEffect>? effects = null) // Makes the entity "source" screech, applying the "effects" to every entity in "range" th...
+## Internals
+  void Initialize()
+  void OnExamine(Entity<NoiseProtectionComponent> ent, ref ExaminedEvent args)
+  void OnScreechAction(Entity<ScreechActionComponent> ent, ref ScreechActionEvent args)
+  void OnScreechProtected(Entity<NoiseProtectionComponent> ent, ref ScreechEffectAttemptEvent args)
+  void OnComponentInit(Entity<ScreechShockWaveComponent> ent, ref ComponentInit args)
+  void EntityHeardIt(EntityUid ent, EntityUid source, List<EntityEffect>? effects)

@@ -1,0 +1,6 @@
+# OutfitSystem | Clothing
+Files:
+  [Server] Content.Server/Clothing/Systems/OutfitSystem.cs
+Deps: HandsSystem _handSystem, IServerPreferencesManager _preferenceManager, InventorySystem _invSystem, ItemSlotsSystem _itemSlotsSystem, StationSpawningSystem _spawningSystem, StorageSystem _storageSystem
+## Public
+  bool SetOutfit(EntityUid target, string gear, Action<EntityUid, EntityUid>? onEquipped = null, bool unremovable = false)

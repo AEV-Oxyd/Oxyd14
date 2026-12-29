@@ -1,0 +1,73 @@
+# InteractionSystem (InteractionSystem, SharedInteractionSystem) | Interaction
+Files:
+  [Shared] Content.Shared/Interaction/SharedInteractionSystem.{cs, Blocking.cs, Relay.cs}
+  [Client] Content.Client/Interactable/InteractionSystem.cs
+Deps: ActionBlockerSystem _actionBlockerSystem, ClientLimbTargetSystem _limbTarget, EntityLookupSystem _lookup, IGameTiming _gameTiming, INetManager _netManager, ISharedAdminLogManager _adminLogger, ISharedChatManager _chat, InventorySystem _inventory, PullingSystem _pullSystem, RotateToFaceSystem _rotateToFaceSystem, SharedContainerSystem _containerSystem, SharedHandsSystem _hands, SharedMapSystem _map, SharedPhysicsSystem _broadphase, SharedPlayerRateLimitManager _rateLimit, SharedPopupSystem _popupSystem, SharedRemoteScreenSystem _remoteScreen, SharedStrippableSystem _strippable, SharedTransformSystem _transform, SharedUserInterfaceSystem _ui, SharedVerbSystem _verbSystem, SharedZLadderSystem _zLadders, TagSystem _tagSystem, UseDelaySystem _useDelay
+Queries: ActivatableUIComponent _uiQuery, CombatModeComponent _combatQuery, FixturesComponent _fixtureQuery, HandsComponent _handsQuery, IgnoreUIRangeComponent _ignoreUiRangeQuery, InteractionRelayComponent _relayQuery, ItemComponent _itemQuery, PhysicsComponent _physicsQuery, RelayInputMoverComponent _relayInputMoverQuery, UseDelayComponent _delayQuery, WallMountComponent _wallMountQuery
+Sub: BoundUserInterfaceCheckRangeEvent->HandleUserInterfaceRangeCheck, InteractInventorySlotEvent->HandleInteractInventorySlotEvent, OxydPointerInteractionEvent->HandleOxydPointerInteractionEvent, [BlockMovementComponent] ChangeDirectionAttemptEvent->CancelEvent, [BlockMovementComponent] ComponentRemove->OnBlockingRemove, [BlockMovementComponent] ComponentStartup->OnBlockingStartup, [BlockMovementComponent] DropAttemptEvent->OnDropAttempt, [BlockMovementComponent] InteractionAttemptEvent->CancelInteractEvent, [BlockMovementComponent] PickupAttemptEvent->OnPickupAttempt, [BlockMovementComponent] UpdateCanMoveEvent->OnMoveAttempt, [BlockMovementComponent] UseAttemptEvent->CancelUseEvent, [UnremoveableComponent] ContainerGettingRemovedAttemptEvent->OnRemoveAttempt, [UnremoveableComponent] DroppedEvent->OnDropped, [UnremoveableComponent] GotUnequippedEvent->OnUnequip, [UnremoveableComponent] GotUnequippedHandEvent->OnUnequipHand, [UserInterfaceComponent] BoundUserInterfaceMessageAttempt->OnBoundInterfaceInteractAttempt
+Raise: ActivateInWorldEvent, AfterInteractEvent, AfterInteractUsingEvent, CombatModeShouldHandInteractEvent, CombatModeShouldHandInteractUserEvent, DroppedEvent, GetInteractingEntitiesEvent, InteractHandEvent, InteractUsingEvent, OxydPointerInteractionEvent, RangedInteractEvent, UseInHandEvent, UserActivateInWorldEvent, UserInteractHandEvent, UserInteractUsingEvent
+## Public
+  void SetRelay(EntityUid uid, EntityUid? relayEntity, InteractionRelayComponent? component = null)
+  [protected] OxydLimb ResolveClientTargetLimbs(EntityUid user, EntityUid? target) // Handles the event were a client uses an item in their inventory or in their hands, eith...
+  [protected] OxydLimb ResolveClientUsingLimbs(EntityUid user)
+  bool HandleAltUseInteraction(ICommonSession? session, EntityCoordinates coords, EntityUid uid)
+  bool HandleUseInteraction(ICommonSession? session, EntityCoordinates coords, EntityUid uid)
+  bool CombatModeCanHandInteract(EntityUid user, EntityUid? target) // Returns true if the specified entity should hand interact with the target instead of at...
+  void UserInteraction(EntityUid user, EntityCoordinates coordinates, EntityUid? target, bool altInteract = false, bool checkCanInteract = true, bool checkAccess = true, bool checkCanUse = true, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms) // Resolves user interactions with objects.
+  void InteractHand(EntityUid user, EntityUid target, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
+  void InteractUsingRanged(EntityUid user, EntityUid used, EntityUid? target, EntityCoordinates clickLocation, bool inRangeUnobstructed, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
+  float UnobstructedDistance(MapCoordinates origin, MapCoordinates other, int collisionMask = (int)InRangeUnobstructedMask, Ignored? predicate = null) // Traces a ray from coords to otherCoords and returns the length of the vector between co...
+  bool InRangeUnobstructed(MapCoordinates origin, MapCoordinates other, float range = InteractionRange, CollisionGroup collisionMask = InRangeUnobstructedMask, Ignored? predicate = null, bool checkAccess = true) // Checks that these coordinates are within a certain distance without any entity that mat...
+  bool InRangeUnobstructed(Entity<TransformComponent?> origin, Entity<TransformComponent?> other, float range = InteractionRange, CollisionGroup collisionMask = InRangeUnobstructedMask, Ignored? predicate = null, bool popup = false, bool overlapCheck = true)
+  bool InRangeUnobstructed(Entity<TransformComponent?> origin, Entity<TransformComponent?> other, EntityCoordinates otherCoordinates, Angle otherAngle, float range = InteractionRange, CollisionGroup collisionMask = InRangeUnobstructedMask, Ignored? predicate = null, bool popup = false, bool overlapCheck = true) // Checks that two entities are within a certain distance without any entity that matches...
+  bool InRangeUnobstructed(MapCoordinates origin, EntityUid target, float range = InteractionRange, CollisionGroup collisionMask = InRangeUnobstructedMask, Ignored? predicate = null)
+  bool InRangeUnobstructed(EntityUid origin, EntityCoordinates other, float range = InteractionRange, CollisionGroup collisionMask = InRangeUnobstructedMask, Ignored? predicate = null, bool popup = false) // Checks that an entity and a set of grid coordinates are within a certain distance witho...
+  bool InRangeUnobstructed(EntityUid origin, MapCoordinates other, float range = InteractionRange, CollisionGroup collisionMask = InRangeUnobstructedMask, Ignored? predicate = null, bool popup = false) // Checks that an entity and a set of map coordinates are within a certain distance withou...
+  bool RangedInteractDoBefore(EntityUid user, EntityUid used, EntityUid? target, EntityCoordinates clickLocation, bool canReach, bool checkDeletion = true, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms)
+  bool InteractUsing(EntityUid user, EntityUid used, EntityUid target, EntityCoordinates clickLocation, bool checkCanInteract = true, bool checkCanUse = true, bool dropOverride = false, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms) // Uses an item/object on an entity Finds components with the InteractUsing interface and...
+  bool InteractDoAfter(EntityUid user, EntityUid used, EntityUid? target, EntityCoordinates clickLocation, bool canReach, bool checkDeletion = true, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms) // Used when clicking on an entity resulted in no other interaction. Used for low-priority...
+  bool InteractionActivate(EntityUid user, EntityUid used, bool checkCanInteract = true, bool checkUseDelay = true, bool checkAccess = true, bool? complexInteractions = null, bool checkDeletion = true, OxydLimb targetLimbs = OxydLimb.Chest, OxydLimb usingLimbs = OxydLimb.Arms) // Raises ActivateInWorldEvent events and activates the IActivate behavior of an object.
+  bool AltInteract(EntityUid user, EntityUid target) // Alternative interactions on an entity.
+  bool IsAccessible(Entity<TransformComponent?> user, Entity<TransformComponent?> target) // Check if a user can access a target or if they are stored in different containers.
+  bool CanAccess(EntityUid user, EntityUid target)
+  bool CanAccessViaStorage(EntityUid user, EntityUid target) // If a target is in range, but not in the same container as the user, it may be inside of...
+  bool CanAccessViaStorage(EntityUid user, EntityUid target, BaseContainer container)
+  bool CanAccessEquipment(EntityUid user, EntityUid target) // Checks whether an entity currently equipped by another player is accessible to some use...
+  void DoContactInteraction(EntityUid uidA, EntityUid? uidB, HandledEntityEventArgs? args = null) // Simple convenience function to raise contact events (disease, forensics, etc).
+  bool TryGetUsedEntity(EntityUid user, [NotNullWhen(true)] out EntityUid? used, bool checkCanUse = true) // Gets the entity that is currently being "used" for the interaction. In most cases, this...
+  void GetEntitiesInteractingWithTarget(EntityUid target, HashSet<EntityUid> result) // Get a list of entities which are currently considered to be interacting with the specif...
+  bool SupportsComplexInteractions(EntityUid user)
+## Internals
+[Shared]
+  void CancelInteractEvent(Entity<BlockMovementComponent> ent, ref InteractionAttemptEvent args)
+  void CancelUseEvent(Entity<BlockMovementComponent> ent, ref UseAttemptEvent args)
+  void OnMoveAttempt(Entity<BlockMovementComponent> ent, ref UpdateCanMoveEvent args)
+  void OnDropAttempt(Entity<BlockMovementComponent> ent, ref DropAttemptEvent args)
+  void OnPickupAttempt(Entity<BlockMovementComponent> ent, ref PickupAttemptEvent args)
+  void CancelEvent(Entity<BlockMovementComponent> ent, ref ChangeDirectionAttemptEvent args)
+  void OnBlockingStartup(Entity<BlockMovementComponent> ent, ref ComponentStartup args)
+  void OnBlockingRemove(Entity<BlockMovementComponent> ent, ref ComponentRemove args)
+  void Initialize()
+  void RateLimitAlertAdmins(ICommonSession session)
+  void Shutdown()
+  void OnBoundInterfaceInteractAttempt(Entity<UserInterfaceComponent> ent, ref BoundUserInterfaceMessageAttempt ev)
+  bool UiRangeCheck(Entity<TransformComponent?> user, Entity<TransformComponent?> target, float range)
+  void OnRemoveAttempt(EntityUid uid, UnremoveableComponent item, ContainerGettingRemovedAttemptEvent args)
+  void OnUnequip(EntityUid uid, UnremoveableComponent item, GotUnequippedEvent args)
+  void OnUnequipHand(EntityUid uid, UnremoveableComponent item, GotUnequippedHandEvent args)
+  void OnDropped(EntityUid uid, UnremoveableComponent item, DroppedEvent args)
+  bool HandleTryPullObject(ICommonSession? session, EntityCoordinates coords, EntityUid uid)
+  bool TryRemapCrossZLadderInteraction(EntityUid user, ref EntityCoordinates coords, ref EntityUid uid, out Entity<ZLadderComponent> localLadder, out int climbDir)
+  bool TryClimbFromPairedLadderClick(EntityUid user, Entity<ZLadderComponent> localLadder, int climbDir)
+  void HandleOxydPointerInteractionEvent(OxydPointerInteractionEvent msg, EntitySessionEventArgs args)
+  void HandleInteractInventorySlotEvent(InteractInventorySlotEvent msg, EntitySessionEventArgs args)
+  bool ShouldCheckAccess(EntityUid user)
+  bool IsDeleted(EntityUid uid)
+  bool IsDeleted(EntityUid? uid)
+  [protected] bool ValidateInteractAndFace(EntityUid user, EntityCoordinates coordinates)
+  Ignored GetPredicate(MapCoordinates originCoords, EntityUid target, MapCoordinates targetCoords, Angle targetRotation, CollisionGroup collisionMask, Ignored? predicate = null)
+  [protected] bool ValidateClientInput(ICommonSession? session, EntityCoordinates coords, EntityUid uid, [NotNullWhen(true)] out EntityUid? userEntity)
+  void HandleUserInterfaceRangeCheck(ref BoundUserInterfaceCheckRangeEvent ev)
+[Client]
+  [protected] OxydLimb ResolveClientTargetLimbs(EntityUid user, EntityUid? target)
+  [protected] OxydLimb ResolveClientUsingLimbs(EntityUid user)

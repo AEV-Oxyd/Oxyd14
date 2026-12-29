@@ -1,0 +1,33 @@
+# SuitSensorSystem (SharedSuitSensorSystem, SuitSensorSystem) | Medical
+Files:
+  [Shared] Content.Shared/Medical/SuitSensors/SharedSuitSensorSystem.cs
+  [Server] Content.Server/Medical/SuitSensors/SuitSensorSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, DeviceNetworkSystem _deviceNetworkSystem, HealthSeveritySystem _severity, IGameTiming _gameTiming/_timing, IRobustRandom _random, InventorySystem _inventory, MobStateSystem _mobStateSystem, SharedDoAfterSystem _doAfterSystem, SharedIdCardSystem _idCardSystem, SharedInteractionSystem _interactionSystem, SharedPopupSystem _popupSystem, SharedTransformSystem _transform, SingletonDeviceNetServerSystem _singletonServerSystem, StationRecordsSystem _records, StationSystem _stationSystem
+Queries: SuitSensorComponent _sensorQuery
+Sub: PlayerSpawnCompleteEvent->OnPlayerSpawn, [SuitSensorComponent] ClothingGotEquippedEvent->OnEquipped, [SuitSensorComponent] ClothingGotUnequippedEvent->OnUnequipped, [SuitSensorComponent] EmpDisabledRemovedEvent->OnEmpFinished, [SuitSensorComponent] EmpPulseEvent->OnEmpPulse, [SuitSensorComponent] EntGotInsertedIntoContainerMessage->OnInsert, [SuitSensorComponent] EntGotRemovedFromContainerMessage->OnRemove, [SuitSensorComponent] ExaminedEvent->OnExamine, [SuitSensorComponent] MapInitEvent->OnMapInit, [SuitSensorComponent] SuitSensorChangeDoAfterEvent->OnSuitSensorDoAfter
+## Public
+  bool CheckSensorAssignedStation(Entity<SuitSensorComponent> sensor) // Checks whether the sensor is assigned to a station or not and tries to assign an unassi...
+  string GetModeName(SuitSensorMode mode) // Gets the localized name of a suit sensor mode.
+  string GetModeDescription(SuitSensorMode mode) // Gets the localized description of a suit sensor mode.
+  bool TrySetSensor(Entity<SuitSensorComponent?> sensors, SuitSensorMode mode, EntityUid userUid) // Attempts to set SuitSensorComponent mode of the entity to the selected in params. Works...
+  void SetSensor(Entity<SuitSensorComponent?> sensors, SuitSensorMode mode, EntityUid? userUid = null) // Sets mode of the SuitSensorComponent of the chosen entity. Makes popup when not null
+  void SetAllSensors(EntityUid target, SuitSensorMode mode, SlotFlags slots = SlotFlags.All) // Set all suit sensors on the equipment someone is wearing to the specified mode.
+  SuitSensorStatus? GetSensorState(Entity<SuitSensorComponent?, TransformComponent?> ent) // Attempts to get full SuitSensorStatus from the SuitSensorComponent
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(Entity<SuitSensorComponent> ent, ref MapInitEvent args)
+  void OnPlayerSpawn(PlayerSpawnCompleteEvent ev)
+  void RecursiveSensor(EntityUid uid, EntityUid stationUid)
+  void OnEquipped(Entity<SuitSensorComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnUnequipped(Entity<SuitSensorComponent> ent, ref ClothingGotUnequippedEvent args)
+  void OnEmpPulse(Entity<SuitSensorComponent> ent, ref EmpPulseEvent args)
+  void OnEmpFinished(Entity<SuitSensorComponent> ent, ref EmpDisabledRemovedEvent args)
+  void OnExamine(Entity<SuitSensorComponent> ent, ref ExaminedEvent args)
+  void OnVerb(Entity<SuitSensorComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnInsert(Entity<SuitSensorComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnRemove(Entity<SuitSensorComponent> ent, ref EntGotRemovedFromContainerMessage args)
+  Verb CreateVerb(Entity<SuitSensorComponent> ent, EntityUid userUid, SuitSensorMode mode)
+  void OnSuitSensorDoAfter(Entity<SuitSensorComponent> sensors, ref SuitSensorChangeDoAfterEvent args)
+[Server]
+  void Update(float frameTime)

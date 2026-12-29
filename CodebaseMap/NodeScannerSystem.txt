@@ -1,0 +1,12 @@
+# NodeScannerSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Equipment/NodeScannerSystem.cs
+Deps: IGameTiming _timing, SharedTransformSystem _transform, SharedUserInterfaceSystem _ui, SharedXenoArtifactSystem _artifact, UseDelaySystem _useDelay
+Sub: [NodeScannerComponent] BeforeRangedInteractEvent->OnBeforeRangedInteract, [NodeScannerComponent] GetVerbsEvent<UtilityVerb>->AddScanVerb, [NodeScannerConnectedComponent] ComponentRemove->OnScannerRemoved, [NodeScannerConnectedComponent] XenoArtifactDestroyedEvent->OnArtifactRemoved
+## Internals
+  void Update(float frameTime)
+  void OnArtifactRemoved(Entity<NodeScannerConnectedComponent> ent, ref XenoArtifactDestroyedEvent args)
+  void OnScannerRemoved(Entity<NodeScannerConnectedComponent> ent, ref ComponentRemove args)
+  void OnBeforeRangedInteract(Entity<NodeScannerComponent> ent, ref BeforeRangedInteractEvent args)
+  void AddScanVerb(Entity<NodeScannerComponent> ent, ref GetVerbsEvent<UtilityVerb> args)
+  void Attach(Entity<NodeScannerComponent> device, Entity<XenoArtifactUnlockingComponent?> unlockingEnt, EntityUid actor)

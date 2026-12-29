@@ -1,0 +1,10 @@
+# RadioVocalizationSystem | Vocalization
+Files:
+  [Server] Content.Server/Vocalization/Systems/RadioVocalizationSystem.cs
+Deps: ChatSystem _chat, IRobustRandom _random, InventorySystem _inventory
+Sub: [RadioVocalizerComponent] VocalizeEvent->OnVocalize
+## Internals
+  void Initialize()
+  void OnVocalize(Entity<RadioVocalizerComponent> entity, ref VocalizeEvent args)
+  bool TryPickRandomRadioChannel(EntityUid entity, out ProtoId<RadioChannelPrototype> channel)
+  bool TrySpeakRadio(Entity<RadioVocalizerComponent?> entity, string message)

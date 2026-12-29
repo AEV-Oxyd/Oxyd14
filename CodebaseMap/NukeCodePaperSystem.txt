@@ -1,0 +1,12 @@
+# NukeCodePaperSystem | Nuke
+Files:
+  [Server] Content.Server/Nuke/NukeCodePaperSystem.cs
+Deps: ChatSystem _chatSystem, FaxSystem _faxSystem, IRobustRandom _random, PaperSystem _paper, ServerStationSystem _station
+Sub: [NukeCodePaperComponent] MapInitEvent->OnMapInit
+## Public
+  bool SendNukeCodes(EntityUid station) // Send a nuclear code to all faxes on that station which are authorized to receive nuke c...
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, NukeCodePaperComponent component, MapInitEvent args)
+  void SetupPaper(EntityUid uid, NukeCodePaperComponent? component = null, EntityUid? station = null)
+  bool TryGetRelativeNukeCode(EntityUid uid, [NotNullWhen(true)] out string? nukeCode, EntityUid? station = null, TransformComponent? transform = null, bool onlyCurrentStation = false)

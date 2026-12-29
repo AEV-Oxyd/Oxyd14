@@ -1,0 +1,21 @@
+# StepTriggerSystem | StepTrigger
+Files:
+  [Shared] Content.Shared/StepTrigger/Systems/StepTriggerSystem.cs
+Deps: EntityLookupSystem _entityLookup, EntityWhitelistSystem _whitelistSystem, SharedGravitySystem _gravity, SharedMapSystem _map
+Queries: PhysicsComponent _physicsquery
+Sub: [StepTriggerComponent] AfterAutoHandleStateEvent->TriggerHandleState, [StepTriggerComponent] ComponentStartup->OnStartup, [StepTriggerComponent] EndCollideEvent->OnEndCollide, [StepTriggerComponent] StartCollideEvent->OnStartCollide
+Raise: StepTriggerAttemptEvent, StepTriggeredOffEvent
+## Public
+  void SetIntersectRatio(EntityUid uid, float ratio, StepTriggerComponent? component = null)
+  void SetRequiredTriggerSpeed(EntityUid uid, float speed, StepTriggerComponent? component = null)
+  void SetActive(EntityUid uid, bool active, StepTriggerComponent? component = null)
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, StepTriggerComponent component, ComponentStartup args)
+  void Update(float frameTime)
+  bool Update(EntityUid uid, StepTriggerComponent component, TransformComponent transform)
+  void UpdateColliding(EntityUid uid, StepTriggerComponent component, TransformComponent ownerXform, EntityUid otherUid)
+  bool CanTrigger(EntityUid uid, EntityUid otherUid, StepTriggerComponent component)
+  void OnStartCollide(EntityUid uid, StepTriggerComponent component, ref StartCollideEvent args)
+  void OnEndCollide(EntityUid uid, StepTriggerComponent component, ref EndCollideEvent args)
+  void TriggerHandleState(EntityUid uid, StepTriggerComponent component, ref AfterAutoHandleStateEvent args)

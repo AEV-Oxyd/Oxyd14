@@ -1,0 +1,9 @@
+# ExaminableDamageSystem | Damage
+Files:
+  [Server] Content.Server/Damage/Systems/ExaminableDamageSystem.cs
+Deps: DamageableSystem _damageable, DestructibleSystem _destructible
+Sub: [ExaminableDamageComponent] ExaminedEvent->OnExamine
+## Internals
+  void Initialize()
+  void OnExamine(Entity<ExaminableDamageComponent> ent, ref ExaminedEvent args)
+  float GetDamagePercent(Entity<ExaminableDamageComponent> ent)

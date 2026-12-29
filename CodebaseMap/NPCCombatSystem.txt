@@ -1,0 +1,19 @@
+# NPCCombatSystem | NPC
+Files:
+  [Server] Content.Server/NPC/Systems/NPCCombatSystem.{cs, Melee.cs, Ranged.cs}
+Deps: GunSystem _gun, IGameTiming _timing, IRobustRandom _random, InteractionSystem _interaction, NPCSteeringSystem _steering, RotateToFaceSystem _rotate, SharedAudioSystem _audio, SharedCombatModeSystem _combat, SharedMapSystem _map, SharedMeleeWeaponSystem _melee, SharedTransformSystem _transform
+Queries: CombatModeComponent _combatQuery, NPCSteeringComponent _steeringQuery, PhysicsComponent _physicsQuery, RechargeBasicEntityAmmoComponent _rechargeQuery, TransformComponent _xformQuery
+Sub: [NPCMeleeCombatComponent] ComponentShutdown->OnMeleeShutdown, [NPCMeleeCombatComponent] ComponentStartup->OnMeleeStartup, [NPCRangedCombatComponent] ComponentShutdown->OnRangedShutdown, [NPCRangedCombatComponent] ComponentStartup->OnRangedStartup
+Raise: GetAmmoCountEvent
+## Internals
+  void InitializeMelee()
+  void OnMeleeShutdown(EntityUid uid, NPCMeleeCombatComponent component, ref ComponentShutdown args)
+  void OnMeleeStartup(EntityUid uid, NPCMeleeCombatComponent component, ComponentStartup args)
+  void UpdateMelee(float frameTime)
+  void Attack(EntityUid uid, NPCMeleeCombatComponent component, TimeSpan curTime)
+  void InitializeRanged()
+  void OnRangedStartup(EntityUid uid, NPCRangedCombatComponent component, ComponentStartup args)
+  void OnRangedShutdown(EntityUid uid, NPCRangedCombatComponent component, ref ComponentShutdown args)
+  void UpdateRanged(float frameTime)
+  void Initialize()
+  void Update(float frameTime)

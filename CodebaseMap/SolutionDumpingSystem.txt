@@ -1,0 +1,14 @@
+# SolutionDumpingSystem | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/EntitySystems/SolutionDumpingSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, OpenableSystem _openable, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedSolutionContainerSystem _solContainer
+Queries: DumpableSolutionComponent _dumpQuery
+Sub: [DrainableSolutionComponent] CanDragEvent->OnDrainableCanDrag, [DrainableSolutionComponent] CanDropDraggedEvent->OnDrainableCanDragDropped, [DrainableSolutionComponent] DragDropDraggedEvent->OnDrainableDragged, [DumpableSolutionComponent] DrainedTargetEvent->OnDrainedToDumpableDragged
+Raise: DrainedTargetEvent
+## Internals
+  void Initialize()
+  void OnDrainableCanDrag(Entity<DrainableSolutionComponent> ent, ref CanDragEvent args)
+  void OnDrainableCanDragDropped(Entity<DrainableSolutionComponent> ent, ref CanDropDraggedEvent args)
+  void OnDrainableDragged(Entity<DrainableSolutionComponent> sourceContainer, ref DragDropDraggedEvent args)
+  void OnDrainedToDumpableDragged(Entity<DumpableSolutionComponent> ent, ref DrainedTargetEvent args)
+  bool DragInteractionChecks(EntityUid user, EntityUid sourceContainer, EntityUid targetContainer, string sourceSolutionName, Solution targetSol, [NotNullWhen(true)] out Entity<SolutionComponent>? sourceSolEnt, bool checkAvailableVolume = true)

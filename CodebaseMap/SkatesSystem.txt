@@ -1,0 +1,10 @@
+# SkatesSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/SkatesSystem.cs
+Deps: DamageOnHighSpeedImpactSystem _impact, MovementSpeedModifierSystem _move
+Sub: [SkatesComponent] ClothingGotEquippedEvent->OnGotEquipped, [SkatesComponent] ClothingGotUnequippedEvent->OnGotUnequipped
+## Internals
+  void Initialize()
+  void OnGotUnequipped(Entity<SkatesComponent> entity, ref ClothingGotUnequippedEvent args)
+  void OnGotEquipped(Entity<SkatesComponent> entity, ref ClothingGotEquippedEvent args)
+  void OnRefreshFrictionModifiers(Entity<SkatesComponent> ent, ref InventoryRelayedEvent<RefreshFrictionModifiersEvent> args)

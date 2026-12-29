@@ -1,0 +1,14 @@
+# HeldSpeedModifierSystem | Item
+Files:
+  [Shared] Content.Shared/Item/HeldSpeedModifierSystem.cs
+Deps: MovementSpeedModifierSystem _movementSpeedModifier
+Sub: [HeldSpeedModifierComponent] GotEquippedHandEvent->OnGotEquippedHand, [HeldSpeedModifierComponent] GotUnequippedHandEvent->OnGotUnequippedHand
+## Public
+  (float,float) GetHeldMovementSpeedModifiers(EntityUid uid, HeldSpeedModifierComponent component)
+  void ChangeModifiers(Entity<HeldSpeedModifierComponent?> ent, float walkMod, float sprintMod) // Changes movement speed modifier.
+## Internals
+  void Initialize()
+  void OnGotEquippedHand(Entity<HeldSpeedModifierComponent> ent, ref GotEquippedHandEvent args)
+  void OnGotUnequippedHand(Entity<HeldSpeedModifierComponent> ent, ref GotUnequippedHandEvent args)
+  void OnRefreshMovementSpeedModifiers(EntityUid uid, HeldSpeedModifierComponent component, HeldRelayedEvent<RefreshMovementSpeedModifiersEvent> args)
+  void OnRefreshWeightlessModifiers(Entity<HeldSpeedModifierComponent> ent, ref HeldRelayedEvent<RefreshWeightlessModifiersEvent> args)

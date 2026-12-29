@@ -1,0 +1,48 @@
+# ZOpeningCacheSystem | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Systems/ZOpeningCacheSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming _timing, INetManager _net, SharedMapSystem _map, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels, TileVisibilitySystem _tileVisibility, TurfSystem _turf
+Queries: DoorComponent _doorQuery, MapComponent _mapQuery, MapGridComponent _gridQuery, OccluderComponent _occluderQuery, RegisteredZStairChunkComponent _regStairQuery, TransformComponent _xformQuery, ZMapComponent _zMapQuery, ZOpeningCacheComponent _cacheQuery, ZStairComponent _stairQuery
+Sub: TileChangedEvent->OnTileChanged, ZStairStateChangedEvent->OnZStairStateChanged, [MapGridComponent] GridStartupEvent->OnGridStartup, [OccluderComponent] AnchorStateChangedEvent->OnOccluderAnchorChanged, [OccluderComponent] DoorStateChangedEvent->OnDoorStateChanged, [OccluderComponent] EntParentChangedMessage->OnOccluderParentChanged, [OccluderComponent] EntityTerminatingEvent->OnOccluderTerminating
+Raise: ZOpeningCacheChangedEvent
+## Public
+  void RebuildGridCache(EntityUid gridUid, MapGridComponent grid, ZOpeningCacheComponent cache) // Full initial rebuild for a grid (called once on GridStartup, GridSplit, or on demand if...
+  void UpdateOccluderForEntity(EntityUid uid, OccluderComponent occluder, bool forceRemoved) // Updates the OccluderMask bit for an entity's tile whenever an occluder starts, updates...
+  void RecomputeOccluderBitAtTile(EntityUid gridUid, MapGridComponent grid, Vector2i tileIndices, EntityUid? excludeUid = null, EntityUid? knownActiveOccluderUid = null) // Explicitly recomputes the occluder bit on a specific tile (excluding an optional shutti...
+  ZOpeningCacheComponent EnsureCache(EntityUid gridUid, MapGridComponent grid) // Ensures a grid has an initialized ZOpeningCacheComponent.
+  void GetChunkMasks(EntityUid gridUid, MapGridComponent grid, Vector2i chunkCoords, out ulong openMask, out ulong nonEmptyMask) // Retrieves the exact 8x8 openMask and nonEmptyMask for chunkCoords on gridUid in O(1) wi...
+  void CollectVisibleLowerDecks(EntityUid currentMapUid, MapId currentMapId, Vector2 eyeWorldPos, Box2 viewportWorldBounds, bool drawFov, int maxBelowRender, List<(EntityUid MapUid, MapId MapId, int Depth)> visibleLowerDecks) // Populates visibleLowerDecks (ordered Deck -1, Deck -2, ..., up to maxBelowRender) with...
+  void CollectVisibleLowerDecks(EntityUid currentMapUid, MapId currentMapId, Vector2 eyeWorldPos, Box2 viewportWorldBounds, bool drawFov, int maxBelowRender, List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> visibleLowerDecks) // Populates visibleLowerDecks (ordered Deck -1, Deck -2, ..., up to maxBelowRender) along...
+  bool IsLocalBoundsCoveredByNonSpace(EntityUid gridUid, MapGridComponent grid, Box2 localBounds) // Returns true if every tile intersecting localBounds on gridUid is non-space (NonSpaceMa...
+  bool HasAnyOpeningInLocalBounds(EntityUid gridUid, Box2 localBounds) // O(chunk) indoor fast-path check: returns false if EVERY tile overlapping localBounds is...
+  bool HasAnyOpeningInLocalBounds(EntityUid gridUid, MapGridComponent grid, Box2 localBounds) // O(chunk) indoor fast-path check using a pre-resolved MapGridComponent.
+  bool IsTileOpenDownward(ZOpeningCacheComponent cache, Vector2i tileIndices) // O(1) bit check directly on a resolved ZOpeningCacheComponent.
+  bool IsTileOccluded(ZOpeningCacheComponent cache, Vector2i tileIndices) // O(1) bit check directly on a resolved ZOpeningCacheComponent.
+  bool IsTileOpenDownward(EntityUid gridUid, Vector2i tileIndices) // O(1) bit check: true if the tile at tileIndices is transparent/open downward. Unallocat...
+  bool IsTileOccluded(EntityUid gridUid, Vector2i tileIndices) // O(1) bit check: true if the tile at tileIndices has an enabled visual occluder.
+  bool TryGetChunk(EntityUid gridUid, Vector2i chunkCoords, out ZOpeningChunk chunk) // Retrieves a cached 8x8 chunk by chunk coordinates.
+## Internals
+  void Initialize()
+  void Shutdown()
+  void InvalidateClientVisibilityCache()
+  void OnGridStartup(Entity<MapGridComponent> ent, ref GridStartupEvent args)
+  void OnTileChanged(ref TileChangedEvent args)
+  void OnZStairStateChanged(ref ZStairStateChangedEvent args)
+  void OnEntityInitialized(Entity<MetaDataComponent> ent)
+  void OnOccluderParentChanged(Entity<OccluderComponent> ent, ref EntParentChangedMessage args)
+  void OnOccluderTerminating(Entity<OccluderComponent> ent, ref EntityTerminatingEvent args)
+  void OnOccluderAnchorChanged(Entity<OccluderComponent> ent, ref AnchorStateChangedEvent args)
+  void OnDoorStateChanged(Entity<OccluderComponent> ent, ref DoorStateChangedEvent args)
+  bool ApplyTileChangeToChunk(ZOpeningCacheComponent cache, float tileSize, Vector2i tileIndices, Tile newTile, out Vector2i chunkCoords, out bool openMaskChanged, out bool solidMaskChanged)
+  void RefreshStairIndex(Entity<ZStairComponent> ent)
+  void IndexStairIntoCache(EntityUid gridUid, MapGridComponent grid, ZOpeningCacheComponent cache, Entity<ZStairComponent> ent, bool raiseEvent)
+  void UnregisterStair(EntityUid stairUid)
+  void ExpandGridBounds(ZOpeningCacheComponent cache, Vector2i tile)
+  void FilterOpenTilesFromVisible(ZOpeningCacheComponent cache, IReadOnlyList<Vector2i> visibleTiles, float tileSize, List<Vector2i> openResults, out Box2 apertureLocalBox, out int orderIndependentHash)
+  void CollectLowerDecksUnoccluded(EntityUid currentMapUid, int currentDepth, Box2 viewportWorldBounds, int maxBelowRender, List<(EntityUid MapUid, MapId MapId, int Depth, Box2 WorldApertureBounds)> visibleLowerDecks)
+  bool TryComputeTightVisibleLowerDeckAperture(EntityUid grid0Uid, int step, float tileSize, in Matrix3x2 worldMatrix0, List<Vector2i> activeTiles, EntityUid lowerMapUid, MapId lowerMapId, Box2 viewportWorldBounds, Box2 contentQueryBox, Box2 fallbackApertureWorld, out Box2 tightApertureWorld)
+  bool HasPopulatedTileNear(ZOpeningCacheComponent cache, Vector2i tile)
+  bool HasLowerMapContentInWorldBox(EntityUid lowerMapUid, MapId lowerMapId, Box2 worldBox)
+  bool HasAnyPopulatedChunkInLocalBounds(EntityUid gridUid, MapGridComponent grid, Box2 localBounds)
+  bool IsWorldBoxFullyCoveredOpaque(MapId mapId, Box2 worldBox)
+  Box2 TransformBox(Box2 box, in Matrix3x2 matrix)

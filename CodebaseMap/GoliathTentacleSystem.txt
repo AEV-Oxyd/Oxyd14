@@ -1,0 +1,8 @@
+# GoliathTentacleSystem | Abilities
+Files:
+  [Shared] Content.Shared/Abilities/Goliath/GoliathTentacleSystem.cs
+Deps: INetManager _net, IRobustRandom _random, SharedMapSystem _map, SharedPopupSystem _popup, SharedStunSystem _stun, SharedTransformSystem _transform, TurfSystem _turf
+Sub: GoliathSummonTentacleAction->OnSummonAction
+## Internals
+  void Initialize()
+  void OnSummonAction(GoliathSummonTentacleAction args)

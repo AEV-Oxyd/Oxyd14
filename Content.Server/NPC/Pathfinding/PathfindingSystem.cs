@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Content.Server.Administration.Managers;
 using Content.Server.Destructible;
 using Content.Server.NPC.Systems;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Access.Components;
 using Content.Shared.Administration;
 using Content.Shared.Climbing.Components;
@@ -55,6 +56,7 @@ namespace Content.Server.NPC.Pathfinding
         [Dependency] private SharedMapSystem _maps = default!;
         [Dependency] private SharedPhysicsSystem _physics = default!;
         [Dependency] private SharedTransformSystem _transform = default!;
+        [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
         [Dependency] private EntityQuery<AccessReaderComponent> _accessReaderQuery = default!;
         [Dependency] private EntityQuery<DestructibleComponent> _destructibleQuery = default!;
@@ -195,9 +197,20 @@ namespace Content.Server.NPC.Pathfinding
             if (!_enabled)
                 return false;
 
-            if (mapUidA != mapUidB || mapUidA == null)
+            if (mapUidA == null || mapUidB == null)
             {
                 return false;
+            }
+
+            if (mapUidA != mapUidB)
+            {
+                // Allow cross-Z stair portals between maps belonging to the same ZMapNetwork
+                if (!TryComp<MapComponent>(mapUidA, out var mapCompA) ||
+                    !TryComp<MapComponent>(mapUidB, out var mapCompB) ||
+                    !_zLevels.IsSameZNetwork(mapCompA.MapId, mapCompB.MapId, out _, out _))
+                {
+                    return false;
+                }
             }
 
             var gridUidA = _transform.GetGrid(coordsA);

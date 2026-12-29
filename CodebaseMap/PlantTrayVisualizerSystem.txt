@@ -1,0 +1,12 @@
+# PlantTrayVisualizerSystem | Botany
+Files:
+  [Client] Content.Client/Botany/PlantTrayVisualizerSystem.cs
+Deps: PlantHolderSystem _plantHolder, PlantTraySystem _plantTray, SharedUserInterfaceSystem _ui
+Sub: [PlantTrayComponent] AfterAutoHandleStateEvent->OnPlantTrayState, [PlantTrayVisualsComponent] ComponentStartup->OnComponentStartup
+## Public
+  void UpdateTrayWarnings(Entity<PlantTrayComponent?> ent)
+## Internals
+  void Update(float frameTime)
+  void OnComponentStartup(Entity<PlantTrayVisualsComponent> ent, ref ComponentStartup args)
+  void OnPlantTrayState(Entity<PlantTrayComponent> ent, ref AfterAutoHandleStateEvent args)
+  void QueueTrayWarnings(EntityUid uid)

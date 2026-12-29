@@ -630,6 +630,9 @@
   id: ConveyorBelt
   graph: ConveyorGraph
   targetNode: conveyor
+  conditions:
+  - !type:TileNotBlocked
+    allowOpenFloorAdjacentToSolid: true
 
 - type: construction
   parent: BaseStructureFullTile

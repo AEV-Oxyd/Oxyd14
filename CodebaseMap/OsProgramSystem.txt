@@ -1,0 +1,42 @@
+# OsProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/OsProgramSystem.{cs, Hardware.cs}
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, ItemSlotsSystem _itemSlots, LockSystem _lock, NetworkRouterSystem _router, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem, SharedUserInterfaceSystem _ui
+Queries: ComputerStatsComponent _statsQuery, OsShellComponent _shellQuery, OxydComputerComponent _computerQuery, PdaComponent _pdaQuery, ProgramComponent _programQuery
+Sub: [EmbeddedOsProgramComponent] OsShellRefreshUiEvent->OnEmbeddedOsRefreshUi, [EmbeddedOsProgramComponent] ProgramStartupEvent->OnEmbeddedStartup, [OsProgramComponent] OsShellRefreshUiEvent->OnDesktopOsRefreshUi, [OsProgramComponent] ProgramStartupEvent->OnOsStartup, [OsShellComponent] ComputerHardwareChangedEvent->OnShellHardwareChanged, [OsShellComponent] ComputerOsAuthChangedEvent->OnShellAuthChanged, [OsShellComponent] FileSystemChangedEvent->OnShellFileSystemChanged, [OsShellComponent] OsActiveChildChangedEvent->OnShellActiveChildChanged, [OsShellComponent] ProgramActivatedEvent->OnShellActivated, [OsShellComponent] ProgramDeviceLinkReceivedEvent->OnShellDeviceLinkReceived
+Raise: OsShellBeforeCloseProgramEvent, OsShellRefreshUiEvent, ProgramActivatedEvent, ProgramDeactivatedEvent
+## Public
+  void HandleSharedHardwareAction(EntityUid compUid, EntityUid actor, string action, string argument, string sourceTitle = "NTOS")
+  void DisconnectNetwork(EntityUid progUid, EntityUid actor)
+  void ApplyNetworkConfig(EntityUid progUid, EntityUid actor, string ssid, string password)
+  (List<OsProgramEntryDto> installed, List<OsProgramEntryDto> running) BuildProgramLists(EntityUid compUid, OxydComputerComponent comp)
+  OsHardwareSummaryDto BuildHardwareSummary(EntityUid compUid, OxydComputerComponent comp, ComputerStatsComponent stats)
+  void RequestShellUiRefresh(EntityUid progUid)
+  void UpdateOsUi(EntityUid progUid)
+## Internals
+  List<OsHardwareComponentDto> BuildInstalledComponentsList(EntityUid compUid, OxydComputerComponent comp, ComputerStatsComponent stats, string? networkLabel)
+  OsHardwareComponentDto DescribeHardwareComponent(EntityUid partUid, string slotLabel, OxydComputerComponent comp, string? networkLabel)
+  void Initialize()
+  void OnShellHardwareChanged(Entity<OsShellComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnShellAuthChanged(Entity<OsShellComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnShellFileSystemChanged(Entity<OsShellComponent> ent, ref FileSystemChangedEvent args)
+  void OnShellActivated(Entity<OsShellComponent> ent, ref ProgramActivatedEvent args)
+  void OnShellDeviceLinkReceived(Entity<OsShellComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnShellBuiOpened(Entity<OsShellComponent> ent, ref BoundUIOpenedEvent args)
+  void OnShellActiveChildChanged(Entity<OsShellComponent> ent, ref OsActiveChildChangedEvent args)
+  void OnShellSetView(Entity<OsShellComponent> ent, ref OsSetViewMessage args)
+  void OnShellLaunchProgram(Entity<OsShellComponent> ent, ref OsLaunchProgramMessage args)
+  void OnShellSwitchProgram(Entity<OsShellComponent> ent, ref OsSwitchProgramMessage args)
+  void OnShellCloseProgram(Entity<OsShellComponent> ent, ref OsCloseProgramMessage args)
+  void OnShellHardwareAction(Entity<OsShellComponent> ent, ref OsHardwareActionMessage args)
+  void OnShellInvokePort(Entity<OsShellComponent> ent, ref OsInvokeDevicePortMessage args)
+  void OnShellShutDown(Entity<OsShellComponent> ent, ref OsShutDownMessage args)
+  void OnShellLogoutAuth(Entity<OsShellComponent> ent, ref OsLogoutAuthMessage args)
+  void OnShellSwipeAuth(Entity<OsShellComponent> ent, ref OsSwipeAuthMessage args)
+  void OnShellSetNetwork(Entity<OsShellComponent> ent, ref OsSetNetworkMessage args)
+  void OnShellDisconnectNetwork(Entity<OsShellComponent> ent, ref OsDisconnectNetworkMessage args)
+  void OnOsStartup(Entity<OsProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnEmbeddedStartup(Entity<EmbeddedOsProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnDesktopOsRefreshUi(Entity<OsProgramComponent> ent, ref OsShellRefreshUiEvent args)
+  void OnEmbeddedOsRefreshUi(Entity<EmbeddedOsProgramComponent> ent, ref OsShellRefreshUiEvent args)
+  void LaunchStartupPrograms(EntityUid compUid, OxydComputerComponent comp)

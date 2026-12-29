@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server._Oxyd.Framework;
 using Content.Shared._Oxyd.Computers;
 using Content.Shared._Oxyd.Computers.Network;
+using Content.Shared._Oxyd.ZLevels.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
@@ -967,7 +968,80 @@ public sealed partial class NetworkRouterSystem
             }
         }
 
+        // 4) Physical Cross-Z Fiber Backbone (ZNetworkRiserComponent) — decks remain isolated until connected by intact fiber risers.
+        if (_xformQuery.TryComp(routerUid, out var fiberXform) && fiberXform.GridUid is { Valid: true } routerGridUid)
+        {
+            var fiberDecks = new HashSet<EntityUid>();
+            _zRisers.GetFiberReachableDecks(
+                routerGridUid,
+                fiberDecks,
+                deckUid => reg.StaticRoutersByGrid.TryGetValue(deckUid, out var deckRouters) && deckRouters.Count > 0);
+
+            foreach (var deckUid in fiberDecks)
+            {
+                if (!reg.StaticRoutersByGrid.TryGetValue(deckUid, out var deckRouters))
+                    continue;
+
+                foreach (var candUid in deckRouters)
+                {
+                    if (neighbors.Contains(candUid) || !IsOperationalTopologyPeer(candUid, out var candComp))
+                        continue;
+
+                    if (CanRoutersAutoLink(routerComp, candComp!))
+                        neighbors.Add(candUid);
+                }
+            }
+        }
+
         return neighbors;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnZNetworkRiserTopologyChanged(ref ZNetworkRiserTopologyChangedEvent args)
+    {
+        if (!TryGetRegistry(out var reg))
+            return;
+
+        var affectedRouters = new HashSet<EntityUid>();
+
+        void CollectGridRouters(EntityUid gridUid)
+        {
+            if (gridUid.Valid && reg!.StaticRoutersByGrid.TryGetValue(gridUid, out var routers))
+            {
+                foreach (var r in routers)
+                    affectedRouters.Add(r);
+            }
+        }
+
+        if (args.AssemblyUid is { Valid: true } asmUid &&
+            _zLevels.TryGetMultiZAssembly(asmUid, out var assembly))
+        {
+            foreach (var (_, deckUid) in assembly.Comp.Decks)
+                CollectGridRouters(deckUid);
+        }
+        else if (args.GridUid.Valid)
+        {
+            CollectGridRouters(args.GridUid);
+            if (_xformQuery.TryComp(args.GridUid, out var gXform) && gXform.MapUid is { } mapUid)
+            {
+                EntityUid? mapAbove = _zLevels.TryGetMapOffset(mapUid, 1, out var up) ? up : null;
+                EntityUid? mapBelow = _zLevels.TryGetMapOffset(mapUid, -1, out var down) ? down : null;
+                foreach (var (otherGrid, routers) in reg!.StaticRoutersByGrid)
+                {
+                    if (!_xformQuery.TryComp(otherGrid, out var oXform))
+                        continue;
+
+                    if (oXform.MapUid == mapAbove || oXform.MapUid == mapBelow)
+                    {
+                        foreach (var r in routers)
+                            affectedRouters.Add(r);
+                    }
+                }
+            }
+        }
+
+        if (affectedRouters.Count > 0)
+            MarkRoutersTopologyDirty(affectedRouters, validateActiveRoutes: true);
     }
 
     public RouterNetwork? GetRouterNetwork(EntityUid routerUid)

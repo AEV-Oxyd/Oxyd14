@@ -1,0 +1,6 @@
+# PlantAdjustProductionEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAdjustProductionEntityEffectSystem.cs
+Deps: PlantHolderSystem _plantHolder, PlantSystem _plant
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantAdjustProduction> args)

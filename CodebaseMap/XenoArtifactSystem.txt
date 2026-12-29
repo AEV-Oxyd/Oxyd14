@@ -1,0 +1,98 @@
+# XenoArtifactSystem (SharedXenoArtifactSystem, XenoArtifactSystem) | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/SharedXenoArtifactSystem.{cs, Graph.cs, Node.cs, Unlock.cs, XAE.cs, XAT.cs}
+  [Server] Content.Server/Xenoarchaeology/Artifact/XenoArtifactSystem.{cs, ProcGen.cs}
+Deps: EntityTableSystem _entityTable, IGameTiming _timing, INetManager _net, IRobustRandom RobustRandom, ISharedAdminLogManager _adminLogger, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedContainerSystem _container, SharedPopupSystem _popup, UseDelaySystem _useDelay
+Queries: XenoArtifactComponent _xenoArtifactQuery, XenoArtifactNodeComponent _nodeQuery, XenoArtifactUnlockingComponent _unlockingQuery
+Sub: [XenoArtifactComponent] ActivateInWorldEvent->OnActivateInWorld, [XenoArtifactComponent] AfterInteractEvent->OnAfterInteract, [XenoArtifactComponent] ArtifactSelfActivateEvent->OnSelfActivate, [XenoArtifactComponent] ComponentRemove->OnShutdown, [XenoArtifactComponent] ComponentStartup->OnStartup, [XenoArtifactComponent] ExaminedEvent->OnExamined, [XenoArtifactComponent] MapInitEvent->OnArtifactMapInit, [XenoArtifactComponent] PriceCalculationEvent->OnCalculatePrice, [XenoArtifactComponent] T->RelayEventToNodes, [XenoArtifactComponent] UseInHandEvent->OnUseInHand, [XenoArtifactNodeComponent] MapInitEvent->OnNodeMapInit, [XenoArtifactUnlockingComponent] MapInitEvent->OnUnlockingStarted
+Raise: ArtifactUnlockingFinishedEvent, ArtifactUnlockingStartedEvent, XenoArtifactDestroyedEvent, XenoArtifactNodeActivatedEvent
+## Public
+  int GetIndex(Entity<XenoArtifactComponent> ent, EntityUid node) // Gets the index, corresponding to a given node, throwing if the node is not present.
+  bool TryGetIndex(Entity<XenoArtifactComponent?> ent, EntityUid node, [NotNullWhen(true)] out int? index) // Tries to get index inside nodes collection, corresponding to a given node EntityUid.
+  Entity<XenoArtifactNodeComponent> GetNode(Entity<XenoArtifactComponent> ent, int index) // Gets node entity with node component from artifact by index of node inside artifact nod...
+  bool TryGetNode(Entity<XenoArtifactComponent?> ent, int index, [NotNullWhen(true)] out Entity<XenoArtifactNodeComponent>? node) // Tries to get node entity with node component from artifact by index of node inside arti...
+  int GetFreeNodeIndex(Entity<XenoArtifactComponent> ent) // Gets the index of the first empty spot in the NodeVertices array. If there is none, res...
+  IEnumerable<Entity<XenoArtifactNodeComponent>> GetAllNodes(Entity<XenoArtifactComponent> ent) // Extracts node entities from artifact container (uses pre-cached NodeVertices and mappin...
+  IEnumerable<int> GetAllNodeIndices(Entity<XenoArtifactComponent> ent) // Extracts enumeration of all indices that artifact node container have.
+  bool AddEdge(Entity<XenoArtifactComponent?> ent, EntityUid from, EntityUid to, bool dirty = true) // Adds edge between artifact nodes - from and to
+  bool AddEdge(Entity<XenoArtifactComponent?> ent, int fromIdx, int toIdx, bool dirty = true) // Adds edge between artifact nodes by indices inside node container - fromIdx and toIdx
+  bool RemoveEdge(Entity<XenoArtifactComponent?> ent, EntityUid from, EntityUid to, bool dirty = true) // Removes edge between artifact nodes.
+  bool RemoveEdge(Entity<XenoArtifactComponent?> ent, int fromIdx, int toIdx, bool dirty = true) // Removes edge between artifact nodes.
+  bool AddNode(Entity<XenoArtifactComponent?> ent, EntProtoId entProtoId, [NotNullWhen(true)] out Entity<XenoArtifactNodeComponent>? node, bool dirty = true) // Creates node entity (spawns) and adds node into artifact node container.
+  bool AddNode(Entity<XenoArtifactComponent?> ent, Entity<XenoArtifactNodeComponent?> node, bool dirty = true) // Adds node entity to artifact node container.
+  bool RemoveNode(Entity<XenoArtifactComponent?> ent, Entity<XenoArtifactNodeComponent?> node, bool dirty = true) // Removes artifact node from artifact node container.
+  void RemoveAllNodeEdges(Entity<XenoArtifactComponent?> ent, int nodeIdx, bool dirty = true) // Remove edges, connected to passed artifact node.
+  HashSet<Entity<XenoArtifactNodeComponent>> GetDirectPredecessorNodes(Entity<XenoArtifactComponent?> ent, EntityUid node) // Gets set of node entities, that are direct predecessors to passed node entity.
+  HashSet<int> GetDirectPredecessorNodes(Entity<XenoArtifactComponent?> ent, int nodeIdx) // Gets set of node indices (in artifact node container) which are direct predecessors to...
+  HashSet<Entity<XenoArtifactNodeComponent>> GetDirectSuccessorNodes(Entity<XenoArtifactComponent?> ent, EntityUid node) // Gets set of node entities, that are direct successors to passed node entity.
+  HashSet<int> GetDirectSuccessorNodes(Entity<XenoArtifactComponent?> ent, int nodeIdx) // Gets set of node indices (in artifact node container) which are direct successors to no...
+  HashSet<Entity<XenoArtifactNodeComponent>> GetPredecessorNodes(Entity<XenoArtifactComponent?> ent, Entity<XenoArtifactNodeComponent> node) // Gets set of node entities, that are predecessors to passed node entity.
+  HashSet<int> GetPredecessorNodes(Entity<XenoArtifactComponent?> ent, int nodeIdx) // Gets set of node indices inside artifact node container, that are predecessors to entit...
+  HashSet<Entity<XenoArtifactNodeComponent>> GetSuccessorNodes(Entity<XenoArtifactComponent?> ent, Entity<XenoArtifactNodeComponent> node) // Gets set of node entities, that are successors to passed node entity.
+  HashSet<int> GetSuccessorNodes(Entity<XenoArtifactComponent?> ent, int nodeIdx) // Gets set of node indices inside artifact node container, that are successors to entity...
+  bool NodeHasEdge(Entity<XenoArtifactComponent?> ent, Entity<XenoArtifactNodeComponent?> from, Entity<XenoArtifactNodeComponent?> to) // Determines, if there is an edge (directed link) FROM one node TO other in passed artifact.
+  void SetNodeUnlocked(Entity<XenoArtifactNodeComponent?> ent)
+  void SetNodeUnlocked(Entity<XenoArtifactComponent> artifact, Entity<XenoArtifactNodeComponent> node)
+  void AdjustNodeDurability(Entity<XenoArtifactNodeComponent?> ent, int durabilityDelta) // Adds to the node's durability by the specified value. To reduce, provide negative value.
+  void SetNodeDurability(Entity<XenoArtifactNodeComponent?> ent, int durability) // Sets a node's durability to the specified value. HIGHLY recommended to not be less than 0.
+  Entity<XenoArtifactNodeComponent>? CreateNode(Entity<XenoArtifactComponent> ent, EntProtoId triggerProtoId, EntityTableSelector effects, int depth = 0) // Creates artifact node entity, attaching trigger and marking depth level for future use.
+  Entity<XenoArtifactNodeComponent> CreateNode(Entity<XenoArtifactComponent> ent, EntProtoId effect, EntityPrototype trigger, int depth = 0) // Creates artifact node entity, attaching trigger and marking depth level for future use.
+  bool HasUnlockedPredecessor(Entity<XenoArtifactComponent> ent, EntityUid node) // Checks if all predecessor nodes are marked as 'unlocked'.
+  bool IsNodeActive(Entity<XenoArtifactComponent> ent, EntityUid node) // Checks if node was marked as 'active'. Active nodes are invoked on artifact use (if dur...
+  List<Entity<XenoArtifactNodeComponent>> GetActiveNodes(Entity<XenoArtifactComponent> ent) // Gets list of 'active' nodes. Active nodes are invoked on artifact use (if durability is...
+  int GetResearchValue(Entity<XenoArtifactNodeComponent> ent) // Gets amount of research points that can be extracted from node. We can only extract "wh...
+  void SetConsumedResearchValue(Entity<XenoArtifactNodeComponent> ent, int value) // Sets amount of points already extracted from node.
+  string GetNodeId(EntityUid uid) // Converts node entity uid to its display name (which is Identifier from NameIdentifierCo...
+  List<List<Entity<XenoArtifactNodeComponent>>> GetSegments(Entity<XenoArtifactComponent> ent) // Gets two-dimensional array in a form of nested lists, which holds artifact nodes, group...
+  Dictionary<int, List<Entity<XenoArtifactNodeComponent>>> GetDepthOrderedNodes(IEnumerable<Entity<XenoArtifactNodeComponent>> nodes) // Gets list of nodes, grouped by depth level. Depth level count starts from 0. Only 0 dep...
+  void RebuildXenoArtifactMetaData(Entity<XenoArtifactComponent?> artifact) // Rebuilds all the data, associated with nodes in an artifact, updating caches.
+  void RebuildNodeMetaData(Entity<XenoArtifactNodeComponent> node)
+  void RebuildCachedActiveNodes(Entity<XenoArtifactComponent?> ent) // Clears all cached active nodes and rebuilds the list using the current node state. Acti...
+  void RebuildCachedSegments(Entity<XenoArtifactComponent?> ent)
+  List<List<Entity<XenoArtifactNodeComponent>>> GetSegmentsFromNodes(Entity<XenoArtifactComponent> ent, IReadOnlyCollection<Entity<XenoArtifactNodeComponent>> nodes) // Gets two-dimensional array (as lists inside enumeration) that contains artifact nodes,...
+  void UpdateNodeResearchValue(Entity<XenoArtifactNodeComponent> node) // Sets node research point amount that can be extracted. Used up durability increases amo...
+  bool CanUnlockNode(Entity<XenoArtifactNodeComponent?> ent) // Checks if node can be unlocked. Only those nodes, that have no predecessors, or have al...
+  void FinishUnlockingState(Entity<XenoArtifactUnlockingComponent, XenoArtifactComponent> ent) // Finishes unlocking phase, removing related component, and sums up what nodes were trigg...
+  void CancelUnlockingState(Entity<XenoArtifactUnlockingComponent, XenoArtifactComponent> ent)
+  bool TryGetNodeFromUnlockState(Entity<XenoArtifactUnlockingComponent, XenoArtifactComponent> ent, [NotNullWhen(true)] out Entity<XenoArtifactNodeComponent>? node) // Gets first locked node that can be unlocked (it is locked and all predecessor are unloc...
+  bool TryActivateXenoArtifact(Entity<XenoArtifactComponent> artifact, EntityUid? user, EntityUid? target, EntityCoordinates coordinates, bool consumeDurability = true) // Attempts to activate artifact nodes. 'active' are nodes that are marked as 'unlocked' a...
+  bool ActivateNode(Entity<XenoArtifactComponent> artifact, Entity<XenoArtifactNodeComponent> node, EntityUid? user, EntityUid? target, EntityCoordinates coordinates, bool consumeDurability = true) // Pushes node activation event and updates durability for activated node.
+  void TriggerXenoArtifact(Entity<XenoArtifactComponent> ent, Entity<XenoArtifactNodeComponent>? node, bool force = false) // Attempts to shift artifact into unlocking state, in which it is going to listen to inte...
+  void SetArtifexiumApplied(Entity<XenoArtifactUnlockingComponent> ent, bool val)
+  bool TryDetachEntity(Entity<XenoArtifactComponent?> ent, EntityUid entityToDetach) // Tries to remove an entity from the list of attached entities. This helps with tracking...
+  bool TryAttachEntity(Entity<XenoArtifactComponent?> ent, EntityUid entityToAttach) // Tries to add an entity to list of attached entities. This helps with tracking relations...
+  void SetSuppressed(Entity<XenoArtifactComponent> ent, bool val)
+## Internals
+[Shared]
+  [protected] void ResizeNodeGraph(Entity<XenoArtifactComponent> ent, int newSize)
+  void CancelUnlockingOnGraphStructureChange(Entity<XenoArtifactComponent> ent)
+  void InitializeNode()
+  void OnNodeMapInit(Entity<XenoArtifactNodeComponent> ent, ref MapInitEvent args)
+  void GetSegmentNodesRecursive(Entity<XenoArtifactComponent> ent, Entity<XenoArtifactNodeComponent> node, List<Entity<XenoArtifactNodeComponent>> segment, List<List<Entity<XenoArtifactNodeComponent>>> otherSegments)
+  void InitializeUnlock()
+  void UpdateUnlock(float _)
+  void OnUnlockingStarted(Entity<XenoArtifactUnlockingComponent> ent, ref MapInitEvent args)
+  void RaiseUnlockingFinished(Entity<XenoArtifactUnlockingComponent, XenoArtifactComponent> ent, Entity<XenoArtifactNodeComponent>? node)
+  void InitializeXAE()
+  void OnUseInHand(Entity<XenoArtifactComponent> ent, ref UseInHandEvent args)
+  void OnAfterInteract(Entity<XenoArtifactComponent> ent, ref AfterInteractEvent args)
+  void OnActivateInWorld(Entity<XenoArtifactComponent> ent, ref ActivateInWorldEvent args)
+  void InitializeXAT()
+  [protected] void XATRelayLocalEvent<T>()
+  void OnExamined(Entity<XenoArtifactComponent> ent, ref ExaminedEvent args)
+  [protected] void RelayEventToNodes<T>(Entity<XenoArtifactComponent> ent, ref T args)
+  void Initialize()
+  void Update(float frameTime)
+  void OnShutdown(Entity<XenoArtifactComponent> ent, ref ComponentRemove shutdown)
+  void OnStartup(Entity<XenoArtifactComponent> ent, ref ComponentStartup args)
+  void OnSelfActivate(Entity<XenoArtifactComponent> ent, ref ArtifactSelfActivateEvent args)
+[Server]
+  void GenerateArtifactStructure(Entity<XenoArtifactComponent> ent)
+  int GenerateArtifactSegment(Entity<XenoArtifactComponent> ent, TriggerPoolData triggerPool, int maxNodeCount)
+  IReadOnlyCollection<Entity<XenoArtifactNodeComponent>> PopulateLayer(Entity<XenoArtifactComponent> ent, IReadOnlyCollection<Entity<XenoArtifactNodeComponent>> predecessors, TriggerPoolData triggerPool, int maxNodes, int iteration = 0)
+  IReadOnlyCollection<Entity<XenoArtifactNodeComponent>> SelectDirectPredecessors(IReadOnlyCollection<Entity<XenoArtifactNodeComponent>> predecessors, int scatterCount)
+  int GetArtifactSegmentDesiredSize(Entity<XenoArtifactComponent> ent, int nodeCount)
+  void AddEdgesToUnderConnectedNodes(Entity<XenoArtifactComponent> ent, IReadOnlyCollection<Entity<XenoArtifactNodeComponent>> generated)
+  void Initialize()
+  void OnArtifactMapInit(Entity<XenoArtifactComponent> ent, ref MapInitEvent args)
+  void OnCalculatePrice(Entity<XenoArtifactComponent> ent, ref PriceCalculationEvent args)

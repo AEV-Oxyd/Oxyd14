@@ -1,0 +1,13 @@
+# EmbeddedComputerHostSystem (SharedEmbeddedComputerHostSystem) | _Oxyd/Computers
+Files:
+  [Shared] Content.Shared/_Oxyd/Computers/SharedEmbeddedComputerHostSystem.cs
+Queries: OxydComputerComponent _computerQuery
+Sub: [EmbeddedComputerHostComponent] ActivatableUIOpenAttemptEvent->OnActivatableOpenAttempt, [EmbeddedComputerHostComponent] ActivateInWorldEvent->OnActivateInWorld, [EmbeddedComputerHostComponent] AfterInteractEvent->OnHostAfterInteract, [EmbeddedComputerHostComponent] GetVerbsEvent<ActivationVerb>->AddActivationVerbs, [EmbeddedComputerHostComponent] InteractUsingEvent->OnHostInteractUsing, [EmbeddedComputerHostComponent] UseInHandEvent->OnUseInHand
+Raise: EmbeddedComputerHostActivatedEvent
+## Internals
+  void OnActivatableOpenAttempt(Entity<EmbeddedComputerHostComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+  void OnUseInHand(Entity<EmbeddedComputerHostComponent> ent, ref UseInHandEvent args)
+  void OnActivateInWorld(Entity<EmbeddedComputerHostComponent> ent, ref ActivateInWorldEvent args)
+  void AddActivationVerbs(Entity<EmbeddedComputerHostComponent> ent, ref GetVerbsEvent<ActivationVerb> args)
+  void OnHostInteractUsing(Entity<EmbeddedComputerHostComponent> ent, ref InteractUsingEvent args)
+  void OnHostAfterInteract(Entity<EmbeddedComputerHostComponent> ent, ref AfterInteractEvent args)

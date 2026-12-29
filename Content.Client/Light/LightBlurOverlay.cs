@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Graphics;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -24,6 +25,12 @@ public sealed partial class LightBlurOverlay : Overlay
         ZIndex = ContentZIndex;
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.Eye != null &&
+               _overlay.GetOverlay<BeforeLightTargetOverlay>().IsActiveForCurrentPass;
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (args.Viewport.Eye == null)
@@ -37,13 +44,24 @@ public sealed partial class LightBlurOverlay : Overlay
 
         if (res.BlurTarget?.Size != size)
         {
+            res.BlurTarget?.Dispose();
             res.BlurTarget = _clyde
                 .CreateRenderTarget(size, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "enlarged-light-blur");
         }
 
         var target = beforeLightRes.EnlargedLightTarget;
+        var multiplier = 14f * 5f;
+        if (args.Viewport.Eye is OxydZEye { IsPrimary: false } && size.Y > 0)
+        {
+            // Normalize blur radius to world-space meters for small cropped aux targets where the
+            // fixed skirting adds a larger relative fraction of target height.
+            var lightH = args.Viewport.LightRenderTarget.Size.Y;
+            if (lightH > 0)
+                multiplier *= (float) lightH / size.Y;
+        }
+
         // Yeah that's all this does keep walkin.
-        _clyde.BlurRenderTarget(args.Viewport, target, res.BlurTarget, args.Viewport.Eye, 14f * 5f);
+        _clyde.BlurRenderTarget(args.Viewport, target, res.BlurTarget, args.Viewport.Eye, multiplier);
     }
 
     protected override void DisposeBehavior()

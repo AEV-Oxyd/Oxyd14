@@ -1,0 +1,5 @@
+# AllCapsAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/AllCapsAccentSystem.cs
+## Public
+  string Accentuate(string message, Entity<AllCapsAccentComponent>? ent = null)

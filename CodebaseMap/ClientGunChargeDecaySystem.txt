@@ -1,0 +1,3 @@
+# ClientGunChargeDecaySystem | _Oxyd/Guns
+Files:
+  [Client] Content.Client/_Oxyd/Guns/ClientGunChargeDecaySystem.cs

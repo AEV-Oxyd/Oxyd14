@@ -1,0 +1,9 @@
+# BasicStationEventSchedulerSystem | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/BasicStationEventSchedulerSystem.cs
+Deps: EventManagerSystem _event, IRobustRandom _random
+## Internals
+  [protected] void Started(Entity<BasicStationEventSchedulerComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void Ended(Entity<BasicStationEventSchedulerComponent> rule, ref GameRuleEndedEvent args)
+  void Update(float frameTime)
+  void ResetTimer(BasicStationEventSchedulerComponent component)

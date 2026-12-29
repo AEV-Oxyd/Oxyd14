@@ -1,0 +1,32 @@
+# AirlockSystem (AirlockSystem, SharedAirlockSystem) | Doors
+Files:
+  [Shared] Content.Shared/Doors/Systems/SharedAirlockSystem.cs
+  [Client] Content.Client/Doors/AirlockSystem.cs
+Deps: IGameTiming _timing, SharedAppearanceSystem Appearance, SharedAudioSystem Audio, SharedDoorSystem DoorSystem, SharedPopupSystem Popup, SharedWiresSystem _wiresSystem, SpriteSystem _sprite
+Queries: DoorComponent _doorQuery
+Sub: [AirlockComponent] ActivateInWorldEvent->OnActivate, [AirlockComponent] AppearanceChangeEvent->OnAppearanceChange, [AirlockComponent] BeforeDoorClosedEvent->OnBeforeDoorClosed, [AirlockComponent] BeforeDoorDeniedEvent->OnBeforeDoorDenied, [AirlockComponent] BeforeDoorOpenedEvent->OnBeforeDoorOpened, [AirlockComponent] BeforePryEvent->OnBeforePry, [AirlockComponent] ComponentStartup->OnComponentStartup, [AirlockComponent] DoorBoltsChangedEvent->OnBoltsChanged, [AirlockComponent] DoorStateChangedEvent->OnStateChanged, [AirlockComponent] GetPryTimeModifierEvent->OnGetPryMod, [AirlockComponent] PowerChangedEvent->OnPowerChanged, [AirlockComponent] SignalReceivedEvent->OnSignalReceived, [AirlockComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived
+Raise: BeforeDoorAutoCloseEvent
+## Public
+  void UpdateAutoClose(Entity<AirlockComponent?, DoorComponent?> ent) // Updates the auto close timer.
+  void UpdateEmergencyLightStatus(Entity<AirlockComponent> ent)
+  void SetEmergencyAccess(Entity<AirlockComponent> ent, bool value, EntityUid? user = null, bool predicted = false)
+  void SetAutoCloseDelayModifier(AirlockComponent component, float value)
+  void SetSafety(AirlockComponent component, bool value)
+  bool CanChangeState(Entity<AirlockComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnBeforeDoorClosed(Entity<AirlockComponent> ent, ref BeforeDoorClosedEvent args)
+  void OnStateChanged(Entity<AirlockComponent> ent, ref DoorStateChangedEvent args)
+  void OnBoltsChanged(Entity<AirlockComponent> ent, ref DoorBoltsChangedEvent args)
+  void OnBeforeDoorOpened(Entity<AirlockComponent> ent, ref BeforeDoorOpenedEvent args)
+  void OnBeforeDoorDenied(Entity<AirlockComponent> ent, ref BeforeDoorDeniedEvent args)
+  void OnGetPryMod(EntityUid uid, AirlockComponent component, ref GetPryTimeModifierEvent args)
+  void OnBeforePry(Entity<AirlockComponent> ent, ref BeforePryEvent args)
+  void OnSignalReceived(Entity<AirlockComponent> ent, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<AirlockComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void OnPowerChanged(Entity<AirlockComponent> ent, ref PowerChangedEvent args)
+  void OnActivate(Entity<AirlockComponent> ent, ref ActivateInWorldEvent args)
+[Client]
+  void OnComponentStartup(Entity<AirlockComponent> ent, ref ComponentStartup args)
+  void OnAppearanceChange(Entity<AirlockComponent> ent, ref AppearanceChangeEvent args)

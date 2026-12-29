@@ -1,0 +1,31 @@
+# EmitSoundSystem (EmitSoundSystem, SharedEmitSoundSystem) | Sound
+Files:
+  [Shared] Content.Shared/Sound/SharedEmitSoundSystem.cs
+  [Server] Content.Server/Sound/EmitSoundSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, IGameTiming Timing/_timing, INetManager _netMan, IRobustRandom Random, SharedAmbientSoundSystem _ambient, SharedAudioSystem _audioSystem, SharedMapSystem _map, SharedPopupSystem Popup, TurfSystem _turf
+Sub: [EmitSoundOnActivateComponent] ActivateInWorldEvent->OnEmitSoundOnActivateInWorld, [EmitSoundOnCollideComponent] StartCollideEvent->OnEmitSoundOnCollide, [EmitSoundOnDropComponent] DroppedEvent->OnEmitSoundOnDrop, [EmitSoundOnInteractUsingComponent] InteractUsingEvent->OnEmitSoundOnInteractUsing, [EmitSoundOnLandComponent] LandEvent->OnEmitSoundOnLand, [EmitSoundOnPickupComponent] GotEquippedHandEvent->OnEmitSoundOnPickup, [EmitSoundOnSpawnComponent] MapInitEvent->OnEmitSpawnOnInit, [EmitSoundOnThrowComponent] ThrownEvent->OnEmitSoundOnThrown, [EmitSoundOnUIOpenComponent] AfterActivatableUIOpenEvent->HandleEmitSoundOnUIOpen, [EmitSoundOnUseComponent] UseInHandEvent->OnEmitSoundOnUseInHand, [SoundWhileAliveComponent] MobStateChangedEvent->OnMobState, [SpamEmitSoundComponent] MapInitEvent->HandleSpamEmitSoundMapInit
+## Public
+[Shared]
+  void SetEnabled(Entity<SpamEmitSoundComponent?> entity, bool enabled)
+[Server]
+  void SetEnabled(Entity<SpamEmitSoundComponent?> entity, bool enabled)
+## Internals
+[Shared]
+  void Initialize()
+  void HandleEmitSoundOnUIOpen(EntityUid uid, EmitSoundOnUIOpenComponent component, AfterActivatableUIOpenEvent args)
+  void OnMobState(Entity<SoundWhileAliveComponent> entity, ref MobStateChangedEvent args)
+  void OnEmitSpawnOnInit(EntityUid uid, EmitSoundOnSpawnComponent component, MapInitEvent args)
+  void OnEmitSoundOnLand(EntityUid uid, BaseEmitSoundComponent component, ref LandEvent args)
+  void OnEmitSoundOnUseInHand(EntityUid uid, EmitSoundOnUseComponent component, UseInHandEvent args)
+  void OnEmitSoundOnThrown(EntityUid uid, BaseEmitSoundComponent component, ref ThrownEvent args)
+  void OnEmitSoundOnActivateInWorld(EntityUid uid, EmitSoundOnActivateComponent component, ActivateInWorldEvent args)
+  void OnEmitSoundOnPickup(EntityUid uid, EmitSoundOnPickupComponent component, GotEquippedHandEvent args)
+  void OnEmitSoundOnDrop(EntityUid uid, EmitSoundOnDropComponent component, DroppedEvent args)
+  void OnEmitSoundOnInteractUsing(Entity<EmitSoundOnInteractUsingComponent> ent, ref InteractUsingEvent args)
+  [protected] void TryEmitSound(EntityUid uid, BaseEmitSoundComponent component, EntityUid? user=null, bool predict=true)
+  void OnEmitSoundOnCollide(EntityUid uid, EmitSoundOnCollideComponent component, ref StartCollideEvent args)
+[Server]
+  void Update(float frameTime)
+  void Initialize()
+  void HandleSpamEmitSoundMapInit(Entity<SpamEmitSoundComponent> entity, ref MapInitEvent args)
+  void SpamEmitSoundReset(Entity<SpamEmitSoundComponent> entity)

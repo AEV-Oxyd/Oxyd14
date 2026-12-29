@@ -1,0 +1,6 @@
+# StaminaDamageEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Damage/StaminaDamageEntityEffectSystem.cs
+Deps: SharedStaminaSystem _stamina
+## Internals
+  [protected] void Effect(Entity<StaminaComponent> entity, ref EntityEffectEvent<StaminaDamage> args)

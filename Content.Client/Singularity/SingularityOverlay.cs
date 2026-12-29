@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared.CCVar;
 using Content.Shared.Singularity.Components;
 using Robust.Client.Graphics;
@@ -53,7 +54,9 @@ namespace Content.Client.Singularity
         {
             if (_reducedMotion)
                 return false;
-            if (args.Viewport.Eye == null)
+            if (args.Viewport.Eye == null || args.Viewport.Eye is OxydZEye { IsPrimary: false })
+                return false;
+            if (_entMan.Count<SingularityDistortionComponent>() == 0)
                 return false;
             if (_xformSystem is null && !_entMan.TrySystem(out _xformSystem))
                 return false;

@@ -1,0 +1,5 @@
+# ClusterGrenadeVisualizerSystem | Explosion
+Files:
+  [Client] Content.Client/Explosion/ClusterGrenadeVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, ClusterGrenadeVisualsComponent comp, ref AppearanceChangeEvent args)

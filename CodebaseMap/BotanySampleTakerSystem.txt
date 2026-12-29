@@ -1,0 +1,10 @@
+# BotanySampleTakerSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Items/Systems/BotanySampleTakerSystem.cs
+Deps: BotanySystem _botany, IGameTiming _timing, PlantHolderSystem _plantHolder, PlantSystem _plant, SharedPopupSystem _popup
+Queries: PlantComponent _plantQuery, PlantDataComponent _dataQuery, PlantHolderComponent _holderQuery
+Sub: [BotanySampleTakerComponent] AfterInteractEvent->OnAfterInteract, [PlantComponent] PlantSampleAttemptEvent->OnPlantSampleAttempt
+Raise: PlantSampleAttemptEvent
+## Internals
+  void OnAfterInteract(Entity<BotanySampleTakerComponent> ent, ref AfterInteractEvent args)
+  void OnPlantSampleAttempt(Entity<PlantComponent> ent, ref PlantSampleAttemptEvent args)

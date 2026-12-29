@@ -1,0 +1,16 @@
+# AdminQuickInfoSystem | Administration
+Files:
+  [Server] Content.Server/Administration/Systems/AdminQuickInfoSystem.cs
+  [Client] Content.Client/Administration/AdminQuickInfoSystem.cs
+Deps: AdminSystem _adminSystem, IAdminManager _adminManager, MindSystem _mind
+Sub: Request->HandleRequest, Response->HandleInfoResponse
+Raise: Request, Response
+## Public
+  void OpenPopupFor(NetEntity[] entities)
+## Internals
+[Server]
+  void Initialize()
+  void HandleRequest(QuickInfoShared.Request ev, EntitySessionEventArgs args)
+[Client]
+  void Initialize()
+  void HandleInfoResponse(QuickInfoShared.Response ev)

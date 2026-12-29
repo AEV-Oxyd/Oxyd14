@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
@@ -38,6 +39,14 @@ public sealed partial class MappingOverlay : Overlay
 
         _state = state;
         _shader = _prototypes.Index(UnshadedShader).Instance();
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        if (args.Viewport.Eye is OxydZEye { IsPrimary: false })
+            return false;
+
+        return base.BeforeDraw(in args);
     }
 
     protected override void Draw(in OverlayDrawArgs args)

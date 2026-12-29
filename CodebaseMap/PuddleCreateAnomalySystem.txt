@@ -1,0 +1,9 @@
+# PuddleCreateAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/PuddleCreateAnomalySystem.cs
+Deps: PuddleSystem _puddle, SharedSolutionContainerSystem _solutionContainer
+Sub: [PuddleCreateAnomalyComponent] AnomalyPulseEvent->OnPulse, [PuddleCreateAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnPulse(Entity<PuddleCreateAnomalyComponent> entity, ref AnomalyPulseEvent args)
+  void OnSupercritical(Entity<PuddleCreateAnomalyComponent> entity, ref AnomalySupercriticalEvent args)

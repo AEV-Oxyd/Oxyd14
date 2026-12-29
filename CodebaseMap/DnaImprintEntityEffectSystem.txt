@@ -1,0 +1,20 @@
+# DnaImprintEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/DnaImprintEntityEffectSystem.{cs, Plants.cs}
+Deps: IRobustRandom _random, NPCPointCommandSystem _pointCommands, PlantSystem _plants, SharedCombatModeSystem _combatMode, SharedSolutionContainerSystem _solutions
+Sub: [DNALeaderComponent] AfterPointedAtEvent->OnPointedAt, [DNALeaderComponent] ComponentShutdown->OnLeaderShutdown, [DNALeaderComponent] PointAttemptEvent->OnPointAttempt, [NPCImprintedComponent] AttackAttemptEvent->OnAttackAttempt, [NPCImprintedComponent] ComponentShutdown->OnImprintShutdown, [NPCImprintedComponent] ComponentStartup->OnImprintStartup, [NPCImprintedComponent] PlantProduceSpawnedEvent->OnProduceSpawned, [PlantComponent] EntityEffectEvent<DnaImprint>->OnPlantImprint
+## Public
+  void SetLeader(Entity<NPCImprintedComponent> ent, EntityUid? leader) // Changes the leader and updates the follower list. Passing null just detaches the NPC fr...
+## Internals
+  void OnPlantImprint(Entity<PlantComponent> ent, ref EntityEffectEvent<DnaImprint> args)
+  void OnProduceSpawned(Entity<NPCImprintedComponent> ent, ref PlantProduceSpawnedEvent args)
+  [protected] void Effect(Entity<HTNComponent> ent, ref EntityEffectEvent<DnaImprint> args)
+  void Imprint(EntityUid uid, ChemistrySolution solution, DnaImprint effect)
+  void UpdateBehavior(EntityUid uid)
+  bool IsNpc(EntityUid uid)
+  void OnPointAttempt(Entity<DNALeaderComponent> ent, ref PointAttemptEvent args)
+  void OnPointedAt(Entity<DNALeaderComponent> ent, ref AfterPointedAtEvent args)
+  void OnAttackAttempt(Entity<NPCImprintedComponent> ent, ref AttackAttemptEvent args)
+  void OnImprintStartup(Entity<NPCImprintedComponent> ent, ref ComponentStartup args)
+  void OnImprintShutdown(Entity<NPCImprintedComponent> ent, ref ComponentShutdown args)
+  void OnLeaderShutdown(Entity<DNALeaderComponent> ent, ref ComponentShutdown args)

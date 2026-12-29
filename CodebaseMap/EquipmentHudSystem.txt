@@ -1,0 +1,22 @@
+# EquipmentHudSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/EquipmentHudSystem.cs
+Deps: IPlayerManager _player
+Sub: LocalPlayerAttachedEvent->OnPlayerAttached, LocalPlayerDetachedEvent->OnPlayerDetached, RoundRestartCleanupEvent->OnRoundRestart, [T] ComponentRemove->OnRemove, [T] ComponentStartup->OnStartup, [T] GotEquippedEvent->OnCompEquip, [T] GotUnequippedEvent->OnCompUnequip
+## Public
+  void Deactivate()
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<T> args)
+  [protected] void DeactivateInternal()
+  [protected] void OnRefreshEquipmentHud(Entity<T> ent, ref InventoryRelayedEvent<RefreshEquipmentHudEvent<T>> args)
+  [protected] void OnRefreshComponentHud(Entity<T> ent, ref RefreshEquipmentHudEvent<T> args)
+## Internals
+  void Initialize()
+  void Update(RefreshEquipmentHudEvent<T> ev)
+  void OnStartup(Entity<T> ent, ref ComponentStartup args)
+  void OnRemove(Entity<T> ent, ref ComponentRemove args)
+  void OnPlayerAttached(LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(LocalPlayerDetachedEvent args)
+  void OnCompEquip(Entity<T> ent, ref GotEquippedEvent args)
+  void OnCompUnequip(Entity<T> ent, ref GotUnequippedEvent args)
+  void OnRoundRestart(RoundRestartCleanupEvent args)
+  [protected] void RefreshOverlay()

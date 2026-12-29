@@ -1,0 +1,9 @@
+# XAECreatePuddleSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAECreatePuddleSystem.cs
+Deps: IRobustRandom _random, MetaDataSystem _metaData, PuddleSystem _puddle
+Sub: [XAECreatePuddleComponent] MapInitEvent->OnInit
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, XAECreatePuddleComponent component, MapInitEvent _)
+  [protected] void OnActivated(Entity<XAECreatePuddleComponent> ent, ref XenoArtifactNodeActivatedEvent args)

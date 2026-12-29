@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Content.Client.Graphics;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.Maps;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -23,6 +25,7 @@ public sealed partial class GridStencilSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
     [Dependency] private TurfSystem _turf = default!;
+    [Dependency] private ZOpeningCacheSystem _openingCache = default!;
 
     private readonly OverlayResourceCache<CachedResources> _resources = new();
     private List<Entity<MapGridComponent>> _grids = new();
@@ -34,10 +37,76 @@ public sealed partial class GridStencilSystem : EntitySystem
     /// </summary>
     public IRenderTexture GetNonSpaceStencil(in OverlayDrawArgs args)
     {
-        return GetTileBoundsStencil(args,
-            "non-space",
-            "non-space-grid-stencil",
-            tile => !_turf.IsSpace(tile));
+        var viewport = args.Viewport;
+        var target = viewport.RenderTarget;
+        var res = _resources.GetForViewport(viewport, static _ => new CachedResources());
+        var targetRes = res.GetOrCreate("non-space");
+
+        if (targetRes.Target?.Texture.Size != target.Size)
+        {
+            targetRes.Target?.Dispose();
+            targetRes.Target = _clyde.CreateRenderTarget(target.Size,
+                new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb),
+                name: "non-space-grid-stencil");
+            targetRes.LastFrame = 0;
+        }
+
+        var worldHandle = args.WorldHandle;
+        var invMatrix = viewport.GetWorldToLocalMatrix();
+        var mapId = args.MapId;
+        var worldBounds = args.WorldBounds;
+
+        if (targetRes.LastFrame == _timing.CurFrame &&
+            targetRes.LastMapId == mapId &&
+            targetRes.LastWorldBounds.Equals(worldBounds))
+        {
+            return targetRes.Target!;
+        }
+
+        targetRes.LastFrame = _timing.CurFrame;
+        targetRes.LastMapId = mapId;
+        targetRes.LastWorldBounds = worldBounds;
+
+        worldHandle.RenderInRenderTarget(targetRes.Target,
+            () =>
+            {
+                _grids.Clear();
+                _map.FindGridsIntersecting(mapId, worldBounds, ref _grids);
+
+                foreach (var grid in _grids)
+                {
+                    var tileSize = grid.Comp.TileSize;
+                    if (tileSize <= 0f)
+                        continue;
+
+                    var (_, _, gridMatrix, gridInvMatrix) = _xform.GetWorldPositionRotationMatrixWithInv(grid.Owner);
+                    var worldToTextureMatrix = Matrix3x2.Multiply(gridMatrix, invMatrix);
+                    worldHandle.SetTransform(worldToTextureMatrix);
+                    _rects.Clear();
+
+                    var cache = _openingCache.EnsureCache(grid.Owner, grid.Comp);
+                    var localBounds = gridInvMatrix.TransformBox(worldBounds);
+                    var chunkEnum = cache.EnumerateChunksInLocalBounds(localBounds, tileSize, clampToGridBounds: true, includeMissingChunks: false);
+
+                    while (chunkEnum.MoveNext(out var slice))
+                    {
+                        var solidRects = slice.Chunk.SolidNonSpaceRects;
+                        if (solidRects == null || solidRects.Length == 0)
+                            continue;
+
+                        for (var r = 0; r < solidRects.Length; r++)
+                        {
+                            _rects.Add(new WorldRect(solidRects[r], Color.White));
+                        }
+                    }
+
+                    if (_rects.Count > 0)
+                        worldHandle.DrawRectsUnmodulated(CollectionsMarshal.AsSpan(_rects));
+                }
+            },
+            Color.Transparent);
+
+        return targetRes.Target!;
     }
 
     private IRenderTexture GetTileBoundsStencil(

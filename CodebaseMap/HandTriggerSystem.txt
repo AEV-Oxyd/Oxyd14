@@ -1,0 +1,12 @@
+# HandTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnHandSystem.cs
+Deps: IGameTiming _timing
+Sub: [TriggerOnDidEquipHandComponent] DidEquipHandEvent->OnDidEquip, [TriggerOnDidUnequipHandComponent] DidUnequipHandEvent->OnDidUnequip, [TriggerOnDroppedComponent] DroppedEvent->OnDropped, [TriggerOnGotEquippedHandComponent] GotEquippedHandEvent->OnGotEquipped, [TriggerOnGotUnequippedHandComponent] GotUnequippedHandEvent->OnGotUnequipped
+## Internals
+  void Initialize()
+  void OnGotEquipped(Entity<TriggerOnGotEquippedHandComponent> ent, ref GotEquippedHandEvent args)
+  void OnGotUnequipped(Entity<TriggerOnGotUnequippedHandComponent> ent, ref GotUnequippedHandEvent args)
+  void OnDidEquip(Entity<TriggerOnDidEquipHandComponent> ent, ref DidEquipHandEvent args)
+  void OnDidUnequip(Entity<TriggerOnDidUnequipHandComponent> ent, ref DidUnequipHandEvent args)
+  void OnDropped(Entity<TriggerOnDroppedComponent> ent, ref DroppedEvent args)

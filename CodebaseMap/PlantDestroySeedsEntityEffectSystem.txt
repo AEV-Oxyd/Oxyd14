@@ -1,0 +1,6 @@
+# PlantDestroySeedsEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantDestroySeedsEntityEffectSystem.cs
+Deps: PlantHolderSystem _plantHolder, SharedPopupSystem _popup
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantDestroySeeds> args)

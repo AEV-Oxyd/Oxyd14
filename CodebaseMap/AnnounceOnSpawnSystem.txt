@@ -1,0 +1,8 @@
+# AnnounceOnSpawnSystem | Chat
+Files:
+  [Server] Content.Server/Chat/Systems/AnnounceOnSpawnSystem.cs
+Deps: ChatSystem _chat
+Sub: [AnnounceOnSpawnComponent] MapInitEvent->OnInit
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, AnnounceOnSpawnComponent comp, MapInitEvent args)

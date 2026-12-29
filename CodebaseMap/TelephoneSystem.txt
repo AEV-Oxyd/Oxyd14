@@ -1,0 +1,37 @@
+# TelephoneSystem (SharedTelephoneSystem, TelephoneSystem) | Telephone
+Files:
+  [Shared] Content.Shared/Telephone/SharedTelephoneSystem.cs
+  [Server] Content.Server/Telephone/TelephoneSystem.cs
+Deps: AppearanceSystem _appearanceSystem, ChatSystem _chat, IAdminLogManager _adminLogger, IGameTiming _timing, IReplayRecordingManager _replay, IRobustRandom _random, IdCardSystem _idCardSystem, InteractionSystem _interaction, SharedAudioSystem _audio
+Sub: [TelephoneComponent] ComponentShutdown->OnComponentShutdown, [TelephoneComponent] ListenAttemptEvent->OnAttemptListen, [TelephoneComponent] ListenEvent->OnListen, [TelephoneComponent] PowerChangedEvent->OnPowerChanged, [TelephoneComponent] TelephoneMessageReceivedEvent->OnTelephoneMessageReceived
+Raise: TelephoneCallAttemptEvent, TelephoneCallCommencedEvent, TelephoneMessageReceivedEvent, TelephoneMessageSentEvent, TelephoneStateChangeEvent, TransformSpeakerNameEvent
+## Public
+[Shared]
+  bool IsTelephoneEngaged(Entity<TelephoneComponent> entity)
+  string GetFormattedCallerIdForEntity(string? presumedName, string? presumedJob, Color fontColor, string fontType = "Default", int fontSize = 12)
+  string GetFormattedDeviceIdForEntity(string? deviceName, Color fontColor, string fontType = "Default", int fontSize = 12)
+[Server]
+  void BroadcastCallToTelephones(Entity<TelephoneComponent> source, HashSet<Entity<TelephoneComponent>> receivers, EntityUid user, TelephoneCallOptions? options = null)
+  void CallTelephone(Entity<TelephoneComponent> source, Entity<TelephoneComponent> receiver, EntityUid user, TelephoneCallOptions? options = null)
+  void AnswerTelephone(Entity<TelephoneComponent> receiver, EntityUid user)
+  void EndTelephoneCall(Entity<TelephoneComponent> source, Entity<TelephoneComponent> receiver)
+  void EndTelephoneCalls(Entity<TelephoneComponent> entity)
+  void TerminateTelephoneCalls(Entity<TelephoneComponent> entity)
+  void SetSpeakerForTelephone(Entity<TelephoneComponent> entity, Entity<SpeechComponent>? speaker)
+  bool IsSourceAbleToReachReceiver(Entity<TelephoneComponent> source, Entity<TelephoneComponent> receiver)
+  bool IsSourceInRangeOfReceiver(Entity<TelephoneComponent> source, Entity<TelephoneComponent> receiver)
+  bool IsSourceConnectedToReceiver(Entity<TelephoneComponent> source, Entity<TelephoneComponent> receiver)
+  bool IsTelephonePowered(Entity<TelephoneComponent> entity)
+## Internals
+  void Initialize()
+  void OnPowerChanged(Entity<TelephoneComponent> entity, ref PowerChangedEvent ev)
+  void OnAttemptListen(Entity<TelephoneComponent> entity, ref ListenAttemptEvent args)
+  void OnListen(Entity<TelephoneComponent> entity, ref ListenEvent args)
+  void OnTelephoneMessageReceived(Entity<TelephoneComponent> entity, ref TelephoneMessageReceivedEvent args)
+  bool TryCallTelephone(Entity<TelephoneComponent> source, Entity<TelephoneComponent> receiver, EntityUid user, TelephoneCallOptions? options = null)
+  void CommenceTelephoneCall(Entity<TelephoneComponent> source, Entity<TelephoneComponent> receiver)
+  void HandleEndingTelephoneCalls(Entity<TelephoneComponent> entity, TelephoneState newState)
+  void SendTelephoneMessage(EntityUid messageSource, string message, Entity<TelephoneComponent> source, bool escapeMarkup = true)
+  void SetTelephoneState(Entity<TelephoneComponent> entity, TelephoneState newState)
+  void SetTelephoneMicrophoneState(Entity<TelephoneComponent> entity, bool microphoneOn)
+  TelephoneCallRecord GetNameAndJobOfCallingEntity(EntityUid uid)

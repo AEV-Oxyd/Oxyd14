@@ -1,0 +1,8 @@
+# MessyDrinkerSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/MessyDrinkerSystem.cs
+Deps: IGameTiming _timing, IngestionSystem _ingestion, SharedPopupSystem _popup, SharedPuddleSystem _puddle, TagSystem _tag
+Sub: [MessyDrinkerComponent] IngestingEvent->OnIngested
+## Internals
+  void Initialize()
+  void OnIngested(Entity<MessyDrinkerComponent> ent, ref IngestingEvent ev)

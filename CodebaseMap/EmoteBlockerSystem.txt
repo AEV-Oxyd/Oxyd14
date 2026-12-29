@@ -1,0 +1,8 @@
+# EmoteBlockerSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/EmoteBlockerSystem.cs
+Sub: [EmoteBlockerComponent] BeforeEmoteEvent->OnEmoteEvent, [EmoteBlockerComponent] CuffedRelayEvent<BeforeEmoteEvent>->OnCuffedRelayEvent, [EmoteBlockerComponent] InventoryRelayedEvent<BeforeEmoteEvent>->OnRelayedEmoteEvent
+## Internals
+  void OnRelayedEmoteEvent(Entity<EmoteBlockerComponent> ent, ref InventoryRelayedEvent<BeforeEmoteEvent> args)
+  void OnCuffedRelayEvent(Entity<EmoteBlockerComponent> ent, ref CuffedRelayEvent<BeforeEmoteEvent> args)
+  void OnEmoteEvent(Entity<EmoteBlockerComponent> ent, ref BeforeEmoteEvent args)

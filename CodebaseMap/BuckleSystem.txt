@@ -1,0 +1,62 @@
+# BuckleSystem (BuckleSystem, SharedBuckleSystem) | Buckle
+Files:
+  [Shared] Content.Shared/Buckle/SharedBuckleSystem.{cs, Buckle.cs, Interaction.cs, Strap.cs}
+  [Client] Content.Client/Buckle/BuckleSystem.cs
+Deps: ActionBlockerSystem ActionBlocker, AlertsSystem _alerts, EntityWhitelistSystem _whitelistSystem, IEyeManager _eye, IGameTiming _gameTiming, ISharedAdminLogManager _adminLogger, ISharedPlayerManager _playerManager, MobStateSystem _mobState, RotationVisualizerSystem _rotationVisualizerSystem, SharedAppearanceSystem Appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interaction, SharedJointSystem _joints, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedRotationVisualsSystem _rotationVisuals, SharedTransformSystem _transform/_xformSystem, SpriteSystem _sprite, StandingStateSystem _standing
+Queries: SpriteComponent _spriteQuery
+Sub: [BuckleComponent] AppearanceChangeEvent->OnAppearanceChange, [BuckleComponent] AttemptMobCollideEvent->OnMobCollide, [BuckleComponent] BeingPulledAttemptEvent->OnBeingPulledAttempt, [BuckleComponent] BuckleDoAfterEvent->OnBuckleDoafter, [BuckleComponent] BuckledEvent->OnBuckledEvent, [BuckleComponent] ComponentShutdown->OnBuckleComponentShutdown, [BuckleComponent] DownAttemptEvent->OnBuckleDownAttempt, [BuckleComponent] EntGotInsertedIntoContainerMessage->OnInserted, [BuckleComponent] EntParentChangedMessage->OnParentChanged, [BuckleComponent] GetInteractingEntitiesEvent->OnGetInteractingForBuckle, [BuckleComponent] InsertIntoEntityStorageAttemptEvent->OnBuckleInsertIntoEntityStorageAttempt, [BuckleComponent] InteractHandEvent->OnBuckleInteractHand, [BuckleComponent] MoveEvent->OnBuckleMove, [BuckleComponent] PreventCollideEvent->OnBucklePreventCollide, [BuckleComponent] PullStartedMessage->OnPullStarted, [BuckleComponent] StandAttemptEvent->OnBuckleStandAttempt, [BuckleComponent] StartPullAttemptEvent->OnPullAttempt, [BuckleComponent] ThrowPushbackAttemptEvent->OnBuckleThrowPushbackAttempt, [BuckleComponent] UnbuckleAlertEvent->OnUnbuckleAlert, [BuckleComponent] UnbuckledEvent->OnUnbuckledEvent, [BuckleComponent] UpdateCanMoveEvent->OnBuckleUpdateCanMove, [StrapComponent] CanDropTargetEvent->OnCanDropTarget, [StrapComponent] ComponentShutdown->OnStrapShutdown, [StrapComponent] ComponentStartup->OnStrapStartup, [StrapComponent] ContainerGettingInsertedAttemptEvent->OnStrapContainerGettingInsertedAttempt, [StrapComponent] DragDropTargetEvent->OnStrapDragDropTarget, [StrapComponent] EntityTerminatingEvent->OnStrapTerminating, [StrapComponent] FoldAttemptEvent->OnAttemptFold, [StrapComponent] GetInteractingEntitiesEvent->OnGetInteractingForStrap, [StrapComponent] InteractHandEvent->OnStrapInteractHand
+Raise: BuckleAttemptEvent, BuckledEvent, StrapAttemptEvent, StrappedEvent, UnbuckleAttemptEvent, UnbuckledEvent, UnstrapAttemptEvent, UnstrappedEvent
+## Public
+  bool IsBuckled(EntityUid uid, BuckleComponent? component = null)
+  bool TryBuckle(EntityUid buckle, EntityUid? user, EntityUid strap, BuckleComponent? buckleComp = null, bool popup = true) // Attempts to buckle an entity to a strap
+  bool TryUnbuckle(EntityUid buckleUid, EntityUid? user, BuckleComponent? buckleComp = null, bool popup = true) // Tries to unbuckle the Owner of this component from its current strap.
+  bool TryUnbuckle(Entity<BuckleComponent?> buckle, EntityUid? user, bool popup)
+  void Unbuckle(Entity<BuckleComponent?> buckle, EntityUid? user)
+  bool CanUnbuckle(Entity<BuckleComponent?> buckle, EntityUid user, bool popup)
+  void StrapSetEnabled(EntityUid strapUid, bool enabled, StrapComponent? strapComp = null) // Sets the enabled field in the strap component to a value
+## Internals
+[Shared]
+  void InitializeBuckle()
+  void OnBuckleComponentShutdown(Entity<BuckleComponent> ent, ref ComponentShutdown args)
+  void OnBeingPulledAttempt(Entity<BuckleComponent> ent, ref BeingPulledAttemptEvent args)
+  void OnPullStarted(Entity<BuckleComponent> ent, ref PullStartedMessage args)
+  void OnUnbuckleAlert(Entity<BuckleComponent> ent, ref UnbuckleAlertEvent args)
+  void OnInserted(Entity<BuckleComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnBuckleMove(Entity<BuckleComponent> ent, ref MoveEvent ev)
+  void BuckleTransformCheck(Entity<BuckleComponent> buckle, TransformComponent xform)
+  void OnBucklePreventCollide(EntityUid uid, BuckleComponent component, ref PreventCollideEvent args)
+  void OnBuckleDownAttempt(EntityUid uid, BuckleComponent component, DownAttemptEvent args)
+  void OnBuckleStandAttempt(EntityUid uid, BuckleComponent component, StandAttemptEvent args)
+  void OnBuckleThrowPushbackAttempt(EntityUid uid, BuckleComponent component, ThrowPushbackAttemptEvent args)
+  void OnBuckleUpdateCanMove(EntityUid uid, BuckleComponent component, UpdateCanMoveEvent args)
+  [protected] void SetBuckledTo(Entity<BuckleComponent> buckle, Entity<StrapComponent?>? strap)
+  bool CanBuckle(EntityUid buckleUid, EntityUid? user, EntityUid strapUid, bool popup, [NotNullWhen(true)] out StrapComponent? strapComp, BuckleComponent buckleComp)
+  void Buckle(Entity<BuckleComponent> buckle, Entity<StrapComponent> strap, EntityUid? user)
+  void Unbuckle(Entity<BuckleComponent> buckle, Entity<StrapComponent> strap, EntityUid? user)
+  bool CanUnbuckle(Entity<BuckleComponent?> buckle, EntityUid? user, bool popup, out Entity<StrapComponent> strap)
+  void OnBuckleDoafter(Entity<BuckleComponent> entity, ref BuckleDoAfterEvent args)
+  void BuckleDoafterEarly(Entity<BuckleComponent> entity, BuckleDoAfterEvent args, CancellableEntityEventArgs ev)
+  void InitializeInteraction()
+  void OnGetInteractingForBuckle(Entity<BuckleComponent> ent, ref GetInteractingEntitiesEvent args)
+  void OnGetInteractingForStrap(Entity<StrapComponent> ent, ref GetInteractingEntitiesEvent args)
+  void OnCanDropTarget(EntityUid uid, StrapComponent component, ref CanDropTargetEvent args)
+  void OnStrapDragDropTarget(EntityUid uid, StrapComponent component, ref DragDropTargetEvent args)
+  bool StrapCanDragDropOn(EntityUid strapUid, EntityUid userUid, EntityUid targetUid, EntityUid buckleUid, StrapComponent? strapComp = null, BuckleComponent? buckleComp = null)
+  void OnStrapInteractHand(EntityUid uid, StrapComponent component, InteractHandEvent args)
+  void OnBuckleInteractHand(Entity<BuckleComponent> ent, ref InteractHandEvent args)
+  void AddStrapVerbs(EntityUid uid, StrapComponent component, GetVerbsEvent<InteractionVerb> args)
+  void AddUnbuckleVerb(EntityUid uid, BuckleComponent component, GetVerbsEvent<InteractionVerb> args)
+  void InitializeStrap()
+  void OnStrapStartup(Entity<StrapComponent> ent, ref ComponentStartup args)
+  void OnStrapShutdown(Entity<StrapComponent> ent, ref ComponentShutdown args)
+  void OnStrapTerminating(Entity<StrapComponent> ent, ref EntityTerminatingEvent args)
+  void OnStrapContainerGettingInsertedAttempt(Entity<StrapComponent> ent, ref ContainerGettingInsertedAttemptEvent args)
+  void OnAttemptFold(Entity<StrapComponent> ent, ref FoldAttemptEvent args)
+  void StrapRemoveAll(Entity<StrapComponent> ent)
+  bool StrapHasSpace(EntityUid strapUid, BuckleComponent buckleComp, StrapComponent? strapComp = null)
+  void Initialize()
+[Client]
+  void OnMobCollide(Entity<BuckleComponent> ent, ref AttemptMobCollideEvent args)
+  void OnBuckledEvent(Entity<BuckleComponent> ent, ref BuckledEvent args)
+  void OnUnbuckledEvent(Entity<BuckleComponent> ent, ref UnbuckledEvent args)
+  void OnAppearanceChange(Entity<BuckleComponent> ent, ref AppearanceChangeEvent args)

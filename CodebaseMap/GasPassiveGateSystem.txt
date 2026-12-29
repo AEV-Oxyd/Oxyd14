@@ -1,0 +1,9 @@
+# GasPassiveGateSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Binary/EntitySystems/GasPassiveGateSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, NodeContainerSystem _nodeContainer
+Sub: [GasPassiveGateComponent] AtmosDeviceUpdateEvent->OnPassiveGateUpdated, [GasPassiveGateComponent] ExaminedEvent->OnExamined
+## Internals
+  void Initialize()
+  void OnPassiveGateUpdated(EntityUid uid, GasPassiveGateComponent gate, ref AtmosDeviceUpdateEvent args)
+  void OnExamined(Entity<GasPassiveGateComponent> gate, ref ExaminedEvent args)

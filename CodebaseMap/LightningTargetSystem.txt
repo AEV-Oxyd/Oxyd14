@@ -1,0 +1,8 @@
+# LightningTargetSystem | Lightning
+Files:
+  [Server] Content.Server/Lightning/LightningTargetSystem.cs
+Deps: DamageableSystem _damageable, ExplosionSystem _explosionSystem, TransformSystem _transform
+Sub: [LightningTargetComponent] HitByLightningEvent->OnHitByLightning
+## Internals
+  void Initialize()
+  void OnHitByLightning(Entity<LightningTargetComponent> uid, ref HitByLightningEvent args)

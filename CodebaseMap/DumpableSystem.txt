@@ -1,0 +1,15 @@
+# DumpableSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/DumpableSystem.cs
+Deps: IGameTiming _timing, SharedAudioSystem _audio, SharedDoAfterSystem _doAfterSystem, SharedTransformSystem _transformSystem
+Queries: ItemComponent _itemQuery
+Sub: [DumpableComponent] AfterInteractEvent->OnAfterInteract, [DumpableComponent] DumpStorageActionEvent->OnDumpStorageAction, [DumpableComponent] DumpableDoAfterEvent->OnDoAfter
+Raise: DumpEvent
+## Internals
+  void Initialize()
+  void OnAfterInteract(EntityUid uid, DumpableComponent component, AfterInteractEvent args)
+  void AddDumpVerb(EntityUid uid, DumpableComponent dumpable, GetVerbsEvent<AlternativeVerb> args)
+  void AddUtilityVerbs(EntityUid uid, DumpableComponent dumpable, GetVerbsEvent<UtilityVerb> args)
+  bool StartDoAfter(EntityUid storageUid, EntityUid targetUid, EntityUid userUid, DumpableComponent dumpable, bool needHand = true)
+  void OnDoAfter(EntityUid uid, DumpableComponent component, DumpableDoAfterEvent args)
+  void OnDumpStorageAction(Entity<DumpableComponent> ent, ref DumpStorageActionEvent args)

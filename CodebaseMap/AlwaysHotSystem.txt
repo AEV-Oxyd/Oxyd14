@@ -1,0 +1,7 @@
+# AlwaysHotSystem | Temperature
+Files:
+  [Shared] Content.Shared/Temperature/Systems/AlwaysHotSystem.cs
+Sub: [AlwaysHotComponent] IsHotEvent->OnIsHot
+## Internals
+  void Initialize()
+  void OnIsHot(Entity<AlwaysHotComponent> ent, ref IsHotEvent args)

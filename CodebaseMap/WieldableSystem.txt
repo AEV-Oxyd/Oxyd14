@@ -1,0 +1,50 @@
+# WieldableSystem (SharedWieldableSystem, WieldableSystem) | Wieldable
+Files:
+  [Shared] Content.Shared/Wieldable/SharedWieldableSystem.cs
+  [Server] Content.Server/Wieldable/WieldableSystem.cs
+  [Client] Content.Client/Wieldable/WieldableSystem.cs
+Deps: ContentEyeSystem _eye, EyeCursorOffsetSystem _eyeOffset, IClientGameTiming _gameTiming, IGameTiming _timing, MovementSpeedModifierSystem _movementSpeedModifier, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedGunSystem _gun, SharedHandsSystem _hands, SharedItemSystem _item, SharedPopupSystem _popup, SharedVirtualItemSystem _virtualItem, UseDelaySystem _delay
+Sub: [CursorOffsetRequiresWieldComponent] ItemUnwieldedEvent->OnEyeOffsetUnwielded, [CursorOffsetRequiresWieldComponent] ItemWieldedEvent->OnEyeOffsetWielded, [GunRequiresWieldComponent] ExaminedEvent->OnExamineRequires, [GunRequiresWieldComponent] ShotAttemptedEvent->OnShootAttempt, [GunWieldBonusComponent] ExaminedEvent->OnExamine, [GunWieldBonusComponent] GunRefreshModifiersEvent->OnGunRefreshModifiers, [GunWieldBonusComponent] ItemUnwieldedEvent->OnGunUnwielded, [GunWieldBonusComponent] ItemWieldedEvent->OnGunWielded, [IncreaseDamageOnWieldComponent] GetMeleeDamageEvent->OnGetMeleeDamage, [MeleeRequiresWieldComponent] AttemptMeleeEvent->OnMeleeAttempt, [SpeedModifiedOnWieldComponent] ItemUnwieldedEvent->OnSpeedModifierUnwielded, [SpeedModifiedOnWieldComponent] ItemWieldedEvent->OnSpeedModifierWielded, [WieldableComponent] GotUnequippedHandEvent->OnItemLeaveHand, [WieldableComponent] HandDeselectedEvent->OnDeselectWieldable, [WieldableComponent] ItemUnwieldedEvent->OnItemUnwielded, [WieldableComponent] UseInHandEvent->OnUseInHand, [WieldableComponent] VirtualItemDeletedEvent->OnVirtualItemDeleted, [WieldingBlockerComponent] GotEquippedEvent->OnBlockerEquipped, [WieldingBlockerComponent] GotEquippedHandEvent->OnBlockerEquippedHand, [WieldingBlockerComponent] WieldAttemptEvent->OnBlockerAttempt
+Raise: ItemUnwieldedEvent, UnwieldAttemptEvent
+## Public
+[Shared]
+  bool CanWield(Entity<WieldableComponent?> wieldable, EntityUid user, bool quiet = false) // Returns true if the given player can currently wield the given wieldable item.
+  bool TryWield(Entity<WieldableComponent?> wieldable, EntityUid user) // Attempts to wield an item, starting a UseDelay after.
+  bool TryUnwield(Entity<WieldableComponent?> wieldable, EntityUid user, bool force = false) // Attempts to unwield an item, with no use delay.
+  void UnwieldAll(Entity<HandsComponent?> wielder, bool force = false) // Makes an entity unwield all currently wielded items.
+[Client]
+  void OnEyeOffsetUnwielded(Entity<CursorOffsetRequiresWieldComponent> entity, ref ItemUnwieldedEvent args)
+  void OnGetEyeOffset(Entity<CursorOffsetRequiresWieldComponent> entity, ref HeldRelayedEvent<GetEyeOffsetRelayedEvent> args)
+## Internals
+[Shared]
+  void Initialize()
+  void OnMeleeAttempt(EntityUid uid, MeleeRequiresWieldComponent component, ref AttemptMeleeEvent args)
+  void OnShootAttempt(EntityUid uid, GunRequiresWieldComponent component, ref ShotAttemptedEvent args)
+  void OnGunUnwielded(EntityUid uid, GunWieldBonusComponent component, ItemUnwieldedEvent args)
+  void OnGunWielded(EntityUid uid, GunWieldBonusComponent component, ref ItemWieldedEvent args)
+  void OnDeselectWieldable(EntityUid uid, WieldableComponent component, HandDeselectedEvent args)
+  void OnGunRefreshModifiers(Entity<GunWieldBonusComponent> bonus, ref GunRefreshModifiersEvent args)
+  void OnSpeedModifierWielded(EntityUid uid, SpeedModifiedOnWieldComponent component, ItemWieldedEvent args)
+  void OnSpeedModifierUnwielded(EntityUid uid, SpeedModifiedOnWieldComponent component, ItemUnwieldedEvent args)
+  void OnRefreshSpeedWielded(EntityUid uid, SpeedModifiedOnWieldComponent component, ref HeldRelayedEvent<RefreshMovementSpeedModifiersEvent> args)
+  void OnExamineRequires(Entity<GunRequiresWieldComponent> entity, ref ExaminedEvent args)
+  void OnExamine(EntityUid uid, GunWieldBonusComponent component, ref ExaminedEvent args)
+  void AddToggleWieldVerb(EntityUid uid, WieldableComponent component, GetVerbsEvent<InteractionVerb> args)
+  void OnUseInHand(EntityUid uid, WieldableComponent component, UseInHandEvent args)
+  void OnBlockerEquipped(Entity<WieldingBlockerComponent> ent, ref GotEquippedEvent args)
+  void OnBlockerEquippedHand(Entity<WieldingBlockerComponent> ent, ref GotEquippedHandEvent args)
+  void OnBlockerAttempt(Entity<WieldingBlockerComponent> ent, ref InventoryRelayedEvent<WieldAttemptEvent> args)
+  void OnBlockerAttempt(Entity<WieldingBlockerComponent> ent, ref HeldRelayedEvent<WieldAttemptEvent> args)
+  void OnBlockerAttempt(Entity<WieldingBlockerComponent> ent, ref WieldAttemptEvent args)
+  void SetWielded(Entity<WieldableComponent> ent, bool wielded)
+  void OnItemUnwielded(EntityUid uid, WieldableComponent component, ItemUnwieldedEvent args)
+  void OnItemLeaveHand(EntityUid uid, WieldableComponent component, GotUnequippedHandEvent args)
+  void OnVirtualItemDeleted(EntityUid uid, WieldableComponent component, VirtualItemDeletedEvent args)
+  void OnGetMeleeDamage(EntityUid uid, IncreaseDamageOnWieldComponent component, ref GetMeleeDamageEvent args)
+[Server]
+  void Initialize()
+  void OnEyeOffsetUnwielded(Entity<CursorOffsetRequiresWieldComponent> entity, ref ItemUnwieldedEvent args)
+  void OnEyeOffsetWielded(Entity<CursorOffsetRequiresWieldComponent> entity, ref ItemWieldedEvent args)
+  void OnGetEyePvsScale(Entity<CursorOffsetRequiresWieldComponent> entity, ref HeldRelayedEvent<GetEyePvsScaleRelayedEvent> args)
+[Client]
+  void Initialize()

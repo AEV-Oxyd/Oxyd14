@@ -1,0 +1,7 @@
+# PlantTraitSampledSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Traits/Systems/PlantTraitSampledSystem.cs
+Deps: SharedPopupSystem _popup
+Sub: [PlantTraitSampledComponent] PlantSampleAttemptEvent->OnPlantSampleAttempt
+## Internals
+  void OnPlantSampleAttempt(Entity<PlantTraitSampledComponent> ent, ref PlantSampleAttemptEvent args)

@@ -1,0 +1,16 @@
+# MimePowersSystem | Abilities
+Files:
+  [Shared] Content.Shared/Abilities/Mime/MimePowersSystem.cs
+Deps: AlertsSystem _alertsSystem, IGameTiming _timing, SharedActionsSystem _actionsSystem, SharedContainerSystem _container, SharedPopupSystem _popupSystem, StatusEffectsSystem _statusEffects, TurfSystem _turf
+Sub: [MimePowersComponent] BreakVowAlertEvent->OnBreakVowAlert, [MimePowersComponent] ComponentShutdown->OnComponentShutdown, [MimePowersComponent] InvisibleWallActionEvent->OnInvisibleWall, [MimePowersComponent] MapInitEvent->OnMapInit, [MimePowersComponent] RetakeVowAlertEvent->OnRetakeVowAlert
+## Public
+  void BreakVow(EntityUid uid, MimePowersComponent? mimePowers = null) // Break this mime's vow to not speak.
+  void RetakeVow(EntityUid uid, MimePowersComponent? mimePowers = null) // Retake this mime's vow to not speak.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnMapInit(Entity<MimePowersComponent> ent, ref MapInitEvent args)
+  void OnComponentShutdown(Entity<MimePowersComponent> ent, ref ComponentShutdown args)
+  void OnInvisibleWall(Entity<MimePowersComponent> ent, ref InvisibleWallActionEvent args)
+  void OnBreakVowAlert(Entity<MimePowersComponent> ent, ref BreakVowAlertEvent args)
+  void OnRetakeVowAlert(Entity<MimePowersComponent> ent, ref RetakeVowAlertEvent args)

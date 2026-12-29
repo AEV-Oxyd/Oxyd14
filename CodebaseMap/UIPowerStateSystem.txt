@@ -1,0 +1,9 @@
+# UIPowerStateSystem | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/UIPowerStateSystem.cs
+Deps: PowerStateSystem _powerState, SharedUserInterfaceSystem _ui
+Sub: [UIPowerStateComponent] BoundUIClosedEvent->OnUiClosed, [UIPowerStateComponent] BoundUIOpenedEvent->OnUiOpened
+## Internals
+  void Initialize()
+  void OnUiClosed(Entity<UIPowerStateComponent> ent, ref BoundUIClosedEvent args)
+  void OnUiOpened(Entity<UIPowerStateComponent> ent, ref BoundUIOpenedEvent args)

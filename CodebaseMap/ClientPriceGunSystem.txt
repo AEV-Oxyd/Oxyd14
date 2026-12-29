@@ -1,0 +1,6 @@
+# ClientPriceGunSystem | Cargo
+Files:
+  [Client] Content.Client/Cargo/Systems/ClientPriceGunSystem.cs
+Deps: UseDelaySystem _useDelay
+## Internals
+  [protected] bool GetPriceOrBounty(Entity<PriceGunComponent> entity, EntityUid target, EntityUid user)

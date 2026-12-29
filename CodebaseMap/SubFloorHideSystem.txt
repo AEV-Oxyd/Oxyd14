@@ -1,0 +1,37 @@
+# SubFloorHideSystem (SharedSubFloorHideSystem, SubFloorHideSystem) | SubFloor
+Files:
+  [Shared] Content.Shared/SubFloor/SharedSubFloorHideSystem.cs
+  [Server] Content.Server/SubFloor/SubFloorHideSystem.cs
+  [Client] Content.Client/SubFloor/SubFloorHideSystem.cs
+Deps: IPlayerManager _player, ITileDefinitionManager _tileDefinitionManager, IUserInterfaceManager _ui, SharedAmbientSoundSystem _ambientSoundSystem, SharedAppearanceSystem Appearance/_appearance, SharedEyeSystem _eye, SharedMapSystem Map, SharedPopupSystem _popup, SharedVisibilitySystem _visibility, SpriteSystem _sprite
+Queries: SubFloorHideComponent _hideQuery
+Sub: GetVisMaskEvent->OnGetVisibility, LocalPlayerDetachedEvent->OnPlayerDetached, ShowSubfloorRequestEvent->OnRequestReceived, ShowSubfloorRequestEvent->OnShowSubfloor, TileChangedEvent->OnTileChanged, [SubFloorHideComponent] AnchorAttemptEvent->OnAnchorAttempt, [SubFloorHideComponent] AnchorStateChangedEvent->HandleAnchorChanged, [SubFloorHideComponent] AppearanceChangeEvent->OnAppearanceChanged, [SubFloorHideComponent] ComponentShutdown->OnSubFloorTerminating, [SubFloorHideComponent] ComponentStartup->OnSubFloorStarted, [SubFloorHideComponent] GetExplosionResistanceEvent->OnGetExplosionResistance, [SubFloorHideComponent] GettingAttackedAttemptEvent->OnAttackAttempt, [SubFloorHideComponent] GettingInteractedWithAttemptEvent->OnInteractionAttempt, [SubFloorHideComponent] UnanchorAttemptEvent->OnUnanchorAttempt
+Raise: ShowSubfloorRequestEvent
+## Public
+  bool HasFloorCover(EntityUid gridUid, MapGridComponent grid, Vector2i position)
+  void UpdateAppearance(EntityUid uid, SubFloorHideComponent? hideComp = null, AppearanceComponent? appearance = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnAnchorAttempt(EntityUid uid, SubFloorHideComponent component, AnchorAttemptEvent args)
+  void OnUnanchorAttempt(EntityUid uid, SubFloorHideComponent component, UnanchorAttemptEvent args)
+  void OnGetExplosionResistance(EntityUid uid, SubFloorHideComponent component, ref GetExplosionResistanceEvent args)
+  void OnAttackAttempt(EntityUid uid, SubFloorHideComponent component, ref GettingAttackedAttemptEvent args)
+  void OnInteractionAttempt(EntityUid uid, SubFloorHideComponent component, ref GettingInteractedWithAttemptEvent args)
+  void OnSubFloorStarted(EntityUid uid, SubFloorHideComponent component, ComponentStartup _)
+  void OnSubFloorTerminating(EntityUid uid, SubFloorHideComponent component, ref ComponentShutdown _)
+  void HandleAnchorChanged(EntityUid uid, SubFloorHideComponent component, ref AnchorStateChangedEvent args)
+  void OnTileChanged(ref TileChangedEvent args)
+  void UpdateFloorCover(EntityUid uid, SubFloorHideComponent? component = null, TransformComponent? xform = null)
+  void SetUnderCover(Entity<SubFloorHideComponent> entity, bool value)
+  void UpdateTile(EntityUid gridUid, MapGridComponent grid, Vector2i position)
+[Server]
+  void Initialize()
+  void OnPlayerStatus(object? sender, SessionStatusEventArgs e)
+  void OnGetVisibility(ref GetVisMaskEvent ev)
+  void OnShowSubfloor(ShowSubfloorRequestEvent ev, EntitySessionEventArgs args)
+[Client]
+  void OnPlayerDetached(LocalPlayerDetachedEvent ev)
+  void OnRequestReceived(ShowSubfloorRequestEvent ev)
+  void OnAppearanceChanged(EntityUid uid, SubFloorHideComponent component, ref AppearanceChangeEvent args)
+  void UpdateAll()

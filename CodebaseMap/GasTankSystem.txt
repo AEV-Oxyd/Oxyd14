@@ -1,0 +1,46 @@
+# GasTankSystem (GasTankSystem, SharedGasTankSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedGasTankSystem.cs
+  [Server] Content.Server/Atmos/EntitySystems/GasTankSystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/GasTankSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, IGameTiming _timing, IRobustRandom _random, SharedActionsSystem _actions, SharedContainerSystem _containers, SharedInternalsSystem _internals, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedTransformSystem _xform, SharedUserInterfaceSystem UI, ThrowingSystem _throwing, UseDelaySystem _delay
+Sub: [GasTankComponent] AfterAutoHandleStateEvent->OnGasTankState, [GasTankComponent] BeforeActivatableUIOpenEvent->BeforeUiOpen, [GasTankComponent] ComponentShutdown->OnGasShutdown, [GasTankComponent] EntParentChangedMessage->OnParentChange, [GasTankComponent] ExaminedEvent->OnExamined, [GasTankComponent] GasAnalyzerScanEvent->OnAnalyzed, [GasTankComponent] GasTankSetPressureMessage->OnGasTankSetPressure, [GasTankComponent] GasTankToggleInternalsMessage->OnGasTankToggleInternals, [GasTankComponent] GetItemActionsEvent->OnGetActions, [GasTankComponent] PriceCalculationEvent->OnGasTankPrice, [GasTankComponent] ToggleActionEvent->OnActionToggle
+## Public
+[Shared]
+  void UpdateUserInterface(Entity<GasTankComponent> ent)
+  void ToggleValve(Entity<GasTankComponent> entity, EntityUid? user = null) // ToggleValve(Entity{GasTankComponent},bool,EntityUid?)>
+  void ToggleValve(Entity<GasTankComponent> entity, bool open, EntityUid? user = null) // Toggles the release valve for this GasTankComponent open or closed
+  bool CanConnectToInternals(Entity<GasTankComponent> ent)
+  bool ConnectToInternals(Entity<GasTankComponent> ent, EntityUid? user = null)
+  bool DisconnectFromInternals(Entity<GasTankComponent> ent, EntityUid? user = null, bool forced = false)
+[Server]
+  void UpdateUserInterface(Entity<GasTankComponent> ent)
+  GasMixture RemoveAirOutput(Entity<GasTankComponent> gasTank, float volume)
+  GasMixture RemoveAir(Entity<GasTankComponent> gasTank, float amount)
+[Client]
+  void UpdateUserInterface(Entity<GasTankComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGasShutdown(Entity<GasTankComponent> gasTank, ref ComponentShutdown args)
+  void OnGasTankToggleInternals(Entity<GasTankComponent> ent, ref GasTankToggleInternalsMessage args)
+  void OnGasTankSetPressure(Entity<GasTankComponent> ent, ref GasTankSetPressureMessage args)
+  void BeforeUiOpen(Entity<GasTankComponent> ent, ref BeforeActivatableUIOpenEvent args)
+  void OnGetActions(EntityUid uid, GasTankComponent component, GetItemActionsEvent args)
+  void OnExamined(EntityUid uid, GasTankComponent component, ExaminedEvent args)
+  void OnActionToggle(Entity<GasTankComponent> gasTank, ref ToggleActionEvent args)
+  void OnGetAlternativeVerb(Entity<GasTankComponent> entity, ref GetVerbsEvent<AlternativeVerb> args)
+  bool TryGetInternalsComp(Entity<GasTankComponent> ent, out EntityUid? internalsUid, out InternalsComponent? internalsComp, EntityUid? user = null)
+  bool ToggleInternals(Entity<GasTankComponent> ent, EntityUid? user = null)
+[Server]
+  void Initialize()
+  [protected] void DeviceUpdated(Entity<GasTankComponent> entity, ref AtmosDeviceUpdateEvent args)
+  void OnParentChange(EntityUid uid, GasTankComponent component, ref EntParentChangedMessage args)
+  void ReleaseGas(Entity<GasTankComponent> entity, float dt)
+  [protected] void SafetyMeasures(Entity<GasTankComponent> entity)
+  void OnAnalyzed(EntityUid uid, GasTankComponent component, GasAnalyzerScanEvent args)
+  void OnGasTankPrice(EntityUid uid, GasTankComponent component, ref PriceCalculationEvent args)
+[Client]
+  void Initialize()
+  [protected] void DeviceUpdated(Entity<GasTankComponent> entity, ref AtmosDeviceUpdateEvent args)
+  void OnGasTankState(Entity<GasTankComponent> ent, ref AfterAutoHandleStateEvent args)

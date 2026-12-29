@@ -265,7 +265,7 @@
   - type: Sprite
     noRot: false
     sprite: Objects/Weapons/Guns/Projectiles/projectiles2.rsi
-    state: buckshot-flare
+    state: piercing
   - type: Physics
     bodyType: Dynamic
     linearDamping: 0

@@ -1,0 +1,8 @@
+# PlantTraitKudzuSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Traits/Systems/PlantTraitKudzuSystem.cs
+Deps: PlantHolderSystem _plantHolder, PlantTraySystem _plantTray, SharedTransformSystem _transform
+Queries: PlantTrayComponent _trayQuery
+Sub: [PlantTraitKudzuComponent] PlantGrowEvent->OnPlantGrow
+## Internals
+  void OnPlantGrow(Entity<PlantTraitKudzuComponent> ent, ref PlantGrowEvent args)

@@ -1,0 +1,7 @@
+# DnaScrambleOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/DnaScrambleOnTriggerSystem.cs
+Deps: ForensicsSystem _forensics, HumanoidProfileSystem _humanoidProfile, INetManager _net, IdentitySystem _identity, MetaDataSystem _metaData, SharedPopupSystem _popup, SharedVisualBodySystem _visualBody
+Raise: DnaScrambledEvent
+## Internals
+  [protected] void OnTrigger(Entity<DnaScrambleOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

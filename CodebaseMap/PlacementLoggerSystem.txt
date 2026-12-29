@@ -1,0 +1,9 @@
+# PlacementLoggerSystem | Placement
+Files:
+  [Server] Content.Server/Placement/PlacementLoggerSystem.cs
+Deps: IAdminLogManager _adminLogger, ISharedPlayerManager _player, ITileDefinitionManager _tileDefinitionManager
+Sub: PlacementEntityEvent->OnEntityPlacement, PlacementTileEvent->OnTilePlacement
+## Internals
+  void Initialize()
+  void OnEntityPlacement(PlacementEntityEvent ev)
+  void OnTilePlacement(PlacementTileEvent ev)

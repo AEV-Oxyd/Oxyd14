@@ -1,0 +1,6 @@
+# MovementSpeedModifierEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/StatusEffects/MovementSpeedModifierEntityEffectSystem.cs
+Deps: MovementModStatusSystem _movementModStatus, StatusEffectsSystem _status
+## Internals
+  [protected] void Effect(Entity<MovementSpeedModifierComponent> entity, ref EntityEffectEvent<MovementSpeedModifier> args)

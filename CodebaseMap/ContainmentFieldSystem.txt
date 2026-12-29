@@ -1,0 +1,9 @@
+# ContainmentFieldSystem | Singularity
+Files:
+  [Server] Content.Server/Singularity/EntitySystems/ContainmentFieldSystem.cs
+Deps: PopupSystem _popupSystem, SharedTransformSystem _transformSystem, ThrowingSystem _throwing
+Sub: [ContainmentFieldComponent] EventHorizonAttemptConsumeEntityEvent->HandleEventHorizon, [ContainmentFieldComponent] StartCollideEvent->HandleFieldCollide
+## Internals
+  void Initialize()
+  void HandleFieldCollide(EntityUid uid, ContainmentFieldComponent component, ref StartCollideEvent args)
+  void HandleEventHorizon(EntityUid uid, ContainmentFieldComponent component, ref EventHorizonAttemptConsumeEntityEvent args)

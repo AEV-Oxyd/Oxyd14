@@ -1,0 +1,7 @@
+# DetailExaminableSystem | DetailExaminable
+Files:
+  [Shared] Content.Shared/DetailExaminable/DetailExaminableystem.cs
+Deps: ExamineSystemShared _examine
+## Internals
+  void Initialize()
+  void OnGetExamineVerbs(Entity<DetailExaminableComponent> ent, ref GetVerbsEvent<ExamineVerb> args)

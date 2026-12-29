@@ -1,0 +1,9 @@
+# EnergySwordSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Melee/EnergySword/EnergySwordSystem.cs
+Deps: IRobustRandom _random, SharedAppearanceSystem _appearance, SharedRgbLightControllerSystem _rgbSystem, SharedToolSystem _toolSystem
+Sub: [EnergySwordComponent] InteractUsingEvent->OnInteractUsing, [EnergySwordComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<EnergySwordComponent> entity, ref MapInitEvent args)
+  void OnInteractUsing(Entity<EnergySwordComponent> entity, ref InteractUsingEvent args)

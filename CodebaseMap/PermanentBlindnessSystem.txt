@@ -1,0 +1,10 @@
+# PermanentBlindnessSystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/PermanentBlindnessSystem.cs
+Deps: BlindableSystem _blinding
+Sub: [PermanentBlindnessComponent] ComponentShutdown->OnShutdown, [PermanentBlindnessComponent] ExaminedEvent->OnExamined, [PermanentBlindnessComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnExamined(Entity<PermanentBlindnessComponent> blindness, ref ExaminedEvent args)
+  void OnShutdown(Entity<PermanentBlindnessComponent> blindness, ref ComponentShutdown args)
+  void OnMapInit(Entity<PermanentBlindnessComponent> blindness, ref MapInitEvent args)

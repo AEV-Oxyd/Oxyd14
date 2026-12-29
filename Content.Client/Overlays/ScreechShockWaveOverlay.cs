@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Shared.Screech;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -56,7 +57,7 @@ public sealed partial class ScreechShockWaveOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (args.Viewport.Eye == null)
+        if (args.Viewport.Eye == null || args.Viewport.Eye is OxydZEye { IsPrimary: false })
             return false;
 
         if (_xformSystem is null && !_entMan.TrySystem(out _xformSystem))

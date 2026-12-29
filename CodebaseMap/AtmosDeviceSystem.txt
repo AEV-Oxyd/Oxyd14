@@ -1,0 +1,18 @@
+# AtmosDeviceSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/EntitySystems/AtmosDeviceSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, IGameTiming _gameTiming
+Sub: [AtmosDeviceComponent] AnchorStateChangedEvent->OnDeviceAnchorChanged, [AtmosDeviceComponent] ComponentInit->OnDeviceInitialize, [AtmosDeviceComponent] ComponentShutdown->OnDeviceShutdown, [AtmosDeviceComponent] EntParentChangedMessage->OnDeviceParentChanged
+Raise: AtmosDeviceUpdateEvent
+## Public
+  void JoinAtmosphere(Entity<AtmosDeviceComponent> ent)
+  void LeaveAtmosphere(Entity<AtmosDeviceComponent> ent)
+  void RejoinAtmosphere(Entity<AtmosDeviceComponent> component)
+  bool IsJoinedOffGrid(Entity<AtmosDeviceComponent> device)
+## Internals
+  void Initialize()
+  void OnDeviceInitialize(Entity<AtmosDeviceComponent> ent, ref ComponentInit args)
+  void OnDeviceShutdown(Entity<AtmosDeviceComponent> ent, ref ComponentShutdown args)
+  void OnDeviceAnchorChanged(Entity<AtmosDeviceComponent> ent, ref AnchorStateChangedEvent args)
+  void OnDeviceParentChanged(Entity<AtmosDeviceComponent> ent, ref EntParentChangedMessage args)
+  void Update(float frameTime)

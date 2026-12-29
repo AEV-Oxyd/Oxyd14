@@ -1,0 +1,12 @@
+# BlindingSystem | Eye
+Files:
+  [Client] Content.Client/Eye/Blinding/BlindingSystem.cs
+Deps: ILightManager _lightManager, IOverlayManager _overlayMan, IPlayerManager _player
+Sub: RoundRestartCleanupEvent->RoundRestartCleanup, [BlindableComponent] ComponentInit->OnBlindInit, [BlindableComponent] ComponentShutdown->OnBlindShutdown, [BlindableComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [BlindableComponent] LocalPlayerDetachedEvent->OnPlayerDetached
+## Internals
+  void Initialize()
+  void OnPlayerAttached(EntityUid uid, BlindableComponent component, LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(EntityUid uid, BlindableComponent component, LocalPlayerDetachedEvent args)
+  void OnBlindInit(EntityUid uid, BlindableComponent component, ComponentInit args)
+  void OnBlindShutdown(EntityUid uid, BlindableComponent component, ref ComponentShutdown args)
+  void RoundRestartCleanup(RoundRestartCleanupEvent ev)

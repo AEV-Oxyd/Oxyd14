@@ -1,0 +1,20 @@
+# BatteryDrainerSystem (BatteryDrainerSystem, SharedBatteryDrainerSystem) | Ninja
+Files:
+  [Shared] Content.Shared/Ninja/Systems/SharedBatteryDrainerSystem.cs
+  [Server] Content.Server/Ninja/Systems/BatteryDrainerSystem.cs
+Deps: SharedAudioSystem _audio, SharedBatterySystem _battery, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup
+Sub: [BatteryDrainerComponent] BeforeInteractHandEvent->OnBeforeInteractHand, [BatteryDrainerComponent] DrainDoAfterEvent->OnDoAfter, [BatteryDrainerComponent] NinjaBatteryChangedEvent->OnBatteryChanged
+## Public
+  [protected] void OnDoAfterAttempt(Entity<BatteryDrainerComponent> ent, ref DoAfterAttemptEvent<DrainDoAfterEvent> args) // Cancel any drain doafters if the battery is removed or, on the server, gets filled.
+  [protected] bool TryDrainPower(Entity<BatteryDrainerComponent> ent, EntityUid target) // Attempt to drain as much power as possible into the powercell. Client always predicts t...
+  void SetBattery(Entity<BatteryDrainerComponent?> ent, EntityUid? battery) // Sets the battery field on the drainer.
+## Internals
+[Shared]
+  void Initialize()
+  void OnDoAfter(Entity<BatteryDrainerComponent> ent, ref DrainDoAfterEvent args)
+[Server]
+  void Initialize()
+  void OnBeforeInteractHand(Entity<BatteryDrainerComponent> ent, ref BeforeInteractHandEvent args)
+  void OnBatteryChanged(Entity<BatteryDrainerComponent> ent, ref NinjaBatteryChangedEvent args)
+  [protected] void OnDoAfterAttempt(Entity<BatteryDrainerComponent> ent, ref DoAfterAttemptEvent<DrainDoAfterEvent> args)
+  [protected] bool TryDrainPower(Entity<BatteryDrainerComponent> ent, EntityUid target)

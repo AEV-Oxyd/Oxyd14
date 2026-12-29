@@ -1,0 +1,14 @@
+# DisposalTubeSystem | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/Tube/DisposalTubeSystem.cs
+Deps: IRobustRandom _random, SharedMapSystem _map, SharedPopupSystem _popups
+Sub: [DisposalTubeComponent] GetDisposalsNextDirectionEvent->OnGetTubeNextDirection
+## Public
+  Direction[] GetTubeConnectableDirections(Entity<DisposalTubeComponent> ent) // Returns a list of all potential exits to a disposal tube, accounting for its local rota...
+  void SelectNextDirection(Entity<DisposalTubeComponent> ent, Direction[] exits, ref GetDisposalsNextDirectionEvent args) // Selects the best exit for a disposal tube, based on a curated list of choices.
+  EntityUid? GetTubeInDirection(Entity<DisposalTubeComponent> ent, Direction direction) // Tries to find an adjacent disposal tube in a specified direction.
+  bool CanConnect(Entity<DisposalTubeComponent> ent, Direction direction) // Checks whether a disposal tube can make a valid connection in a specified direction.
+  void PopupDirections(Entity<DisposalTubeComponent> ent, EntityUid recipient) // Creates a pop up message over a disposal tube, listing its potential exits.
+## Internals
+  void Initialize()
+  void OnGetTubeNextDirection(Entity<DisposalTubeComponent> ent, ref GetDisposalsNextDirectionEvent args)

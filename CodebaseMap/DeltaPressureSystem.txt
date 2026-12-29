@@ -1,0 +1,15 @@
+# DeltaPressureSystem (DeltaPressureSystem, SharedDeltaPressureSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedDeltaPressureSystem.cs
+  [Server] Content.Server/Atmos/EntitySystems/DeltaPressureSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem
+Sub: [DeltaPressureComponent] ComponentInit->OnComponentInit, [DeltaPressureComponent] ComponentShutdown->OnComponentShutdown, [DeltaPressureComponent] ExaminedEvent->OnExaminedEvent, [DeltaPressureComponent] GridUidChangedEvent->OnGridChanged
+## Internals
+[Shared]
+  void Initialize()
+  void OnExaminedEvent(Entity<DeltaPressureComponent> ent, ref ExaminedEvent args)
+[Server]
+  void Initialize()
+  void OnComponentInit(Entity<DeltaPressureComponent> ent, ref ComponentInit args)
+  void OnComponentShutdown(Entity<DeltaPressureComponent> ent, ref ComponentShutdown args)
+  void OnGridChanged(Entity<DeltaPressureComponent> ent, ref GridUidChangedEvent args)

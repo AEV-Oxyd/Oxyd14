@@ -1,0 +1,6 @@
+# RandomSentienceRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/RandomSentienceRule.cs
+Deps: IPrototypeManager _prototype, IRobustRandom _random
+## Internals
+  [protected] void Started(Entity<RandomSentienceRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

@@ -1,0 +1,9 @@
+# ParadoxCloneRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/ParadoxCloneRuleSystem.cs
+Deps: AliveHumanoidTargetSystem _target, IRobustRandom _random, SharedCloningSystem _cloning, SharedMindSystem _mind, SharedSuitSensorSystem _sensor
+Sub: [ParadoxCloneRuleComponent] AfterAntagEntitySelectedEvent->AfterAntagEntitySelected, [ParadoxCloneRuleComponent] AntagSelectEntityEvent->OnAntagSelectEntity
+## Internals
+  [protected] void Started(Entity<ParadoxCloneRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+  void OnAntagSelectEntity(Entity<ParadoxCloneRuleComponent> ent, ref AntagSelectEntityEvent args)
+  void AfterAntagEntitySelected(Entity<ParadoxCloneRuleComponent> ent, ref AfterAntagEntitySelectedEvent args)

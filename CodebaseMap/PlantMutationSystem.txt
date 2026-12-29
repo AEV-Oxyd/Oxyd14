@@ -1,0 +1,22 @@
+# PlantMutationSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/MutationSystem.cs
+Deps: BotanySystem _botany, INetManager _net, IRobustRandom _random, ISerializationManager _serialization, PlantSystem _plant, PlantTraySystem _plantTray, SharedEntityEffectsSystem _entityEffects
+Queries: PlantChemicalsComponent _chemicalsQuery, PlantComponent _plantQuery
+Raise: PlantSpeciesChangedEvent
+## Public
+  void CheckRandomMutations(Entity<PlantComponent?> ent, ProtoId<RandomPlantMutationListPrototype> mutationTableId, float severity) // For each mutation table, go through each mutation. For each random mutation, see if it...
+  bool TryAddMutation(Entity<PlantComponent?> ent, RandomPlantMutation mutation, bool raiseMutationChangedEvent = true) // Adds a specific mutation to a plant, applying its immediate plant effect and preventing...
+  void SpeciesChange(Entity<PlantDataComponent?> oldPlant, EntProtoId newPlantProto) // Replaces the current plant species with a new one from prototype, preserving lifecycle...
+  void CrossMutations(EntityUid pollenPlant, EntProtoId? pollenProtoId, EntityUid targetPlant) // Combines mutations from the pollen and target plants.
+  void CrossChemicals(EntityUid uid, ref Dictionary<ProtoId<ReagentPrototype>, PlantChemQuantity> val, Dictionary<ProtoId<ReagentPrototype>, PlantChemQuantity> other) // Combines chemical properties from the pollen and target plants.
+  void CrossGasses(EntityUid uid, ref Dictionary<Gas, float> val, Dictionary<Gas, float> other) // Combines gas properties from the pollen and target plants.
+  void CrossFloat(ref float val, float other) // Selects a floating value from the plant or pollen.
+  void CrossInt(ref int val, int other) // Selects an integer value from the plant or pollen.
+  void CrossBool(ref bool val, bool other) // Selects a Boolean value from the plant or pollen.
+  void CrossTrait(EntityUid val, EntityUid pollenData) // Crosses plant trait components from pollen to the target plant.
+## Internals
+  void ApplyMutation(Entity<PlantComponent> ent, RandomPlantMutation mutation)
+  void ChemicalsSpeciesChange(EntityUid plantUid, EntProtoId plantProto)
+  void PlantSpeciesChange(EntityUid plantUid, EntProtoId plantProto)
+  bool Random(float p)

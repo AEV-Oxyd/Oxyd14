@@ -1,0 +1,18 @@
+# ChangelingDevourSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingDevourSystem.cs
+Deps: BloodstreamSystem _bloodstream, DamageableSystem _damageable, EntityWhitelistSystem _whitelistSystem, INetManager _net, ISharedAdminLogManager _adminLogger, MobStateSystem _mobState, SharedActionsSystem _actionsSystem, SharedAudioSystem _audio, SharedChangelingIdentitySystem _changelingIdentity, SharedDoAfterSystem _doAfterSystem, SharedPopupSystem _popupSystem, SharedPuddleSystem _puddle, SharedStoreSystem _store
+Sub: [ChangelingDevourComponent] ChangelingDevourActionEvent->OnDevourAction, [ChangelingDevourComponent] ChangelingDevourConsumeDoAfterEvent->OnDevourConsume, [ChangelingDevourComponent] ChangelingDevourWindupDoAfterEvent->OnDevourWindup, [ChangelingDevourComponent] ComponentShutdown->OnShutdown, [ChangelingDevourComponent] MapInitEvent->OnMapInit
+Raise: ChangelingGotDevouredEvent, CoefficientQueryEvent
+## Public
+  bool CanDevour(Entity<ChangelingDevourComponent?> changeling, EntityUid victim, bool checkDead = true, bool checkProtected = true, bool showPopup = true) // Can the given changeling devour the given victim?
+  bool IsTargetProtected(EntityUid target, Entity<ChangelingDevourComponent?> ent) // Checks if the target's outerclothing is beyond a DamageCoefficientThreshold to protect...
+  bool IsUniqueDevour(Entity<ChangelingIdentityComponent?> ent, EntityUid devoured) // Checks whether devouring this target has never been devoured by the changeling before.
+  bool WillDevourGrantDna(Entity<ChangelingIdentityComponent?> ent, EntityUid devoured) // Checks whether devouring this entity will grant DNA to the changeling.
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ChangelingDevourComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<ChangelingDevourComponent> ent, ref ComponentShutdown args)
+  void OnDevourAction(Entity<ChangelingDevourComponent> ent, ref ChangelingDevourActionEvent args)
+  void OnDevourWindup(Entity<ChangelingDevourComponent> ent, ref ChangelingDevourWindupDoAfterEvent args)
+  void OnDevourConsume(Entity<ChangelingDevourComponent> ent, ref ChangelingDevourConsumeDoAfterEvent args)

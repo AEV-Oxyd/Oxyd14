@@ -1,0 +1,8 @@
+# SpeakOnTriggerSystem | Trigger
+Files:
+  [Server] Content.Server/Trigger/Systems/SpeakOnTriggerSystem.cs
+Deps: ChatSystem _chat, IRobustRandom _random
+Sub: [SpeakOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<SpeakOnTriggerComponent> ent, ref TriggerEvent args)

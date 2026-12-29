@@ -1,0 +1,55 @@
+# DisposalUnitSystem (DisposalUnitSystem, SharedDisposalUnitSystem) | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/Unit/SharedDisposalUnitSystem.{cs, Interactions.cs, VisualsAndUi.cs}
+  [Server] Content.Server/Disposal/Unit/DisposalUnitSystem.cs
+  [Client] Content.Client/Disposal/Unit/DisposalUnitSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, AnimationPlayerSystem _animationSystem, AppearanceSystem _appearanceSystem, AtmosphereSystem _atmos, ClimbSystem _climb, EntityWhitelistSystem _whitelist, IGameTiming _timing, INetManager _net, ISharedAdminLogManager _adminLog, PowerStateSystem _powerState, SharedAppearanceSystem _appearance, SharedAudioSystem _audio/_audioSystem, SharedContainerSystem _container, SharedDisposalHolderSystem _disposalHolder, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedJointSystem _joints, SharedMapSystem _map, SharedPopupSystem _popup, SharedPowerReceiverSystem _power, SharedTransformSystem _xform, SharedUserInterfaceSystem _ui
+Sub: [DisposalUnitComponent] ActivateInWorldEvent->OnActivate, [DisposalUnitComponent] AfterAutoHandleStateEvent->OnHandleState, [DisposalUnitComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [DisposalUnitComponent] AnchorStateChangedEvent->OnAnchorChanged, [DisposalUnitComponent] AppearanceChangeEvent->OnAppearanceChange, [DisposalUnitComponent] BeforeExplodeEvent->OnExploded, [DisposalUnitComponent] BeforeThrowInsertEvent->OnThrowInsert, [DisposalUnitComponent] CanDropTargetEvent->OnCanDragDropOn, [DisposalUnitComponent] ComponentInit->OnComponentInit, [DisposalUnitComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt, [DisposalUnitComponent] ContainerRelayMovementEntityEvent->OnMovement, [DisposalUnitComponent] DisposalDoAfterEvent->OnDoAfter, [DisposalUnitComponent] DisposalUnitUiButtonPressedMessage->OnUiButtonPressed, [DisposalUnitComponent] DragDropTargetEvent->OnDragDropOn, [DisposalUnitComponent] DumpEvent->OnDump, [DisposalUnitComponent] GetDumpableVerbEvent->OnGetDumpableVerb, [DisposalUnitComponent] GotEmaggedEvent->OnEmagged, [DisposalUnitComponent] PowerChangedEvent->OnPowerChange, [DisposalUnitComponent] PreventCollideEvent->OnPreventCollide
+Raise: BeforeDisposalFlushEvent
+## Public
+  TimeSpan EstimatedFullPressure(Entity<DisposalUnitComponent> ent) // Returns the estimated time when the disposal unit will be back to full pressure.
+  DisposalsPressureState GetState(Entity<DisposalUnitComponent> ent) // Gets the current pressure state of a disposals unit.
+  bool TryFlush(Entity<DisposalUnitComponent> ent) // Try to flush a disposal unit.
+  bool TryTransfer(Entity<DisposalUnitComponent> ent, Entity<DisposalTubeComponent> tube, IEnumerable<string>? tags = null) // Tries to transfer all entities in a disposal unit to the disposals system.
+  void EjectContents(Entity<DisposalUnitComponent> ent) // Remove all entities currently in a disposal unit.
+  void Remove(Entity<DisposalUnitComponent> ent, EntityUid toRemove) // Remove an entity from a disposal unit.
+  void RecalculateFlushTime(Entity<DisposalUnitComponent> ent, bool reset = false) // Recalculates when a disposal will flush next
+  void SetEngage(Entity<DisposalUnitComponent> ent, bool engaged) // Sets a disposal unit to move towards flushing itself.
+  void AutomaticEngage(Entity<DisposalUnitComponent> ent) // Primes a disposal unit to automatically flush sometime in the future.
+  void ToggleEngage(Entity<DisposalUnitComponent> ent) // Toggles a disposal unit between 'engaged' and 'disengaged'.
+  IReadOnlyList<EntityUid> GetContainedEntities(Entity<DisposalUnitComponent> ent) // All entities contained in a disposal unit.
+  int GetContainedEntityCount(Entity<DisposalUnitComponent> ent) // The number of entities contained in a disposal unit.
+  [protected] void IntakeAir(Entity<DisposalUnitComponent> ent, TransformComponent xform) // Takes the atmos surrounding the disposal unit into itself.
+## Internals
+[Shared]
+  void AddInteractionVerb(Entity<DisposalUnitComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void AddEnterOrExitVerb(Entity<DisposalUnitComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnDoAfter(Entity<DisposalUnitComponent> ent, ref DisposalDoAfterEvent args)
+  void OnThrowInsert(Entity<DisposalUnitComponent> ent, ref BeforeThrowInsertEvent args)
+  void OnInsertAttempt(Entity<DisposalUnitComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+  void OnActivate(Entity<DisposalUnitComponent> ent, ref ActivateInWorldEvent args)
+  void OnAfterInteractUsing(Entity<DisposalUnitComponent> ent, ref AfterInteractUsingEvent args)
+  void OnMovement(Entity<DisposalUnitComponent> ent, ref ContainerRelayMovementEntityEvent args)
+  [protected] void OnCanDragDropOn(Entity<DisposalUnitComponent> ent, ref CanDropTargetEvent args)
+  void OnDragDropOn(Entity<DisposalUnitComponent> ent, ref DragDropTargetEvent args)
+  void OnUiButtonPressed(Entity<DisposalUnitComponent> ent, ref DisposalUnitUiButtonPressedMessage args)
+  [protected] void UpdateUI(Entity<DisposalUnitComponent> entity)
+  [protected] void UpdateVisualState(Entity<DisposalUnitComponent> ent)
+  void Initialize()
+  void OnExploded(Entity<DisposalUnitComponent> ent, ref BeforeExplodeEvent args)
+  void OnPowerChange(Entity<DisposalUnitComponent> ent, ref PowerChangedEvent args)
+  void OnAnchorChanged(Entity<DisposalUnitComponent> ent, ref AnchorStateChangedEvent args)
+  [protected] void OnPreventCollide(Entity<DisposalUnitComponent> ent, ref PreventCollideEvent args)
+  [protected] void OnEmagged(Entity<DisposalUnitComponent> ent, ref GotEmaggedEvent args)
+  void OnGetDumpableVerb(Entity<DisposalUnitComponent> ent, ref GetDumpableVerbEvent args)
+  void OnDump(Entity<DisposalUnitComponent> ent, ref DumpEvent args)
+  [protected] void Insert(Entity<DisposalUnitComponent> ent, EntityUid inserted, EntityUid? user = null)
+  void Update(float frameTime)
+  void UpdateDisposalUnit(Entity<DisposalUnitComponent> ent, MetaDataComponent metadata)
+  void UpdateState(Entity<DisposalUnitComponent> ent, DisposalsPressureState state)
+[Server]
+  [protected] void IntakeAir(Entity<DisposalUnitComponent> ent, TransformComponent xform)
+[Client]
+  [protected] void OnComponentInit(Entity<DisposalUnitComponent> ent, ref ComponentInit args)
+  void OnHandleState(Entity<DisposalUnitComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnAppearanceChange(Entity<DisposalUnitComponent> ent, ref AppearanceChangeEvent args)

@@ -1,0 +1,19 @@
+# TegSystem | Power
+Files:
+  [Server] Content.Server/Power/Generation/Teg/TegSystem.cs
+Deps: DamageableSystem _damageable, DeviceNetworkSystem _deviceNetwork, IPrototypeManager _prototype, SharedAmbientSoundSystem _ambientSound, SharedAppearanceSystem _appearance, SharedAtmosphereSystem _atmosphere, SharedMultipartMachineSystem _multipart, SharedPointLightSystem _pointLight, SharedPowerReceiverSystem _receiver, SharedTransformSystem _transform
+Queries: MultipartMachineComponent _multipartQuery, NodeContainerComponent _nodeContainerQuery
+Sub: [TegCirculatorComponent] GetVerbsEvent<AlternativeVerb>->OnCirculatorGetVerbs, [TegGeneratorComponent] AtmosDeviceUpdateEvent->GeneratorUpdate, [TegGeneratorComponent] ComponentStartup->OnTegStartup, [TegGeneratorComponent] DeviceNetworkPacketEvent<TegSensorSyncPayload>->OnSyncPayload, [TegGeneratorComponent] ExaminedEvent->GeneratorExamined, [TegGeneratorComponent] MultipartMachineAssemblyStateChanged->OnMultipartChanged, [TegGeneratorComponent] PowerChangedEvent->GeneratorPowerChange
+## Internals
+  void GeneratorExamined(EntityUid uid, TegGeneratorComponent component, ref ExaminedEvent args)
+  void GeneratorUpdate(EntityUid uid, TegGeneratorComponent component, ref AtmosDeviceUpdateEvent args)
+  void OnTegStartup(Entity<TegGeneratorComponent> ent, ref ComponentStartup args)
+  void OnMultipartChanged(Entity<TegGeneratorComponent> ent, ref MultipartMachineAssemblyStateChanged args)
+  void UpdateAppearance(EntityUid uid, TegGeneratorComponent component, ApcPowerReceiverComponent powerReceiver)
+  void UpdateCirculatorAppearance(Entity<TegCirculatorComponent?> ent, bool powered)
+  void GeneratorPowerChange(EntityUid uid, TegGeneratorComponent component, ref PowerChangedEvent args)
+  (GasMixture, float δp) GetCirculatorAirTransfer(GasMixture airInlet, GasMixture airOutlet)
+  (PipeNode inlet, PipeNode outlet) GetPipes(EntityUid uidCirculator)
+  void OnCirculatorGetVerbs(Entity<TegCirculatorComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnSyncPayload(Entity<TegGeneratorComponent> ent, ref DeviceNetworkPacketEvent<TegSensorSyncPayload> args)
+  Circulator GetCirculatorSensorData(EntityUid circulator)

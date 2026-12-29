@@ -1,0 +1,11 @@
+# FlavorProfileSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/FlavorProfileSystem.cs
+Deps: IConfigurationManager _configManager
+Raise: FlavorProfileModificationEvent
+## Public
+  string GetLocalizedFlavorsMessage(Entity<FlavorProfileComponent?> entity, EntityUid user, Solution? solution)
+  string GetLocalizedFlavorsMessage(EntityUid user, Solution solution)
+## Internals
+  string FlavorsToFlavorMessage(HashSet<ProtoId<FlavorPrototype>> flavorSet)
+  HashSet<ProtoId<FlavorPrototype>> GetFlavorsFromReagents(Solution solution, int desiredAmount, HashSet<string>? toIgnore = null)

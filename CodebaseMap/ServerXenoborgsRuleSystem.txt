@@ -1,0 +1,7 @@
+# ServerXenoborgsRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/ServerXenoborgsRuleSystem.cs
+Deps: AliveHumanoidTargetSystem _target, IGameTiming _timing, RoundEndSystem _roundEnd
+## Internals
+  [protected] void ActiveTick(EntityUid uid, XenoborgsRuleComponent component, GameRuleComponent gameRule, float frameTime)
+  void CheckRoundEnd(XenoborgsRuleComponent xenoborgsRuleComponent)

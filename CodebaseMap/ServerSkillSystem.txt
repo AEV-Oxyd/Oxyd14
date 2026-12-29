@@ -1,0 +1,7 @@
+# ServerSkillSystem | _Oxyd/Skill
+Files:
+  [Server] Content.Server/_Oxyd/Skill/ServerSkillSystem.cs
+Sub: JobAfterSpawnEvent->OnCharacterSpawn, [SkillOnEatComponent] FlavorProfileModificationEvent->OnTaste
+## Internals
+  void OnCharacterSpawn(JobAfterSpawnEvent ev)
+  void OnTaste(Entity<SkillOnEatComponent> ent, ref FlavorProfileModificationEvent args)

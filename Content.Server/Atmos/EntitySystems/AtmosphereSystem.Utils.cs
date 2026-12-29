@@ -71,7 +71,10 @@ public partial class AtmosphereSystem
         Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> ent,
         TileAtmosphere tile)
     {
-        _gasTileOverlaySystem.Invalidate((ent.Owner, ent.Comp2), tile.GridIndices);
+        if (tile.GridIndex == ent.Owner)
+            _gasTileOverlaySystem.Invalidate((ent.Owner, ent.Comp2), tile.GridIndices);
+        else if (_gasTileOverlayQuery.TryComp(tile.GridIndex, out var deckOverlay))
+            _gasTileOverlaySystem.Invalidate((tile.GridIndex, deckOverlay), tile.GridIndices);
     }
 
     /// <summary>

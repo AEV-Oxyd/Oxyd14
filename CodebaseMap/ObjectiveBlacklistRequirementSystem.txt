@@ -1,0 +1,8 @@
+# ObjectiveBlacklistRequirementSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/ObjectiveBlacklistRequirementSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem
+Sub: [ObjectiveBlacklistRequirementComponent] RequirementCheckEvent->OnCheck
+## Internals
+  void Initialize()
+  void OnCheck(EntityUid uid, ObjectiveBlacklistRequirementComponent comp, ref RequirementCheckEvent args)

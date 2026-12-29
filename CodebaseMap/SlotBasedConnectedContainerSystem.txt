@@ -1,0 +1,11 @@
+# SlotBasedConnectedContainerSystem | Containers
+Files:
+  [Shared] Content.Shared/Containers/SlotBasedConnectedContainerSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, InventorySystem _inventory, SharedContainerSystem _containers
+Sub: [SlotBasedConnectedContainerComponent] GetConnectedContainerEvent->OnGettingConnectedContainer
+## Public
+  bool TryGetConnectedContainer(EntityUid uid, [NotNullWhen(true)] out EntityUid? slotEntity) // Try get connected container entity in character slots for uid.
+## Internals
+  void Initialize()
+  void OnGettingConnectedContainer(Entity<SlotBasedConnectedContainerComponent> ent, ref GetConnectedContainerEvent args)
+  bool TryGetConnectedContainer(EntityUid uid, SlotFlags slotFlag, EntityWhitelist? providerWhitelist, [NotNullWhen(true)] out EntityUid? slotEntity)

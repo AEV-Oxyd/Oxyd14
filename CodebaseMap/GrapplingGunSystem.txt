@@ -1,0 +1,7 @@
+# GrapplingGunSystem | Weapons
+Files:
+  [Client] Content.Client/Weapons/Misc/GrapplingGunSystem.cs
+Deps: HandsSystem _hands, IPlayerManager _player, InputSystem _input
+Raise: RequestGrapplingReelMessage
+## Internals
+  void Update(float frameTime)

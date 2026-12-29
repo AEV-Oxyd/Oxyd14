@@ -1,0 +1,6 @@
+# SlipifyEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/SlipifyEntityEffectSystem.cs
+Deps: CollisionWakeSystem _collisionWake, FixtureSystem _fixture
+## Internals
+  [protected] void Effect(Entity<FixturesComponent> entity, ref EntityEffectEvent<Slipify> args)

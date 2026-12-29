@@ -1,0 +1,5 @@
+# WeldableVisualizerSystem | Tools
+Files:
+  [Client] Content.Client/Tools/Visualizers/WeldableVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, WeldableComponent component, ref AppearanceChangeEvent args)

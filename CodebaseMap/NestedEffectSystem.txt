@@ -1,0 +1,6 @@
+# NestedEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/NestedEffect.cs
+Deps: SharedEntityEffectsSystem _effects
+## Internals
+  [protected] void Effect(Entity<TransformComponent> ent, ref EntityEffectEvent<NestedEffect> args)

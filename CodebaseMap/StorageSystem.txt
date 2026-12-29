@@ -1,0 +1,104 @@
+# StorageSystem (SharedStorageSystem, StorageSystem) | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/SharedStorageSystem.cs
+  [Server] Content.Server/Storage/EntitySystems/StorageSystem.cs
+  [Client] Content.Client/Storage/Systems/StorageSystem.cs
+Deps: ActionBlockerSystem ActionBlocker, ClientInventorySystem oxydInv, EntityLookupSystem _entityLookupSystem, EntityPickupAnimationSystem _entityPickupAnimation, EntityWhitelistSystem _whitelistSystem, IConfigurationManager _cfg, IGameTiming _timing, IPlayerManager _player, IRobustRandom Random, ISharedAdminLogManager _adminLog, InventorySystem _inventory, SharedAppearanceSystem _appearance, SharedAudioSystem Audio, SharedContainerSystem ContainerSystem, SharedDoAfterSystem _doAfterSystem, SharedEntityStorageSystem EntityStorage, SharedHandsSystem _sharedHandsSystem, SharedInteractionSystem _interactionSystem, SharedItemSystem ItemSystem, SharedPopupSystem _popupSystem, SharedStackSystem _stack, SharedTransformSystem TransformSystem, SharedUserInterfaceSystem UI, TagSystem _tag, UseDelaySystem UseDelay
+Queries: ItemComponent _itemQuery, StackComponent _stackQuery, TransformComponent _xformQuery, UserInterfaceUserComponent _userQuery
+Sub: AnimateInsertingEntitiesEvent->HandleAnimatingInsertingEntities, ItemSizeChangedEvent->OnItemSizeChanged, OpenNestedStorageEvent->OnStorageNested, PickupAnimationEvent->HandlePickupAnimation, StorageInsertItemIntoLocationEvent->OnInsertItemIntoLocation, StorageInteractWithItemEvent->OnInteractWithItem, StorageSaveItemLocationEvent->OnSaveItemLocation, StorageSetItemLocationEvent->OnSetItemLocation, StorageTransferItemEvent->OnStorageTransfer, [MetaDataComponent] StackCountChangedEvent->OnStackCountChanged, [StorageComponent] ActivateInWorldEvent->OnActivate, [StorageComponent] AfterInteractEvent->AfterInteract, [StorageComponent] AreaPickupDoAfterEvent->OnDoAfter, [StorageComponent] BeforeExplodeEvent->OnExploded, [StorageComponent] BoundUIOpenedEvent->OnBoundUIOpen, [StorageComponent] BoundUserInterfaceMessageAttempt->OnBoundUIAttempt, [StorageComponent] ComponentGetState->OnStorageGetState, [StorageComponent] ComponentHandleState->OnStorageHandleState, [StorageComponent] ComponentInit->OnComponentInit, [StorageComponent] ComponentRemove->OnRemove, [StorageComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt, [StorageComponent] DestructionEventArgs->OnDestroy, [StorageComponent] EntInsertedIntoContainerMessage->OnEntInserted, [StorageComponent] EntRemovedFromContainerMessage->OnEntRemoved, [StorageComponent] GotReclaimedEvent->OnReclaimed, [StorageComponent] InteractUsingEvent->OnInteractUsing, [StorageComponent] LockToggledEvent->OnLockToggled, [StorageComponent] MapInitEvent->OnMapInit, [StorageComponent] OpenStorageImplantEvent->OnImplantActivate
+Raise: PickupAnimationEvent, StorageInsertFailedEvent, StorageInteractAttemptEvent, StorageInteractUsingAttemptEvent
+## Public
+[Shared]
+  void CopyComponent(Entity<StorageComponent?> source, EntityUid target) // Copy this component's datafields from one entity to another. This can't use CopyComp be...
+  bool TryGetContainingStorage(EntityUid uid, [NotNullWhen(true)] out Entity<StorageComponent>? storage) // Tries to get the storage that the specified entity is stored inside of.
+  void OpenStorageUI(EntityUid uid, EntityUid actor, StorageComponent? storageComp = null, bool silent = true)
+  void UpdateUI(Entity<StorageComponent?> entity)
+  [protected] void HideStorageWindow(EntityUid uid, EntityUid actor)
+  [protected] void ShowStorageWindow(EntityUid uid, EntityUid actor)
+  void UpdateAppearance(Entity<StorageComponent?, AppearanceComponent?> entity)
+  void TransferEntities(EntityUid source, EntityUid target, EntityUid? user = null, StorageComponent? sourceComp = null, LockComponent? sourceLock = null, StorageComponent? targetComp = null, LockComponent? targetLock = null) // Move entities from one storage to another.
+  bool CanInsert(EntityUid uid, EntityUid insertEnt, out string? reason, StorageComponent? storageComp = null, ItemComponent? item = null, bool ignoreStacks = false, bool ignoreLocation = false) // Verifies if an entity can be stored and if it fits
+  bool InsertAt(Entity<StorageComponent?> uid, Entity<ItemComponent?> insertEnt, ItemStorageLocation location, out EntityUid? stackedEntity, EntityUid? user = null, bool playSound = true, bool stackAutomatically = true) // Inserts into the storage container at a given location
+  bool Insert(EntityUid uid, EntityUid insertEnt, out EntityUid? stackedEntity, EntityUid? user = null, StorageComponent? storageComp = null, bool playSound = true, bool stackAutomatically = true) // Inserts into the storage container
+  bool Insert(EntityUid uid, EntityUid insertEnt, out EntityUid? stackedEntity, out string? reason, EntityUid? user = null, StorageComponent? storageComp = null, bool playSound = true, bool stackAutomatically = true) // Inserts into the storage container
+  bool PlayerInsertHeldEntity(Entity<StorageComponent?> ent, Entity<HandsComponent?> player) // Inserts an entity into storage from the player's active hand
+  bool PlayerInsertEntityInWorld(Entity<StorageComponent?> uid, EntityUid player, EntityUid toInsert, bool playSound = true) // Inserts an Entity (toInsert) in the world into storage, informing player if it fails. t...
+  bool TrySetItemStorageLocation(Entity<ItemComponent?> itemEnt, Entity<StorageComponent?> storageEnt, ItemStorageLocation location) // Attempts to set the location of an item already inside of a storage container.
+  bool TryGetAvailableGridSpace(Entity<StorageComponent?> storageEnt, Entity<ItemComponent?> itemEnt, [NotNullWhen(true)] out ItemStorageLocation? storageLocation) // Tries to find the first available spot on a storage grid. starts at the top-left and go...
+  bool FindSavedLocation(Entity<StorageComponent?> ent, Entity<ItemComponent?> item, [NotNullWhen(true)] out ItemStorageLocation? storageLocation) // Tries to find a saved location for an item from its name. If none are saved or they are...
+  void SaveItemLocation(Entity<StorageComponent?> ent, Entity<MetaDataComponent?> item) // Saves an item's location in the grid for later insertion to use.
+  bool ItemFitsInGridLocation(Entity<ItemComponent?> itemEnt, Entity<StorageComponent?> storageEnt, ItemStorageLocation location) // Checks if an item fits into a specific spot on a storage grid.
+  bool ItemFitsInGridLocation(Entity<ItemComponent?> itemEnt, Entity<StorageComponent?> storageEnt, Vector2i position, Angle rotation) // Checks if an item fits into a specific spot on a storage grid.
+  bool IsGridSpaceEmpty(Entity<StorageComponent?> storageEnt, Vector2i location, Dictionary<Vector2i, ulong>? ignored = null) // Checks if a space on a grid is valid and not occupied by any other pieces.
+  bool HasSpace(Entity<StorageComponent?> uid) // Returns true if there is enough space to theoretically fit another item.
+  int GetCumulativeItemAreas(Entity<StorageComponent?> entity) // Returns the sum of all the ItemSizes of the items inside of a storage.
+  ItemSizePrototype GetMaxItemSize(Entity<StorageComponent?> uid)
+[Server]
+  void PlayPickupAnimation(EntityUid uid, EntityCoordinates initialCoordinates, EntityCoordinates finalCoordinates, Angle initialRotation, EntityUid? user = null)
+[Client]
+  void UpdateUI(Entity<StorageComponent?> entity)
+  void PlayPickupAnimation(EntityUid uid, EntityCoordinates initialCoordinates, EntityCoordinates finalCoordinates, Angle initialRotation, EntityUid? user = null)
+  void PickupAnimation(EntityUid item, EntityCoordinates initialCoords, EntityCoordinates finalCoords, Angle initialAngle)
+  void HandleAnimatingInsertingEntities(AnimateInsertingEntitiesEvent msg) // Animate the newly stored entities in msg flying towards this storage's position
+## Internals
+[Shared]
+  void Initialize()
+  void OnItemSizeChanged(ref ItemSizeChangedEvent ev)
+  void OnNestedStorageCvar(bool obj)
+  void OnStorageLimitChanged(int obj)
+  void OnRemove(Entity<StorageComponent> entity, ref ComponentRemove args)
+  void OnMapInit(Entity<StorageComponent> entity, ref MapInitEvent args)
+  void OnStorageGetState(EntityUid uid, StorageComponent component, ref ComponentGetState args)
+  void Shutdown()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void CacheDefaultStorageSize()
+  void OnComponentInit(EntityUid uid, StorageComponent storageComp, ComponentInit args)
+  void CloseNestedInterfaces(EntityUid uid, EntityUid actor, StorageComponent? storageComp = null)
+  void OnBoundUIClosed(EntityUid uid, StorageComponent storageComp, BoundUIClosedEvent args)
+  void AddUiVerb(EntityUid uid, StorageComponent component, GetVerbsEvent<ActivationVerb> args)
+  void OpenStorageUIInternal(EntityUid uid, EntityUid entity, StorageComponent? storageComp = null, bool silent = true)
+  void AddTransferVerbs(EntityUid uid, StorageComponent component, GetVerbsEvent<UtilityVerb> args)
+  void OnInteractUsing(EntityUid uid, StorageComponent storageComp, InteractUsingEvent args)
+  void OnActivate(EntityUid uid, StorageComponent storageComp, ActivateInWorldEvent args)
+  void OnImplantActivate(EntityUid uid, StorageComponent storageComp, OpenStorageImplantEvent args)
+  void AfterInteract(EntityUid uid, StorageComponent storageComp, AfterInteractEvent args)
+  void OnDoAfter(EntityUid uid, StorageComponent component, AreaPickupDoAfterEvent args)
+  void OnReclaimed(EntityUid uid, StorageComponent storageComp, GotReclaimedEvent args)
+  void OnDestroy(EntityUid uid, StorageComponent storageComp, DestructionEventArgs args)
+  void OnInteractWithItem(StorageInteractWithItemEvent msg, EntitySessionEventArgs args)
+  void OnSetItemLocation(StorageSetItemLocationEvent msg, EntitySessionEventArgs args)
+  void OnStorageNested(OpenNestedStorageEvent msg, EntitySessionEventArgs args)
+  void OnStorageTransfer(StorageTransferItemEvent msg, EntitySessionEventArgs args)
+  void OnInsertItemIntoLocation(StorageInsertItemIntoLocationEvent msg, EntitySessionEventArgs args)
+  void OnSaveItemLocation(StorageSaveItemLocationEvent msg, EntitySessionEventArgs args)
+  void OnBoundUIOpen(Entity<StorageComponent> ent, ref BoundUIOpenedEvent args)
+  void OnBoundUIAttempt(Entity<StorageComponent> ent, ref BoundUserInterfaceMessageAttempt args)
+  void OnEntInserted(Entity<StorageComponent> entity, ref EntInsertedIntoContainerMessage args)
+  void OnEntRemoved(Entity<StorageComponent> entity, ref EntRemovedFromContainerMessage args)
+  void OnInsertAttempt(EntityUid uid, StorageComponent component, ContainerIsInsertingAttemptEvent args)
+  bool ItemFitsInGridLocation(Dictionary<Vector2i, ulong> occupied, IReadOnlyList<Box2i> itemShape, Dictionary<Vector2i, ulong> ignored)
+  [protected] void UpdateOccupied(Entity<StorageComponent> ent)
+  void AddOccupiedEntity(Entity<StorageComponent> storageEnt, Entity<ItemComponent?> itemEnt, ItemStorageLocation location)
+  void AddOccupied(Entity<ItemComponent?> itemEnt, ItemStorageLocation location, Dictionary<Vector2i, ulong> occupied)
+  void RemoveOccupied(IReadOnlyList<Box2i> adjustedShape, Dictionary<Vector2i, ulong> occupied)
+  void AddOccupied(IReadOnlyList<Box2i> adjustedShape, Dictionary<Vector2i, ulong> occupied)
+  void RemoveOccupiedEntity(Entity<StorageComponent> storageEnt, Entity<ItemComponent?> itemEnt, ItemStorageLocation location)
+  bool HasSpaceInStacks(Entity<StorageComponent?> uid, ProtoId<StackPrototype>? stackType = null)
+  void OnLockToggled(EntityUid uid, StorageComponent component, ref LockToggledEvent args)
+  void OnStackCountChanged(EntityUid uid, MetaDataComponent component, StackCountChangedEvent args)
+  void HandleOpenBackpack(ICommonSession? session)
+  void HandleOpenBelt(ICommonSession? session)
+  void HandleToggleSlotUI(ICommonSession? session, string slot)
+  [protected] void ClearCantFillReasons()
+  bool CanInteract(EntityUid user, Entity<StorageComponent> storage, bool canInteract = true, bool silent = true)
+  bool ValidateInput(EntitySessionEventArgs args, NetEntity netStorage, out Entity<HandsComponent> player, out Entity<StorageComponent> storage)
+  bool ValidateInput(EntitySessionEventArgs args, NetEntity netStorage, NetEntity netItem, out Entity<HandsComponent> player, out Entity<StorageComponent> storage, out Entity<ItemComponent> item, bool held = false)
+[Server]
+  void OnExploded(Entity<StorageComponent> ent, ref BeforeExplodeEvent args)
+[Client]
+  void Initialize()
+  void OnStorageHandleState(EntityUid uid, StorageComponent component, ref ComponentHandleState args)
+  [protected] void HideStorageWindow(EntityUid uid, EntityUid actor)
+  [protected] void ShowStorageWindow(EntityUid uid, EntityUid actor)
+  void HandlePickupAnimation(PickupAnimationEvent msg)
+  void Update(float frameTime)

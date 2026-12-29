@@ -1,0 +1,7 @@
+# RatvarianLanguageSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/RatvarianLanguageSystem.cs
+Deps: StatusEffectsSystem _statusEffect
+## Public
+  string Accentuate(string message, Entity<RatvarianLanguageComponent>? ent = null)
+  void DoRatvarian(EntityUid uid, TimeSpan time, bool refresh) // Applies or refreshes the Ratvarian speech status effect on an entity.

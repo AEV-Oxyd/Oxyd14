@@ -1,0 +1,8 @@
+# SmokeOnTriggerSystem | Trigger
+Files:
+  [Server] Content.Server/Trigger/Systems/SmokeOnTriggerSystem.cs
+Deps: MapSystem _map, SmokeSystem _smoke, SpreaderSystem _spreader, TransformSystem _transform, TurfSystem _turf
+Sub: [SmokeOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<SmokeOnTriggerComponent> ent, ref TriggerEvent args)

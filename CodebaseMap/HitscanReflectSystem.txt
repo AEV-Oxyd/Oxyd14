@@ -1,0 +1,8 @@
+# HitscanReflectSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Hitscan/Systems/HitscanReflectSystem.cs
+Sub: [HitscanReflectComponent] AttemptHitscanRaycastFiredEvent->OnHitscanHit
+Raise: HitScanReflectAttemptEvent, HitscanTraceEvent
+## Internals
+  void Initialize()
+  void OnHitscanHit(Entity<HitscanReflectComponent> hitscan, ref AttemptHitscanRaycastFiredEvent args)

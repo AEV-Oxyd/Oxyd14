@@ -1,0 +1,8 @@
+# SurveillanceCameraVisualsSystem | SurveillanceCamera
+Files:
+  [Client] Content.Client/SurveillanceCamera/SurveillanceCameraVisualsSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [SurveillanceCameraVisualsComponent] AppearanceChangeEvent->OnAppearanceChange
+## Internals
+  void Initialize()
+  void OnAppearanceChange(EntityUid uid, SurveillanceCameraVisualsComponent component, ref AppearanceChangeEvent args)

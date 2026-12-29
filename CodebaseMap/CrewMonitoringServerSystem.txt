@@ -1,0 +1,13 @@
+# CrewMonitoringServerSystem | Medical
+Files:
+  [Server] Content.Server/Medical/CrewMonitoring/CrewMonitoringServerSystem.cs
+Deps: DeviceNetworkSystem _deviceNetworkSystem, IGameTiming _gameTiming, SingletonDeviceNetServerSystem _singletonServerSystem
+Sub: [CrewMonitoringServerComponent] ComponentRemove->OnRemove, [CrewMonitoringServerComponent] DeviceNetServerDisconnectedEvent->OnDisconnected, [CrewMonitoringServerComponent] DeviceNetworkPacketEvent<SuitSensorStatusPayload>->OnSensorStatus
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnSensorStatus(Entity<CrewMonitoringServerComponent> ent, ref DeviceNetworkPacketEvent<SuitSensorStatusPayload> args)
+  void OnRemove(EntityUid uid, CrewMonitoringServerComponent component, ComponentRemove args)
+  void UpdateTimeout(EntityUid uid, CrewMonitoringServerComponent? component = null)
+  void BroadcastSensorStatus(EntityUid uid, CrewMonitoringServerComponent? serverComponent = null, DeviceNetworkComponent? device = null)
+  void OnDisconnected(EntityUid uid, CrewMonitoringServerComponent component, ref DeviceNetServerDisconnectedEvent _)

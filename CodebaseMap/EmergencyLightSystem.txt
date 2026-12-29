@@ -1,0 +1,26 @@
+# EmergencyLightSystem (EmergencyLightSystem, SharedEmergencyLightSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/SharedEmergencyLightSystem.cs
+  [Server] Content.Server/Light/EntitySystems/EmergencyLightSystem.cs
+  [Client] Content.Client/Light/EntitySystems/EmergencyLightSystem.cs
+Deps: AlertLevelSystem _alert, AmbientSoundSystem _ambient, BatterySystem _battery, PointLightSystem _pointLight, ServerStationSystem _station, SharedAppearanceSystem _appearance
+Sub: AlertLevelChangedEvent->OnAlertLevelChanged, [EmergencyLightComponent] EmergencyLightEvent->OnEmergencyLightEvent, [EmergencyLightComponent] ExaminedEvent->OnEmergencyExamine, [EmergencyLightComponent] PowerChangedEvent->OnEmergencyPower
+Raise: EmergencyLightEvent
+## Public
+  void SetState(EntityUid uid, EmergencyLightComponent component, EmergencyLightState state)
+  void UpdateState(Entity<EmergencyLightComponent> entity) // Updates the light's power drain, battery drain, sprite and actual light state.
+## Internals
+[Server]
+  void Initialize()
+  void OnEmergencyPower(Entity<EmergencyLightComponent> entity, ref PowerChangedEvent args)
+  void OnEmergencyExamine(EntityUid uid, EmergencyLightComponent component, ExaminedEvent args)
+  void OnEmergencyLightEvent(EntityUid uid, EmergencyLightComponent component, EmergencyLightEvent args)
+  void OnAlertLevelChanged(ref AlertLevelChangedEvent ev)
+  void Update(float frameTime)
+  void Update(Entity<EmergencyLightComponent> entity, BatteryComponent battery, float frameTime)
+  void TurnOff(Entity<EmergencyLightComponent> entity)
+  void TurnOff(Entity<EmergencyLightComponent> entity, Color color)
+  void TurnOn(Entity<EmergencyLightComponent> entity)
+  void TurnOn(Entity<EmergencyLightComponent> entity, Color color)
+[Client]
+  [protected] void OnAppearanceChange(EntityUid uid, EmergencyLightComponent comp, ref AppearanceChangeEvent args)

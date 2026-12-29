@@ -1,0 +1,10 @@
+# ShowHealthBarsSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ShowHealthBarsSystem.cs
+Deps: IOverlayManager _overlayMan
+Sub: [ShowHealthBarsComponent] AfterAutoHandleStateEvent->OnHandleState
+## Internals
+  void Initialize()
+  void OnHandleState(Entity<ShowHealthBarsComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<ShowHealthBarsComponent> component)
+  [protected] void DeactivateInternal()

@@ -1,0 +1,12 @@
+# ComputerRateLimitSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/ComputerRateLimitSystem.cs
+Deps: PlayerRateLimitManager _rateLimit
+Queries: ActorComponent _actorQuery
+## Public
+  bool TryConsume(EntityUid actor, string key) // Counts an action against the player's rate limit bucket. Returns false if the player ha...
+  bool TryConsume(ICommonSession? session, string key) // Counts an action against the given session's rate limit bucket. Returns false if the se...
+  string Clamp(string? value, int maxLength)
+  string? ClampNullable(string? value, int maxLength)
+## Internals
+  void Initialize()

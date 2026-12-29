@@ -1,0 +1,12 @@
+# ClientOxydPredContainerSystem | _Oxyd/Framework
+Files:
+  [Client] Content.Client/_Oxyd/Framework/PredictedContainers/ClientOxydPredContainerSystem.cs
+Deps: IClientGameTiming _clientTiming, IPlayerManager _playerManager, SharedContainerSystem _containers, SharedHandsSystem _hands
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  [protected] NetEntity GetLocalActorNetEntity()
+  [protected] GameTick GetStateExpiryReferenceTick()
+  [protected] void OnPendingOpRecorded(EntityUid uid)
+  [protected] void ReplayDuePendingOps(EntityUid uid, OxydContainer container, GameTick maxTickInclusive)
+  bool HasPendingTransferInsert(EntityUid targetOwner, EntityUid entity, uint opId)

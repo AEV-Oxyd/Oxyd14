@@ -1,0 +1,5 @@
+# SubGamemodesSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/SubGamemodesSystem.cs
+## Internals
+  [protected] void Added(Entity<SubGamemodesComponent, GameRuleComponent> ent, ref GameRuleAddedEvent args)

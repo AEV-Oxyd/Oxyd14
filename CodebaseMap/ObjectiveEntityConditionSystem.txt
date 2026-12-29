@@ -1,0 +1,6 @@
+# ObjectiveEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Mind/ObjectiveWhitelistEntityConditionSystem.cs
+Deps: EntityWhitelistSystem _whitelist
+## Internals
+  [protected] void Condition(Entity<MindComponent> entity, ref EntityConditionEvent<ObjectiveCondition> args)

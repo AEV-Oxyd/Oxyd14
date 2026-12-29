@@ -1,0 +1,12 @@
+# ProjectileAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/ProjectileAnomalySystem.cs
+Deps: EntityLookupSystem _lookup, GunSystem _gunSystem, IRobustRandom _random, SharedMapSystem _map, TransformSystem _xform
+Queries: MobStateComponent _mobStateQuery
+Sub: [ProjectileAnomalyComponent] AnomalyPulseEvent->OnPulse, [ProjectileAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnPulse(EntityUid uid, ProjectileAnomalyComponent component, ref AnomalyPulseEvent args)
+  void OnSupercritical(EntityUid uid, ProjectileAnomalyComponent component, ref AnomalySupercriticalEvent args)
+  void ShootProjectilesAtEntities(EntityUid uid, ProjectileAnomalyComponent component, float severity)
+  void ShootProjectile(EntityUid uid, ProjectileAnomalyComponent component, EntityCoordinates coords, EntityCoordinates targetCoords, float severity)

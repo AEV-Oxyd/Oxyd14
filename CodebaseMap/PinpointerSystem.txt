@@ -1,0 +1,36 @@
+# PinpointerSystem (PinpointerSystem, SharedPinpointerSystem) | Pinpointer
+Files:
+  [Shared] Content.Shared/Pinpointer/SharedPinpointerSystem.cs
+  [Server] Content.Server/Pinpointer/PinpointerSystem.cs
+  [Client] Content.Client/Pinpointer/PinpointerSystem.cs
+Deps: EmagSystem _emag, IEyeManager _eyeManager, ISharedAdminLogManager _adminLogger, SharedAppearanceSystem _appearance, SharedTransformSystem _transform, SpriteSystem _sprite
+Sub: FTLCompletedEvent->OnLocateTarget, [PinpointerComponent] ActivateInWorldEvent->OnActivate, [PinpointerComponent] AfterInteractEvent->OnAfterInteract, [PinpointerComponent] ExaminedEvent->OnExamined, [PinpointerComponent] GotEmaggedEvent->OnEmagged
+## Public
+[Shared]
+  void SetTarget(Entity<PinpointerComponent?> ent, EntityUid? target) // Set pinpointers target to track
+  [protected] void UpdateDirectionToTarget(Entity<PinpointerComponent?> ent) // Update direction from pinpointer to selected target (if it was set)
+  void SetDistance(Entity<PinpointerComponent?> ent, Distance distance) // Manually set distance from pinpointer to target
+  bool TrySetArrowAngle(Entity<PinpointerComponent?> ent, Angle arrowAngle) // Try to manually set pinpointer arrow direction. If difference between current angle and...
+  void SetActive(Entity<PinpointerComponent?> ent, bool isActive) // Activate/deactivate pinpointer screen. If it has target it will start tracking it.
+  bool TogglePinpointer(Entity<PinpointerComponent?> ent) // Toggle Pinpointer screen. If it has target it will start tracking it.
+[Server]
+  bool TogglePinpointer(Entity<PinpointerComponent?> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnAfterInteract(Entity<PinpointerComponent> ent, ref AfterInteractEvent args)
+  void OnExamined(Entity<PinpointerComponent> ent, ref ExaminedEvent args)
+  void OnEmagged(Entity<PinpointerComponent> ent, ref GotEmaggedEvent args)
+[Server]
+  void Initialize()
+  void UpdateAppearance(Entity<PinpointerComponent?, AppearanceComponent?> ent)
+  void OnActivate(Entity<PinpointerComponent> ent, ref ActivateInWorldEvent args)
+  void OnLocateTarget(ref FTLCompletedEvent ev)
+  void LocateTarget(Entity<PinpointerComponent> ent)
+  void Update(float frameTime)
+  EntityUid? FindTargetFromComponent(Entity<TransformComponent?> ent, Type whitelist)
+  [protected] void UpdateDirectionToTarget(Entity<PinpointerComponent?> ent)
+  Vector2? CalculateDirection(EntityUid pinUid, EntityUid trgUid)
+  Distance CalculateDistance(Vector2 vec, PinpointerComponent pinpointer)
+[Client]
+  void Update(float frameTime)

@@ -1,0 +1,6 @@
+# MonkeyAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/MonkeyAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random
+## Public
+  string Accentuate(string message, Entity<MonkeyAccentComponent>? ent = null)

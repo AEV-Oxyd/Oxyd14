@@ -1,0 +1,15 @@
+# WallMountVisibilitySystem | Wall
+Files:
+  [Client] Content.Client/Wall/Systems/WallMountVisibilitySystem.cs
+Deps: IConfigurationManager _cfg, IOverlayManager _overlay, SharedMapSystem _map, SpriteSystem _sprite
+Queries: SpriteComponent _spriteQuery, WallComponent _wallQuery
+Sub: [WallMountComponent] AfterAutoHandleStateEvent->OnWallMountAfterHandleState, [WallMountComponent] ComponentShutdown->OnWallMountShutdown
+## Public
+  bool IsTileBlocked(Entity<MapGridComponent> grid, Vector2i tile) // Checks whether the tile contains any anchored blocking entity.
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnDirectionalVisibilityChanged(bool enabled)
+  void OnFadeChanged(bool enabled)
+  void OnWallMountShutdown(Entity<WallMountComponent> ent, ref ComponentShutdown args)
+  void OnWallMountAfterHandleState(Entity<WallMountComponent> ent, ref AfterAutoHandleStateEvent args)

@@ -1,0 +1,26 @@
+# ActionContainerSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ActionContainerSystem.cs
+Deps: IGameTiming _timing, INetManager _netMan, SharedActionsSystem _actions, SharedContainerSystem _container, SharedMindSystem _mind, SharedTransformSystem _transform
+Queries: ActionComponent _query
+Sub: [ActionsContainerComponent] ActionAddedEvent->OnActionAdded, [ActionsContainerComponent] ComponentInit->OnInit, [ActionsContainerComponent] ComponentShutdown->OnShutdown, [ActionsContainerComponent] EntInsertedIntoContainerMessage->OnEntityInserted, [ActionsContainerComponent] EntRemovedFromContainerMessage->OnEntityRemoved, [ActionsContainerComponent] MindAddedMessage->OnMindAdded, [ActionsContainerComponent] MindRemovedMessage->OnMindRemoved
+Raise: ActionGotRemovedEvent, ActionRemovedEvent
+## Public
+  EntityUid? AddAction(EntityUid uid, string actionPrototypeId, ActionsContainerComponent? comp = null) // Spawns a new action entity and adds it to the given container.
+  bool EnsureAction(EntityUid uid, [NotNullWhen(true)] ref EntityUid? actionId, string actionPrototypeId, ActionsContainerComponent? comp = null) // Ensures that a given entityUid refers to a valid entity action contained by the given c...
+  bool EnsureAction(EntityUid uid, [NotNullWhen(true)] ref EntityUid? actionId, [NotNullWhen(true)] out ActionComponent? action, string? actionPrototypeId, ActionsContainerComponent? comp = null)
+  void TransferAction(EntityUid actionId, EntityUid newContainer, ActionComponent? action = null, ActionsContainerComponent? container = null) // Transfers an action from one container to another, while keeping the attached entity th...
+  void TransferAllActions(EntityUid from, EntityUid to, ActionsContainerComponent? oldContainer = null, ActionsContainerComponent? newContainer = null) // Transfers all actions from one container to another, while keeping the attached entity...
+  void TransferActionWithNewAttached(EntityUid actionId, EntityUid newContainer, EntityUid newAttached, ActionComponent? action = null, ActionsContainerComponent? container = null) // Transfers an actions from one container to another, while changing the attached entity.
+  void TransferAllActionsWithNewAttached(EntityUid from, EntityUid to, EntityUid newAttached, ActionsContainerComponent? oldContainer = null, ActionsContainerComponent? newContainer = null) // Transfers all actions from one container to another, while changing the attached entity.
+  bool AddAction(EntityUid uid, EntityUid actionId, ActionComponent? action = null, ActionsContainerComponent? comp = null) // Adds a pre-existing action to an action container. If the action is already in some con...
+  void RemoveAction(Entity<ActionComponent?>? action, bool logMissing = true) // Removes an action from its container and any action-performer and moves the action to n...
+## Internals
+  void Initialize()
+  void OnMindAdded(EntityUid uid, ActionsContainerComponent component, MindAddedMessage args)
+  void OnMindRemoved(EntityUid uid, ActionsContainerComponent component, MindRemovedMessage args)
+  void OnInit(EntityUid uid, ActionsContainerComponent component, ComponentInit args)
+  void OnShutdown(EntityUid uid, ActionsContainerComponent component, ref ComponentShutdown args)
+  void OnEntityInserted(EntityUid uid, ActionsContainerComponent component, EntInsertedIntoContainerMessage args)
+  void OnEntityRemoved(EntityUid uid, ActionsContainerComponent component, EntRemovedFromContainerMessage args)
+  void OnActionAdded(EntityUid uid, ActionsContainerComponent component, ActionAddedEvent args)

@@ -1,0 +1,40 @@
+# DeliverySystem (DeliverySystem, SharedDeliverySystem) | Delivery
+Files:
+  [Shared] Content.Shared/Delivery/SharedDeliverySystem.cs
+  [Server] Content.Server/Delivery/DeliverySystem.{cs, Spawning.cs}
+Deps: CargoSystem _cargo, ChatSystem _chat, EntityTableSystem _entityTable, FingerprintReaderSystem _fingerprintReader, IGameTiming _timing, IRobustRandom _random, LabelSystem _label, NameModifierSystem _nameModifier, ServerStationSystem _station, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedPowerReceiverSystem _power, StationRecordsSystem _records, TagSystem _tag
+Sub: [CargoDeliveryDataComponent] MapInitEvent->OnDataMapInit, [DeliveryComponent] AttemptSimpleToolUseEvent->OnAttemptSimpleToolUse, [DeliveryComponent] ExaminedEvent->OnDeliveryExamine, [DeliveryComponent] MapInitEvent->OnMapInit, [DeliveryComponent] SimpleToolDoAfterEvent->OnSimpleToolUse, [DeliveryComponent] UseInHandEvent->OnUseInHand, [DeliverySpawnerComponent] ExaminedEvent->OnSpawnerExamine
+Raise: GetDeliveryMultiplierEvent
+## Public
+  void UpdatePriorityVisuals(Entity<DeliveryPriorityComponent> ent)
+  void UpdateBrokenVisuals(Entity<DeliveryFragileComponent> ent, bool isFragile)
+  void UpdateBombVisuals(Entity<DeliveryBombComponent> ent)
+  [protected] void GrantSpesoReward(Entity<DeliveryComponent?> ent)
+  [protected] void HandlePenalty(Entity<DeliveryComponent> ent, string? reason = null)
+  [protected] void SpawnDeliveries(Entity<DeliverySpawnerComponent?> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnDeliveryExamine(Entity<DeliveryComponent> ent, ref ExaminedEvent args)
+  void OnSpawnerExamine(Entity<DeliverySpawnerComponent> ent, ref ExaminedEvent args)
+  void OnUseInHand(Entity<DeliveryComponent> ent, ref UseInHandEvent args)
+  void OnGetDeliveryVerbs(Entity<DeliveryComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnAttemptSimpleToolUse(Entity<DeliveryComponent> ent, ref AttemptSimpleToolUseEvent args)
+  void OnSimpleToolUse(Entity<DeliveryComponent> ent, ref SimpleToolDoAfterEvent args)
+  void OnGetSpawnerVerbs(Entity<DeliverySpawnerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  bool TryUnlockDelivery(Entity<DeliveryComponent> ent, EntityUid user, bool rewardMoney = true, bool force = false)
+  void OpenDelivery(Entity<DeliveryComponent> ent, EntityUid user, bool attemptPickup = true, bool force = false)
+  [protected] void UpdateDeliverySpawnerVisuals(EntityUid uid, int contents)
+[Server]
+  void InitializeSpawning()
+  void OnDataMapInit(Entity<CargoDeliveryDataComponent> ent, ref MapInitEvent args)
+  [protected] void SpawnDeliveries(Entity<DeliverySpawnerComponent?> ent)
+  void AdjustStationDeliveries(Entity<CargoDeliveryDataComponent> ent)
+  List<Entity<DeliverySpawnerComponent>> GetValidSpawners(Entity<CargoDeliveryDataComponent> ent)
+  void AddDeliveriesToSpawner(Entity<DeliverySpawnerComponent> ent, int amount)
+  void UpdateSpawner(float frameTime)
+  void Initialize()
+  void OnMapInit(Entity<DeliveryComponent> ent, ref MapInitEvent args)
+  [protected] void GrantSpesoReward(Entity<DeliveryComponent?> ent)
+  [protected] void HandlePenalty(Entity<DeliveryComponent> ent, string? reason = null)
+  void Update(float frameTime)

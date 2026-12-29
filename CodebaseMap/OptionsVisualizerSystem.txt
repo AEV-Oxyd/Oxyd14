@@ -1,0 +1,12 @@
+# OptionsVisualizerSystem | Options
+Files:
+  [Client] Content.Client/Options/OptionsVisualizerSystem.cs
+Deps: IConfigurationManager _cfg, IReflectionManager _reflection, SpriteSystem _sprite
+Sub: [OptionsVisualizerComponent] ComponentStartup->OnComponentStartup
+## Internals
+  void Initialize()
+  void CVarChanged()
+  void UpdateActiveOptions()
+  void UpdateAllComponents()
+  void OnComponentStartup(EntityUid uid, OptionsVisualizerComponent component, ComponentStartup args)
+  void UpdateComponent(EntityUid uid, OptionsVisualizerComponent component, SpriteComponent sprite)

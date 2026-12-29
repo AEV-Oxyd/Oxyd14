@@ -1,0 +1,8 @@
+# StoreAfterFailedInteractSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/StoreAfterFailedInteractSystem.cs
+Deps: SharedStorageSystem _storage
+Sub: [StoreAfterFailedInteractComponent] StorageInsertFailedEvent->OnStorageInsertFailed
+## Internals
+  void Initialize()
+  void OnStorageInsertFailed(Entity<StoreAfterFailedInteractComponent> ent, ref StorageInsertFailedEvent args)

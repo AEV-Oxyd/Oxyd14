@@ -1,0 +1,6 @@
+# BureaucraticErrorRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/BureaucraticErrorRule.cs
+Deps: ServerStationJobsSystem _stationJobs
+## Internals
+  [protected] void Started(Entity<BureaucraticErrorRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

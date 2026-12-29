@@ -1,0 +1,21 @@
+# MailingUnitSystem (MailingUnitSystem, SharedMailingUnitSystem) | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/Mailing/SharedMailingUnitSystem.cs
+  [Client] Content.Client/Disposal/Mailing/MailingUnitSystem.cs
+Deps: DeviceNetworkSystem _deviceNetwork, SharedUserInterfaceSystem _userInterface
+Sub: [MailingUnitComponent] ActivateInWorldEvent->HandleActivate, [MailingUnitComponent] AfterAutoHandleStateEvent->OnMailingState, [MailingUnitComponent] BeforeDisposalFlushEvent->OnBeforeFlush, [MailingUnitComponent] ComponentInit->OnComponentInit, [MailingUnitComponent] ConfigurationUpdatedEvent->OnConfigurationUpdated, [MailingUnitComponent] DeviceNetworkPacketEvent<MailRequestTagPayload>->OnRequestTag, [MailingUnitComponent] DeviceNetworkPacketEvent<MailTagPayload>->OnTag, [MailingUnitComponent] TargetSelectedMessage->OnTargetSelected
+## Internals
+[Shared]
+  void Initialize()
+  void OnComponentInit(Entity<MailingUnitComponent> ent, ref ComponentInit args)
+  void OnRequestTag(Entity<MailingUnitComponent> ent, ref DeviceNetworkPacketEvent<MailRequestTagPayload> args)
+  void OnTag(Entity<MailingUnitComponent> ent, ref DeviceNetworkPacketEvent<MailTagPayload> args)
+  void OnBeforeFlush(Entity<MailingUnitComponent> ent, ref BeforeDisposalFlushEvent args)
+  void BroadcastSentMessage(Entity<MailingUnitComponent> ent, DeviceNetworkComponent? device = null)
+  void UpdateTargetList(Entity<MailingUnitComponent> ent, DeviceNetworkComponent? device = null)
+  void OnConfigurationUpdated(Entity<MailingUnitComponent> ent, ref ConfigurationUpdatedEvent args)
+  void HandleActivate(Entity<MailingUnitComponent> ent, ref ActivateInWorldEvent args)
+  void OnTargetSelected(Entity<MailingUnitComponent> ent, ref TargetSelectedMessage args)
+[Client]
+  void Initialize()
+  void OnMailingState(Entity<MailingUnitComponent> ent, ref AfterAutoHandleStateEvent args)

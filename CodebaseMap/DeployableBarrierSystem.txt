@@ -1,0 +1,10 @@
+# DeployableBarrierSystem | Security
+Files:
+  [Shared] Content.Shared/Security/Systems/DeployableBarrierSystem.cs
+Deps: FixtureSystem _fixtures, PullingSystem _pulling, SharedPhysicsSystem _physics, SharedPointLightSystem _pointLight, SharedTransformSystem _transform
+Sub: [DeployableBarrierComponent] LockToggledEvent->OnLockToggled, [DeployableBarrierComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, DeployableBarrierComponent component, MapInitEvent args)
+  void OnLockToggled(EntityUid uid, DeployableBarrierComponent component, ref LockToggledEvent args)
+  void ToggleBarrierDeploy(EntityUid uid, bool isDeployed, DeployableBarrierComponent? component)

@@ -1,0 +1,23 @@
+# RootableSystem | Rootable
+Files:
+  [Shared] Content.Shared/Rootable/RootableSystem.cs
+Deps: AlertsSystem _alerts, BloodstreamSystem _blood, IGameTiming _timing, ISharedAdminLogManager _logger, MovementSpeedModifierSystem _movementSpeedModifier, ReactiveSystem _reactive, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedGravitySystem _gravity, SharedPhysicsSystem _physics, SharedSolutionContainerSystem _solutionContainer
+Queries: PhysicsComponent _physicsQuery, PuddleComponent _puddleQuery
+Sub: [RootableComponent] CloningEvent->OnCloning, [RootableComponent] ComponentShutdown->OnRootableShutdown, [RootableComponent] EndCollideEvent->OnEndCollide, [RootableComponent] IsWeightlessEvent->OnIsWeightless, [RootableComponent] MapInitEvent->OnRootableMapInit, [RootableComponent] MobStateChangedEvent->OnMobStateChanged, [RootableComponent] RefreshMovementSpeedModifiersEvent->OnRefreshMovementSpeed, [RootableComponent] SlipAttemptEvent->OnSlipAttempt, [RootableComponent] StartCollideEvent->OnStartCollide, [RootableComponent] ToggleActionEvent->OnRootableToggle
+## Public
+  bool TryToggleRooting(Entity<RootableComponent?> ent)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void PuddleReact(Entity<RootableComponent, BloodstreamComponent> ent, Entity<PuddleComponent> puddleEntity)
+  void ReactWithEntity(Entity<RootableComponent, BloodstreamComponent> ent, Entity<PuddleComponent> puddleEntity, Solution solution)
+  void OnCloning(Entity<RootableComponent> ent, ref CloningEvent args)
+  void OnRootableMapInit(Entity<RootableComponent> ent, ref MapInitEvent args)
+  void OnRootableShutdown(Entity<RootableComponent> ent, ref ComponentShutdown args)
+  void OnRootableToggle(Entity<RootableComponent> ent, ref ToggleActionEvent args)
+  void OnMobStateChanged(Entity<RootableComponent> ent, ref MobStateChangedEvent args)
+  void OnIsWeightless(Entity<RootableComponent> ent, ref IsWeightlessEvent args)
+  void OnSlipAttempt(Entity<RootableComponent> ent, ref SlipAttemptEvent args)
+  void OnStartCollide(Entity<RootableComponent> ent, ref StartCollideEvent args)
+  void OnEndCollide(Entity<RootableComponent> ent, ref EndCollideEvent args)
+  void OnRefreshMovementSpeed(Entity<RootableComponent> ent, ref RefreshMovementSpeedModifiersEvent args)

@@ -1,0 +1,13 @@
+# RepairableSystem | Repairable
+Files:
+  [Shared] Content.Shared/Repairable/RepairableSystem.cs
+Deps: DamageableSystem _damageableSystem, ISharedAdminLogManager _adminLogger, SharedPopupSystem _popup, SharedToolSystem _toolSystem
+Sub: [RepairableComponent] InteractUsingEvent->Repair, [RepairableComponent] RepairDoAfterEvent->OnRepairDoAfter
+Raise: RepairedEvent
+## Internals
+  void Initialize()
+  void OnRepairDoAfter(Entity<RepairableComponent> ent, ref RepairDoAfterEvent args)
+  void RepairSomeDamage(Entity<DamageableComponent?> ent, float damageAmount, EntityUid user)
+  void RepairSomeDamage(Entity<DamageableComponent?> ent, Damage.DamageSpecifier damageAmount, EntityUid user)
+  void RepairAllDamage(Entity<DamageableComponent?> ent, EntityUid user)
+  void Repair(Entity<RepairableComponent> ent, ref InteractUsingEvent args)

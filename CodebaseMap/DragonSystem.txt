@@ -1,0 +1,23 @@
+# DragonSystem | Dragon
+Files:
+  [Server] Content.Server/Dragon/DragonSystem.cs
+  [Client] Content.Client/Dragon/DragonSystem.cs
+Deps: CarpRiftsConditionSystem _carpRifts, GibbingSystem _gibbing, MobStateSystem _mobState, MovementModStatusSystem _movementMod, NpcFactionSystem _faction, PopupSystem _popup, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedMapSystem _map, SharedMindSystem _mind, SharedPointLightSystem _lights, SharedTransformSystem _transform, SmokeSystem _smoke, SpriteSystem _sprite, StatusEffectsSystem _status, TurfSystem _turf
+Queries: CarpRiftsConditionComponent _carpRiftsConditionQuery
+Sub: [DragonComponent] ComponentShutdown->OnShutdown, [DragonComponent] DragonSpawnRiftActionEvent->OnSpawnRift, [DragonComponent] EntityZombifiedEvent->OnZombified, [DragonComponent] MapInitEvent->OnInit, [DragonComponent] MobStateChangedEvent->OnMobStateChanged, [DragonRiftComponent] ComponentHandleState->OnRiftHandleState
+## Public
+  void DeleteRifts(EntityUid uid, bool resetRole, DragonComponent? comp = null) // Delete all rifts this dragon made.
+  void RiftCharged(EntityUid uid, DragonComponent? comp = null) // Increment the dragon role's charged rift count.
+  void RiftDestroyed(EntityUid uid, DragonComponent? comp = null) // Do everything that needs to happen when a rift gets destroyed by the crew.
+## Internals
+[Server]
+  void Update(float frameTime)
+  void OnInit(EntityUid uid, DragonComponent component, MapInitEvent args)
+  void OnShutdown(EntityUid uid, DragonComponent component, ref ComponentShutdown args)
+  void OnSpawnRift(EntityUid uid, DragonComponent component, DragonSpawnRiftActionEvent args)
+  void OnMobStateChanged(EntityUid uid, DragonComponent component, MobStateChangedEvent args)
+  void OnZombified(Entity<DragonComponent> ent, ref EntityZombifiedEvent args)
+  void Roar(EntityUid uid, DragonComponent comp, EntityCoordinates? coords = null)
+[Client]
+  void Initialize()
+  void OnRiftHandleState(EntityUid uid, DragonRiftComponent component, ref ComponentHandleState args)

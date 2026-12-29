@@ -1,0 +1,6 @@
+# AliveHumanoidTargetSystem | Objectives
+Files:
+  [Shared] Content.Shared/Objectives/Systems/AliveHumanoidTargetSystem.cs
+Deps: MobStateSystem _mobState
+## Internals
+  [protected] bool ValidateEntity(Entity<MindComponent> entity, [NotNullWhen(true)] out Entity<MindComponent>? mind)

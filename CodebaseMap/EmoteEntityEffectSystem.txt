@@ -1,0 +1,6 @@
+# EmoteEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/EmoteEntityEffectSystem.cs
+Deps: SharedChatSystem _chat
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Emote> args)

@@ -1,0 +1,17 @@
+# GunUpgradeSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Ranged/Upgrades/GunUpgradeSystem.cs
+Deps: EntityWhitelistSystem _entityWhitelist, ISharedAdminLogManager _adminLog, SharedAudioSystem _audio, SharedContainerSystem _container, SharedGunSystem _gun, SharedPopupSystem _popup
+Sub: [GunUpgradeDamageComponent] GunShotEvent->OnDamageGunShot, [GunUpgradeFireRateComponent] GunRefreshModifiersEvent->OnFireRateRefresh, [GunUpgradeSpeedComponent] GunRefreshModifiersEvent->OnSpeedRefresh, [UpgradeableGunComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [UpgradeableGunComponent] ComponentInit->OnInit, [UpgradeableGunComponent] ExaminedEvent->OnExamine, [UpgradeableGunComponent] GunRefreshModifiersEvent->RelayEvent, [UpgradeableGunComponent] GunShotEvent->RelayEvent
+## Public
+  HashSet<Entity<GunUpgradeComponent>> GetCurrentUpgrades(Entity<UpgradeableGunComponent> ent) // Gets the entities inside the gun's upgrade container.
+  IEnumerable<ProtoId<TagPrototype>> GetCurrentUpgradeTags(Entity<UpgradeableGunComponent> ent) // Gets the tags of the upgrades currently applied.
+## Internals
+  void Initialize()
+  void RelayEvent<T>(Entity<UpgradeableGunComponent> ent, ref T args)
+  void OnExamine(Entity<UpgradeableGunComponent> ent, ref ExaminedEvent args)
+  void OnInit(Entity<UpgradeableGunComponent> ent, ref ComponentInit args)
+  void OnAfterInteractUsing(Entity<UpgradeableGunComponent> ent, ref AfterInteractUsingEvent args)
+  void OnFireRateRefresh(Entity<GunUpgradeFireRateComponent> ent, ref GunRefreshModifiersEvent args)
+  void OnSpeedRefresh(Entity<GunUpgradeSpeedComponent> ent, ref GunRefreshModifiersEvent args)
+  void OnDamageGunShot(Entity<GunUpgradeDamageComponent> ent, ref GunShotEvent args)

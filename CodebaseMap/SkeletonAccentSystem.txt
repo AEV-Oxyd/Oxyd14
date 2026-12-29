@@ -1,0 +1,6 @@
+# SkeletonAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SkeletonAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random, ReplacementAccentSystem _replacement
+## Public
+  string Accentuate(string message, Entity<SkeletonAccentComponent>? ent = null)

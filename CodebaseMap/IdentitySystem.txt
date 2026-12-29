@@ -1,0 +1,17 @@
+# IdentitySystem | IdentityManagement
+Files:
+  [Shared] Content.Shared/IdentityManagement/IdentitySystem.cs
+Deps: ExamineSystemShared _examine, GrammarSystem _grammarSystem, HumanoidProfileSystem _humanoidProfile, IGameTiming _timing, ISharedAdminLogManager _adminLog, MetaDataSystem _metaData, SharedContainerSystem _container, SharedCriminalRecordsConsoleSystem _criminalRecordsConsole, SharedIdCardSystem _idCard
+Sub: [IdentityBlockerComponent] ItemMaskToggledEvent->OnMaskToggled, [IdentityBlockerComponent] SeeIdentityAttemptEvent->OnSeeIdentity, [IdentityComponent] ComponentInit->OnComponentInit, [IdentityComponent] MapInitEvent->OnMapInit
+Raise: IdentityChangedEvent, SeeIdentityAttemptEvent, TryGetIdentityShortInfoEvent
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnComponentInit(Entity<IdentityComponent> ent, ref ComponentInit args)
+  void OnSeeIdentity(Entity<IdentityBlockerComponent> ent, ref SeeIdentityAttemptEvent args)
+  void OnRelaySeeIdentity(Entity<IdentityBlockerComponent> ent, ref InventoryRelayedEvent<SeeIdentityAttemptEvent> args)
+  void OnMaskToggled(Entity<IdentityBlockerComponent> ent, ref ItemMaskToggledEvent args)
+  void OnDetailedExamine(EntityUid ent, IdentityBlockerComponent component, ref GetVerbsEvent<ExamineVerb> args)
+  void SetIdentityCriminalIcon(EntityUid uid)
+  string GetIdentityName(EntityUid target, IdentityRepresentation representation)
+  IdentityRepresentation GetIdentityRepresentation(Entity<InventoryComponent?, HumanoidProfileComponent?> target)

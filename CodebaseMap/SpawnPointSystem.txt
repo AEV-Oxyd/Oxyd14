@@ -1,0 +1,7 @@
+# SpawnPointSystem | Spawners
+Files:
+  [Shared] Content.Shared/Spawners/EntitySystems/SpawnPointSystem.cs
+Deps: GameTicker _gameTicker, IRobustRandom _random, StationSpawningSystem _stationSpawning, StationSystem _stationSystem
+Sub: PlayerSpawningEvent->OnPlayerSpawning
+## Internals
+  void OnPlayerSpawning(PlayerSpawningEvent args)

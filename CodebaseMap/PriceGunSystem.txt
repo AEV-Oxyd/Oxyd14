@@ -1,0 +1,13 @@
+# PriceGunSystem (PriceGunSystem, SharedPriceGunSystem) | Cargo
+Files:
+  [Shared] Content.Shared/Cargo/SharedPriceGunSystem.cs
+  [Server] Content.Server/Cargo/Systems/PriceGunSystem.cs
+Deps: CargoSystem _bountySystem, PopupSystem _popupSystem, PricingSystem _pricingSystem, SalvageJobBoardSystem _salvageJobBoard, SharedAudioSystem _audio, UseDelaySystem _useDelay
+Sub: [PriceGunComponent] AfterInteractEvent->OnAfterInteract
+## Internals
+[Shared]
+  void Initialize()
+  void OnUtilityVerb(EntityUid uid, PriceGunComponent component, GetVerbsEvent<UtilityVerb> args)
+  void OnAfterInteract(Entity<PriceGunComponent> entity, ref AfterInteractEvent args)
+[Server]
+  [protected] bool GetPriceOrBounty(Entity<PriceGunComponent> entity, EntityUid target, EntityUid user)

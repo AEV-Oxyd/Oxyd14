@@ -1,0 +1,11 @@
+# PlantChemicalsSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantChemicalsSystem.cs
+Deps: BotanySystem _botany, INetManager _net, IRobustRandom _random, PlantMutationSystem _mutation
+Sub: [PlantChemicalsComponent] PlantCrossPollinateEvent->OnCrossPollinate
+## Public
+  bool AddChemical(Entity<PlantChemicalsComponent?> ent, ProtoId<ReagentPrototype> chemicalId, FixedPoint2 min, FixedPoint2 amount, bool inherent = false) // Adds a chemical to a plant.
+  bool TryGetChemical(Entity<PlantChemicalsComponent?> ent, ProtoId<ReagentPrototype> chemicalId, out PlantChemQuantity quantity) // Gets the quantity for a chemical on a plant.
+  void MutateRandomChemical(Entity<PlantChemicalsComponent?> ent, IReadOnlyList<ProtoId<WeightedRandomFillSolutionPrototype>> randomChemTables) // Adds a random chemical to the plant chemicals.
+## Internals
+  void OnCrossPollinate(Entity<PlantChemicalsComponent> ent, ref PlantCrossPollinateEvent args)

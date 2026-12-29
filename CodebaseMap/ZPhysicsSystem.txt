@@ -1,0 +1,37 @@
+# ZPhysicsSystem (SharedZPhysicsSystem) | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Systems/SharedZPhysicsSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming _timing, INetManager _net, SharedAudioSystem _audio, SharedContainerSystem _containers, SharedGravitySystem _gravity, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels, TurfSystem _turf
+Sub: TileChangedEvent->OnTileChanged, [FixturesComponent] AnchorStateChangedEvent->OnSolidSupportAnchorChanged, [FixturesComponent] CollisionChangeEvent->OnSolidSupportCollisionChanged, [FixturesComponent] EntityTerminatingEvent->OnSolidSupportTerminating, [ZPhysicsComponent] MoveEvent->OnMove
+Raise: ZLevelAfterMapMoveEvent, ZLevelBeforeMapMoveEvent, ZLevelFallImpactEvent
+## Public
+  void AddZVelocity(EntityUid uid, float deltaVelocity, ZPhysicsComponent? comp = null) // Applies a vertical velocity impulse (in Z-levels/s) and wakes the entity's Z-physics.
+  void SetLocalZ(EntityUid uid, float localZ, ZPhysicsComponent? comp = null) // Sets continuous local height within the current Z-level and wakes Z-physics.
+  bool HasSolidEntitySupportBelowTile(EntityUid gridUid, Vector2i tileIndices, EntityUid? excludeUid = null) // Returns true if the aligned tile directly below tileIndices on Deck(z-1) contains a sol...
+  bool HasSolidFullTileEntity(EntityUid gridUid, MapGridComponent grid, Vector2i tileIndices, EntityUid? excludeUid = null) // Checks whether tileIndices on gridUid contains a solid, full-tile occupying entity (wal...
+## Internals
+  void Initialize()
+  void OnTileChanged(ref TileChangedEvent args)
+  void OnSolidSupportTerminating(Entity<FixturesComponent> ent, ref EntityTerminatingEvent args)
+  void OnSolidSupportAnchorChanged(Entity<FixturesComponent> ent, ref AnchorStateChangedEvent args)
+  void OnSolidSupportCollisionChanged(Entity<FixturesComponent> ent, ref CollisionChangeEvent args)
+  void OnMove(Entity<ZPhysicsComponent> ent, ref MoveEvent args)
+  void Update(float frameTime)
+  void StepEntity(EntityUid uid, ZPhysicsComponent zPhys, TransformComponent xform, EntityUid mapUid, float frameTime)
+  void CompleteStairDescentState(EntityUid uid, ZPhysicsComponent zPhys, TransformComponent xform)
+  bool CanTransitionDeck(EntityUid uid, TransformComponent xform, EntityUid targetMapUid, int deltaZ)
+  void DirtyIfChanged(EntityUid uid, ZPhysicsComponent zPhys, float origLocalPos, float origVel, float origGroundHeight, bool origSticky, bool origAscending, bool origDescending)
+  bool TryTransitionDeck(EntityUid uid, ZPhysicsComponent zPhys, TransformComponent xform, EntityUid oldMapUid, EntityUid targetMapUid, int deltaZ, Vector2 rampAscentDirLocal = default, Vector2i sourceRampTile = default, EntityUid? pairedStairUid = null)
+  bool IsWeightlessForZ(EntityUid uid, TransformComponent xform)
+  void UpdateBodyStatus(EntityUid uid, ZPhysicsComponent zPhys, bool grounded)
+  bool SampleSupportSurface(EntityUid uid, TransformComponent xform, out float groundHeight, out bool sticky, out Vector2 ascentDirLocal, out bool canTeleportUp, out EntityUid? pairedStairUid, out bool onUpperTeleportStair, out float upperDescentProgress)
+  bool HasValidPairedStair(ZStairComponent stair, out EntityUid pairedUid)
+  bool TryGetTileAscentDir(EntityUid gridUid, Vector2i tileIndices, out Vector2 ascentDirLocal, out EntityUid? pairedUpperStair, bool requireTeleportCapable = false)
+  bool TryGetTileUpperTeleportStair(EntityUid gridUid, Vector2i tileIndices, out Vector2 ascentDirLocal, out EntityUid? pairedLowerStair)
+  bool TryGetStickyRampBelow(TransformComponent xform, EntityUid mapBelowUid, out Vector2 ascentDirLocal)
+  bool HasSolidFloorAtTile(EntityUid gridUid, MapGridComponent grid, Vector2i tileIndices)
+  bool IsFullTileSolidSupportEntity(EntityUid uid, float tileSize, FixturesComponent? fixtures = null, bool requireCanCollide = true, bool allowTerminating = false)
+  void WakeEntitiesDirectlyAbove(TransformComponent supportXform)
+  void WakeEntitiesOnTile(EntityUid gridUid, Vector2i tileIndices)
+  void WakeCollectedEntities()
+  bool HasHighGroundOrStairOnTile(EntityUid gridUid, MapGridComponent grid, Vector2i tileIndices)

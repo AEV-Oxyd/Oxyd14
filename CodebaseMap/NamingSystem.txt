@@ -1,0 +1,8 @@
+# NamingSystem | Humanoid
+Files:
+  [Shared] Content.Shared/Humanoid/NamingSystem.cs
+Deps: IRobustRandom _random
+## Public
+  string GetName(string species, Gender? gender = null)
+  string GetFirstName(SpeciesPrototype speciesProto, Gender? gender = null)
+  string GetLastName(SpeciesPrototype speciesProto)

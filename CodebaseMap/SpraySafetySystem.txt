@@ -1,0 +1,10 @@
+# SpraySafetySystem | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/SpraySafetySystem.cs
+Deps: ItemToggleSystem _toggle, SharedAudioSystem _audio
+Sub: [SpraySafetyComponent] SolutionTransferAttemptEvent->OnTransferAttempt, [SpraySafetyComponent] SolutionTransferredEvent->OnTransferred, [SpraySafetyComponent] SprayAttemptEvent->OnSprayAttempt
+## Internals
+  void Initialize()
+  void OnTransferAttempt(Entity<SpraySafetyComponent> ent, ref SolutionTransferAttemptEvent args)
+  void OnTransferred(Entity<SpraySafetyComponent> ent, ref SolutionTransferredEvent args)
+  void OnSprayAttempt(Entity<SpraySafetyComponent> ent, ref SprayAttemptEvent args)

@@ -1,0 +1,19 @@
+# NameModifierSystem | NameModifier
+Files:
+  [Shared] Content.Shared/NameModifier/EntitySystems/NameModifierSystem.{cs, API.cs}
+Deps: MetaDataSystem _metaData
+Queries: NameModifierComponent _nameModifierQuery
+Sub: [ModifyNameStatusEffectComponent] StatusEffectAppliedEvent->OnStatusApplied, [ModifyNameStatusEffectComponent] StatusEffectRelayedEvent<RefreshNameModifiersEvent>->OnStatusRefreshNameModifiers, [ModifyNameStatusEffectComponent] StatusEffectRemovedEvent->OnStatusRemoved, [ModifyWearerNameComponent] ClothingGotEquippedEvent->OnGotEquipped, [ModifyWearerNameComponent] ClothingGotUnequippedEvent->OnGotUnequipped, [ModifyWearerNameComponent] InventoryRelayedEvent<RefreshNameModifiersEvent>->OnRefreshNameModifiers, [NameModifierComponent] EntityRenamedEvent->OnEntityRenamed
+Raise: RefreshNameModifiersEvent
+## Public
+  string GetBaseName(Entity<NameModifierComponent?> entity) // The base name of the entity, without any modifiers applied. If the entity doesn't have...
+  void RefreshNameModifiers(Entity<NameModifierComponent?> entity) // Raises a RefreshNameModifiersEvent to gather modifiers and updates the entity's name to...
+## Internals
+  void SetBaseName(Entity<NameModifierComponent> entity, string name)
+  void OnEntityRenamed(Entity<NameModifierComponent> ent, ref EntityRenamedEvent args)
+  void OnGotEquipped(Entity<ModifyWearerNameComponent> _, ref ClothingGotEquippedEvent args)
+  void OnGotUnequipped(Entity<ModifyWearerNameComponent> _, ref ClothingGotUnequippedEvent args)
+  void OnRefreshNameModifiers(Entity<ModifyWearerNameComponent> entity, ref InventoryRelayedEvent<RefreshNameModifiersEvent> args)
+  void OnStatusApplied(Entity<ModifyNameStatusEffectComponent> _, ref StatusEffectAppliedEvent args)
+  void OnStatusRemoved(Entity<ModifyNameStatusEffectComponent> _, ref StatusEffectRemovedEvent args)
+  void OnStatusRefreshNameModifiers(Entity<ModifyNameStatusEffectComponent> entity, ref StatusEffectRelayedEvent<RefreshNameModifiersEvent> args)

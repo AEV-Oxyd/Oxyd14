@@ -1,0 +1,12 @@
+# JobWhitelistSystem | Players
+Files:
+  [Server] Content.Server/Players/JobWhitelist/JobWhitelistSystem.cs
+Deps: IConfigurationManager _config, IPlayerManager _player, JobWhitelistManager _manager
+Sub: GetDisallowedJobsEvent->OnGetDisallowedJobs, IsRoleAllowedEvent->OnIsRoleAllowed, PrototypesReloadedEventArgs->OnPrototypesReloaded, StationJobsGetCandidatesEvent->OnStationJobsGetCandidates
+## Internals
+  void Initialize()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs ev)
+  void OnStationJobsGetCandidates(ref StationJobsGetCandidatesEvent ev)
+  void OnIsRoleAllowed(ref IsRoleAllowedEvent ev)
+  void OnGetDisallowedJobs(ref GetDisallowedJobsEvent ev)
+  void CacheJobs()

@@ -1,0 +1,22 @@
+# OxydProjectileSystem (SharedOxydProjectileSystem) | _Oxyd/Guns
+Files:
+  [Shared] Content.Shared/_Oxyd/Guns/SharedOxydProjectileSystem.cs
+Deps: IGameTiming _gameTiming, INetManager _netmanager, IPrototypeManager _protoMan, OxydDamageSystem _oxydDamage, RayCastSystem _rayCastSystem, SharedMapSystem _map, SharedOxydGunSystem _Guns, SharedOxydHelpers _help, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SharedZBallisticSystem _zBallistic, SharedZLevelsSystem _zLevels, SharedZStairSystem _stairs, TagSystem _tag
+Sub: [OxydProjectileComponent] StartCollideEvent->OnStartCollide
+Raise: ZDeckHullImpactEvent
+## Public
+  bool IsWallOrWindow(EntityUid uid)
+  float GetEffectiveHitscanRange(EntityUid uid)
+  bool ShouldStopAfterHit(Entity<OxydProjectileComponent> obj, EntityUid other, out bool isWallOrWindow, out bool penetratedWall) // Evaluates whether obj should stop after hitting other, updating penetration counters on...
+  bool ProcessHitscan(Entity<OxydProjectileComponent> ent, float range, out float traveled)
+  bool shouldTriggerCollide(Entity<OxydProjectileComponent> obj, ref StartCollideEvent args)
+  bool shouldTriggerCollide(Entity<OxydProjectileComponent> obj, EntityUid hitting)
+  void afterBulletCollide(Entity<OxydProjectileComponent> obj, EntityUid other)
+  void onCollide(Entity<OxydProjectileComponent> obj, EntityUid other, Vector2? hitWorldPos = null)
+  void queueProjectile(Entity<OxydProjectileComponent> projectile)
+  bool GetHitscanEffect(EntityCoordinates fromCoordinates, float distance, Angle shotAngle, HitscanBasicVisualsComponent vizComp, out List<HitscanVisualsData> data)
+## Internals
+  void Initialize()
+  void Update(float deltaTime)
+  bool IsPrimaryFixture(FixturesComponent fixtures, Fixture fixture)
+  void OnStartCollide(Entity<OxydProjectileComponent> obj, ref StartCollideEvent args)

@@ -1,0 +1,33 @@
+# IdCardSystem (IdCardSystem, SharedIdCardSystem) | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/SharedIdCardSystem.cs
+  [Server] Content.Server/Access/Systems/IdCardSystem.cs
+Deps: ChatSystem _chat, IAdminLogManager _adminLogger, IConfigurationManager _cfgManager, IGameTiming _timing, IRobustRandom _random, ISharedAdminLogManager _adminLogger, IdentitySystem _identity, InventorySystem _inventorySystem, MetaDataSystem _metaSystem, MicrowaveSystem _microwave, PopupSystem _popupSystem, SharedAccessSystem _access, SharedAgentIdCardSystem _agentIdCard, SharedHandsSystem _hands, SharedJobStatusSystem _jobStatus
+Sub: EntityRenamedEvent->OnRename, TryGetIdentityShortInfoEvent->OnTryGetIdentityShortInfo, [IdCardComponent] AfterAutoHandleStateEvent->OnHandleState, [IdCardComponent] BeingMicrowavedEvent->OnMicrowaved, [IdCardComponent] MapInitEvent->OnMapInit
+## Public
+[Shared]
+  bool TryFindIdCard(EntityUid uid, [NotNullWhen(true)] out Entity<IdCardComponent>? idCard) // Attempt to find an ID card on an entity. This will look in the entity itself, in the en...
+  bool TryGetIdCard(EntityUid uid, [NotNullWhen(true)] out Entity<IdCardComponent>? idCard) // Attempt to get an id card component from an entity, either by getting it directly from...
+  EntityUid GetIdHolder(EntityUid idCard) // Gets the entity wearing/holding the given ID card, either directly or through a PDA. If...
+  bool TryChangeJobTitle(EntityUid uid, string? jobTitle, IdCardComponent? id = null, EntityUid? player = null) // Attempts to change the job title of a card. Returns true/false.
+  bool TryChangeJobIcon(EntityUid uid, JobIconPrototype jobIcon, IdCardComponent? id = null, EntityUid? player = null) // True if the job icon changed, false if nothing changed.
+  bool TryChangeJobDepartment(EntityUid uid, JobPrototype job, IdCardComponent? id = null)
+  bool TryChangeJobDepartment(EntityUid uid, List<ProtoId<DepartmentPrototype>> departments, IdCardComponent? id = null)
+  bool TryChangeFullName(EntityUid uid, string? fullName, IdCardComponent? id = null, EntityUid? player = null) // Attempts to change the full name of a card. Returns true/false.
+  void SetExpireTime(Entity<ExpireIdCardComponent?> ent, TimeSpan time)
+  bool ExpireId(Entity<ExpireIdCardComponent> ent) // Marks an ExpireIdCardComponent as expired, setting the accesses.
+[Server]
+  bool ExpireId(Entity<ExpireIdCardComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnRename(ref EntityRenamedEvent ev)
+  void OnMapInit(EntityUid uid, IdCardComponent id, MapInitEvent args)
+  void OnTryGetIdentityShortInfo(TryGetIdentityShortInfoEvent ev)
+  void OnHandleState(Entity<IdCardComponent> ent, ref AfterAutoHandleStateEvent args)
+  void UpdateEntityName(EntityUid uid, IdCardComponent? id = null)
+  string ExtractFullTitle(IdCardComponent idCardComponent)
+  void Update(float frameTime)
+[Server]
+  void Initialize()
+  void OnMicrowaved(EntityUid uid, IdCardComponent component, BeingMicrowavedEvent args)

@@ -1,0 +1,6 @@
+# DamageModifierStatusEffectSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamageModifierStatusEffect.cs
+## Internals
+  void Initialize()
+  void OnDamageModifyStatus(Entity<DamageModifierStatusEffectComponent> status, ref StatusEffectRelayedEvent<DamageModifyEvent> args)

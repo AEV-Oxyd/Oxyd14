@@ -1,0 +1,13 @@
+// Composites a blurred cross-Z light transmission buffer onto a snapshot of LightRenderTarget
+// using per-channel maximum so transmitted light and starlight/ambient light never stack to
+// over-brighten lower Z-levels.
+light_mode unshaded;
+blend_mode none;
+
+uniform sampler2D baseLightMap;
+
+void fragment() {
+    highp vec3 baseLight = texture2D(baseLightMap, UV).rgb;
+    highp vec3 transmitted = zTexture(UV).rgb;
+    COLOR = vec4(max(baseLight, transmitted), 1.0);
+}

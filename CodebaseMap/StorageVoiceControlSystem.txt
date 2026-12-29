@@ -1,0 +1,9 @@
+# StorageVoiceControlSystem | VoiceTrigger
+Files:
+  [Server] Content.Server/VoiceTrigger/StorageVoiceControlSystem.cs
+Deps: ContainerSystem _container, HandsSystem _hands, ISharedAdminLogManager _adminLogger, InventorySystem _inventory, SharedPopupSystem _popup, StorageSystem _storage
+Sub: [StorageVoiceControlComponent] VoiceTriggeredEvent->VoiceTriggered
+## Internals
+  void Initialize()
+  void VoiceTriggered(Entity<StorageVoiceControlComponent> ent, ref VoiceTriggeredEvent args)
+  void ExtractItemFromStorage(Entity<StorageVoiceControlComponent> ent, EntityUid item, EntityUid source)

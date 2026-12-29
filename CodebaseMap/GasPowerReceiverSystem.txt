@@ -1,0 +1,10 @@
+# GasPowerReceiverSystem | Power
+Files:
+  [Server] Content.Server/Power/Generator/GasPowerReceiverSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, NodeContainerSystem _nodeContainer
+Sub: [GasPowerReceiverComponent] AtmosDeviceUpdateEvent->OnDeviceUpdated
+Raise: PowerChangedEvent
+## Internals
+  void Initialize()
+  void OnDeviceUpdated(EntityUid uid, GasPowerReceiverComponent component, ref AtmosDeviceUpdateEvent args)
+  void SetPowered(EntityUid uid, GasPowerReceiverComponent comp, bool state)

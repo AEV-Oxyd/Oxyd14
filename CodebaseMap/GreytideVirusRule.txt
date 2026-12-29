@@ -1,0 +1,8 @@
+# GreytideVirusRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/GreytideVirusRule.cs
+Deps: AccessReaderSystem _access, IPrototypeManager _prototype, IRobustRandom _random, LockSystem _lock, SharedDoorSystem _door
+Queries: AccessReaderComponent _accessReaderQuery, FirelockComponent _firelockQuery
+## Internals
+  [protected] void Added(Entity<GreytideVirusRuleComponent, GameRuleComponent> ent, ref GameRuleAddedEvent args)
+  [protected] void Started(Entity<GreytideVirusRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

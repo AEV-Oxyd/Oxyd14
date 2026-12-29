@@ -1,0 +1,6 @@
+# XAEPolymorphSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEPolymorphSystem.cs
+Deps: EntityLookupSystem _lookup, MobStateSystem _mob, PolymorphSystem _poly, SharedAudioSystem _audio
+## Internals
+  [protected] void OnActivated(Entity<XAEPolymorphComponent> ent, ref XenoArtifactNodeActivatedEvent args)

@@ -1,0 +1,8 @@
+# StartIonStormedSystem | Silicons
+Files:
+  [Server] Content.Server/Silicons/Laws/StartIonStormedSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, IonStormSystem _ionStorm, SiliconLawSystem _siliconLaw
+Sub: [StartIonStormedComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<StartIonStormedComponent> ent, ref MapInitEvent args)

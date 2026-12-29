@@ -1,0 +1,27 @@
+# RadioDeviceSystem (RadioDeviceSystem, SharedRadioDeviceSystem) | Radio
+Files:
+  [Shared] Content.Shared/Radio/EntitySystems/SharedRadioDeviceSystem.cs
+  [Client] Content.Client/Radio/EntitySystems/RadioDeviceSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedChatSystem _chat, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedPowerReceiverSystem _power, SharedRadioSystem _radio, UserInterfaceSystem _ui
+Sub: [IntercomComponent] AfterAutoHandleStateEvent->OnAfterHandleState, [IntercomComponent] EncryptionChannelsChangedEvent->OnIntercomEncryptionChannelsChanged, [IntercomComponent] SelectIntercomChannelMessage->OnSelectIntercomChannel, [IntercomComponent] ToggleIntercomMicMessage->OnToggleIntercomMic, [IntercomComponent] ToggleIntercomSpeakerMessage->OnToggleIntercomSpeaker, [RadioMicrophoneComponent] ListenAttemptEvent->OnAttemptListen, [RadioMicrophoneComponent] ListenEvent->OnListen, [RadioMicrophoneComponent] PowerChangedEvent->OnPowerChanged, [RadioSpeakerComponent] ActivateInWorldEvent->OnActivateSpeaker, [RadioSpeakerComponent] ComponentInit->OnSpeakerInit, [RadioSpeakerComponent] RadioReceiveEvent->OnReceiveRadio
+Raise: TransformSpeakerNameEvent
+## Public
+  void SetMicrophoneEnabled(Entity<RadioMicrophoneComponent?> ent, EntityUid? user, bool enabled, bool quiet = false) // Enables or disables a radio microphone.
+  void ToggleRadioSpeaker(Entity<RadioSpeakerComponent?> ent, EntityUid user, bool quiet = false) // Toggles a radio speaker.
+  void SetSpeakerEnabled(Entity<RadioSpeakerComponent?> ent, EntityUid? user, bool enabled, bool quiet = false) // Enables or disables a radio speaker.
+## Internals
+[Shared]
+  void Update(float frameTime)
+  void OnSpeakerInit(Entity<RadioSpeakerComponent> ent, ref ComponentInit args)
+  void OnActivateSpeaker(Entity<RadioSpeakerComponent> ent, ref ActivateInWorldEvent args)
+  void OnPowerChanged(Entity<RadioMicrophoneComponent> ent, ref PowerChangedEvent args)
+  void OnListen(Entity<RadioMicrophoneComponent> ent, ref ListenEvent args)
+  void OnAttemptListen(Entity<RadioMicrophoneComponent> ent, ref ListenAttemptEvent args)
+  void OnReceiveRadio(Entity<RadioSpeakerComponent> ent, ref RadioReceiveEvent args)
+  void OnIntercomEncryptionChannelsChanged(Entity<IntercomComponent> ent, ref EncryptionChannelsChangedEvent args)
+  void OnToggleIntercomMic(Entity<IntercomComponent> ent, ref ToggleIntercomMicMessage args)
+  void OnToggleIntercomSpeaker(Entity<IntercomComponent> ent, ref ToggleIntercomSpeakerMessage args)
+  void OnSelectIntercomChannel(Entity<IntercomComponent> ent, ref SelectIntercomChannelMessage args)
+  void SetIntercomChannel(Entity<IntercomComponent> ent, ProtoId<RadioChannelPrototype>? channel)
+[Client]
+  void OnAfterHandleState(Entity<IntercomComponent> ent, ref AfterAutoHandleStateEvent args)

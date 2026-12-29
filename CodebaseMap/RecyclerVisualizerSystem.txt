@@ -1,0 +1,5 @@
+# RecyclerVisualizerSystem | Materials
+Files:
+  [Client] Content.Client/Materials/RecyclerVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, RecyclerVisualsComponent component, ref AppearanceChangeEvent args)

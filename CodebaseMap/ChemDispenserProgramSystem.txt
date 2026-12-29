@@ -1,0 +1,29 @@
+# ChemDispenserProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/ChemDispenserProgramSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, IPrototypeManager _proto, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem, SharedUserInterfaceSystem _ui
+Queries: ChemDispenserProgramComponent _dispenserProgQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: [ChemDispenserProgramComponent] FileSystemChangedEvent->OnDispenserFileSystemChanged, [ChemDispenserProgramComponent] ProgramActivatedEvent->OnDispenserActivated, [ChemDispenserProgramComponent] ProgramDeviceLinkReceivedEvent->OnDispenserDeviceLink, [ChemDispenserProgramComponent] ProgramStartupEvent->OnDispenserStartup, [ChemRecipeCreatorProgramComponent] FileSystemChangedEvent->OnCreatorFileSystemChanged, [ChemRecipeCreatorProgramComponent] ProgramActivatedEvent->OnCreatorActivated, [ChemRecipeCreatorProgramComponent] ProgramDeviceLinkReceivedEvent->OnCreatorDeviceLink, [ChemRecipeCreatorProgramComponent] ProgramStartupEvent->OnCreatorStartup
+## Public
+  List<ChemRecipeSummaryDto> CollectChemRecipes(EntityUid compUid)
+## Internals
+  void Initialize()
+  void OnDispenserStartup(Entity<ChemDispenserProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnDispenserActivated(Entity<ChemDispenserProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnDispenserFileSystemChanged(Entity<ChemDispenserProgramComponent> ent, ref FileSystemChangedEvent args)
+  void OnDispenserBuiOpened(Entity<ChemDispenserProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnDispenserDeviceLink(Entity<ChemDispenserProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnDispenserAction(Entity<ChemDispenserProgramComponent> ent, ref ChemDispenserActionMessage args)
+  void OnCreatorStartup(Entity<ChemRecipeCreatorProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnCreatorActivated(Entity<ChemRecipeCreatorProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnCreatorDeviceLink(Entity<ChemRecipeCreatorProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnCreatorFileSystemChanged(Entity<ChemRecipeCreatorProgramComponent> ent, ref FileSystemChangedEvent args)
+  void OnCreatorBuiOpened(Entity<ChemRecipeCreatorProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnCreatorAction(Entity<ChemRecipeCreatorProgramComponent> ent, ref ChemRecipeCreatorActionMessage args)
+  bool TryFindRecipeFile(EntityUid compUid, string path, out ChemRecipeVirtualFile recipeFile)
+  List<ChemDispenserInventoryItemDto> ParseDispenserInventory(ComputerPacket pkt)
+  void SeedCreatorInventoryFromRunningDispenser(EntityUid compUid, ChemRecipeCreatorProgramComponent creatorComp)
+  void RequestStatus(EntityUid compUid, EntityUid? actor = null)
+  void SendCommand(EntityUid compUid, string cmd, string arg, EntityUid? actor, ComputerPacket pkt)
+  void UpdateDispenserUi(EntityUid progUid, EntityUid compUid, ChemDispenserProgramComponent comp)
+  void UpdateCreatorUi(EntityUid progUid, EntityUid compUid, ChemRecipeCreatorProgramComponent comp)

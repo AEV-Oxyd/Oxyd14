@@ -1,0 +1,26 @@
+# PolymorphSystem | Polymorph
+Files:
+  [Server] Content.Server/Polymorph/Systems/PolymorphSystem.{cs, Map.cs}
+Deps: ActionsSystem _actions, AudioSystem _audio, ContainerSystem _container, DamageableSystem _damageable, IGameTiming _gameTiming, MetaDataSystem _metaData, MobStateSystem _mobState, MobThresholdSystem _mobThreshold, ServerInventorySystem _inventory, SharedBuckleSystem _buckle, SharedHandsSystem _hands, SharedMapSystem _map, SharedMindSystem _mindSystem, SharedPopupSystem _popup, SharedVisualBodySystem _visualBody, TransformSystem _transform
+Sub: RoundRestartCleanupEvent->OnRoundRestart, [PolymorphableComponent] ComponentStartup->OnComponentStartup, [PolymorphableComponent] PolymorphActionEvent->OnPolymorphActionEvent, [PolymorphedEntityComponent] BeforeToolRefinedEvent->OnBeforeToolRefined, [PolymorphedEntityComponent] DestructionEventArgs->OnDestruction, [PolymorphedEntityComponent] EntityTerminatingEvent->OnPolymorphedTerminating, [PolymorphedEntityComponent] MapInitEvent->OnMapInit, [PolymorphedEntityComponent] RevertPolymorphActionEvent->OnRevertPolymorphActionEvent
+Raise: PolymorphedEvent
+## Public
+  EntityUid? PolymorphEntity(EntityUid uid, ProtoId<PolymorphPrototype> protoId) // Polymorphs the target entity into the specific polymorph prototype
+  EntityUid? PolymorphEntity(EntityUid uid, PolymorphConfiguration configuration) // Polymorphs the target entity into another.
+  EntityUid? Revert(Entity<PolymorphedEntityComponent?> ent) // Reverts a polymorphed entity back into its original form
+  void CreatePolymorphAction(ProtoId<PolymorphPrototype> id, Entity<PolymorphableComponent> target) // Creates a sidebar action for an entity to be able to polymorph at will
+  void RemovePolymorphAction(ProtoId<PolymorphPrototype> id, Entity<PolymorphableComponent> target)
+  bool TryAddDuration(Entity<PolymorphedEntityComponent?> ent, int duration) // Attempts to add provided value to duration of polymorph. Returns false if entity is not...
+## Internals
+  void InitializeMap()
+  void OnRoundRestart(RoundRestartCleanupEvent _)
+  void EnsurePausedMap()
+  void Initialize()
+  void Update(float frameTime)
+  void OnComponentStartup(Entity<PolymorphableComponent> ent, ref ComponentStartup args)
+  void OnMapInit(Entity<PolymorphedEntityComponent> ent, ref MapInitEvent args)
+  void OnPolymorphActionEvent(Entity<PolymorphableComponent> ent, ref PolymorphActionEvent args)
+  void OnRevertPolymorphActionEvent(Entity<PolymorphedEntityComponent> ent, ref RevertPolymorphActionEvent args)
+  void OnBeforeToolRefined(Entity<PolymorphedEntityComponent> ent, ref BeforeToolRefinedEvent args)
+  void OnDestruction(Entity<PolymorphedEntityComponent> ent, ref DestructionEventArgs args)
+  void OnPolymorphedTerminating(Entity<PolymorphedEntityComponent> ent, ref EntityTerminatingEvent args)

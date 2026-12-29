@@ -1,0 +1,23 @@
+# TileBorderSystem | _Oxyd/TileBorder
+Files:
+  [Server] Content.Server/_Oxyd/TileBorder/TileBorderSystem.cs
+Deps: DecalSystem _decals, IPrototypeManager _prototypes, ITileDefinitionManager _tiles, SharedMapSystem _map, TurfSystem _turf
+Queries: ChunkContainerComponent _chunkContainerQuery, MapComponent _mapQuery, MapGridComponent _gridQuery
+Sub: AfterSerializationEvent->OnAfterSerialization, BeforeSerializationEvent->OnBeforeSerialization, GridStartupEvent->OnGridStartup, PostGridSplitEvent->OnGridSplit, PrototypesReloadedEventArgs->OnPrototypesReloaded, TileChangedEvent->OnTileChanged, [MapGridComponent] MapInitEvent->OnGridInit
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnGridStartup(GridStartupEvent ev)
+  void OnGridInit(Entity<MapGridComponent> grid, ref MapInitEvent args)
+  void OnTileChanged(ref TileChangedEvent args)
+  void OnGridSplit(ref PostGridSplitEvent ev)
+  bool IsAwaitingSavedChunks(EntityUid grid)
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void OnBeforeSerialization(BeforeSerializationEvent ev)
+  void OnAfterSerialization(AfterSerializationEvent ev)
+  void RestoreStrippedSerializationGrids()
+  void RebuildGrid(EntityUid grid, MapGridComponent gridComp)
+  void EnsureIndex()
+  void RebuildIndex()
+  void EmitRims(EntityUid grid, MapGridComponent gridComp, Vector2i pos)
+  void StripGeneratedAt(EntityUid grid, Vector2i tile)

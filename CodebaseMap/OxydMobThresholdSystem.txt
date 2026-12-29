@@ -1,0 +1,14 @@
+# OxydMobThresholdSystem | _Oxyd/Damage
+Files:
+  [Shared] Content.Shared/_Oxyd/Damage/OxydMobThresholdSystem.cs
+Deps: MobStateSystem _mobState, OxydDamageSystem _oxydDamage
+Sub: [OxydMobThresholdsComponent] BeforeMobThresholdCheckEvent->OnBeforeMobThresholdCheck, [OxydMobThresholdsComponent] ComponentStartup->OnStartup, [OxydMobThresholdsComponent] OxydDamageChangedEvent->OnDamageChanged
+## Public
+  bool TryGetThresholdForState(Entity<OxydMobThresholdsComponent?> ent, MobState state, out float threshold)
+  void EvaluateThresholds(Entity<OxydMobThresholdsComponent> ent, OxydDamageableComponent damageable, EntityUid? origin)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<OxydMobThresholdsComponent> ent, ref ComponentStartup args)
+  void OnBeforeMobThresholdCheck(Entity<OxydMobThresholdsComponent> ent, ref BeforeMobThresholdCheckEvent args)
+  void OnDamageChanged(Entity<OxydMobThresholdsComponent> ent, ref OxydDamageChangedEvent args)
+  MobState? DetermineDesiredState(Entity<OxydMobThresholdsComponent> ent, OxydDamageableComponent damageable)

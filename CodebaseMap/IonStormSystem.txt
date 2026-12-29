@@ -1,0 +1,7 @@
+# IonStormSystem | Silicons
+Files:
+  [Server] Content.Server/Silicons/Laws/IonStormSystem.cs
+Deps: IRobustRandom _robustRandom, IonLawSystem _ionLaw, SiliconLawSystem _siliconLaw
+Raise: IonStormLawsEvent
+## Public
+  void IonStormTarget(Entity<SiliconLawBoundComponent, IonStormTargetComponent> ent) // Randomly alters the laws of an individual silicon.

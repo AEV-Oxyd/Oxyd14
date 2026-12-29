@@ -1,0 +1,9 @@
+# SolutionPurgeSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/SolutionPurgeSystem.cs
+Deps: IGameTiming _timing, SharedSolutionContainerSystem _solutionContainer
+Sub: [SolutionPurgeComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<SolutionPurgeComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)

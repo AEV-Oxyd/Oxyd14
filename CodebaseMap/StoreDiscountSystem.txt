@@ -1,0 +1,16 @@
+# StoreDiscountSystem | StoreDiscount
+Files:
+  [Server] Content.Server/StoreDiscount/Systems/StoreDiscountSystem.cs
+Deps: IRobustRandom _random
+Sub: StoreBuyFinishedEvent->OnBuyFinished, StoreInitializedEvent->OnStoreInitialized
+## Internals
+  void Initialize()
+  void OnBuyFinished(ref StoreBuyFinishedEvent ev)
+  void OnStoreInitialized(ref StoreInitializedEvent ev)
+  IReadOnlyList<StoreDiscountData> InitializeDiscounts(IReadOnlyCollection<ListingDataWithCostModifiers> listings, int totalAvailableDiscounts = 6)
+  Dictionary<ProtoId<DiscountCategoryPrototype>, int> PickCategoriesToRoll(int totalAvailableDiscounts, CategoriesWithCumulativeWeightMap categoriesWithCumulativeWeightMap)
+  IReadOnlyList<StoreDiscountData> RollItems(IEnumerable<ListingDataWithCostModifiers> listings, Dictionary<ProtoId<DiscountCategoryPrototype>, int> chosenDiscounts)
+  Dictionary<ProtoId<CurrencyPrototype>, FixedPoint2> RollItemCost(IReadOnlyDictionary<ProtoId<CurrencyPrototype>, FixedPoint2> originalCost, ListingDataWithCostModifiers listingData)
+  void ApplyDiscounts(IReadOnlyList<ListingDataWithCostModifiers> listings, IReadOnlyCollection<StoreDiscountData> discounts)
+  Dictionary<ProtoId<DiscountCategoryPrototype>, List<ListingDataWithCostModifiers>> GroupDiscountableListingsByDiscountCategory(IEnumerable<ListingDataWithCostModifiers> listings)
+  bool TryGetDiscountData(IReadOnlyList<StoreDiscountData> discounts, ListingDataWithCostModifiers purchasedItem, [MaybeNullWhen(false)] out StoreDiscountData discountData)

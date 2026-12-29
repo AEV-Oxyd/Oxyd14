@@ -1,0 +1,13 @@
+# BeingDisposedSystem (SharedBeingDisposedSystem) | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/Unit/SharedBeingDisposedSystem.cs
+Deps: SharedDisposalHolderSystem _disposalHolder
+Sub: [BeingDisposedComponent] AttackAttemptEvent->OnAttackAttempt, [BeingDisposedComponent] ComponentShutdown->OnShutdown, [BeingDisposedComponent] DisposalSystemTransitionEvent->OnTransition, [BeingDisposedComponent] EntityStartedFollowingEvent->OnStartedFollowing, [BeingDisposedComponent] EntityStoppedFollowingEvent->OnStoppedFollowing, [BeingDisposedComponent] InteractionAttemptEvent->OnInteractionAttempt
+## Internals
+  void Initialize()
+  void OnTransition(Entity<BeingDisposedComponent> ent, ref DisposalSystemTransitionEvent args)
+  void OnShutdown(Entity<BeingDisposedComponent> ent, ref ComponentShutdown args)
+  void OnStartedFollowing(Entity<BeingDisposedComponent> ent, ref EntityStartedFollowingEvent args)
+  void OnStoppedFollowing(Entity<BeingDisposedComponent> ent, ref EntityStoppedFollowingEvent args)
+  void OnInteractionAttempt(Entity<BeingDisposedComponent> ent, ref InteractionAttemptEvent args)
+  void OnAttackAttempt(Entity<BeingDisposedComponent> ent, ref AttackAttemptEvent args)

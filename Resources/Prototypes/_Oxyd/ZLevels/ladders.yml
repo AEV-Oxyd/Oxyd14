@@ -1,0 +1,52 @@
+# ==============================================================================
+# Multi-Z Vertical Access Ladder Prototypes
+# ==============================================================================
+
+- type: entity
+  parent: BaseStructure
+  id: ZLadder
+  name: deck access ladder
+  description: A heavy vertical steel ladder connecting adjacent decks. Click or press E to climb up; Alt-click or use verbs to climb down.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+    noRot: true
+  - type: Anchorable
+  - type: InteractionOutline
+  - type: Sprite
+    drawdepth: FloorObjects
+    layers:
+    - sprite: Structures/Doors/Airlocks/Standard/airlock-hatch.rsi
+      state: open
+      color: "#D0D8E0"
+    - sprite: Structures/Walls/grille.rsi
+      state: grille0
+      color: "#F0B830"
+  - type: Physics
+    bodyType: Static
+    canCollide: false
+  - type: ZLadder
+    canClimbUp: true
+    canClimbDown: true
+
+- type: entity
+  parent: ZLadder
+  id: ZLadderUp
+  name: deck access ladder (up)
+  description: A vertical steel ladder leading to the deck above.
+  components:
+  - type: ZLadder
+    canClimbUp: true
+    canClimbDown: false
+
+- type: entity
+  parent: ZLadder
+  id: ZLadderDown
+  name: deck access ladder (down)
+  description: A vertical steel access hatch and ladder leading to the deck below.
+  components:
+  - type: ZLadder
+    canClimbUp: false
+    canClimbDown: true

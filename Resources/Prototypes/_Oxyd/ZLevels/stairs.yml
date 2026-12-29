@@ -1,0 +1,176 @@
+# ==============================================================================
+# Multi-Z 4-Entity Stacked-Center Staircase Prototypes
+# Transform LocalRotation on EVERY stair piece points toward its ENTRY side
+# (matching Structures/stairs.rsi 4-directional sprites natively):
+#   Angle.Zero (0 deg / South)   -> enter from South, travel North (+Y)
+#   90 deg (East)                -> enter from East,  travel West  (-X)
+#   180 deg (North)              -> enter from North, travel South (-Y)
+#   270 deg (West)               -> enter from West,  travel East  (+X)
+#
+# Example North-ascending staircase (ascent D = +Y):
+#   1) ZStairStepUp   at (tile - D, Z = 0), rot = 0 deg   (enter South)
+#   2) ZStairLower    at (tile,     Z = 0), rot = 0 deg   (enter South, tele up, below ZStairUpper)
+#   3) ZStairUpper    at (tile,     Z = 1), rot = 180 deg (enter North, tele down, above ZStairLower, open tile)
+#   4) ZStairStepDown at (tile + D, Z = 1), rot = 180 deg (enter North)
+# ==============================================================================
+
+- type: entity
+  parent: BaseStructure
+  id: ZStairStepUp
+  name: stairs (step up)
+  description: The lower entry step of a multi-deck staircase.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: Rotatable
+    increment: 90
+    rotateWhileAnchored: true
+  - type: Sprite
+    sprite: Structures/stairs.rsi
+    state: stairs_steel
+    drawdepth: FloorTiles
+  - type: Physics
+    bodyType: Static
+    canCollide: false
+  - type: ZHeightBounds
+    blocksProjectiles: false
+  - type: ZLevelHighGround
+    heightCurve: [ 0.00, 0.25, 0.50 ]
+    stick: true
+  - type: ZStairStep
+    isUpper: false
+    stepIndex: 0
+
+- type: entity
+  parent: BaseStructure
+  id: ZStairLower
+  name: stairs (up)
+  description: The ascending teleport stair tile leading to the deck above (directly below the upper stair over an open tile).
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: Rotatable
+    increment: 90
+    rotateWhileAnchored: true
+  - type: Sprite
+    sprite: Structures/stairs.rsi
+    state: stairs_steel
+    drawdepth: FloorTiles
+  - type: Physics
+    bodyType: Static
+  - type: Occluder
+    polygon:
+    - "-0.5,0.5"
+    - "0.5,0.5"
+    - "0.5,0.22"
+    - "-0.5,0.22"
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.48,0.22,0.48,0.50"
+        density: 1500
+        mask:
+        - FullTileMask
+        layer:
+        - Impassable
+        - MidImpassable
+        - HighImpassable
+        - LowImpassable
+  - type: ZHeightBounds
+    blocksProjectiles: false
+  - type: ZLevelHighGround
+    heightCurve: [ 0.50, 0.75, 1.00 ]
+    stick: true
+  - type: ZStair
+    isUpper: false
+    isTeleportTile: true
+    spawnApproachSteps: true
+    portalPeekDepth: 7.0
+    portalHalfWidth: 0.52
+    portalStartOffset: 0.5
+
+- type: entity
+  parent: BaseStructure
+  id: ZStairUpper
+  name: stairs (down)
+  description: The descending teleport stair tile leading to the deck below (directly above the lower stair over an open tile).
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: Rotatable
+    increment: 90
+    rotateWhileAnchored: true
+  - type: Sprite
+    sprite: Structures/stairs.rsi
+    state: stairs_steel
+    color: "#CCD4DC"
+    drawdepth: FloorTiles
+  - type: Physics
+    bodyType: Static
+  - type: Occluder
+    polygon:
+    - "-0.5,0.5"
+    - "0.5,0.5"
+    - "0.5,0.22"
+    - "-0.5,0.22"
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.48,0.22,0.48,0.50"
+        density: 1500
+        mask:
+        - FullTileMask
+        layer:
+        - Impassable
+        - MidImpassable
+        - HighImpassable
+        - LowImpassable
+  - type: ZHeightBounds
+    blocksProjectiles: false
+  - type: ZStair
+    isUpper: true
+    isTeleportTile: true
+    spawnApproachSteps: true
+    portalPeekDepth: 7.0
+    portalHalfWidth: 0.52
+    portalStartOffset: 0.5
+
+- type: entity
+  parent: BaseStructure
+  id: ZStairStepDown
+  name: stairs (step down)
+  description: The upper entry step leading down into a multi-deck staircase.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Transform
+    anchored: true
+  - type: Anchorable
+  - type: Rotatable
+    increment: 90
+    rotateWhileAnchored: true
+  - type: Sprite
+    sprite: Structures/stairs.rsi
+    state: stairs_steel
+    drawdepth: FloorTiles
+  - type: Physics
+    bodyType: Static
+    canCollide: false
+  - type: ZHeightBounds
+    blocksProjectiles: false
+  - type: ZStairStep
+    isUpper: true
+    stepIndex: 0

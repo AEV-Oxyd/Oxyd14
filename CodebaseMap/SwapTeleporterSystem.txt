@@ -1,0 +1,18 @@
+# SwapTeleporterSystem | Teleportation
+Files:
+  [Shared] Content.Shared/Teleportation/Systems/SwapTeleporterSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, IGameTiming _timing, INetManager _net, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedPopupSystem _popup, SharedTransformSystem _transform
+Sub: [SwapTeleporterComponent] ActivateInWorldEvent->OnActivateInWorld, [SwapTeleporterComponent] AfterInteractEvent->OnInteract, [SwapTeleporterComponent] ComponentShutdown->OnShutdown, [SwapTeleporterComponent] ExaminedEvent->OnExamined
+## Public
+  void DoTeleport(Entity<SwapTeleporterComponent, TransformComponent> ent)
+  void DestroyLink(Entity<SwapTeleporterComponent?> ent, EntityUid? user) // HYAH -link
+## Internals
+  void Initialize()
+  void OnInteract(Entity<SwapTeleporterComponent> ent, ref AfterInteractEvent args)
+  void OnGetAltVerb(Entity<SwapTeleporterComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnActivateInWorld(Entity<SwapTeleporterComponent> ent, ref ActivateInWorldEvent args)
+  bool CanSwapTeleport(Entity<TransformComponent> entity1, Entity<TransformComponent> entity2)
+  EntityUid GetTeleportingEntity(Entity<TransformComponent> ent)
+  void OnExamined(Entity<SwapTeleporterComponent> ent, ref ExaminedEvent args)
+  void OnShutdown(Entity<SwapTeleporterComponent> ent, ref ComponentShutdown args)
+  void Update(float frameTime)

@@ -1,0 +1,19 @@
+# HealthAnalyzerSystem | Medical
+Files:
+  [Shared] Content.Shared/Medical/HealthAnalyzer/HealthAnalyzerSystem.cs
+Deps: BloodstreamSystem _bloodstream, IGameTiming _timing, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, SharedTransformSystem _transform, SharedUserInterfaceSystem _ui
+Queries: BloodstreamComponent _bloodstreamQuery, MobStateComponent _mobStateQuery, TransformComponent _transformQuery, UnrevivableComponent _unrevivableQuery
+Sub: [HealthAnalyzerComponent] AfterInteractEvent->OnAfterInteract, [HealthAnalyzerComponent] DroppedEvent->OnDropped, [HealthAnalyzerComponent] EntGotInsertedIntoContainerMessage->OnInsertedIntoContainer, [HealthAnalyzerComponent] HealthAnalyzerDoAfterEvent->OnDoAfter
+## Public
+  HealthAnalyzerUiState GetHealthAnalyzerUiState(EntityUid? target, bool scanMode) // Creates a HealthAnalyzerState based on the current state of an entity.
+## Internals
+  void Update(float frameTime)
+  void OnInsertedIntoContainer(Entity<HealthAnalyzerComponent> analyzer, ref EntGotInsertedIntoContainerMessage args)
+  void OnDropped(Entity<HealthAnalyzerComponent> analyzer, ref DroppedEvent args)
+  void OnAfterInteract(Entity<HealthAnalyzerComponent> analyzer, ref AfterInteractEvent args)
+  void OnDoAfter(Entity<HealthAnalyzerComponent> analyzer, ref HealthAnalyzerDoAfterEvent args)
+  void StopAnalyzingEntity(Entity<HealthAnalyzerComponent> analyzer)
+  void OpenUserInterface(EntityUid user, EntityUid analyzer)
+  void BeginAnalyzingEntity(Entity<HealthAnalyzerComponent> analyzer, EntityUid target)
+  void PauseAnalyzingEntity(Entity<HealthAnalyzerComponent> analyzer)
+  void UpdateUi(Entity<HealthAnalyzerComponent> analyzer)

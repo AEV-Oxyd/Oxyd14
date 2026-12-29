@@ -1,0 +1,10 @@
+# ElectricityAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/ElectricityAnomalySystem.cs
+Deps: ElectrocutionSystem _electrocution, EmpSystem _emp, EntityLookupSystem _lookup, IGameTiming _timing, IRobustRandom _random, LightningSystem _lightning, SharedTransformSystem _transform
+Sub: [ElectricityAnomalyComponent] AnomalyPulseEvent->OnPulse, [ElectricityAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnPulse(Entity<ElectricityAnomalyComponent> anomaly, ref AnomalyPulseEvent args)
+  void OnSupercritical(Entity<ElectricityAnomalyComponent> anomaly, ref AnomalySupercriticalEvent args)
+  void Update(float frameTime)

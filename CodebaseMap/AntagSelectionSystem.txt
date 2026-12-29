@@ -1,0 +1,100 @@
+# AntagSelectionSystem | Antag
+Files:
+  [Shared] Content.Shared/Antag/AntagSelectionSystem.{cs, API.Assignment.cs, API.cs}
+Deps: ArrivalsSystem _arrivals, EntityWhitelistSystem Whitelist, FollowerSystem Follower, ISharedAdminLogManager AdminLogger, ISharedPlayerManager PlayerManager, LoadoutSystem Loadout, SharedAudioSystem Audio, SharedJobSystem Jobs, SharedMindSystem Mind, SharedRoleSystem Role, SharedTransformSystem XForm
+Sub: PlayerSpawnCompleteEvent->OnSpawnComplete, RulePlayerJobsAssignedEvent->OnJobsAssigned, RulePlayerSpawningEvent->OnPlayerSpawning
+Raise: AfterAntagEntitySelectedEvent, AntagSelectEntityEvent, AntagSelectLocationEvent
+## Public
+  bool CanBeAntag(ICommonSession player, AntagRule antagRule, bool checkPref = true)
+  bool CanBeAntag(ICommonSession player, Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> proto, bool checkPref = true)
+  bool CanBeAntag(ICommonSession player, Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype def, bool checkPref = true) // Verifies that a player is able to be an antag performing a wide variety of checks.
+  bool IsSessionValid(ICommonSession player, Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> def)
+  bool IsSessionValid(ICommonSession player, Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype def) // Checks if our session can play a given antagonist, checking if the session is role bann...
+  bool IsMindValid(ICommonSession session, AntagSpecifierPrototype def)
+  bool IsEntityValid(ICommonSession session, AntagSpecifierPrototype def) // Checks both the mind and attached entity of the given session to see if anything is blo...
+  bool IsEntityValid([NotNullWhen(true)] EntityUid? uid, ProtoId<AntagSpecifierPrototype> def)
+  bool IsEntityValid([NotNullWhen(true)] EntityUid? uid, AntagSpecifierPrototype def) // Checks if the given entity is able to become the given antagonist. Note that this does...
+  bool TryMakeAntag(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> proto, ICommonSession session, bool checkPref = true)
+  bool TryMakeAntag(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype prototype, ICommonSession session, bool checkPref = true) // Tries to make a given player into the specified antagonist for the given game rule.
+  bool TryAssignNextAvailableAntag(Entity<AntagSelectionComponent> gameRule, ICommonSession session)
+  bool TryAssignNextAvailableAntag(Entity<AntagSelectionComponent> gameRule, ICommonSession session, int players) // Tries to find an open antag slot for a given player and assign it to that player.
+  bool TryMakeLateJoinAntag(ICommonSession session) // Attempt to make this player be a late-join antag.
+  void SpawnGhostRoles(List<AntagRule> antagRules, bool assert = false) // Takes a list of AntagRules and tries to make ghost roles out of them.
+  void SpawnGhostRoles(Entity<AntagSelectionComponent> gameRule, int playerCount, bool assert = false)
+  void SpawnGhostRoles(Entity<AntagSelectionComponent> gameRule, List<AntagCount> antagRules, bool assert = false) // Takes a list of AntagCounts and tries to make ghost roles out of them
+  void SpawnGhostRoles(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> protoId, int count, bool assert = false)
+  void SpawnGhostRoles(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype proto, int count, bool assert = false) // Creates ghost role spawners for a given antag definition equivalent to the count.
+  void SpawnGhostRole(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype proto, bool assert = false) // Creates a ghost role spawner of a given antag for a given game rule.
+  void ForceMakeAntag<T>(ICommonSession player, EntProtoId defaultRule) // Attempts to find a valid existing game rule for our antag, creating a new one if none e...
+  void ForceMakeAntag<T>(ICommonSession player, EntProtoId ruleProto, ProtoId<AntagSpecifierPrototype> antagProto)
+  void ForceMakeAntag<T>(ICommonSession player, EntProtoId ruleProto, AntagSpecifierPrototype proto) // Attempts to create a specific antag from a specific game rule prototype. Checking if th...
+  void AssignAntagComponents(EntityUid entity, ProtoId<AntagSpecifierPrototype> antag) // Assigns components to an entity based on a AntagSpecifierPrototype
+  void AssignAntagComponents(EntityUid entity, AntagSpecifierPrototype antag)
+  int GetActivePlayerCount()
+  int GetActivePlayerCount(IList<ICommonSession> pool) // Returns the total number of valid players from the given player pool. For a player to b...
+  IEnumerable<ICommonSession> GetActivePlayers()
+  IEnumerable<ICommonSession> GetActivePlayers(IList<ICommonSession> pool)
+  bool IsDisconnected(ICommonSession session)
+  int GetTotalAntagCount(Entity<AntagSelectionComponent> gameRule, int playerCount) // Gets the total number of antags a game rule wishes to spawn.
+  int GetTargetAntagCount(Entity<AntagSelectionComponent> gameRule, int playerCount, ProtoId<AntagSpecifierPrototype> proto) // Gets the number of antags of a given type this game rule is attempting to spawn, for a...
+  int GetTargetAntagCount(Entity<AntagSelectionComponent> gameRule, int playerCount, AntagSpecifierPrototype proto)
+  int GetTargetAntagCount(AntagCountSelector selector, int playerCount, ref int runningCount) // Do not use this if you don't know what you're doing. This is public for test purposes o...
+  int GetAssignedAntagCount(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> proto) // Gets the total number of assigned antags of a given type from a game rule.
+  bool AllAntagsAssigned(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype proto, int players) // Checks if all antags of this specific type from this specific game rule have been assig...
+  IEnumerable<(EntityUid, SessionData, string)> GetAntagIdentifiers(Entity<AntagSelectionComponent?> ent) // Returns identifiable information for all antagonists to be used in a round end summary.
+  IEnumerable<(EntityUid, string)> GetAntagIdentities(Entity<AntagSelectionComponent?> ent) // Returns identifiable information for all antagonists to be used in a round end summary.
+  IEnumerable<Entity<MindComponent>> GetAntagMinds(Entity<AntagSelectionComponent?> ent) // Returns all the minds of antagonists.
+  IEnumerable<EntityUid> GetAliveAntags(Entity<AntagSelectionComponent?> ent) // Returns all the antagonists for this rule who are currently alive
+  int GetAliveAntagCount(Entity<AntagSelectionComponent?> ent) // Returns the number of alive antagonists for this rule.
+  bool AnyAliveAntags(Entity<AntagSelectionComponent?> ent) // Returns if there are any remaining antagonists alive for this rule.
+  bool AllAntagsAlive(Entity<AntagSelectionComponent?> ent) // Checks if all the antagonists for this rule are alive.
+  void SendBriefing(EntityUid entity, string briefing, Color? briefingColor, SoundSpecifier? briefingSound) // Helper method to send the briefing text and sound to a player entity
+  void SendBriefing(List<ICommonSession> sessions, string briefing, Color? briefingColor, SoundSpecifier? briefingSound) // Helper method to send the briefing text and sound to a list of sessions
+  Dictionary<ICommonSession, (HashSet<ProtoId<JobPrototype>>? Whitelist, HashSet<ProtoId<JobPrototype>>? Blacklist)> GetAntagJobs() // Returns a list of all antag players who are constrained by a job whitelist or blacklist...
+  Dictionary<ICommonSession, (HashSet<ProtoId<JobPrototype>>? Whitelist, HashSet<ProtoId<JobPrototype>>? Blacklist)> GetAntagJobs(ProtoId<AntagSpecifierPrototype> except) // Returns a list of all antag players who are constrained by a job whitelist or blacklist...
+  Dictionary<ICommonSession, (HashSet<ProtoId<JobPrototype>>? Whitelist, HashSet<ProtoId<JobPrototype>>? Blacklist)> GetAntagJobs(HashSet<ProtoId<AntagSpecifierPrototype>> except) // Returns a list of all antag players who are constrained by a job whitelist or blacklist...
+  (HashSet<ProtoId<JobPrototype>>? Whitelist, HashSet<ProtoId<JobPrototype>>? Blacklist) GetAntagJobs(ICommonSession player, ProtoId<AntagSpecifierPrototype> except) // Returns a list of all blacklisted and whitelisted jobs for this player
+  (HashSet<ProtoId<JobPrototype>>? Whitelist, HashSet<ProtoId<JobPrototype>>? Blacklist) GetAntagJobs(ICommonSession player, HashSet<ProtoId<AntagSpecifierPrototype>> except) // Returns a list of all blacklisted and whitelisted jobs for this player
+  HashSet<ICommonSession> GetPreSelectedAntagSessions(ProtoId<AntagSpecifierPrototype> except) // Get all sessions that have been preselected for antag.
+  HashSet<ICommonSession> GetPreSelectedAntagSessions(HashSet<ProtoId<AntagSpecifierPrototype>> except) // Get all sessions that have been preselected for antag.
+  bool TryGetValidAntagPreferences(ICommonSession session, List<ProtoId<AntagPrototype>>? filter = null)
+  bool TryGetValidAntagPreferences(ICommonSession session, out List<ProtoId<AntagPrototype>> antags, List<ProtoId<AntagPrototype>>? filter = null) // Gets the antag preferences for a specific session, excluding banned antags or antags th...
+  bool IsAssignedAntag(Entity<AntagSelectionComponent> gameRule, ICommonSession player) // Checks if a player has been assigned antag for a specific game rule. Does not check if...
+  bool IsAssignedAntag(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> antag, ICommonSession player) // Checks if a player has been assigned a specific antag for a specific game rule. Does no...
+  bool IsAssignedAntag(ICommonSession player, EntityUid ignored) // Checks if the given player is currently assigned antag for any game rule.
+  bool IsAssignedAntag(ICommonSession player, HashSet<EntityUid> ignored) // Checks if the given player is currently assigned antag for any game rule.
+  bool IsAssignedExclusiveAntag(ICommonSession player, EntityUid ignored) // Checks if the given player is currently assigned antag for any game rule that is incomp...
+  bool IsAssignedExclusiveAntag(ICommonSession player, HashSet<EntityUid> ignored) // Checks if the given player is currently assigned antag for any game rule that is incomp...
+## Internals
+  bool IsMindValid([NotNullWhen(true)] EntityUid? mind, AntagSpecifierPrototype def)
+  void SendBriefing(ICommonSession? session, BriefingData? data)
+  void Initialize()
+  [protected] void Started(Entity<AntagSelectionComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+  void OnSpawnComplete(PlayerSpawnCompleteEvent args)
+  void OnPlayerSpawning(RulePlayerSpawningEvent args)
+  void OnJobsAssigned(RulePlayerJobsAssignedEvent args)
+  void AddGameRuleDefinitions(Entity<AntagSelectionComponent> gameRule, int playerCount, ref List<AntagRule> preSpawnRoles, ref List<AntagRule> postSpawnRoles, bool active)
+  void AddGameRuleDefinitions(Entity<AntagSelectionComponent> gameRule, int playerCount, ref List<AntagRule> roles, bool active)
+  List<AntagCount> GetAntags(Entity<AntagSelectionComponent> gameRule, int playerCount)
+  Dictionary<ICommonSession, float> GetWeightedPlayerPool(IEnumerable<ICommonSession> players)
+  float GetWeight(ICommonSession player)
+  void AssignAntags(Entity<AntagSelectionComponent> gameRule)
+  void AssignAntags(Entity<AntagSelectionComponent> gameRule, IList<ICommonSession> players)
+  void AssignAntags(Entity<AntagSelectionComponent> gameRule, IList<ICommonSession> players, List<AntagCount> antags)
+  void AssignAntags(Entity<AntagSelectionComponent> gameRule, Dictionary<ICommonSession, float> weightedPool, List<AntagCount> antags)
+  bool PreAssignAntag(ICommonSession player, ref List<AntagRule> antags)
+  bool AssignAntag(ICommonSession player, ref List<AntagRule> antags)
+  bool AssignAntag(Entity<AntagSelectionComponent> gameRule, ICommonSession player, ref List<AntagCount> antags)
+  bool PrefsContain(List<ProtoId<AntagPrototype>> prefs, List<ProtoId<AntagPrototype>> roles)
+  [protected] void PreSelectSession(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> protoId, ICommonSession player)
+  void DeSelectSession(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> protoId, ICommonSession player)
+  void DeSelectSession(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> protoId, ICommonSession player, HashSet<ICommonSession> set)
+  bool TryInitializeAntag(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype prototype, ICommonSession player)
+  bool TryGetAntagEntity(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype prototype, ICommonSession player, [NotNullWhen(true)]out EntityUid? antagEnt)
+  EntityUid? GetAntagEntity(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype prototype, ICommonSession player)
+  [protected] bool TrySpawnAntagonist(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype prototype, ICommonSession player, MapCoordinates coordinates, [NotNullWhen(true)]out EntityUid? uid)
+  void AssignPreSelectedSessions(Entity<AntagSelectionComponent> gameRule)
+  bool TryGetValidSpawnPosition(Entity<AntagSelectionComponent> ent, AntagSpecifierPrototype antag, [NotNullWhen(true)] out MapCoordinates? coordinates, ICommonSession? session = null)
+  MapCoordinates? GetValidSpawnPosition(Entity<AntagSelectionComponent> ent, AntagSpecifierPrototype antag, ICommonSession? session = null)
+  [protected] void InitializeAntag(Entity<AntagSelectionComponent> gameRule, AntagSpecifierPrototype prototype, EntityUid antag, ICommonSession player)
+  [protected] void AssignMind(Entity<AntagSelectionComponent> gameRule, ProtoId<AntagSpecifierPrototype> proto, EntityUid mind, EntityUid antag)

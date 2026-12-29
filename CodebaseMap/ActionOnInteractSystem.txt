@@ -1,0 +1,12 @@
+# ActionOnInteractSystem | Actions
+Files:
+  [Server] Content.Server/Actions/ActionOnInteractSystem.cs
+Deps: ActionContainerSystem _actionContainer, IRobustRandom _random, SharedActionsSystem _actions, SharedChargesSystem _charges
+Sub: [ActionOnInteractComponent] ActivateInWorldEvent->OnActivate, [ActionOnInteractComponent] AfterInteractEvent->OnAfterInteract, [ActionOnInteractComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, ActionOnInteractComponent component, MapInitEvent args)
+  void OnActivate(EntityUid uid, ActionOnInteractComponent component, ActivateInWorldEvent args)
+  void OnAfterInteract(EntityUid uid, ActionOnInteractComponent component, AfterInteractEvent args)
+  List<Entity<ActionComponent, T>> GetValidActions<T>(List<EntityUid>? actions, bool canReach = true)
+  bool TryUseCharge(Entity<ActionOnInteractComponent> ent)

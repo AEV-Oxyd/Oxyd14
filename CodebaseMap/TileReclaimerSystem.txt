@@ -1,0 +1,12 @@
+# TileReclaimerSystem | Materials
+Files:
+  [Shared] Content.Shared/Materials/TileReclaimerSystem.cs
+Deps: EntityLookupSystem _lookup, EntityWhitelistSystem _whitelist, IGameTiming _timing, SharedAudioSystem _audio, SharedContainerSystem _container, SharedMapSystem _mapSystem, SharedPhysicsSystem _physics, SharedTransformSystem _transform, TurfSystem _turf
+Queries: PhysicsComponent _physicsComponentQuery
+Sub: [TileReclaimerComponent] MapInitEvent->OnMapInit
+## Public
+  [protected] void SpawnMaterialsFromComposition(Entity<MaterialStorageComponent?, TransformComponent?> ent, ContentTileDefinition tileDefinition, float efficiency) // Spawns materials from the MaterialComposition of the given tile.
+## Internals
+  void OnMapInit(Entity<TileReclaimerComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)
+  void Update(Entity<TileReclaimerComponent, TransformComponent> ent)

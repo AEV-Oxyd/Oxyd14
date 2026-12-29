@@ -1,0 +1,33 @@
+# FultonSystem (FultonSystem, SharedFultonSystem) | Salvage
+Files:
+  [Shared] Content.Shared/Salvage/Fulton/SharedFultonSystem.cs
+  [Server] Content.Server/Salvage/FultonSystem.cs
+  [Client] Content.Client/Salvage/FultonSystem.cs
+Deps: AnimationPlayerSystem _player, EntityWhitelistSystem _whitelistSystem, FoldableSystem _foldable, IGameTiming Timing, IRobustRandom _random, ISerializationManager _serManager, MetaDataSystem _metadata, SharedAudioSystem Audio, SharedContainerSystem Container, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedStackSystem _stack, SharedTransformSystem TransformSystem, SpriteSystem _sprite
+Sub: FultonAnimationMessage->OnFultonMessage, FultonedDoAfterEvent->OnFultonDoAfter, [FultonComponent] AfterInteractEvent->OnFultonInteract, [FultonComponent] StackSplitEvent->OnFultonSplit, [FultonedComponent] AfterAutoHandleStateEvent->OnHandleState, [FultonedComponent] ComponentShutdown->OnFultonedShutdown, [FultonedComponent] ComponentStartup->OnFultonedStartup, [FultonedComponent] EntGotInsertedIntoContainerMessage->OnFultonContainerInserted, [FultonedComponent] ExaminedEvent->OnFultonedExamine
+Raise: FultonAnimationMessage
+## Public
+  [protected] void UpdateAppearance(EntityUid uid, FultonedComponent fultoned)
+## Internals
+[Shared]
+  void Initialize()
+  void OnFultonContainerInserted(EntityUid uid, FultonedComponent component, EntGotInsertedIntoContainerMessage args)
+  void OnFultonedExamine(EntityUid uid, FultonedComponent component, ExaminedEvent args)
+  void OnFultonedGetVerbs(EntityUid uid, FultonedComponent component, GetVerbsEvent<InteractionVerb> args)
+  void Unfulton(EntityUid uid, FultonedComponent? component = null)
+  void OnFultonDoAfter(FultonedDoAfterEvent args)
+  void OnFultonInteract(EntityUid uid, FultonComponent component, AfterInteractEvent args)
+  void OnFultonSplit(EntityUid uid, FultonComponent component, ref StackSplitEvent args)
+  [protected] bool CanApplyFulton(EntityUid targetUid, FultonComponent component)
+  [protected] bool CanFulton(EntityUid uid)
+[Server]
+  void Initialize()
+  void OnFultonedShutdown(EntityUid uid, FultonedComponent component, ref ComponentShutdown args)
+  void OnFultonedStartup(EntityUid uid, FultonedComponent component, ComponentStartup args)
+  void Update(float frameTime)
+  void Fulton(EntityUid uid, FultonedComponent component)
+[Client]
+  void Initialize()
+  void OnFultonMessage(FultonAnimationMessage ev)
+  void OnHandleState(EntityUid uid, FultonedComponent component, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateAppearance(EntityUid uid, FultonedComponent component)

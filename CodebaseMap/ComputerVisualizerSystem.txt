@@ -1,0 +1,10 @@
+# ComputerVisualizerSystem | Computer
+Files:
+  [Client] Content.Client/Computer/Visualizers/ComputerVisualizerSystem.cs
+Queries: SpriteComponent _spriteQuery
+Sub: [ComputerVisualsComponent] ComponentStartup->OnComponentStartup
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, ComputerVisualsComponent comp, ref AppearanceChangeEvent args)
+  void OnComponentStartup(Entity<ComputerVisualsComponent> ent, ref ComponentStartup args)
+  void TrySetLayerState(Entity<SpriteComponent?> ent, Enum key, string? state)
+  void SetLayerShader(SpriteComponent sprite, int layerIndex, bool unshaded)

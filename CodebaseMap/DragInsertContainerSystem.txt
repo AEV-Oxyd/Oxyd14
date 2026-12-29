@@ -1,0 +1,13 @@
+# DragInsertContainerSystem | Containers
+Files:
+  [Shared] Content.Shared/Containers/DragInsertContainerSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, ClimbSystem _climb, ISharedAdminLogManager _adminLog, SharedContainerSystem _container, SharedDoAfterSystem _doAfter
+Sub: [DragInsertContainerComponent] CanDropTargetEvent->OnCanDragDropOn, [DragInsertContainerComponent] DragDropTargetEvent->OnDragDropOn, [DragInsertContainerComponent] DragInsertContainerDoAfterEvent->OnDragFinished
+## Public
+  bool Insert(EntityUid target, EntityUid user, EntityUid containerEntity, BaseContainer container)
+## Internals
+  void Initialize()
+  void OnDragDropOn(Entity<DragInsertContainerComponent> ent, ref DragDropTargetEvent args)
+  void OnDragFinished(Entity<DragInsertContainerComponent> ent, ref DragInsertContainerDoAfterEvent args)
+  void OnCanDragDropOn(Entity<DragInsertContainerComponent> ent, ref CanDropTargetEvent args)
+  void OnGetAlternativeVerb(Entity<DragInsertContainerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)

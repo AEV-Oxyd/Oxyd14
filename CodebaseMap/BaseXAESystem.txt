@@ -1,0 +1,6 @@
+# BaseXAESystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAE/BaseXAESystem.cs
+Sub: [T] XenoArtifactNodeActivatedEvent->OnActivated
+## Internals
+  void Initialize()

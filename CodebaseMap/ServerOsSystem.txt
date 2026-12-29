@@ -1,0 +1,21 @@
+# ServerOsSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/ServerOsSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, IPrototypeManager _proto, NetworkRouterSystem _router, OsProgramSystem _osPrograms, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem, UserInterfaceSystem _ui
+Queries: ComputerStatsComponent _statsQuery, OsShellComponent _shellQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: [DataServerOsProgramComponent] OsShellBeforeCloseProgramEvent->OnBeforeCloseProgram, [DataServerOsProgramComponent] OsShellRefreshUiEvent->OnRefreshUi, [DataServerOsProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  HashSet<string> ResolveEnabledServiceIds(DataServerOsProgramComponent osComp, EntityUid compUid)
+  void UpdateUi(EntityUid progUid)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<DataServerOsProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnRefreshUi(Entity<DataServerOsProgramComponent> ent, ref OsShellRefreshUiEvent args)
+  void OnBeforeCloseProgram(Entity<DataServerOsProgramComponent> ent, ref OsShellBeforeCloseProgramEvent args)
+  void OnSetServerName(Entity<DataServerOsProgramComponent> ent, ref ServerOsSetNameMessage args)
+  void OnToggleService(Entity<DataServerOsProgramComponent> ent, ref ServerOsToggleServiceMessage args)
+  void OnToggleBootApp(Entity<DataServerOsProgramComponent> ent, ref ServerOsToggleBootAppMessage args)
+  void OnToggleRemoteControl(Entity<DataServerOsProgramComponent> ent, ref ServerOsToggleRemoteControlMessage args)
+  bool IsBootAlwaysRunApp(EntityUid compUid, string? executablePath)
+  bool HasServerAdminAccess(EntityUid compUid, EntityUid actor, EntityUid progUid)
+  void LaunchServiceAndStartupApps(EntityUid compUid, OxydComputerComponent comp)

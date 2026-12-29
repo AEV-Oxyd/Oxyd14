@@ -1,0 +1,6 @@
+# SouthernAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SouthernAccentSystem.cs
+Deps: ReplacementAccentSystem _replacement
+## Public
+  string Accentuate(string message, Entity<SouthernAccentComponent>? ent = null)

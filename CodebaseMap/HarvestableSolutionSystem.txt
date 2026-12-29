@@ -1,0 +1,13 @@
+# HarvestableSolutionSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/HarvestableSolutionSystem.cs
+Deps: SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer
+Queries: HarvestableSolutionComponent _harvestableQuery, RefillableSolutionComponent _refillableQuery
+Sub: [HarvestableSolutionComponent] GetVerbsEvent<AlternativeVerb>->AddHarvestVerb, [HarvestableSolutionComponent] HarvestableSolutionDoAfterEvent->OnDoAfter
+## Public
+  bool CanHarvest(Entity<HarvestableSolutionComponent?> ent, EntityUid user, EntityUid container, bool popup = true) // Checks that the source contains solution and the target has room for it.
+  bool TryHarvest(Entity<HarvestableSolutionComponent?> ent, EntityUid user, EntityUid container) // Transfers as much as possible from the source solution into the target container.
+## Internals
+  void AddHarvestVerb(Entity<HarvestableSolutionComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnDoAfter(Entity<HarvestableSolutionComponent> ent, ref HarvestableSolutionDoAfterEvent args)
+  void TryStartHarvest(Entity<HarvestableSolutionComponent> ent, EntityUid user, EntityUid container)

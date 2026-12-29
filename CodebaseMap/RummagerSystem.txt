@@ -1,0 +1,9 @@
+# RummagerSystem | RatKing
+Files:
+  [Shared] Content.Shared/RatKing/Systems/RummagerSystem.cs
+Deps: EntityTableSystem _entityTable, INetManager _net, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter
+Queries: RummagerComponent _rummagerQuery
+Sub: [RummageableComponent] GetVerbsEvent<AlternativeVerb>->OnGetVerb, [RummageableComponent] RummageDoAfterEvent->OnDoAfterComplete
+## Internals
+  void OnGetVerb(Entity<RummageableComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnDoAfterComplete(Entity<RummageableComponent> ent, ref RummageDoAfterEvent args)

@@ -1,0 +1,7 @@
+# ObjectiveTargetEntityConditionSystem | EntityConditions
+Files:
+  [Server] Content.Server/EntityConditions/Conditions/ObjectiveTargetEntityConditionSystem.cs
+Deps: EntityWhitelistSystem _whitelist
+Queries: TargetObjectiveComponent _targetQuery
+## Internals
+  [protected] void Condition(Entity<MindComponent> entity, ref EntityConditionEvent<ObjectiveTargetCondition> args)

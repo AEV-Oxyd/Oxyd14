@@ -1,0 +1,23 @@
+# PortableGeneratorSystem (PortableGeneratorSystem, SharedPortableGeneratorSystem) | Power
+Files:
+  [Shared] Content.Shared/Power/Generator/SharedPortableGeneratorSystem.cs
+  [Server] Content.Server/Power/Generator/PortableGeneratorSystem.cs
+Deps: ActiveGeneratorRevvingSystem _revving, AudioSystem _audio, DoAfterSystem _doAfter, GeneratorSystem _generator, IRobustRandom _random, PopupSystem _popup, PowerSwitchableSystem _switchable, UserInterfaceSystem _uiSystem
+Sub: [FuelGeneratorComponent] SwitchPowerCheckEvent->OnSwitchPowerCheck, [PortableGeneratorComponent] AutoGeneratorStartedEvent->OnAutoGeneratorStarted, [PortableGeneratorComponent] GeneratorStartedEvent->OnGeneratorStarted, [PortableGeneratorComponent] PortableGeneratorStartMessage->GeneratorStartMessage, [PortableGeneratorComponent] PortableGeneratorStopMessage->GeneratorStopMessage, [PortableGeneratorComponent] PortableGeneratorSwitchOutputMessage->GeneratorSwitchOutputMessage
+## Internals
+[Shared]
+  void Initialize()
+  void OnSwitchPowerCheck(EntityUid uid, FuelGeneratorComponent comp, ref SwitchPowerCheckEvent args)
+[Server]
+  void Initialize()
+  void GeneratorSwitchOutputMessage(EntityUid uid, PortableGeneratorComponent component, PortableGeneratorSwitchOutputMessage args)
+  void GeneratorStopMessage(EntityUid uid, PortableGeneratorComponent component, PortableGeneratorStopMessage args)
+  void GeneratorStartMessage(EntityUid uid, PortableGeneratorComponent component, PortableGeneratorStartMessage args)
+  void StartGenerator(EntityUid uid, PortableGeneratorComponent component, EntityUid user)
+  void StopGenerator(EntityUid uid, PortableGeneratorComponent component, EntityUid user)
+  void OnGeneratorStarted(EntityUid uid, PortableGeneratorComponent component, GeneratorStartedEvent args)
+  void OnAutoGeneratorStarted(EntityUid uid, PortableGeneratorComponent component, ref AutoGeneratorStartedEvent args)
+  void GeneratorTugged(EntityUid uid, PortableGeneratorComponent component, EntityUid? user, out bool repeat)
+  void GetAlternativeVerb(EntityUid uid, PortableGeneratorComponent component, GetVerbsEvent<AlternativeVerb> args)
+  void Update(float frameTime)
+  void UpdateUI(EntityUid uid, PortableGeneratorComponent comp, FuelGeneratorComponent fuelComp, PowerSupplierComponent powerSupplier)

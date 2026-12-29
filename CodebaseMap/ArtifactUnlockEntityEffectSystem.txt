@@ -1,0 +1,6 @@
+# ArtifactUnlockEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/ArtifactEntityEffectsSystem.cs
+Deps: SharedPopupSystem _popup, SharedXenoArtifactSystem _xenoArtifact
+## Internals
+  [protected] void Effect(Entity<XenoArtifactComponent> entity, ref EntityEffectEvent<ArtifactUnlock> args)

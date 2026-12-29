@@ -1,0 +1,10 @@
+# ThrownItemVisualizerSystem | Throwing
+Files:
+  [Client] Content.Client/Throwing/ThrownItemVisualizerSystem.cs
+Deps: AnimationPlayerSystem _anim, SpriteSystem _sprite
+Sub: [ThrownItemComponent] AfterAutoHandleStateEvent->OnAutoHandleState, [ThrownItemComponent] ComponentShutdown->OnShutdown
+## Internals
+  void Initialize()
+  void OnAutoHandleState(EntityUid uid, ThrownItemComponent component, ref AfterAutoHandleStateEvent args)
+  void OnShutdown(EntityUid uid, ThrownItemComponent component, ref ComponentShutdown args)
+  Animation? GetAnimation(Entity<ThrownItemComponent, SpriteComponent> ent)

@@ -1,0 +1,7 @@
+# BatterySensorSystem | SensorMonitoring
+Files:
+  [Server] Content.Server/SensorMonitoring/BatterySensorSystem.cs
+Deps: DeviceNetworkSystem _deviceNetwork, SharedBatterySystem _battery
+Sub: [BatterySensorComponent] DeviceNetworkPacketEvent<BatterySensorSyncPayload>->OnSensorRequest
+## Internals
+  void OnSensorRequest(Entity<BatterySensorComponent> ent, ref DeviceNetworkPacketEvent<BatterySensorSyncPayload> args)

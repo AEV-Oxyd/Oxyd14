@@ -1,0 +1,10 @@
+# AnomalyScannerSystem | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/AnomalyScannerSystem.cs
+Deps: IGameTiming Timing, SharedAppearanceSystem Appearance, SharedAudioSystem Audio, SharedDoAfterSystem _doAfter, SharedPopupSystem Popup, SharedUserInterfaceSystem UI
+Sub: AnomalyShutdownEvent->OnScannerAnomalyShutdown, [AnomalyScannerComponent] AfterInteractEvent->OnScannerAfterInteract, [AnomalyScannerComponent] ScannerDoAfterEvent->OnDoAfter
+## Public
+  [protected] void OnDoAfter(Entity<AnomalyScannerComponent> ent, ref ScannerDoAfterEvent args)
+## Internals
+  void OnScannerAnomalyShutdown(ref AnomalyShutdownEvent args)
+  void OnScannerAfterInteract(Entity<AnomalyScannerComponent> ent, ref AfterInteractEvent args)

@@ -1,3 +1,4 @@
+using Content.Client._Oxyd.ZLevels.Rendering;
 using Content.Client.Atmos.EntitySystems;
 using Content.Client.Graphics;
 using Content.Shared.Atmos;
@@ -146,7 +147,7 @@ public sealed partial class GasTileDangerousTemperatureOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (args.MapId == MapId.Nullspace)
+        if (args.MapId == MapId.Nullspace || args.Viewport.Eye is OxydZEye { IsPrimary: false })
             return false;
 
         _gasTileOverlay ??= _entManager.System<GasTileOverlaySystem>();
@@ -200,6 +201,14 @@ public sealed partial class GasTileDangerousTemperatureOverlay : Overlay
 
                     foreach (var chunk in comp.Chunks.Values)
                     {
+                        if (chunk.Origin.X + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Left ||
+                            chunk.Origin.X > localBounds.Right ||
+                            chunk.Origin.Y + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Bottom ||
+                            chunk.Origin.Y > localBounds.Top)
+                        {
+                            continue;
+                        }
+
                         var enumerator = new GasChunkEnumerator(chunk);
                         while (enumerator.MoveNext(out var tileGas))
                         {

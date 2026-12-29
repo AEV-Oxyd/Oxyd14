@@ -1,0 +1,17 @@
+# ThrownItemSystem | Throwing
+Files:
+  [Shared] Content.Shared/Throwing/ThrownItemSystem.cs
+Deps: FixtureSystem _fixtures, IGameTiming _gameTiming, INetManager _netMan, ISharedAdminLogManager _adminLogger, SharedBroadphaseSystem _broadphase, SharedGravitySystem _gravity, SharedPhysicsSystem _physics
+Sub: PullStartedMessage->HandlePullStarted, [ThrownItemComponent] MapInitEvent->OnMapInit, [ThrownItemComponent] PhysicsSleepEvent->OnSleep, [ThrownItemComponent] PreventCollideEvent->PreventCollision, [ThrownItemComponent] StartCollideEvent->HandleCollision, [ThrownItemComponent] ThrownEvent->ThrowItem
+Raise: LandEvent, StopThrowEvent, ThrowDoHitEvent, ThrowHitByEvent
+## Public
+  void StopThrow(EntityUid uid, ThrownItemComponent thrownItemComponent)
+  void LandComponent(EntityUid uid, ThrownItemComponent thrownItem, PhysicsComponent physics, bool playSound)
+  void ThrowCollideInteraction(ThrownItemComponent component, EntityUid thrown, EntityUid target) // Raises collision events on the thrown and target entities.
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, ThrownItemComponent component, MapInitEvent args)
+  void HandleCollision(EntityUid uid, ThrownItemComponent component, ref StartCollideEvent args)
+  void PreventCollision(EntityUid uid, ThrownItemComponent component, ref PreventCollideEvent args)
+  void HandlePullStarted(PullStartedMessage message)
+  void Update(float frameTime)

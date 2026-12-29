@@ -1,0 +1,8 @@
+# PermanentStatusEffectsSystem | StatusEffectNew
+Files:
+  [Shared] Content.Shared/StatusEffectNew/PermanentStatusEffectsSystem.cs
+Deps: StatusEffectsSystem _statusEffects
+Sub: [PermanentStatusEffectsComponent] ComponentRemove->OnRemove, [PermanentStatusEffectsComponent] MapInitEvent->OnMapInit
+## Internals
+  void OnMapInit(Entity<PermanentStatusEffectsComponent> ent, ref MapInitEvent args)
+  void OnRemove(Entity<PermanentStatusEffectsComponent> ent, ref ComponentRemove args)

@@ -1,0 +1,32 @@
+# StationTeleporterSystem (SharedStationTeleporterSystem, StationTeleporterSystem) | StationTeleporter
+Files:
+  [Shared] Content.Shared/StationTeleporter/SharedStationTeleporterSystem.{cs, UI.cs}
+  [Server] Content.Server/StationTeleporter/Systems/StationTeleporterSystem.cs
+  [Client] Content.Client/StationTeleporter/StationTeleporterSystem.cs
+Deps: LinkedEntitySystem _link, SharedAmbientSoundSystem _ambient, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedPopupSystem _popup, SharedPowerReceiverSystem _power, SharedUserInterfaceSystem _uiSystem, SpriteSystem _sprite, UseDelaySystem _useDelay
+Queries: LabelComponent _labelQuery
+Sub: [StationTeleporterComponent] AppearanceChangeEvent->OnAppearanceChanged, [StationTeleporterComponent] InteractUsingEvent->OnInteractUsing, [StationTeleporterComponent] LinkedEntityChangedEvent->OnLinkedChanged, [StationTeleporterComponent] PowerChangedEvent->OnPowerChanged, [StationTeleporterConsoleComponent] BoundUIOpenedEvent->OnUIOpened, [StationTeleporterConsoleComponent] EntInsertedIntoContainerMessage->OnChipStorageChanged, [StationTeleporterConsoleComponent] EntRemovedFromContainerMessage->OnChipStorageChanged, [StationTeleporterConsoleComponent] MapInitEvent->OnConsoleInit, [StationTeleporterConsoleComponent] StationTeleporterClickMessage->OnUIPortalClicked, [TeleporterChipComponent] ExaminedEvent->OnChipExamined
+## Internals
+[Shared]
+  void InitializeUI()
+  void OnUIOpened(Entity<StationTeleporterConsoleComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUIPortalClicked(Entity<StationTeleporterConsoleComponent> ent, ref StationTeleporterClickMessage args)
+  void OnChipStorageChanged(Entity<StationTeleporterConsoleComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnChipStorageChanged(Entity<StationTeleporterConsoleComponent> ent, ref EntRemovedFromContainerMessage args)
+  void UpdateUserInterface(Entity<StationTeleporterConsoleComponent> ent)
+  void AddTeleporterFromChip(Entity<TeleporterChipComponent> chip, List<StationTeleporterStatus> teleportersData, HashSet<EntityUid> cachedTeleporters)
+  void AddPortalsFromHandTeleporter(Entity<HandTeleporterComponent> handTeleporter, List<StationTeleporterStatus> teleportersData, HashSet<EntityUid> cachedTeleporters)
+  void AddTeleporterStatus(EntityUid teleporter, string name, List<StationTeleporterStatus> teleportersData, HashSet<EntityUid> cachedTeleporters)
+  void Initialize()
+  void RefreshAllOpenConsoles()
+  void ToggleTeleporterLink(Entity<StationTeleporterConsoleComponent> ent, ref StationTeleporterClickMessage args)
+  void OnInteractUsing(Entity<StationTeleporterComponent> teleporter, ref InteractUsingEvent args)
+  [protected] void ConnectChipToTeleporter(Entity<TeleporterChipComponent> chip, Entity<StationTeleporterComponent> teleporter)
+  void OnChipExamined(Entity<TeleporterChipComponent> ent, ref ExaminedEvent args)
+  void OnLinkedChanged(Entity<StationTeleporterComponent> ent, ref LinkedEntityChangedEvent args)
+  void OnPowerChanged(Entity<StationTeleporterComponent> ent, ref PowerChangedEvent args)
+[Server]
+  void Initialize()
+  void OnConsoleInit(Entity<StationTeleporterConsoleComponent> ent, ref MapInitEvent args)
+[Client]
+  void OnAppearanceChanged(Entity<StationTeleporterComponent> ent, ref AppearanceChangeEvent args)

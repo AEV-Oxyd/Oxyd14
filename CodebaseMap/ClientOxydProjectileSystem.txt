@@ -1,0 +1,20 @@
+# ClientOxydProjectileSystem | _Oxyd/Guns
+Files:
+  [Client] Content.Client/_Oxyd/Guns/ClientOxydProjectileSystem.cs
+Deps: AnimationPlayerSystem _animPlayer, ColorFlashEffectSystem _colorFlashEffect, FixClientsidePhysicsSystem _patcher, IClientGameTiming _clientTiming, IEyeManager _eyeManager, IOverlayManager _overlayManager, IPlayerManager _playerManager, OxydClientsidePleaseIgnoreSystem _ignore, SpriteSystem _sprite
+Sub: DrawHitscanEvent->OnDrawHitscan
+Raise: ClientProjectileHitClaimEvent
+## Public
+  bool shouldTriggerCollide(Entity<OxydProjectileComponent> obj, ref StartCollideEvent args)
+  bool shouldTriggerCollide(Entity<OxydProjectileComponent> obj, EntityUid hitting)
+  void CollectImmediateHitscanClaims(Entity<OxydProjectileComponent> proj, List<ClientHitClaimEntry> claims) // Runs a read-only local raycast for a newly fired client hitscan projectile to populate...
+  void projectileQueued(Entity<OxydProjectileComponent> projectile)
+  void processProjectiles(float deltaTime)
+## Internals
+  void Initialize()
+  void Shutdown()
+  void Update(float deltaTime)
+  void FrameUpdate(float frameTime)
+  void OnDrawHitscan(DrawHitscanEvent msg)
+  [protected] void OnProjectileHit(Entity<OxydProjectileComponent> obj, EntityUid other, Vector2? hitWorldPos)
+  void DrawHitscans(List<HitscanVisualsData> scans)

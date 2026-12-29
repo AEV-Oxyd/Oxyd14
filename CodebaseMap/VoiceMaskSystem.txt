@@ -1,0 +1,33 @@
+# VoiceMaskSystem | VoiceMask
+Files:
+  [Server] Content.Server/VoiceMask/VoiceMaskSystem.cs
+Deps: IConfigurationManager _cfgManager, ISharedAdminLogManager _adminLogger, IdentitySystem _identity, LockSystem _lock, SharedActionsSystem _actions, SharedContainerSystem _container, SharedPopupSystem _popupSystem, SharedUserInterfaceSystem _uiSystem
+Sub: VoiceMaskSetNameEvent->OpenUI, [VoiceMaskComponent] ActionGotAddedEvent->OnActionGotAdded, [VoiceMaskComponent] ActionGotRemovedEvent->OnActionGotRemoved, [VoiceMaskComponent] ActionRelayedEvent<SeeIdentityAttemptEvent>->OnSeeIdentityAttemptActionEvent, [VoiceMaskComponent] ActionRelayedEvent<TransformSpeakerNameEvent>->OnTransformSpeakerNameAction, [VoiceMaskComponent] ActionRelayedEvent<TransformSpeechEvent>->OnTransformSpeechAction, [VoiceMaskComponent] ImplantImplantedEvent->OnImplantImplantedEvent, [VoiceMaskComponent] ImplantRelayEvent<SeeIdentityAttemptEvent>->OnSeeIdentityAttemptEvent, [VoiceMaskComponent] ImplantRelayEvent<TransformSpeakerNameEvent>->OnTransformSpeakerNameImplant, [VoiceMaskComponent] ImplantRelayEvent<TransformSpeechEvent>->OnTransformSpeechImplant, [VoiceMaskComponent] ImplantRemovedEvent->OnImplantRemovedEventEvent, [VoiceMaskComponent] InventoryRelayedEvent<TransformSpeakerNameEvent>->OnTransformSpeakerNameInventory, [VoiceMaskComponent] InventoryRelayedEvent<TransformSpeechEvent>->OnTransformSpeechInventory, [VoiceMaskComponent] LockToggledEvent->OnLockToggled, [VoiceMaskComponent] MapInitEvent->OnMapInit, [VoiceMaskComponent] SeeIdentityAttemptEvent->OnInnateSeeIdentityAttemptEvent, [VoiceMaskComponent] TransformSpeakerNameEvent->OnInnateTransformSpeakerName, [VoiceMaskComponent] TransformSpeechEvent->OnTransformSpeech, [VoiceMaskComponent] VoiceMaskAccentToggleMessage->OnAccentToggle, [VoiceMaskComponent] VoiceMaskChangeNameMessage->OnChangeName, [VoiceMaskComponent] VoiceMaskToggleMessage->OnToggle, [VoiceMaskComponent] VoiceMaskToggledEvent->OnVoiceMaskToggledEvent
+Raise: VoiceMaskNameUpdatedEvent, VoiceMaskToggledEvent
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<VoiceMaskComponent> ent, ref MapInitEvent args)
+  void OnVoiceMaskToggledEvent(Entity<VoiceMaskComponent> ent, ref VoiceMaskToggledEvent args)
+  void TransformSpeech(Entity<VoiceMaskComponent> entity, TransformSpeechEvent args)
+  void OnTransformSpeech(Entity<VoiceMaskComponent> entity, ref TransformSpeechEvent args)
+  void OnTransformSpeechInventory(Entity<VoiceMaskComponent> entity, ref InventoryRelayedEvent<TransformSpeechEvent> args)
+  void OnTransformSpeechImplant(Entity<VoiceMaskComponent> entity, ref ImplantRelayEvent<TransformSpeechEvent> args)
+  void OnTransformSpeechAction(Entity<VoiceMaskComponent> entity, ref ActionRelayedEvent<TransformSpeechEvent> args)
+  void OnInnateTransformSpeakerName(Entity<VoiceMaskComponent> ent, ref TransformSpeakerNameEvent args)
+  void OnTransformSpeakerNameInventory(Entity<VoiceMaskComponent> entity, ref InventoryRelayedEvent<TransformSpeakerNameEvent> args)
+  void OnTransformSpeakerNameAction(Entity<VoiceMaskComponent> entity, ref ActionRelayedEvent<TransformSpeakerNameEvent> args)
+  void OnTransformSpeakerNameImplant(Entity<VoiceMaskComponent> entity, ref ImplantRelayEvent<TransformSpeakerNameEvent> args)
+  void OnInnateSeeIdentityAttemptEvent(Entity<VoiceMaskComponent> entity, ref SeeIdentityAttemptEvent args)
+  void OnSeeIdentityAttemptEvent(Entity<VoiceMaskComponent> entity, ref ImplantRelayEvent<SeeIdentityAttemptEvent> args)
+  void OnSeeIdentityAttemptActionEvent(Entity<VoiceMaskComponent> entity, ref ActionRelayedEvent<SeeIdentityAttemptEvent> args)
+  void OnImplantImplantedEvent(Entity<VoiceMaskComponent> entity, ref ImplantImplantedEvent ev)
+  void OnImplantRemovedEventEvent(Entity<VoiceMaskComponent> entity, ref ImplantRemovedEvent ev)
+  void OnActionGotAdded(Entity<VoiceMaskComponent> entity, ref ActionGotAddedEvent ev)
+  void OnActionGotRemoved(Entity<VoiceMaskComponent> entity, ref ActionGotRemovedEvent ev)
+  void OnLockToggled(Entity<VoiceMaskComponent> ent, ref LockToggledEvent args)
+  void OnChangeName(Entity<VoiceMaskComponent> entity, ref VoiceMaskChangeNameMessage message)
+  void OnToggle(Entity<VoiceMaskComponent> entity, ref VoiceMaskToggleMessage args)
+  void OnAccentToggle(Entity<VoiceMaskComponent> entity, ref VoiceMaskAccentToggleMessage args)
+  void OpenUI(VoiceMaskSetNameEvent ev)
+  void UpdateUI(Entity<VoiceMaskComponent> entity)
+  void TransformVoice(Entity<VoiceMaskComponent> entity, TransformSpeakerNameEvent args)

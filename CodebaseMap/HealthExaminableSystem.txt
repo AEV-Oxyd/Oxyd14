@@ -1,0 +1,10 @@
+# HealthExaminableSystem | HealthExaminable
+Files:
+  [Shared] Content.Shared/HealthExaminable/HealthExaminableSystem.cs
+Deps: DamageableSystem _damageable, ExamineSystemShared _examineSystem
+Raise: HealthBeingExaminedEvent
+## Public
+  FormattedMessage CreateMarkup(EntityUid uid, HealthExaminableComponent component, DamageableComponent damage)
+## Internals
+  void Initialize()
+  void OnGetExamineVerbs(EntityUid uid, HealthExaminableComponent component, GetVerbsEvent<ExamineVerb> args)

@@ -1,0 +1,6 @@
+# RussianAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/RussianAccentSystem.cs
+Deps: ReplacementAccentSystem _replacement
+## Public
+  string Accentuate(string message, Entity<RussianAccentComponent>? ent = null)

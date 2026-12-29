@@ -1,0 +1,9 @@
+# PolymorphOnTriggerSystem | Trigger
+Files:
+  [Server] Content.Server/Trigger/Systems/PolymorphOnTriggerSystem.cs
+Deps: PolymorphSystem _polymorph
+Sub: [PolymorphOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<PolymorphOnTriggerComponent> ent, ref TriggerEvent args)
+  void Update(float frametime)

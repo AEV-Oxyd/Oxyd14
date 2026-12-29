@@ -1,0 +1,10 @@
+# SurplusBundleSystem | Traitor
+Files:
+  [Server] Content.Server/Traitor/Uplink/SurplusBundle/SurplusBundleSystem.cs
+Deps: EntityStorageSystem _entityStorage, IRobustRandom _random, StoreSystem _store
+Sub: [SurplusBundleComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, SurplusBundleComponent component, MapInitEvent args)
+  void FillStorage(Entity<SurplusBundleComponent, StoreComponent> ent)
+  List<ListingData> GetRandomContent(Entity<SurplusBundleComponent, StoreComponent> ent)

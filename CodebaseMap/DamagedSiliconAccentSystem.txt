@@ -1,0 +1,14 @@
+# DamagedSiliconAccentSystem (DamagedSiliconAccentSystem, SharedDamagedSiliconAccentSystem) | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SharedDamagedSiliconAccentSystem.cs
+  [Server] Content.Server/Speech/EntitySystems/DamagedSiliconAccentSystem.cs
+Deps: DamageableSystem _damageable, DestructibleSystem _destructibleSystem, IGameTiming _timing, IRobustRandom _random, PowerCellSystem _powerCell, SharedBatterySystem _battery
+## Public
+  string Accentuate(string message, Entity<DamagedSiliconAccentComponent>? ent = null)
+  [protected] string CorruptDamage(string message, FixedPoint2 totalDamage, Entity<DamagedSiliconAccentComponent> ent)
+  string CorruptPower(string message, float chargeLevel, Entity<DamagedSiliconAccentComponent> ent) // Corrupts a message based on the entity's charge level.
+## Internals
+  [protected] string CorruptDamage(string message, FixedPoint2 totalDamage, Entity<DamagedSiliconAccentComponent> ent)
+  string CorruptLetterDamage(char letter)
+  string CorruptPunctuize()
+  string CorruptRepeat(char letter)

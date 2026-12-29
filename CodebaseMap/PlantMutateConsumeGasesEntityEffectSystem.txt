@@ -1,0 +1,6 @@
+# PlantMutateConsumeGasesEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantMutateGasesEntityEffectSystem.cs
+Deps: IGameTiming _timing, SharedPlantConsumeExudeGasSystem _plantConsumeExudeGas
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantMutateConsumeGases> args)

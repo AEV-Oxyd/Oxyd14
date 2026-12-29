@@ -1,0 +1,27 @@
+# CombatModeSystem (CombatModeSystem, SharedCombatModeSystem) | CombatMode
+Files:
+  [Shared] Content.Shared/CombatMode/SharedCombatModeSystem.cs
+  [Client] Content.Client/CombatMode/CombatModeSystem.cs
+Deps: IConfigurationManager _cfg, IEyeManager _eye, IGameTiming Timing, IInputManager _inputManager, IOverlayManager _overlayManager, IPlayerManager _playerManager, SharedActionsSystem _actionsSystem, SharedMindSystem _mind, SharedNPCSystem _npc, SharedPopupSystem _popup
+Sub: [CombatModeComponent] AfterAutoHandleStateEvent->OnHandleState, [CombatModeComponent] ComponentShutdown->OnShutdown, [CombatModeComponent] MapInitEvent->OnMapInit, [CombatModeComponent] ToggleCombatActionEvent->OnActionPerform
+## Public
+[Shared]
+  void SetCanDisarm(EntityUid entity, bool canDisarm, CombatModeComponent? component = null)
+  bool IsInCombatMode(EntityUid? entity, CombatModeComponent? component = null)
+  void SetInCombatMode(EntityUid entity, bool value, CombatModeComponent? component = null)
+[Client]
+  bool IsInCombatMode()
+  void SetInCombatMode(EntityUid entity, bool value, CombatModeComponent? component = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(EntityUid uid, CombatModeComponent component, MapInitEvent args)
+  void OnShutdown(EntityUid uid, CombatModeComponent component, ref ComponentShutdown args)
+  void OnActionPerform(EntityUid uid, CombatModeComponent component, ToggleCombatActionEvent args)
+  void SetMouseRotatorComponents(EntityUid uid, bool value)
+[Client]
+  void Initialize()
+  void OnHandleState(EntityUid uid, CombatModeComponent component, ref AfterAutoHandleStateEvent args)
+  void Shutdown()
+  void UpdateHud(EntityUid entity)
+  void OnShowCombatIndicatorsChanged(bool isShow)

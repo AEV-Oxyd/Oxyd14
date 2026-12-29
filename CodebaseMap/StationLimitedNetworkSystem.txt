@@ -1,0 +1,8 @@
+# StationLimitedNetworkSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/StationLimitedNetworkSystem.cs
+Queries: StationLimitedNetworkComponent _stationLimitedQuery, StationTrackerComponent _stationTrackerQuery
+Sub: [StationLimitedNetworkComponent] BeforePacketSentEvent->OnBeforePacketSent
+## Internals
+  void OnBeforePacketSent(Entity<StationLimitedNetworkComponent> ent, ref BeforePacketSentEvent args)
+  bool CheckStationId(Entity<StationLimitedNetworkComponent?, StationTrackerComponent?> sender, bool allowNonStationPackets, EntityUid? receiverStationId)

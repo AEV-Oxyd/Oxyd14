@@ -1,0 +1,18 @@
+# BibleSystem | Bible
+Files:
+  [Shared] Content.Shared/Bible/BibleSystem.cs
+Deps: ActionBlockerSystem _blocker, DamageableSystem _damageable, IGameTiming _timing, INetManager _net, InventorySystem _inventory, MobStateSystem _mobState, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedContainerSystem _container, SharedPopupSystem _popup, SharedTransformSystem _transform, UseDelaySystem _delay
+Sub: [BibleComponent] AfterInteractEvent->OnAfterInteract, [FamiliarComponent] ComponentRemove->OnFamiliarRemoved, [FamiliarComponent] GhostRoleSpawnerUsedEvent->OnSpawned, [FamiliarComponent] MobStateChangedEvent->OnFamiliarDeath, [SummonableComponent] ComponentRemove->OnSummonableRemoved, [SummonableComponent] GetItemActionsEvent->GetSummonAction, [SummonableComponent] GetVerbsEvent<AlternativeVerb>->AddSummonVerb, [SummonableComponent] SummonActionEvent->OnSummon
+## Internals
+  void Update(float frameTime)
+  void OnAfterInteract(Entity<BibleComponent> ent, ref AfterInteractEvent args)
+  void AddSummonVerb(Entity<SummonableComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void GetSummonAction(Entity<SummonableComponent> ent, ref GetItemActionsEvent args)
+  void OnSummon(Entity<SummonableComponent> ent, ref SummonActionEvent args)
+  void OnFamiliarDeath(Entity<FamiliarComponent> ent, ref MobStateChangedEvent args)
+  void OnFamiliarRemoved(Entity<FamiliarComponent> ent, ref ComponentRemove args)
+  void OnSummonableRemoved(Entity<SummonableComponent> ent, ref ComponentRemove args)
+  void OnSpawned(Entity<FamiliarComponent> ent, ref GhostRoleSpawnerUsedEvent args)
+  void StartRespawnTimer(Entity<SummonableComponent?> ent)
+  bool CanSummon(Entity<SummonableComponent> ent, EntityUid user)
+  void AttemptSummon(Entity<SummonableComponent> ent, EntityUid user)

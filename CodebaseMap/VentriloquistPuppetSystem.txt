@@ -1,0 +1,17 @@
+# VentriloquistPuppetSystem (SharedVentriloquistPuppetSystem, VentriloquistPuppetSystem) | Puppet
+Files:
+  [Shared] Content.Shared/Puppet/SharedVentriloquistPuppetSystem.cs
+  [Server] Content.Server/Puppet/VentriloquistPuppetSystem.cs
+Deps: ActionBlockerSystem _blocker, PopupSystem _popupSystem, StatusEffectsSystem _statusEffects
+Sub: [VentriloquistPuppetComponent] ChangeDirectionAttemptEvent->Cancel, [VentriloquistPuppetComponent] ComponentStartup->OnStartup, [VentriloquistPuppetComponent] DropAttemptEvent->Cancel, [VentriloquistPuppetComponent] DroppedEvent->OnDropped, [VentriloquistPuppetComponent] EmoteAttemptEvent->Cancel, [VentriloquistPuppetComponent] GotUnequippedHandEvent->OnUnequippedHand, [VentriloquistPuppetComponent] InteractionAttemptEvent->CancelInteract, [VentriloquistPuppetComponent] PickupAttemptEvent->Cancel, [VentriloquistPuppetComponent] UpdateCanMoveEvent->Cancel, [VentriloquistPuppetComponent] UseAttemptEvent->Cancel, [VentriloquistPuppetComponent] UseInHandEvent->OnUseInHand
+## Internals
+[Shared]
+  void Initialize()
+  void CancelInteract(Entity<VentriloquistPuppetComponent> ent, ref InteractionAttemptEvent args)
+  void OnStartup(EntityUid uid, VentriloquistPuppetComponent component, ComponentStartup args)
+  void Cancel<T>(EntityUid uid, VentriloquistPuppetComponent component, T args)
+[Server]
+  void OnUseInHand(Entity<VentriloquistPuppetComponent> ent, ref UseInHandEvent args)
+  void OnDropped(Entity<VentriloquistPuppetComponent> ent, ref DroppedEvent args)
+  void OnUnequippedHand(Entity<VentriloquistPuppetComponent> ent, ref GotUnequippedHandEvent args)
+  void MuteDummy(Entity<VentriloquistPuppetComponent> ent)

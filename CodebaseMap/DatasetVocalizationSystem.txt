@@ -1,0 +1,8 @@
+# DatasetVocalizationSystem | Vocalization
+Files:
+  [Server] Content.Server/Vocalization/Systems/DatasetVocalizationSystem.cs
+Deps: IRobustRandom _random
+Sub: [DatasetVocalizerComponent] TryVocalizeEvent->OnTryVocalize
+## Internals
+  void Initialize()
+  void OnTryVocalize(Entity<DatasetVocalizerComponent> ent, ref TryVocalizeEvent args)

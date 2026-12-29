@@ -1,0 +1,8 @@
+# ShowCrewIconsSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ShowCrewIconsSystem.cs
+Sub: [ShowCrewIconsComponent] AfterAutoHandleStateEvent->OnHandleState
+## Internals
+  void Initialize()
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<ShowCrewIconsComponent> component)
+  void OnHandleState(Entity<ShowCrewIconsComponent> ent, ref AfterAutoHandleStateEvent args)

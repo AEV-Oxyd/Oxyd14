@@ -1,0 +1,8 @@
+# AutoLinkSystem | DeviceLinking
+Files:
+  [Server] Content.Server/DeviceLinking/Systems/AutoLinkSystem.cs
+Deps: DeviceLinkSystem _deviceLinkSystem
+Sub: [AutoLinkTransmitterComponent] MapInitEvent->OnAutoLinkMapInit
+## Internals
+  void Initialize()
+  void OnAutoLinkMapInit(EntityUid uid, AutoLinkTransmitterComponent component, MapInitEvent args)

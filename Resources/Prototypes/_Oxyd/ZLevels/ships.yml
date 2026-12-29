@@ -1,0 +1,101 @@
+- type: entity
+  parent: BaseStructure
+  id: ShipWeaponMountBase
+  abstract: true
+  name: ship weapon mount
+  description: An armored ship turret mount capable of cross-Z ballistic engagement.
+  components:
+  - type: Transform
+    anchored: true
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Turrets/turrets.rsi
+    state: syndie_lethal
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.35,-0.35,0.35,0.35"
+        density: 200
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: ShipWeaponMount
+
+- type: entity
+  parent: ShipWeaponMountBase
+  id: ShipWeaponDorsalRailgun
+  name: dorsal railgun turret
+  description: Heavy upper-deck railgun capable of plunging fire onto lower enemy decks (-25 deg to +45 deg).
+  components:
+  - type: ShipWeaponMount
+    mountName: Dorsal Railgun
+    muzzleLocalZ: 0.55
+    minElevationDeg: -25
+    maxElevationDeg: 45
+    projectilePrototype: ProjectileOxyd
+    projectileSpeed: 55
+    cooldownSeconds: 1.0
+    maxRange: 256
+    isHitscan: false
+
+- type: entity
+  parent: ShipWeaponMountBase
+  id: ShipWeaponBroadsideAutocannon
+  name: broadside autocannon
+  description: Mid-deck rapid autocannon with balanced elevation limits (-15 deg to +15 deg).
+  components:
+  - type: ShipWeaponMount
+    mountName: Broadside Autocannon
+    muzzleLocalZ: 0.50
+    minElevationDeg: -15
+    maxElevationDeg: 15
+    projectilePrototype: ProjectileOxyd
+    projectileSpeed: 40
+    cooldownSeconds: 0.4
+    maxRange: 220
+    isHitscan: false
+
+- type: entity
+  parent: ShipWeaponMountBase
+  id: ShipWeaponVentralTurret
+  name: ventral laser turret
+  description: Lower-deck underslung beam turret built to engage ships below (-45 deg to +25 deg).
+  components:
+  - type: ShipWeaponMount
+    mountName: Ventral Laser
+    muzzleLocalZ: 0.45
+    minElevationDeg: -45
+    maxElevationDeg: 25
+    projectilePrototype: OxydHitscan
+    projectileSpeed: 80
+    cooldownSeconds: 0.8
+    maxRange: 100
+    isHitscan: true
+
+- type: entity
+  parent: BaseComputerAiAccess
+  id: ComputerShipWeaponsMultiZ
+  name: multi-Z ship weapons console
+  description: Tactical multi-deck fire-control console displaying all Z-levels of nearby vessels and directing 3D cross-Z batteries.
+  components:
+  - type: ComputerVisuals
+    stateScreen: solar_screen
+  - type: ShipWeaponsConsole
+    sensorRange: 256
+    selectedTargetDepth: 0
+  - type: ActivatableUI
+    key: enum.ShipWeaponsUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.ShipWeaponsUiKey.Key:
+        type: ShipWeaponsBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface
+  - type: PointLight
+    radius: 1.5
+    energy: 3.5
+    color: "#33e6a0"

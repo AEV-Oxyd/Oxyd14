@@ -1,0 +1,7 @@
+# TriggerOnEmptyGunshotSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnEmptyGunshotSystem.cs
+Sub: [TriggerOnEmptyGunshotComponent] OnEmptyGunShotEvent->OnEmptyGunShot
+## Internals
+  void Initialize()
+  void OnEmptyGunShot(Entity<TriggerOnEmptyGunshotComponent> ent, ref OnEmptyGunShotEvent args)

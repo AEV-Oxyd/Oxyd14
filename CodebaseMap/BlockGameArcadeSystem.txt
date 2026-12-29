@@ -1,0 +1,14 @@
+# BlockGameArcadeSystem | Arcade
+Files:
+  [Server] Content.Server/Arcade/BlockGame/BlockGameArcadeSystem.cs
+Deps: SpeakOnUIClosedSystem _speakOnUIClosed, UserInterfaceSystem _uiSystem
+Sub: [BlockGameArcadeComponent] AfterActivatableUIOpenEvent->OnAfterUIOpen, [BlockGameArcadeComponent] ComponentInit->OnComponentInit, [BlockGameArcadeComponent] PowerChangedEvent->OnBlockPowerChanged
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void UpdatePlayerStatus(EntityUid uid, EntityUid actor, BlockGameArcadeComponent? blockGame = null)
+  void OnComponentInit(EntityUid uid, BlockGameArcadeComponent component, ComponentInit args)
+  void OnAfterUIOpen(EntityUid uid, BlockGameArcadeComponent component, AfterActivatableUIOpenEvent args)
+  void OnAfterUiClose(EntityUid uid, BlockGameArcadeComponent component, BoundUIClosedEvent args)
+  void OnBlockPowerChanged(EntityUid uid, BlockGameArcadeComponent component, ref PowerChangedEvent args)
+  void OnPlayerAction(EntityUid uid, BlockGameArcadeComponent component, BlockGameMessages.BlockGamePlayerActionMessage msg)

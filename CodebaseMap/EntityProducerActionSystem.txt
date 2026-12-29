@@ -1,0 +1,8 @@
+# EntityProducerActionSystem | Animals
+Files:
+  [Server] Content.Server/Animals/Systems/EntityProducerActionSystem.cs
+Deps: AudioSystem _audio, PopupSystem _popup, SatiationProductionSystem _satiationProduction
+Sub: [EntityProducerActionComponent] EntitiesProducedEvent->OnEntitiesProduced, [EntityProducerActionComponent] EntityProductionActionEvent->OnProductionAction
+## Internals
+  void OnProductionAction(Entity<EntityProducerActionComponent> ent, ref EntityProductionActionEvent args)
+  void OnEntitiesProduced(Entity<EntityProducerActionComponent> ent, ref EntitiesProducedEvent args)

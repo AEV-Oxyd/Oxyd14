@@ -1,0 +1,10 @@
+# ItemPlacerSystem | Placeable
+Files:
+  [Shared] Content.Shared/Placeable/ItemPlacerSystem.cs
+Deps: CollisionWakeSystem _wake, EntityWhitelistSystem _whitelistSystem, PlaceableSurfaceSystem _placeableSurface
+Sub: [ItemPlacerComponent] EndCollideEvent->OnEndCollide, [ItemPlacerComponent] StartCollideEvent->OnStartCollide
+Raise: ItemRemovedEvent
+## Internals
+  void Initialize()
+  void OnStartCollide(EntityUid uid, ItemPlacerComponent comp, ref StartCollideEvent args)
+  void OnEndCollide(EntityUid uid, ItemPlacerComponent comp, ref EndCollideEvent args)

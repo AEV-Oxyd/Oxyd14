@@ -1,0 +1,59 @@
+# DoorSystem (DoorSystem, SharedDoorSystem) | Doors
+Files:
+  [Shared] Content.Shared/Doors/Systems/SharedDoorSystem.{cs, Bolts.cs}
+  [Server] Content.Server/Doors/Systems/DoorSystem.cs
+  [Client] Content.Client/Doors/DoorSystem.cs
+Deps: AccessReaderSystem _accessReaderSystem, AirtightSystem _airtightSystem, AnimationPlayerSystem _animationSystem, DamageableSystem _damageableSystem, EmagSystem _emag, EntityLookupSystem _entityLookup, IGameTiming GameTiming, INetManager _net, ISharedAdminLogManager _adminLog, OccluderSystem _occluder, PryingSystem _pryingSystem, SharedAppearanceSystem AppearanceSystem, SharedAudioSystem Audio, SharedMapSystem _mapSystem, SharedPhysicsSystem PhysicsSystem, SharedPopupSystem Popup, SharedPowerReceiverSystem _powerReceiver, SharedStunSystem _stunSystem, SpriteSystem _sprite, TagSystem Tags, WeldableSystem _weldSystem
+Sub: [DoorBoltComponent] BeforeDoorClosedEvent->OnBeforeDoorClosed, [DoorBoltComponent] BeforeDoorDeniedEvent->OnBeforeDoorDenied, [DoorBoltComponent] BeforeDoorOpenedEvent->OnBeforeDoorOpened, [DoorBoltComponent] BeforePryEvent->OnDoorPry, [DoorBoltComponent] DoorStateChangedEvent->OnStateChanged, [DoorBoltComponent] PowerChangedEvent->OnBoltPowerChanged, [DoorComponent] ActivateInWorldEvent->OnActivate, [DoorComponent] AfterAutoHandleStateEvent->OnHandleState, [DoorComponent] AnimationCompletedEvent->OnAnimationCompleted, [DoorComponent] AppearanceChangeEvent->OnAppearanceChange, [DoorComponent] BeforePryEvent->OnBeforePry, [DoorComponent] ComponentInit->OnComponentInit, [DoorComponent] ComponentRemove->OnRemove, [DoorComponent] GetPryTimeModifierEvent->OnPryTimeModifier, [DoorComponent] GotEmaggedEvent->OnEmagged, [DoorComponent] PreventCollideEvent->PreventCollision, [DoorComponent] PriedEvent->OnAfterPry, [DoorComponent] StartCollideEvent->HandleCollide, [DoorComponent] WeldableAttemptEvent->OnWeldAttempt
+Raise: AccessReaderChangeEvent, BeforeDoorClosedEvent, DoorBoltsChangedEvent, DoorStateChangedEvent
+## Public
+  void InitializeBolts()
+  void SetBoltWireCut(Entity<DoorBoltComponent> ent, bool value)
+  void UpdateBoltLightStatus(Entity<DoorBoltComponent> ent)
+  bool GetBoltLightsVisible(Entity<DoorBoltComponent> ent)
+  void SetBoltLightsEnabled(Entity<DoorBoltComponent> ent, bool value)
+  void SetBoltsDown(Entity<DoorBoltComponent> ent, bool value, EntityUid? user = null, bool predicted = false) // Set the bolts for a door.
+  bool TrySetBoltDown(Entity<DoorBoltComponent> ent, bool value, EntityUid? user = null, bool predicted = false) // Attempts to set the bolts for a door.
+  bool IsBolted(EntityUid uid, DoorBoltComponent? component = null)
+  [protected] void OnComponentInit(Entity<DoorComponent> ent, ref ComponentInit args)
+  bool SetState(EntityUid uid, DoorState state, DoorComponent? door = null)
+  void Deny(EntityUid uid, DoorComponent? door = null, EntityUid? user = null, bool predicted = false) // Update the door state/visuals and play an access denied sound when a user without acces...
+  bool TryToggleDoor(EntityUid uid, DoorComponent? door = null, EntityUid? user = null, bool predicted = false)
+  bool CanOpen(EntityUid uid, DoorComponent? door = null, EntityUid? user = null, bool quiet = true)
+  void StartOpening(EntityUid uid, DoorComponent? door = null, EntityUid? user = null, bool predicted = false) // Immediately start opening a door
+  void OnPartialOpen(EntityUid uid, DoorComponent? door = null) // Called when the door is partially opened. The door becomes transparent and stops collid...
+  bool TryOpenAndBolt(EntityUid uid, DoorComponent? door = null, AirlockComponent? airlock = null) // Opens and then bolts a door. Different from emagging this does not remove the access re...
+  bool CanClose(EntityUid uid, DoorComponent? door = null, EntityUid? user = null, bool partial = false) // Immediately start closing a door
+  void StartClosing(EntityUid uid, DoorComponent? door = null, EntityUid? user = null, bool predicted = false)
+  bool OnPartialClose(EntityUid uid, DoorComponent? door = null, PhysicsComponent? physics = null) // Called when the door is partially closed. This is when the door becomes "solid". If thi...
+  void Crush(EntityUid uid, DoorComponent? door = null, PhysicsComponent? physics = null) // Crushes everyone colliding with the door.
+  IEnumerable<EntityUid> GetColliding(EntityUid uid, PhysicsComponent? physics = null, FixturesComponent? fixtures = null, bool checkFixtureCollision = false, bool allowMachineLayer = false) // Checks if there are any entities colliding with the door, passing them back out to use...
+## Internals
+[Shared]
+  void OnDoorPry(EntityUid uid, DoorBoltComponent component, ref BeforePryEvent args)
+  void OnBeforeDoorOpened(EntityUid uid, DoorBoltComponent component, BeforeDoorOpenedEvent args)
+  void OnBeforeDoorClosed(EntityUid uid, DoorBoltComponent component, BeforeDoorClosedEvent args)
+  void OnBeforeDoorDenied(EntityUid uid, DoorBoltComponent component, BeforeDoorDeniedEvent args)
+  void OnStateChanged(Entity<DoorBoltComponent> entity, ref DoorStateChangedEvent args)
+  void Initialize()
+  void OnRemove(Entity<DoorComponent> door, ref ComponentRemove args)
+  void OnEmagged(EntityUid uid, DoorComponent door, ref GotEmaggedEvent args)
+  void OnPryTimeModifier(EntityUid uid, DoorComponent door, ref GetPryTimeModifierEvent args)
+  void OnBeforePry(EntityUid uid, DoorComponent door, ref BeforePryEvent args)
+  void OnAfterPry(EntityUid uid, DoorComponent door, ref PriedEvent args)
+  void OnWeldAttempt(EntityUid uid, DoorComponent component, WeldableAttemptEvent args)
+  void PreventCollision(EntityUid uid, DoorComponent component, ref PreventCollideEvent args)
+  void HandleCollide(EntityUid uid, DoorComponent door, ref StartCollideEvent args)
+  [protected] void CheckDoorBump(Entity<DoorComponent, PhysicsComponent> ent)
+  void Update(float frameTime)
+  void NextState(Entity<DoorComponent> ent, TimeSpan time)
+[Server]
+  void Initialize()
+  [protected] void SetCollidable(EntityUid uid, bool collidable, DoorComponent? door = null, PhysicsComponent? physics = null, OccluderComponent? occluder = null)
+  void OnBoltPowerChanged(Entity<DoorBoltComponent> ent, ref PowerChangedEvent args)
+[Client]
+  [protected] void OnComponentInit(Entity<DoorComponent> ent, ref ComponentInit args)
+  void OnAnimationCompleted(Entity<DoorComponent> ent, ref AnimationCompletedEvent args)
+  void OnAppearanceChange(Entity<DoorComponent> entity, ref AppearanceChangeEvent args)
+  void UpdateAppearanceForDoorState(Entity<DoorComponent> entity, SpriteComponent sprite, DoorState state)
+  void UpdateSpriteLayers(Entity<SpriteComponent> sprite, string targetProto)

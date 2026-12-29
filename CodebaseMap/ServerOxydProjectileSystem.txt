@@ -1,0 +1,32 @@
+# ServerOxydProjectileSystem | _Oxyd/Guns
+Files:
+  [Server] Content.Server/_Oxyd/Guns/ServerOxydProjectileSystem.cs
+Deps: ColorFlashEffectSystem _flashEffectSystem, IConfigurationManager _cfg, IRobustRandom _random, ItemToggleSystem _itemToggle, OxydLagCompensationSystem _lagComp, PhysicsSystem _physicsSystem, ServerOxydHelpers _serverHelp, SharedAudioSystem _audio
+Sub: ClientProjectileHitClaimEvent->OnClientProjectileHitClaim, [ServerOxydShooterProjectilesComponent] PlayerAttachedEvent->OnShooterPlayerAttached
+Raise: DrawHitscanEvent, OxydProjectileHitEvent
+## Public
+  bool TryValidateAndApplyHitClaim(EntityUid shooter, Entity<OxydProjectileComponent> bullet, uint clientProjectileId, EntityUid target, MapCoordinates claimedHitPosition, GameTick targetTick) // Validates a client lag-comp hit claim against historical target snapshots, bullet traje...
+  bool shouldTriggerCollide(Entity<OxydProjectileComponent> obj, EntityUid hitting)
+  Entity<OxydProjectileComponent>? SpawnServerProjectile(EntProtoId protoId, MapCoordinates origin, Vector2 direction, float speed, EntityUid shooter, EntityUid firedFrom, EntityUid? ignoreEntity = null, float? originZ = null, float zDeltaPerMeter = 0f, bool hasZTrajectory = false) // Spawns and queues an authoritative server-side OxydProjectileComponent (ballistic or hi...
+  void LaunchWarpedProjectiles(IReadOnlyList<Entity<OxydProjectileComponent>> entities, int ticksBehind, List<ClientHitClaimEntry>? immediateHitscanClaims) // Launches newly fired player projectiles: processes immediate hitscan claims first (neve...
+  void projectileQueued(Entity<OxydProjectileComponent> projectile)
+  void processProjectiles(float deltaTime)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  int GetEffectiveMaxClaimTicks()
+  void OnShooterPlayerAttached(Entity<ServerOxydShooterProjectilesComponent> ent, ref PlayerAttachedEvent args)
+  void OnClientProjectileHitClaim(ClientProjectileHitClaimEvent ev, EntitySessionEventArgs args)
+  [protected] void OnProjectileHit(Entity<OxydProjectileComponent> obj, EntityUid other, Vector2? hitWorldPos)
+  void ApplyServerProjectileHit(Entity<OxydProjectileComponent> bullet, EntityUid other, Vector2 hitWorldPos, bool isLagCompClaim)
+  bool TryReflectOxydProjectile(Entity<OxydProjectileComponent> bullet, EntityUid reflectorUid, ReflectComponent reflector, ReflectiveComponent reflective, Vector2 hitWorldPos)
+  void SpawnSplitProjectiles(Entity<OxydProjectileComponent> parent, OxydProjectilePenetrationComponent pen, EntityUid penetratedEntity, Vector2 splitWorldPos)
+  bool TryPenetrateSolidDeckHull(Entity<OxydProjectileComponent> bullet, ActiveOxydProjectileComponent active, ZCrossingResult crossing)
+  void StopProjectileOnSolidHull(Entity<OxydProjectileComponent> bullet, Vector2 impactPos)
+  bool IsMultiZStaticPathClear(EntityUid bulletUid, EntityUid shooter, EntityUid target, OxydProjectileComponent projComp, MapId startMapId, Vector2 originPos, Vector2 dir, float totalDist, int mask)
+  void EnterDormantLinger(Entity<OxydProjectileComponent> bullet, ServerOxydProjectileClaimComponent claim, Vector2 wallStopPos)
+  void CleanupAndDeleteBullet(EntityUid bulletUid)
+  void ProcessServerHitscanWithClaims(Entity<OxydProjectileComponent> ent, List<ClientHitClaimEntry>? immediateClaims, bool removeFromQueue)
+  void WarpBallisticProjectile(Entity<OxydProjectileComponent> ent, int warpTicks, float tickSec)
+  bool TryGetProjectileMaskAndRadius(EntityUid bulletUid, out int mask, out float radius)
+  float GetFixtureRadius(Fixture fix)

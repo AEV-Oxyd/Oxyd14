@@ -1,0 +1,8 @@
+# ExitContainerOnMoveSystem | Containers
+Files:
+  [Shared] Content.Shared/Containers/ExitContainerOnMoveSystem.cs
+Deps: ClimbSystem _climb, SharedContainerSystem _container
+Sub: [ExitContainerOnMoveComponent] ContainerRelayMovementEntityEvent->OnContainerRelay
+## Internals
+  void Initialize()
+  void OnContainerRelay(Entity<ExitContainerOnMoveComponent> ent, ref ContainerRelayMovementEntityEvent args)

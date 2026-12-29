@@ -1,0 +1,8 @@
+# SatiationDamageSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/SatiationDamageSystem.cs
+Deps: DamageableSystem _damageable, IGameTiming _timing, MobStateSystem _mobState
+## Internals
+  void Update(float frameTime)
+  [protected] DamageSpecifier? DefaultValue()
+  [protected] Dictionary<ProtoId<SatiationTypePrototype>, SatiationThresholds<DamageSpecifier?>> GetThresholds(SatiationDamageComponent comp)

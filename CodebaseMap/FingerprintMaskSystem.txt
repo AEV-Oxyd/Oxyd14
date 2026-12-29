@@ -1,0 +1,6 @@
+# FingerprintMaskSystem | Forensics
+Files:
+  [Shared] Content.Shared/Forensics/Systems/FingerprintMaskSystem.cs
+Sub: [FingerprintMaskComponent] InventoryRelayedEvent<TryAccessFingerprintEvent>->OnTryAccessFingerprint
+## Internals
+  void OnTryAccessFingerprint(Entity<FingerprintMaskComponent> gloves, ref InventoryRelayedEvent<TryAccessFingerprintEvent> args)

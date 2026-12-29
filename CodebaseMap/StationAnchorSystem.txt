@@ -1,0 +1,13 @@
+# StationAnchorSystem | Shuttles
+Files:
+  [Server] Content.Server/Shuttles/Systems/StationAnchorSystem.cs
+Deps: PopupSystem _popupSystem, ShuttleSystem _shuttleSystem
+Sub: [StationAnchorComponent] AnchorStateChangedEvent->OnAnchorStationChange, [StationAnchorComponent] ChargedMachineActivatedEvent->OnActivated, [StationAnchorComponent] ChargedMachineDeactivatedEvent->OnDeactivated, [StationAnchorComponent] MapInitEvent->OnMapInit, [StationAnchorComponent] UnanchorAttemptEvent->OnUnanchorAttempt
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<StationAnchorComponent> ent, ref MapInitEvent args)
+  void OnActivated(Entity<StationAnchorComponent> ent, ref ChargedMachineActivatedEvent args)
+  void OnDeactivated(Entity<StationAnchorComponent> ent, ref ChargedMachineDeactivatedEvent args)
+  void OnUnanchorAttempt(Entity<StationAnchorComponent> ent, ref UnanchorAttemptEvent args)
+  void OnAnchorStationChange(Entity<StationAnchorComponent> ent, ref AnchorStateChangedEvent args)
+  void SetStatus(Entity<StationAnchorComponent> ent, bool enabled, ShuttleComponent? shuttleComponent = default)

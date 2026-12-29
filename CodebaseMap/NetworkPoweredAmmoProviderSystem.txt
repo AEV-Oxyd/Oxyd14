@@ -1,0 +1,16 @@
+# NetworkPoweredAmmoProviderSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Ranged/Systems/NetworkPoweredAmmoProviderSystem.cs
+Deps: LockSystem _lock, PowerStateSystem PowerState, SharedGunSystem Gun, SharedPopupSystem Popup
+Sub: [NetworkPoweredAmmoProviderComponent] ActivateInWorldEvent->OnActivate, [NetworkPoweredAmmoProviderComponent] AnchorStateChangedEvent->OnAnchorStateChanged, [NetworkPoweredAmmoProviderComponent] ExaminedEvent->OnExamined, [NetworkPoweredAmmoProviderComponent] SignalReceivedEvent->OnSignalReceived, [NetworkPoweredAmmoProviderComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived, [NetworkPoweredAmmoProviderComponent] TakeAmmoEvent->OnNetworkTakeAmmo
+## Public
+  void SwitchOn(Entity<NetworkPoweredAmmoProviderComponent?> ent) // Turns device ON, enabling drawing ammo by constantly using power.
+  void SwitchOff(Entity<NetworkPoweredAmmoProviderComponent?> ent) // Turns device OFF, disabling power usage.
+  [protected] void ToggleActive(Entity<NetworkPoweredAmmoProviderComponent> ent, EntityUid user) // Toggles device on or off, based on current state. Provides popup if device is locked (u...
+## Internals
+  void OnActivate(Entity<NetworkPoweredAmmoProviderComponent> ent, ref ActivateInWorldEvent args)
+  void OnAnchorStateChanged(Entity<NetworkPoweredAmmoProviderComponent> ent, ref AnchorStateChangedEvent args)
+  void OnSignalReceived(Entity<NetworkPoweredAmmoProviderComponent> ent, ref SignalReceivedEvent args)
+  void OnSignalReceived(Entity<NetworkPoweredAmmoProviderComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void OnExamined(Entity<NetworkPoweredAmmoProviderComponent> ent, ref ExaminedEvent args)
+  void OnNetworkTakeAmmo(Entity<NetworkPoweredAmmoProviderComponent> ent, ref TakeAmmoEvent args)

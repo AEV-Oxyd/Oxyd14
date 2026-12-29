@@ -99,7 +99,8 @@ namespace Content.Server.Construction
             ConstructionGraphEdge edge,
             ConstructionGraphNode targetNode,
             EntityCoordinates coords,
-            Angle angle = default)
+            Angle angle = default,
+            bool stampOpenSpaceOnDemand = false)
         {
             // We need a place to hold our construction items!
             var container = _container.EnsureContainer<Container>(user, materialContainer, out var existed);
@@ -272,6 +273,9 @@ namespace Content.Server.Construction
                 FailCleanup();
                 return null;
             }
+
+            if (stampOpenSpaceOnDemand && _zLevels.TryStampOpenSpaceOnDemand(coords, out var stampedCoords))
+                coords = stampedCoords;
 
             var newEntityProto = graph.Nodes[edge.Target].Entity.GetId(null, user, new(EntityManager));
             var newEntity = SpawnAttachedTo(newEntityProto, coords, rotation: angle);
@@ -530,13 +534,21 @@ namespace Content.Server.Construction
                 return;
             }
 
+            var stampOpenSpaceOnDemand = false;
+            foreach (var condition in constructionPrototype.Conditions)
+            {
+                if (condition is Content.Shared.Construction.Conditions.TileNotBlocked { AllowOpenFloorAdjacentToSolid: true })
+                    stampOpenSpaceOnDemand = true;
+            }
+
             if (await Construct(user,
                     (ev.Ack + constructionPrototype.GetHashCode()).ToString(),
                     constructionGraph,
                     edge,
                     targetNode,
                     GetCoordinates(ev.Location),
-                    constructionPrototype.CanRotate ? ev.Angle : Angle.Zero) is not {Valid: true} structure)
+                    constructionPrototype.CanRotate ? ev.Angle : Angle.Zero,
+                    stampOpenSpaceOnDemand) is not {Valid: true} structure)
             {
                 Cleanup();
                 return;

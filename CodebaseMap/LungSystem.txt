@@ -1,0 +1,14 @@
+# LungSystem | Body
+Files:
+  [Shared] Content.Shared/Body/Systems/LungSystem.cs
+Deps: SharedAtmosphereSystem _atmos, SharedInternalsSystem _internals, SharedSolutionContainerSystem _solutionContainerSystem
+Sub: [BreathToolComponent] GotEquippedEvent->OnGotEquipped, [BreathToolComponent] GotUnequippedEvent->OnGotUnequipped, [LungComponent] MapInitEvent->OnMapInit
+## Public
+  void GasToReagent(EntityUid uid, LungComponent lung)
+  Solution GasToReagent(GasMixture gas)
+## Internals
+  void Initialize()
+  void OnGotUnequipped(Entity<BreathToolComponent> ent, ref GotUnequippedEvent args)
+  void OnGotEquipped(Entity<BreathToolComponent> ent, ref GotEquippedEvent args)
+  void OnMapInit(Entity<LungComponent> entity, ref MapInitEvent args)
+  void GasToReagent(GasMixture gas, Solution solution)

@@ -1,0 +1,29 @@
+# ForensicsSystem | Forensics
+Files:
+  [Shared] Content.Shared/Forensics/Systems/ForensicsSystem.cs
+Deps: IRobustRandom _random, InventorySystem _inventory, SharedDoAfterSystem _doAfterSystem, SharedPopupSystem _popupSystem, SharedSolutionContainerSystem _solutionContainerSystem
+Queries: DnaComponent _dnaQuery, FiberComponent _fiberQuery, FingerprintComponent _fingerprintQuery, ForensicsComponent _forensicsQuery, IgnoresFingerprintsComponent _ignoresFingerprintsQuery, InventoryComponent _inventoryQuery, ResidueComponent _residueQuery
+Sub: [CleansForensicsComponent] AfterInteractEvent->OnAfterInteract, [CleansForensicsComponent] GetVerbsEvent<UtilityVerb>->OnUtilityVerb, [DnaComponent] MapInitEvent->OnDNAInit, [DnaSubstanceTraceComponent] SolutionChangedEvent->OnSolutionChanged, [FingerprintComponent] MapInitEvent->OnFingerprintInit, [ForensicsComponent] CleanForensicsDoAfterEvent->OnCleanForensicsDoAfter, [ForensicsComponent] GibbedBeforeDeletionEvent->OnBeingGibbed, [ForensicsComponent] GotRehydratedEvent->OnRehydrated, [ForensicsComponent] MeleeHitEvent->OnMeleeHit, [HandsComponent] ContactInteractionEvent->OnInteract
+Raise: TryAccessFingerprintEvent
+## Public
+  void CopyForensicsFrom(Entity<ForensicsComponent?> src, EntityUid target) // Copy forensic information from a source entity to a destination. Existing forensic info...
+  List<string> GetSolutionsDNA(EntityUid uid)
+  List<string> GetSolutionsDNA(Solution soln)
+  bool TryStartCleaning(Entity<CleansForensicsComponent> cleanForensicsEntity, EntityUid user, EntityUid target) // Attempts to clean the given item with the given CleansForensics entity.
+  string GenerateFingerprint()
+  string GenerateDNA()
+  void RandomizeFingerprint(Entity<FingerprintComponent?> ent)
+  void TransferDna(EntityUid recipient, EntityUid donor, bool canDnaBeCleaned = true) // Transfer DNA from one entity onto the forensics of another
+  bool CanAccessFingerprint(EntityUid target, out EntityUid? blocker) // Checks if there's a way to access the fingerprint of the target entity.
+## Internals
+  void OnSolutionChanged(Entity<DnaSubstanceTraceComponent> ent, ref SolutionChangedEvent ev)
+  void OnInteract(Entity<HandsComponent> ent, ref ContactInteractionEvent args)
+  void OnFingerprintInit(Entity<FingerprintComponent> ent, ref MapInitEvent args)
+  void OnDNAInit(Entity<DnaComponent> ent, ref MapInitEvent args)
+  void OnBeingGibbed(Entity<ForensicsComponent> ent, ref GibbedBeforeDeletionEvent args)
+  void OnMeleeHit(Entity<ForensicsComponent> weapon, ref MeleeHitEvent args)
+  void OnRehydrated(Entity<ForensicsComponent> ent, ref GotRehydratedEvent args)
+  void OnAfterInteract(Entity<CleansForensicsComponent> cleanForensicsEntity, ref AfterInteractEvent args)
+  void OnUtilityVerb(Entity<CleansForensicsComponent> entity, ref GetVerbsEvent<UtilityVerb> args)
+  void OnCleanForensicsDoAfter(Entity<ForensicsComponent> component, ref CleanForensicsDoAfterEvent args)
+  void ApplyEvidence(EntityUid user, EntityUid target)

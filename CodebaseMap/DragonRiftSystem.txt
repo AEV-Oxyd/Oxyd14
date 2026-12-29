@@ -1,0 +1,12 @@
+# DragonRiftSystem | Dragon
+Files:
+  [Server] Content.Server/Dragon/DragonRiftSystem.cs
+Deps: ChatSystem _chat, DragonSystem _dragon, EntityTableSystem _entityTable, ISerializationManager _serManager, NPCSystem _npc, NavMapSystem _navMap, SharedAudioSystem _audio, StatusEffectsSystem _status
+Sub: [DragonRiftComponent] AnchorStateChangedEvent->OnAnchorChange, [DragonRiftComponent] ComponentGetState->OnGetState, [DragonRiftComponent] ComponentShutdown->OnShutdown, [DragonRiftComponent] ExaminedEvent->OnExamined
+## Internals
+  void Initialize()
+  void OnGetState(Entity<DragonRiftComponent> ent, ref ComponentGetState args)
+  void Update(float frameTime)
+  void OnExamined(EntityUid uid, DragonRiftComponent component, ExaminedEvent args)
+  void OnAnchorChange(EntityUid uid, DragonRiftComponent component, ref AnchorStateChangedEvent args)
+  void OnShutdown(EntityUid uid, DragonRiftComponent comp, ref ComponentShutdown args)

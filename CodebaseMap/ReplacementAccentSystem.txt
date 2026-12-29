@@ -1,0 +1,12 @@
+# ReplacementAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/ReplacementAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random
+## Public
+  string Accentuate(string message, Entity<ReplacementAccentComponent>? ent = null)
+  void ApplyAccent(EntityUid uid, string accent) // Applies a replacement accent to an entity.
+  string ApplyReplacements(string message, string accent, EntityUid? uid = null) // Attempts to apply a given replacement accent prototype to a message.
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs obj)

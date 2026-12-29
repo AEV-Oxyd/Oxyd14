@@ -1,0 +1,15 @@
+# SatiationProductionSystem | Animals
+Files:
+  [Server] Content.Server/Animals/Systems/SatiationProductionSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random, MobStateSystem _mobState, SatiationSystem _satiation
+Queries: ActorComponent _actorQuery, SatiationComponent _satiationQuery, SatiationProductionComponent _productionQuery
+Sub: [SatiationProductionComponent] MapInitEvent->OnMapInit
+Raise: ProductionAttemptEvent
+## Public
+  bool TryProduce(Entity<SatiationProductionComponent?> ent, out SatiationProductionFailure failure) // Attempts production immediately, independently of the automatic timer.
+## Internals
+  void Update(float frameTime)
+  void OnMapInit(Entity<SatiationProductionComponent> ent, ref MapInitEvent args)
+  bool HasEnoughSatiation(SatiationProductionComponent component, Entity<SatiationComponent> satiation)
+  EntityUid GetProducer(Entity<SatiationProductionComponent> ent)
+  TimeSpan GetDelay(SatiationProductionComponent component)

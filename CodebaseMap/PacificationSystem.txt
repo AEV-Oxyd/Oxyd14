@@ -1,0 +1,16 @@
+# PacificationSystem | CombatMode
+Files:
+  [Shared] Content.Shared/CombatMode/Pacification/PacificationSystem.cs
+Deps: AlertsSystem _alertsSystem, IGameTiming _timing, SharedActionsSystem _actionsSystem, SharedCombatModeSystem _combatSystem, SharedPopupSystem _popup
+Sub: [PacifiedComponent] AttackAttemptEvent->OnAttackAttempt, [PacifiedComponent] BeforeThrowEvent->OnBeforeThrow, [PacifiedComponent] ComponentShutdown->OnShutdown, [PacifiedComponent] ComponentStartup->OnStartup, [PacifiedComponent] ShotAttemptedEvent->OnShootAttempt, [PacifismDangerousAttackComponent] AttemptPacifiedAttackEvent->OnPacifiedDangerousAttack
+Raise: AttemptPacifiedThrowEvent
+## Internals
+  void Initialize()
+  bool PacifiedCanAttack(EntityUid user, EntityUid target, [NotNullWhen(false)] out string? reason)
+  void ShowPopup(Entity<PacifiedComponent> user, EntityUid target, string reason)
+  void OnShootAttempt(Entity<PacifiedComponent> ent, ref ShotAttemptedEvent args)
+  void OnAttackAttempt(EntityUid uid, PacifiedComponent component, AttackAttemptEvent args)
+  void OnStartup(EntityUid uid, PacifiedComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, PacifiedComponent component, ref ComponentShutdown args)
+  void OnBeforeThrow(Entity<PacifiedComponent> ent, ref BeforeThrowEvent args)
+  void OnPacifiedDangerousAttack(Entity<PacifismDangerousAttackComponent> ent, ref AttemptPacifiedAttackEvent args)

@@ -1,0 +1,26 @@
+# AnomalySystem | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/AnomalySystem.cs
+Deps: IGameTiming Timing, INetManager _net, IRobustRandom Random, ISharedAdminLogManager AdminLog, SharedAppearanceSystem Appearance, SharedAudioSystem Audio, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedPopupSystem Popup, SharedTransformSystem _transform
+Queries: PhysicsComponent _physQuery
+Sub: [AnomalyComponent] LandEvent->OnLand, [AnomalyComponent] MeleeThrowOnHitStartEvent->OnAnomalyThrowStart
+Raise: AnomalyHealthChangedEvent
+## Public
+  void DoAnomalyPulse(EntityUid uid, AnomalyComponent? component = null)
+  void RefreshPulseTimer(EntityUid uid, AnomalyComponent? component = null)
+  void StartSupercriticalEvent(Entity<AnomalyComponent?> ent) // Begins the animation for going supercritical
+  void DoAnomalySupercriticalEvent(EntityUid uid, AnomalyComponent? component = null) // Does the supercritical event for the anomaly. This isn't called once the anomaly reache...
+  void EndAnomaly(EntityUid uid, AnomalyComponent? component = null, bool supercritical = false, bool spawnCore = true, bool logged = false) // Ends an anomaly, cleaning up all entities that may be associated with it.
+  void ChangeAnomalyStability(EntityUid uid, float change, AnomalyComponent? component = null) // Changes the stability of the anomaly.
+  void ChangeAnomalySeverity(EntityUid uid, float change, AnomalyComponent? component = null) // Changes the severity of an anomaly, going supercritical if it exceeds 1.
+  void ChangeAnomalyHealth(EntityUid uid, float change, AnomalyComponent? component = null) // Changes the health of an anomaly, ending it if it's less than 0.
+  TimeSpan GetPulseLength(AnomalyComponent component) // Gets the length of time between each pulse for an anomaly based on its current stability.
+  List<TileRef>? GetSpawningPoints(EntityUid uid, float stability, float severity, AnomalySpawnSettings settings, float powerModifier = 1f) // Gets random points around the anomaly based on the given parameters.
+  bool TryGetStabilityVisual(Entity<AnomalyComponent?> ent, [NotNullWhen(true)] out AnomalyStabilityVisuals? visual)
+  AnomalyStabilityVisuals GetStabilityVisualOrStable(Entity<AnomalyComponent?> ent)
+## Internals
+  void OnAnomalyThrowStart(Entity<AnomalyComponent> ent, ref MeleeThrowOnHitStartEvent args)
+  void OnLand(Entity<AnomalyComponent> ent, ref LandEvent args)
+  float GetSeverityIncreaseFromGrowth(AnomalyComponent component)
+  void Update(float frameTime)
+  void SetScannerSupercritical(Entity<AnomalyComponent> anomalyEnt, bool value)

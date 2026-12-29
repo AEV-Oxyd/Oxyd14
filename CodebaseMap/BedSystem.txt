@@ -1,0 +1,17 @@
+# BedSystem | Bed
+Files:
+  [Shared] Content.Shared/Bed/BedSystem.cs
+Deps: ActionContainerSystem _actConts, DamageableSystem _damageableSystem, EmagSystem _emag, IGameTiming _timing, MetabolizerSystem _metabolizer, MobStateSystem _mobStateSystem, SharedActionsSystem _actionsSystem, SharedPowerReceiverSystem _powerReceiver, SleepingSystem _sleepingSystem
+Queries: SleepingComponent _sleepingQuery
+Sub: [HealOnBuckleComponent] MapInitEvent->OnHealMapInit, [HealOnBuckleComponent] StrappedEvent->OnStrapped, [HealOnBuckleComponent] UnstrappedEvent->OnUnstrapped, [StasisBedBuckledComponent] GetMetabolicMultiplierEvent->OnStasisGetMetabolicMultiplier, [StasisBedComponent] GotEmaggedEvent->OnStasisEmagged, [StasisBedComponent] PowerChangedEvent->OnPowerChanged, [StasisBedComponent] StrappedEvent->OnStasisStrapped, [StasisBedComponent] UnstrappedEvent->OnStasisUnstrapped
+## Internals
+  void OnHealMapInit(Entity<HealOnBuckleComponent> ent, ref MapInitEvent args)
+  void OnStrapped(Entity<HealOnBuckleComponent> bed, ref StrappedEvent args)
+  void OnUnstrapped(Entity<HealOnBuckleComponent> bed, ref UnstrappedEvent args)
+  void OnStasisStrapped(Entity<StasisBedComponent> ent, ref StrappedEvent args)
+  void OnStasisUnstrapped(Entity<StasisBedComponent> ent, ref UnstrappedEvent args)
+  void OnStasisEmagged(Entity<StasisBedComponent> ent, ref GotEmaggedEvent args)
+  void OnPowerChanged(Entity<StasisBedComponent> ent, ref PowerChangedEvent args)
+  void OnStasisGetMetabolicMultiplier(Entity<StasisBedBuckledComponent> ent, ref GetMetabolicMultiplierEvent args)
+  void UpdateMetabolisms(Entity<StrapComponent?> ent)
+  void Update(float frameTime)

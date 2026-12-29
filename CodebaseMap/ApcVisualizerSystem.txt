@@ -1,0 +1,7 @@
+# ApcVisualizerSystem | Power
+Files:
+  [Client] Content.Client/Power/APC/ApcVisualizerSystem.cs
+Deps: SharedPointLightSystem _lights
+Queries: PointLightComponent _pointLightQuery
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, ApcVisualsComponent comp, ref AppearanceChangeEvent args)

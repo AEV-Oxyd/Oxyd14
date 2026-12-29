@@ -1,0 +1,21 @@
+# SmokeSystem | Fluids
+Files:
+  [Server] Content.Server/Fluids/EntitySystems/SmokeSystem.cs
+Deps: AppearanceSystem _appearance, BloodstreamSystem _blood, IAdminLogManager _logger, IGameTiming _timing, IRobustRandom _random, InternalsSystem _internals, ReactiveSystem _reactive, SharedBroadphaseSystem _broadphase, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedSolutionContainerSystem _solutionContainerSystem
+Queries: SmokeAffectedComponent _smokeAffectedQuery, SmokeComponent _smokeQuery
+Sub: [SmokeComponent] EndCollideEvent->OnEndCollide, [SmokeComponent] ReactionAttemptEvent->OnReactionAttempt, [SmokeComponent] SpreadNeighborsEvent->OnSmokeSpread, [SmokeComponent] StartCollideEvent->OnStartCollide
+## Public
+  void StartSmoke(EntityUid uid, Solution solution, float duration, int spreadAmount, SmokeComponent? component = null) // Sets up a smoke component for spreading.
+  void SmokeReact(EntityUid entity, EntityUid smokeUid, SmokeComponent? component = null) // Does the relevant smoke reactions for an entity.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnStartCollide(Entity<SmokeComponent> entity, ref StartCollideEvent args)
+  void OnEndCollide(Entity<SmokeComponent> entity, ref EndCollideEvent args)
+  void OnSmokeSpread(Entity<SmokeComponent> entity, ref SpreadNeighborsEvent args)
+  void OnReactionAttempt(Entity<SmokeComponent> entity, ref ReactionAttemptEvent args)
+  void OnReactionAttempt(Entity<SmokeComponent> entity, ref SolutionRelayEvent<ReactionAttemptEvent> args)
+  void ReactWithEntity(EntityUid entity, EntityUid smokeUid, Solution solution, SmokeComponent? component = null)
+  void ReactOnTile(EntityUid uid, SmokeComponent? component = null, TransformComponent? xform = null)
+  void TryAddSolution(Entity<SmokeComponent?> smoke, Solution solution)
+  void UpdateVisuals(Entity<SmokeComponent?, AppearanceComponent?> smoke)

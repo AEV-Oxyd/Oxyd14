@@ -1,0 +1,38 @@
+# SleepingSystem | Bed
+Files:
+  [Shared] Content.Shared/Bed/Sleep/SleepingSystem.cs
+Deps: BlindableSystem _blindableSystem, IGameTiming _gameTiming, SharedActionsSystem _actionsSystem, SharedAudioSystem _audio, SharedEmitSoundSystem _emitSound, SharedPopupSystem _popupSystem, SharedStunSystem _stun, StatusEffectsSystem _statusEffect
+Sub: [ActionsContainerComponent] SleepActionEvent->OnBedSleepAction, [ForcedSleepingStatusEffectComponent] StatusEffectAppliedEvent->OnStatusEffectApplied, [MobStateComponent] SleepActionEvent->OnSleepAction, [MobStateComponent] SleepStateChangedEvent->OnSleepStateChanged, [MobStateComponent] WakeActionEvent->OnWakeAction, [SleepingComponent] BeforeForceSayEvent->OnChangeForceSay, [SleepingComponent] CanSeeAttemptEvent->OnSeeAttempt, [SleepingComponent] CheckIncapacitatedCuffEvent->OnIncapCuffCheck, [SleepingComponent] ComponentInit->OnCompInit, [SleepingComponent] ComponentRemove->OnComponentRemoved, [SleepingComponent] ConsciousAttemptEvent->OnConsciousAttempt, [SleepingComponent] DamageDealtEvent->OnDamageDealt, [SleepingComponent] EmoteAttemptEvent->OnEmoteAttempt, [SleepingComponent] EntityZombifiedEvent->OnZombified, [SleepingComponent] ExaminedEvent->OnExamined, [SleepingComponent] InteractHandEvent->OnInteractHand, [SleepingComponent] MobStateChangedEvent->OnMobStateChanged, [SleepingComponent] PointAttemptEvent->OnPointAttempt, [SleepingComponent] RejuvenateEvent->OnRejuvenate, [SleepingComponent] SlipAttemptEvent->OnSlip, [SleepingComponent] SpeakAttemptEvent->OnSpeakAttempt, [SleepingComponent] StandUpAttemptEvent->OnStandUpAttempt, [SleepingComponent] StunEndAttemptEvent->OnStunEndAttempt, [SleepingComponent] UnbuckleAttemptEvent->OnUnbuckleAttempt
+Raise: SleepStateChangedEvent, TryingToSleepEvent
+## Public
+  bool TrySleeping(Entity<MobStateComponent?> ent) // Try sleeping. Only mobs can sleep.
+  bool TryWakeWithCooldown(Entity<SleepingComponent?> ent, EntityUid? user = null) // Tries to wake up ent, with a cooldown between attempts to prevent spam.
+  bool TryWaking(Entity<SleepingComponent?> ent, bool force = false, EntityUid? user = null) // Try to wake up ent.
+  void OnEmoteAttempt(Entity<SleepingComponent> ent, ref EmoteAttemptEvent args) // Prevents the use of emote actions while sleeping
+## Internals
+  void Initialize()
+  void OnUnbuckleAttempt(Entity<SleepingComponent> ent, ref UnbuckleAttemptEvent args)
+  void OnBedSleepAction(Entity<ActionsContainerComponent> ent, ref SleepActionEvent args)
+  void OnWakeAction(Entity<MobStateComponent> ent, ref WakeActionEvent args)
+  void OnSleepAction(Entity<MobStateComponent> ent, ref SleepActionEvent args)
+  void OnRejuvenate(Entity<SleepingComponent> ent, ref RejuvenateEvent args)
+  void OnSleepStateChanged(Entity<MobStateComponent> ent, ref SleepStateChangedEvent args)
+  void OnCompInit(Entity<SleepingComponent> ent, ref ComponentInit args)
+  void OnComponentRemoved(Entity<SleepingComponent> ent, ref ComponentRemove args)
+  void OnSpeakAttempt(Entity<SleepingComponent> ent, ref SpeakAttemptEvent args)
+  void OnSeeAttempt(Entity<SleepingComponent> ent, ref CanSeeAttemptEvent args)
+  void OnPointAttempt(Entity<SleepingComponent> ent, ref PointAttemptEvent args)
+  void OnSlip(Entity<SleepingComponent> ent, ref SlipAttemptEvent args)
+  void OnConsciousAttempt(Entity<SleepingComponent> ent, ref ConsciousAttemptEvent args)
+  void OnStunEndAttempt(Entity<SleepingComponent> ent, ref StunEndAttemptEvent args)
+  void OnStandUpAttempt(Entity<SleepingComponent> ent, ref StandUpAttemptEvent args)
+  void OnIncapCuffCheck(Entity<SleepingComponent> ent, ref CheckIncapacitatedCuffEvent args)
+  void OnExamined(Entity<SleepingComponent> ent, ref ExaminedEvent args)
+  void AddWakeVerb(Entity<SleepingComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnInteractHand(Entity<SleepingComponent> ent, ref InteractHandEvent args)
+  void OnDamageDealt(Entity<SleepingComponent> ent, ref DamageDealtEvent args)
+  void OnZombified(Entity<SleepingComponent> ent, ref EntityZombifiedEvent args)
+  void OnMobStateChanged(Entity<SleepingComponent> ent, ref MobStateChangedEvent args)
+  void OnStatusMobStateChanged(Entity<ForcedSleepingStatusEffectComponent> ent, ref StatusEffectRelayedEvent<MobStateChangedEvent> args)
+  void OnStatusEffectApplied(Entity<ForcedSleepingStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnChangeForceSay(Entity<SleepingComponent> ent, ref BeforeForceSayEvent args)

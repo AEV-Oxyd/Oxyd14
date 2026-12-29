@@ -1,0 +1,10 @@
+# DamageOnHighSpeedImpactSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamageOnHighSpeedImpactSystem.cs
+Deps: DamageableSystem _damageable, IGameTiming _gameTiming, IRobustRandom _robustRandom, SharedAudioSystem _audio, SharedColorFlashEffectSystem _color, SharedStunSystem _stun
+Sub: [DamageOnHighSpeedImpactComponent] StartCollideEvent->HandleCollide
+## Public
+  void ChangeCollide(EntityUid uid, float minimumSpeed, float stunSeconds, float damageCooldown, float speedDamage, DamageOnHighSpeedImpactComponent? collide = null)
+## Internals
+  void Initialize()
+  void HandleCollide(EntityUid uid, DamageOnHighSpeedImpactComponent component, ref StartCollideEvent args)

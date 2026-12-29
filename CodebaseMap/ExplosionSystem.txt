@@ -1,0 +1,77 @@
+# ExplosionSystem (ExplosionSystem, SharedExplosionSystem) | Explosion
+Files:
+  [Shared] Content.Shared/Explosion/EntitySystems/SharedExplosionSystem.cs
+  [Server] Content.Server/Explosion/EntitySystems/ExplosionSystem.{cs, Airtight.cs, CVars.cs, GridMap.cs, MultiZ.cs, Processing.cs, TileFill.cs, Visuals.cs}
+Deps: AtmosphereSystem _atmosphere, DamageableSystem _damageableSystem, DestructibleSystem _destructibleSystem, FlammableSystem _flammableSystem, IAdminLogManager _adminLogger, IConfigurationManager _cfg, IGameTiming _timing, IPlayerManager _playerManager, IRobustRandom _robustRandom, ITileDefinitionManager _tileDefinitionManager, NodeGroupSystem _nodeGroupSystem, PathfindingSystem _pathfindingSystem, PvsOverrideSystem _pvsSys, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedCameraRecoilSystem _recoilSystem, SharedMapSystem _map, SharedTransformSystem _transformSystem, SharedZBallisticSystem _zBallistic, SharedZLevelsSystem _zLevels, ThrowingSystem _throwingSystem
+Queries: ActorComponent _actorQuery, AirtightComponent _airtightQuery, DamageableComponent _damageableQuery, DestructibleComponent _destructibleQuery, ExplosionResistanceComponent _explosionResistanceQuery, FlammableComponent _flammableQuery, InjurableComponent _injurableQuery, PhysicsComponent _physicsQuery, TileHistoryComponent _tileHistoryQuery
+Sub: GridRemovalEvent->OnGridRemoved, GridStartupEvent->OnGridStartup, MapRemovedEvent->OnMapRemoved, RoundRestartCleanupEvent->OnReset, TileChangedEvent->OnTileChanged, [AirtightComponent] DamageChangedEvent->OnAirtightDamaged, [ExplosionResistanceComponent] ArmorExamineEvent->OnArmorExamine, [ExplosionResistanceComponent] GetExplosionResistanceEvent->OnGetResistance, [ExplosionVisualsComponent] ComponentGetState->OnGetState
+Raise: BeforeExplodeEvent, GetExplosionResistanceEvent
+## Public
+[Shared]
+  void TriggerExplosive(EntityUid uid, ExplosiveComponent? explosive = null, bool delete = true, float? totalIntensity = null, float? maxIntensity = null, float? radius = null, EntityUid? user = null) // Given an entity with an explosive component, spawn the appropriate explosion.
+  void QueueExplosion(EntityUid uid, string typeId, float totalIntensity, float slope, float maxTileIntensity, float tileBreakScale = 1f, int maxTileBreak = int.MaxValue, bool canCreateVacuum = true, EntityUid? user = null, bool addLog = true) // Queue an explosion centered on some entity. Bypasses needing ExplosiveComponent.
+  void ReloadMap() // This forces the explosion system to re-calculate the explosion intensity required to de...
+[Server]
+  void UpdateAirtightMap(EntityUid gridId, Vector2i tile, MapGridComponent? grid = null) // Update the map of explosion blockers.
+  ToleranceValues GetToleranceValues(int idx) // Gets a copy of local tolerance data given its index.
+  void UpdateAirtightMap(EntityUid gridId, MapGridComponent grid, Vector2i tile) // Update the map of explosion blockers.
+  void ReloadMap()
+  (Dictionary<Vector2i, BlockedSpaceTile>, ushort) TransformGridEdges(MapCoordinates epicentre, EntityUid? referenceGrid, List<EntityUid> localGrids, float maxDistance) // Take our map of grid edges, where each is defined in their own grid's reference frame,...
+  void GetUnblockedDirections(Dictionary<Vector2i, BlockedSpaceTile> transformedEdges, float tileSize) // Given an grid-edge blocking map, check if the blockers are allowed to propagate to each...
+  bool AnyNeighborBlocked(NeighborFlag neighbors, AtmosDirection blockedDirs) // A simple utility to check for overlap between a NeighborFlag and AtmosDirection value.
+  bool IsBlockingTurf(EntityUid uid) // Determines whether an entity is blocking a tile or not. (whether it can prevent the til...
+  void DamageFloorTile(TileRef tileRef, float effectiveIntensity, int maxTileBreak, bool canCreateVacuum, List<(Vector2i GridIndices, Tile Tile)> damagedTiles, ExplosionPrototype type, TileHistoryComponent? history, ref (TileHistoryChunk? Chunk, Vector2i Indices)? chunk) // Tries to damage floor tiles. Not to be confused with the function that damages entities...
+  void DirtyHistory(EntityUid grid) // Attempts to dirty the TileHistoryComponent of a given entity.
+  (List<EntityUid>, EntityUid?, float) GetLocalGrids(MapCoordinates epicenter, float totalIntensity, float slope, float maxIntensity) // Look for grids in an area and returns them. Also selects a special grid that will be us...
+  ExplosionVisualsState? GenerateExplosionPreview(SpawnExplosionEuiMsg.PreviewRequest request) // Creates a visual state object reflecting a potential explosion.
+  void InitVisuals() // Initializes the visual parts of this system.
+  void TriggerExplosive(EntityUid uid, ExplosiveComponent? explosive = null, bool delete = true, float? totalIntensity = null, float? maxIntensity = null, float? radius = null, EntityUid? user = null)
+  float RadiusToIntensity(float radius, float slope, float maxIntensity = 0) // Find the strength needed to generate an explosion of a given radius. More useful for ra...
+  float IntensityToRadius(float totalIntensity, float slope, float maxIntensity) // Inverse formula for RadiusToIntensity
+  void QueueExplosion(EntityUid uid, string typeId, float totalIntensity, float slope, float maxTileIntensity, float tileBreakScale = 1f, int maxTileBreak = int.MaxValue, bool canCreateVacuum = true, EntityUid? user = null, bool addLog = true)
+  void QueueExplosion(MapCoordinates epicenter, string typeId, float totalIntensity, float slope, float maxTileIntensity, EntityUid? cause, float tileBreakScale = 1f, int maxTileBreak = int.MaxValue, bool canCreateVacuum = true, bool addLog = true) // Queue an explosion, with a specified epicenter and set of starting tiles.
+## Internals
+[Shared]
+  void Initialize()
+  void OnArmorExamine(Entity<ExplosionResistanceComponent> ent, ref ArmorExamineEvent args)
+[Server]
+  void InitAirtightMap()
+  void ReloadExplosionPrototypes(PrototypesReloadedEventArgs prototypesReloadedEventArgs)
+  void ExpandCache()
+  void DecrementRefCount(int index)
+  void OnAirtightDamaged(Entity<AirtightComponent> ent, ref DamageChangedEvent args)
+  void GetExplosionTolerance(EntityUid uid, Span<FixedPoint2> explosionTolerance)
+  FixedPoint2 GetExplosionTolerance(EntityUid uid, FixedPoint2 totalDamageTarget, FixedPoint2 damagePerIntensity, SortedDictionary<FixedPoint2, FixedPoint2> damageThresholds)
+  FixedPoint2 GetExplosionTolerance(FixedPoint2 damageTarget, FixedPoint2 damagePerIntensity, SortedDictionary<FixedPoint2, FixedPoint2> damageThresholds)
+  void OnAirtightGridRemoved(EntityUid entity)
+  void SubscribeCvars()
+  void OnGridStartup(GridStartupEvent ev)
+  void OnGridRemoved(GridRemovalEvent ev)
+  void OnTileChanged(ref TileChangedEvent ev)
+  bool IsEdge(Entity<MapGridComponent> grid, Vector2i index, out NeighborFlag spaceDirections)
+  void TryPropagateCrossZExplosion(QueuedExplosion queued, ExplosionSpaceTileFlood? spaceData, Dictionary<EntityUid, ExplosionGridTileFlood> gridData, List<float> iterationIntensity, Matrix3x2 spaceMatrix)
+  void PropagateCrossZDirection(QueuedExplosion queued, sbyte deltaZ, MapId targetMapId, ushort openSpaceTileId, ExplosionSpaceTileFlood? spaceData, Dictionary<EntityUid, ExplosionGridTileFlood> gridData, List<float> iterationIntensity, Matrix3x2 spaceMatrix)
+  void EvaluateCrossZPortalTile(QueuedExplosion queued, sbyte deltaZ, MapId targetMapId, ushort openSpaceTileId, Vector2 worldPos, float tileIntensity, bool isEpicenter, Entity<MapGridComponent>? sourceGrid, Vector2i sourceTileIdx, List<CrossZPortalTile> portals)
+  bool CanBreachFloorTile(Entity<MapGridComponent> grid, Vector2i tileIdx, ushort openSpaceTileId)
+  void OnMapRemoved(MapRemovedEvent ev)
+  void Update(float frameTime)
+  [internal] bool ExplodeTile(BroadphaseComponent lookup, Entity<MapGridComponent> grid, Vector2i tile, float throwForce, DamageSpecifier damage, MapCoordinates epicenter, HashSet<EntityUid> processed, string id, float? fireStacks, float? temperature, float currentIntensity, EntityUid? cause)
+  bool GridQueryCallback(ref (List<(EntityUid, TransformComponent)> List, HashSet<EntityUid> Processed, EntityQuery<TransformComponent> XformQuery) state, in EntityUid uid)
+  bool GridQueryCallback(ref (List<(EntityUid, TransformComponent)> List, HashSet<EntityUid> Processed, EntityQuery<TransformComponent> XformQuery) state, in FixtureProxy proxy)
+  [internal] void ExplodeSpace(Entity<BroadphaseComponent> lookup, Matrix3x2 spaceMatrix, Matrix3x2 invSpaceMatrix, Vector2i tile, float throwForce, DamageSpecifier damage, MapCoordinates epicenter, HashSet<EntityUid> processed, string id, float? fireStacks, EntityUid? cause)
+  bool SpaceQueryCallback(ref (List<(EntityUid, TransformComponent)> List, HashSet<EntityUid> Processed, Matrix3x2 InvSpaceMatrix, EntityUid LookupOwner, EntityQuery<TransformComponent> XformQuery, Box2 GridBox, SharedTransformSystem System) state, in EntityUid uid)
+  bool SpaceQueryCallback(ref (List<(EntityUid, TransformComponent)> List, HashSet<EntityUid> Processed, Matrix3x2 InvSpaceMatrix, EntityUid LookupOwner, EntityQuery<TransformComponent> XformQuery, Box2 GridBox, SharedTransformSystem System) state, in FixtureProxy proxy)
+  DamageSpecifier GetDamage(EntityUid uid, string id, DamageSpecifier damage)
+  void GetEntitiesToDamage(EntityUid uid, DamageSpecifier originalDamage, string prototype)
+  void ProcessEntity(EntityUid uid, MapCoordinates epicenter, DamageSpecifier? originalDamage, float throwForce, string id, TransformComponent? xform, float? fireStacksOnIgnite, EntityUid? cause)
+  ProtoId<ContentTileDefinition>? GetNextTile((ContentTileDefinition tileDef, Vector2i gridIndices) tile, TileHistoryComponent? history, ref (TileHistoryChunk? Chunk, Vector2i Indices)? chunk)
+  void OnGetState(EntityUid uid, ExplosionVisualsComponent component, ref ComponentGetState args)
+  EntityUid CreateExplosionVisualEntity(MapCoordinates epicenter, string prototype, Matrix3x2 spaceMatrix, ExplosionSpaceTileFlood? spaceData, IEnumerable<ExplosionGridTileFlood> gridData, List<float> iterationIntensity)
+  void Initialize()
+  void OnReset(RoundRestartCleanupEvent ev)
+  void Shutdown()
+  void RelayedResistance(EntityUid uid, ExplosionResistanceComponent component, InventoryRelayedEvent<GetExplosionResistanceEvent> args)
+  void OnGetResistance(EntityUid uid, ExplosionResistanceComponent component, ref GetExplosionResistanceEvent args)
+  void QueueExplosionInternal(MapCoordinates epicenter, string typeId, float totalIntensity, float slope, float maxTileIntensity, EntityUid? cause, float tileBreakScale, int maxTileBreak, bool canCreateVacuum, bool addLog, sbyte zPropagationDir, int zPropagationDepth)
+  Explosion? SpawnExplosion(QueuedExplosion queued)
+  void CameraShake(float range, MapCoordinates epicenter, float totalIntensity)

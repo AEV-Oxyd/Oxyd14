@@ -1,0 +1,11 @@
+# PressureControlledValveSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Trinary/EntitySystems/PressureControlledValveSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, NodeContainerSystem _nodeContainer, SharedAmbientSoundSystem _ambientSoundSystem, SharedAppearanceSystem _appearance
+Sub: [PressureControlledValveComponent] AtmosDeviceDisabledEvent->OnFilterLeaveAtmosphere, [PressureControlledValveComponent] AtmosDeviceUpdateEvent->OnUpdate, [PressureControlledValveComponent] ComponentInit->OnInit
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, PressureControlledValveComponent comp, ComponentInit args)
+  void OnUpdate(EntityUid uid, PressureControlledValveComponent comp, ref AtmosDeviceUpdateEvent args)
+  void OnFilterLeaveAtmosphere(EntityUid uid, PressureControlledValveComponent comp, ref AtmosDeviceDisabledEvent args)
+  void UpdateAppearance(EntityUid uid, PressureControlledValveComponent? comp = null, AppearanceComponent? appearance = null)

@@ -1,0 +1,6 @@
+# ServerHealthAnalyzerSystem | Medical
+Files:
+  [Server] Content.Server/Medical/HealthAnalyzer/ServerHealthAnalyzerSystem.cs
+Queries: TemperatureComponent _temperatureQuery
+## Public
+  HealthAnalyzerUiState GetHealthAnalyzerUiState(EntityUid? target, bool scanMode)

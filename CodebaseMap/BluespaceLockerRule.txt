@@ -1,0 +1,6 @@
+# BluespaceLockerRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/BluespaceLockerRule.cs
+Deps: BluespaceLockerSystem _bluespaceLocker, SharedTransformSystem _transform
+## Internals
+  [protected] void Started(Entity<BluespaceLockerRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

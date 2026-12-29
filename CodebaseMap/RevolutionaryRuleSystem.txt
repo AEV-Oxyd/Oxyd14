@@ -1,0 +1,6 @@
+# RevolutionaryRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/RevolutionaryRuleSystem.cs
+Sub: [RevolutionaryRoleComponent] GetBriefingEvent->OnGetBriefing
+## Internals
+  void OnGetBriefing(Entity<RevolutionaryRoleComponent> comp, ref GetBriefingEvent args)

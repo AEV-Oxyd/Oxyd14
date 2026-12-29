@@ -1,0 +1,12 @@
+# ToggleClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/ToggleClothingSystem.cs
+Deps: ItemToggleSystem _toggle, SharedActionsSystem _actions
+Sub: [ToggleClothingComponent] ClothingGotUnequippedEvent->OnUnequipped, [ToggleClothingComponent] GetItemActionsEvent->OnGetActions, [ToggleClothingComponent] MapInitEvent->OnMapInit, [ToggleClothingComponent] ToggleActionEvent->OnToggleAction
+Raise: ToggleClothingCheckEvent
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ToggleClothingComponent> ent, ref MapInitEvent args)
+  void OnGetActions(Entity<ToggleClothingComponent> ent, ref GetItemActionsEvent args)
+  void OnToggleAction(Entity<ToggleClothingComponent> ent, ref ToggleActionEvent args)
+  void OnUnequipped(Entity<ToggleClothingComponent> ent, ref ClothingGotUnequippedEvent args)

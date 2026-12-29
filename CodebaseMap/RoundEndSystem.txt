@@ -1,0 +1,21 @@
+# RoundEndSystem | RoundEnd
+Files:
+  [Server] Content.Server/RoundEnd/RoundEndSystem.cs
+Deps: ChatSystem _chatSystem, DeviceNetworkSystem _deviceNetworkSystem, EmergencyShuttleSystem _shuttle, IAdminLogManager _adminLogger, IChatManager _chatManager, IConfigurationManager _cfg, IGameTiming _gameTiming, ServerGameTicker _gameTicker, ServerStationSystem _stationSystem, SharedAudioSystem _audio
+## Public
+  EntityUid? GetStation() // Attempts to get the MapUid of the station using GetLargestGrid
+  EntityUid? GetCentcomm() // Attempts to get centcomm's MapUid
+  bool CanCallOrRecall()
+  bool IsRoundEndRequested()
+  void RequestRoundEnd(EntityUid? requester = null, EntityUid? machine = null, bool checkCooldown = true, string text = "round-end-system-shuttle-called-announcement", string name = "round-end-system-shuttle-sender-announcement", bool cantRecall = false) // Starts the process of ending the round by calling evac
+  void RequestRoundEnd(TimeSpan countdownTime, EntityUid? requester = null, EntityUid? machine = null, bool checkCooldown = true, string text = "round-end-system-shuttle-called-announcement", string name = "round-end-system-shuttle-sender-announcement", bool cantRecall = false) // Starts the process of ending the round by calling evac
+  void CancelRoundEndCountdown(EntityUid? requester = null, EntityUid? machine = null, bool forceRecall = false)
+  void EndRound(TimeSpan? countdownTime = null)
+  void DoRoundEndBehavior(RoundEndBehavior behavior, TimeSpan time, string sender = "comms-console-announcement-title-centcom", string textCall = "round-end-system-shuttle-called-announcement", string textAnnounce = "round-end-system-shuttle-already-called-announcement") // Starts a behavior to end the round
+## Internals
+  void Initialize()
+  void SetAutoCallTime()
+  void Reset()
+  void AfterEndRoundRestart()
+  void ActivateCooldown()
+  void Update(float frameTime)

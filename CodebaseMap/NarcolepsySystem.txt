@@ -1,0 +1,11 @@
+# NarcolepsySystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/NarcolepsySystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random, StatusEffectsSystem _statusEffects
+Sub: [NarcolepsyComponent] MapInitEvent->OnMapInit
+## Public
+  void AdjustNarcolepsyTimer(Entity<NarcolepsyComponent?> ent, TimeSpan time) // Changes the time until the next incident.
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<NarcolepsyComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)

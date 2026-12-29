@@ -1,0 +1,16 @@
+# ClientSanityUIHandler | _Oxyd/Sanity
+Files:
+  [Client] Content.Client/_Oxyd/Sanity/ClientSanityUIHandler.cs
+Deps: IPlayerManager _playerManager, IUserInterfaceManager _uiManager
+Sub: GetCharacterInfoControlsEvent->OnGetCharacterInfoControls, LocalPlayerAttachedEvent->OnLocalPlayerAttached, LocalPlayerDetachedEvent->OnLocalPlayerDetached, [SanityComponent] AfterAutoHandleStateEvent->OnSanityStateChanged, [SanityComponent] CollectEntityPanels->OnPanelRequest
+Raise: RequestInternalFocusEvent
+## Internals
+  void Initialize()
+  void OnGetCharacterInfoControls(ref CharacterInfoSystem.GetCharacterInfoControlsEvent ev)
+  void OnPanelRequest(Entity<SanityComponent> ent, ref CollectEntityPanels ev)
+  void OnSanityStateChanged(Entity<SanityComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnLocalPlayerAttached(LocalPlayerAttachedEvent ev)
+  void OnLocalPlayerDetached(LocalPlayerDetachedEvent ev)
+  void UpdateFocusButton(SanityComponent comp)
+  void UpdateStatusBar(SanityComponent comp)
+  void ResetStatusBar()

@@ -1,0 +1,8 @@
+# VaporVisualizerSystem | Chemistry
+Files:
+  [Client] Content.Client/Chemistry/Visualizers/VaporVisualizerSystem.cs
+Sub: [VaporVisualsComponent] ComponentInit->OnComponentInit
+## Internals
+  void Initialize()
+  void OnComponentInit(EntityUid uid, VaporVisualsComponent comp, ComponentInit args)
+  [protected] void OnAppearanceChange(EntityUid uid, VaporVisualsComponent comp, ref AppearanceChangeEvent args)

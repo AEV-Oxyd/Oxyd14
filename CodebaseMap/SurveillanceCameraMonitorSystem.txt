@@ -1,0 +1,47 @@
+# SurveillanceCameraMonitorSystem | SurveillanceCamera
+Files:
+  [Server] Content.Server/SurveillanceCamera/Systems/SurveillanceCameraMonitorSystem.cs
+  [Client] Content.Client/SurveillanceCamera/SurveillanceCameraMonitorSystem.cs
+Deps: DeviceNetworkRouterSystem _deviceNetworkRouter, DeviceNetworkSystem _deviceNetworkSystem, MetaDataSystem _meta, SharedUserInterfaceSystem _userInterface, SurveillanceCameraSystem _surveillanceCameras
+Sub: [SurveillanceCameraMapComponent] SurveillanceCameraMapMarkersChangedEvent->OnCameraMapMarkersChanged, [SurveillanceCameraMonitorComponent] ComponentShutdown->OnShutdown, [SurveillanceCameraMonitorComponent] DeviceNetworkPacketEvent<SurveillanceCameraConnectPayload>->OnCameraConnect, [SurveillanceCameraMonitorComponent] DeviceNetworkPacketEvent<SurveillanceCameraDataPayload>->OnCameraData, [SurveillanceCameraMonitorComponent] DeviceNetworkPacketEvent<SurveillanceCameraHeartbeatPayload>->OnCameraHeartbeat, [SurveillanceCameraMonitorComponent] DeviceNetworkPacketEvent<SurveillanceCameraSubnetDataPayload>->OnSubnetData, [SurveillanceCameraMonitorComponent] GridUidChangedEvent->OnMonitorGridChanged, [SurveillanceCameraMonitorComponent] PowerChangedEvent->OnPowerChanged, [SurveillanceCameraMonitorComponent] SurveillanceCameraDeactivateEvent->OnSurveillanceCameraDeactivate
+## Public
+  void AddTimer(EntityUid uid, Action onFinish)
+  void RemoveTimer(EntityUid uid)
+## Internals
+[Server]
+  void Initialize()
+  void Update(float frameTime)
+  void OnMonitorGridChanged(Entity<SurveillanceCameraMonitorComponent> ent, ref GridUidChangedEvent args)
+  void OnSubnetRequest(EntityUid uid, SurveillanceCameraMonitorComponent component, SurveillanceCameraMonitorSubnetRequestMessage args)
+  void OnCameraConnect(Entity<SurveillanceCameraMonitorComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraConnectPayload> args)
+  void OnCameraHeartbeat(Entity<SurveillanceCameraMonitorComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraHeartbeatPayload> args)
+  void OnCameraData(Entity<SurveillanceCameraMonitorComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraDataPayload> args)
+  void OnSubnetData(Entity<SurveillanceCameraMonitorComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraSubnetDataPayload> args)
+  void OnDisconnectMessage(EntityUid uid, SurveillanceCameraMonitorComponent component, SurveillanceCameraDisconnectMessage message)
+  void OnRefreshCamerasMessage(EntityUid uid, SurveillanceCameraMonitorComponent component, SurveillanceCameraRefreshCamerasMessage message)
+  void OnRefreshSubnetsMessage(EntityUid uid, SurveillanceCameraMonitorComponent component, SurveillanceCameraRefreshSubnetsMessage message)
+  void OnSwitchMessage(EntityUid uid, SurveillanceCameraMonitorComponent component, SurveillanceCameraMonitorSwitchMessage message)
+  void OnPowerChanged(EntityUid uid, SurveillanceCameraMonitorComponent component, ref PowerChangedEvent args)
+  void OnShutdown(EntityUid uid, SurveillanceCameraMonitorComponent component, ref ComponentShutdown args)
+  void OnSurveillanceCameraDeactivate(EntityUid uid, SurveillanceCameraMonitorComponent monitor, SurveillanceCameraDeactivateEvent args)
+  void OnCameraMapMarkersChanged(Entity<SurveillanceCameraMapComponent> ent, ref SurveillanceCameraMapMarkersChangedEvent args)
+  void OnBoundUiOpen(EntityUid uid, SurveillanceCameraMonitorComponent component, BoundUIOpenedEvent args)
+  void OnBoundUiClose(EntityUid uid, SurveillanceCameraMonitorComponent component, BoundUIClosedEvent args)
+  void DisconnectCamera(EntityUid uid, bool removeViewers, SurveillanceCameraMonitorComponent? monitor = null)
+  void RefreshSubnets(EntityUid uid, SurveillanceCameraMonitorComponent? monitor = null)
+  void PingCameraNetwork(EntityUid uid, SurveillanceCameraMonitorComponent? monitor = null)
+  void SetActiveSubnet(EntityUid uid, ProtoId<DeviceFrequencyPrototype> subnet, SurveillanceCameraMonitorComponent? monitor = null)
+  void PingSubnets(EntityUid uid, SurveillanceCameraMonitorComponent? monitor = null)
+  void ConnectToSubnet(EntityUid uid, ProtoId<DeviceFrequencyPrototype> subnet, SurveillanceCameraMonitorComponent? monitor = null)
+  void DisconnectFromSubnet(EntityUid uid, ProtoId<DeviceFrequencyPrototype> subnet, SurveillanceCameraMonitorComponent? monitor = null)
+  void AddViewer(EntityUid uid, EntityUid player, SurveillanceCameraMonitorComponent? monitor = null)
+  void RemoveViewer(EntityUid uid, EntityUid player, SurveillanceCameraMonitorComponent? monitor = null)
+  void SetCamera(EntityUid uid, EntityUid camera, SurveillanceCameraMonitorComponent? monitor = null)
+  void SwitchCamera(EntityUid uid, EntityUid camera, SurveillanceCameraMonitorComponent? monitor = null)
+  void TrySwitchCameraByAddress(EntityUid uid, DeviceAddress address, ProtoId<DeviceFrequencyPrototype>? cameraSubnet = null, SurveillanceCameraMonitorComponent? monitor = null)
+  void TrySwitchCameraByUid(EntityUid uid, EntityUid newCamera, SurveillanceCameraMonitorComponent? monitor = null)
+  void RemoveActiveCamera(EntityUid uid, SurveillanceCameraMonitorComponent? monitor = null)
+  void UpdateUserInterface(EntityUid uid, SurveillanceCameraMonitorComponent? monitor = null, EntityUid? player = null)
+  void SendCameraMapUpdate(EntityUid uid)
+[Client]
+  void Update(float frameTime)

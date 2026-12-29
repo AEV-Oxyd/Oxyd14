@@ -1,0 +1,9 @@
+# AnimateSpellSystem | Magic
+Files:
+  [Shared] Content.Shared/Magic/Systems/AnimateSpellSystem.cs
+Deps: SharedContainerSystem _container, SharedPhysicsSystem _physics, SharedTransformSystem _transform
+Sub: [AnimateComponent] MapInitEvent->OnAnimate
+Raise: AnimateSpellEvent
+## Internals
+  void Initialize()
+  void OnAnimate(Entity<AnimateComponent> ent, ref MapInitEvent args)

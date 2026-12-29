@@ -1,0 +1,6 @@
+# PopupMessageEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Transform/PopupMessageEntityEffectSystem.cs
+Deps: INetManager _net, IRobustRandom _random, SharedPopupSystem _popup
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<PopupMessage> args)

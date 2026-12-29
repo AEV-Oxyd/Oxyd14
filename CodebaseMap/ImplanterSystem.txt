@@ -1,0 +1,46 @@
+# ImplanterSystem (ImplanterSystem, SharedImplanterSystem) | Implants
+Files:
+  [Shared] Content.Shared/Implants/ImplantedSystem.cs, Content.Shared/Implants/SharedImplanterSystem.cs
+  [Client] Content.Client/Implants/ImplanterSystem.cs
+Deps: DamageableSystem _damageable, EntityWhitelistSystem _whitelist, ForensicsSystem _forensics, IGameTiming _timing, ItemSlotsSystem _itemSlots, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui/_uiSystem
+Queries: SubdermalImplantComponent _implantCompQuery
+Sub: [ImplantedComponent] ComponentInit->OnImplantedInit, [ImplantedComponent] ComponentShutdown->OnShutdown, [ImplantedComponent] GibbedBeforeDeletionEvent->OnGibbed, [ImplanterComponent] AfterAutoHandleStateEvent->OnHandleImplanterState, [ImplanterComponent] AfterInteractEvent->OnImplanterAfterInteract, [ImplanterComponent] ComponentInit->OnComponentInit, [ImplanterComponent] DeimplantChangeVerbMessage->OnSelected, [ImplanterComponent] DrawEvent->OnDraw, [ImplanterComponent] EntInsertedIntoContainerMessage->OnEntInserted, [ImplanterComponent] ExaminedEvent->OnExamine, [ImplanterComponent] ImplantEvent->OnImplant, [ImplanterComponent] MapInitEvent->OnMapInit, [ImplanterComponent] UseInHandEvent->OnUseInHand
+Raise: AddImplantAttemptEvent
+## Public
+  void InitializeImplanted()
+  bool CheckSameImplant(EntityUid target, EntityUid implant) // Checks if the target already has the same implant prototype implanted.
+  void TryImplant(Entity<ImplanterComponent> ent, EntityUid user, EntityUid target) // Attempt to implant someone else with a doafter.
+  void TryDraw(Entity<ImplanterComponent> ent, EntityUid user, EntityUid target)
+  void Implant(EntityUid user, EntityUid target, Entity<ImplanterComponent> ent) // Instantly implant something and add all necessary components and containers. Set to dra...
+  bool CanImplant(EntityUid user, EntityUid target, Entity<ImplanterComponent> ent, [NotNullWhen(true)] out EntityUid? implant, [NotNullWhen(true)] out SubdermalImplantComponent? implantComp) // Checks if an implant can be implanted into the target.
+  void Draw(Entity<ImplanterComponent> ent, EntityUid user, EntityUid target) // Draw the implant out of the target. TODO: Rework when surgery is in so implant cases ca...
+  void SetSelectedDeimplant(Entity<ImplanterComponent?> ent, string? implant) // Sets the selected deimplant in the UI.
+  [protected] void UpdateUi(Entity<ImplanterComponent> ent) // Update the BUI and status control.
+## Internals
+[Shared]
+  void OnImplantedInit(Entity<ImplantedComponent> ent, ref ComponentInit args)
+  void OnShutdown(Entity<ImplantedComponent> ent, ref ComponentShutdown args)
+  void OnGibbed(Entity<ImplantedComponent> ent, ref GibbedBeforeDeletionEvent args)
+  void Initialize()
+  void OnComponentInit(Entity<ImplanterComponent> ent, ref ComponentInit args)
+  void OnMapInit(Entity<ImplanterComponent> ent, ref MapInitEvent args)
+  void OnEntInserted(Entity<ImplanterComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnExamine(Entity<ImplanterComponent> ent, ref ExaminedEvent args)
+  void OnImplanterAfterInteract(Entity<ImplanterComponent> ent, ref AfterInteractEvent args)
+  void OnVerb(Entity<ImplanterComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void OnUseInHand(Entity<ImplanterComponent> ent, ref UseInHandEvent args)
+  void OnSelected(Entity<ImplanterComponent> ent, ref DeimplantChangeVerbMessage args)
+  void TryOpenUi(Entity<ImplanterComponent?> ent, EntityUid user)
+  void OnImplant(Entity<ImplanterComponent> ent, ref ImplantEvent args)
+  void OnDraw(Entity<ImplanterComponent> ent, ref DrawEvent args)
+  [protected] bool CheckTarget(EntityUid target, EntityWhitelist? whitelist, EntityWhitelist? blacklist)
+  void DrawPermanentFailurePopup(EntityUid implant, EntityUid target, EntityUid user)
+  void DrawImplantIntoImplanter(EntityUid implanter, EntityUid target, EntityUid implant, BaseContainer implantContainer, ContainerSlot implanterContainer)
+  void DrawCatastrophicFailure(Entity<ImplanterComponent> ent, EntityUid user)
+  void ImplantMode(Entity<ImplanterComponent> ent)
+  void DrawMode(Entity<ImplanterComponent> ent)
+  void ChangeOnImplantVisualizer(Entity<ImplanterComponent> ent)
+[Client]
+  void Initialize()
+  void OnHandleImplanterState(Entity<ImplanterComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateUi(Entity<ImplanterComponent> ent)

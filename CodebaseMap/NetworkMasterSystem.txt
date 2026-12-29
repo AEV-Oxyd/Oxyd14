@@ -1,0 +1,22 @@
+# NetworkMasterSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Network/NetworkMasterSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, IGameTiming _timing, NetworkRouterSystem _router, OxydCameraSystem _cameras, OxydComputerSystem _computer, SharedTransformSystem _transform, SharedUserInterfaceSystem _ui
+Queries: DeviceGuidComponent _guidQuery, MapGridComponent _gridQuery, NetworkRouterComponent _routerQuery, OxydComputerComponent _computerQuery
+Sub: [NetworkMasterProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [NetworkMasterProgramComponent] NetworkServiceSubscriptionChangedEvent->OnServiceSubscriptionChanged, [NetworkMasterProgramComponent] ProgramActivatedEvent->OnActivated, [NetworkMasterProgramComponent] ProgramDeactivatedEvent->OnDeactivated, [NetworkMasterProgramComponent] ProgramStartupEvent->OnStartup, [NetworkMasterProgramComponent] ProgramTerminatedEvent->OnTerminated
+## Public
+  void ScanAndUpdateUi(EntityUid progUid, NetworkMasterProgramComponent comp)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<NetworkMasterProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<NetworkMasterProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnDeactivated(Entity<NetworkMasterProgramComponent> ent, ref ProgramDeactivatedEvent args)
+  void OnTerminated(Entity<NetworkMasterProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnHardwareChanged(Entity<NetworkMasterProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnServiceSubscriptionChanged(Entity<NetworkMasterProgramComponent> ent, ref NetworkServiceSubscriptionChangedEvent args)
+  void OnBuiOpened(Entity<NetworkMasterProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnBuiClosed(Entity<NetworkMasterProgramComponent> ent, ref BoundUIClosedEvent args)
+  void OnActionMessage(Entity<NetworkMasterProgramComponent> ent, ref NetworkMasterActionMessage msg)
+  bool IsOnScanCooldown(NetworkMasterProgramComponent comp, out int remainingSeconds)
+  void PushCachedState(EntityUid progUid, NetworkMasterProgramComponent comp, string statusMessage)
+  bool TryGetGridLocalCoords(EntityUid targetUid, out NetEntity? gridNet, out Vector2 localPos)

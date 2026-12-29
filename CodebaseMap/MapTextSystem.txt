@@ -1,0 +1,15 @@
+# MapTextSystem | MapText
+Files:
+  [Server] Content.Server/MapText/MapTextSystem.cs
+  [Client] Content.Client/MapText/MapTextSystem.cs
+Deps: IConfigurationManager _configManager, IOverlayManager _overlayManager, IResourceCache _resourceCache, IUserInterfaceManager _uiManager, SharedTransformSystem _transform
+Sub: [MapTextComponent] ComponentGetState->GetCompState, [MapTextComponent] ComponentHandleState->HandleCompState, [MapTextComponent] ComponentStartup->OnComponentStartup
+## Internals
+[Server]
+  void Initialize()
+  void GetCompState(Entity<MapTextComponent> ent, ref ComponentGetState args)
+[Client]
+  void Initialize()
+  void OnComponentStartup(Entity<MapTextComponent> ent, ref ComponentStartup args)
+  void HandleCompState(Entity<MapTextComponent> ent, ref ComponentHandleState args)
+  void CacheText(MapTextComponent component)

@@ -1,0 +1,14 @@
+# LubedSystem | Lube
+Files:
+  [Shared] Content.Shared/Lube/LubedSystem.cs
+Deps: INetManager _net, IRobustRandom _random, NameModifierSystem _nameMod, SharedPopupSystem _popup, SharedTransformSystem _transform, ThrowingSystem _throwing
+Sub: [LubedComponent] BeforeGettingEquippedHandEvent->OnHandPickUp, [LubedComponent] ComponentInit->OnInit, [LubedComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers, [LubedImmuneComponent] InventoryRelayedEvent<LubedEffectAttemptEvent>->OnGluedEffectAttemptEvent, [LubedImmuneComponent] LubedEffectAttemptEvent->OnGluedEffectAttemptEvent
+Raise: LubedEffectAttemptEvent
+## Public
+  void PerformLubedEffect(Entity<LubedComponent> ent, EntityUid user, out bool cancelHandPickup)
+## Internals
+  void OnInit(Entity<LubedComponent> ent, ref ComponentInit args)
+  void OnHandPickUp(Entity<LubedComponent> ent, ref BeforeGettingEquippedHandEvent args)
+  void OnRefreshNameModifiers(Entity<LubedComponent> ent, ref RefreshNameModifiersEvent args)
+  void OnGluedEffectAttemptEvent(Entity<LubedImmuneComponent> entity, ref LubedEffectAttemptEvent args)
+  void OnGluedEffectAttemptEvent(Entity<LubedImmuneComponent> entity, ref InventoryRelayedEvent<LubedEffectAttemptEvent> args)

@@ -1,0 +1,11 @@
+# PlantToxinsSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantToxinsSystem.cs
+Deps: BotanySystem _botany, PlantHolderSystem _plantHolder, PlantMutationSystem _mutation, PlantTraySystem _plantTray
+Queries: PlantHolderComponent _holderQuery, PlantTrayComponent _trayQuery
+Sub: [PlantToxinsComponent] PlantCrossPollinateEvent->OnCrossPollinate, [PlantToxinsComponent] PlantGrowEvent->OnPlantGrow
+## Public
+  void AdjustToxinsTolerance(Entity<PlantToxinsComponent?> ent, float amount) // Adjusts maximum toxin level the plant can tolerate before taking damage.
+## Internals
+  void OnCrossPollinate(Entity<PlantToxinsComponent> ent, ref PlantCrossPollinateEvent args)
+  void OnPlantGrow(Entity<PlantToxinsComponent> ent, ref PlantGrowEvent args)

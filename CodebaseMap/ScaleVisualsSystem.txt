@@ -1,0 +1,19 @@
+# ScaleVisualsSystem (ScaleVisualsSystem, SharedScaleVisualsSystem) | Sprite
+Files:
+  [Shared] Content.Shared/Sprite/SharedScaleVisualsSystem.cs
+  [Client] Content.Client/Sprite/ScaleVisualsSystem.cs
+Deps: SharedAppearanceSystem _appearance, SpriteSystem _sprite
+Sub: [ScaleVisualsComponent] AppearanceChangeEvent->OnChangeData, [ScaleVisualsComponent] ComponentShutdown->OnComponentShutdown, [ScaleVisualsComponent] MapInitEvent->OnMapInit
+Raise: ScaleEntityEvent
+## Public
+  [protected] void ResetScale(Entity<ScaleVisualsComponent> ent)
+  void SetSpriteScale(EntityUid uid, Vector2 scale) // Used to set the Scale datafield to a certain value from the server.
+  Vector2 GetSpriteScale(EntityUid uid) // Gets the current scale set by SetSpriteScale. This does not include any direct changes...
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(Entity<ScaleVisualsComponent> ent, ref MapInitEvent args)
+  void OnComponentShutdown(Entity<ScaleVisualsComponent> ent, ref ComponentShutdown args)
+[Client]
+  void OnChangeData(Entity<ScaleVisualsComponent> ent, ref AppearanceChangeEvent args)
+  [protected] void ResetScale(Entity<ScaleVisualsComponent> ent)

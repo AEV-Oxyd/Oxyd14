@@ -1,0 +1,9 @@
+# ApcNetSwitchSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/Devices/ApcNetSwitchSystem.cs
+Deps: DeviceNetworkSystem _deviceNetworkSystem
+Queries: DeviceNetworkComponent _query
+Sub: [ApcNetSwitchComponent] DeviceNetworkPacketEvent<ApcNetTogglePayload>->OnPackedReceived, [ApcNetSwitchComponent] InteractHandEvent->OnInteracted
+## Internals
+  void OnInteracted(Entity<ApcNetSwitchComponent> ent, ref InteractHandEvent args)
+  void OnPackedReceived(Entity<ApcNetSwitchComponent> ent, ref DeviceNetworkPacketEvent<ApcNetTogglePayload> args)

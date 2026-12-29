@@ -1,0 +1,7 @@
+# AmeFuelContainerSystem | Ame
+Files:
+  [Shared] Content.Shared/Ame/EntitySystems/AmeFuelContainerSystem.cs
+Sub: [AmeFuelContainerComponent] ExaminedEvent->OnFuelExamined
+## Internals
+  void Initialize()
+  void OnFuelExamined(EntityUid uid, AmeFuelContainerComponent comp, ExaminedEvent args)

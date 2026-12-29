@@ -1,0 +1,17 @@
+# MaskSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/MaskSystem.cs
+Deps: ClothingSystem _clothingSystem, IGameTiming _timingSystem, InventorySystem _inventorySystem, SharedActionsSystem _actionSystem, SharedDoAfterSystem _doAfterSystem, SharedPopupSystem _popupSystem
+Sub: [MaskComponent] FoldedEvent->OnFolded, [MaskComponent] GetItemActionsEvent->OnGetActions, [MaskComponent] GetVerbsEvent<EquipmentVerb>->OnGetInteractionVerbs, [MaskComponent] GotUnequippedEvent->OnGotUnequipped, [MaskComponent] ToggleMaskDoAfterEvent->OnToggleMaskDoAfterEvent, [MaskComponent] ToggleMaskEvent->OnToggleMaskAction
+Raise: ItemMaskToggledEvent, WearerMaskToggledEvent
+## Public
+  void SetToggleable(Entity<MaskComponent> mask, bool toggleable)
+## Internals
+  void OnGotUnequipped(Entity<MaskComponent> mask, ref GotUnequippedEvent args)
+  void OnGetActions(Entity<MaskComponent> mask, ref GetItemActionsEvent args)
+  void OnToggleMaskAction(Entity<MaskComponent> mask, ref ToggleMaskEvent args)
+  void OnGetInteractionVerbs(Entity<MaskComponent> mask, ref GetVerbsEvent<EquipmentVerb> args)
+  void OnToggleMaskDoAfterEvent(Entity<MaskComponent> mask, ref ToggleMaskDoAfterEvent args)
+  void OnFolded(Entity<MaskComponent> mask, ref FoldedEvent args)
+  void TryToggleMask(Entity<MaskComponent> mask, EntityUid puller, bool? state = null, bool force = false)
+  void ToggleMask(Entity<MaskComponent> mask, bool? state = null, bool force = false)

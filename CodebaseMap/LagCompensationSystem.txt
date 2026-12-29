@@ -1,0 +1,13 @@
+# LagCompensationSystem | Movement
+Files:
+  [Server] Content.Server/Movement/Systems/LagCompensationSystem.cs
+Deps: IGameTiming _timing
+Sub: [LagCompensationComponent] MoveEvent->OnLagMove
+## Public
+  (EntityCoordinates Coordinates, Angle Angle) GetCoordinatesAngle(EntityUid uid, ICommonSession? pSession, TransformComponent? xform = null)
+  Angle GetAngle(EntityUid uid, ICommonSession? session, TransformComponent? xform = null)
+  EntityCoordinates GetCoordinates(EntityUid uid, ICommonSession? session, TransformComponent? xform = null)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnLagMove(EntityUid uid, LagCompensationComponent component, ref MoveEvent args)

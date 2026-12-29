@@ -1,0 +1,23 @@
+# ExtensionCableSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/ExtensionCableSystem.cs
+Deps: SharedMapSystem _map
+Queries: ExtensionCableProviderComponent _cableProviderQuery
+Sub: [ExtensionCableProviderComponent] AnchorStateChangedEvent->OnProviderAnchorStateChanged, [ExtensionCableProviderComponent] ComponentShutdown->OnProviderShutdown, [ExtensionCableProviderComponent] ComponentStartup->OnProviderStarted, [ExtensionCableReceiverComponent] AnchorStateChangedEvent->OnReceiverAnchorStateChanged, [ExtensionCableReceiverComponent] ComponentShutdown->OnReceiverShutdown, [ExtensionCableReceiverComponent] ComponentStartup->OnReceiverStarted
+Raise: ProviderConnectedEvent, ProviderDisconnectedEvent, ReceiverConnectedEvent, ReceiverDisconnectedEvent
+## Internals
+  void Initialize()
+  void OnProviderStarted(Entity<ExtensionCableProviderComponent> provider, ref ComponentStartup args)
+  void OnProviderShutdown(Entity<ExtensionCableProviderComponent> provider, ref ComponentShutdown args)
+  void OnProviderAnchorStateChanged(Entity<ExtensionCableProviderComponent> provider, ref AnchorStateChangedEvent args)
+  void Connect(Entity<ExtensionCableProviderComponent> provider)
+  void Disconnect(Entity<ExtensionCableProviderComponent> provider)
+  void ResetReceivers(Entity<ExtensionCableProviderComponent> provider)
+  IEnumerable<Entity<ExtensionCableReceiverComponent>> FindAvailableReceivers(EntityUid owner, float range)
+  void OnReceiverStarted(Entity<ExtensionCableReceiverComponent> receiver, ref ComponentStartup args)
+  void OnReceiverShutdown(Entity<ExtensionCableReceiverComponent> receiver, ref ComponentShutdown args)
+  void OnReceiverAnchorStateChanged(Entity<ExtensionCableReceiverComponent> receiver, ref AnchorStateChangedEvent args)
+  void Connect(Entity<ExtensionCableReceiverComponent> receiver)
+  void Disconnect(Entity<ExtensionCableReceiverComponent> receiver)
+  void TryFindAndSetProvider(Entity<ExtensionCableReceiverComponent> receiver, TransformComponent? xform = null)
+  bool TryFindAvailableProvider(EntityUid owner, float range, [NotNullWhen(true)] out Entity<ExtensionCableProviderComponent>? foundProvider, TransformComponent? xform = null)

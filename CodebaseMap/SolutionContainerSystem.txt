@@ -1,0 +1,83 @@
+# SolutionContainerSystem (SharedSolutionContainerSystem) | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/SharedSolutionContainerSystem.{cs, Capabilities.cs, Compatibility.cs, Relays.cs}
+Deps: ChemicalReactionSystem ChemicalReactionSystem, ExamineSystemShared ExamineSystem, IGameTiming Timing, ILocalizationManager _localization, INetManager Net, OpenableSystem Openable, SharedAppearanceSystem AppearanceSystem, SharedContainerSystem ContainerSystem, SharedHandsSystem Hands
+Queries: ContainedSolutionComponent ContainedQuery, SolutionComponent SolutionQuery, SolutionManagerComponent SolutionManagerQuery
+Sub: [ContainedSolutionComponent] ReactionAttemptEvent->RelaySolutionRefEvent, [ExaminableSolutionComponent] ExaminedEvent->OnExamineSolution, [SolutionComponent] ComponentGetState->OnSolutionGetState, [SolutionComponent] ComponentHandleState->OnSolutionHandleState, [SolutionComponent] ComponentInit->OnComponentInit, [SolutionComponent] ComponentShutdown->OnSolutionShutdown, [SolutionComponent] MapInitEvent->OnSolutionInit, [SolutionContainerManagerComponent] MapInitEvent->OnSolutionContainerInit, [SolutionManagerComponent] ComponentShutdown->OnManagerShutdown, [SolutionManagerComponent] EntInsertedIntoContainerMessage->OnSolutionAdded, [SolutionManagerComponent] EntRemovedFromContainerMessage->OnSolutionRemoved, [SolutionManagerComponent] MapInitEvent->OnManagerInit
+Raise: GetConnectedContainerEvent, SolutionAccessAttemptEvent, SolutionChangedEvent, SolutionOverflowEvent, SolutionScanEvent
+## Public
+  bool TryGetDrainableSolution(Entity<DrainableSolutionComponent?, SolutionManagerComponent?> entity, [NotNullWhen(true)] out Entity<SolutionComponent>? soln, [NotNullWhen(true)] out Solution? solution)
+  bool TryGetExtractableSolution(Entity<ExtractableComponent?, SolutionManagerComponent?> entity, [NotNullWhen(true)] out Entity<SolutionComponent>? soln, [NotNullWhen(true)] out Solution? solution)
+  bool TryGetDumpableSolution(Entity<DumpableSolutionComponent?, SolutionManagerComponent?> entity, [NotNullWhen(true)] out Entity<SolutionComponent>? soln, [NotNullWhen(true)] out Solution? solution)
+  bool TryGetDrawableSolution(Entity<DrawableSolutionComponent?, SolutionManagerComponent?> entity, [NotNullWhen(true)] out Entity<SolutionComponent>? soln, [NotNullWhen(true)] out Solution? solution)
+  bool TryGetInjectableSolution(Entity<InjectableSolutionComponent?, SolutionManagerComponent?> entity, [NotNullWhen(true)] out Entity<SolutionComponent>? soln, [NotNullWhen(true)] out Solution? solution)
+  bool TryGetFitsInDispenser(Entity<FitsInDispenserComponent?, SolutionManagerComponent?> entity, [NotNullWhen(true)] out Entity<SolutionComponent>? soln, [NotNullWhen(true)] out Solution? solution)
+  bool TryGetMixableSolution(Entity<MixableSolutionComponent?, SolutionManagerComponent?> entity, [NotNullWhen(true)] out Entity<SolutionComponent>? soln, [NotNullWhen(true)] out Solution? solution)
+  void Inject(Entity<InjectableSolutionComponent?> entity, Entity<SolutionComponent> soln, Solution inject)
+  Solution Drain(Entity<DrainableSolutionComponent?> entity, Entity<SolutionComponent> soln, FixedPoint2 quantity)
+  Solution Draw(Entity<DrawableSolutionComponent?> entity, Entity<SolutionComponent> soln, FixedPoint2 quantity)
+  string ToPrettyString(Solution solution)
+  float PercentFull(Solution sol) // A value between 0 and 100 inclusive.
+  bool ResolveSolution(Entity<SolutionManagerComponent?> entity, string name, [NotNullWhen(true)] ref Entity<SolutionComponent>? solutionEnt, [NotNullWhen(true)] out Solution? solution) // Attempts to resolve a solution associated with an entity.
+  bool ResolveSolution(Entity<SolutionManagerComponent?> container, string name, [NotNullWhen(true)] ref Entity<SolutionComponent>? entity)
+  bool TryGetSolution(Entity<SolutionManagerComponent?> entity, string name, [NotNullWhen(true)] out Entity<SolutionComponent>? solutionEnt, [NotNullWhen(true)] out Solution? solution, bool errorOnMissing = false) // Attempts to fetch a solution entity associated with an entity.
+  bool TryGetSolution(Entity<SolutionManagerComponent?> entity, string name, [NotNullWhen(true)] out Entity<SolutionComponent>? solutionEnt, bool errorOnMissing = false)
+  bool TryGetSolution(EntProtoId entProtoId, string name, [NotNullWhen(true)] out Solution? solution, bool errorOnMissing = false) // Version of TryGetSolution that doesn't take or return an entity. Used for prototypes.
+  bool TryGetSolution(EntityPrototype entProto, string name, [NotNullWhen(true)] out Solution? solution, bool errorOnMissing = false)
+  IEnumerable<(string? Name, Entity<SolutionComponent> Solution)> EnumerateSolutions(Entity<SolutionManagerComponent?> entity, bool includeSelf = true)
+  IEnumerable<(string Id, Solution Solution)> EnumerateSolutions(EntityPrototype entProto)
+  FixedPoint2 GetTotalPrototypeQuantity(Entity<SolutionManagerComponent?> owner, string reagentId)
+  FixedPoint2 GetTotalPrototypeQuantity(Entity<SolutionManagerComponent?> owner, ISet<ProtoId<ReagentPrototype>> reagents) // Gets the combined quantity of all the given reagent prototypes across every solution of...
+  void UpdateChemicals(Entity<SolutionComponent> solution, bool needsReactionsProcessing = true, ReactionMixerComponent? mixerComponent = null) // Dirties a solution entity that has been modified and prompts updates to chemical reacti...
+  EntityUid GetSolutionOwner(Entity<SolutionComponent> entity)
+  Solution SplitSolution(Entity<SolutionComponent> soln, FixedPoint2 quantity) // Removes part of the solution in the container.
+  Solution SplitStackSolution(Entity<SolutionComponent> soln, FixedPoint2 quantity, int stackCount)
+  Solution SplitSolutionWithout(Entity<SolutionComponent> soln, FixedPoint2 quantity, params ProtoId<ReagentPrototype>[] reagents) // Splits a solution without the specified reagent(s).
+  void RemoveAllSolution(Entity<SolutionComponent> soln)
+  void SetCapacity(Entity<SolutionComponent> soln, FixedPoint2 capacity) // Sets the capacity (maximum volume) of a solution to a new value.
+  void SetCanReact(Entity<SolutionComponent> soln, bool canReact) // Sets whether or not the given solution entity can react and dirties it.
+  bool TryAddReagent(Entity<SolutionComponent> soln, ReagentQuantity reagentQuantity, out FixedPoint2 acceptedQuantity, float? temperature = null) // Adds reagent of an Id to the container.
+  bool TryAddReagent(Entity<SolutionComponent> soln, string prototype, FixedPoint2 quantity, float? temperature = null, List<ReagentData>? data = null) // Adds reagent of an Id to the container.
+  bool TryAddReagent(Entity<SolutionComponent> soln, string prototype, FixedPoint2 quantity, out FixedPoint2 acceptedQuantity, float? temperature = null, List<ReagentData>? data = null) // Adds reagent of an Id to the container.
+  bool TryAddReagent(Entity<SolutionComponent> soln, ReagentId reagentId, FixedPoint2 quantity, out FixedPoint2 acceptedQuantity, float? temperature = null) // Adds reagent of an Id to the container.
+  FixedPoint2 RemoveReagent(Entity<SolutionComponent> soln, ReagentQuantity reagentQuantity) // Removes reagent from a container.
+  FixedPoint2 RemoveReagent(Entity<SolutionComponent> soln, string prototype, FixedPoint2 quantity, List<ReagentData>? data = null) // Removes reagent from a container.
+  FixedPoint2 RemoveReagent(Entity<SolutionComponent> soln, ReagentId reagentId, FixedPoint2 quantity) // Removes reagent from a container.
+  bool TryTransferSolution(Entity<SolutionComponent> soln, Solution source, FixedPoint2 quantity) // Moves some quantity of a solution from one solution to another.
+  bool TryAddSolution(Entity<SolutionComponent> solution, Solution toAdd) // Adds a solution to the container, if it can fully fit.
+  FixedPoint2 AddSolution(Entity<SolutionComponent> soln, Solution toAdd) // Adds as much of a solution to a container as can fit and updates the container.
+  bool ForceAddSolution(Entity<SolutionComponent> soln, Solution toAdd) // Adds a solution to a container and updates the container. This can exceed the maximum v...
+  bool TryMixAndOverflow(Entity<SolutionComponent> soln, Solution toAdd, FixedPoint2 overflowThreshold, [MaybeNullWhen(false)] out Solution overflowingSolution) // Adds a solution to the container, removing the overflow. Unlike TryAddSolution it will...
+  Solution RemoveEachReagent(Entity<SolutionComponent> soln, FixedPoint2 quantity) // Removes an amount from all reagents in a solution, adding it to a new solution.
+  void SetThermalEnergy(Entity<SolutionComponent> soln, float thermalEnergy) // Sets the thermal energy of a solution to a new value and then checks for reaction proce...
+  void AddThermalEnergy(Entity<SolutionComponent> soln, float thermalEnergy) // Adds some thermal energy to a solution and then checks for reaction processing.
+  void AddThermalEnergyClamped(Entity<SolutionComponent> soln, float thermalEnergy, float min, float max) // Same as AddThermalEnergy but clamps the value between two temperature values.
+  ExaminedVolumeDisplay ExaminedVolume(Entity<ExaminableSolutionComponent> ent, Solution sol, EntityUid? examiner = null) // An enum for how to display the solution.
+  Entity<SolutionComponent> CreateSolution(EntProtoId proto, Container container)
+  void AdjustDissolvedReagent(Entity<SolutionComponent> dissolvedSolution, FixedPoint2 volume, ReagentId reagent, float concentrationChange)
+  FixedPoint2 GetReagentQuantityFromConcentration(Entity<SolutionComponent> dissolvedSolution, FixedPoint2 volume, float concentration)
+  float GetReagentConcentration(Entity<SolutionComponent> dissolvedSolution, FixedPoint2 volume, ReagentId dissolvedReagent)
+  FixedPoint2 ClampReagentAmountByConcentration(Entity<SolutionComponent> dissolvedSolution, FixedPoint2 volume, ReagentId dissolvedReagent, FixedPoint2 dissolvedReagentAmount, float maxConcentration = 1f)
+## Internals
+  void OnSolutionContainerInit(Entity<SolutionContainerManagerComponent> container, ref MapInitEvent args)
+  [protected] void InitializeRelays()
+  void Initialize()
+  void OnSolutionGetState(Entity<SolutionComponent> ent, ref ComponentGetState args)
+  void OnSolutionHandleState(Entity<SolutionComponent> ent, ref ComponentHandleState args)
+  bool TryGetSolutionFill(EntityPrototype entProto, [NotNullWhen(true)] out EntProtoId[]? fill)
+  [protected] void UpdateAppearance(Entity<AppearanceComponent?> container, Entity<SolutionComponent> soln)
+  void OnSolutionInit(Entity<SolutionComponent> entity, ref MapInitEvent args)
+  void OnSolutionShutdown(Entity<SolutionComponent> entity, ref ComponentShutdown args)
+  void OnExamineSolution(Entity<ExaminableSolutionComponent> entity, ref ExaminedEvent args)
+  ExaminedVolumeDisplay HalfEmptyOrHalfFull(EntityUid? examiner = null)
+  void OnSolutionExaminableVerb(Entity<ExaminableSolutionComponent> entity, ref GetVerbsEvent<ExamineVerb> args)
+  FormattedMessage GetSolutionExamine(Solution solution)
+  bool CanSeeHiddenSolution(Entity<ExaminableSolutionComponent> entity, EntityUid examiner)
+  void OnManagerInit(Entity<SolutionManagerComponent> entity, ref MapInitEvent args)
+  void InitializeManager(Entity<SolutionManagerComponent> entity)
+  void OnManagerShutdown(Entity<SolutionManagerComponent> entity, ref ComponentShutdown args)
+  void OnSolutionAdded(Entity<SolutionManagerComponent> entity, ref EntInsertedIntoContainerMessage args)
+  void OnSolutionRemoved(Entity<SolutionManagerComponent> entity, ref EntRemovedFromContainerMessage args)
+  Entity<SolutionComponent> CreateDefaultSolution(Entity<SolutionManagerComponent> entity, string name)
+  Entity<SolutionComponent> CreateDefaultSolution(string name, Container container)
+  Entity<SolutionComponent> SpawnSolutionUninitialized(EntProtoId solution)

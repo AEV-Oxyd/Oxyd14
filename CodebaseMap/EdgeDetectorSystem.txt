@@ -1,0 +1,8 @@
+# EdgeDetectorSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/EdgeDetectorSystem.cs
+Deps: DeviceLinkSystem _deviceLink
+Sub: [EdgeDetectorComponent] ComponentInit->OnInit, [EdgeDetectorComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived
+## Internals
+  void OnInit(Entity<EdgeDetectorComponent> ent, ref ComponentInit args)
+  void OnSignalReceived(Entity<EdgeDetectorComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)

@@ -1,0 +1,10 @@
+# HitscanBasicRaycastSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Hitscan/Systems/HitscanBasicRaycastSystem.cs
+Deps: ISharedAdminLogManager _log, SharedContainerSystem _container, SharedPhysicsSystem _physics, SharedTransformSystem _transform
+Queries: BatteryAmmoProviderComponent _batteryAmmoQuery
+Sub: [HitscanBasicRaycastComponent] HitscanTraceEvent->OnHitscanFired
+Raise: AttemptHitscanRaycastFiredEvent, HitscanEvent, HitscanRaycastFiredEvent, HitscanRaycastStrikeEvent
+## Internals
+  void OnHitscanFired(Entity<HitscanBasicRaycastComponent> ent, ref HitscanTraceEvent args)
+  void FireEffects(EntityCoordinates fromCoordinates, float distance, Angle shotAngle, EntityUid gun)

@@ -1,0 +1,8 @@
+# DangerousActionSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/DangerousActionSystem.cs
+Queries: PacifiedComponent _pacifiedQuery
+Sub: [DangerousActionComponent] ActionAttemptEvent->OnAttempt
+## Internals
+  void Initialize()
+  void OnAttempt(Entity<DangerousActionComponent> ent, ref ActionAttemptEvent args)

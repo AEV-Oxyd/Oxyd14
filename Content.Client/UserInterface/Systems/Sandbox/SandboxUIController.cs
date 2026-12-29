@@ -39,7 +39,7 @@ public sealed partial class SandboxUIController : UIController, IOnStateChanged<
 
     // TODO hud refactor cache
     private OxydEntitySpawningUIController EntitySpawningController => UIManager.GetUIController<OxydEntitySpawningUIController>();
-    private TileSpawningUIController TileSpawningController => UIManager.GetUIController<TileSpawningUIController>();
+    private OxydTileSpawningUIController TileSpawningController => UIManager.GetUIController<OxydTileSpawningUIController>();
     private DecalPlacerUIController DecalPlacerController => UIManager.GetUIController<DecalPlacerUIController>();
 
     private MenuButton? SandboxButton => UIManager.GetActiveUIWidgetOrNull<MenuBar.Widgets.GameTopMenuBar>()?.SandboxButton;

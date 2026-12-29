@@ -1,0 +1,21 @@
+# WeldableSystem | Tools
+Files:
+  [Shared] Content.Shared/Tools/Systems/WeldableSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, SharedAppearanceSystem _appearance, SharedPhysicsSystem _physics, SharedToolSystem _toolSystem
+Queries: WeldableComponent _query
+Sub: [LayerChangeOnWeldComponent] WeldableChangedEvent->OnWeldChanged, [WeldableComponent] ComponentInit->OnMapInit, [WeldableComponent] ExaminedEvent->OnExamine, [WeldableComponent] InteractUsingEvent->OnInteractUsing, [WeldableComponent] WeldFinishedEvent->OnWeldFinished
+Raise: WeldableAttemptEvent, WeldableChangedEvent
+## Public
+  bool IsWelded(EntityUid uid, WeldableComponent? component = null)
+  void SetWeldedState(EntityUid uid, bool state, WeldableComponent? component = null)
+  void SetWeldingTime(EntityUid uid, TimeSpan time, WeldableComponent? component = null)
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<WeldableComponent> ent, ref ComponentInit args)
+  void OnExamine(EntityUid uid, WeldableComponent component, ExaminedEvent args)
+  void OnInteractUsing(EntityUid uid, WeldableComponent component, InteractUsingEvent args)
+  bool CanWeld(EntityUid uid, EntityUid tool, EntityUid user, WeldableComponent? component = null)
+  bool TryWeld(EntityUid uid, EntityUid tool, EntityUid user, WeldableComponent? component = null)
+  void OnWeldFinished(EntityUid uid, WeldableComponent component, WeldFinishedEvent args)
+  void OnWeldChanged(EntityUid uid, LayerChangeOnWeldComponent component, ref WeldableChangedEvent args)
+  void UpdateAppearance(EntityUid uid, WeldableComponent? component = null)

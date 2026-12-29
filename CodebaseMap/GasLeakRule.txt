@@ -1,0 +1,9 @@
+# GasLeakRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/GasLeakRule.cs
+Deps: AtmosphereSystem _atmosphere, IGameTiming _timing
+## Internals
+  [protected] void Started(Entity<GasLeakRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void ActiveTick(EntityUid uid, GasLeakRuleComponent component, GameRuleComponent gameRule, float frameTime)
+  [protected] void Ended(Entity<GasLeakRuleComponent> rule, ref GameRuleEndedEvent args)
+  void Spark(Entity<GasLeakRuleComponent> rule)

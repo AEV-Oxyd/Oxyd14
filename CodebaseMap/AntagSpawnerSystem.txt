@@ -1,0 +1,7 @@
+# AntagSpawnerSystem | Antag
+Files:
+  [Server] Content.Server/Antag/AntagSpawnerSystem.cs
+Sub: [AntagSpawnerComponent] AntagSelectEntityEvent->OnSelectEntity
+## Internals
+  void Initialize()
+  void OnSelectEntity(Entity<AntagSpawnerComponent> ent, ref AntagSelectEntityEvent args)

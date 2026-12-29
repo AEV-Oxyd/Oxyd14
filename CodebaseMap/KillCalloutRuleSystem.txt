@@ -1,0 +1,11 @@
+# KillCalloutRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/KillCalloutRuleSystem.cs
+Deps: IChatManager _chatManager, IPlayerManager _playerManager, IRobustRandom _random
+Sub: KillReportedEvent->OnKillReported
+## Internals
+  void Initialize()
+  void OnKillReported(ref KillReportedEvent ev)
+  string GetCallout(KillCalloutRuleComponent component, KillReportedEvent ev)
+  string GetCalloutName(KillSource source)
+  string GetCalloutName(EntityUid source)

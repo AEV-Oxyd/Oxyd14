@@ -3,12 +3,14 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Shuttles.Systems;
 using Prometheus;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Player;
 using DependencyAttribute = Robust.Shared.IoC.DependencyAttribute;
 using DroneConsoleComponent = Content.Server.Shuttles.DroneConsoleComponent;
@@ -26,6 +28,8 @@ public sealed partial class MoverController : SharedMoverController
     [Dependency] private EntityQuery<ActiveInputMoverComponent> _activeQuery = default!;
     [Dependency] private EntityQuery<DroneConsoleComponent> _droneQuery = default!;
     [Dependency] private EntityQuery<ShuttleComponent> _shuttleQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridDeckComponent> _multiZDeckQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridComponent> _multiZGridQuery = default!;
 
     private Dictionary<EntityUid, (ShuttleComponent, List<(EntityUid, PilotComponent, InputMoverComponent, TransformComponent)>)> _shuttlePilots = new();
 
@@ -389,10 +393,23 @@ public sealed partial class MoverController : SharedMoverController
                 !shuttleComponent.Enabled)
                 continue;
 
-            if (!newPilots.TryGetValue(gridId.Value, out var pilots))
+            var bucketGridId = gridId.Value;
+            var bucketShuttle = shuttleComponent;
+            if (_multiZDeckQuery.TryComp(gridId.Value, out var pilotDeck) &&
+                _multiZGridQuery.TryComp(pilotDeck.AssemblyUid, out var pilotAssembly) &&
+                pilotAssembly.IsShip &&
+                pilotAssembly.Decks.Count >= 2 &&
+                pilotAssembly.MasterDeck.IsValid() &&
+                _shuttleQuery.TryComp(pilotAssembly.MasterDeck, out var masterShuttle))
             {
-                pilots = (shuttleComponent, new List<(EntityUid, PilotComponent, InputMoverComponent, TransformComponent)>());
-                newPilots[gridId.Value] = pilots;
+                bucketGridId = pilotAssembly.MasterDeck;
+                bucketShuttle = masterShuttle;
+            }
+
+            if (!newPilots.TryGetValue(bucketGridId, out var pilots))
+            {
+                pilots = (bucketShuttle, new List<(EntityUid, PilotComponent, InputMoverComponent, TransformComponent)>());
+                newPilots[bucketGridId] = pilots;
             }
 
             pilots.Item2.Add((uid, pilot, mover, xform));
@@ -404,7 +421,7 @@ public sealed partial class MoverController : SharedMoverController
             if (newPilots.ContainsKey(shuttleUid) || CanPilot(shuttleUid))
                 continue;
 
-            _thruster.DisableLinearThrusters(shuttle);
+            DisableLinearThrustersForShip(shuttleUid, shuttle);
         }
 
         _shuttlePilots = newPilots;
@@ -417,6 +434,43 @@ public sealed partial class MoverController : SharedMoverController
                 continue;
 
             var shuttleNorthAngle = TransformSystem.GetWorldRotation(shuttleUid, XformQuery);
+
+            // Aggregate thrust & composite inertia across all decks if this is a multi-Z ship
+            MultiZGridComponent? shipAssembly = null;
+            Span<float> effectiveLinearThrust = stackalloc float[4];
+            var effectiveAngularThrust = shuttle.AngularThrust;
+            var effectiveInvMass = body.InvMass;
+            var effectiveInvI = body.InvI;
+
+            for (var i = 0; i < 4; i++)
+                effectiveLinearThrust[i] = shuttle.LinearThrust[i];
+
+            if (_multiZDeckQuery.TryComp(shuttleUid, out var shipDeck) &&
+                _multiZGridQuery.TryComp(shipDeck.AssemblyUid, out var asm) &&
+                asm.IsShip &&
+                asm.Decks.Count >= 2)
+            {
+                shipAssembly = asm;
+                effectiveLinearThrust.Clear();
+                effectiveAngularThrust = 0f;
+
+                for (var d = 0; d < asm.SortedDecks.Count; d++)
+                {
+                    var (_, deckUid) = asm.SortedDecks[d];
+                    if (!_shuttleQuery.TryComp(deckUid, out var deckShuttle) || !deckShuttle.Enabled)
+                        continue;
+
+                    for (var i = 0; i < 4; i++)
+                        effectiveLinearThrust[i] += deckShuttle.LinearThrust[i];
+
+                    effectiveAngularThrust += deckShuttle.AngularThrust;
+                }
+
+                if (asm.TotalMass > 1e-4f)
+                    effectiveInvMass = 1f / asm.TotalMass;
+                if (asm.TotalInertia > 1e-4f)
+                    effectiveInvI = 1f / asm.TotalInertia;
+            }
 
             // Collate movement linear and angular inputs together
             var linearInput = Vector2.Zero;
@@ -469,66 +523,66 @@ public sealed partial class MoverController : SharedMoverController
 
                     if (shuttleVelocity.X < 0f)
                     {
-                        _thruster.DisableLinearThrustDirection(shuttle, DirectionFlag.West);
+                        DisableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.West);
 
                         if (shuttleVelocity.X < -appearanceThreshold)
-                            _thruster.EnableLinearThrustDirection(shuttle, DirectionFlag.East);
+                            EnableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.East);
 
                         var index = (int) Math.Log2((int) DirectionFlag.East);
-                        force.X += shuttle.LinearThrust[index];
+                        force.X += effectiveLinearThrust[index];
                     }
                     else if (shuttleVelocity.X > 0f)
                     {
-                        _thruster.DisableLinearThrustDirection(shuttle, DirectionFlag.East);
+                        DisableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.East);
 
                         if (shuttleVelocity.X > appearanceThreshold)
-                            _thruster.EnableLinearThrustDirection(shuttle, DirectionFlag.West);
+                            EnableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.West);
 
                         var index = (int) Math.Log2((int) DirectionFlag.West);
-                        force.X -= shuttle.LinearThrust[index];
+                        force.X -= effectiveLinearThrust[index];
                     }
 
                     if (shuttleVelocity.Y < 0f)
                     {
-                        _thruster.DisableLinearThrustDirection(shuttle, DirectionFlag.South);
+                        DisableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.South);
 
                         if (shuttleVelocity.Y < -appearanceThreshold)
-                            _thruster.EnableLinearThrustDirection(shuttle, DirectionFlag.North);
+                            EnableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.North);
 
                         var index = (int) Math.Log2((int) DirectionFlag.North);
-                        force.Y += shuttle.LinearThrust[index];
+                        force.Y += effectiveLinearThrust[index];
                     }
                     else if (shuttleVelocity.Y > 0f)
                     {
-                        _thruster.DisableLinearThrustDirection(shuttle, DirectionFlag.North);
+                        DisableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.North);
 
                         if (shuttleVelocity.Y > appearanceThreshold)
-                            _thruster.EnableLinearThrustDirection(shuttle, DirectionFlag.South);
+                            EnableLinearThrustDirectionForShip(shipAssembly, shuttle, DirectionFlag.South);
 
                         var index = (int) Math.Log2((int) DirectionFlag.South);
-                        force.Y -= shuttle.LinearThrust[index];
+                        force.Y -= effectiveLinearThrust[index];
                     }
 
                     var impulse = force * brakeInput * ShuttleComponent.BrakeCoefficient;
                     impulse = shuttleNorthAngle.RotateVec(impulse);
-                    var forceMul = frameTime * body.InvMass;
+                    var forceMul = frameTime * effectiveInvMass;
                     var maxVelocity = (-body.LinearVelocity).Length() / forceMul;
 
                     // Don't overshoot
                     if (impulse.Length() > maxVelocity)
                         impulse = impulse.Normalized() * maxVelocity;
 
-                    PhysicsSystem.ApplyForce(shuttleUid, impulse, body: body);
+                    ApplyLinearForceForShip(shipAssembly, shuttleUid, body, impulse);
                 }
                 else
                 {
-                    _thruster.DisableLinearThrusters(shuttle);
+                    DisableLinearThrustersForShip(shuttleUid, shuttle);
                 }
 
                 if (body.AngularVelocity != 0f)
                 {
-                    var torque = shuttle.AngularThrust * brakeInput * (body.AngularVelocity > 0f ? -1f : 1f) * ShuttleComponent.BrakeCoefficient;
-                    var torqueMul = body.InvI * frameTime;
+                    var torque = effectiveAngularThrust * brakeInput * (body.AngularVelocity > 0f ? -1f : 1f) * ShuttleComponent.BrakeCoefficient;
+                    var torqueMul = effectiveInvI * frameTime;
 
                     if (body.AngularVelocity > 0f)
                     {
@@ -542,25 +596,25 @@ public sealed partial class MoverController : SharedMoverController
                     if (!torque.Equals(0f))
                     {
                         PhysicsSystem.ApplyTorque(shuttleUid, torque, body: body);
-                        _thruster.SetAngularThrustVisualState(shuttle, true);
+                        SetAngularThrustVisualStateForShip(shipAssembly, shuttle, true);
                     }
                 }
                 else
                 {
-                    _thruster.SetAngularThrustVisualState(shuttle, false);
+                    SetAngularThrustVisualStateForShip(shipAssembly, shuttle, false);
                 }
             }
 
             if (linearInput.Length().Equals(0f))
             {
-                PhysicsSystem.SetSleepingAllowed(shuttleUid, body, true);
+                SetSleepingAllowedForShip(shipAssembly, shuttleUid, body, true);
 
                 if (brakeInput.Equals(0f))
-                    _thruster.DisableLinearThrusters(shuttle);
+                    DisableLinearThrustersForShip(shuttleUid, shuttle);
             }
             else
             {
-                PhysicsSystem.SetSleepingAllowed(shuttleUid, body, false);
+                SetSleepingAllowedForShip(shipAssembly, shuttleUid, body, false);
                 var angle = linearInput.ToWorldAngle();
                 var linearDir = angle.GetDir();
                 var dockFlag = linearDir.AsFlag();
@@ -583,13 +637,13 @@ public sealed partial class MoverController : SharedMoverController
 
                     if ((dir & dockFlag) == 0x0)
                     {
-                        _thruster.DisableLinearThrustDirection(shuttle, dir);
+                        DisableLinearThrustDirectionForShip(shipAssembly, shuttle, dir);
                         continue;
                     }
 
                     var force = Vector2.Zero;
                     var index = (int) Math.Log2((int) dir);
-                    var thrust = shuttle.LinearThrust[index];
+                    var thrust = effectiveLinearThrust[index];
 
                     switch (dir)
                     {
@@ -609,12 +663,12 @@ public sealed partial class MoverController : SharedMoverController
                             throw new ArgumentOutOfRangeException($"Attempted to apply thrust to shuttle {shuttleUid} along invalid dir {dir}.");
                     }
 
-                    _thruster.EnableLinearThrustDirection(shuttle, dir);
+                    EnableLinearThrustDirectionForShip(shipAssembly, shuttle, dir);
                     var impulse = force * linearInput.Length();
                     totalForce += impulse;
                 }
 
-                var forceMul = frameTime * body.InvMass;
+                var forceMul = frameTime * effectiveInvMass;
 
                 var localVel = (-shuttleNorthAngle).RotateVec(body.LinearVelocity);
                 var maxVelocity = ObtainMaxVel(localVel, shuttle); // max for current travel dir
@@ -634,24 +688,24 @@ public sealed partial class MoverController : SharedMoverController
                 finalForce = shuttleNorthAngle.RotateVec(finalForce);
 
                 if (finalForce.Length() > 0f)
-                    PhysicsSystem.ApplyForce(shuttleUid, finalForce, body: body);
+                    ApplyLinearForceForShip(shipAssembly, shuttleUid, body, finalForce);
             }
 
             if (MathHelper.CloseTo(angularInput, 0f))
             {
-                PhysicsSystem.SetSleepingAllowed(shuttleUid, body, true);
+                SetSleepingAllowedForShip(shipAssembly, shuttleUid, body, true);
 
                 if (brakeInput <= 0f)
-                    _thruster.SetAngularThrustVisualState(shuttle, false);
+                    SetAngularThrustVisualStateForShip(shipAssembly, shuttle, false);
             }
             else
             {
-                PhysicsSystem.SetSleepingAllowed(shuttleUid, body, false);
-                var torque = shuttle.AngularThrust * -angularInput;
+                SetSleepingAllowedForShip(shipAssembly, shuttleUid, body, false);
+                var torque = effectiveAngularThrust * -angularInput;
 
                 // Need to cap the velocity if 1 tick of input brings us over cap so we don't continuously
                 // edge onto the cap over and over.
-                var torqueMul = body.InvI * frameTime;
+                var torqueMul = effectiveInvI * frameTime;
 
                 torque = Math.Clamp(torque,
                     (-ShuttleComponent.MaxAngularVelocity - body.AngularVelocity) / torqueMul,
@@ -660,9 +714,108 @@ public sealed partial class MoverController : SharedMoverController
                 if (!torque.Equals(0f))
                 {
                     PhysicsSystem.ApplyTorque(shuttleUid, torque, body: body);
-                    _thruster.SetAngularThrustVisualState(shuttle, true);
+                    SetAngularThrustVisualStateForShip(shipAssembly, shuttle, true);
                 }
             }
+        }
+    }
+
+    private void ApplyLinearForceForShip(MultiZGridComponent? assembly, EntityUid shuttleUid, PhysicsComponent body, Vector2 force)
+    {
+        if (assembly == null || assembly.TotalMass <= 1e-4f)
+        {
+            PhysicsSystem.ApplyForce(shuttleUid, force, body: body);
+            return;
+        }
+
+        // Distribute force proportionally by deck mass so sum(r_k x F_k) == 0 identically (zero parasitic spin)
+        var invTotalMass = 1f / assembly.TotalMass;
+        for (var i = 0; i < assembly.SortedDecks.Count; i++)
+        {
+            var (_, deckUid) = assembly.SortedDecks[i];
+            if (!PhysicsQuery.TryComp(deckUid, out var deckBody) || deckBody.Mass <= 0f)
+                continue;
+
+            var deckMass = deckBody.FixturesMass > 0f ? deckBody.FixturesMass : deckBody.Mass;
+            PhysicsSystem.ApplyForce(deckUid, force * (deckMass * invTotalMass), body: deckBody);
+        }
+    }
+
+    private void SetSleepingAllowedForShip(MultiZGridComponent? assembly, EntityUid shuttleUid, PhysicsComponent body, bool allowed)
+    {
+        if (assembly == null)
+        {
+            PhysicsSystem.SetSleepingAllowed(shuttleUid, body, allowed);
+            return;
+        }
+
+        for (var i = 0; i < assembly.SortedDecks.Count; i++)
+        {
+            var (_, deckUid) = assembly.SortedDecks[i];
+            if (PhysicsQuery.TryComp(deckUid, out var deckBody))
+                PhysicsSystem.SetSleepingAllowed(deckUid, deckBody, allowed);
+        }
+    }
+
+    private void EnableLinearThrustDirectionForShip(MultiZGridComponent? assembly, ShuttleComponent shuttle, DirectionFlag dir)
+    {
+        if (assembly == null)
+        {
+            _thruster.EnableLinearThrustDirection(shuttle, dir);
+            return;
+        }
+
+        for (var i = 0; i < assembly.SortedDecks.Count; i++)
+        {
+            if (_shuttleQuery.TryComp(assembly.SortedDecks[i].GridUid, out var deckShuttle))
+                _thruster.EnableLinearThrustDirection(deckShuttle, dir);
+        }
+    }
+
+    private void DisableLinearThrustDirectionForShip(MultiZGridComponent? assembly, ShuttleComponent shuttle, DirectionFlag dir)
+    {
+        if (assembly == null)
+        {
+            _thruster.DisableLinearThrustDirection(shuttle, dir);
+            return;
+        }
+
+        for (var i = 0; i < assembly.SortedDecks.Count; i++)
+        {
+            if (_shuttleQuery.TryComp(assembly.SortedDecks[i].GridUid, out var deckShuttle))
+                _thruster.DisableLinearThrustDirection(deckShuttle, dir);
+        }
+    }
+
+    private void DisableLinearThrustersForShip(EntityUid shuttleUid, ShuttleComponent shuttle)
+    {
+        if (_multiZDeckQuery.TryComp(shuttleUid, out var deck) &&
+            _multiZGridQuery.TryComp(deck.AssemblyUid, out var assembly) &&
+            assembly.IsShip)
+        {
+            for (var i = 0; i < assembly.SortedDecks.Count; i++)
+            {
+                if (_shuttleQuery.TryComp(assembly.SortedDecks[i].GridUid, out var deckShuttle))
+                    _thruster.DisableLinearThrusters(deckShuttle);
+            }
+            return;
+        }
+
+        _thruster.DisableLinearThrusters(shuttle);
+    }
+
+    private void SetAngularThrustVisualStateForShip(MultiZGridComponent? assembly, ShuttleComponent shuttle, bool state)
+    {
+        if (assembly == null)
+        {
+            _thruster.SetAngularThrustVisualState(shuttle, state);
+            return;
+        }
+
+        for (var i = 0; i < assembly.SortedDecks.Count; i++)
+        {
+            if (_shuttleQuery.TryComp(assembly.SortedDecks[i].GridUid, out var deckShuttle))
+                _thruster.SetAngularThrustVisualState(deckShuttle, state);
         }
     }
 

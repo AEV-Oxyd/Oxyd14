@@ -1,0 +1,16 @@
+# IgnitionSourceSystem (IgnitionSourceSystem, SharedIgnitionSourceSystem) | IgnitionSource
+Files:
+  [Shared] Content.Shared/IgnitionSource/SharedIgnitionSourceSystem.cs
+  [Server] Content.Server/IgnitionSource/IgnitionSourceSystem.cs
+Deps: AtmosphereSystem _atmosphere, SharedMapSystem _map, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels, TurfSystem _turf
+Sub: [IgnitionSourceComponent] IgnitionEvent->OnIgnitionEvent, [IgnitionSourceComponent] IsHotEvent->OnIsHot, [ItemToggleHotComponent] ItemToggledEvent->OnItemToggle
+## Public
+  void SetIgnited(Entity<IgnitionSourceComponent?> ent, bool ignited = true) // Simply sets the ignited field to the ignited param.
+## Internals
+[Shared]
+  void Initialize()
+  void OnIsHot(Entity<IgnitionSourceComponent> ent, ref IsHotEvent args)
+  void OnItemToggle(Entity<ItemToggleHotComponent> ent, ref ItemToggledEvent args)
+  void OnIgnitionEvent(Entity<IgnitionSourceComponent> ent, ref IgnitionEvent args)
+[Server]
+  void Update(float frameTime)

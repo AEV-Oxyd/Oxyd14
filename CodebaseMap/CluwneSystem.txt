@@ -1,0 +1,11 @@
+# CluwneSystem | Cluwne
+Files:
+  [Server] Content.Server/Cluwne/CluwneSystem.cs
+Deps: AutoEmoteSystem _autoEmote, ChatSystem _chat, DamageableSystem _damageableSystem, IRobustRandom _robustRandom, NameModifierSystem _nameMod, OutfitSystem _outfitSystem, PopupSystem _popupSystem, SharedAudioSystem _audio, SharedStunSystem _stunSystem, StatusEffectsSystem _statusEffects
+Sub: [CluwneComponent] ComponentStartup->OnComponentStartup, [CluwneComponent] EmoteEvent->OnEmote, [CluwneComponent] MobStateChangedEvent->OnMobState, [CluwneComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers
+## Internals
+  void Initialize()
+  void OnMobState(Entity<CluwneComponent> ent, ref MobStateChangedEvent args)
+  void OnComponentStartup(Entity<CluwneComponent> ent, ref ComponentStartup args)
+  void OnEmote(Entity<CluwneComponent> ent, ref EmoteEvent args)
+  void OnRefreshNameModifiers(Entity<CluwneComponent> ent, ref RefreshNameModifiersEvent args)

@@ -1,0 +1,20 @@
+# BarotraumaSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/BarotraumaSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, DamageableSystem _damageableSystem, IAdminLogManager _adminLogger, InventorySystem _inventorySystem
+Sub: [BarotraumaComponent] MapInitEvent->OnBarotraumaInit, [PressureProtectionComponent] ComponentRemove->OnUpdateResistance, [PressureProtectionComponent] ComponentStartup->OnUpdateResistance, [PressureProtectionComponent] GotEquippedEvent->OnPressureProtectionEquipped, [PressureProtectionComponent] GotUnequippedEvent->OnPressureProtectionUnequipped
+Raise: GetPressureProtectionValuesEvent
+## Public
+  float GetFeltLowPressure(EntityUid uid, BarotraumaComponent barotrauma, float environmentPressure) // Returns adjusted pressure after having applied resistances from equipment and innate (i...
+  float GetFeltHighPressure(EntityUid uid, BarotraumaComponent barotrauma, float environmentPressure) // Returns adjusted pressure after having applied resistances from equipment and innate (i...
+  void RefreshPressureImmunity(EntityUid uid, BarotraumaComponent? barotrauma = null) // Refreshes whether the entity is immune to pressure damage.
+  bool TryGetPressureProtectionValues(Entity<PressureProtectionComponent?> ent, [NotNullWhen(true)] out float? highMultiplier, [NotNullWhen(true)] out float? highModifier, [NotNullWhen(true)] out float? lowMultiplier, [NotNullWhen(true)] out float? lowModifier)
+## Internals
+  void Initialize()
+  void OnBarotraumaInit(Entity<BarotraumaComponent> ent, ref MapInitEvent args)
+  void OnUpdateResistance(EntityUid uid, PressureProtectionComponent pressureProtection, EntityEventArgs args)
+  void OnPressureProtectionEquipped(EntityUid uid, PressureProtectionComponent pressureProtection, GotEquippedEvent args)
+  void OnPressureProtectionUnequipped(EntityUid uid, PressureProtectionComponent pressureProtection, GotUnequippedEvent args)
+  void UpdateCachedResistances(EntityUid uid, BarotraumaComponent barotrauma)
+  void Update(float frameTime)
+  void SetPressureState(EntityUid uid, BarotraumaComponent barotrauma, sbyte state)

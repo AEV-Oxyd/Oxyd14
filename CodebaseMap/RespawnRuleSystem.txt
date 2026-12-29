@@ -1,0 +1,14 @@
+# RespawnRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/RespawnRuleSystem.cs
+Deps: IChatManager _chatManager, IGameTiming _timing, IPlayerManager _playerManager, ServerStationSystem _station
+Sub: MobStateChangedEvent->OnMobStateChanged, SuicideEvent->OnSuicide
+## Public
+  bool RespawnPlayer(Entity<ActorComponent> player, Entity<RespawnTrackerComponent> respawnTracker) // Attempts to directly respawn a player, skipping the lobby screen.
+  void AddToTracker(Entity<ActorComponent?> player, Entity<RespawnTrackerComponent?> respawnTracker) // Adds a given player to the respawn tracker, ensuring that they are respawned if they die.
+  void AddToTracker(NetUserId id, Entity<RespawnTrackerComponent> tracker) // Adds a given player to the respawn tracker, ensuring that they are respawned if they die.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnSuicide(SuicideEvent ev)
+  void OnMobStateChanged(MobStateChangedEvent args)

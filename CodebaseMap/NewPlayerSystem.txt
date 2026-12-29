@@ -1,0 +1,17 @@
+# NewPlayerSystem | NewPlayer
+Files:
+  [Server] Content.Server/NewPlayer/NewPlayerSystem.cs
+  [Client] Content.Client/NewPlayer/ShowNewPlayerIconSystem.cs
+Deps: IConfigurationManager _config/_configManager, PlayTimeTrackingManager _playtimeManager, WhitelistManager _whitelistManager
+Queries: ShowNewPlayerIconComponent _showPlayerIconQuery
+Sub: PlayerSpawnCompleteEvent->OnPlayerSpawnComplete, [GhostComponent] PlayerAttachedEvent->OnPlayerAttachedEvent, [NewPlayerIconComponent] ComponentGetStateAttemptEvent->OnNewPlayerGetStateAttempt, [NewPlayerIconComponent] GetStatusIconsEvent->GetNewPlayerIcon, [ShowNewPlayerIconComponent] ComponentStartup->OnComponentStartup
+## Internals
+[Server]
+  void Initialize()
+  void OnNewPlayerGetStateAttempt(Entity<NewPlayerIconComponent> entity, ref ComponentGetStateAttemptEvent args)
+  void OnComponentStartup(Entity<ShowNewPlayerIconComponent> entity, ref ComponentStartup args)
+  void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent ev)
+  void OnPlayerAttachedEvent(Entity<GhostComponent> ent, ref PlayerAttachedEvent ev)
+[Client]
+  void Initialize()
+  void GetNewPlayerIcon(Entity<NewPlayerIconComponent> ent, ref GetStatusIconsEvent args)

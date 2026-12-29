@@ -1,0 +1,6 @@
+# XAECreateGasSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAECreateGasSystem.cs
+Deps: AtmosphereSystem _atmosphere, MapSystem _map, TransformSystem _transform
+## Internals
+  [protected] void OnActivated(Entity<XAECreateGasComponent> ent, ref XenoArtifactNodeActivatedEvent args)

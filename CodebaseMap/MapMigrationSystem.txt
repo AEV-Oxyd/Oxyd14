@@ -1,0 +1,9 @@
+# MapMigrationSystem | Maps
+Files:
+  [Server] Content.Server/Maps/MapMigrationSystem.cs
+Deps: IResourceManager _resMan
+Sub: BeforeEntityReadEvent->OnBeforeReadEvent
+## Internals
+  void Initialize()
+  bool TryReadFile([NotNullWhen(true)] out MappingDataNode? mappings)
+  void OnBeforeReadEvent(BeforeEntityReadEvent ev)

@@ -1,0 +1,18 @@
+# GlueSystem | Glue
+Files:
+  [Shared] Content.Shared/Glue/GlueSystem.cs
+Deps: IGameTiming _timing, ISharedAdminLogManager _adminLogger, NameModifierSystem _nameMod, OpenableSystem _openable, SharedAudioSystem _audio, SharedContainerSystem _container, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer
+Sub: [GlueComponent] AfterInteractEvent->OnInteract, [GlueComponent] GetVerbsEvent<UtilityVerb>->OnUtilityVerb, [GluedComponent] ComponentInit->OnGluedInit, [GluedComponent] GotEquippedHandEvent->OnHandPickUp, [GluedComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers, [GluedImmuneComponent] GluedEffectAttemptEvent->OnGluedEffectAttemptEvent, [GluedImmuneComponent] InventoryRelayedEvent<GluedEffectAttemptEvent>->OnGluedEffectAttemptEvent
+Raise: GluedEffectAttemptEvent
+## Internals
+  void Initialize()
+  void OnInteract(Entity<GlueComponent> entity, ref AfterInteractEvent args)
+  void OnUtilityVerb(Entity<GlueComponent> entity, ref GetVerbsEvent<UtilityVerb> args)
+  void OnGluedInit(Entity<GluedComponent> entity, ref ComponentInit args)
+  void OnHandPickUp(Entity<GluedComponent> entity, ref GotEquippedHandEvent args)
+  void OnRefreshNameModifiers(Entity<GluedComponent> entity, ref RefreshNameModifiersEvent args)
+  void OnGluedEffectAttemptEvent(Entity<GluedImmuneComponent> entity, ref GluedEffectAttemptEvent args)
+  void OnGluedEffectAttemptEvent(Entity<GluedImmuneComponent> entity, ref InventoryRelayedEvent<GluedEffectAttemptEvent> args)
+  bool TryGlue(Entity<GlueComponent> entity, EntityUid target, EntityUid actor)
+  void Update(float frameTime)
+  void PerformGluedEffect(Entity<GluedComponent> entity, EntityUid user)

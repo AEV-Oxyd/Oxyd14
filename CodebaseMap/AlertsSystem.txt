@@ -1,0 +1,35 @@
+# AlertsSystem | Alert
+Files:
+  [Shared] Content.Shared/Alert/AlertsSystem.cs
+Deps: IGameTiming _timing
+Queries: AlertsComponent _alertsQuery
+Sub: ClickAlertEvent->HandleClickAlert, PrototypesReloadedEventArgs->HandlePrototypesReloaded, [AlertAutoRemoveComponent] EntityUnpausedEvent->OnAutoRemoveUnPaused, [AlertsComponent] ComponentShutdown->HandleComponentShutdown, [AlertsComponent] ComponentStartup->HandleComponentStartup, [AlertsComponent] PlayerAttachedEvent->OnPlayerAttached
+Raise: AlertSyncEvent
+## Public
+  IReadOnlyDictionary<AlertKey, AlertState>? GetActiveAlerts(Entity<AlertsComponent?> entity)
+  short GetSeverityRange(ProtoId<AlertPrototype> alertType)
+  short GetMaxSeverity(ProtoId<AlertPrototype> alertType)
+  short GetMinSeverity(ProtoId<AlertPrototype> alertType)
+  bool IsShowingAlert(Entity<AlertsComponent?> entity, ProtoId<AlertPrototype> alertType)
+  bool IsShowingAlertCategory(Entity<AlertsComponent?> entity, ProtoId<AlertCategoryPrototype> alertCategory) // true iff an alert of the indicated alert category is currently showing
+  bool TryGetAlertState(Entity<AlertsComponent?> entity, AlertKey key, out AlertState alertState)
+  void ShowAlert(Entity<AlertsComponent?> entity, ProtoId<AlertPrototype> alertType, short? severity = null, (TimeSpan, TimeSpan)? cooldown = null, bool autoRemove = false, bool showCooldown = true) // Shows the alert. If the alert or another alert of the same category is already showing,...
+  void ShowAlert(Entity<AlertsComponent?> entity, AlertState state)
+  void UpdateAlert(Entity<AlertsComponent?> entity, ProtoId<AlertPrototype> alertType, short? severity = null, TimeSpan? cooldown = null, bool autoRemove = false, bool showCooldown = true) // An alternative to show alert with different behavior if an alert already exists.
+  void ClearAlertCategory(Entity<AlertsComponent?> entity, ProtoId<AlertCategoryPrototype> category) // Clear the alert with the given category, if one is currently showing.
+  void ClearAlert(Entity<AlertsComponent?> entity, ProtoId<AlertPrototype> alertType) // Clear the alert of the given type if it is currently showing.
+  [protected] void AfterShowAlert(Entity<AlertsComponent> alerts) // Invoked after showing an alert prior to dirtying the component
+  [protected] void AfterClearAlert(Entity<AlertsComponent> alerts) // Invoked after clearing an alert prior to dirtying the component
+  [protected] void HandleComponentShutdown(EntityUid uid, AlertsComponent component, ref ComponentShutdown args)
+  [protected] void LoadPrototypes()
+  bool TryGet(ProtoId<AlertPrototype> alertType, [NotNullWhen(true)] out AlertPrototype? alert) // Tries to get the alert of the indicated type
+  [protected] void HandledAlert()
+  bool ActivateAlert(EntityUid user, AlertPrototype alert)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnAutoRemoveUnPaused(Entity<AlertAutoRemoveComponent> entity, ref EntityUnpausedEvent args)
+  void HandleComponentStartup(EntityUid uid, AlertsComponent component, ComponentStartup args)
+  void HandlePrototypesReloaded(PrototypesReloadedEventArgs obj)
+  void HandleClickAlert(ClickAlertEvent msg, EntitySessionEventArgs args)
+  void OnPlayerAttached(EntityUid uid, AlertsComponent component, PlayerAttachedEvent args)

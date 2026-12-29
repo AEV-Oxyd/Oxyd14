@@ -1,0 +1,34 @@
+# AtmosMonitoringConsoleSystem (AtmosMonitoringConsoleSystem, SharedAtmosMonitoringConsoleSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Consoles/SharedAtmosMonitoringConsoleSystem.cs
+  [Server] Content.Server/Atmos/Consoles/AtmosMonitoringConsoleSystem.cs
+  [Client] Content.Client/Atmos/Consoles/AtmosMonitoringConsoleSystem.cs
+Deps: IGameTiming _gameTiming, SharedMapSystem _sharedMapSystem, UserInterfaceSystem _userInterfaceSystem
+Sub: GridSplitEvent->OnGridSplit, PipeNodeGroupRemovedEvent->OnPipeNodeGroupRemoved, [AtmosMonitoringConsoleComponent] AnchorStateChangedEvent->OnConsoleAnchorChanged, [AtmosMonitoringConsoleComponent] ComponentGetState->OnGetState, [AtmosMonitoringConsoleComponent] ComponentHandleState->OnHandleState, [AtmosMonitoringConsoleComponent] ComponentInit->OnConsoleInit, [AtmosMonitoringConsoleComponent] EntParentChangedMessage->OnConsoleParentChanged, [AtmosMonitoringConsoleDeviceComponent] AtmosPipeColorChangedEvent->OnEntityPipeColorChanged, [AtmosMonitoringConsoleDeviceComponent] EntityTerminatingEvent->OnEntityShutdown, [AtmosMonitoringConsoleDeviceComponent] NodeGroupsRebuilt->OnEntityNodeGroupsRebuilt
+## Public
+  void UpdateUIState(EntityUid uid, AtmosMonitoringConsoleComponent component, TransformComponent xform)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetState(EntityUid uid, AtmosMonitoringConsoleComponent component, ref ComponentGetState args)
+[Server]
+  void Initialize()
+  void OnConsoleAnchorChanged(EntityUid uid, AtmosMonitoringConsoleComponent component, AnchorStateChangedEvent args)
+  void OnConsoleParentChanged(EntityUid uid, AtmosMonitoringConsoleComponent component, EntParentChangedMessage args)
+  void OnEntityNodeGroupsRebuilt(EntityUid uid, AtmosMonitoringConsoleDeviceComponent component, NodeGroupsRebuilt args)
+  void OnEntityPipeColorChanged(EntityUid uid, AtmosMonitoringConsoleDeviceComponent component, AtmosPipeColorChangedEvent args)
+  void OnEntityShutdown(EntityUid uid, AtmosMonitoringConsoleDeviceComponent component, EntityTerminatingEvent args)
+  void OnGridSplit(ref GridSplitEvent args)
+  AtmosMonitoringConsoleEntry? CreateAtmosMonitoringConsoleEntry(EntityUid uid, TransformComponent xform)
+  Dictionary<NetEntity, AtmosDeviceNavMapData> GetAllAtmosDeviceNavMapData(EntityUid gridUid)
+  bool TryGetAtmosDeviceNavMapData(EntityUid uid, AtmosMonitoringConsoleDeviceComponent component, TransformComponent xform, EntityUid gridUid, [NotNullWhen(true)] out AtmosDeviceNavMapData? device)
+  void RebuildAtmosPipeGrid(EntityUid gridUid, MapGridComponent grid)
+  void RebuildSingleTileOfPipeNetwork(EntityUid gridUid, MapGridComponent grid, EntityCoordinates coords)
+  void UpdateAtmosPipeChunk(EntityUid uid, NodeContainerComponent nodeContainer, AtmosPipeColorComponent pipeColor, int tileIdx, ref AtmosPipeChunk chunk, bool showAbsentConnections = true)
+  bool TryGettingFirstPipeNode(EntityUid uid, [NotNullWhen(true)] out PipeNode? pipeNode, [NotNullWhen(true)] out int? netId)
+  int GetPipeNodeNetId(PipeNode pipeNode)
+  void InitializeAtmosMonitoringDevice(EntityUid uid, AtmosMonitoringConsoleDeviceComponent component)
+  void ShutDownAtmosMonitoringEntity(EntityUid uid, AtmosMonitoringConsoleDeviceComponent component)
+[Client]
+  void Initialize()
+  void OnHandleState(EntityUid uid, AtmosMonitoringConsoleComponent component, ref ComponentHandleState args)

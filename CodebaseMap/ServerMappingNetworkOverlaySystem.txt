@@ -1,0 +1,47 @@
+# ServerMappingNetworkOverlaySystem | Mapping
+Files:
+  [Server] Content.Server/Mapping/ServerMappingNetworkOverlaySystem.{cs, Atmos.cs, AtmosGas.cs, Machines.cs}
+Deps: AirAlarmSystem _airAlarm, AtmosPipeColorSystem _pipeColor, AtmosphereSystem _atmosphere, BatterySystem _battery, DeviceGuidSystem _deviceGuid, DeviceListSystem _deviceList, GasVentPumpSystem _ventPump, GasVentScrubberSystem _ventScrubber, IAdminManager _admin, IGameTiming _timing, IPlayerManager _players, LabelSystem _labels, LockSystem _locks, NetworkRouterSystem _router, PointLightSystem _lights, PowerNetSystem _powerNet, SharedAirlockSystem _airlocks, SharedDoorSystem _doors, SharedMapSystem _maps, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels
+Queries: AirAlarmComponent _airAlarmQuery, AirlockComponent _airlockQuery, ApcComponent _apcQuery, ApcPowerProviderComponent _apcProviderQuery, ApcPowerReceiverComponent _apcReceiverQuery, AtmosDeviceComponent _atmosDeviceQuery, AtmosPipeColorComponent _pipeColorQuery, BatteryChargerComponent _chargerQuery, BatteryComponent _batteryQuery, BatteryDischargerComponent _dischargerQuery, CableComponent _cableQuery, ConveyorComponent _conveyorQuery, DeviceListComponent _deviceListQuery, DoorBoltComponent _doorBoltQuery, GasPipeSensorComponent _pipeSensorQuery, GasPressurePumpComponent _pressurePumpQuery, GasValveComponent _gasValveQuery, GasVentPumpComponent _ventQuery, GasVentScrubberComponent _scrubberQuery, GridAtmosphereComponent _gridAtmosQuery, LabelComponent _labelQuery, LinkedDeviceNetworkComponent _linkedDeviceQuery, LockComponent _lockQuery, MetaDataComponent _metaQuery, NetworkRouterComponent _routerQuery, NodeContainerComponent _nodeContainerQuery, PointLightComponent _pointLightQuery, PowerChargeComponent _powerChargeQuery, PowerConsumerComponent _consumerQuery, PowerMonitoringDeviceComponent _powerMonitorQuery, PowerNetworkBatteryComponent _netBatteryQuery, PowerStateComponent _powerStateQuery, PowerSupplierComponent _supplierQuery, SmesComponent _smesQuery, TransformComponent _xformQuery
+Sub: MappingColorAtmosNetEvent->OnColorAtmosNet, MappingConfigureAtmosDevicesEvent->OnConfigureAtmosDevices, MappingConfigureRouterEvent->OnConfigureRouter, MappingInspectMachineEvent->OnInspectMachine, MappingLinkAtmosDevicesToAlarmEvent->OnLinkAtmosDevicesToAlarm, MappingNetworkOverlayToggleEvent->OnToggleOverlay, MappingSetTileGasEvent->OnSetTileGas, MappingUpdateMachineConfigEvent->OnUpdateMachineConfig
+Raise: MappingConfigureAtmosDevicesResultEvent, MappingConfigureRouterResultEvent, MappingLinkAtmosDevicesToAlarmResultEvent, MappingSetTileGasResultEvent, MappingUpdateMachineConfigResultEvent
+## Internals
+  void PopulateAtmosDevices(MapId mapId, MappingNetworkOverlaySnapshotEvent snapshot, Dictionary<EntityUid, List<int>> devicePipeNets)
+  HashSet<MapId> CollectZNetworkMapIds(MapId mapId)
+  void PopulateAirAlarms(MapId mapId, MappingNetworkOverlaySnapshotEvent snapshot)
+  void OnLinkAtmosDevicesToAlarm(MappingLinkAtmosDevicesToAlarmEvent ev, EntitySessionEventArgs args)
+  void OnConfigureAtmosDevices(MappingConfigureAtmosDevicesEvent ev, EntitySessionEventArgs args)
+  void ApplyVentPatch(EntityUid uid, GasVentPumpComponent vent, MappingAtmosVentPatch patch)
+  void ApplyScrubberPatch(EntityUid uid, GasVentScrubberComponent scrubber, MappingAtmosScrubberPatch patch)
+  void PopulateAtmosGasTiles(MapId mapId, EntityUid viewer, MappingNetworkOverlaySnapshotEvent snapshot)
+  Color ComputeGasMixtureColor(GasMixture air, float pressureKpa)
+  Color GetGasDisplayColor(Gas gas)
+  void OnSetTileGas(MappingSetTileGasEvent ev, EntitySessionEventArgs args)
+  void PopulateMachineData(MapId mapId, MappingNetworkOverlaySnapshotEvent snapshot)
+  void OnInspectMachine(MappingInspectMachineEvent ev, EntitySessionEventArgs args)
+  void SendMachineInspectData(ICommonSession session, EntityUid uid)
+  void OnUpdateMachineConfig(MappingUpdateMachineConfigEvent ev, EntitySessionEventArgs args)
+  MappingMachineFieldEntry FloatField(string section, string key, string label, float value)
+  MappingMachineFieldEntry BoolField(string section, string key, string label, bool value)
+  void Initialize()
+  void Shutdown()
+  void Update(float frameTime)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
+  void OnToggleOverlay(MappingNetworkOverlayToggleEvent ev, EntitySessionEventArgs args)
+  void OnColorAtmosNet(MappingColorAtmosNetEvent ev, EntitySessionEventArgs args)
+  void OnConfigureRouter(MappingConfigureRouterEvent ev, EntitySessionEventArgs args)
+  bool IsAuthorized(ICommonSession session)
+  void SendSnapshot(ICommonSession session, MappingNetworkOverlayFlags flags)
+  void PopulatePowerData(MapId mapId, MappingNetworkOverlaySnapshotEvent snapshot)
+  bool ShouldReplacePowerAnchor((EntityUid Uid, string NodeName, bool IsCable) current, EntityUid candidateUid, string candidateNodeName, bool candidateIsCable)
+  void TryAddPowerHighlightDevice(EntityUid uid, Vector2 worldPos, bool isOnCurrentMap, int zDepth, List<MappingPowerDeviceData> devices)
+  bool TryClassifyPowerDevice(EntityUid uid, out MappingPowerDeviceKind kind)
+  void AccumulatePowerNodeMetrics(EntityUid uid, Vector2 worldPos, MapId currentMapId, bool isOnCurrentMap, MappingPowerVoltage voltage, IBasePowerNet? powerNet, MappingPowerNetData data, HashSet<EntityUid> seenConsumers, out float maxSupplyW, out float loadW)
+  float GetPotentialPowerDraw(EntityUid uid, float baseLoadW)
+  string GetEntityDisplayName(EntityUid uid)
+  void SortConsumers(List<MappingPowerConsumerData> consumers)
+  void PopulateAtmosData(MapId mapId, MappingNetworkOverlaySnapshotEvent snapshot)
+  void CollectNodeConnectionSegments(EntityUid uid, Vector2 worldPos, MapId mapId, Node node, HashSet<(int, int)> seenEdges, List<Vector2> segments)
+  void PopulateAdjacentFallbackSegments(List<Vector2> positions, List<Vector2> segments)
+  void PopulateRouterData(MapId mapId, MappingNetworkOverlaySnapshotEvent snapshot)
+  Vector2 ComputeCentroid(List<Vector2> points)

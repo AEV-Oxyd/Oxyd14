@@ -1,3 +1,4 @@
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Audio;
 using Content.Shared.CCVar;
@@ -27,6 +28,8 @@ public sealed partial class ShuttleSystem
     [Dependency] private EntityQuery<MovedByPressureComponent> _movedByPressureQuery = default!;
     [Dependency] private EntityQuery<ShuttleComponent> _shuttleQuery = default!;
     [Dependency] private EntityQuery<BroadphaseComponent> _broadphaseQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridDeckComponent> _multiZDeckQuery = default!;
+    [Dependency] private EntityQuery<MultiZGridComponent> _multiZGridQuery = default!;
 
     private bool _enabled;
     private float _minimumImpactInertia;
@@ -202,7 +205,9 @@ public sealed partial class ShuttleSystem
             jungleDiff *= dotProduct;
 
             // this is cursed but makes it so that collisions of small grid with large grid count the inertia as being approximately the small grid's
-            var effectiveInertiaMult = (ourBody.FixturesMass * otherBody.FixturesMass) / (ourBody.FixturesMass + otherBody.FixturesMass);
+            var ourTotalMass = GetCompositeImpactMass(args.OurEntity, ourBody);
+            var otherTotalMass = GetCompositeImpactMass(args.OtherEntity, otherBody);
+            var effectiveInertiaMult = (ourTotalMass * otherTotalMass) / MathF.Max(ourTotalMass + otherTotalMass, 1e-4f);
             var effectiveInertia = jungleDiff * effectiveInertiaMult;
 
             // TODO: squish damage so that a tiny splinter grid can't stop 2 big grids by being in the way
@@ -295,10 +300,36 @@ public sealed partial class ShuttleSystem
         if (destructive)
             ProcessImpactZone(ent, grid, tile, energy, deltaV.Normalized(), radius);
 
-        // throw every entity on the grid later in the tick, once, with every impact's velocity change
+        // throw every entity on the grid (and all sibling MultiZGrid decks!) later in the tick, once, with every impact's velocity change
         deltaV *= shoveFactor;
         _pendingGridThrows.TryGetValue(ent, out var pending);
         _pendingGridThrows[ent] = pending - deltaV;
+
+        if (_multiZDeckQuery.TryComp(ent.Owner, out var impactDeck) &&
+            _multiZGridQuery.TryComp(impactDeck.AssemblyUid, out var impactAssembly))
+        {
+            for (var d = 0; d < impactAssembly.SortedDecks.Count; d++)
+            {
+                var siblingUid = impactAssembly.SortedDecks[d].GridUid;
+                if (siblingUid == ent.Owner || TerminatingOrDeleted(siblingUid))
+                    continue;
+
+                _pendingGridThrows.TryGetValue(siblingUid, out var siblingPending);
+                _pendingGridThrows[siblingUid] = siblingPending - deltaV;
+            }
+        }
+    }
+
+    private float GetCompositeImpactMass(EntityUid gridUid, PhysicsComponent body)
+    {
+        if (_multiZDeckQuery.TryComp(gridUid, out var deck) &&
+            _multiZGridQuery.TryComp(deck.AssemblyUid, out var assembly) &&
+            assembly.TotalMass > 0f)
+        {
+            return assembly.TotalMass;
+        }
+
+        return body.FixturesMass;
     }
 
     /// <summary>

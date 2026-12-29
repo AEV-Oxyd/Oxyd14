@@ -1,0 +1,37 @@
+# BloodstreamSystem | Body
+Files:
+  [Shared] Content.Shared/Body/Systems/BloodstreamSystem.cs
+Deps: AlertsSystem _alertsSystem, DamageableSystem _damageableSystem, HealthSeveritySystem _severity, IGameTiming _timing, MetabolizerSystem _metabolizer, MobStateSystem _mobStateSystem, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedPuddleSystem _puddle, SharedSolutionContainerSystem _solutionContainer, StatusEffectsSystem _status
+Sub: [BloodstreamComponent] ApplyMetabolicMultiplierEvent->OnApplyMetabolicMultiplier, [BloodstreamComponent] DamageDealtEvent->OnDamageDealt, [BloodstreamComponent] EntRemovedFromContainerMessage->OnEntRemoved, [BloodstreamComponent] GenerateDnaEvent->OnDnaGenerated, [BloodstreamComponent] GibbedBeforeDeletionEvent->OnBeingGibbed, [BloodstreamComponent] HealthBeingExaminedEvent->OnHealthBeingExamined, [BloodstreamComponent] MapInitEvent->OnMapInit, [BloodstreamComponent] MetabolismExclusionEvent->OnMetabolismExclusion, [BloodstreamComponent] ReactionAttemptEvent->OnReactionAttempt, [BloodstreamComponent] RejuvenateEvent->OnRejuvenate, [BloodstreamComponent] SolutionRelayEvent<ReactionAttemptEvent>->OnReactionAttempt
+Raise: BleedModifierEvent
+## Public
+  float GetBloodLevel(Entity<BloodstreamComponent?> entity) // This returns the minimum amount of *usable* blood. For multi reagent bloodstreams, if y...
+  void SetBloodLossThreshold(Entity<BloodstreamComponent?> ent, float threshold) // Setter for the BloodlossThreshold datafield.
+  bool TryAddToBloodstream(Entity<BloodstreamComponent?> ent, Solution solution) // Attempt to transfer a provided solution to internal solution.
+  Solution? FlushChemicals(Entity<BloodstreamComponent?> ent, FixedPoint2 quantity, ProtoId<ReagentPrototype>? excludedReagent = null) // Removes a certain amount of all reagents except of a single excluded one from the blood...
+  bool TryModifyBloodLevel(Entity<BloodstreamComponent?> ent, FixedPoint2 amount) // A simple helper that tries to move blood volume up or down by a specified amount. Blood...
+  bool TryRegulateBloodLevel(Entity<BloodstreamComponent?> ent, FixedPoint2 amount, float referenceFactor = 1f) // Attempts to bring an entity's blood level to a modified equilibrium volume.
+  void TickBleed(Entity<BloodstreamComponent> entity)
+  bool TryBleedOut(Entity<BloodstreamComponent?> ent, FixedPoint2 amount) // Removes blood by spilling out the bloodstream.
+  bool TryModifyBleedAmount(Entity<BloodstreamComponent?> ent, float amount) // Tries to make an entity bleed more or less.
+  void SpillAllSolutions(Entity<BloodstreamComponent?> ent) // Spill all bloodstream solutions into a puddle. BLOOD FOR THE BLOOD GOD
+  void ChangeBloodReagent(Entity<BloodstreamComponent?> ent, ProtoId<ReagentPrototype> reagent) // Change what someone's blood is made of, on the fly.
+  void ChangeBloodReagents(Entity<BloodstreamComponent?> ent, Solution reagents) // Change what someone's blood is made of, on the fly.
+  void ChangeBloodRefreshAmount(Entity<BloodstreamComponent?> ent, FixedPoint2 amount) // Change how much blood is recovered in a bloodstream.
+  void ChangeBloodIncreaseEnabled(Entity<BloodstreamComponent?> ent, bool status = true) // Change whether or not blood can be increased in a bloodstream.
+  List<ReagentData> GetEntityBloodData(Entity<BloodstreamComponent?> entity) // Get the reagent data for blood that a specific entity should have.
+  void CopyComponent(Entity<BloodstreamComponent?> source, EntityUid target) // Copies the values in BloodstreamComponent of one entity to another. If the component is...
+## Internals
+  void Update(float frameTime)
+  void OnMapInit(Entity<BloodstreamComponent> entity, ref MapInitEvent args)
+  void OnEntRemoved(Entity<BloodstreamComponent> entity, ref EntRemovedFromContainerMessage args)
+  void OnDnaGenerated(Entity<BloodstreamComponent> entity, ref GenerateDnaEvent args)
+  void OnReactionAttempt(Entity<BloodstreamComponent> ent, ref ReactionAttemptEvent args)
+  void OnReactionAttempt(Entity<BloodstreamComponent> ent, ref SolutionRelayEvent<ReactionAttemptEvent> args)
+  void OnDamageDealt(Entity<BloodstreamComponent> ent, ref DamageDealtEvent args)
+  void OnHealthBeingExamined(Entity<BloodstreamComponent> ent, ref HealthBeingExaminedEvent args)
+  void OnBeingGibbed(Entity<BloodstreamComponent> ent, ref GibbedBeforeDeletionEvent args)
+  void OnApplyMetabolicMultiplier(Entity<BloodstreamComponent> ent, ref ApplyMetabolicMultiplierEvent args)
+  void OnRejuvenate(Entity<BloodstreamComponent> ent, ref RejuvenateEvent args)
+  void OnMetabolismExclusion(Entity<BloodstreamComponent> ent, ref MetabolismExclusionEvent args)
+  List<ReagentData> NewEntityBloodData(EntityUid uid)

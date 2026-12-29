@@ -1,0 +1,7 @@
+# IonLawLocalizationSystem | Silicons
+Files:
+  [Server] Content.Server/Silicons/Laws/IonLawLocalizationSystem.cs
+Deps: IonLawSystem _ionLaw
+## Internals
+  void Initialize()
+  ILocValue GetIonLawValue(string s)

@@ -1,0 +1,10 @@
+# GunSignalControlSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/GunSignalControlSystem.cs
+Deps: DeviceLinkSystem _signalSystem, SharedGunSystem _gun
+Queries: AutoShootGunComponent _gunAutoQuery, GunComponent _gunQuery
+Sub: [GunSignalControlComponent] MapInitEvent->OnInit, [GunSignalControlComponent] SignalReceivedEvent->OnSignalReceived, [GunSignalControlComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived
+## Internals
+  void OnInit(Entity<GunSignalControlComponent> gunControl, ref MapInitEvent args)
+  void OnSignalReceived(Entity<GunSignalControlComponent> gunControl, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<GunSignalControlComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)

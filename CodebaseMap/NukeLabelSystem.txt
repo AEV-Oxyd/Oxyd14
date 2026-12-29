@@ -1,0 +1,8 @@
+# NukeLabelSystem | Nuke
+Files:
+  [Server] Content.Server/Nuke/NukeLabelSystem.cs
+Deps: MetaDataSystem _metaData, NukeSystem _nuke
+Sub: [NukeLabelComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, NukeLabelComponent nuke, MapInitEvent args)

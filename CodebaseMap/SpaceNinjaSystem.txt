@@ -1,0 +1,32 @@
+# SpaceNinjaSystem (SharedSpaceNinjaSystem, SpaceNinjaSystem) | Ninja
+Files:
+  [Shared] Content.Shared/Ninja/Systems/SharedSpaceNinjaSystem.cs
+  [Server] Content.Server/Ninja/Systems/SpaceNinjaSystem.cs
+Deps: AlertsSystem _alerts, CodeConditionSystem _codeCondition, PowerCellSystem _powerCell, SharedBatterySystem _battery, SharedMindSystem _mind, SharedNinjaSuitSystem Suit, SharedPopupSystem Popup
+Queries: SpaceNinjaComponent NinjaQuery
+Sub: [SpaceNinjaComponent] AttackedEvent->OnNinjaAttacked, [SpaceNinjaComponent] BindItemEvent->OnBindItem, [SpaceNinjaComponent] CriminalRecordsHackedEvent->OnCriminalRecordsHacked, [SpaceNinjaComponent] MeleeAttackEvent->OnNinjaAttack, [SpaceNinjaComponent] ResearchStolenEvent->OnResearchStolen, [SpaceNinjaComponent] ShotAttemptedEvent->OnShotAttempted, [SpaceNinjaComponent] ThreatCalledInEvent->OnThreatCalledIn
+## Public
+[Shared]
+  bool IsNinja([NotNullWhen(true)] EntityUid? uid)
+  void AssignSuit(Entity<SpaceNinjaComponent> ent, EntityUid? suit) // Set the ninja's worn suit entity
+  void AssignGloves(Entity<SpaceNinjaComponent> ent, EntityUid? gloves) // Set the ninja's worn gloves entity
+  bool TryUseCharge(EntityUid user, float charge) // Gets the user's battery and tries to use some charge from it, returning true if success...
+[Server]
+  void SetSuitPowerAlert(Entity<SpaceNinjaComponent> ent) // Update the alert for the ninja's suit power indicator.
+  bool GetNinjaBattery(EntityUid user, [NotNullWhen(true)] out EntityUid? batteryUid, [NotNullWhen(true)] out BatteryComponent? batteryComp) // Get the battery component in a ninja's suit, if it's worn.
+  bool TryUseCharge(EntityUid user, float charge)
+  void DetonatedSpiderCharge(Entity<SpaceNinjaComponent> ent) // Called by SpiderChargeSystem when it detonates.
+## Internals
+[Shared]
+  void OnBindItem(Entity<SpaceNinjaComponent> ent, ref BindItemEvent args)
+  void OnNinjaAttacked(Entity<SpaceNinjaComponent> ent, ref AttackedEvent args)
+  void OnNinjaAttack(Entity<SpaceNinjaComponent> ent, ref MeleeAttackEvent args)
+  void TryRevealNinja(Entity<SpaceNinjaComponent> ent, bool disable)
+  void OnShotAttempted(Entity<SpaceNinjaComponent> ent, ref ShotAttemptedEvent args)
+[Server]
+  void Initialize()
+  void Update(float frameTime)
+  int Download(EntityUid uid, List<string> ids)
+  void OnResearchStolen(EntityUid uid, SpaceNinjaComponent comp, ref ResearchStolenEvent args)
+  void OnThreatCalledIn(Entity<SpaceNinjaComponent> ent, ref ThreatCalledInEvent args)
+  void OnCriminalRecordsHacked(Entity<SpaceNinjaComponent> ent, ref CriminalRecordsHackedEvent args)

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
 using Content.Server.Shuttles.Events;
+using Content.Shared._Oxyd.ZLevels.Components;
 using Content.Shared.Body;
 using Content.Shared.CCVar;
 using Content.Shared.Database;
@@ -128,6 +129,9 @@ public sealed partial class ShuttleSystem
         DebugTools.Assert(!_mapSystem.IsPaused(mapId));
         var parallax = EnsureComp<ParallaxComponent>(mapUid);
         parallax.Parallax = ftlMap.Parallax;
+
+        var ftlNet = _zLevels.CreateZNetwork();
+        _zLevels.AddMapToNetwork(ftlNet.Owner, mapUid, 0, "Hyperspace (Deck 0)");
 
         return mapUid;
     }
@@ -414,6 +418,47 @@ public sealed partial class ShuttleSystem
         Enable(uid, component: body);
         _physics.SetLinearVelocity(uid, new Vector2(0f, 20f), body: body);
         _physics.SetAngularVelocity(uid, 0f, body: body);
+
+        // Relocate all sibling decks of a Multi-Z ship into aligned hyperspace Z-maps so crew,
+        // physics, PVS, and rendering stay 100% unified during FTL transit.
+        if (_zLevels.TryGetMultiZAssembly(uid, out var ftlAssembly) &&
+            ftlAssembly.Comp.IsShip &&
+            TryComp<MultiZGridDeckComponent>(uid, out var pilotedDeck))
+        {
+            if (!_zLevels.TryGetZNetwork(ftlMap, out var ftlNet))
+            {
+                ftlNet = _zLevels.CreateZNetwork();
+                _zLevels.AddMapToNetwork(ftlNet.Owner, ftlMap, 0, "Hyperspace (Deck 0)");
+            }
+
+            var ftlWorldPos = _transform.GetWorldPosition(xform);
+            for (var i = 0; i < ftlAssembly.Comp.SortedDecks.Count; i++)
+            {
+                var (deckDepth, sibUid) = ftlAssembly.Comp.SortedDecks[i];
+                if (sibUid == uid || TerminatingOrDeleted(sibUid))
+                    continue;
+
+                var sibXform = Transform(sibUid);
+                DoTheDinosaur(sibXform);
+                var sibOldMap = sibXform.MapUid;
+                var sibOldMatrix = _transform.GetWorldMatrix(sibXform);
+
+                var relDepth = deckDepth - pilotedDeck.Depth;
+                var sibFtlMap = _zLevels.EnsureMapAtDepth(ftlNet.Owner, relDepth, $"Hyperspace (Deck {relDepth})");
+                _zLevels.CopyMapEnvironmentToSibling(ftlMap, sibFtlMap.Owner, Comp<MapComponent>(sibFtlMap.Owner).MapId);
+
+                _transform.SetCoordinates(sibUid, new EntityCoordinates(sibFtlMap.Owner, ftlWorldPos));
+                LeaveNoFTLBehind((sibUid, sibXform), sibOldMatrix, sibOldMap);
+                _transform.SetLocalRotation(sibUid, Angle.Zero, sibXform);
+
+                if (_physicsQuery.TryComp(sibUid, out var sibBody))
+                {
+                    Enable(sibUid, component: sibBody);
+                    _physics.SetLinearVelocity(sibUid, new Vector2(0f, 20f), body: sibBody);
+                    _physics.SetAngularVelocity(sibUid, 0f, body: sibBody);
+                }
+            }
+        }
 
         _dockSystem.SetDockBolts(uid, true);
         _console.RefreshShuttleConsoles(uid);

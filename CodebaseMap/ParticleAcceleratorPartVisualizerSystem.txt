@@ -1,0 +1,5 @@
+# ParticleAcceleratorPartVisualizerSystem | ParticleAccelerator
+Files:
+  [Client] Content.Client/ParticleAccelerator/ParticleAcceleratorPartVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, ParticleAcceleratorPartVisualsComponent comp, ref AppearanceChangeEvent args)

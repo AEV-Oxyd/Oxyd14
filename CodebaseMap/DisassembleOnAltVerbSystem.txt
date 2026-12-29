@@ -1,0 +1,11 @@
+# DisassembleOnAltVerbSystem | Engineering
+Files:
+  [Shared] Content.Shared/Engineering/Systems/DisassembleOnAltVerbSystem.cs
+Deps: INetManager _net, SharedDoAfterSystem _doAfter, SharedHandsSystem _handsSystem
+Sub: [DisassembleOnAltVerbComponent] DisassembleDoAfterEvent->OnDisassembleDoAfter
+## Public
+  void StartDisassembly(Entity<DisassembleOnAltVerbComponent> entity, EntityUid user) // Begins disassembly of an entity.
+## Internals
+  void Initialize()
+  void AddDisassembleVerb(Entity<DisassembleOnAltVerbComponent> entity, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnDisassembleDoAfter(Entity<DisassembleOnAltVerbComponent> entity, ref DisassembleDoAfterEvent args)

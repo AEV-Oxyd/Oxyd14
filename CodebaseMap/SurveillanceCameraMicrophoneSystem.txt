@@ -1,0 +1,14 @@
+# SurveillanceCameraMicrophoneSystem | SurveillanceCamera
+Files:
+  [Server] Content.Server/SurveillanceCamera/Systems/SurveillanceCameraMicrophoneSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, SharedTransformSystem _xforms
+Sub: ExpandICChatRecipientsEvent->OnExpandRecipients, [SurveillanceCameraMicrophoneComponent] ComponentInit->OnInit, [SurveillanceCameraMicrophoneComponent] ListenAttemptEvent->CanListen, [SurveillanceCameraMicrophoneComponent] ListenEvent->RelayEntityMessage
+Raise: SurveillanceCameraSpeechSendEvent
+## Public
+  void CanListen(EntityUid uid, SurveillanceCameraMicrophoneComponent microphone, ListenAttemptEvent args)
+  void RelayEntityMessage(EntityUid uid, SurveillanceCameraMicrophoneComponent component, ListenEvent args)
+  void SetEnabled(EntityUid uid, bool value, SurveillanceCameraMicrophoneComponent? microphone = null)
+## Internals
+  void Initialize()
+  void OnExpandRecipients(ExpandICChatRecipientsEvent ev)
+  void OnInit(EntityUid uid, SurveillanceCameraMicrophoneComponent component, ComponentInit args)

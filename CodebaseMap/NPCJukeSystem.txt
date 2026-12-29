@@ -1,0 +1,9 @@
+# NPCJukeSystem | NPC
+Files:
+  [Server] Content.Server/NPC/Systems/NPCJukeSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming _timing, IRobustRandom _random, MeleeWeaponSystem _melee, SharedMapSystem _mapSystem, SharedTransformSystem _transform
+Queries: NPCMeleeCombatComponent _npcMeleeQuery, NPCRangedCombatComponent _npcRangedQuery, PhysicsComponent _physicsQuery
+Sub: [NPCJukeComponent] NPCSteeringEvent->OnJukeSteering
+## Internals
+  void Initialize()
+  void OnJukeSteering(EntityUid uid, NPCJukeComponent component, ref NPCSteeringEvent args)

@@ -1,0 +1,8 @@
+# RandomHelperSystem | Random
+Files:
+  [Shared] Content.Shared/Random/RandomHelperSystem.cs
+Deps: IGameTiming _timing, SharedTransformSystem _transform
+## Public
+  void RandomOffset(EntityUid entity, float minX, float maxX, float minY, float maxY, IRobustRandom? random = null)
+  void RandomOffset(EntityUid entity, float min, float max, IRobustRandom? random = null)
+  void RandomOffset(EntityUid entity, float value, IRobustRandom? random = null)

@@ -1,0 +1,36 @@
+# ContentEyeSystem (ContentEyeSystem, SharedContentEyeSystem) | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/SharedContentEyeSystem.cs
+  [Client] Content.Client/Movement/Systems/ContentEyeSystem.cs
+Deps: IPlayerManager _player, ISharedAdminManager _admin, SharedEyeSystem _eye
+Sub: RequestEyeEvent->OnRequestEye, RequestPvsScaleEvent->OnPvsScale, RequestTargetZoomEvent->OnContentZoomRequest, [ContentEyeComponent] ComponentStartup->OnContentEyeStartup
+Raise: GetEyePvsScaleAttemptEvent, GetEyePvsScaleEvent, GetEyePvsScaleRelayedEvent, RequestEyeEvent, RequestPvsScaleEvent, RequestTargetZoomEvent
+## Public
+[Shared]
+  void SetZoom(EntityUid uid, Vector2 zoom, bool ignoreLimits = false, ContentEyeComponent? eye = null) // Sets the target zoom, optionally ignoring normal zoom limits.
+  void ResetZoom(EntityUid uid, ContentEyeComponent? component = null)
+  void SetMaxZoom(EntityUid uid, Vector2 value, ContentEyeComponent? component = null)
+  void UpdateEyeOffset(Entity<EyeComponent> eye)
+  void UpdatePvsScale(EntityUid uid, ContentEyeComponent? contentEye = null, EyeComponent? eye = null)
+[Client]
+  void RequestZoom(EntityUid uid, Vector2 zoom, bool ignoreLimit, bool scalePvs, ContentEyeComponent? content = null)
+  void RequestPvsScale(float scale)
+  void RequestToggleFov()
+  void RequestToggleFov(EntityUid uid, EyeComponent? eye = null)
+  void RequestToggleLight(EntityUid uid, EyeComponent? eye = null)
+  void RequestEye(bool drawFov, bool drawLight)
+## Internals
+[Shared]
+  void Initialize()
+  void Shutdown()
+  void ResetZoom(ICommonSession? session)
+  void ZoomOut(ICommonSession? session)
+  void ZoomIn(ICommonSession? session)
+  Vector2 Clamp(Vector2 zoom, ContentEyeComponent component)
+  void OnContentZoomRequest(RequestTargetZoomEvent msg, EntitySessionEventArgs args)
+  void OnPvsScale(RequestPvsScaleEvent ev, EntitySessionEventArgs args)
+  void OnRequestEye(RequestEyeEvent msg, EntitySessionEventArgs args)
+  void OnContentEyeStartup(EntityUid uid, ContentEyeComponent component, ComponentStartup args)
+[Client]
+  void FrameUpdate(float frameTime)
+  void Update(float frameTime)

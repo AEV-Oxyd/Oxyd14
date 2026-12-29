@@ -114,6 +114,18 @@ public sealed partial class GasTileVisibleGasOverlay : Overlay
         }
     }
 
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        if (args.MapId == MapId.Nullspace)
+            return false;
+
+        if (_entManager.HasComponent<MapAtmosphereComponent>(args.MapUid))
+            return true;
+
+        return args.Space == OverlaySpace.WorldSpaceEntities &&
+               _entManager.Count<GasTileOverlayComponent>() > 0;
+    }
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (args.MapId == MapId.Nullspace)
@@ -178,6 +190,14 @@ public sealed partial class GasTileVisibleGasOverlay : Overlay
                 state.drawHandle.UseShader(null);
                 foreach (var chunk in comp.Chunks.Values)
                 {
+                    if (chunk.Origin.X + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Left ||
+                        chunk.Origin.X > localBounds.Right ||
+                        chunk.Origin.Y + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Bottom ||
+                        chunk.Origin.Y > localBounds.Top)
+                    {
+                        continue;
+                    }
+
                     var enumerator = new GasChunkEnumerator(chunk);
 
                     while (enumerator.MoveNext(out var gas))

@@ -1,0 +1,6 @@
+# NPCPerceptionSystem | NPC
+Files:
+  [Server] Content.Server/NPC/Systems/NPCPerceptionSystem.{cs, RecentlyInjected.cs}
+## Internals
+  void UpdateRecentlyInjected(float frameTime)
+  void Update(float frameTime)

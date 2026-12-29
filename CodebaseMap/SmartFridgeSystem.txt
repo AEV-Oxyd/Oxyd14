@@ -1,0 +1,23 @@
+# SmartFridgeSystem (SharedSmartFridgeSystem, SmartFridgeSystem) | SmartFridge
+Files:
+  [Shared] Content.Shared/SmartFridge/SharedSmartFridgeSystem.cs
+  [Client] Content.Client/SmartFridge/SmartFridgeSystem.cs
+Deps: AccessReaderSystem _accessReader, EntityWhitelistSystem _whitelist, IGameTiming _timing, SharedAudioSystem _audio, SharedContainerSystem _container, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedUserInterfaceSystem _uiSystem
+Sub: [SmartFridgeComponent] DumpEvent->OnDump, [SmartFridgeComponent] EntInsertedIntoContainerMessage->OnItemInserted, [SmartFridgeComponent] EntRemovedFromContainerMessage->OnItemRemoved, [SmartFridgeComponent] GetDumpableVerbEvent->OnGetDumpableVerb, [SmartFridgeComponent] InteractUsingEvent->OnInteractUsing
+## Public
+  [protected] void UpdateUI(Entity<SmartFridgeComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  bool DoInsert(Entity<SmartFridgeComponent> ent, EntityUid user, IEnumerable<EntityUid> usedItems, bool playSound)
+  void OnInteractUsing(Entity<SmartFridgeComponent> ent, ref InteractUsingEvent args)
+  void OnItemInserted(Entity<SmartFridgeComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnItemRemoved(Entity<SmartFridgeComponent> ent, ref EntRemovedFromContainerMessage args)
+  bool Allowed(Entity<SmartFridgeComponent> machine, EntityUid user)
+  void OnDispenseItem(Entity<SmartFridgeComponent> ent, ref SmartFridgeDispenseItemMessage args)
+  void OnGetAltVerb(Entity<SmartFridgeComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnRemoveEntry(Entity<SmartFridgeComponent> ent, ref SmartFridgeRemoveEntryMessage args)
+  void OnGetDumpableVerb(Entity<SmartFridgeComponent> ent, ref GetDumpableVerbEvent args)
+  void OnDump(Entity<SmartFridgeComponent> ent, ref DumpEvent args)
+[Client]
+  [protected] void UpdateUI(Entity<SmartFridgeComponent> ent)

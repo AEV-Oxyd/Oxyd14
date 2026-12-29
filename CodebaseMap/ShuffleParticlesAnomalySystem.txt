@@ -1,0 +1,9 @@
+# ShuffleParticlesAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/ShuffleParticlesAnomalySystem.cs
+Deps: IRobustRandom _random, ServerAnomalySystem _anomaly
+Sub: [ShuffleParticlesAnomalyComponent] AnomalyAffectedByParticleEvent->OnAffectedByParticle, [ShuffleParticlesAnomalyComponent] AnomalyPulseEvent->OnPulse
+## Internals
+  void Initialize()
+  void OnAffectedByParticle(Entity<ShuffleParticlesAnomalyComponent> ent, ref AnomalyAffectedByParticleEvent args)
+  void OnPulse(Entity<ShuffleParticlesAnomalyComponent> ent, ref AnomalyPulseEvent args)

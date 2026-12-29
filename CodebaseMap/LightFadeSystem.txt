@@ -1,0 +1,8 @@
+# LightFadeSystem | Light
+Files:
+  [Client] Content.Client/Light/EntitySystems/LightFadeSystem.cs
+Deps: AnimationPlayerSystem _player
+Sub: [LightFadeComponent] ComponentStartup->OnFadeStartup
+## Internals
+  void Initialize()
+  void OnFadeStartup(EntityUid uid, LightFadeComponent component, ComponentStartup args)

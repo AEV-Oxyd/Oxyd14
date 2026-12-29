@@ -1,0 +1,6 @@
+# FrenchAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/FrenchAccentSystem.cs
+Deps: ReplacementAccentSystem _replacement
+## Public
+  string Accentuate(string message, Entity<FrenchAccentComponent>? ent = null)

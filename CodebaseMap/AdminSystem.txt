@@ -1,0 +1,47 @@
+# AdminSystem | Administration
+Files:
+  [Server] Content.Server/Administration/Systems/AdminSystem.cs
+  [Client] Content.Client/Administration/Systems/AdminSystem.{cs, Overlay.cs}
+Deps: EntityLookupSystem _entityLookup, HandsSystem _hands, IAdminManager _adminManager, IChatManager _chat, IClientAdminManager _adminManager, IConfigurationManager _config/_configurationManager, IEyeManager _eyeManager, IOverlayManager _overlayManager, IPlayerManager _playerManager, IResourceCache _resourceCache, IUserInterfaceManager _userInterfaceManager, InventorySystem _inventory, MindSystem _minds, PhysicsSystem _physics, PlayTimeTrackingManager _playTime, PopupSystem _popup, ServerGameTicker _gameTicker, SharedAudioSystem _audio, SharedJobSystem _jobs, SharedRoleSystem _role/_roles, StationRecordsSystem _stationRecords, TransformSystem _transform
+Sub: FullPlayerListEvent->OnPlayerListChanged, PlayerAttachedEvent->OnPlayerAttached, PlayerDetachedEvent->OnPlayerDetached, PlayerInfoChangedEvent->OnPlayerInfoChanged, RoleAddedEvent->OnRoleEvent, RoleRemovedEvent->OnRoleEvent, RoundRestartCleanupEvent->OnRoundRestartCleanup, [ActorComponent] EntityRenamedEvent->OnPlayerRenamed, [ActorComponent] IdentityChangedEvent->OnIdentityChanged
+Raise: EraseEvent, FullPlayerListEvent
+## Public
+[Server]
+  void UpdatePlayerList(ICommonSession player)
+  PlayerInfo? GetCachedPlayerInfo(NetUserId? netUserId)
+  void Erase(NetUserId uid) // Erases a player from the round. This removes them and any trace of them from the round,...
+[Client]
+  void AdminOverlayOn()
+  void AdminOverlayOff()
+## Internals
+[Server]
+  void Initialize()
+  void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
+  void OnPlayerRenamed(Entity<ActorComponent> ent, ref EntityRenamedEvent args)
+  void OnIdentityChanged(Entity<ActorComponent> ent, ref IdentityChangedEvent ev)
+  void OnRoleEvent(RoleEvent ev)
+  void OnAdminPermsChanged(AdminPermsChangedEventArgs obj)
+  void OnPlayerDetached(PlayerDetachedEvent ev)
+  void OnPlayerAttached(PlayerAttachedEvent ev)
+  void Shutdown()
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void SendFullPlayerList(ICommonSession playerSession)
+  PlayerInfo GetPlayerInfo(SessionData data, ICommonSession? session)
+  void OnPanicBunkerChanged(bool enabled)
+  void OnPanicBunkerDisableWithAdminsChanged(bool enabled)
+  void OnPanicBunkerEnableWithoutAdminsChanged(bool enabled)
+  void OnPanicBunkerCountDeadminnedAdminsChanged(bool enabled)
+  void OnPanicBunkerShowReasonChanged(bool enabled)
+  void OnPanicBunkerMinAccountAgeChanged(int minutes)
+  void OnPanicBunkerMinOverallMinutesChanged(int minutes)
+  void UpdatePanicBunker()
+  void SendPanicBunkerStatusAll()
+  void OnSessionPlayTimeUpdated(ICommonSession session)
+[Client]
+  void InitializeOverlay()
+  void ShutdownOverlay()
+  void OnAdminStatusUpdated()
+  void Initialize()
+  void Shutdown()
+  void OnPlayerInfoChanged(PlayerInfoChangedEvent ev)
+  void OnPlayerListChanged(FullPlayerListEvent msg)

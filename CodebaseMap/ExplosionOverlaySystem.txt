@@ -1,0 +1,14 @@
+# ExplosionOverlaySystem | Explosion
+Files:
+  [Client] Content.Client/Explosion/ExplosionOverlaySystem.cs
+Deps: IOverlayManager _overlayMan, IResourceCache _resCache, SharedAppearanceSystem _appearance, SharedMapSystem _mapSystem, SharedPointLightSystem _lights
+Sub: [ExplosionVisualsComponent] ComponentHandleState->OnExplosionHandleState, [ExplosionVisualsComponent] ComponentInit->OnExplosionInit, [ExplosionVisualsComponent] ComponentRemove->OnCompRemove, [ExplosionVisualsTexturesComponent] ComponentRemove->OnTexturesRemove, [ExplosionVisualsTexturesComponent] ComponentShutdown->OnTexturesShutdown
+## Internals
+  void Initialize()
+  void OnExplosionHandleState(EntityUid uid, ExplosionVisualsComponent component, ref ComponentHandleState args)
+  void CleanupLight(ExplosionVisualsTexturesComponent textures)
+  void OnTexturesShutdown(EntityUid uid, ExplosionVisualsTexturesComponent component, ComponentShutdown args)
+  void OnTexturesRemove(EntityUid uid, ExplosionVisualsTexturesComponent component, ComponentRemove args)
+  void OnCompRemove(EntityUid uid, ExplosionVisualsComponent component, ComponentRemove args)
+  void OnExplosionInit(EntityUid uid, ExplosionVisualsComponent component, ComponentInit args)
+  void Shutdown()

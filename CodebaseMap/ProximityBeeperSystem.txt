@@ -1,0 +1,9 @@
+# ProximityBeeperSystem | Beeper
+Files:
+  [Shared] Content.Shared/Beeper/Systems/ProximityBeeperSystem.cs
+Deps: BeeperSystem _beeper
+Sub: [ProximityBeeperComponent] NewProximityTargetEvent->OnNewProximityTarget, [ProximityBeeperComponent] ProximityTargetUpdatedEvent->OnProximityTargetUpdate
+## Internals
+  void Initialize()
+  void OnProximityTargetUpdate(EntityUid owner, ProximityBeeperComponent proxBeeper, ref ProximityTargetUpdatedEvent args)
+  void OnNewProximityTarget(EntityUid owner, ProximityBeeperComponent proxBeeper, ref NewProximityTargetEvent args)

@@ -1,0 +1,14 @@
+# KillTrackingSystem | KillTracking
+Files:
+  [Server] Content.Server/KillTracking/KillTrackingSystem.cs
+Deps: KillLimitConditionSystem _killLimit
+Sub: [KillTrackerComponent] ComponentShutdown->OnShutdown, [KillTrackerComponent] DamageDealtEvent->OnDamageDealt, [KillTrackerComponent] MobStateChangedEvent->OnMobStateChanged
+Raise: KillReportedEvent
+## Public
+  bool TrySetKillState(Entity<KillTrackerComponent?> entity, MobState state) // Sets status that should be considered as killed for kill-tracker for specified entity.
+## Internals
+  void OnDamageDealt(Entity<KillTrackerComponent> ent, ref DamageDealtEvent args)
+  void OnMobStateChanged(Entity<KillTrackerComponent> ent, ref MobStateChangedEvent args)
+  void OnShutdown(Entity<KillTrackerComponent> entity, ref ComponentShutdown args)
+  KillSource GetKillSource(EntityUid? sourceEntity)
+  KillSource? GetLargestSource(Dictionary<KillSource, FixedPoint2> lifetimeDamages)

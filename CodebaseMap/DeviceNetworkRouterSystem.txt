@@ -1,0 +1,10 @@
+# DeviceNetworkRouterSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/DeviceNetworkRouterSystem.cs
+Deps: DeviceNetworkSystem _deviceNetworkSystem
+Queries: DeviceNetworkComponent _query
+## Public
+  void SendPacketRouted<T>(Entity<DeviceNetworkComponent?> ent, ref T data, DeviceAddress? routerAddress, DeviceAddress? targetAddress, DeviceFrequency? overrideFrequency = null, DeviceFrequency? frequency = null, int? overrideNetwork = null, int? network = null) // Sends the given IRoutableNetworkPayload as a device network packet to the Relay entity...
+## Internals
+  void Initialize()
+  void OnRoutePayload<T>(Entity<DeviceNetworkRouterComponent> ent, ref DeviceNetworkPacketEvent<T> args)

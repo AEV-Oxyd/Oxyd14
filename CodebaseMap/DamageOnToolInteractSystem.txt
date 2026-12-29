@@ -1,0 +1,8 @@
+# DamageOnToolInteractSystem | Damage
+Files:
+  [Server] Content.Server/Damage/Systems/DamageOnToolInteractSystem.cs
+Deps: DamageableSystem _damageableSystem, IAdminLogManager _adminLogger, SharedToolSystem _toolSystem
+Sub: [DamageOnToolInteractComponent] InteractUsingEvent->OnInteracted
+## Internals
+  void Initialize()
+  void OnInteracted(EntityUid uid, DamageOnToolInteractComponent component, InteractUsingEvent args)

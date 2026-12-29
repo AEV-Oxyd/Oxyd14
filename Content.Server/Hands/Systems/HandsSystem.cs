@@ -1,6 +1,10 @@
 using System.Numerics;
 using Content.Server.Stack;
 using Content.Server.Stunnable;
+using Content.Shared._Oxyd.ZLevels.Combat;
+using Content.Shared._Oxyd.ZLevels.Components;
+using Content.Shared._Oxyd.ZLevels.Ladders;
+using Content.Shared._Oxyd.ZLevels.Systems;
 using Content.Shared.ActionBlocker;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage.Systems;
@@ -32,6 +36,10 @@ namespace Content.Server.Hands.Systems
         [Dependency] private SharedTransformSystem _transformSystem = default!;
         [Dependency] private PullingSystem _pullingSystem = default!;
         [Dependency] private ThrowingSystem _throwingSystem = default!;
+        [Dependency] private SharedMapSystem _map = default!;
+        [Dependency] private SharedZLevelsSystem _zLevels = default!;
+        [Dependency] private SharedZBallisticSystem _zBallistic = default!;
+        [Dependency] private SharedZLadderSystem _zLadders = default!;
         [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
         /// <summary>
@@ -156,7 +164,22 @@ namespace Content.Server.Hands.Systems
                 throwEnt = splitStack.Value;
             }
 
-            var direction = _transformSystem.ToMapCoordinates(coordinates).Position - _transformSystem.GetWorldPosition(player);
+            var playerMapCoords = _transformSystem.GetMapCoordinates(player);
+            var targetMapCoords = _transformSystem.ToMapCoordinates(coordinates);
+
+            // Multi-Z ladder cross-deck throwing: when sitting at a linked ladder and clicking
+            // inside the 3-tile ladder preview on the adjacent deck, launch the item from the
+            // paired ladder on that deck toward the clicked tile.
+            var isLadderCrossZThrow = false;
+            var launchOrigin = playerMapCoords;
+            if (targetMapCoords.MapId != playerMapCoords.MapId &&
+                _zLadders.TryGetLadderCrossZOrigin(player, targetMapCoords, out var ladderOrigin, out _))
+            {
+                isLadderCrossZThrow = true;
+                launchOrigin = ladderOrigin;
+            }
+
+            var direction = targetMapCoords.Position - launchOrigin.Position;
             if (direction == Vector2.Zero)
                 return true;
 
@@ -178,7 +201,40 @@ namespace Content.Server.Hands.Systems
             if (IsHolding((player, hands), throwEnt, out _) && !TryDrop(player, throwEnt.Value))
                 return false;
 
-            _throwingSystem.TryThrow(ev.ItemUid, ev.Direction, ev.ThrowSpeed, ev.PlayerUid, compensateFriction: !HasComp<LandAtCursorComponent>(ev.ItemUid));
+            if (isLadderCrossZThrow)
+            {
+                if (_map.TryFindGridAt(launchOrigin, out var targetGridUid, out _))
+                    _transformSystem.SetCoordinates(ev.ItemUid, _transformSystem.ToCoordinates(targetGridUid, launchOrigin));
+                else
+                    _transformSystem.SetMapCoordinates(ev.ItemUid, launchOrigin);
+            }
+
+            // Multi-Z open-space target detection: if the clamped throw destination is over open
+            // space above a lower Z-level (or the player explicitly targeted a lower deck beneath
+            // open space), end the throw there without sliding and drop the item straight below.
+            var clampedTargetWorldPos = launchOrigin.Position + ev.Direction;
+            var targetsLowerOpenSpace = false;
+            if (launchOrigin.MapId != MapId.Nullspace &&
+                _zLevels.TryGetZMap(launchOrigin.MapId, out var launchZMap) &&
+                _zLevels.TryGetMapOffset(launchZMap.Owner, -1, out _))
+            {
+                var sameMapOrLower = targetMapCoords.MapId == launchOrigin.MapId ||
+                                     (_zLevels.IsSameZNetwork(launchOrigin.MapId, targetMapCoords.MapId, out var dSrc, out var dDst) &&
+                                      dDst < dSrc);
+                if (sameMapOrLower && _zBallistic.IsWorldPosOpenDownward(launchOrigin.MapId, clampedTargetWorldPos))
+                {
+                    targetsLowerOpenSpace = true;
+                    var dropTarget = EnsureComp<ZThrowDropTargetComponent>(ev.ItemUid);
+                    dropTarget.SourceMapId = launchOrigin.MapId;
+                    dropTarget.TargetWorldPos = clampedTargetWorldPos;
+                    dropTarget.ExpectedFlyTime = ev.Direction.Length() / MathF.Max(ev.ThrowSpeed, 0.1f);
+                    Dirty(ev.ItemUid, dropTarget);
+                }
+            }
+
+            var compensateFriction = !targetsLowerOpenSpace && !HasComp<LandAtCursorComponent>(ev.ItemUid);
+            var pushbackRatio = isLadderCrossZThrow ? 0f : ThrowingSystem.PushbackDefault;
+            _throwingSystem.TryThrow(ev.ItemUid, ev.Direction, ev.ThrowSpeed, ev.PlayerUid, pushbackRatio: pushbackRatio, compensateFriction: compensateFriction);
 
             return true;
         }

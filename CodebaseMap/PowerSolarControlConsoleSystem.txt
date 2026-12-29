@@ -1,0 +1,9 @@
+# PowerSolarControlConsoleSystem | Solar
+Files:
+  [Server] Content.Server/Solar/EntitySystems/PowerSolarControlConsoleSystem.cs
+Deps: PowerSolarSystem _powerSolarSystem, UserInterfaceSystem _uiSystem
+Sub: [SolarControlConsoleComponent] SolarControlConsoleAdjustMessage->OnUIMessage
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnUIMessage(EntityUid uid, SolarControlConsoleComponent component, SolarControlConsoleAdjustMessage msg)

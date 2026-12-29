@@ -1,0 +1,9 @@
+# EmoteSystem | Emoting
+Files:
+  [Shared] Content.Shared/Emoting/EmoteSystem.cs
+Sub: EmoteAttemptEvent->OnEmoteAttempt
+## Public
+  void SetEmoting(EntityUid uid, bool value, EmotingComponent? component = null) // Tries to enable emoting component on an entity.
+## Internals
+  void Initialize()
+  void OnEmoteAttempt(EmoteAttemptEvent args)

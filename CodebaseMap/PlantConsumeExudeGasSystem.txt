@@ -1,0 +1,14 @@
+# PlantConsumeExudeGasSystem (PlantConsumeExudeGasSystem, SharedPlantConsumeExudeGasSystem) | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/SharedPlantConsumeExudeGasSystem.cs
+  [Server] Content.Server/Botany/Systems/PlantConsumeExudeGasSystem.cs
+Deps: AtmosphereSystem _atmosphere, BotanySystem _botany, IGameTiming _timing, PlantHolderSystem _plantHolder, PlantMutationSystem _mutation
+Sub: [PlantConsumeExudeGasComponent] PlantCrossPollinateEvent->OnCrossPollinate, [PlantConsumeExudeGasComponent] PlantGrowEvent->OnPlantGrow
+## Public
+  void MutateRandomExudeGasses(Entity<PlantConsumeExudeGasComponent?> ent, float amount) // Adds a random amount of a random gas to the exude gasses.
+  void MutateRandomConsumeGasses(Entity<PlantConsumeExudeGasComponent?> ent, float amount) // Adds a random amount of a random gas to the consume gasses.
+## Internals
+[Shared]
+  void OnCrossPollinate(Entity<PlantConsumeExudeGasComponent> ent, ref PlantCrossPollinateEvent args)
+[Server]
+  void OnPlantGrow(Entity<PlantConsumeExudeGasComponent> ent, ref PlantGrowEvent args)

@@ -1,0 +1,6 @@
+# EmpEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Transform/EmpEntityEffectSystem.cs
+Deps: SharedEmpSystem _emp, SharedTransformSystem _xform
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<Emp> args)

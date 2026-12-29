@@ -1,0 +1,7 @@
+# GasTileHeatBlurOverlaySystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/EntitySystems/GasTileHeatBlurOverlaySystem.cs
+Deps: IOverlayManager _overlayMan
+## Internals
+  void Initialize()
+  void Shutdown()

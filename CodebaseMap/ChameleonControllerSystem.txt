@@ -1,0 +1,20 @@
+# ChameleonControllerSystem (ChameleonControllerSystem, SharedChameleonControllerSystem) | Implants
+Files:
+  [Shared] Content.Shared/Implants/SharedChameleonControllerSystem.cs
+  [Server] Content.Server/Implants/ChameleonControllerSystem.cs
+Deps: ChameleonClothingSystem _chameleonClothingSystem, IServerPreferencesManager _preferences, InventorySystem _inventory, SharedUserInterfaceSystem _uiSystem, StationSpawningSystem _stationSpawningSystem, UseDelaySystem _delay
+Sub: ChameleonControllerOpenMenuEvent->OpenUI, [ChameleonControllerImplantComponent] ChameleonControllerSelectedOutfitMessage->OnSelected
+Raise: ChameleonControllerOutfitSelectedEvent
+## Public
+  string? GetGearForSlot(InventoryRelayedEvent<ChameleonControllerOutfitSelectedEvent> ev, string slotName)
+  string? GetGearForSlot(ChameleonOutfitPrototype? chameleonOutfitPrototype, RoleLoadout? customRoleLoadout, RoleLoadout? defaultRoleLoadout, StartingGearPrototype? jobStartingGearPrototype, StartingGearPrototype? startingGearPrototype, string slotName) // Get the gear for the given slot. The priority is: 1.) Custom loadout from the player fo...
+## Internals
+[Shared]
+  void Initialize()
+  void OpenUI(ChameleonControllerOpenMenuEvent ev)
+[Server]
+  void Initialize()
+  void OnSelected(Entity<ChameleonControllerImplantComponent> ent, ref ChameleonControllerSelectedOutfitMessage args)
+  void ChangeChameleonClothingToOutfit(EntityUid user, ProtoId<ChameleonOutfitPrototype> outfit)
+  void GetJobEquipmentInformation(JobPrototype? jobPrototype, EntityUid? user, out RoleLoadout? customRoleLoadout, out RoleLoadout? defaultRoleLoadout, out StartingGearPrototype? jobStartingGearPrototype)
+  void ChameleonControllerOutfitItemSelected(Entity<ChameleonClothingComponent> ent, ref InventoryRelayedEvent<ChameleonControllerOutfitSelectedEvent> args)

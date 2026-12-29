@@ -1,0 +1,51 @@
+# RoleSystem (RoleSystem, SharedRoleSystem) | Roles
+Files:
+  [Shared] Content.Shared/Roles/SharedRoleSystem.cs
+  [Server] Content.Server/Roles/RoleSystem.cs
+Deps: EntityWhitelistSystem _whitelist, IChatManager _chat, IConfigurationManager _cfg, ISharedAdminLogManager _adminLogger, ISharedPlayerManager Player, SharedAudioSystem _audio, SharedMindSystem _minds
+Sub: [StartingMindRoleComponent] PlayerSpawnCompleteEvent->OnSpawn
+Raise: GetBriefingEvent, MindRoleTypeChangedEvent, RoleRemovedEvent
+## Public
+[Shared]
+  void MindAddRoles(EntityUid mindId, List<EntProtoId>? roles, MindComponent? mind = null, bool silent = false) // Adds multiple mind roles to a mind
+  void MindAddRole(EntityUid mindId, EntProtoId protoId, MindComponent? mind = null, bool silent = false) // Adds a mind role to a mind
+  void MindAddJobRole(EntityUid mindId, MindComponent? mind = null, bool silent = false, string? jobPrototype = null) // Adds a Job mind role with the specified job prototype
+  Entity<MindRoleComponent>? GetRoleCompByTime(MindComponent mind) // Return the most recently specified role type's mind role entity, or null
+  [protected] void UpdateCharacterWindow(NetUserId? user, MindStringRepresentation mindString) // Server only. Informs the specified player's CharacterUIController that their mind role...
+  bool MindRemoveRole<T>(Entity<MindComponent?> mind) // Finds and removes all mind roles of a specific type
+  bool MindRemoveRole<T>(EntityUid mindId) // Finds and removes all mind roles of a specific type
+  bool MindRemoveRole(Entity<MindComponent?> mind, EntProtoId<MindRoleComponent> protoId) // Finds and removes all mind roles of a specific type
+  bool MindHasRole<T>(Entity<MindComponent?> mind, [NotNullWhen(true)] out Entity<MindRoleComponent, T>? role) // Finds the first mind role of a specific T type on a mind entity. Outputs entity compone...
+  bool MindHasRole(EntityUid mindId, Type type, [NotNullWhen(true)] out Entity<MindRoleComponent>? role) // Finds the first mind role of a specific type on a mind entity. Outputs an entity compon...
+  bool MindHasRole(Entity<MindComponent> mind, EntityWhitelist whitelist) // Returns true if a mind has a role that matches a whitelist.
+  bool MindHasRole<T>(EntityUid mindId) // Finds the first mind role of a specific type on a mind entity.
+  Entity<MindRoleComponent>? MindGetRole<T>(EntityUid mindId) // Returns the first mind role of a specific type
+  bool TryGetAllAntagTags(Entity<MindComponent?> mind, [NotNullWhen(true)] out IReadOnlySet<ProtoId<AntagTagPrototype>>? tags) // Reads all AntagTagPrototype IDs on a mind and returns them.
+  List<RoleInfo> MindGetAllRoleInfo(Entity<MindComponent?> mind) // Reads all Roles of a mind Entity and returns their data as RoleInfo
+  bool PlayerIsAntagonist(ICommonSession player) // Does this player's mind possess an antagonist role
+  bool MindIsAntagonist(EntityUid? mindId) // Does this mind possess an antagonist role
+  bool PlayerIsExclusiveAntagonist(ICommonSession player) // Does this player's mind possess an exclusive antagonist role
+  bool MindIsExclusiveAntagonist(EntityUid? mindId) // Does this mind possess an exclusive antagonist role
+  void MindPlaySound(EntityUid mindId, SoundSpecifier? sound, MindComponent? mind = null) // Play a sound for the mind, if it has a session attached. Use this for role greeting sou...
+  HashSet<JobRequirement>? GetRoleRequirements(JobPrototype job) // Returns the list of requirements for a role, or null. May be altered by requirement ove...
+  HashSet<JobRequirement>? GetRoleRequirements(AntagPrototype antag)
+  HashSet<JobRequirement>? GetRoleRequirements(ProtoId<JobPrototype> jobId)
+  HashSet<JobRequirement>? GetRoleRequirements(ProtoId<AntagPrototype> antagId)
+  string GetRoleSubtypeLabel(LocId roleType, LocId? subtype) // Returns the localized name of a role type's subtype. If the provided subtype parameter...
+[Server]
+  string? MindGetBriefing(EntityUid? mindId)
+  void RoleUpdateMessage(MindComponent mind)
+## Internals
+[Shared]
+  void Initialize()
+  void OnSpawn(EntityUid uid, StartingMindRoleComponent component, PlayerSpawnCompleteEvent args)
+  void SetRequirementOverride(string value)
+  void MindAddRoleDo(EntityUid mindId, EntProtoId protoId, MindComponent? mind = null, bool silent = false, string? jobPrototype = null)
+  bool MindRolesUpdate(Entity<MindComponent?> ent)
+  (ProtoId<RoleTypePrototype>, LocId?) GetRoleTypeByTime(MindComponent mind)
+  void SetRoleType(EntityUid mind, ProtoId<RoleTypePrototype> roleTypeId, LocId? subtype)
+  string RemoveRoleLogNameGeneration(string name, string newName, string original)
+  bool MindRemoveRoleDo(Entity<MindComponent?> mind, List<EntityUid> delete, string? logName = "")
+  (bool Antag, bool ExclusiveAntag) CheckAntagonistStatus(Entity<MindComponent?> mind)
+[Server]
+  [protected] void UpdateCharacterWindow(NetUserId? user, MindStringRepresentation mindString)

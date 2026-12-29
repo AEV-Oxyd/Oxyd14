@@ -1,0 +1,8 @@
+# DamageOnLandSystem | Damage
+Files:
+  [Server] Content.Server/Damage/Systems/DamageOnLandSystem.cs
+Deps: DamageableSystem _damageableSystem
+Sub: [DamageOnLandComponent] LandEvent->DamageOnLand
+## Internals
+  void Initialize()
+  void DamageOnLand(EntityUid uid, DamageOnLandComponent component, ref LandEvent args)

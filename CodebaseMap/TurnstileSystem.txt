@@ -1,0 +1,19 @@
+# TurnstileSystem (SharedTurnstileSystem, TurnstileSystem) | Doors
+Files:
+  [Shared] Content.Shared/Doors/Systems/SharedTurnstileSystem.cs
+  [Client] Content.Client/Doors/TurnstileSystem.cs
+Deps: AccessReaderSystem _accessReader, AnimationPlayerSystem _animation, AppearanceSystem _appearance, EntityWhitelistSystem _entityWhitelist, IGameTiming _timing, PullingSystem _pulling, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedTransformSystem _transform
+Sub: [TurnstileComponent] AnimationCompletedEvent->OnAnimationCompleted, [TurnstileComponent] EndCollideEvent->OnEndCollide, [TurnstileComponent] PreventCollideEvent->OnPreventCollide, [TurnstileComponent] StartCollideEvent->OnStartCollide
+## Public
+  [protected] void PlayAnimation(EntityUid uid, TurnstileStates state)
+## Internals
+[Shared]
+  void Initialize()
+  void OnPreventCollide(Entity<TurnstileComponent> ent, ref PreventCollideEvent args)
+  void OnStartCollide(Entity<TurnstileComponent> ent, ref StartCollideEvent args)
+  void OnEndCollide(Entity<TurnstileComponent> ent, ref EndCollideEvent args)
+  [protected] bool CanPassDirection(Entity<TurnstileComponent> ent, EntityUid other)
+[Client]
+  void Initialize()
+  void OnAnimationCompleted(Entity<TurnstileComponent> ent, ref AnimationCompletedEvent args)
+  [protected] void PlayAnimation(EntityUid uid, TurnstileStates state)

@@ -1,0 +1,17 @@
+# AnomalyCoreSystem (AnomalyCoreSystem, SharedAnomalyCoreSystem) | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/SharedAnomalyCoreSystem.cs
+  [Server] Content.Server/Anomaly/Effects/AnomalyCoreSystem.cs
+Deps: IGameTiming _gameTiming, ItemSlotsSystem _itemSlots, SharedAppearanceSystem _appearance
+Sub: [AnomalyCoreComponent] MapInitEvent->OnMapInit, [AnomalyCoreComponent] PriceCalculationEvent->OnGetPrice, [CorePoweredThrowerComponent] AttemptMeleeThrowOnHitEvent->OnAttemptMeleeThrowOnHit, [CorePoweredThrowerComponent] ExaminedEvent->OnCorePoweredExamined
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(Entity<AnomalyCoreComponent> core, ref MapInitEvent args)
+  void OnAttemptMeleeThrowOnHit(Entity<CorePoweredThrowerComponent> ent, ref AttemptMeleeThrowOnHitEvent args)
+  void OnCorePoweredExamined(Entity<CorePoweredThrowerComponent> ent, ref ExaminedEvent args)
+  void Update(float frameTime)
+  void Decay(EntityUid uid, AnomalyCoreComponent component)
+[Server]
+  void Initialize()
+  void OnGetPrice(Entity<AnomalyCoreComponent> core, ref PriceCalculationEvent args)

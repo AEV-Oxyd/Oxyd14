@@ -1,0 +1,23 @@
+# MagicSystem (MagicSystem, SharedMagicSystem) | Magic
+Files:
+  [Shared] Content.Shared/Magic/SharedMagicSystem.cs
+  [Server] Content.Server/Magic/MagicSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, AliveHumanoidTargetSystem _target, ChatSystem _chat, EntityLookupSystem _lookup, ExamineSystemShared _examine, GibbingSystem _gibbing, INetManager _net, IRobustRandom _random, ISerializationManager _seriMan, InventorySystem _inventory, LockSystem _lock, ServerGameTicker _gameTicker, SharedAudioSystem _audio, SharedChargesSystem _charges, SharedDoorSystem _door, SharedGunSystem _gunSystem, SharedHandsSystem _hands, SharedMapSystem _mapSystem, SharedMindSystem _mind, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedStunSystem _stun, SharedTransformSystem _transform, TagSystem _tag, TurfSystem _turf
+Queries: PhysicsComponent _physicsQuery
+Sub: [MagicComponent] BeforeCastSpellEvent->OnBeforeCastSpell
+Raise: BeforeCastSpellEvent
+## Public
+[Shared]
+  void Knock(EntityUid performer, float range) // Opens all doors and locks within range.
+[Server]
+  void OnVoidApplause(VoidApplauseSpellEvent ev)
+## Internals
+[Shared]
+  void OnBeforeCastSpell(Entity<MagicComponent> ent, ref BeforeCastSpellEvent args)
+  bool PassesSpellPrerequisites(EntityUid spell, EntityUid performer)
+  List<EntityCoordinates> GetInstantSpawnPositions(TransformComponent casterXform, MagicInstantSpawnData data)
+  void WorldSpawnSpellHelper(List<EntitySpawnEntry> entityEntries, EntityCoordinates entityCoords, EntityUid performer, float? lifetime, Vector2 offsetVector2)
+  void AddComponents(EntityUid target, ComponentRegistry comps)
+  void RemoveComponents(EntityUid target, HashSet<string> comps)
+[Server]
+  [protected] void OnRandomGlobalSpawnSpell(RandomGlobalSpawnSpellEvent ev)

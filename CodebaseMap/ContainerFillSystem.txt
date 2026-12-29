@@ -1,0 +1,9 @@
+# ContainerFillSystem | Containers
+Files:
+  [Shared] Content.Shared/Containers/ContainerFillSystem.cs
+Deps: EntityTableSystem _entityTable, SharedContainerSystem _containerSystem, SharedItemSystem _itemSys, SharedTransformSystem _transform
+Sub: [ContainerFillComponent] MapInitEvent->OnMapInit, [EntityTableContainerFillComponent] MapInitEvent->OnTableMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, ContainerFillComponent component, MapInitEvent args)
+  void OnTableMapInit(Entity<EntityTableContainerFillComponent> ent, ref MapInitEvent args)

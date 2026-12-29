@@ -1,0 +1,8 @@
+# BuckleOnMapInitSystem | Traits
+Files:
+  [Server] Content.Server/Traits/Assorted/BuckleOnMapInitSystem.cs
+Deps: SharedBuckleSystem _buckleSystem
+Sub: [BuckleOnMapInitComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, BuckleOnMapInitComponent component, MapInitEvent args)

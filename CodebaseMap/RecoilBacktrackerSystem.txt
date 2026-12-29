@@ -1,0 +1,9 @@
+# RecoilBacktrackerSystem | _Oxyd/Guns
+Files:
+  [Server] Content.Server/_Oxyd/Guns/RecoilBacktrackerSystem.cs
+Deps: IGameTiming _timing
+Sub: [PlayerRecoilBacktrackerComponent] ComponentStartup->OnStart, [PlayerRecoilBacktrackerComponent] GunGetInaccuracyEvent->OnRequestRecoil, [PlayerRecoilBacktrackerComponent] RecoilChangedEvent->OnRecoilChange
+## Internals
+  void OnRequestRecoil(Entity<PlayerRecoilBacktrackerComponent> ent, ref GunGetInaccuracyEvent args)
+  void OnStart(Entity<PlayerRecoilBacktrackerComponent> ent, ref ComponentStartup args)
+  void OnRecoilChange(Entity<PlayerRecoilBacktrackerComponent> ent, ref RecoilChangedEvent args)

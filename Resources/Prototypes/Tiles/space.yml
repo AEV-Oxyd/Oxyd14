@@ -4,6 +4,9 @@
   friction: 0
   isSubfloor: true
   isSpace: true
+  airtightFloor: false
+  transparentZ: true
+  openFloorZ: true
   sturdy: false
   thermalConductivity: 0.4
   heatCapacity: 700000
