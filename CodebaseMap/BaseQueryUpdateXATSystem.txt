@@ -1,0 +1,6 @@
+# BaseQueryUpdateXATSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/BaseQueryUpdateXATSystem.cs
+Queries: XenoArtifactComponent _xenoArtifactQuery
+## Internals
+  void Update(float frameTime)

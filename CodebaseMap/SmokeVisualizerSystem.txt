@@ -1,0 +1,5 @@
+# SmokeVisualizerSystem | Chemistry
+Files:
+  [Client] Content.Client/Chemistry/Visualizers/SmokeVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, SmokeVisualsComponent comp, ref AppearanceChangeEvent args)

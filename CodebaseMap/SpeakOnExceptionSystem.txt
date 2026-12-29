@@ -1,0 +1,12 @@
+# SpeakOnExceptionSystem | RuntimeFun
+Files:
+  [Server] Content.Server/RuntimeFun/SpeakOnExceptionSystem.cs
+Deps: ChatSystem _chat, IGameTiming _timing, ILogManager _log, IRobustRandom _random
+Sub: [SpeakOnExceptionComponent] MapInitEvent->OnMapInit, [SpeakOnExceptionComponent] TransformSpeechEvent->OnTransformSpeech
+## Internals
+  void Initialize()
+  void Shutdown()
+  void Update(float frameTime)
+  void OnMapInit(Entity<SpeakOnExceptionComponent> ent, ref MapInitEvent args)
+  void OnTransformSpeech(Entity<SpeakOnExceptionComponent> ent, ref TransformSpeechEvent args)
+  string CensorMessage(SpeakOnExceptionComponent comp)

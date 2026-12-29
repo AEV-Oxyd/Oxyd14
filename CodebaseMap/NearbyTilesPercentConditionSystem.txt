@@ -1,0 +1,7 @@
+# NearbyTilesPercentConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Generic/NearbyTilesPercentConditionSystem.cs
+Deps: ITileDefinitionManager _tileDef, SharedMapSystem _map, SharedTransformSystem _transform
+Queries: PhysicsComponent _physicsQuery
+## Internals
+  [protected] void Condition(Entity<TransformComponent> entity, ref EntityConditionEvent<NearbyTilesPercentCondition> args)

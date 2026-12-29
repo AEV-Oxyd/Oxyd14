@@ -1,0 +1,6 @@
+# ParadoxCloneRoleSystem | Roles
+Files:
+  [Server] Content.Server/Roles/ParadoxCloneRoleSystem.cs
+## Internals
+  void Initialize()
+  void OnRefreshNameModifiers(Entity<ParadoxCloneRoleComponent> ent, ref MindRelayedEvent<RefreshNameModifiersEvent> args)

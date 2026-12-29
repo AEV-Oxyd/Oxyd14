@@ -1,0 +1,9 @@
+# ActivatableUIRequiresAnchorSystem | UserInterface
+Files:
+  [Shared] Content.Shared/UserInterface/ActivatableUIRequiresAnchorSystem.cs
+Deps: SharedPopupSystem _popup
+Sub: [ActivatableUIRequiresAnchorComponent] ActivatableUIOpenAttemptEvent->OnActivatableUIOpenAttempt, [ActivatableUIRequiresAnchorComponent] BoundUserInterfaceCheckRangeEvent->OnUICheck
+## Internals
+  void Initialize()
+  void OnUICheck(Entity<ActivatableUIRequiresAnchorComponent> ent, ref BoundUserInterfaceCheckRangeEvent args)
+  void OnActivatableUIOpenAttempt(Entity<ActivatableUIRequiresAnchorComponent> ent, ref ActivatableUIOpenAttemptEvent args)

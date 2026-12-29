@@ -1,0 +1,23 @@
+# AtmosAlarmableSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Monitor/Systems/AtmosAlarmableSystem.cs
+Deps: AppearanceSystem _appearance, AtmosDeviceNetworkSystem _atmosDevNetSystem, AudioSystem _audioSystem, DeviceNetworkSystem _deviceNet
+Sub: [AtmosAlarmableComponent] DeviceNetworkPacketEvent<AtmosAlarmPayload>->OnAlarmPayload, [AtmosAlarmableComponent] DeviceNetworkPacketEvent<AtmosAlarmableResetAllPayload>->OnResetAllPayload, [AtmosAlarmableComponent] DeviceNetworkPacketEvent<AtmosAlarmableSyncAlertsPayload>->OnSyncAlertsPayload, [AtmosAlarmableComponent] MapInitEvent->OnMapInit, [AtmosAlarmableComponent] PowerChangedEvent->OnPowerChange
+Raise: AtmosAlarmEvent
+## Public
+  void SyncAlertsToNetwork(EntityUid uid, DeviceAddress? address = null, AtmosAlarmableComponent? alarmable = null, TagComponent? tags = null)
+  void ForceAlert(EntityUid uid, AtmosAlarmType alarmType, AtmosAlarmableComponent? alarmable = null, DeviceNetworkComponent? devNet = null, TagComponent? tags = null) // Forces this alarmable to have a specific alert. This will not be reset until the alarma...
+  void Reset(EntityUid uid, AtmosAlarmableComponent? alarmable = null, TagComponent? tags = null, DeviceNetworkComponent? device = null) // Resets the state of this alarmable to normal.
+  void ResetAllOnNetwork(EntityUid uid, AtmosAlarmableComponent? alarmable = null)
+  bool TryGetHighestAlert(EntityUid uid, [NotNullWhen(true)] out AtmosAlarmType? alarm, AtmosAlarmableComponent? alarmable = null) // Tries to get the highest possible alert stored in this alarm.
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, AtmosAlarmableComponent component, MapInitEvent args)
+  void OnPowerChange(EntityUid uid, AtmosAlarmableComponent component, ref PowerChangedEvent args)
+  void OnAlarmPayload(Entity<AtmosAlarmableComponent> ent, ref DeviceNetworkPacketEvent<AtmosAlarmPayload> args)
+  void OnResetAllPayload(Entity<AtmosAlarmableComponent> ent, ref DeviceNetworkPacketEvent<AtmosAlarmableResetAllPayload> args)
+  void OnSyncAlertsPayload(Entity<AtmosAlarmableComponent> ent, ref DeviceNetworkPacketEvent<AtmosAlarmableSyncAlertsPayload> args)
+  bool CheckTags<T>(Entity<AtmosAlarmableComponent> ent, T payload)
+  void TryUpdateAlert(EntityUid uid, AtmosAlarmType type, AtmosAlarmableComponent alarmable, bool sync = true)
+  void PlayAlertSound(EntityUid uid, AtmosAlarmType alarm, AtmosAlarmableComponent alarmable)
+  void UpdateAppearance(EntityUid uid, AtmosAlarmType alarm)

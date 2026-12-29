@@ -1,0 +1,10 @@
+# MagnetPickupSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/MagnetPickupSystem.cs
+Deps: EntityLookupSystem _lookup, EntityWhitelistSystem _whitelistSystem, IGameTiming _timing, InventorySystem _inventory, SharedHandsSystem _hands, SharedStorageSystem _storage, SharedTransformSystem _transform
+Queries: PhysicsComponent _physicsQuery
+Sub: [MagnetPickupComponent] MapInitEvent->OnMagnetMapInit
+## Internals
+  void Initialize()
+  void OnMagnetMapInit(EntityUid uid, MagnetPickupComponent component, MapInitEvent args)
+  void Update(float frameTime)

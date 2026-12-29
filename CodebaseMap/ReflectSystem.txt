@@ -1,0 +1,18 @@
+# ReflectSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Reflect/ReflectSystem.cs
+Deps: INetManager _netManager, IRobustRandom _random, ISharedAdminLogManager _adminLogger, ItemToggleSystem _toggle, SharedAudioSystem _audio, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedTransformSystem _transform
+Sub: [ReflectComponent] ExaminedEvent->OnExamine, [ReflectComponent] GotEquippedEvent->OnReflectEquipped, [ReflectComponent] GotEquippedHandEvent->OnReflectHandEquipped, [ReflectComponent] GotUnequippedEvent->OnReflectUnequipped, [ReflectComponent] GotUnequippedHandEvent->OnReflectHandUnequipped, [ReflectComponent] HitScanReflectAttemptEvent->OnReflectHitscan, [ReflectComponent] ProjectileReflectAttemptEvent->OnReflectCollide
+## Internals
+  void Initialize()
+  void OnReflectUserCollide(Entity<ReflectComponent> ent, ref ProjectileReflectAttemptEvent args)
+  void OnReflectUserHitscan(Entity<ReflectComponent> ent, ref HitScanReflectAttemptEvent args)
+  void OnReflectCollide(Entity<ReflectComponent> ent, ref ProjectileReflectAttemptEvent args)
+  void OnReflectHitscan(Entity<ReflectComponent> ent, ref HitScanReflectAttemptEvent args)
+  bool TryReflectProjectile(Entity<ReflectComponent> reflector, EntityUid user, Entity<ProjectileComponent?> projectile)
+  bool TryReflectHitscan(Entity<ReflectComponent> reflector, EntityUid user, EntityUid? shooter, EntityUid shotSource, Vector2 direction, ReflectType hitscanReflectType, [NotNullWhen(true)] out Vector2? newDirection)
+  void PlayAudioAndPopup(ReflectComponent reflect, EntityUid user)
+  void OnReflectEquipped(Entity<ReflectComponent> ent, ref GotEquippedEvent args)
+  void OnReflectUnequipped(Entity<ReflectComponent> ent, ref GotUnequippedEvent args)
+  void OnReflectHandEquipped(Entity<ReflectComponent> ent, ref GotEquippedHandEvent args)
+  void OnReflectHandUnequipped(Entity<ReflectComponent> ent, ref GotUnequippedHandEvent args)

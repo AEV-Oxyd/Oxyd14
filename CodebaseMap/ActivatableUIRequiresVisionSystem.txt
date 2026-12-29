@@ -1,0 +1,9 @@
+# ActivatableUIRequiresVisionSystem | Eye
+Files:
+  [Shared] Content.Shared/Eye/Blinding/Systems/ActivatableUIRequiresVisionSystem.cs
+Deps: SharedPopupSystem _popupSystem, SharedUserInterfaceSystem _userInterfaceSystem
+Sub: [ActivatableUIRequiresVisionComponent] ActivatableUIOpenAttemptEvent->OnOpenAttempt, [BlindableComponent] BlindnessChangedEvent->OnBlindnessChanged
+## Internals
+  void Initialize()
+  void OnOpenAttempt(EntityUid uid, ActivatableUIRequiresVisionComponent component, ActivatableUIOpenAttemptEvent args)
+  void OnBlindnessChanged(EntityUid uid, BlindableComponent component, ref BlindnessChangedEvent args)

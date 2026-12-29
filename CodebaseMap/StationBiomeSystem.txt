@@ -1,0 +1,8 @@
+# StationBiomeSystem | Station
+Files:
+  [Server] Content.Server/Station/Systems/StationBiomeSystem.cs
+Deps: BiomeSystem _biome, ServerStationSystem _station, SharedMapSystem _map
+Sub: [StationBiomeComponent] StationPostInitEvent->OnStationPostInit
+## Internals
+  void Initialize()
+  void OnStationPostInit(Entity<StationBiomeComponent> map, ref StationPostInitEvent args)

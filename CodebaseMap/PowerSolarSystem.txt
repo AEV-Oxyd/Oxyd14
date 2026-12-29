@@ -1,0 +1,17 @@
+# PowerSolarSystem | Solar
+Files:
+  [Server] Content.Server/Solar/EntitySystems/PowerSolarSystem.cs
+Deps: IRobustRandom _robustRandom, SharedPhysicsSystem _physicsSystem, SharedTransformSystem _transformSystem
+Sub: RoundRestartCleanupEvent->Reset, [SolarPanelComponent] ExaminedEvent->OnExamined, [SolarPanelComponent] MapInitEvent->OnMapInit
+## Public
+  void Reset(RoundRestartCleanupEvent ev)
+  void UpdateSupply(EntityUid uid, SolarPanelComponent? solar = null, PowerSupplierComponent? supplier = null)
+## Internals
+  void Initialize()
+  void RandomizeSun()
+  void OnMapInit(EntityUid uid, SolarPanelComponent component, MapInitEvent args)
+  void OnExamined(Entity<SolarPanelComponent> ent, ref ExaminedEvent args)
+  void Update(float frameTime)
+  void UpdatePanelCoverage(Entity<SolarPanelComponent> panel)
+  float GetSolarCoverage(EntityUid entity)
+  bool IsPanelOccluded(EntityUid entity)

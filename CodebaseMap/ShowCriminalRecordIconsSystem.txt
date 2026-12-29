@@ -1,0 +1,7 @@
+# ShowCriminalRecordIconsSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ShowCriminalRecordIconsSystem.cs
+Sub: [CriminalRecordComponent] GetStatusIconsEvent->OnGetStatusIconsEvent
+## Internals
+  void Initialize()
+  void OnGetStatusIconsEvent(EntityUid uid, CriminalRecordComponent component, ref GetStatusIconsEvent ev)

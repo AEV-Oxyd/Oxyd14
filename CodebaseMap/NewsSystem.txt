@@ -1,0 +1,24 @@
+# NewsSystem (NewsSystem, SharedNewsSystem) | MassMedia
+Files:
+  [Shared] Content.Shared/MassMedia/Systems/SharedNewsSystem.cs
+  [Server] Content.Server/MassMedia/Systems/NewsSystem.cs
+Deps: AccessReaderSystem _accessReaderSystem, DiscordWebhook _discord, IAdminLogManager _adminLogger, IBaseServer _baseServer, IChatManager _chatManager, IConfigurationManager _cfg, IGameTiming _timing, IdentitySystem _identity, PopupSystem _popup, ServerGameTicker _ticker, ServerStationSystem _station, SharedAudioSystem _audio, UserInterfaceSystem _ui
+Sub: RoundEndMessageEvent->OnRoundEndMessageEvent, [NewsWriterComponent] MapInitEvent->OnMapInit
+Raise: NewsArticlePublishedEvent
+## Public
+  bool TryAddNews(EntityUid uid, string title, string content, [NotNullWhen(true)] out NewsArticle? article, string? author = null, EntityUid? actor = null) // Set the alert level based on the station's entity ID.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnWriteUiDeleteMessage(Entity<NewsWriterComponent> ent, ref NewsWriterDeleteMessage msg)
+  void OnRequestArticlesUiMessage(Entity<NewsWriterComponent> ent, ref NewsWriterArticlesRequestMessage msg)
+  void OnWriteUiPublishMessage(Entity<NewsWriterComponent> ent, ref NewsWriterPublishMessage msg)
+  void AddNewsSendWebhook(NewsArticle article)
+  bool TryGetArticles(EntityUid uid, [NotNullWhen(true)] out List<NewsArticle>? articles, EntityUid? loaderUid = null)
+  void UpdateWriterUi(Entity<NewsWriterComponent> ent)
+  void UpdateWriterDevices()
+  bool CanUse(EntityUid user, EntityUid console)
+  void OnNewsWriterDraftUpdatedMessage(Entity<NewsWriterComponent> ent, ref NewsWriterSaveDraftMessage args)
+  void OnRequestArticleDraftMessage(Entity<NewsWriterComponent> ent, ref NewsWriterRequestDraftMessage msg)
+  void SendArticlesListToDiscordWebhook(IOrderedEnumerable<NewsArticle> articles)
+  Task SendArticleToDiscordWebhook(NewsArticle article)

@@ -1,0 +1,37 @@
+# NodeGroupSystem | NodeContainer
+Files:
+  [Server] Content.Server/NodeContainer/EntitySystems/NodeGroupSystem.cs
+  [Client] Content.Client/NodeContainer/NodeGroupSystem.cs
+Deps: EntityLookupSystem _entityLookup, IAdminManager _adminManager, IInputManager _inputManager, INodeGroupFactory _nodeGroupFactory, IOverlayManager _overlayManager, IPlayerManager _playerManager, IResourceCache _resourceCache
+Queries: NodeContainerComponent _nodeContainerQuery, TransformComponent _xformQuery
+Sub: MsgData->DataMsgHandler, MsgEnable->HandleEnableMsg
+Raise: MsgEnable
+## Public
+[Server]
+  void QueueRemakeGroup(BaseNodeGroup group)
+  void QueueReflood(Node node)
+  void QueueNodeRemove(Node node)
+  void CreateSingleNetImmediate(Node node)
+  void ForceUpdate()
+[Client]
+  void SetVisEnabled(bool enabled)
+## Internals
+[Server]
+  void Initialize()
+  void Shutdown()
+  void HandleEnableMsg(NodeVis.MsgEnable msg, EntitySessionEventArgs args)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void Update(float frameTime)
+  void DoGroupUpdates()
+  void ClearReachableIfNecessary(Node node)
+  BaseNodeGroup InitGroup(Node node, List<Node> groupNodes)
+  List<Node> FloodFillNode(Node rootNode)
+  IEnumerable<Node> GetCompatibleNodes(Node node)
+  void VisDoUpdate(float frametime)
+  void VisSendFullStateImmediate(ICommonSession player)
+  GroupData VisMakeGroupState(BaseNodeGroup group)
+  Color CalcNodeGroupColor(BaseNodeGroup group)
+[Client]
+  void Initialize()
+  void Shutdown()
+  void DataMsgHandler(NodeVis.MsgData ev)

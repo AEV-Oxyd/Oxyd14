@@ -1,0 +1,12 @@
+# StunProviderSystem (SharedStunProviderSystem, StunProviderSystem) | Ninja
+Files:
+  [Shared] Content.Shared/Ninja/Systems/SharedStunProviderSystem.cs
+  [Server] Content.Server/Ninja/Systems/StunProviderSystem.cs
+Deps: DamageableSystem _damageable, EntityWhitelistSystem _whitelist, SharedAudioSystem _audio, SharedBatterySystem _battery, SharedNinjaGlovesSystem _gloves, SharedPopupSystem _popup, SharedStunSystem _stun, UseDelaySystem _useDelay
+Sub: [StunProviderComponent] BeforeInteractHandEvent->OnBeforeInteractHand, [StunProviderComponent] NinjaBatteryChangedEvent->OnBatteryChanged
+## Public
+  void SetBattery(Entity<StunProviderComponent?> ent, EntityUid? battery) // Set the battery field on the stun provider.
+## Internals
+  void Initialize()
+  void OnBeforeInteractHand(Entity<StunProviderComponent> ent, ref BeforeInteractHandEvent args)
+  void OnBatteryChanged(Entity<StunProviderComponent> ent, ref NinjaBatteryChangedEvent args)

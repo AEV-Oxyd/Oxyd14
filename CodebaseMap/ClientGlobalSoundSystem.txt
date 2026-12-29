@@ -1,0 +1,16 @@
+# ClientGlobalSoundSystem | Audio
+Files:
+  [Client] Content.Client/Audio/ClientGlobalSoundSystem.cs
+Deps: IConfigurationManager _cfg, SharedAudioSystem _audio
+Sub: AdminSoundEvent->PlayAdminSound, GameGlobalSoundEvent->PlayGameSound, RoundRestartCleanupEvent->OnRoundRestart, StationEventMusicEvent->PlayStationEventMusic, StopStationEventMusic->StopStationEventMusic
+## Internals
+  void Initialize()
+  void OnRoundRestart(RoundRestartCleanupEvent ev)
+  void Shutdown()
+  void ClearAudio()
+  void PlayAdminSound(AdminSoundEvent soundEvent)
+  void PlayStationEventMusic(StationEventMusicEvent soundEvent)
+  void PlayGameSound(GameGlobalSoundEvent soundEvent)
+  void StopStationEventMusic(StopStationEventMusic soundEvent)
+  void ToggleAdminSound(bool enabled)
+  void ToggleStationEventMusic(bool enabled)

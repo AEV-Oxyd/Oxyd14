@@ -1,0 +1,6 @@
+# GermanAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/GermanAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random, ReplacementAccentSystem _replacement
+## Public
+  string Accentuate(string message, Entity<GermanAccentComponent>? ent = null)

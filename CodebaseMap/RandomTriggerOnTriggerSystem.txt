@@ -1,0 +1,6 @@
+# RandomTriggerOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/RandomTriggerOnTriggerSystem.cs
+Deps: IGameTiming _timing, TriggerSystem _trigger
+## Internals
+  [protected] void OnTrigger(Entity<RandomTriggerOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

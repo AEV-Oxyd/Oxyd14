@@ -1,0 +1,8 @@
+# TippyOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TippyOnTriggerSystem.cs
+Deps: SharedTipsSystem _tips
+Sub: [TippyOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<TippyOnTriggerComponent> ent, ref TriggerEvent args)

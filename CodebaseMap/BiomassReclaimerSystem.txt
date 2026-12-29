@@ -1,0 +1,32 @@
+# BiomassReclaimerSystem | Medical
+Files:
+  [Shared] Content.Shared/Medical/BiomassReclaimer/BiomassReclaimerSystem.cs
+Deps: IGameTiming _timing, INetManager _net, InventorySystem _inventory, MobStateSystem _mobState, SharedAmbientSoundSystem _ambientSound, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedJitteringSystem _jittering, SharedMaterialStorageSystem _material, SharedPopupSystem _popup, SharedPowerReceiverSystem _powerReceiver, SharedPuddleSystem _puddle, SharedSolutionContainerSystem _solution, SharedTransformSystem _transform, ThrowingSystem _throwing
+Queries: ActiveBiomassReclaimerComponent _activeQuery, BiomassReclaimerComponent _reclaimerQuery, BloodstreamComponent _bloodstreamQuery, MobStateComponent _mobStateQuery, PhysicsComponent PhysicsQuery, ProduceComponent _produceQuery, ToolRefinableComponent _refinableQuery, TransformComponent _transformQuery
+Sub: [ActiveBiomassReclaimerComponent] ComponentInit->OnInit, [ActiveBiomassReclaimerComponent] ComponentShutdown->OnShutdown, [ActiveBiomassReclaimerComponent] UnanchorAttemptEvent->OnUnanchorAttempt, [BiomassReclaimerComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [BiomassReclaimerComponent] CanDropTargetEvent->OnCanDrop, [BiomassReclaimerComponent] DragDropTargetEvent->OnDragDrop, [BiomassReclaimerComponent] PowerChangedEvent->OnPowerChanged, [BiomassReclaimerComponent] SuicideByEnvironmentEvent->OnSuicideByEnvironment
+## Public
+  [protected] BiomassReclaimerInsertResult ValidateInsertion(Entity<BiomassReclaimerComponent> reclaimer, EntityUid target)
+## Internals
+  void Update(float frameTime)
+  void UpdateMess(Entity<BiomassReclaimerComponent, ActiveBiomassReclaimerComponent> ent)
+  void OnSuicideByEnvironment(Entity<BiomassReclaimerComponent> ent, ref SuicideByEnvironmentEvent args)
+  void OnInit(Entity<ActiveBiomassReclaimerComponent> ent, ref ComponentInit args)
+  void OnShutdown(Entity<ActiveBiomassReclaimerComponent> ent, ref ComponentShutdown args)
+  void OnPowerChanged(Entity<BiomassReclaimerComponent> ent, ref PowerChangedEvent args)
+  void PauseProcessing(Entity<ActiveBiomassReclaimerComponent> ent)
+  void ResumeProcessing(Entity<BiomassReclaimerComponent, ActiveBiomassReclaimerComponent> ent)
+  void StartRunningEffects(Entity<BiomassReclaimerComponent> ent)
+  void PlayStartupSound(Entity<BiomassReclaimerComponent> ent)
+  void StopRunningEffects(EntityUid uid)
+  [protected] void StartProcessing(Entity<PhysicsComponent> toProcess, Entity<BiomassReclaimerComponent> ent)
+  void CollectMessData(EntityUid toProcess, Entity<BiomassReclaimerComponent, ActiveBiomassReclaimerComponent> ent)
+  float CalculateYield(Entity<PhysicsComponent> toProcess, Entity<BiomassReclaimerComponent> reclaimer)
+  void FinishProcessing(Entity<BiomassReclaimerComponent, ActiveBiomassReclaimerComponent> ent)
+  void OnUnanchorAttempt(Entity<ActiveBiomassReclaimerComponent> ent, ref UnanchorAttemptEvent args)
+  void OnCanDrop(Entity<BiomassReclaimerComponent> ent, ref CanDropTargetEvent args)
+  void OnAfterInteractUsing(Entity<BiomassReclaimerComponent> reclaimer, ref AfterInteractUsingEvent args)
+  void OnDragDrop(Entity<BiomassReclaimerComponent> reclaimer, ref DragDropTargetEvent args)
+  bool TryStartInsertion(Entity<BiomassReclaimerComponent> reclaimer, EntityUid user, EntityUid toProcess, bool needHand)
+  [protected] bool TryValidateInsertionAndPopup(Entity<BiomassReclaimerComponent> reclaimer, EntityUid target, EntityUid user)
+  LocId? GetInsertionFailureLoc(BiomassReclaimerInsertResult result)
+  bool IsValidTarget(EntityUid target)

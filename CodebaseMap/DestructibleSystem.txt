@@ -1,0 +1,25 @@
+# DestructibleSystem (DestructibleSystem, SharedDestructibleSystem) | Destructible
+Files:
+  [Shared] Content.Shared/Destructible/SharedDestructibleSystem.cs
+  [Server] Content.Server/Destructible/DestructibleSystem.{cs, BenchmarkHelpers.cs}
+Deps: AtmosphereSystem AtmosphereSystem, ConstructionSystem ConstructionSystem, DamageableSystem Damageable, ExplosionSystem ExplosionSystem, GibbingSystem Gibbing, IAdminLogManager AdminLogger, IRobustRandom Random, PuddleSystem PuddleSystem, SharedContainerSystem ContainerSystem, SharedSolutionContainerSystem SolutionContainerSystem, StackSystem StackSystem, TriggerSystem TriggerSystem
+Sub: [DestructibleComponent] DamageChangedEvent->OnDamageChanged, [DestructibleComponent] MapInitEvent->OnMapInit
+Raise: BreakageEventArgs, DamageThresholdReached, DestructionAttemptEvent
+## Public
+[Shared]
+  bool DestroyEntity(EntityUid owner) // Force entity to be destroyed and deleted.
+  bool CanDestroy(EntityUid owner) // Entity that your checking. If it can be destroyed
+  void BreakEntity(EntityUid owner) // Force entity to break.
+[Server]
+  void TestAllTriggers(List<Entity<Shared.Damage.Components.DamageableComponent, DestructibleComponent>> destructibles) // Tests all triggers in a DestructibleComponent to see how expensive it is to query them.
+  void TestAllBehaviors(List<Entity<Shared.Damage.Components.DamageableComponent, DestructibleComponent>> destructibles) // Tests all behaviours in a DestructibleComponent to see how expensive it is to query them.
+  bool Triggered(DamageThreshold threshold, Entity<DamageableComponent> owner) // Check if the given threshold should trigger.
+  bool Reached(DamageThreshold threshold, Entity<DamageableComponent> owner) // Check if the conditions for the given threshold are currently true.
+  void Execute(DamageThreshold threshold, EntityUid owner, EntityUid? cause = null) // Triggers this threshold.
+  void AddThreshold(Entity<DestructibleComponent?> entity, DamageThreshold threshold, Index? index) // Adds a threshold to the threshold list. If the entity does not have a destructible comp...
+  bool TryGetDestroyedAt(Entity<DestructibleComponent?> ent, [NotNullWhen(true)] out FixedPoint2? destroyedAt)
+  FixedPoint2 DestroyedAt(EntityUid uid, DestructibleComponent? destructible = null) // Figure out how much damage an entity needs to have in order to be destroyed.
+## Internals
+  void OnMapInit(Entity<DestructibleComponent> entity, ref MapInitEvent args)
+  void OnDamageChanged(Entity<DestructibleComponent> entity, ref DamageChangedEvent args)
+  void AddOverkillThreshold(Entity<DestructibleComponent> entity)

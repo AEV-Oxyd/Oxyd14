@@ -1,0 +1,11 @@
+# FireAlarmSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Monitor/Systems/FireAlarmSystem.cs
+Deps: AccessReaderSystem _access, AtmosAlarmableSystem _atmosAlarmable, AtmosDeviceNetworkSystem _atmosDevNet, EmagSystem _emag, IConfigurationManager _configManager, SharedInteractionSystem _interactionSystem
+Queries: DeviceNetworkComponent _deviceNetworkQuery
+Sub: [FireAlarmComponent] DeviceListUpdateEvent->OnDeviceListSync, [FireAlarmComponent] GotEmaggedEvent->OnEmagged, [FireAlarmComponent] InteractHandEvent->OnInteractHand
+## Internals
+  void Initialize()
+  void OnDeviceListSync(EntityUid uid, FireAlarmComponent component, ref DeviceListUpdateEvent args)
+  void OnInteractHand(EntityUid uid, FireAlarmComponent component, InteractHandEvent args)
+  void OnEmagged(EntityUid uid, FireAlarmComponent component, ref GotEmaggedEvent args)

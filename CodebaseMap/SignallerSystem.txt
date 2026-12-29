@@ -1,0 +1,8 @@
+# SignallerSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/SignallerSystem.cs
+Deps: DeviceLinkSystem _link, ISharedAdminLogManager _adminLogger
+Sub: [SignallerComponent] ComponentInit->OnInit, [SignallerComponent] UseInHandEvent->OnUseInHand
+## Internals
+  void OnInit(Entity<SignallerComponent> ent, ref ComponentInit args)
+  void OnUseInHand(Entity<SignallerComponent> ent, ref UseInHandEvent args)

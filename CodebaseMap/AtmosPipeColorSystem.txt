@@ -1,0 +1,12 @@
+# AtmosPipeColorSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/EntitySystems/AtmosPipeColorSystem.cs
+Deps: SharedAppearanceSystem _appearance
+Sub: [AtmosPipeColorComponent] ComponentShutdown->OnShutdown, [AtmosPipeColorComponent] ComponentStartup->OnStartup
+Raise: AtmosPipeColorChangedEvent
+## Public
+  void SetColor(EntityUid uid, AtmosPipeColorComponent component, Color color)
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, AtmosPipeColorComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, AtmosPipeColorComponent component, ref ComponentShutdown args)

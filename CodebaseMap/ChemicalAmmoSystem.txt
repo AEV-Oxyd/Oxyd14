@@ -1,0 +1,8 @@
+# ChemicalAmmoSystem | Weapons
+Files:
+  [Server] Content.Server/Weapons/Ranged/Systems/ChemicalAmmoSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainerSystem
+Sub: [ChemicalAmmoComponent] AmmoShotEvent->OnFire
+## Internals
+  void Initialize()
+  void OnFire(Entity<ChemicalAmmoComponent> entity, ref AmmoShotEvent args)

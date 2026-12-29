@@ -1,0 +1,21 @@
+# GenpopSystem (GenpopSystem, SharedGenpopSystem) | Security
+Files:
+  [Shared] Content.Shared/Security/Systems/SharedGenpopSystem.cs
+  [Server] Content.Server/Security/GenpopSystem.cs
+Deps: AccessReaderSystem _accessReader, IConfigurationManager _cfgManager, IGameTiming Timing, LockSystem _lock, MetaDataSystem MetaDataSystem, SharedEntityStorageSystem _entityStorage, SharedIdCardSystem IdCard, SharedPopupSystem _popup, SharedUserInterfaceSystem _userInterface
+Sub: [GenpopIdCardComponent] ExaminedEvent->OnExamine, [GenpopLockerComponent] GenpopLockerIdConfiguredMessage->OnIdConfigured, [GenpopLockerComponent] LockToggleAttemptEvent->OnLockToggleAttempt, [GenpopLockerComponent] LockToggledEvent->OnLockToggled, [GenpopLockerComponent] StorageCloseAttemptEvent->OnCloseAttempt
+## Public
+  [protected] void CreateId(Entity<GenpopLockerComponent> ent, string name, float sentence, string crime)
+## Internals
+[Shared]
+  void Initialize()
+  void OnIdConfigured(Entity<GenpopLockerComponent> ent, ref GenpopLockerIdConfiguredMessage args)
+  void OnCloseAttempt(Entity<GenpopLockerComponent> ent, ref StorageCloseAttemptEvent args)
+  void OnLockToggleAttempt(Entity<GenpopLockerComponent> ent, ref LockToggleAttemptEvent args)
+  void OnLockToggled(Entity<GenpopLockerComponent> ent, ref LockToggledEvent args)
+  void OnGetVerbs(Entity<GenpopLockerComponent> ent, ref GetVerbsEvent<Verb> args)
+  void CancelIdCard(Entity<GenpopLockerComponent> ent, EntityUid? user = null)
+  void OnExamine(Entity<GenpopIdCardComponent> ent, ref ExaminedEvent args)
+  TimeSpan GetRemainingSentenceTime(Entity<ExpireIdCardComponent> ent, TimeSpan expireTime)
+[Server]
+  [protected] void CreateId(Entity<GenpopLockerComponent> ent, string name, float sentence, string crime)

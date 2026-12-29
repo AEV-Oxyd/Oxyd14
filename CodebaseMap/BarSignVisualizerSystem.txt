@@ -1,0 +1,5 @@
+# BarSignVisualizerSystem | BarSign
+Files:
+  [Client] Content.Client/BarSign/BarSignVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, BarSignComponent component, ref AppearanceChangeEvent args)

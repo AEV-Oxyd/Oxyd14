@@ -1,0 +1,11 @@
+# MobilityAidSystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/MobilityAidSystem.cs
+Deps: MovementSpeedModifierSystem _movementSpeedModifier
+Sub: [MobilityAidComponent] GotEquippedHandEvent->OnGotEquippedHand, [MobilityAidComponent] GotUnequippedHandEvent->OnGotUnequippedHand, [MobilityAidComponent] ItemUnwieldedEvent->OnMobilityAidUnwielded, [MobilityAidComponent] ItemWieldedEvent->OnMobilityAidWielded
+## Internals
+  void Initialize()
+  void OnGotEquippedHand(Entity<MobilityAidComponent> ent, ref GotEquippedHandEvent args)
+  void OnGotUnequippedHand(Entity<MobilityAidComponent> ent, ref GotUnequippedHandEvent args)
+  void OnMobilityAidWielded(Entity<MobilityAidComponent> ent, ref ItemWieldedEvent args)
+  void OnMobilityAidUnwielded(Entity<MobilityAidComponent> ent, ref ItemUnwieldedEvent args)

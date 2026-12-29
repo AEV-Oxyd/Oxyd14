@@ -1,0 +1,8 @@
+# MeteorSystem | Mining
+Files:
+  [Server] Content.Server/Mining/MeteorSystem.cs
+Deps: DamageableSystem _damageable, DestructibleSystem _destructible, IAdminLogManager _adminLog, MobThresholdSystem _mobThreshold
+Sub: [MeteorComponent] StartCollideEvent->OnCollide
+## Internals
+  void Initialize()
+  void OnCollide(EntityUid uid, MeteorComponent component, ref StartCollideEvent args)

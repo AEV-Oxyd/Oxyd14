@@ -1,0 +1,7 @@
+# TriggerOnThrowDoHitSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnThrowDoHitSystem.cs
+Sub: [TriggerOnThrowDoHitComponent] ThrowDoHitEvent->OnHit
+## Internals
+  void Initialize()
+  void OnHit(Entity<TriggerOnThrowDoHitComponent> ent, ref ThrowDoHitEvent args)

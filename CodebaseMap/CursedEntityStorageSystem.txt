@@ -1,0 +1,8 @@
+# CursedEntityStorageSystem | Storage
+Files:
+  [Server] Content.Server/Storage/EntitySystems/CursedEntityStorageSystem.cs
+Deps: EntityStorageSystem _entityStorage, IRobustRandom _random, SharedAudioSystem _audio, SharedContainerSystem _container
+Sub: [CursedEntityStorageComponent] StorageAfterCloseEvent->OnClose
+## Internals
+  void Initialize()
+  void OnClose(EntityUid uid, CursedEntityStorageComponent component, ref StorageAfterCloseEvent args)

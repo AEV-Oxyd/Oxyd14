@@ -1,0 +1,77 @@
+# MindSystem (MindSystem, SharedMindSystem) | Mind
+Files:
+  [Shared] Content.Shared/Mind/SharedMindSystem.{cs, Relay.cs}
+  [Server] Content.Server/Mind/MindSystem.cs
+  [Client] Content.Client/Mind/MindSystem.cs
+Deps: EntityWhitelistSystem _whitelist, GhostSystem _ghosts, IAdminLogManager _adminLogger, IDependencyCollection _dependency, IPlayerManager _players, IRobustRandom _random, ISharedAdminLogManager _adminLogger, MetaDataSystem _metadata, MobStateSystem _mobState, PvsOverrideSystem _pvsOverride, ServerGameTicker _gameTicker, SharedContainerSystem _container, SharedEntityConditionsSystem _conditions, SharedObjectivesSystem _objectives, SharedPhysicsSystem _physics, SharedPlayerSystem _player, SharedTransformSystem _transform
+Sub: RoundRestartCleanupEvent->OnReset, [MindComponent] AfterAutoHandleStateEvent->OnHandleState, [MindComponent] ComponentShutdown->OnMindShutdown, [MindComponent] ComponentStartup->OnMindStartup, [MindComponent] EntityRenamedEvent->OnRenamed, [MindContainerComponent] EntityTerminatingEvent->OnMindContainerTerminating, [MindContainerComponent] RefreshNameModifiersEvent->RelayRefToMind, [MindContainerComponent] SuicideEvent->OnSuicide, [VisitingMindComponent] EntityTerminatingEvent->OnVisitingTerminating
+Raise: BeforeMindGotRemovedEvent, BeforeMindRemovedMessage, GetCharacterUnrevivableIcEvent, MindAddedMessage, MindGotAddedEvent, MindGotRemovedEvent, MindRemovedMessage, MindUnvisitedMessage
+## Public
+[Shared]
+  void InitializeRelay()
+  void WipeAllMinds()
+  EntityUid? GetMind(NetUserId user)
+  bool TryGetMind(NetUserId user, [NotNullWhen(true)] out EntityUid? mindId, [NotNullWhen(true)] out MindComponent? mind)
+  bool TryGetMind(NetUserId user, [NotNullWhen(true)] out Entity<MindComponent>? mind)
+  Entity<MindComponent> GetOrCreateMind(NetUserId user)
+  EntityUid? GetMind(EntityUid uid, MindContainerComponent? mind = null)
+  Entity<MindComponent> CreateMind(NetUserId? userId, string? name = null)
+  bool IsCharacterDeadPhysically(MindComponent mind) // True if the OwnedEntity of this mind is physically dead. This specific definition, as o...
+  bool IsCharacterUnrevivablePhysically(MindComponent mind) // True if the OwnedEntity of this mind is physically unrevivable. This is mainly to check...
+  void Visit(EntityUid mindId, EntityUid entity, MindComponent? mind = null)
+  void UnVisit(EntityUid mindId, MindComponent? mind = null) // Returns the mind to its original entity.
+  void UnVisit(ICommonSession? player) // Returns the mind to its original entity.
+  void WipeMind(ICommonSession player)
+  void WipeMind(EntityUid? mindId, MindComponent? mind = null) // Detaches a mind from all entities and clears the user ID.
+  void TransferTo(EntityUid mindId, EntityUid? entity, bool ghostCheckOverride = false, bool createGhost = true, MindComponent? mind = null) // Transfer this mind's control over to a new entity.
+  void ControlMob(EntityUid user, EntityUid target)
+  void ControlMob(NetUserId user, EntityUid target)
+  bool TryAddObjective(EntityUid mindId, MindComponent mind, string proto) // Tries to create and add an objective from its prototype id.
+  void AddObjective(EntityUid mindId, MindComponent mind, EntityUid objective) // Adds an objective that already exists, and is assumed to have had its requirements chec...
+  bool TryRemoveObjective(EntityUid mindId, MindComponent mind, int index) // Removes an objective from this mind.
+  bool TryGetObjectiveComp<T>(EntityUid uid, [NotNullWhen(true)] out T? objective)
+  bool TryGetObjectiveComp<T>(EntityUid mindId, [NotNullWhen(true)] out T? objective, MindComponent? mind = null)
+  void CopyObjectives(Entity<MindComponent?> source, Entity<MindComponent?> target, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null) // Copies objectives from one mind to another, so that they are shared between two players.
+  bool TryFindObjective(Entity<MindComponent?> mind, string prototype, [NotNullWhen(true)] out EntityUid? objective) // Tries to find an objective that has the same prototype as the argument.
+  IEnumerable<EntityUid> EnumerateObjectives(Entity<MindComponent?> mind) // Returns an enumerator of the input minds objectives
+  IEnumerable<EntityUid> EnumerateObjectives<T>(Entity<MindComponent?> mind) // Returns an enumerator of objectives with the specified component.
+  bool TryGetMind(EntityUid uid, out EntityUid mindId, [NotNullWhen(true)] out MindComponent? mind, MindContainerComponent? container = null, VisitingMindComponent? visitingmind = null) // Gets a mind from uid and/or MindContainerComponent. Used for null checks.
+  bool TryGetMind(ICommonSession? player, out EntityUid mindId, [NotNullWhen(true)] out MindComponent? mind)
+  bool TryGetLastMind(Entity<MindContainerComponent?> entity, [NotNullWhen(true)] out Entity<MindComponent>? lastMind) // Try to get the last mind that was associated with the given entity. This is distinct fr...
+  bool TryGetLastMindOwner(Entity<MindContainerComponent?> entity, [NotNullWhen(true)] out NetUserId? lastOwner) // Try to get the original owner NetUserId of the last mind associated with a given entity
+  void SetUserId(EntityUid mindId, NetUserId? userId, MindComponent? mind = null) // Sets the Mind's UserId, Session, and updates the player's PlayerData. This should have...
+  bool IsCharacterDeadIc(MindComponent mind) // True if this Mind is 'sufficiently dead' IC (Objectives, EndText). Note that this is *I...
+  bool IsCharacterUnrevivableIc(MindComponent mind) // True if this Mind is 'sufficiently unrevivable' IC (Objectives, EndText). Note that thi...
+  MindStringRepresentation MindOwnerLoggingString(MindComponent mind) // A string to represent the mind for logging.
+  string? GetCharacterName(NetUserId userId)
+  HashSet<Entity<MindComponent>> GetAliveHumans(EntityUid? exclude = null) // Returns a list of every living humanoid player's minds, except for a single one which i...
+  void AddAliveHumans(HashSet<Entity<MindComponent>> allHumans, EntityUid? exclude = null) // Adds to a hashset every living humanoid player's minds, except for a single one which i...
+  Entity<MindComponent>? PickFromPool(IMindPool pool, EntityUid? exclude = null, params EntityCondition[] conditions) // Picks a random mind from a pool after applying a list of filters. Returns null if no va...
+  void FilterMinds(HashSet<Entity<MindComponent>> minds, EntityCondition condition) // Filters minds from a hashset using a single EntityCondition.
+  void FilterMinds(HashSet<Entity<MindComponent>> minds, EntityCondition[] conditions) // Filters minds from a hashset using a list of EntityConditions to apply sequentially.
+  void MakeSentient(EntityUid uid, bool allowMovement = true, bool allowSpeech = true) // Give sentience to a target entity by attaching necessary components.
+[Server]
+  bool TryGetMind(NetUserId user, [NotNullWhen(true)] out EntityUid? mindId, [NotNullWhen(true)] out MindComponent? mind)
+  void WipeAllMinds()
+  void Visit(EntityUid mindId, EntityUid entity, MindComponent? mind = null)
+  void UnVisit(EntityUid mindId, MindComponent? mind = null)
+  void TransferTo(EntityUid mindId, EntityUid? entity, bool ghostCheckOverride = false, bool createGhost = true, MindComponent? mind = null)
+  void SetUserId(EntityUid mindId, NetUserId? userId, MindComponent? mind = null) // Sets the Mind's UserId, Session, and updates the player's PlayerData. This should have...
+  void ControlMob(EntityUid user, EntityUid target)
+  void ControlMob(NetUserId user, EntityUid target)
+## Internals
+[Shared]
+  void Initialize()
+  void Shutdown()
+  void OnMindStartup(EntityUid uid, MindComponent component, ComponentStartup args)
+  void OnReset(RoundRestartCleanupEvent ev)
+  void OnVisitingTerminating(EntityUid uid, VisitingMindComponent component, ref EntityTerminatingEvent args)
+  void OnSuicide(EntityUid uid, MindContainerComponent component, SuicideEvent args)
+  void OnRenamed(Entity<MindComponent> ent, ref EntityRenamedEvent args)
+  [protected] void RemoveVisitingEntity(EntityUid mindId, MindComponent mind)
+[Server]
+  void OnMindShutdown(EntityUid uid, MindComponent mind, ref ComponentShutdown args)
+  void OnMindContainerTerminating(EntityUid uid, MindContainerComponent component, ref EntityTerminatingEvent args)
+[Client]
+  void Initialize()
+  void OnHandleState(EntityUid uid, MindComponent component, ref AfterAutoHandleStateEvent args)

@@ -1,0 +1,14 @@
+# JumpAbilitySystem (SharedJumpAbilitySystem) | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/SharedJumpAbilitySystem.cs
+Deps: SharedActionsSystem _actions, SharedAudioSystem _audio, SharedGravitySystem _gravity, SharedPopupSystem _popup, SharedStunSystem _stun, StandingStateSystem _standing, ThrowingSystem _throwing
+Sub: [ActiveLeaperComponent] LandEvent->OnLeaperLand, [ActiveLeaperComponent] StartCollideEvent->OnLeaperCollide, [ActiveLeaperComponent] StopThrowEvent->OnLeaperStopThrow, [JumpAbilityComponent] CloningEvent->OnClone, [JumpAbilityComponent] ComponentShutdown->OnShutdown, [JumpAbilityComponent] GravityJumpEvent->OnGravityJump, [JumpAbilityComponent] MapInitEvent->OnInit
+## Internals
+  void Initialize()
+  void OnInit(Entity<JumpAbilityComponent> entity, ref MapInitEvent args)
+  void OnShutdown(Entity<JumpAbilityComponent> entity, ref ComponentShutdown args)
+  void OnLeaperCollide(Entity<ActiveLeaperComponent> entity, ref StartCollideEvent args)
+  void OnLeaperLand(Entity<ActiveLeaperComponent> entity, ref LandEvent args)
+  void OnLeaperStopThrow(Entity<ActiveLeaperComponent> entity, ref StopThrowEvent args)
+  void OnGravityJump(Entity<JumpAbilityComponent> entity, ref GravityJumpEvent args)
+  void OnClone(Entity<JumpAbilityComponent> ent, ref CloningEvent args)

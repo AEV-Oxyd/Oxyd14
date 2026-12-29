@@ -1,0 +1,42 @@
+# StrippableSystem (SharedStrippableSystem, StrippableSystem) | Strip
+Files:
+  [Shared] Content.Shared/Strip/SharedStrippableSystem.cs
+  [Client] Content.Client/Strip/StrippableSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, InventorySystem _inventorySystem, SharedCuffableSystem _cuffableSystem, SharedDoAfterSystem _doAfterSystem, SharedHandsSystem _handsSystem, SharedInteractionSystem _interactionSystem, SharedMindSystem _mindSystem, SharedPopupSystem _popupSystem, SharedUserInterfaceSystem _ui
+Sub: [HandsComponent] StrippableDoAfterEvent->OnStrippableDoAfterFinished, [StrippableComponent] ActivateInWorldEvent->OnActivateInWorld, [StrippableComponent] CanDropDraggedEvent->OnCanDrop, [StrippableComponent] CuffedStateChangeEvent->OnCuffStateChange, [StrippableComponent] DidEquipEvent->UpdateUi, [StrippableComponent] DidEquipHandEvent->UpdateUi, [StrippableComponent] DidUnequipEvent->UpdateUi, [StrippableComponent] DidUnequipHandEvent->UpdateUi, [StrippableComponent] DragDropDraggedEvent->OnDragDrop, [StrippableComponent] EnsnaredChangedEvent->UpdateUi, [StrippableComponent] StrippingSlotButtonPressed->OnStripButtonPressed, [StrippingComponent] CanDropTargetEvent->OnCanDropOn
+Raise: BeforeGettingStrippedEvent, BeforeItemStrippedEvent, BeforeStripEvent, DroppedEvent
+## Public
+[Shared]
+  (TimeSpan Time, bool Stealth) GetStripTimeModifiers(EntityUid user, EntityUid targetPlayer, EntityUid? targetItem, TimeSpan initialTime) // Modify the strip time via events. Raised directed at the item being stripped, the playe...
+  bool TryOpenStrippingUi(EntityUid user, Entity<StrippableComponent> target, bool openInCombat = false)
+  bool IsStripHidden(SlotDefinition definition, EntityUid? viewer)
+[Client]
+  void UpdateUi(EntityUid uid, StrippableComponent? component = null, EntityEventArgs? args = null)
+## Internals
+[Shared]
+  void Initialize()
+  void AddStripVerb(EntityUid uid, StrippableComponent component, GetVerbsEvent<Verb> args)
+  void AddStripExamineVerb(EntityUid uid, StrippableComponent component, GetVerbsEvent<ExamineVerb> args)
+  void OnStripButtonPressed(Entity<StrippableComponent> strippable, ref StrippingSlotButtonPressed args)
+  void StripHand(Entity<HandsComponent?> user, Entity<HandsComponent?> target, string handId, StrippableComponent? targetStrippable)
+  bool CanStripInsertInventory(Entity<HandsComponent?> user, EntityUid target, EntityUid held, string slot)
+  void StartStripInsertInventory(Entity<HandsComponent?> user, EntityUid target, EntityUid held, string slot)
+  void StripInsertInventory(Entity<HandsComponent?> user, EntityUid target, EntityUid held, string slot)
+  bool CanStripRemoveInventory(EntityUid user, EntityUid target, EntityUid item, string slot)
+  void StartStripRemoveInventory(EntityUid user, EntityUid target, EntityUid item, string slot)
+  void StripRemoveInventory(EntityUid user, EntityUid target, EntityUid item, string slot, bool stealth)
+  bool CanStripInsertHand(Entity<HandsComponent?> user, Entity<HandsComponent?> target, EntityUid held, string handName)
+  void StartStripInsertHand(Entity<HandsComponent?> user, Entity<HandsComponent?> target, EntityUid held, string handName, StrippableComponent? targetStrippable = null)
+  void StripInsertHand(Entity<HandsComponent?> user, Entity<HandsComponent?> target, EntityUid held, string handName, bool stealth)
+  bool CanStripRemoveHand(EntityUid user, Entity<HandsComponent?> target, EntityUid item, string handName)
+  void StartStripRemoveHand(Entity<HandsComponent?> user, Entity<HandsComponent?> target, EntityUid item, string handName, StrippableComponent? targetStrippable = null)
+  void StripRemoveHand(Entity<HandsComponent?> user, Entity<HandsComponent?> target, EntityUid item, string handName, bool stealth)
+  void OnStrippableDoAfterRunning(Entity<HandsComponent> entity, ref DoAfterAttemptEvent<StrippableDoAfterEvent> ev)
+  void OnStrippableDoAfterFinished(Entity<HandsComponent> entity, ref StrippableDoAfterEvent ev)
+  void OnActivateInWorld(EntityUid uid, StrippableComponent component, ActivateInWorldEvent args)
+  void OnDragDrop(EntityUid uid, StrippableComponent component, ref DragDropDraggedEvent args)
+  void OnCanDropOn(EntityUid uid, StrippingComponent component, ref CanDropTargetEvent args)
+  void OnCanDrop(EntityUid uid, StrippableComponent component, ref CanDropDraggedEvent args)
+[Client]
+  void Initialize()
+  void OnCuffStateChange(EntityUid uid, StrippableComponent component, ref CuffedStateChangeEvent args)

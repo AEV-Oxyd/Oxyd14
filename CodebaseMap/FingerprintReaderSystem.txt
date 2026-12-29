@@ -1,0 +1,15 @@
+# FingerprintReaderSystem | FingerprintReader
+Files:
+  [Shared] Content.Shared/FingerprintReader/FingerprintReaderSystem.cs
+Deps: InventorySystem _inventory, SharedPopupSystem _popup
+Sub: [FingerprintReaderComponent] CheckUserHasLockAccessEvent->OnCheckLockAccess, [FingerprintReaderComponent] FindAvailableLocksEvent->OnFindAvailableLocks
+## Public
+  bool IsAllowed(Entity<FingerprintReaderComponent?> target, EntityUid user, [NotNullWhen(false)] out string? denyReason, bool showPopup = true, bool checkGloves = true)
+  bool TryGetBlockingGloves(EntityUid user, [NotNullWhen(true)] out EntityUid? blocker) // Gets the blocking gloves of a user. Gloves count as blocking if they hide fingerprints.
+  void SetAllowedFingerprints(Entity<FingerprintReaderComponent> target, HashSet<string> fingerprints) // Sets the allowed fingerprints for a fingerprint reader
+  void AddAllowedFingerprint(Entity<FingerprintReaderComponent> target, string fingerprint) // Adds an allowed fingerprint to a fingerprint reader
+  void RemoveAllowedFingerprint(Entity<FingerprintReaderComponent> target, string fingerprint) // Removes an allowed fingerprint from a fingerprint reader
+## Internals
+  void Initialize()
+  void OnFindAvailableLocks(Entity<FingerprintReaderComponent> ent, ref FindAvailableLocksEvent args)
+  void OnCheckLockAccess(Entity<FingerprintReaderComponent> ent, ref CheckUserHasLockAccessEvent args)

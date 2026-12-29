@@ -1,0 +1,26 @@
+# GasPressureRegulatorSystem (GasPressureRegulatorSystem, SharedGasPressureRegulatorSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedGasPressureRegulatorSystem.cs
+  [Server] Content.Server/Atmos/Piping/Binary/EntitySystems/GasPressureRegulatorSystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/GasPressureRegulatorSystem.cs
+Deps: AtmosphereSystem _atmosphere, IGameTiming _timing, ISharedAdminLogManager _adminLogger, NodeContainerSystem _nodeContainer, SharedAmbientSoundSystem _ambientSound, SharedAppearanceSystem _appearance, SharedUserInterfaceSystem UserInterfaceSystem
+Sub: [GasPressureRegulatorComponent] AfterAutoHandleStateEvent->OnValveUpdate, [GasPressureRegulatorComponent] AtmosDeviceUpdateEvent->OnPressureRegulatorUpdated, [GasPressureRegulatorComponent] ComponentInit->OnInit, [GasPressureRegulatorComponent] ExaminedEvent->OnExamined, [GasPressureRegulatorComponent] GasPressureRegulatorChangeThresholdMessage->OnThresholdChangeMessage, [GasPressureRegulatorComponent] MapInitEvent->OnMapInit
+## Public
+  [protected] void UpdateUi(Entity<GasPressureRegulatorComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamined(Entity<GasPressureRegulatorComponent> ent, ref ExaminedEvent args)
+  void OnThresholdChangeMessage(Entity<GasPressureRegulatorComponent> ent, ref GasPressureRegulatorChangeThresholdMessage args)
+[Server]
+  void Initialize()
+  void OnMapInit(Entity<GasPressureRegulatorComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)
+  void OnInit(Entity<GasPressureRegulatorComponent> ent, ref ComponentInit args)
+  void OnPressureRegulatorUpdated(Entity<GasPressureRegulatorComponent> ent, ref AtmosDeviceUpdateEvent args)
+  void UpdateAppearance(Entity<GasPressureRegulatorComponent> ent)
+  void ChangeStatus(bool enabled, Entity<GasPressureRegulatorComponent> ent, PipeNode? inletNode, PipeNode? outletNode, float flowRate)
+[Client]
+  void Initialize()
+  void OnValveUpdate(Entity<GasPressureRegulatorComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateUi(Entity<GasPressureRegulatorComponent> ent)

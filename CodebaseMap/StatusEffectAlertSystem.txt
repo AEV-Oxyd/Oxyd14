@@ -1,0 +1,11 @@
+# StatusEffectAlertSystem | StatusEffectNew
+Files:
+  [Shared] Content.Shared/StatusEffectNew/StatusEffectAlertSystem.cs
+Deps: AlertsSystem _alerts
+Queries: StatusEffectComponent _effectQuery
+Sub: [StatusEffectAlertComponent] StatusEffectAppliedEvent->OnStatusEffectApplied, [StatusEffectAlertComponent] StatusEffectEndTimeUpdatedEvent->OnEndTimeUpdated, [StatusEffectAlertComponent] StatusEffectRemovedEvent->OnStatusEffectRemoved
+## Internals
+  void Initialize()
+  void OnStatusEffectApplied(Entity<StatusEffectAlertComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnStatusEffectRemoved(Entity<StatusEffectAlertComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnEndTimeUpdated(Entity<StatusEffectAlertComponent> ent, ref StatusEffectEndTimeUpdatedEvent args)

@@ -1,0 +1,6 @@
+# GiveSanityEffectSystem | _Oxyd/SanityInsightAndResting
+Files:
+  [Server] Content.Server/_Oxyd/SanityInsightAndResting/EntityEffectSystems.cs
+Deps: SanitySystem _sanity
+## Internals
+  [protected] void Effect(Entity<SanityComponent> entity, ref EntityEffectEvent<GiveSanityEffect> args)

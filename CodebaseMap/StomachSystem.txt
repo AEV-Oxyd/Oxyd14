@@ -1,0 +1,7 @@
+# StomachSystem | Body
+Files:
+  [Shared] Content.Shared/Body/Systems/StomachSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainerSystem
+## Public
+  bool CanTransferSolution(Entity<StomachComponent?, SolutionManagerComponent?> entity, Solution solution)
+  bool TryTransferSolution(Entity<StomachComponent?, SolutionManagerComponent?> entity, Solution solution)

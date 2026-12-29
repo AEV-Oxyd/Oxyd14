@@ -1,0 +1,6 @@
+# DeleteEntityEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Transform/DeleteEntityEntityEffectSystem.cs
+Deps: InventorySystem _inventory, SharedTransformSystem _transform
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<DeleteEntity> args)

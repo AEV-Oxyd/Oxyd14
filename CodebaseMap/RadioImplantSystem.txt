@@ -1,0 +1,8 @@
+# RadioImplantSystem | Implants
+Files:
+  [Server] Content.Server/Implants/RadioImplantSystem.cs
+Sub: [RadioImplantComponent] ImplantImplantedEvent->OnImplantImplanted, [RadioImplantComponent] ImplantRemovedEvent->OnImplantRemoved
+## Internals
+  void Initialize()
+  void OnImplantImplanted(Entity<RadioImplantComponent> ent, ref ImplantImplantedEvent args)
+  void OnImplantRemoved(Entity<RadioImplantComponent> ent, ref ImplantRemovedEvent args)

@@ -1,0 +1,40 @@
+# NPCSteeringSystem (NPCSteeringSystem, SharedNPCSteeringSystem) | NPC
+Files:
+  [Shared] Content.Shared/NPC/SharedNPCSteeringSystem.cs
+  [Server] Content.Server/NPC/Systems/NPCSteeringSystem.{cs, Context.cs, Obstacles.cs}
+  [Client] Content.Client/NPC/NPCSteeringSystem.cs
+Deps: AccessReaderSystem _access, ClimbSystem _climb, DoAfterSystem _doAfter, EntityLookupSystem _lookup, IAdminManager _admin, IConfigurationManager _configManager, IGameTiming _timing, IOverlayManager _overlay, IRobustRandom _random, NpcFactionSystem _npcFaction, PathfindingSystem _pathfindingSystem, PryingSystem _pryingSystem, SharedCombatModeSystem _combat, SharedInteractionSystem _interaction, SharedMapSystem _mapSystem, SharedMeleeWeaponSystem _melee, SharedMoverController _mover, SharedPhysicsSystem _physics, SharedTransformSystem _transform
+Queries: ClimbableComponent _climbableQuery, DestructibleComponent _destructibleQuery, DoorComponent _doorQuery, FixturesComponent _fixturesQuery, MovementSpeedModifierComponent _modifierQuery, NpcFactionMemberComponent _factionQuery, PhysicsComponent _physicsQuery, TransformComponent _xformQuery
+Sub: NPCSteeringDebugEvent->OnDebugEvent, RequestNPCSteeringDebugEvent->OnDebugRequest, [NPCSteeringComponent] ComponentShutdown->OnSteeringShutdown
+Raise: NPCSteeringDebugEvent, NPCSteeringEvent, RequestNPCSteeringDebugEvent
+## Public
+  void PrunePath(EntityUid uid, MapCoordinates mapCoordinates, Vector2 direction, List<PathPoly> nodes) // We may be pathfinding and moving at the same time in which case early nodes may be out...
+  NPCSteeringComponent Register(EntityUid uid, EntityCoordinates coordinates, NPCSteeringComponent? component = null) // Adds the AI to the steering system to move towards a specific target
+  bool TryRegister(EntityUid uid, EntityCoordinates coordinates, NPCSteeringComponent? component = null) // Attempts to register the entity. Does nothing if the coordinates already registered.
+  void Unregister(EntityUid uid, NPCSteeringComponent? component = null) // Stops the steering behavior for the AI and cleans up.
+## Internals
+[Server]
+  void ApplySeek(Span<float> interest, Vector2 direction, float weight)
+  bool TrySeek(EntityUid uid, InputMoverComponent mover, NPCSteeringComponent steering, PhysicsComponent body, TransformComponent xform, Angle offsetRot, float moveSpeed, Span<float> interest, float frameTime, ref bool forceSteer)
+  void ResetStuck(NPCSteeringComponent component, EntityCoordinates ourCoordinates)
+  void CheckPath(EntityUid uid, NPCSteeringComponent steering, TransformComponent xform, bool needsPath, float targetDistance)
+  EntityCoordinates GetTargetCoordinates(NPCSteeringComponent steering)
+  float MapValue(float value, float minValue, float maxValue)
+  void FilterObstacleEntities(Entity<NPCSteeringComponent> ent, int mask, int layer, HashSet<EntityUid> nearbyEntities, bool allObstacles = true)
+  bool CanHandleDoor(Entity<NPCSteeringComponent> ent, PathfindingBreadcrumbFlag flags, EntityUid doorUid, bool allowPrying = true)
+  bool CanHandleClimb(Entity<ClimbingComponent> ent, EntityUid climbableUid, [NotNullWhen(true)] out ClimbableComponent? climbable)
+  SteeringObstacleStatus TryHandleFlags(EntityUid uid, NPCSteeringComponent component, PathPoly poly)
+  void Initialize()
+  void SetNPCEnabled(bool obj)
+  void SetNPCPathfinding(bool value)
+  void OnDebugRequest(RequestNPCSteeringDebugEvent msg, EntitySessionEventArgs args)
+  void OnSteeringShutdown(EntityUid uid, NPCSteeringComponent component, ref ComponentShutdown args)
+  void Update(float frameTime)
+  void SetDirection(EntityUid uid, InputMoverComponent component, NPCSteeringComponent steering, Vector2 value, bool clear = true)
+  void Steer(EntityUid uid, NPCSteeringComponent steering, InputMoverComponent mover, TransformComponent xform, float frameTime, TimeSpan curTime)
+  EntityCoordinates GetCoordinates(PathPoly poly)
+  void RequestPath(EntityUid uid, NPCSteeringComponent steering, TransformComponent xform, float targetDistance)
+  float GetSprintSpeed(EntityUid uid, MovementSpeedModifierComponent? modifier = null)
+[Client]
+  void Initialize()
+  void OnDebugEvent(NPCSteeringDebugEvent ev)

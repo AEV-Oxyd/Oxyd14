@@ -1,0 +1,14 @@
+# GridPreloaderSystem (GridPreloaderSystem, SharedGridPreloaderSystem) | GridPreloader
+Files:
+  [Shared] Content.Shared/GridPreloader/Systems/SharedGridPreloaderSystem.cs
+  [Server] Content.Server/GridPreloader/GridPreloaderSystem.cs
+Deps: IConfigurationManager _cfg, MapLoaderSystem _mapLoader, MapSystem _map, MetaDataSystem _meta, SharedTransformSystem _transform
+Sub: PostGameMapLoad->OnPostGameMapLoad, RoundRestartCleanupEvent->OnRoundRestart
+## Public
+  Entity<GridPreloaderComponent>? GetPreloaderEntity() // Should be a singleton no matter station count, so we can assume 1 (better support for s...
+  bool TryGetPreloadedGrid(ProtoId<PreloadedGridPrototype> proto, [NotNullWhen(true)] out EntityUid? preloadedGrid, GridPreloaderComponent? preloader = null) // An attempt to get a certain preloaded shuttle. If there are no more such shuttles left,...
+## Internals
+  void Initialize()
+  void OnRoundRestart(RoundRestartCleanupEvent ev)
+  void OnPostGameMapLoad(PostGameMapLoad ev)
+  void EnsurePreloadedGridMap()

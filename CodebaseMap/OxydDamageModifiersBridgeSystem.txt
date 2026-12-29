@@ -1,0 +1,16 @@
+# OxydDamageModifiersBridgeSystem | _Oxyd/Damage
+Files:
+  [Shared] Content.Shared/_Oxyd/Damage/OxydDamageModifiersBridgeSystem.cs
+Deps: DamageableSystem _damageable, InventorySystem _inventory, OxydDamageSystem _oxydDamage, SharedAudioSystem _audio
+Sub: [BlockingUserComponent] OxydCollectDamageHandlersEvent->OnCollectBlocking, [GodmodeComponent] OxydBeforeDamageEvent->OnGodmodeBeforeDamage, [MobStateComponent] OxydCollectDamageHandlersEvent->OnCollectMobModifiers, [StatusEffectContainerComponent] OxydCollectDamageHandlersEvent->OnCollectStatusEffects, [VehicleComponent] OxydBeforeDamageEvent->OnVehicleBeforeDamage
+## Internals
+  void Initialize()
+  void OnGodmodeBeforeDamage(Entity<GodmodeComponent> ent, ref OxydBeforeDamageEvent args)
+  void OnVehicleBeforeDamage(Entity<VehicleComponent> ent, ref OxydBeforeDamageEvent args)
+  void OnCollectBlocking(Entity<BlockingUserComponent> ent, ref OxydCollectDamageHandlersEvent args)
+  void OnCollectStatusEffects(Entity<StatusEffectContainerComponent> ent, ref OxydCollectDamageHandlersEvent args)
+  void OnCollectMobModifiers(Entity<MobStateComponent> ent, ref OxydCollectDamageHandlersEvent args)
+  void HandleBlocking(EntityUid itemUid, in OxydDamageHandlerContext context, ref OxydDamage[] damages)
+  void HandleStatusEffects(EntityUid effectUid, in OxydDamageHandlerContext context, ref OxydDamage[] damages)
+  void HandleCursedMask(EntityUid maskUid, in OxydDamageHandlerContext context, ref OxydDamage[] damages)
+  void HandleUniversalMobModifier(EntityUid targetUid, in OxydDamageHandlerContext context, ref OxydDamage[] damages)

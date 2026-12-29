@@ -1,0 +1,10 @@
+# MovementIgnoreGravitySystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/MovementIgnoreGravitySystem.cs
+Deps: SharedGravitySystem _gravity
+Sub: [MovementAlwaysTouchingComponent] CanWeightlessMoveEvent->OnWeightless, [MovementIgnoreGravityComponent] ComponentStartup->OnComponentStartup, [MovementIgnoreGravityComponent] IsWeightlessEvent->OnIsWeightless
+## Internals
+  void Initialize()
+  void OnWeightless(Entity<MovementAlwaysTouchingComponent> entity, ref CanWeightlessMoveEvent args)
+  void OnIsWeightless(Entity<MovementIgnoreGravityComponent> entity, ref IsWeightlessEvent args)
+  void OnComponentStartup(Entity<MovementIgnoreGravityComponent> entity, ref ComponentStartup args)

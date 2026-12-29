@@ -1,0 +1,9 @@
+# StationNameSystem | Station
+Files:
+  [Server] Content.Server/Station/Systems/StationNameSystem.cs
+Deps: ServerStationSystem _station
+Sub: [StationNameSetupComponent] ComponentInit->OnStationNameSetupInit
+## Internals
+  void Initialize()
+  void OnStationNameSetupInit(EntityUid uid, StationNameSetupComponent component, ComponentInit args)
+  string GenerateStationName(StationNameSetupComponent config)

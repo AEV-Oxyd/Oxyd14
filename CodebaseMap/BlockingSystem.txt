@@ -1,0 +1,32 @@
+# BlockingSystem | Blocking
+Files:
+  [Shared] Content.Shared/Blocking/BlockingSystem.{cs, User.cs}
+Deps: ActionContainerSystem _actionContainer, DamageableSystem _damageable, EntityLookupSystem _lookup, ExamineSystemShared _examine, FixtureSystem _fixtureSystem, IGameTiming _timing, ItemToggleSystem _toggle, SharedActionsSystem _actionsSystem, SharedAudioSystem _audio, SharedHandsSystem _handsSystem, SharedPhysicsSystem _physics, SharedPopupSystem _popupSystem, SharedTransformSystem _transformSystem, TurfSystem _turf
+Queries: BlockingComponent _blockQuery, BlockingUserComponent _userQuery, HandsComponent _handQuery, MobStateComponent _mobQuery
+Sub: [BlockingComponent] ComponentShutdown->OnShutdown, [BlockingComponent] DroppedEvent->OnDrop, [BlockingComponent] GetItemActionsEvent->OnGetActions, [BlockingComponent] GetVerbsEvent<ExamineVerb>->OnVerbExamine, [BlockingComponent] GotEquippedHandEvent->OnEquip, [BlockingComponent] GotUnequippedHandEvent->OnUnequip, [BlockingComponent] ItemToggledEvent->OnItemToggled, [BlockingComponent] MapInitEvent->OnMapInit, [BlockingComponent] ToggleActionEvent->OnToggleAction, [BlockingUserComponent] AnchorStateChangedEvent->OnAnchorChanged, [BlockingUserComponent] ContainerGettingInsertedAttemptEvent->OnInsertAttempt, [BlockingUserComponent] DamageModifyEvent->OnUserDamageModified, [BlockingUserComponent] EntParentChangedMessage->OnParentChanged, [BlockingUserComponent] EntityTerminatingEvent->OnEntityTerminating
+## Public
+  bool RaiseShield(Entity<BlockingComponent> entity, EntityUid user) // Called where you want the user to start blocking Creates a new hard fixture to bodybloc...
+  bool LowerShield(Entity<BlockingComponent> entity, EntityUid user) // Called where you want the user to stop blocking.
+  bool CanBlock(Entity<BlockingComponent?> entity) // Checks if this blocking entity can block.
+## Internals
+  void OnParentChanged(Entity<BlockingUserComponent> entity, ref EntParentChangedMessage args)
+  void OnInsertAttempt(Entity<BlockingUserComponent> entity, ref ContainerGettingInsertedAttemptEvent args)
+  void OnAnchorChanged(Entity<BlockingUserComponent> entity, ref AnchorStateChangedEvent args)
+  void OnUserDamageModified(Entity<BlockingUserComponent> entity, ref DamageModifyEvent args)
+  void OnEntityTerminating(Entity<BlockingUserComponent> entity, ref EntityTerminatingEvent args)
+  void UserStopBlocking(Entity<BlockingUserComponent> entity)
+  void OnMapInit(Entity<BlockingComponent> entity, ref MapInitEvent args)
+  void OnItemToggled(Entity<BlockingComponent> entity, ref ItemToggledEvent args)
+  void OnEquip(Entity<BlockingComponent> entity, ref GotEquippedHandEvent args)
+  void OnUnequip(Entity<BlockingComponent> entity, ref GotUnequippedHandEvent args)
+  void OnDrop(Entity<BlockingComponent> entity, ref DroppedEvent args)
+  void OnGetActions(Entity<BlockingComponent> entity, ref GetItemActionsEvent args)
+  void OnToggleAction(Entity<BlockingComponent> entity, ref ToggleActionEvent args)
+  void OnShutdown(Entity<BlockingComponent> entity, ref ComponentShutdown args)
+  void CantBlockError(EntityUid user)
+  void TooCloseError(EntityUid user)
+  void StartBlocking(Entity<BlockingComponent> entity, EntityUid user)
+  void StopBlocking(Entity<BlockingComponent> entity, EntityUid user)
+  DamageModifierSet GetBlockingModifier(Entity<BlockingComponent> entity)
+  void OnVerbExamine(Entity<BlockingComponent> entity, ref GetVerbsEvent<ExamineVerb> args)
+  void AppendCoefficients(DamageModifierSet modifiers, FormattedMessage msg)

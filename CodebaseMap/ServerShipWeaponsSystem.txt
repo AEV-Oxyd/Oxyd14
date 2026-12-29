@@ -1,0 +1,11 @@
+# ServerShipWeaponsSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Ships/ServerShipWeaponsSystem.cs
+Deps: IGameTiming _timing, ServerOxydProjectileSystem _projectiles, ServerShipSensorsSystem _sensors, ServerZLevelsSystem _zLevels, SharedTransformSystem _transform
+Sub: ZDeckHullImpactEvent->OnDeckHullImpact
+## Public
+  bool TryFireShipWeapon(EntityUid mountUid, Vector2 worldTargetXY, int targetDepth, EntityUid? shooter, out EntityUid? spawnedProjectile) // Validates elevation/depression limits, range, and cooldown for mountUid, then fires a 3...
+## Internals
+  void Initialize()
+  void OnDeckHullImpact(ref ZDeckHullImpactEvent args)
+  void OnFireRequest(Entity<ShipWeaponsConsoleComponent> ent, ref ShipWeaponFireRequestMessage args)

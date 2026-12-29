@@ -1,0 +1,14 @@
+# HealthSeveritySystem | Body
+Files:
+  [Shared] Content.Shared/Body/Systems/HealthSeveritySystem.cs
+Deps: DamageableSystem _damageable, MobStateSystem _mobStateSystem, MobThresholdSystem _mobThresholdSystem, StatusEffectsSystem _statusEffects
+## Public
+  short GetBleedSeverity(Entity<BloodstreamComponent?> ent, int maxSeverity) // Converts bleeding progress into an alert severity.
+  float GetBleedPercent(Entity<BloodstreamComponent?> ent) // Gets bleeding as a fraction of the maximum bleed amount.
+  short GetDamageSeverity(Entity<MobStateComponent?, MobThresholdsComponent?, DamageableComponent?> ent, MobState targetMobState, int maxSeverity, float failurePercent = 0f, bool severityWithinBand = true) // Converts damage progress for targetMobState into an alert severity.
+  float GetDamagePercent(Entity<MobStateComponent?, MobThresholdsComponent?, DamageableComponent?> ent, MobState targetMobState, float failurePercent = 0f, bool severityWithinBand = true) // Gets normalized damage progress towards the next threshold for targetMobState.
+  short GetPainSeverity(Entity<DamageOverlayComponent?, InjurableComponent?, MobThresholdsComponent?, DamageableComponent?> ent, int maxSeverity) // Converts pain progress into an alert severity.
+  float GetPainPercent(Entity<DamageOverlayComponent?, InjurableComponent?, MobThresholdsComponent?, DamageableComponent?> ent) // Gets pain as a fraction of the incapacitation threshold, based on configured pain damag...
+  short GetAsphyxiationSeverity(Entity<MobThresholdsComponent?, DamageableComponent?> ent, int maxSeverity) // Converts asphyxiation progress into an alert severity.
+  float GetAsphyxiationPercent(Entity<MobThresholdsComponent?, DamageableComponent?> ent) // Gets airloss damage as a fraction of the incapacitation threshold.
+  short PercentageToSeverity(float value, int maxSeverity) // Converts normalized progress into a clamped alert severity.

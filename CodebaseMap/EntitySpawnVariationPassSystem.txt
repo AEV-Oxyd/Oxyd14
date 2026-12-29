@@ -1,0 +1,5 @@
+# EntitySpawnVariationPassSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/VariationPass/EntitySpawnVariationPassSystem.cs
+## Internals
+  [protected] void ApplyVariation(Entity<EntitySpawnVariationPassComponent> ent, ref StationVariationPassEvent args)

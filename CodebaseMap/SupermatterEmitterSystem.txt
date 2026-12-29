@@ -1,0 +1,25 @@
+# SupermatterEmitterSystem (SharedSupermatterEmitterSystem, SupermatterEmitterSystem) | _Oxyd/Supermatter
+Files:
+  [Shared] Content.Shared/_Oxyd/Supermatter/SharedSupermatterEmitterSystem.cs
+  [Server] Content.Server/_Oxyd/Supermatter/SupermatterEmitterSystem.cs
+Deps: LockSystem _lock, PointLightSystem _pointLight, PowerStateSystem _powerState, ServerOxydGunSystem _oxydGun, SharedPopupSystem _popup, SharedTransformSystem _transform
+Queries: OxydGunComponent _gunQuery, PowerStateComponent _powerStateQuery
+Sub: [SupermatterEmitterComponent] AnchorStateChangedEvent->OnAnchorChanged, [SupermatterEmitterComponent] ComponentStartup->OnStartup, [SupermatterEmitterComponent] ExaminedEvent->OnExamined, [SupermatterEmitterComponent] GetVerbsEvent<Verb>->OnGetVerbs, [SupermatterEmitterComponent] InteractHandEvent->OnInteractHand, [SupermatterEmitterComponent] OperatingStateChanged->OnOperatingStateChanged, [SupermatterEmitterComponent] SignalReceivedEvent->OnSignalReceived
+## Public
+  Color GetFrequencyColor(SupermatterFrequency frequency)
+  [protected] void OnFrequencyChanged(Entity<SupermatterEmitterComponent> ent)
+## Internals
+[Shared]
+  void OnInteractHand(Entity<SupermatterEmitterComponent> ent, ref InteractHandEvent args)
+  void OnGetVerbs(Entity<SupermatterEmitterComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnExamined(Entity<SupermatterEmitterComponent> ent, ref ExaminedEvent args)
+[Server]
+  void Update(float frameTime)
+  [protected] void OnFrequencyChanged(Entity<SupermatterEmitterComponent> ent)
+  void OnStartup(Entity<SupermatterEmitterComponent> ent, ref ComponentStartup args)
+  void OnOperatingStateChanged(Entity<SupermatterEmitterComponent> ent, ref OperatingStateChanged args)
+  void OnAnchorChanged(Entity<SupermatterEmitterComponent> ent, ref AnchorStateChangedEvent args)
+  void OnSignalReceived(Entity<SupermatterEmitterComponent> ent, ref SignalReceivedEvent args)
+  void SyncGunFiremodeToFrequency(Entity<SupermatterEmitterComponent> ent)
+  void FireFrequencyBeam(Entity<SupermatterEmitterComponent> ent, Entity<OxydGunComponent> gun, TransformComponent xform)
+  void UpdateEmitterLight(Entity<SupermatterEmitterComponent> ent)

@@ -1,0 +1,10 @@
+# GasTileVacuumOverlaySystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/EntitySystems/GasTileVacuumOverlaySystem.cs
+Deps: IConfigurationManager _cfgManager, IOverlayManager _overlayMan
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnVacuumOverlayChanged(bool enabled)
+  void OnVacuumOverlayIntensityChanged(float intensity)
+  void UpdateOverlay()

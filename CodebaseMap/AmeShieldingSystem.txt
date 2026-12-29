@@ -1,0 +1,7 @@
+# AmeShieldingSystem | Ame
+Files:
+  [Server] Content.Server/Ame/EntitySystems/AmeShieldingSystem.cs
+Deps: AppearanceSystem _appearanceSystem, PointLightSystem _pointLightSystem
+## Public
+  void SetCore(EntityUid uid, bool value, AmeShieldComponent? shield = null)
+  void UpdateCoreVisuals(EntityUid uid, int injectionStrength, bool injecting, AmeShieldComponent? shield = null)

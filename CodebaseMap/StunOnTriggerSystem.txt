@@ -1,0 +1,6 @@
+# StunOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/StunOnTriggerSystem.cs
+Deps: SharedStunSystem _stun
+## Internals
+  [protected] void OnTrigger(Entity<StunOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

@@ -1,0 +1,20 @@
+# DeviceListSystem | DeviceConfigurator
+Files:
+  [Shared] Content.Shared/DeviceConfigurator/Systems/DeviceListSystem.cs
+Deps: NetworkConfiguratorSystem _configurator
+Queries: DeviceListComponent _deviceListQuery, DeviceNetworkComponent _deviceNetworkQuery, LinkedDeviceNetworkComponent _linkedDeviceQuery
+Sub: BeforeSerializationEvent->OnMapSave, [DeviceListComponent] BeforeBroadcastAttemptEvent->OnBeforeBroadcast, [DeviceListComponent] BeforePacketSentEvent->OnBeforePacketSent, [DeviceListComponent] ComponentShutdown->OnShutdown
+Raise: DeviceListUpdateEvent
+## Public
+  IEnumerable<EntityUid> GetAllDevices(Entity<DeviceListComponent?> ent)
+  Dictionary<LocDeviceAddress, (EntityUid, string)> GetDeviceList(Entity<DeviceListComponent?> ent) // Gets the given device list as a dictionary.
+  void GetDeviceList(Entity<DeviceListComponent?> ent, List<OptionDeviceAddress> list) // Gets the given device list. If any entity in the device list is pre-map init, the Optio...
+  bool ExistsInDeviceList(Entity<DeviceListComponent?> ent, DeviceAddress address) // Checks if the given address is present in a device list
+  void OnDeviceShutdown(Entity<DeviceListComponent?> list, Entity<LinkedDeviceNetworkComponent> device)
+  void EnsureDeviceLimit(Entity<DeviceListComponent> ent, int minLimit)
+  DeviceListUpdateResult UpdateDeviceList(Entity<DeviceListComponent?> ent, ReadOnlySpan<EntityUid> devices, bool merge = false) // Updates the device list stored on this entity.
+## Internals
+  void OnShutdown(Entity<DeviceListComponent> ent, ref ComponentShutdown args)
+  void OnBeforeBroadcast(Entity<DeviceListComponent> ent, ref BeforeBroadcastAttemptEvent args)
+  void OnBeforePacketSent(Entity<DeviceListComponent> ent, ref BeforePacketSentEvent args)
+  void OnMapSave(BeforeSerializationEvent ev)

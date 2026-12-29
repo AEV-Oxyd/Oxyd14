@@ -1,0 +1,26 @@
+# CreamPieSystem (CreamPieSystem, SharedCreamPieSystem) | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/SharedCreamPieSystem.cs
+  [Client] Content.Client/Nutrition/EntitySystems/CreamPieSystem.cs
+Deps: AppearanceSystem _appearance, DisplacementMapSystem _displacement, INetManager _net, IngestionSystem _ingestion, ItemSlotsSystem _itemSlots, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedPuddleSystem _puddle, SharedSolutionContainerSystem _solutions, SharedStunSystem _stunSystem, SpriteSystem _sprite, TriggerSystem _trigger
+Sub: [CreamPieComponent] BeforeToolRefinedEvent->OnToolRefine, [CreamPieComponent] LandEvent->OnCreamPieLand, [CreamPieComponent] ThrowDoHitEvent->OnCreamPieHit, [CreamPiedComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState, [CreamPiedComponent] AppearanceChangeEvent->OnAppearanceChange, [CreamPiedComponent] ComponentInit->OnComponentInit, [CreamPiedComponent] ComponentShutdown->OnComponentShutdown, [CreamPiedComponent] RejuvenateEvent->OnRejuvenate, [CreamPiedComponent] ThrowHitByEvent->OnCreamPiedHitBy
+## Public
+  void SplatCreamPie(Entity<CreamPieComponent> creamPie) // SPLAT!
+  void ActivatePayload(EntityUid uid) // Drop any item hidden in the cream pie and trigger it.
+  void SetCreamPied(Entity<CreamPiedComponent?> ent, bool value) // Sets the creampied status of an entity. This toggles the visuals for the pie in their f...
+  void CopyComponent(Entity<CreamPiedComponent?> entity, EntityUid clone)
+## Internals
+[Shared]
+  void Initialize()
+  void OnCreamPieLand(Entity<CreamPieComponent> ent, ref LandEvent args)
+  void OnCreamPieHit(Entity<CreamPieComponent> ent, ref ThrowDoHitEvent args)
+  void OnCreamPiedHitBy(Entity<CreamPiedComponent> creamPied, ref ThrowHitByEvent args)
+  void OnRejuvenate(Entity<CreamPiedComponent> ent, ref RejuvenateEvent args)
+  void OnToolRefine(Entity<CreamPieComponent> ent, ref BeforeToolRefinedEvent args)
+[Client]
+  void Initialize()
+  void OnComponentInit(Entity<CreamPiedComponent> ent, ref ComponentInit args)
+  void OnComponentShutdown(Entity<CreamPiedComponent> ent, ref ComponentShutdown args)
+  void OnAppearanceChange(Entity<CreamPiedComponent> ent, ref AppearanceChangeEvent args)
+  void OnAfterAutoHandleState(Entity<CreamPiedComponent> ent, ref AfterAutoHandleStateEvent args)
+  void UpdateAppearance(Entity<CreamPiedComponent, SpriteComponent?, AppearanceComponent?> ent)

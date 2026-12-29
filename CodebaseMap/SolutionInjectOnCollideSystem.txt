@@ -1,0 +1,13 @@
+# SolutionInjectOnCollideSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/SolutionInjectOnEventSystem.cs
+Deps: BloodstreamSystem _bloodstream, InventorySystem _inventory, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, TagSystem _tag
+Sub: [MeleeChemicalInjectorComponent] MeleeHitEvent->HandleMeleeHit, [SolutionInjectOnEmbedComponent] EmbedEvent->HandleEmbed, [SolutionInjectOnProjectileHitComponent] ProjectileHitEvent->HandleProjectileHit, [SolutionInjectWhileEmbeddedComponent] InjectOverTimeEvent->OnInjectOverTime
+## Internals
+  void Initialize()
+  void HandleProjectileHit(Entity<SolutionInjectOnProjectileHitComponent> entity, ref ProjectileHitEvent args)
+  void HandleEmbed(Entity<SolutionInjectOnEmbedComponent> entity, ref EmbedEvent args)
+  void HandleMeleeHit(Entity<MeleeChemicalInjectorComponent> entity, ref MeleeHitEvent args)
+  void OnInjectOverTime(Entity<SolutionInjectWhileEmbeddedComponent> entity, ref InjectOverTimeEvent args)
+  void DoInjection(Entity<BaseSolutionInjectOnEventComponent> injectorEntity, EntityUid target, EntityUid? source = null)
+  bool TryInjectTargets(Entity<BaseSolutionInjectOnEventComponent> injector, IReadOnlySet<EntityUid> targets, EntityUid? user = null)

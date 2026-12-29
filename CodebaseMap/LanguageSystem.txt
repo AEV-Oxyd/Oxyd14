@@ -1,0 +1,5 @@
+# LanguageSystem (SharedLanguageSystem) | _Oxyd/Languages
+Files:
+  [Shared] Content.Shared/_Oxyd/Languages/SharedLanguageSystem.cs
+## Internals
+  void Initialize()

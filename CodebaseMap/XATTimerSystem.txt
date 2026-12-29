@@ -1,0 +1,12 @@
+# XATTimerSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATTimerSystem.cs
+Deps: IRobustRandom _robustRandom
+Sub: [XATTimerComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  [protected] void UpdateXAT(Entity<XenoArtifactComponent> artifact, Entity<XATTimerComponent, XenoArtifactNodeComponent> node, float frameTime)
+  void OnMapInit(Entity<XATTimerComponent> ent, ref MapInitEvent args)
+  void OnExamine(Entity<XenoArtifactComponent> artifact, Entity<XATTimerComponent, XenoArtifactNodeComponent> node, ref ExaminedEvent args)
+  TimeSpan GetNextDelay(XATTimerComponent comp)

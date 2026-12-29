@@ -1,0 +1,18 @@
+# PneumaticCannonSystem (PneumaticCannonSystem, SharedPneumaticCannonSystem) | PneumaticCannon
+Files:
+  [Shared] Content.Shared/PneumaticCannon/SharedPneumaticCannonSystem.cs
+  [Server] Content.Server/PneumaticCannon/PneumaticCannonSystem.cs
+Deps: AtmosphereSystem _atmos, GasTankSystem _gasTank, GunSystem _gun, ItemSlotsSystem _slots, SharedContainerSystem Container, SharedPopupSystem Popup, SharedToolSystem _toolSystem, StunSystem _stun
+Sub: [PneumaticCannonComponent] AttemptShootEvent->OnAttemptShoot, [PneumaticCannonComponent] ContainerIsInsertingAttemptEvent->OnContainerInserting, [PneumaticCannonComponent] GunRefreshModifiersEvent->OnGunRefreshModifiers, [PneumaticCannonComponent] GunShotEvent->OnShoot, [PneumaticCannonComponent] InteractUsingEvent->OnInteractUsing
+## Internals
+[Shared]
+  void Initialize()
+  void OnAttemptShoot(EntityUid uid, PneumaticCannonComponent component, ref AttemptShootEvent args)
+[Server]
+  void Initialize()
+  void OnInteractUsing(EntityUid uid, PneumaticCannonComponent component, InteractUsingEvent args)
+  void OnContainerInserting(EntityUid uid, PneumaticCannonComponent component, ContainerIsInsertingAttemptEvent args)
+  void OnShoot(Entity<PneumaticCannonComponent> cannon, ref GunShotEvent args)
+  void OnGunRefreshModifiers(Entity<PneumaticCannonComponent> ent, ref GunRefreshModifiersEvent args)
+  Entity<GasTankComponent>? GetGas(EntityUid uid)
+  float GetProjectileSpeedFromPower(PneumaticCannonComponent component)

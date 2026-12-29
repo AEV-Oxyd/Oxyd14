@@ -1,0 +1,10 @@
+# SolarFlareRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/SolarFlareRule.cs
+Deps: PoweredLightSystem _poweredLight, SharedDoorSystem _door
+Queries: HeadsetComponent _headsetQuery
+Sub: RadioReceiveAttemptEvent->OnRadioReceiveAttempt
+## Internals
+  [protected] void Started(Entity<SolarFlareRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void ActiveTick(EntityUid uid, SolarFlareRuleComponent component, GameRuleComponent gameRule, float frameTime)
+  void OnRadioReceiveAttempt(ref RadioReceiveAttemptEvent args)

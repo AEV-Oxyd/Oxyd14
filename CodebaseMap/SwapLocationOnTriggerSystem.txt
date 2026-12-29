@@ -1,0 +1,8 @@
+# SwapLocationOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/SwapLocationOnTriggerSystem.cs
+Deps: INetManager _net, SharedTransformSystem _transform
+Sub: [SwapLocationOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<SwapLocationOnTriggerComponent> ent, ref TriggerEvent args)

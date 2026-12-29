@@ -1,0 +1,29 @@
+# RadiationCollectorSystem | Singularity
+Files:
+  [Server] Content.Server/Singularity/EntitySystems/RadiationCollectorSystem.cs
+  [Client] Content.Client/Singularity/Visualizers/RadiationCollectorSystem.cs
+Deps: IGameTiming _gameTiming, PopupSystem _popupSystem, SharedAppearanceSystem _appearance, SharedContainerSystem _containerSystem, UseDelaySystem _useDelay
+Sub: NetworkBatteryPostSync->PostSync, [RadiationCollectorComponent] ActivateInWorldEvent->OnActivate, [RadiationCollectorComponent] AnimationCompletedEvent->OnAnimationCompleted, [RadiationCollectorComponent] ComponentInit->OnComponentInit, [RadiationCollectorComponent] EntInsertedIntoContainerMessage->OnTankChanged, [RadiationCollectorComponent] EntRemovedFromContainerMessage->OnTankChanged, [RadiationCollectorComponent] ExaminedEvent->OnExamined, [RadiationCollectorComponent] GasAnalyzerScanEvent->OnAnalyzed, [RadiationCollectorComponent] MapInitEvent->OnMapInit, [RadiationCollectorComponent] OnIrradiatedEvent->OnRadiation
+## Public
+  void ToggleCollector(EntityUid uid, EntityUid? user = null, RadiationCollectorComponent? component = null)
+  void SetCollectorEnabled(EntityUid uid, bool enabled, EntityUid? user = null, RadiationCollectorComponent? component = null)
+## Internals
+[Server]
+  void Initialize()
+  bool TryGetLoadedGasTank(EntityUid uid, [NotNullWhen(true)] out GasTankComponent? gasTankComponent)
+  void OnMapInit(EntityUid uid, RadiationCollectorComponent component, MapInitEvent args)
+  void OnTankChanged(EntityUid uid, RadiationCollectorComponent component, ContainerModifiedMessage args)
+  void OnActivate(EntityUid uid, RadiationCollectorComponent component, ActivateInWorldEvent args)
+  void OnRadiation(EntityUid uid, RadiationCollectorComponent component, OnIrradiatedEvent args)
+  void PostSync(NetworkBatteryPostSync ev)
+  void OnExamined(EntityUid uid, RadiationCollectorComponent component, ExaminedEvent args)
+  void OnAnalyzed(EntityUid uid, RadiationCollectorComponent component, GasAnalyzerScanEvent args)
+  void UpdateMachineAppearance(EntityUid uid, RadiationCollectorComponent component, AppearanceComponent? appearance = null)
+  void UpdatePressureIndicatorAppearance(EntityUid uid, RadiationCollectorComponent component, GasTankComponent? gasTank = null, AppearanceComponent? appearance = null)
+  void UpdateTankAppearance(EntityUid uid, RadiationCollectorComponent component, GasTankComponent? gasTank = null, AppearanceComponent? appearance = null)
+[Client]
+  void Initialize()
+  void OnComponentInit(EntityUid uid, RadiationCollectorComponent comp, ComponentInit args)
+  void UpdateVisuals(EntityUid uid, RadiationCollectorVisualState state, RadiationCollectorComponent comp, SpriteComponent sprite, AnimationPlayerComponent? animPlayer = null)
+  void OnAnimationCompleted(EntityUid uid, RadiationCollectorComponent comp, AnimationCompletedEvent args)
+  [protected] void OnAppearanceChange(EntityUid uid, RadiationCollectorComponent comp, ref AppearanceChangeEvent args)

@@ -1,0 +1,8 @@
+# ChangeNameInContainerSystem | ChangeNameInContainer
+Files:
+  [Shared] Content.Shared/ChangeNameInContainer/ChangeNameInContainerSystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedContainerSystem _container
+Sub: [ChangeVoiceInContainerComponent] TransformSpeakerNameEvent->OnTransformSpeakerName
+## Internals
+  void Initialize()
+  void OnTransformSpeakerName(Entity<ChangeVoiceInContainerComponent> ent, ref TransformSpeakerNameEvent args)

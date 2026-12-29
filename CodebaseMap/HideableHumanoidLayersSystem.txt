@@ -1,0 +1,19 @@
+# HideableHumanoidLayersSystem (HideableHumanoidLayersSystem, SharedHideableHumanoidLayersSystem) | Humanoid
+Files:
+  [Shared] Content.Shared/Humanoid/SharedHideableHumanoidLayersSystem.cs
+  [Client] Content.Client/Humanoid/HideableHumanoidLayersSystem.cs
+Deps: SpriteSystem _sprite
+Queries: VisualOrganComponent _visualOrganQuery
+Sub: [HideableHumanoidLayersComponent] AfterAutoHandleStateEvent->OnHandleState, [HideableHumanoidLayersComponent] ComponentStartup->OnComponentStartup, [HideableHumanoidLayersComponent] OrganInsertedIntoEvent->OnOrganInserted, [HideableHumanoidLayersComponent] OrganRemovedFromEvent->OnOrganRemoved
+Raise: HumanoidLayerVisibilityChangedEvent
+## Public
+[Shared]
+  void SetLayerOcclusion(Entity<HideableHumanoidLayersComponent?> ent, HumanoidVisualLayers layer, bool hidden, SlotFlags slot) // Toggles a humanoid's sprite layer visibility.
+[Client]
+  void SetLayerOcclusion(Entity<HideableHumanoidLayersComponent?> ent, HumanoidVisualLayers layer, bool visible, SlotFlags source)
+## Internals
+  void OnComponentStartup(Entity<HideableHumanoidLayersComponent> ent, ref ComponentStartup args)
+  void OnOrganInserted(Entity<HideableHumanoidLayersComponent> ent, ref OrganInsertedIntoEvent args)
+  void OnOrganRemoved(Entity<HideableHumanoidLayersComponent> ent, ref OrganRemovedFromEvent args)
+  void OnHandleState(Entity<HideableHumanoidLayersComponent> ent, ref AfterAutoHandleStateEvent args)
+  void UpdateSprite(Entity<HideableHumanoidLayersComponent> ent)

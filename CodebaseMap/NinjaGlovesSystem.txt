@@ -1,0 +1,20 @@
+# NinjaGlovesSystem (NinjaGlovesSystem, SharedNinjaGlovesSystem) | Ninja
+Files:
+  [Shared] Content.Shared/Ninja/Systems/SharedNinjaGlovesSystem.cs
+  [Server] Content.Server/Ninja/Systems/NinjaGlovesSystem.cs
+Deps: ItemToggleSystem _toggle, SharedCombatModeSystem _combatMode, SharedHandsSystem _hands, SharedInteractionSystem _interaction, SharedMindSystem _mind, SharedObjectivesSystem _objectives, SharedPopupSystem _popup, SharedSpaceNinjaSystem _ninja, SpaceNinjaSystem _ninja
+Sub: [NinjaGlovesComponent] ExaminedEvent->OnExamined, [NinjaGlovesComponent] ItemToggleActivateAttemptEvent->OnActivateAttempt, [NinjaGlovesComponent] ItemToggledEvent->OnToggled, [NinjaGlovesComponent] ToggleClothingCheckEvent->OnToggleCheck
+Raise: NinjaBatteryChangedEvent
+## Public
+  [protected] void EnableGloves(Entity<NinjaGlovesComponent> ent, Entity<SpaceNinjaComponent> user)
+  bool AbilityCheck(EntityUid uid, BeforeInteractHandEvent args, out EntityUid target) // GloveCheck but for abilities stored on the player, skips some checks. Intended to be mo...
+## Internals
+[Shared]
+  void Initialize()
+  void DisableGloves(Entity<NinjaGlovesComponent> ent)
+  void OnToggleCheck(Entity<NinjaGlovesComponent> ent, ref ToggleClothingCheckEvent args)
+  void OnExamined(Entity<NinjaGlovesComponent> ent, ref ExaminedEvent args)
+  void OnActivateAttempt(Entity<NinjaGlovesComponent> ent, ref ItemToggleActivateAttemptEvent args)
+  void OnToggled(Entity<NinjaGlovesComponent> ent, ref ItemToggledEvent args)
+[Server]
+  [protected] void EnableGloves(Entity<NinjaGlovesComponent> ent, Entity<SpaceNinjaComponent> user)

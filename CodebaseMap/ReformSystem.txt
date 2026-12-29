@@ -1,0 +1,12 @@
+# ReformSystem | Species
+Files:
+  [Shared] Content.Shared/Species/Systems/ReformSystem.cs
+Deps: IGameTiming _gameTiming, INetManager _netMan, InventorySystem _inventorySystem, SharedActionsSystem _actionsSystem, SharedDoAfterSystem _doAfterSystem, SharedMindSystem _mindSystem, SharedPopupSystem _popupSystem, SharedStunSystem _stunSystem
+Sub: [ReformComponent] ComponentShutdown->OnCompRemove, [ReformComponent] EntityZombifiedEvent->OnZombified, [ReformComponent] MapInitEvent->OnMapInit, [ReformComponent] ReformDoAfterEvent->OnDoAfter, [ReformComponent] ReformEvent->OnReform
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, ReformComponent comp, MapInitEvent args)
+  void OnCompRemove(EntityUid uid, ReformComponent comp, ref ComponentShutdown args)
+  void OnReform(EntityUid uid, ReformComponent comp, ReformEvent args)
+  void OnDoAfter(EntityUid uid, ReformComponent comp, ReformDoAfterEvent args)
+  void OnZombified(EntityUid uid, ReformComponent comp, ref EntityZombifiedEvent args)

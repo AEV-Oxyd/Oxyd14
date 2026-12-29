@@ -1,0 +1,8 @@
+# XATInteractionSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATInteractionSystem.cs
+## Internals
+  void Initialize()
+  void OnPullStart(Entity<XenoArtifactComponent> artifact, Entity<XATInteractionComponent, XenoArtifactNodeComponent> node, ref PullStartedMessage args)
+  void OnAttacked(Entity<XenoArtifactComponent> artifact, Entity<XATInteractionComponent, XenoArtifactNodeComponent> node, ref AttackedEvent args)
+  void OnInteractHand(Entity<XenoArtifactComponent> artifact, Entity<XATInteractionComponent, XenoArtifactNodeComponent> node, ref InteractHandEvent args)

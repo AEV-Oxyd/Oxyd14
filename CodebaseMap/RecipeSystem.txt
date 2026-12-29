@@ -1,0 +1,8 @@
+# RecipeSystem | Kitchen
+Files:
+  [Shared] Content.Shared/Kitchen/RecipeSystem.cs
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded
+## Internals
+  void Initialize()
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void ReloadRecipes()

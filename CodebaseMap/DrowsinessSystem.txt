@@ -1,0 +1,18 @@
+# DrowsinessSystem (DrowsinessSystem, SharedDrowsinessSystem) | Drowsiness
+Files:
+  [Shared] Content.Shared/Drowsiness/DrowsinessSystem.cs
+  [Server] Content.Server/Drowsiness/DrowsinessSystem.cs
+  [Client] Content.Client/Drowsiness/DrowsinessSystem.cs
+Deps: IGameTiming _timing, IOverlayManager _overlayMan, IPlayerManager _player, IRobustRandom _random, StatusEffectsSystem _statusEffects
+Sub: [DrowsinessStatusEffectComponent] StatusEffectAppliedEvent->OnDrowsinessApply, [DrowsinessStatusEffectComponent] StatusEffectAppliedEvent->OnEffectApplied, [DrowsinessStatusEffectComponent] StatusEffectRemovedEvent->OnDrowsinessShutdown
+## Internals
+[Server]
+  void Initialize()
+  void OnEffectApplied(Entity<DrowsinessStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void OnDrowsinessApply(Entity<DrowsinessStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnDrowsinessShutdown(Entity<DrowsinessStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnStatusEffectPlayerAttached(Entity<DrowsinessStatusEffectComponent> ent, ref StatusEffectRelayedEvent<LocalPlayerAttachedEvent> args)
+  void OnStatusEffectPlayerDetached(Entity<DrowsinessStatusEffectComponent> ent, ref StatusEffectRelayedEvent<LocalPlayerDetachedEvent> args)

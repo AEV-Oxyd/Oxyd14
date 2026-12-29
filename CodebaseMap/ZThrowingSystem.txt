@@ -1,0 +1,10 @@
+# ZThrowingSystem | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Systems/ZThrowingSystem.cs
+Deps: IGameTiming _timing, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SharedZBallisticSystem _zBallistic, SharedZLevelsSystem _zLevels, SharedZPhysicsSystem _zPhysics
+Sub: ThrownEvent->OnThrown, [ZThrowDropTargetComponent] StopThrowEvent->OnStopThrow, [ZThrowDropTargetComponent] ThrowDoHitEvent->OnThrowDoHit
+## Internals
+  void Initialize()
+  void OnThrown(ref ThrownEvent args)
+  void OnThrowDoHit(Entity<ZThrowDropTargetComponent> ent, ref ThrowDoHitEvent args)
+  void OnStopThrow(Entity<ZThrowDropTargetComponent> ent, ref StopThrowEvent args)

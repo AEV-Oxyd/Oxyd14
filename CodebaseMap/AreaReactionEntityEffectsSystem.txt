@@ -1,0 +1,6 @@
+# AreaReactionEntityEffectsSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Solution/AreaReactionEntityEffectSystem.cs
+Deps: SharedAudioSystem _audio, SharedMapSystem _map, SharedTransformSystem _xform, SmokeSystem _smoke, SpreaderSystem _spreader, TurfSystem _turf
+## Internals
+  [protected] void Effect(Entity<SolutionComponent> entity, ref EntityEffectEvent<AreaReactionEffect> args)

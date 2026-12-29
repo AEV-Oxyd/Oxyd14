@@ -1,0 +1,11 @@
+# OrbitVisualsSystem | Orbit
+Files:
+  [Client] Content.Client/Orbit/OrbitVisualsSystem.cs
+Deps: AnimationPlayerSystem _animations, IGameTiming _timing, IRobustRandom _robustRandom, SpriteSystem _sprite
+Sub: [OrbitVisualsComponent] ComponentInit->OnComponentInit, [OrbitVisualsComponent] ComponentRemove->OnComponentRemove
+## Internals
+  void Initialize()
+  void OnComponentInit(EntityUid uid, OrbitVisualsComponent component, ComponentInit args)
+  void OnComponentRemove(EntityUid uid, OrbitVisualsComponent component, ComponentRemove args)
+  void FrameUpdate(float frameTime)
+  Animation GetStopAnimation(OrbitVisualsComponent component, SpriteComponent sprite)

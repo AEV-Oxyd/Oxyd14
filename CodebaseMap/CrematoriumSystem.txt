@@ -1,0 +1,20 @@
+# CrematoriumSystem (CrematoriumSystem, SharedCrematoriumSystem) | Morgue
+Files:
+  [Shared] Content.Shared/Morgue/SharedCrematoriumSystem.cs
+  [Server] Content.Server/Morgue/CrematoriumSystem.cs
+Deps: GhostSystem _ghostSystem, IGameTiming _timing, INetManager _net, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedEntityStorageSystem EntityStorage, SharedMindSystem Mind, SharedPopupSystem Popup, StandingStateSystem Standing
+Sub: [ActiveCrematoriumComponent] StorageOpenAttemptEvent->OnAttemptOpen, [CrematoriumComponent] ExaminedEvent->OnExamine, [CrematoriumComponent] SuicideByEnvironmentEvent->OnSuicideByEnvironment
+## Public
+  bool Cremate(Entity<CrematoriumComponent?> ent, EntityUid? user = null) // Start the cremation.
+  bool TryCremate(Entity<CrematoriumComponent?, EntityStorageComponent?> ent, EntityUid? user = null) // Try to start to start the cremation. Only works when the crematorium is closed and ther...
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamine(Entity<CrematoriumComponent> ent, ref ExaminedEvent args)
+  void OnAttemptOpen(Entity<ActiveCrematoriumComponent> ent, ref StorageOpenAttemptEvent args)
+  void AddCremateVerb(EntityUid uid, CrematoriumComponent component, GetVerbsEvent<AlternativeVerb> args)
+  void FinishCooking(Entity<CrematoriumComponent?, EntityStorageComponent?> ent)
+  void Update(float frameTime)
+[Server]
+  void Initialize()
+  void OnSuicideByEnvironment(Entity<CrematoriumComponent> ent, ref SuicideByEnvironmentEvent args)

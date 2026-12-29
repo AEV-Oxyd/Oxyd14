@@ -1,0 +1,10 @@
+# GunChargeDecaySystem | _Oxyd/Guns
+Files:
+  [Shared] Content.Shared/_Oxyd/Guns/GunChargeDecaySystem.cs
+Deps: IGameTiming _time, IPrototypeManager _protoMan
+## Public
+  float getMultiplier(Entity<OxydGunChargeupComponent?> target)
+  void applyMultiplier(IReadOnlyList<Entity<OxydProjectileComponent>> projectiles, float multiplier)
+## Internals
+  void Initialize()
+  void Update(float frameTime)

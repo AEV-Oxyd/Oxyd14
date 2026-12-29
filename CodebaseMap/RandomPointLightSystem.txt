@@ -1,0 +1,7 @@
+# RandomPointLightSystem | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/RandomPointLightSystem.cs
+Deps: IGameTiming _timing, SharedPointLightSystem _light
+Sub: [RandomPointLightComponent] ComponentStartup->RandomLight
+## Internals
+  void RandomLight(Entity<RandomPointLightComponent> ent, ref ComponentStartup args)

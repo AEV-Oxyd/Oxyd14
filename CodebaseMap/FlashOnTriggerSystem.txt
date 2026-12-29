@@ -1,0 +1,6 @@
+# FlashOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/FlashOnTriggerSystem.cs
+Deps: SharedFlashSystem _flash
+## Internals
+  [protected] void OnTrigger(Entity<FlashOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

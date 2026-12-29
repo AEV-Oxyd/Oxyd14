@@ -1,0 +1,11 @@
+# ActivatableUIRequiresPowerSystem (ActivatableUIRequiresPowerSystem, SharedActivatableUIRequiresPowerSystem) | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/SharedActivatableUIRequiresPowerSystem.cs
+  [Server] Content.Server/Power/EntitySystems/ActivatableUIRequiresPowerSystem.cs
+Deps: ActivatableUISystem _activatableUI, SharedPopupSystem _popup, SharedPowerReceiverSystem _powerReceiver
+Sub: [ActivatableUIRequiresPowerComponent] ActivatableUIOpenAttemptEvent->OnActivate, [ActivatableUIRequiresPowerComponent] PowerChangedEvent->OnPowerChanged
+## Internals
+[Shared]
+  [protected] void OnActivate(Entity<ActivatableUIRequiresPowerComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+[Server]
+  void OnPowerChanged(EntityUid uid, ActivatableUIRequiresPowerComponent component, ref PowerChangedEvent args)

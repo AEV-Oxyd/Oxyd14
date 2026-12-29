@@ -1,0 +1,12 @@
+# MindExamineSystem | Mind
+Files:
+  [Shared] Content.Shared/Mind/MindExamineSystem.cs
+Deps: INetManager _net, ISharedPlayerManager _player, MobStateSystem _mobState, SharedMindSystem _mind
+Sub: PlayerAttachedEvent->OnPlayerAttached, PlayerDetachedEvent->OnPlayerDetached, [MindExaminableComponent] ExaminedEvent->OnExamined
+## Public
+  void RefreshMindStatus(Entity<MindExaminableComponent?> ent)
+## Internals
+  void Initialize()
+  void OnExamined(Entity<MindExaminableComponent> ent, ref ExaminedEvent args)
+  void OnPlayerAttached(PlayerAttachedEvent args)
+  void OnPlayerDetached(PlayerDetachedEvent args)

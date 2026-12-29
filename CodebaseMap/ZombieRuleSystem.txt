@@ -1,0 +1,13 @@
+# ZombieRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/ZombieRuleSystem.cs
+Deps: AntagSelectionSystem _antag, ISharedPlayerManager _player, MobStateSystem _mobState, SharedMindSystem _mindSystem, SharedRoleSystem _roles, StationSystem Station
+Queries: ZombieComponent _zombieQuery
+Sub: [InitialInfectedRoleComponent] GetBriefingEvent->OnGetBriefing, [ZombieRoleComponent] GetBriefingEvent->OnGetBriefing
+## Internals
+  [protected] void Started(Entity<ZombieRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+  void OnGetBriefing(Entity<InitialInfectedRoleComponent> role, ref GetBriefingEvent args)
+  void OnGetBriefing(Entity<ZombieRoleComponent> role, ref GetBriefingEvent args)
+  [protected] void AppendRoundEndText(Entity<ZombieRuleComponent> rule, ref RoundEndTextAppendEvent args)
+  [protected] float GetInfectedFraction(bool includeOffStation = true, bool includeDead = false)
+  [protected] List<EntityUid> GetHealthyHumans(bool includeOffStation = true)

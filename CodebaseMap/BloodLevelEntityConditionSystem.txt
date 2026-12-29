@@ -1,0 +1,6 @@
+# BloodLevelEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Body/BloodLevelEntityConditionSystem.cs
+Deps: BloodstreamSystem _bloodstream
+## Internals
+  [protected] void Condition(Entity<BloodstreamComponent> entity, ref EntityConditionEvent<BloodLevelCondition> args)

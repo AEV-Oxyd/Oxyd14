@@ -1,0 +1,58 @@
+# GhostRoleSystem | Ghost
+Files:
+  [Server] Content.Server/Ghost/Roles/GhostRoleSystem.cs
+Deps: EuiManager _euiManager, FollowerSystem _followerSystem, IAdminLogManager _adminLogger, IBanManager _ban, IConfigurationManager _cfg, IGameTiming _timing, IPlayerManager _playerManager, IRobustRandom _random, IServerPreferencesManager _prefs, PopupSystem _popupSystem, SharedMindSystem _mindSystem, SharedRoleSystem _roleSystem, TransformSystem _transform
+Sub: PlayerAttachedEvent->OnPlayerAttached, RoundRestartCleanupEvent->Reset, [GhostRoleComponent] ComponentShutdown->OnRoleShutdown, [GhostRoleComponent] ComponentStartup->OnRoleStartup, [GhostRoleComponent] EntityPausedEvent->OnPaused, [GhostRoleComponent] EntityUnpausedEvent->OnUnpaused, [GhostRoleComponent] MapInitEvent->OnMapInit, [GhostRoleMobSpawnerComponent] GhostRoleRadioMessage->OnGhostRoleRadioMessage, [GhostRoleMobSpawnerComponent] TakeGhostRoleEvent->OnSpawnerTakeRole, [GhostRoleRaffleComponent] ComponentInit->OnRaffleInit, [GhostRoleRaffleComponent] ComponentShutdown->OnRaffleShutdown, [GhostTakeoverAvailableComponent] MindAddedMessage->OnMindAdded, [GhostTakeoverAvailableComponent] MindRemovedMessage->OnMindRemoved, [GhostTakeoverAvailableComponent] MobStateChangedEvent->OnMobStateChanged, [GhostTakeoverAvailableComponent] TakeGhostRoleEvent->OnTakeoverTakeRole
+Raise: GhostRoleSpawnerUsedEvent, TakeGhostRoleEvent
+## Public
+  void OpenEui(ICommonSession session)
+  void OpenMakeGhostRoleEui(ICommonSession session, EntityUid uid)
+  void CloseEui(ICommonSession session)
+  void CloseMakeGhostRoleEui(ICommonSession session)
+  void UpdateAllEui()
+  void RegisterGhostRole(Entity<GhostRoleComponent> role)
+  void UnregisterGhostRole(Entity<GhostRoleComponent> role)
+  void LeaveRaffle(ICommonSession player, uint identifier) // Makes the given player leave the raffle corresponding to the given ID.
+  void LeaveAllRaffles(ICommonSession player) // Makes the given player leave all ghost role raffles.
+  void Request(ICommonSession player, uint identifier) // Request a ghost role. If it's a raffled role starts or joins a raffle, otherwise the pl...
+  bool Takeover(ICommonSession player, uint identifier) // Attempts having the player take over the ghost role with the corresponding ID. Does not...
+  void Follow(ICommonSession player, uint identifier)
+  void GhostRoleInternalCreateMindAndTransfer(ICommonSession player, EntityUid roleUid, EntityUid mob, GhostRoleComponent? role = null)
+  int GetGhostRoleCount() // Returns the number of available ghost roles.
+  GhostRoleInfo[] GetGhostRolesInfo(ICommonSession? player) // Returns information about all available ghost roles.
+  string GetGhostRolePreferenceId(Entity<GhostRoleComponent> role)
+  GhostRoleCategory GetGhostRoleCategory(Entity<GhostRoleComponent> role, List<ProtoId<AntagPrototype>>? antags = null)
+  void SetGhostRolePreference(ICommonSession session, string preferenceId, bool enabled)
+  void Reset(RoundRestartCleanupEvent ev)
+  void SetMode(EntityUid uid, GhostRolePrototype prototype, string verbText, GhostRoleMobSpawnerComponent? component, EntityUid? userUid = null)
+  void OnGhostRoleRadioMessage(Entity<GhostRoleMobSpawnerComponent> entity, ref GhostRoleRadioMessage args)
+## Internals
+  void Initialize()
+  void OnMobStateChanged(Entity<GhostTakeoverAvailableComponent> component, ref MobStateChangedEvent args)
+  void Shutdown()
+  uint GetNextRoleIdentifier()
+  void Update(float frameTime)
+  void UpdateGhostRoleCount()
+  void UpdateRaffles(float frameTime)
+  bool TryTakeover(ICommonSession player, uint identifier)
+  void RemoveRaffleAndUpdateEui(EntityUid entityUid, GhostRoleRaffleComponent raffle)
+  void PlayerStatusChanged(object? blah, SessionStatusEventArgs args)
+  void OnRaffleInit(Entity<GhostRoleRaffleComponent> ent, ref ComponentInit args)
+  void OnRaffleShutdown(Entity<GhostRoleRaffleComponent> ent, ref ComponentShutdown args)
+  void JoinRaffle(ICommonSession player, uint identifier)
+  bool TryPrototypes(Entity<GhostRoleComponent> roleEnt, out List<ProtoId<AntagPrototype>> antags, out List<ProtoId<JobPrototype>> jobs)
+  bool IsRoleAllowed(ICommonSession player, List<ProtoId<JobPrototype>>? jobIds, List<ProtoId<AntagPrototype>>? antagIds)
+  void NotifyOptedInGhosts(Entity<GhostRoleComponent> role, bool isRaffle, ICommonSession? excludeSession = null)
+  void OnPlayerAttached(PlayerAttachedEvent message)
+  void OnMindAdded(EntityUid uid, GhostTakeoverAvailableComponent component, MindAddedMessage args)
+  void OnMindRemoved(EntityUid uid, GhostTakeoverAvailableComponent component, MindRemovedMessage args)
+  void OnPaused(EntityUid uid, GhostRoleComponent component, ref EntityPausedEvent args)
+  void OnUnpaused(EntityUid uid, GhostRoleComponent component, ref EntityUnpausedEvent args)
+  void OnMapInit(Entity<GhostRoleComponent> ent, ref MapInitEvent args)
+  void OnRoleStartup(Entity<GhostRoleComponent> ent, ref ComponentStartup args)
+  void OnRoleShutdown(Entity<GhostRoleComponent> role, ref ComponentShutdown args)
+  void OnSpawnerTakeRole(EntityUid uid, GhostRoleMobSpawnerComponent component, ref TakeGhostRoleEvent args)
+  bool CanTakeGhost(EntityUid uid, GhostRoleComponent? component = null)
+  void OnTakeoverTakeRole(EntityUid uid, GhostTakeoverAvailableComponent component, ref TakeGhostRoleEvent args)
+  void OnVerb(EntityUid uid, GhostRoleMobSpawnerComponent component, GetVerbsEvent<Verb> args)
+  Verb CreateVerb(EntityUid uid, GhostRoleMobSpawnerComponent component, EntityUid userUid, GhostRolePrototype prototype)

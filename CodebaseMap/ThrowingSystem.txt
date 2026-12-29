@@ -1,0 +1,12 @@
+# ThrowingSystem | Throwing
+Files:
+  [Shared] Content.Shared/Throwing/ThrowingSystem.cs
+Deps: IConfigurationManager _configManager, IGameTiming _gameTiming, ISharedAdminLogManager _adminLogger, SharedCameraRecoilSystem _recoil, SharedPhysicsSystem _physics, SharedTransformSystem _transform, ThrownItemSystem _thrownSystem
+Queries: AnchorableComponent _anchorableQuery, PhysicsComponent _physicsQuery, ProjectileComponent _projectileQuery
+Raise: ThrowEvent, ThrowPushbackAttemptEvent, ThrowerImpulseEvent, ThrownEvent
+## Public
+  bool TryThrow(EntityUid uid, EntityCoordinates coordinates, float baseThrowSpeed = 10.0f, EntityUid? user = null, float pushbackRatio = PushbackDefault, float? friction = null, bool compensateFriction = false, bool recoil = true, bool animated = true, bool playSound = true, bool doSpin = true, ThrowingUnanchorStrength unanchor = ThrowingUnanchorStrength.None)
+  bool TryThrow(EntityUid uid, Vector2 direction, float baseThrowSpeed = 10.0f, EntityUid? user = null, float pushbackRatio = PushbackDefault, float? friction = null, bool compensateFriction = false, bool recoil = true, bool animated = true, bool playSound = true, bool doSpin = true, ThrowingUnanchorStrength unanchor = ThrowingUnanchorStrength.None) // Tries to throw the entity if it has a physics component, otherwise does nothing.
+  bool TryThrow(EntityUid uid, Vector2 direction, PhysicsComponent physics, TransformComponent transform, float baseThrowSpeed = 10.0f, EntityUid? user = null, float pushbackRatio = PushbackDefault, float? friction = null, bool compensateFriction = false, bool recoil = true, bool animated = true, bool playSound = true, bool doSpin = true, ThrowingUnanchorStrength unanchor = ThrowingUnanchorStrength.None) // Tries to throw the entity if it has a physics component, otherwise does nothing.
+## Internals
+  void Initialize()

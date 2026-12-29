@@ -1,0 +1,12 @@
+# ParticleEmitterSystem (ParticleEmitterSystem, SharedParticleEmitterSystem) | Effects
+Files:
+  [Shared] Content.Shared/Effects/Systems/SharedParticleEmitterSystem.cs
+  [Client] Content.Client/Effects/ParticleEmitterSystem.cs
+Deps: IGameTiming _timing, SharedTransformSystem _transform
+Sub: [ActiveParticleEmitterComponent] ComponentInit->OnActiveEmitterInit
+## Public
+  void SetEnabled(Entity<ParticleEmitterComponent?> ent, bool enabled)
+## Internals
+  void OnActiveEmitterInit(Entity<ActiveParticleEmitterComponent> ent, ref ComponentInit args)
+  void Update(float frameTime)
+  void InitializeRuntimeState(ActiveParticleEmitterComponent component, EntityCoordinates coordinates)

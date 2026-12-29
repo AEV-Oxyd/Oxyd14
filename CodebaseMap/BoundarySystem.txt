@@ -1,0 +1,8 @@
+# BoundarySystem | Movement
+Files:
+  [Server] Content.Server/Movement/Systems/BoundarySystem.cs
+Deps: SharedTransformSystem _xform
+Sub: [BoundaryComponent] StartCollideEvent->OnBoundaryCollide
+## Internals
+  void Initialize()
+  void OnBoundaryCollide(Entity<BoundaryComponent> ent, ref StartCollideEvent args)

@@ -1,0 +1,30 @@
+# DragDropSystem (DragDropSystem, SharedDragDropSystem) | DragDrop
+Files:
+  [Shared] Content.Shared/DragDrop/SharedDragDropSystem.cs
+  [Client] Content.Client/Interaction/DragDropSystem.cs
+Deps: ActionBlockerSystem _actionBlockerSystem, CombatModeSystem _combatMode, EntityLookupSystem _lookup, IConfigurationManager _cfgMan, IEyeManager _eyeManager, IInputManager _inputManager, IPlayerManager _playerManager, IStateManager _stateManager, InputSystem _inputSystem, InteractionOutlineSystem _outline, SharedInteractionSystem _interaction/_interactionSystem, SharedPopupSystem _popup, SharedTransformSystem _transformSystem, SharedZBallisticSystem _zBallistic, SharedZLevelsSystem _zLevels, SharedZMovementSystem _zMovement, SpriteSystem _sprite
+Queries: SpriteComponent _spriteQuery
+Sub: DragDropRequestEvent->OnDragDropRequestEvent
+Raise: CanDropDraggedEvent, CanDropTargetEvent, DragDropDraggedEvent, DragDropRequestEvent, GettingInteractedWithAttemptEvent
+## Internals
+[Shared]
+  void Initialize()
+  void OnDragDropRequestEvent(DragDropRequestEvent msg, EntitySessionEventArgs args)
+[Client]
+  void Initialize()
+  void SetDeadZone(float deadZone)
+  void Shutdown()
+  bool OnUse(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  void EndDrag()
+  bool OnUseMouseDown(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  void StartDrag()
+  bool UpdateDrag(float frameTime)
+  bool OnUseMouseUp(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  void HighlightTargets()
+  void HighlightCandidateEntities(EntityUid user, EntityUid dragged, HashSet<EntityUid> candidates, bool isCrossZLower)
+  bool TryGetLowerDeckMapForDrag(EntityUid user, MapCoordinates cursorPos, out MapCoordinates lowerPos)
+  void SetDragDropPostShader(Entity<SpriteComponent?> sprite, ShaderInstance shader)
+  void RemoveHighlights()
+  bool? ValidDragDrop(EntityUid user, EntityUid dragged, EntityUid target)
+  void Update(float frameTime)
+  void FrameUpdate(float frameTime)

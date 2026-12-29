@@ -1,0 +1,15 @@
+# UplinkSystem | Traitor
+Files:
+  [Server] Content.Server/Traitor/Uplink/UplinkSystem.cs
+Deps: InventorySystem _inventorySystem, RingerSystem _ringer, SharedHandsSystem _handsSystem, SharedMindSystem _mind, SharedSubdermalImplantSystem _subdermalImplant, StoreSystem _store
+Sub: [RemoteStoreComponent] ImplantImplantedEvent->OnRemoteStoreImplanted
+Raise: GenerateUplinkCodeEvent, StoreInitializedEvent
+## Public
+  AddUplinkResult AddUplink(EntityUid user, FixedPoint2 balance, out Note[]? code, EntityUid? uplinkEntity = null, bool giveDiscounts = false, bool bindToPda = false) // Adds an uplink to the target
+  bool TryAddEntityUplink(EntityUid user, FixedPoint2 balance, out Note[]? code, EntityUid? uplinkEntity, EntityUid storeEntity, bool giveDiscounts = false, bool bindToPda = false)
+  bool TryImplantUplink(EntityUid user, EntityUid storeEntity, FixedPoint2 balance, bool giveDiscounts) // Implant an uplink as a fallback measure if the traitor had no PDA
+  EntityUid? FindUplinkTarget(EntityUid user) // Finds the entity that can hold an uplink for a user. Usually this is a pda in their pda...
+## Internals
+  void Initialize()
+  void OnRemoteStoreImplanted(Entity<RemoteStoreComponent> entity, ref ImplantImplantedEvent args)
+  void SetUplink(EntityUid user, EntityUid store, FixedPoint2 balance, bool giveDiscounts)

@@ -1,0 +1,5 @@
+# MothAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/MothAccentSystem.cs
+## Public
+  string Accentuate(string message, Entity<MothAccentComponent>? ent = null)

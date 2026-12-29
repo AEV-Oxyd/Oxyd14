@@ -1,0 +1,7 @@
+# ServerAlertsSystem | Alert
+Files:
+  [Server] Content.Server/Alert/ServerAlertsSystem.cs
+Sub: [AlertsComponent] ComponentGetState->OnGetState
+## Internals
+  void Initialize()
+  void OnGetState(Entity<AlertsComponent> alerts, ref ComponentGetState args)

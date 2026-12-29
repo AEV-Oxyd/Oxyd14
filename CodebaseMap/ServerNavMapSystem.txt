@@ -1,0 +1,17 @@
+# ServerNavMapSystem | Pinpointer
+Files:
+  [Server] Content.Server/Pinpointer/ServerNavMapSystem.cs
+Deps: IAdminLogManager _adminLog, IGameTiming _gameTiming, TurfSystem _turfSystem
+Queries: AirtightComponent _airtightQuery, MapGridComponent _gridQuery, NavMapComponent _navQuery
+Sub: AirtightChanged->OnAirtightChange, StationGridAddedEvent->OnStationInit, TileChangedEvent->OnTileChanged, [ConfigurableNavMapBeaconComponent] MapInitEvent->OnConfigurableMapInit, [ConfigurableNavMapBeaconComponent] NavMapBeaconConfigureBuiMessage->OnConfigureMessage, [NavMapBeaconComponent] AnchorStateChangedEvent->OnNavMapBeaconAnchor
+## Internals
+  void OnStationInit(StationGridAddedEvent ev)
+  NavMapChunk EnsureChunk(NavMapComponent component, Vector2i origin)
+  void OnTileChanged(ref TileChangedEvent ev)
+  void DirtyChunk(Entity<NavMapComponent> entity, NavMapChunk chunk)
+  void OnAirtightChange(ref AirtightChanged args)
+  void OnNavMapBeaconAnchor(EntityUid uid, NavMapBeaconComponent component, ref AnchorStateChangedEvent args)
+  void OnConfigureMessage(Entity<ConfigurableNavMapBeaconComponent> ent, ref NavMapBeaconConfigureBuiMessage args)
+  void OnConfigurableMapInit(Entity<ConfigurableNavMapBeaconComponent> ent, ref MapInitEvent args)
+  (int NewVal, NavMapChunk Chunk) RefreshTileEntityContents(EntityUid uid, NavMapComponent component, MapGridComponent mapGrid, Vector2i chunkOrigin, Vector2i tile, bool setFloor)
+  bool PruneEmpty(Entity<NavMapComponent> entity, NavMapChunk chunk)

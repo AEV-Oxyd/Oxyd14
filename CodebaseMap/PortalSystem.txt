@@ -1,0 +1,20 @@
+# PortalSystem (PortalSystem, SharedPortalSystem) | Teleportation
+Files:
+  [Shared] Content.Shared/Teleportation/Systems/SharedPortalSystem.cs
+  [Server] Content.Server/Teleportation/PortalSystem.cs
+Deps: EntityLookupSystem _lookup, INetManager _netMan, IRobustRandom _random, ISharedAdminLogManager _adminLogger, PullingSystem _pulling, SharedAudioSystem _audio, SharedJointSystem _joints, SharedPopupSystem _popup, SharedTransformSystem _transform, TagSystem _tag
+Sub: [PortalComponent] EndCollideEvent->OnEndCollide, [PortalComponent] StartCollideEvent->OnCollide
+## Public
+  [protected] void LogTeleport(EntityUid portal, EntityUid subject, EntityCoordinates source, EntityCoordinates target)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetVerbs(Entity<PortalComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnCollide(Entity<PortalComponent> ent, ref StartCollideEvent args)
+  void OnEndCollide(Entity<PortalComponent> ent, ref EndCollideEvent args)
+  bool ShouldCollide(string ourId, string otherId, Fixture our, Fixture other)
+  bool CanPredictTeleport(Entity<LinkedEntityComponent> portal)
+  void TeleportEntity(Entity<PortalComponent> ent, EntityUid subject, EntityCoordinates target, EntityUid? targetEntity = null, bool playSound = true)
+  void TeleportRandomly(Entity<PortalComponent> ent, EntityUid subject)
+[Server]
+  [protected] void LogTeleport(EntityUid portal, EntityUid subject, EntityCoordinates source, EntityCoordinates target)

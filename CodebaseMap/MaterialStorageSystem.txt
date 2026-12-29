@@ -1,0 +1,50 @@
+# MaterialStorageSystem (MaterialStorageSystem, SharedMaterialStorageSystem) | Materials
+Files:
+  [Shared] Content.Shared/Materials/SharedMaterialStorageSystem.cs
+  [Server] Content.Server/Materials/MaterialStorageSystem.cs
+  [Client] Content.Client/Materials/MaterialStorageSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, EntityWhitelistSystem _whitelistSystem, IAdminLogManager _adminLogger, IGameTiming _timing, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPopupSystem _popup, SpriteSystem _sprite, StackSystem _stackSystem, TransformSystem _transform
+Sub: EjectMaterialMessage->OnEjectMessage, [MaterialStorageComponent] AppearanceChangeEvent->OnAppearanceChange, [MaterialStorageComponent] InteractUsingEvent->OnInteractUsing, [MaterialStorageComponent] MachineDeconstructedEvent->OnDeconstructed, [MaterialStorageComponent] MapInitEvent->OnMapInit, [MaterialStorageComponent] TechnologyDatabaseModifiedEvent->OnDatabaseModified
+Raise: ConsumeStoredMaterialsEvent, GetMaterialWhitelistEvent
+## Public
+[Shared]
+  Dictionary<ProtoId<MaterialPrototype>, int> GetStoredMaterials(Entity<MaterialStorageComponent?> ent, bool localOnly = false) // Gets all the materials stored on this entity
+  int GetMaterialAmount(EntityUid uid, MaterialPrototype material, MaterialStorageComponent? component = null, bool localOnly = false) // Gets the volume of a specified material contained in this storage.
+  int GetMaterialAmount(EntityUid uid, string material, MaterialStorageComponent? component = null, bool localOnly = false) // Gets the volume of a specified material contained in this storage.
+  int GetTotalMaterialAmount(EntityUid uid, MaterialStorageComponent? component = null, bool localOnly = false) // Gets the total volume of all materials in the storage.
+  bool CanTakeVolume(EntityUid uid, int volume, MaterialStorageComponent? component = null, bool localOnly = false) // Tests if a specific amount of volume will fit in the storage.
+  bool IsMaterialWhitelisted(Entity<MaterialStorageComponent?> ent, ProtoId<MaterialPrototype> material) // Checks if a certain material prototype is supported by this entity.
+  bool CanChangeMaterialAmount(EntityUid uid, string materialId, int volume, MaterialStorageComponent? component = null, bool localOnly = false) // Checks if the specified material can be changed by the specified volume.
+  bool CanChangeMaterialAmount(Entity<MaterialStorageComponent?> entity, Dictionary<string,int> materials, bool localOnly = false) // Checks if the specified materials can be changed by the specified volumes.
+  bool TryChangeMaterialAmount(EntityUid uid, string materialId, int volume, MaterialStorageComponent? component = null, bool dirty = true, bool localOnly = false) // Changes the amount of a specific material in the storage. Still respects the filters in...
+  bool TryChangeMaterialAmount(Entity<MaterialStorageComponent?> entity, Dictionary<string, int> materials, bool localOnly = false) // Changes the amount of a specific material in the storage. Still respects the filters in...
+  bool TryChangeMaterialAmount(Entity<MaterialStorageComponent?> entity, Dictionary<ProtoId<MaterialPrototype>, int> materials, bool localOnly = false) // Changes the amount of a specific material in the storage. Still respects the filters in...
+  bool TrySetMaterialAmount(EntityUid uid, string materialId, int volume, MaterialStorageComponent? component = null) // Tries to set the amount of material in the storage to a specific value. Still respects...
+  bool TryInsertMaterialEntity(EntityUid user, EntityUid toInsert, EntityUid receiver, MaterialStorageComponent? storage = null, MaterialComponent? material = null, PhysicalCompositionComponent? composition = null) // Tries to insert an entity into the material storage.
+  List<EntityUid> SpawnMultipleFromMaterial(int amount, string material, EntityCoordinates coordinates)
+  List<EntityUid> SpawnMultipleFromMaterial(int amount, string material, EntityCoordinates coordinates, out int overflowMaterial)
+  List<EntityUid> SpawnMultipleFromMaterial(int amount, MaterialPrototype materialProto, EntityCoordinates coordinates)
+  List<EntityUid> SpawnMultipleFromMaterial(int amount, MaterialPrototype materialProto, EntityCoordinates coordinates, out int overflowMaterial) // Spawn an amount of a material in stack entities. Note the 'amount' is material dependen...
+  void UpdateMaterialWhitelist(EntityUid uid, MaterialStorageComponent? component = null) // Broadcasts an event that will collect a list of which materials are allowed to be inser...
+  int GetSheetVolume(MaterialPrototype material)
+[Server]
+  bool TryInsertMaterialEntity(EntityUid user, EntityUid toInsert, EntityUid receiver, MaterialStorageComponent? storage = null, MaterialComponent? material = null, PhysicalCompositionComponent? composition = null)
+  List<EntityUid> SpawnMultipleFromMaterial(int amount, MaterialPrototype materialProto, EntityCoordinates coordinates, out int overflowMaterial)
+  List<EntityUid> EjectMaterial(EntityUid entity, string material, int? maxAmount = null, EntityCoordinates? coordinates = null, MaterialStorageComponent? component = null) // Eject a material out of this storage. The internal counts are updated. Material that ca...
+  List<EntityUid> EjectAllMaterial(EntityUid entity, EntityCoordinates? coordinates = null, MaterialStorageComponent? component = null, bool mergeContacts = false) // Eject all material stored in an entity, with the same mechanics as EjectMaterial.
+[Client]
+  bool TryInsertMaterialEntity(EntityUid user, EntityUid toInsert, EntityUid receiver, MaterialStorageComponent? storage = null, MaterialComponent? material = null, PhysicalCompositionComponent? composition = null)
+## Internals
+[Shared]
+  void Initialize()
+  void Update(float frameTime)
+  void OnMapInit(EntityUid uid, MaterialStorageComponent component, MapInitEvent args)
+  void OnInteractUsing(EntityUid uid, MaterialStorageComponent component, InteractUsingEvent args)
+  void OnDatabaseModified(Entity<MaterialStorageComponent> ent, ref TechnologyDatabaseModifiedEvent args)
+[Server]
+  void Initialize()
+  void OnDeconstructed(EntityUid uid, MaterialStorageComponent component, MachineDeconstructedEvent args)
+  void OnEjectMessage(EjectMaterialMessage msg, EntitySessionEventArgs args)
+[Client]
+  void Initialize()
+  void OnAppearanceChange(EntityUid uid, MaterialStorageComponent component, ref AppearanceChangeEvent args)

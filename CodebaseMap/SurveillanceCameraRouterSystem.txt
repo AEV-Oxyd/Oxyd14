@@ -1,0 +1,20 @@
+# SurveillanceCameraRouterSystem | SurveillanceCamera
+Files:
+  [Server] Content.Server/SurveillanceCamera/Systems/SurveillanceCameraRouterSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, DeviceNetworkSystem _deviceNetworkSystem, UserInterfaceSystem _userInterface
+Queries: SurveillanceCameraRouterComponent _query
+Sub: [SurveillanceCameraRouterComponent] DeviceNetworkPacketEvent<SurveillanceCameraPingSubnetPayload>->OnSubnetPing, [SurveillanceCameraRouterComponent] DeviceNetworkPacketEvent<SurveillanceCameraSubnetConnectPayload>->OnSubnetConnect, [SurveillanceCameraRouterComponent] DeviceNetworkPacketEvent<SurveillanceCameraSubnetDisconnectPayload>->OnSubnetDisconnect, [SurveillanceCameraRouterComponent] MapInitEvent->OnMapInit, [SurveillanceCameraRouterComponent] PowerChangedEvent->OnPowerChanged, [SurveillanceCameraRouterComponent] SurveillanceCameraSetupSetNetwork->OnSetNetwork
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<SurveillanceCameraRouterComponent> ent, ref MapInitEvent args)
+  void OnSubnetConnect(Entity<SurveillanceCameraRouterComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraSubnetConnectPayload> args)
+  void OnSubnetDisconnect(Entity<SurveillanceCameraRouterComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraSubnetDisconnectPayload> args)
+  void OnSubnetPing(Entity<SurveillanceCameraRouterComponent> ent, ref DeviceNetworkPacketEvent<SurveillanceCameraPingSubnetPayload> args)
+  void OnPowerChanged(Entity<SurveillanceCameraRouterComponent> ent, ref PowerChangedEvent args)
+  void AddVerbs(Entity<SurveillanceCameraRouterComponent> ent, ref GetVerbsEvent<AlternativeVerb> verbs)
+  void OnSetNetwork(Entity<SurveillanceCameraRouterComponent> ent, ref SurveillanceCameraSetupSetNetwork args)
+  void OpenSetupInterface(Entity<SurveillanceCameraRouterComponent?> ent, EntityUid player)
+  void UpdateSetupInterface(Entity<SurveillanceCameraRouterComponent?, DeviceNetworkComponent?> ent)
+  void AddMonitorToRoute(Entity<SurveillanceCameraRouterComponent?> ent, DeviceAddress address)
+  void RemoveMonitorFromRoute(Entity<SurveillanceCameraRouterComponent?> ent, DeviceAddress address)
+  void PingSubnet(Entity<SurveillanceCameraRouterComponent?> ent)

@@ -1,0 +1,12 @@
+# ClothingSpeedModifierSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/ClothingSpeedModifierSystem.cs
+Deps: ExamineSystemShared _examine, ItemToggleSystem _toggle, MovementSpeedModifierSystem _movementSpeed, SharedContainerSystem _container, StandingStateSystem _standing
+Sub: [ClothingSpeedModifierComponent] ComponentGetState->OnGetState, [ClothingSpeedModifierComponent] ComponentHandleState->OnHandleState, [ClothingSpeedModifierComponent] ItemToggledEvent->OnToggled
+## Internals
+  void Initialize()
+  void OnGetState(EntityUid uid, ClothingSpeedModifierComponent component, ref ComponentGetState args)
+  void OnHandleState(EntityUid uid, ClothingSpeedModifierComponent component, ref ComponentHandleState args)
+  void OnRefreshMoveSpeed(EntityUid uid, ClothingSpeedModifierComponent component, InventoryRelayedEvent<RefreshMovementSpeedModifiersEvent> args)
+  void OnClothingVerbExamine(EntityUid uid, ClothingSpeedModifierComponent component, GetVerbsEvent<ExamineVerb> args)
+  void OnToggled(Entity<ClothingSpeedModifierComponent> ent, ref ItemToggledEvent args)

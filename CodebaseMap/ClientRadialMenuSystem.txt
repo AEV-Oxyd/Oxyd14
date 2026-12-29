@@ -1,0 +1,12 @@
+# ClientRadialMenuSystem | _Oxyd/Frameworks
+Files:
+  [Client] Content.Client/_Oxyd/Frameworks/RadialMenu/ClientRadialMenuSystem.cs
+Deps: IGameTiming _timing, IPlayerManager _playerManager, IUserInterfaceManager _ui
+Sub: RadialMenuCloseEvent->OnCloseRadial, RadialMenuOpenEvent->OnOpenRadial
+Raise: RadialMenuCancelEvent, RadialMenuSelectionEvent
+## Public
+  Guid? ShowRadial(ICommonSession player, List<RadialMenuOption> options, Action<RadialBaseSelection> callback, EntityUid? target = null, bool server = true, bool client = true, bool forceChoice = false, Action? onCancel = null)
+## Internals
+  void OnOpenRadial(RadialMenuOpenEvent ev)
+  void OnCloseRadial(RadialMenuCloseEvent ev)
+  [protected] void OpenMenu(Guid requestId, List<RadialMenuOption> options, bool forceChoice = false, EntityUid? target = null)

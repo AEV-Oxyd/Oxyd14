@@ -1,0 +1,14 @@
+# InteractionPopupSystem | Interaction
+Files:
+  [Shared] Content.Shared/Interaction/InteractionPopupSystem.cs
+Deps: IGameTiming _gameTiming, INetManager _netMan, IRobustRandom _random, MobStateSystem _mobStateSystem, SharedAudioSystem _audio, SharedPopupSystem _popupSystem, SharedTransformSystem _transform
+Sub: [InteractionPopupComponent] ActivateInWorldEvent->OnActivateInWorld, [InteractionPopupComponent] InteractHandEvent->OnInteractHand
+Raise: InteractionFailureEvent
+## Public
+  void SetInteractSuccessString(Entity<InteractionPopupComponent> ent, string str) // Sets InteractSuccessString.
+  void SetInteractFailureString(Entity<InteractionPopupComponent> ent, string str) // Sets InteractFailureString.
+## Internals
+  void Initialize()
+  void OnActivateInWorld(EntityUid uid, InteractionPopupComponent component, ActivateInWorldEvent args)
+  void OnInteractHand(EntityUid uid, InteractionPopupComponent component, InteractHandEvent args)
+  void SharedInteract(EntityUid uid, InteractionPopupComponent component, HandledEntityEventArgs args, EntityUid target, EntityUid user)

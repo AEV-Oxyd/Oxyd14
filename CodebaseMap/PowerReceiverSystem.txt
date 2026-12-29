@@ -1,0 +1,41 @@
+# PowerReceiverSystem (PowerReceiverSystem, SharedPowerReceiverSystem) | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/PowerSwitchSystem.cs, Content.Shared/Power/EntitySystems/SharedPowerReceiverSystem.cs
+  [Server] Content.Server/Power/EntitySystems/PowerReceiverSystem.cs
+  [Client] Content.Client/Power/EntitySystems/PowerReceiverSystem.cs
+Deps: IAdminManager _adminManager, INetManager _netMan, ISharedAdminLogManager _adminLogger, SharedAudioSystem _audio, SharedPowerNetSystem _net, SharedPowerReceiverSystem _powerReciver
+Queries: ApcPowerProviderComponent _provQuery, ApcPowerReceiverComponent _recQuery, HandsComponent _handsQuery
+Sub: [ApcPowerProviderComponent] ComponentShutdown->OnProviderShutdown, [ApcPowerProviderComponent] ReceiverConnectedEvent->OnReceiverConnected, [ApcPowerProviderComponent] ReceiverDisconnectedEvent->OnReceiverDisconnected, [ApcPowerReceiverComponent] ComponentGetState->OnGetState, [ApcPowerReceiverComponent] ComponentHandleState->OnHandleState, [ApcPowerReceiverComponent] ExaminedEvent->OnExamined, [ApcPowerReceiverComponent] GetVerbsEvent<Verb>->OnGetVerbs, [ApcPowerReceiverComponent] ProviderConnectedEvent->OnProviderConnected, [ApcPowerReceiverComponent] ProviderDisconnectedEvent->OnProviderDisconnected, [PowerSwitchComponent] GetVerbsEvent<AlternativeVerb>->AddSwitchPowerVerb
+Raise: PowerChangedEvent
+## Public
+[Shared]
+  void SetNeedsPower(EntityUid uid, bool value, SharedApcPowerReceiverComponent? receiver = null)
+  void SetPowerDisabled(EntityUid uid, bool value, SharedApcPowerReceiverComponent? receiver = null)
+  bool TogglePower(EntityUid uid, bool playSwitchSound = true, SharedApcPowerReceiverComponent? receiver = null, EntityUid? user = null) // Turn this machine on or off. Returns true if we turned it on, false if we turned it off.
+  [protected] void RaisePower(Entity<SharedApcPowerReceiverComponent> entity)
+  void SetLoad(Entity<SharedApcPowerReceiverComponent?> entity, float load) // Sets the power load of this power receiver.
+  bool IsPowered(Entity<SharedApcPowerReceiverComponent?> entity) // Checks if entity is APC-powered device, and if it have power.
+[Server]
+  bool IsPowered(EntityUid uid, ApcPowerReceiverComponent? receiver = null) // If this takes power, it returns whether it has power. Otherwise, it returns 'true' beca...
+  bool ResolveApc(EntityUid entity, [NotNullWhen(true)] ref SharedApcPowerReceiverComponent? component)
+[Client]
+  bool ResolveApc(EntityUid entity, [NotNullWhen(true)] ref SharedApcPowerReceiverComponent? component)
+## Internals
+[Shared]
+  void AddSwitchPowerVerb(Entity<PowerSwitchComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  [protected] string GetExamineText(bool powered)
+[Server]
+  void OnExamined(Entity<ApcPowerReceiverComponent> ent, ref ExaminedEvent args)
+  void OnGetVerbs(EntityUid uid, ApcPowerReceiverComponent component, GetVerbsEvent<Verb> args)
+  void OnProviderShutdown(EntityUid uid, ApcPowerProviderComponent component, ref ComponentShutdown args)
+  void OnProviderConnected(Entity<ApcPowerReceiverComponent> receiver, ref ExtensionCableSystem.ProviderConnectedEvent args)
+  void OnProviderDisconnected(Entity<ApcPowerReceiverComponent> receiver, ref ExtensionCableSystem.ProviderDisconnectedEvent args)
+  void OnReceiverConnected(Entity<ApcPowerProviderComponent> provider, ref ExtensionCableSystem.ReceiverConnectedEvent args)
+  void OnReceiverDisconnected(EntityUid uid, ApcPowerProviderComponent provider, ExtensionCableSystem.ReceiverDisconnectedEvent args)
+  void OnGetState(Entity<ApcPowerReceiverComponent> ent, ref ComponentGetState args)
+  void ProviderChanged(Entity<ApcPowerReceiverComponent> receiver)
+[Client]
+  void Initialize()
+  void OnExamined(Entity<ApcPowerReceiverComponent> ent, ref ExaminedEvent args)
+  void OnHandleState(EntityUid uid, ApcPowerReceiverComponent component, ref ComponentHandleState args)
+  [protected] void RaisePower(Entity<SharedApcPowerReceiverComponent> entity)

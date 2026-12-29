@@ -1,0 +1,14 @@
+# FlyBySoundSystem (FlyBySoundSystem, SharedFlyBySoundSystem) | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Ranged/Systems/SharedFlyBySoundSystem.cs
+  [Client] Content.Client/Weapons/Ranged/Systems/FlyBySoundSystem.cs
+Deps: FixtureSystem _fixtures, IPlayerManager _player, IRobustRandom _random, SharedAudioSystem _audio
+Sub: [FlyBySoundComponent] ComponentShutdown->OnShutdown, [FlyBySoundComponent] ComponentStartup->OnStartup, [FlyBySoundComponent] StartCollideEvent->OnCollide
+## Internals
+[Shared]
+  void Initialize()
+  void OnStartup(Entity<FlyBySoundComponent> ent, ref ComponentStartup args)
+  void OnShutdown(Entity<FlyBySoundComponent> ent, ref ComponentShutdown args)
+[Client]
+  void Initialize()
+  void OnCollide(Entity<FlyBySoundComponent> ent, ref StartCollideEvent args)

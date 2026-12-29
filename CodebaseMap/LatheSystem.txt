@@ -1,0 +1,91 @@
+# LatheSystem (LatheSystem, SharedLatheSystem) | Lathe
+Files:
+  [Shared] Content.Shared/Lathe/SharedLatheSystem.cs
+  [Server] Content.Server/Lathe/LatheSystem.cs
+  [Client] Content.Client/Lathe/LatheSystem.cs
+Deps: AtmosphereSystem _atmosphere, ContainerSystem _container, DeviceLinkSystem _deviceLink, EmagSystem _emag, IAdminLogManager _adminLogger, IGameTiming _timing, ItemSlotsSystem itemslots, MaterialStorageSystem _materialStorage, PopupSystem _popup, PuddleSystem _puddle, RadioSystem _radio, ReagentSpeedSystem _reagentSpeed, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedFileSystemSystem _fileSystem, SharedInteractionSystem _interaction, SharedMaterialStorageSystem _materialStorage, SharedSolutionContainerSystem _solution, SpriteSystem _sprite, StackSystem _stack, TagSystem _tag, TransformSystem _transform, UserInterfaceSystem _uiSys
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded, [EmagLatheRecipesComponent] GotEmaggedEvent->OnEmagged, [EmagLatheRecipesComponent] LatheGetRecipesEvent->GetEmagLatheRecipes, [LatheAnnouncingComponent] TechnologyDatabaseModifiedEvent->OnTechnologyDatabaseModified, [LatheComponent] AppearanceChangeEvent->OnAppearanceChange, [LatheComponent] EntInsertedIntoContainerMessage->OnInsert, [LatheComponent] EntRemovedFromContainerMessage->OnRemove, [LatheComponent] ExaminedEvent->OnExamined, [LatheComponent] FileSystemChangedEvent->OnFileSystemChanged, [LatheComponent] GetMaterialWhitelistEvent->OnGetWhitelist, [LatheComponent] LatheAbortFabricationMessage->OnLatheAbortFabricationMessage, [LatheComponent] LatheDeleteRequestMessage->OnLatheDeleteRequestMessage, [LatheComponent] LatheMoveRequestMessage->OnLatheMoveRequestMessage, [LatheComponent] LatheQueueRecipeMessage->OnLatheQueueRecipeMessage, [LatheComponent] LatheSelectBlueprintFileMessage->OnLatheSelectBlueprintFileMessage, [LatheComponent] LatheSyncRequestMessage->OnLatheSyncRequestMessage, [LatheComponent] MapInitEvent->OnMapInit, [LatheComponent] MaterialAmountChangedEvent->OnMaterialAmountChanged, [LatheComponent] PowerChangedEvent->OnPowerChanged, [LatheComponent] ResearchRegistrationChangedEvent->OnResearchRegistrationChanged, [LatheComponent] SignalReceivedEvent->OnSignalReceived, [LatheComponent] TechnologyDatabaseModifiedEvent->OnDatabaseModified, [LatheHeatProducingComponent] LatheStartPrintingEvent->OnHeatStartPrinting, [TechnologyDatabaseComponent] LatheGetRecipesEvent->OnGetRecipes
+Raise: LatheStartPrintingEvent
+## Public
+[Shared]
+  HashSet<ProtoId<LatheRecipePrototype>> GetAllPossibleRecipes(LatheComponent component) // Get the set of all recipes that a lathe could possibly ever create (e.g., if all techs...
+  void AddRecipesFromPacks(HashSet<ProtoId<LatheRecipePrototype>> recipes, IEnumerable<ProtoId<LatheRecipePackPrototype>> packs) // Add every recipe in the list of recipe packs to a single hashset.
+  bool CanProduce(EntityUid uid, string recipe, int amount = 1, LatheComponent? component = null)
+  bool CanProduce(EntityUid uid, LatheRecipePrototype recipe, int amount = 1, LatheComponent? component = null)
+  bool CanProduce(Entity<LatheComponent?> ent, LatheRecipePrototype recipe, Dictionary<ProtoId<MaterialPrototype>, int> materials, int amount) // Returns whether or not the given lathe can produce some number of a given recipe.
+  bool HasRequiredTags(EntityUid uid, LatheRecipePrototype recipe) // Returns whether the given lathe entity has all tags required by recipe.
+  int AdjustMaterial(int original, bool reduce, float multiplier)
+  bool TryGetRecipesFromEntity(string prototype, [NotNullWhen(true)] out List<LatheRecipePrototype>? recipes)
+  string GetRecipeName(ProtoId<LatheRecipePrototype> proto)
+  string GetRecipeName(LatheRecipePrototype proto)
+  string GetRecipeDescription(ProtoId<LatheRecipePrototype> proto)
+  string GetRecipeDescription(LatheRecipePrototype proto)
+[Server]
+  void ClearSelectedRecipe(LatheComponent comp)
+  bool ValidateSelectedRecipe(EntityUid uid, LatheComponent comp) // Verifies the lathe's remembered selected recipe still has physical access to its source...
+  void SyncBlueprintsToEmbeddedComputer(EntityUid uid, LatheComponent comp) // Materializes the lathe's default/unlocked blueprints into real .lathe files inside its...
+  void EmitLatheStatus(Entity<LatheComponent> ent, string? statusMessage = null)
+  void OnInsert(EntityUid ent, LatheComponent comp, EntInsertedIntoContainerMessage ev)
+  void OnRemove(EntityUid ent, LatheComponent comp, EntRemovedFromContainerMessage ev)
+  bool TryGetAvailableRecipes(EntityUid uid, [NotNullWhen(true)] out List<ProtoId<LatheRecipePrototype>>? recipes, [NotNullWhen(true)] LatheComponent? component = null, bool getUnavailable = false)
+  HashSet<ProtoId<LatheRecipePrototype>> GetDiskRecipes(DigitalDataHolderComponent data)
+  HashSet<ProtoId<LatheRecipePrototype>> GetDiskRecipes(FileSystemComponent fsComp, string? selectedFilePath = null)
+  List<ProtoId<LatheRecipePrototype>> GetAvailableRecipes(EntityUid uid, LatheComponent component, bool getUnavailable = false)
+  bool TryAddToQueue(EntityUid uid, LatheRecipePrototype recipe, int quantity, LatheComponent? component = null, bool fromMemoryBlueprint = false)
+  bool TryStartProducing(EntityUid uid, LatheComponent? component = null)
+  void FinishProducing(EntityUid uid, LatheComponent? comp = null, LatheProducingComponent? prodComp = null)
+  void UpdateUserInterfaceState(EntityUid uid, LatheComponent? component = null, string? statusFeedback = null)
+  void AddRecipesFromDynamicPacks(ref LatheGetRecipesEvent args, TechnologyDatabaseComponent database, IEnumerable<ProtoId<LatheRecipePackPrototype>> packs) // Adds every unlocked recipe from each pack to the recipes list.
+  void AbortProduction(EntityUid uid, LatheComponent? component = null) // Aborts the recipe currently printing, putting it back on the queue.
+  void OnLatheDeleteRequestMessage(EntityUid uid, LatheComponent component, ref LatheDeleteRequestMessage args) // Removes a batch from the batch queue by index. If the index given does not exist or is...
+  void OnLatheMoveRequestMessage(EntityUid uid, LatheComponent component, ref LatheMoveRequestMessage args)
+  void OnLatheAbortFabricationMessage(EntityUid uid, LatheComponent component, ref LatheAbortFabricationMessage args)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamined(Entity<LatheComponent> ent, ref ExaminedEvent args)
+  bool HasMaterials(Dictionary<ProtoId<MaterialPrototype>, int> materials, LatheRecipePrototype recipe, float materialMultiplier, int amount = 1)
+  void OnEmagged(EntityUid uid, EmagLatheRecipesComponent component, ref GotEmaggedEvent args)
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs obj)
+  void BuildInverseRecipeDictionary()
+[Server]
+  void Initialize()
+  void OnFileSystemChanged(Entity<LatheComponent> ent, ref FileSystemChangedEvent args)
+  void OnSignalReceived(Entity<LatheComponent> ent, ref SignalReceivedEvent args)
+  List<(ProtoId<LatheRecipePrototype> RecipeId, string FilePath, bool FromDisk, EntityUid DriveUid)> CollectAccessibleBlueprints(EntityUid uid, LatheComponent comp)
+  void CycleSelectedRecipe(Entity<LatheComponent> ent)
+  void TryPrintSelectedRecipe(Entity<LatheComponent> ent)
+  string? HandleLatheSetRecipePacket(Entity<LatheComponent> ent, ComputerPacket packet)
+  void OnComputerPacketSignal(Entity<LatheComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  string FormatPackFileName(string packId)
+  string FormatStorageKb(int bytes)
+  bool BlueprintRequiresUses(RecipeBlueprintFile bp, LatheRecipePrototype recipe)
+  int GetRecipeUseCost(LatheRecipePrototype recipe, int quantity)
+  bool TryValidateBlueprintUses(RecipeBlueprintFile bp, LatheRecipePrototype recipe, int quantity, out string error)
+  void ConsumeBlueprintUses(EntityUid driveUid, FileSystemComponent fs, RecipeBlueprintFile bp, LatheRecipePrototype recipe, int quantity)
+  string ImportInsertedDiskBlueprintsToComputer(EntityUid uid, LatheComponent comp, string? specificFilePath = null)
+  string? HandleLathePrintPacket(Entity<LatheComponent> ent, ComputerPacket packet)
+  void OnComputerDeviceLinkSignal(Entity<LatheComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void Update(float frameTime)
+  void OnGetWhitelist(EntityUid uid, LatheComponent component, ref GetMaterialWhitelistEvent args)
+  void OnLatheSelectBlueprintFileMessage(EntityUid uid, LatheComponent component, LatheSelectBlueprintFileMessage args)
+  void OnGetRecipes(EntityUid uid, TechnologyDatabaseComponent component, LatheGetRecipesEvent args)
+  void GetEmagLatheRecipes(EntityUid uid, EmagLatheRecipesComponent component, LatheGetRecipesEvent args)
+  void OnHeatStartPrinting(EntityUid uid, LatheHeatProducingComponent component, LatheStartPrintingEvent args)
+  void OnMaterialAmountChanged(EntityUid uid, LatheComponent component, ref MaterialAmountChangedEvent args)
+  void OnMapInit(EntityUid uid, LatheComponent component, MapInitEvent args)
+  void UpdateRunningAppearance(EntityUid uid, bool isRunning)
+  void OnPowerChanged(EntityUid uid, LatheComponent component, ref PowerChangedEvent args)
+  void OnDatabaseModified(EntityUid uid, LatheComponent component, ref TechnologyDatabaseModifiedEvent args)
+  void OnTechnologyDatabaseModified(Entity<LatheAnnouncingComponent> ent, ref TechnologyDatabaseModifiedEvent args)
+  void OnResearchRegistrationChanged(EntityUid uid, LatheComponent component, ref ResearchRegistrationChangedEvent args)
+  [protected] bool HasRecipe(EntityUid uid, LatheRecipePrototype recipe, LatheComponent component)
+  IEnumerable<(ProtoId<MaterialPrototype> mat, int amount)> GetAdjustedAmount(LatheComponent lathe, LatheRecipePrototype recipe)
+  void RefundLicensePoints(EntityUid uid, LatheComponent lathe, ProtoId<LatheRecipePrototype> recipeId, int count)
+  void RefundCurrentRecipe(EntityUid uid, LatheComponent lathe)
+  void RefundBatch(EntityUid uid, LatheComponent lathe, LatheRecipeBatch batch)
+  void OnLatheSyncRequestMessage(EntityUid uid, LatheComponent component, LatheSyncRequestMessage args)
+[Client]
+  void Initialize()
+  void OnAppearanceChange(EntityUid uid, LatheComponent component, ref AppearanceChangeEvent args)
+  [protected] bool HasRecipe(EntityUid uid, LatheRecipePrototype recipe, LatheComponent component)

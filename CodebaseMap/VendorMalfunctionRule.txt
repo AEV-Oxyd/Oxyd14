@@ -1,0 +1,6 @@
+# VendorMalfunctionRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/VendorMalfunctionRule.cs
+Deps: VendingMachineSystem _vendingSystem
+## Internals
+  [protected] void Started(Entity<VendorMalfunctionRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

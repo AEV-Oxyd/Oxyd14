@@ -1,0 +1,6 @@
+# NearbyAccessConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Generic/NearbyAccessConditionSystem.cs
+Deps: AccessReaderSystem _reader, EntityLookupSystem _lookup
+## Internals
+  [protected] void Condition(Entity<TransformComponent> entity, ref EntityConditionEvent<NearbyAccessCondition> args)

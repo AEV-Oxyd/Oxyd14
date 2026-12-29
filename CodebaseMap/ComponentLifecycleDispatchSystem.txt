@@ -1,0 +1,19 @@
+# ComponentLifecycleDispatchSystem | _Oxyd/Framework
+Files:
+  [Server] Content.Server/_Oxyd/Framework/ComponentLifecycleDispatchSystem.cs
+Deps: IComponentFactory _compFactory
+## Public
+  void Register<TComp>(Action<EntityUid, Type, IComponent>? onAdded = null, Action<EntityUid, Type, IComponent>? onRemoved = null) // Registers onAdded and/or onRemoved callbacks for . Multiple callers may register for th...
+  void Register(Type componentType, Action<EntityUid, Type, IComponent>? onAdded = null, Action<EntityUid, Type, IComponent>? onRemoved = null) // Registers onAdded and/or onRemoved callbacks for a single runtime component Type.
+  void Register(IEnumerable<Type> componentTypes, Action<EntityUid, Type, IComponent>? onAdded = null, Action<EntityUid, Type, IComponent>? onRemoved = null) // Registers onAdded and/or onRemoved callbacks for a batch of component types, rebuilding...
+  void Unregister<TComp>(Action<EntityUid, Type, IComponent>? onAdded = null, Action<EntityUid, Type, IComponent>? onRemoved = null) // Unregisters previously registered callbacks for .
+  void Unregister(Type componentType, Action<EntityUid, Type, IComponent>? onAdded = null, Action<EntityUid, Type, IComponent>? onRemoved = null) // Unregisters previously registered callbacks for a single component Type.
+  void Unregister(IEnumerable<Type> componentTypes, Action<EntityUid, Type, IComponent>? onAdded = null, Action<EntityUid, Type, IComponent>? onRemoved = null) // Unregisters previously registered callbacks for a batch of component types, rebuilding...
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnComponentAdded(AddedComponentEventArgs args)
+  void OnComponentRemoved(RemovedComponentEventArgs args)
+  void AddHandler(Dictionary<CompIdx, MutableEntry> map, ComponentRegistration reg, Action<EntityUid, Type, IComponent> handler)
+  bool RemoveHandler(Dictionary<CompIdx, MutableEntry> map, CompIdx idx, Action<EntityUid, Type, IComponent> handler)
+  FrozenDictionary<CompIdx, DispatchEntry> BuildFrozen(Dictionary<CompIdx, MutableEntry> map)

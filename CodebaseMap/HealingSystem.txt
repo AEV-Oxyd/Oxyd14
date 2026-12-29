@@ -1,0 +1,14 @@
+# HealingSystem | Medical
+Files:
+  [Shared] Content.Shared/Medical/Healing/HealingSystem.cs
+Deps: BloodstreamSystem _bloodstreamSystem, DamageableSystem _damageable, HealthSeveritySystem _severity, ISharedAdminLogManager _adminLogger, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interactionSystem, SharedPopupSystem _popupSystem, SharedSolutionContainerSystem _solutionContainerSystem, SharedStackSystem _stacks
+Sub: [DamageableComponent] HealingDoAfterEvent->OnDoAfter, [HealingComponent] AfterInteractEvent->OnHealingAfterInteract, [HealingComponent] UseInHandEvent->OnHealingUse
+## Public
+  float GetScaledHealingPenalty(Entity<DamageableComponent?, MobThresholdsComponent?> ent, float mod) // Scales the self-heal penalty based on the amount of damage taken
+## Internals
+  void Initialize()
+  void OnDoAfter(Entity<DamageableComponent> target, ref HealingDoAfterEvent args)
+  bool HasDamage(Entity<HealingComponent> healing, Entity<DamageableComponent> target)
+  void OnHealingUse(Entity<HealingComponent> healing, ref UseInHandEvent args)
+  void OnHealingAfterInteract(Entity<HealingComponent> healing, ref AfterInteractEvent args)
+  bool TryHeal(Entity<HealingComponent> healing, Entity<DamageableComponent?> target, EntityUid user)

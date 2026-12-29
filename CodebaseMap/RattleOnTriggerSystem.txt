@@ -1,0 +1,8 @@
+# RattleOnTriggerSystem | Trigger
+Files:
+  [Server] Content.Server/Trigger/Systems/RattleOnTriggerSystem.cs
+Deps: NavMapSystem _navMap, RadioSystem _radio
+Sub: [RattleOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<RattleOnTriggerComponent> ent, ref TriggerEvent args)

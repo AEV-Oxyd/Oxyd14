@@ -1,0 +1,6 @@
+# ArtifactDurabilityRestoreEntityEffectsSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/ArtifactEntityEffectsSystem.cs
+Deps: SharedXenoArtifactSystem _xenoArtifact
+## Internals
+  [protected] void Effect(Entity<XenoArtifactComponent> entity, ref EntityEffectEvent<ArtifactDurabilityRestore> args)

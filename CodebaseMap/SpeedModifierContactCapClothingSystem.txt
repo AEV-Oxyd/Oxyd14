@@ -1,0 +1,6 @@
+# SpeedModifierContactCapClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/SpeedModifierContactCapClothingSystem.cs
+## Internals
+  void Initialize()
+  void OnGetMaxSlow(Entity<SpeedModifierContactCapClothingComponent> ent, ref InventoryRelayedEvent<GetSpeedModifierContactCapEvent> args)

@@ -1,0 +1,9 @@
+# TileEntityEffectSystem | Tiles
+Files:
+  [Server] Content.Server/Tiles/TileEntityEffectSystem.cs
+Deps: SharedEntityEffectsSystem _entityEffects
+Sub: [TileEntityEffectComponent] StepTriggerAttemptEvent->OnTileStepTriggerAttempt, [TileEntityEffectComponent] StepTriggeredOffEvent->OnTileStepTriggered
+## Internals
+  void Initialize()
+  void OnTileStepTriggerAttempt(Entity<TileEntityEffectComponent> ent, ref StepTriggerAttemptEvent args)
+  void OnTileStepTriggered(Entity<TileEntityEffectComponent> ent, ref StepTriggeredOffEvent args)

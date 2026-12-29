@@ -1,0 +1,15 @@
+# StethoscopeSystem | Medical
+Files:
+  [Shared] Content.Shared/Medical/Stethoscope/StethoscopeSystem.cs
+Deps: DamageableSystem _damageable, MobStateSystem _mobState, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup
+Sub: [StethoscopeComponent] GetItemActionsEvent->OnGetActions, [StethoscopeComponent] StethoscopeActionEvent->OnStethoscopeAction, [StethoscopeComponent] StethoscopeDoAfterEvent->OnDoAfter
+## Internals
+  void Initialize()
+  void OnGetActions(Entity<StethoscopeComponent> ent, ref GetItemActionsEvent args)
+  void OnStethoscopeAction(Entity<StethoscopeComponent> ent, ref StethoscopeActionEvent args)
+  void AddStethoscopeVerb(Entity<StethoscopeComponent> ent, ref InventoryRelayedEvent<GetVerbsEvent<InnateVerb>> args)
+  void StartListening(Entity<StethoscopeComponent> ent, EntityUid target)
+  void OnDoAfter(Entity<StethoscopeComponent> ent, ref StethoscopeDoAfterEvent args)
+  void ExamineWithStethoscope(Entity<StethoscopeComponent> stethoscope, EntityUid user, EntityUid target)
+  string GetAbsoluteDamageString(FixedPoint2 asphyxDmg)
+  string GetDeltaDamageString(FixedPoint2 lastDamage, FixedPoint2 currentDamage)

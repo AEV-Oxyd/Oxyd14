@@ -1,0 +1,9 @@
+# RequiresTileSystem | Tiles
+Files:
+  [Server] Content.Server/Tiles/RequiresTileSystem.cs
+Deps: SharedMapSystem _maps
+Queries: RequiresTileComponent _tilesQuery
+Sub: TileChangedEvent->OnTileChange
+## Internals
+  void Initialize()
+  void OnTileChange(ref TileChangedEvent ev)

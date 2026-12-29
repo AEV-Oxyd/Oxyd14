@@ -1,0 +1,12 @@
+# SpriteFadeSystem | Sprite
+Files:
+  [Client] Content.Client/Sprite/SpriteFadeSystem.cs
+Deps: FixtureSystem _fixtures, IInputManager _inputManager, IPlayerManager _playerManager, IStateManager _stateManager, IUserInterfaceManager _uiManager, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SpriteSystem _sprite
+Queries: FadingSpriteComponent _fadingQuery, FixturesComponent _fixturesQuery, SpriteComponent _spriteQuery, SpriteFadeComponent _fadeQuery
+Sub: [FadingSpriteComponent] ComponentShutdown->OnFadingShutdown
+## Internals
+  void Initialize()
+  void OnFadingShutdown(EntityUid uid, FadingSpriteComponent component, ref ComponentShutdown args)
+  void FadeIn(float change)
+  void FadeOut(float change)
+  void FrameUpdate(float frameTime)

@@ -1,0 +1,9 @@
+# ActionDrainsSatiationSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ActionDrainsSatiationSystem.cs
+Deps: IGameTiming _timing, SatiationSystem _satiation, SharedActionsSystem _actions
+Sub: [ActionDrainsSatiationComponent] ActionToggledEvent->OnActionToggled, [ActionDrainsSatiationComponent] MapInitEvent->OnMapInit
+## Internals
+  void OnMapInit(Entity<ActionDrainsSatiationComponent> ent, ref MapInitEvent args)
+  void OnActionToggled(Entity<ActionDrainsSatiationComponent> ent, ref ActionToggledEvent args)
+  void Update(float deltaTime)

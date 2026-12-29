@@ -1,0 +1,10 @@
+# SpawnerSystem | Spawners
+Files:
+  [Server] Content.Server/Spawners/EntitySystems/SpawnerSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random
+Sub: [TimedSpawnerComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnMapInit(Entity<TimedSpawnerComponent> ent, ref MapInitEvent args)
+  void OnTimerFired(EntityUid uid, TimedSpawnerComponent component)

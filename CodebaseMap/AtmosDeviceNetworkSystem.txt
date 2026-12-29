@@ -1,0 +1,8 @@
+# AtmosDeviceNetworkSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Monitor/Systems/AtmosDeviceNetwork.cs
+Deps: DeviceNetworkSystem _deviceNet
+## Public
+  void Register(EntityUid uid, DeviceAddress? address)
+  void Deregister(EntityUid uid, DeviceAddress? address)
+  void Sync(EntityUid uid, DeviceAddress? address)

@@ -1,0 +1,23 @@
+# CommunicationsConsoleSystem | Communications
+Files:
+  [Server] Content.Server/Communications/CommunicationsConsoleSystem.cs
+Deps: AccessReaderSystem _accessReaderSystem, AlertLevelSystem _alertLevelSystem, ChatSystem _chatSystem, DeviceNetworkSystem _deviceNetworkSystem, EmergencyShuttleSystem _emergency, IAdminLogManager _adminLogger, IConfigurationManager _cfg, IdentitySystem _identity, PopupSystem _popupSystem, RoundEndSystem _roundEndSystem, StationSystem _stationSystem, UserInterfaceSystem _uiSystem
+Sub: AlertLevelChangedEvent->OnAlertLevelChanged, [CommunicationsConsoleComponent] CommunicationsConsoleAnnounceMessage->OnAnnounceMessage, [CommunicationsConsoleComponent] CommunicationsConsoleBroadcastMessage->OnBroadcastMessage, [CommunicationsConsoleComponent] CommunicationsConsoleCallEmergencyShuttleMessage->OnCallShuttleMessage, [CommunicationsConsoleComponent] CommunicationsConsoleRecallEmergencyShuttleMessage->OnRecallShuttleMessage, [CommunicationsConsoleComponent] CommunicationsConsoleSelectAlertLevelMessage->OnSelectAlertLevelMessage, [CommunicationsConsoleComponent] MapInitEvent->OnCommunicationsConsoleMapInit
+Raise: CommunicationConsoleCallShuttleAttemptEvent
+## Public
+  void OnCommunicationsConsoleMapInit(EntityUid uid, CommunicationsConsoleComponent comp, MapInitEvent args)
+  void UpdateCommsConsoleInterface() // Updates the UI for all comms consoles.
+  void UpdateCommsConsoleInterface(EntityUid uid, CommunicationsConsoleComponent comp) // Updates the UI for a particular comms console.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnGenericBroadcastEvent()
+  void OnAlertLevelChanged(ref AlertLevelChangedEvent args)
+  bool CanAnnounce(Entity<CommunicationsConsoleComponent> ent, EntityUid? station = null)
+  bool CanUse(EntityUid user, EntityUid console)
+  bool CanCallOrRecall(CommunicationsConsoleComponent comp)
+  void OnSelectAlertLevelMessage(EntityUid uid, CommunicationsConsoleComponent comp, CommunicationsConsoleSelectAlertLevelMessage message)
+  void OnAnnounceMessage(EntityUid uid, CommunicationsConsoleComponent comp, CommunicationsConsoleAnnounceMessage message)
+  void OnBroadcastMessage(EntityUid uid, CommunicationsConsoleComponent component, CommunicationsConsoleBroadcastMessage message)
+  void OnCallShuttleMessage(EntityUid uid, CommunicationsConsoleComponent comp, CommunicationsConsoleCallEmergencyShuttleMessage message)
+  void OnRecallShuttleMessage(EntityUid uid, CommunicationsConsoleComponent comp, CommunicationsConsoleRecallEmergencyShuttleMessage message)

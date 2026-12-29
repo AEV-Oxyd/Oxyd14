@@ -1,0 +1,25 @@
+# ChemistryGuideDataSystem (ChemistryGuideDataSystem, SharedChemistryGuideDataSystem) | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/SharedChemistryGuideDataSystem.cs
+  [Server] Content.Server/Chemistry/EntitySystems/ChemistryGuideDataSystem.cs
+  [Client] Content.Client/Chemistry/EntitySystems/ChemistryGuideDataSystem.cs
+Deps: IPlayerManager _player, SharedSolutionContainerSystem _solutionContainer
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded, PrototypesReloadedEventArgs->PrototypeManagerReload, ReagentGuideRegistryChangedEvent->OnReceiveRegistryUpdate
+Raise: ReagentGuideRegistryChangedEvent
+## Public
+[Server]
+  void ReloadAllReagentPrototypes()
+[Client]
+  List<ReagentSourceData> GetReagentSources(string id)
+  void ReloadAllReagentPrototypes()
+## Internals
+[Server]
+  void Initialize()
+  void InitializeServerRegistry()
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void PrototypeManagerReload(PrototypesReloadedEventArgs obj)
+[Client]
+  void Initialize()
+  void OnReceiveRegistryUpdate(ReagentGuideRegistryChangedEvent message)
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs ev)
+  void LoadPrototypes(PrototypesReloadedEventArgs? args)

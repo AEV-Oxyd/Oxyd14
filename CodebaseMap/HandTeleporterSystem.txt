@@ -1,0 +1,13 @@
+# HandTeleporterSystem | Teleportation
+Files:
+  [Server] Content.Server/Teleportation/HandTeleporterSystem.cs
+Deps: AudioSystem _audio, IAdminLogManager _adminLogger, LinkedEntitySystem _link, PopupSystem _popup, SharedDoAfterSystem _doafter
+Sub: GridSplitEvent->OnGridSplit, [HandTeleporterComponent] TeleporterDoAfterEvent->OnDoAfter, [HandTeleporterComponent] UseInHandEvent->OnUseInHand
+## Internals
+  void Initialize()
+  void OnGridSplit(ref GridSplitEvent args)
+  void OnDoAfter(EntityUid uid, HandTeleporterComponent component, DoAfterEvent args)
+  void OnUseInHand(EntityUid uid, HandTeleporterComponent component, UseInHandEvent args)
+  void CheckPortals(Entity<HandTeleporterComponent> entity)
+  void HandlePortalUpdating(EntityUid uid, HandTeleporterComponent component, EntityUid user)
+  void FizzlePortals(Entity<HandTeleporterComponent> entity, EntityUid? user, bool instability)

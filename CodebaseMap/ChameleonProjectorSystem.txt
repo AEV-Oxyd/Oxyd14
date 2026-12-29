@@ -1,0 +1,36 @@
+# ChameleonProjectorSystem (ChameleonProjectorSystem, SharedChameleonProjectorSystem) | Polymorph
+Files:
+  [Shared] Content.Shared/Polymorph/Systems/SharedChameleonProjectorSystem.cs
+  [Client] Content.Client/Polymorph/Systems/ChameleonProjectorSystem.cs
+Deps: DamageableSystem _damageable, EntityWhitelistSystem _whitelist, INetManager _net, ISerializationManager _serMan, ItemToggleSystem _toggle, MetaDataSystem _meta, SharedActionsSystem _actions, SharedAppearanceSystem _appearance, SharedContainerSystem _container, SharedPopupSystem _popup, SharedTransformSystem _xform, SpriteSystem _sprite
+Queries: AppearanceComponent _appearanceQuery, SpriteComponent _spriteQuery
+Sub: [ChameleonDisguiseComponent] AfterAutoHandleStateEvent->OnHandleState, [ChameleonDisguiseComponent] BeforeGettingEquippedHandEvent->OnDisguiseBeforeEquippedHand, [ChameleonDisguiseComponent] ComponentShutdown->OnDisguiseShutdown, [ChameleonDisguiseComponent] DamageDealtEvent->OnDisguiseDamaged, [ChameleonDisguiseComponent] InsertIntoEntityStorageAttemptEvent->OnDisguiseInsertAttempt, [ChameleonDisguiseComponent] InteractHandEvent->OnDisguiseInteractHand, [ChameleonDisguisedComponent] ComponentShutdown->OnShutdown, [ChameleonDisguisedComponent] ComponentStartup->OnStartup, [ChameleonDisguisedComponent] EntGotInsertedIntoContainerMessage->OnDisguisedInserted, [ChameleonDisguisedComponent] GetFlashEffectTargetEvent->OnGetFlashEffectTargetEvent, [ChameleonProjectorComponent] AfterInteractEvent->OnInteract, [ChameleonProjectorComponent] ComponentShutdown->OnProjectorShutdown, [ChameleonProjectorComponent] DisguiseToggleAnchoredEvent->OnToggleAnchored, [ChameleonProjectorComponent] DisguiseToggleNoRotEvent->OnToggleNoRot, [ChameleonProjectorComponent] GotUnequippedHandEvent->OnUnequipped, [ChameleonProjectorComponent] HandDeselectedEvent->OnDeselected, [ChameleonProjectorComponent] ItemToggledEvent->OnProjectorToggled
+## Public
+  bool TryDisguise(Entity<ChameleonProjectorComponent> ent, EntityUid user, EntityUid target)
+  void Disguise(Entity<ChameleonProjectorComponent> ent, EntityUid user, EntityUid entity) // On server, polymorphs the user into an entity and sets up the disguise.
+  bool TryReveal(Entity<ChameleonDisguisedComponent?> ent) // Removes the disguise, if the user is disguised.
+  void RevealProjector(Entity<ChameleonProjectorComponent> ent) // Reveal a projector's user, if any.
+## Internals
+[Shared]
+  void Initialize()
+  void OnDisguiseDamaged(Entity<ChameleonDisguiseComponent> ent, ref DamageDealtEvent args)
+  void OnDisguiseInsertAttempt(Entity<ChameleonDisguiseComponent> ent, ref InsertIntoEntityStorageAttemptEvent args)
+  void OnDisguiseShutdown(Entity<ChameleonDisguiseComponent> ent, ref ComponentShutdown args)
+  void OnDisguiseBeforeEquippedHand(Entity<ChameleonDisguiseComponent> ent, ref BeforeGettingEquippedHandEvent args)
+  void OnProjectorToggled(Entity<ChameleonProjectorComponent> ent, ref ItemToggledEvent args)
+  void OnGetVerbs(Entity<ChameleonProjectorComponent> ent, ref GetVerbsEvent<UtilityVerb> args)
+  void OnToggleNoRot(Entity<ChameleonProjectorComponent> ent, ref DisguiseToggleNoRotEvent args)
+  void OnToggleAnchored(Entity<ChameleonProjectorComponent> ent, ref DisguiseToggleAnchoredEvent args)
+  void OnDeselected(Entity<ChameleonProjectorComponent> ent, ref HandDeselectedEvent args)
+  void OnUnequipped(Entity<ChameleonProjectorComponent> ent, ref GotUnequippedHandEvent args)
+  void OnProjectorShutdown(Entity<ChameleonProjectorComponent> ent, ref ComponentShutdown args)
+  void ClearDisguise(Entity<ChameleonProjectorComponent> ent, Entity<ChameleonDisguisedComponent?> disguised)
+  [protected] bool GetSrcComp<T>(ChameleonDisguiseComponent comp, [NotNullWhen(true)] out T? src) where T : Component, new()
+  [protected] bool GetSrcEntity<T>(ChameleonDisguiseComponent comp, out Entity<T?> src) where T : Component, new()
+[Client]
+  void Initialize()
+  void OnHandleState(Entity<ChameleonDisguiseComponent> ent, ref AfterAutoHandleStateEvent args)
+  void CopySprite(Entity<ChameleonDisguiseComponent> ent)
+  void OnStartup(Entity<ChameleonDisguisedComponent> ent, ref ComponentStartup args)
+  void OnShutdown(Entity<ChameleonDisguisedComponent> ent, ref ComponentShutdown args)
+  void OnGetFlashEffectTargetEvent(Entity<ChameleonDisguisedComponent> ent, ref GetFlashEffectTargetEvent args)

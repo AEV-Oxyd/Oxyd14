@@ -1,0 +1,10 @@
+# ChangelingEscapeIdentityConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/ChangelingEscapeIdentityConditionSystem.cs
+Deps: EmergencyShuttleSystem _emergencyShuttle, SharedChangelingIdentitySystem _changelingIdentity, SharedCuffableSystem _cuffable, SharedIdCardSystem _idCard, SharedMindSystem _mind, TargetObjectiveSystem _target
+Sub: [ChangelingEscapeIdentityConditionComponent] ObjectiveAfterAssignEvent->OnAfterAssign, [ChangelingEscapeIdentityConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnAfterAssign(Entity<ChangelingEscapeIdentityConditionComponent> ent, ref ObjectiveAfterAssignEvent args)
+  void OnGetProgress(Entity<ChangelingEscapeIdentityConditionComponent> ent, ref ObjectiveGetProgressEvent args)
+  float GetProgress(Entity<ChangelingEscapeIdentityConditionComponent> ent, Entity<MindComponent> mind)

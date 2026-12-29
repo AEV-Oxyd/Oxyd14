@@ -1,0 +1,18 @@
+# AfkConfirmSystem | Afk
+Files:
+  [Server] Content.Server/Afk/AfkConfirmSystem.cs
+Deps: EuiManager _eui, IAdminLogManager _adminLogger, IAfkManager _afkManager, IChatManager _chat, IConfigurationManager _cfg, IGameTiming _timing, IPlayerManager _players
+Sub: AfkEvent->OnAfk
+## Public
+  bool TryStartConfirmation(ICommonSession session, bool requireAttached = false) // Starts an AFK confirmation prompt if none exists.
+  void Confirm(ICommonSession session)
+  bool ClearConfirmation(ICommonSession session)
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnAfk(ref AfkEvent ev)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
+  void OnAfkTimeChanged(float value)
+  void Update(float frameTime)
+  [internal] void AddConfirmationForTest(ICommonSession session, TimeSpan deadline)
+  [internal] bool HasConfirmation(ICommonSession session)

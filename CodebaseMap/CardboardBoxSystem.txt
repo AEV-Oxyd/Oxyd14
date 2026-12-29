@@ -1,0 +1,17 @@
+# CardboardBoxSystem (CardboardBoxSystem, SharedCardboardBoxSystem) | CardboardBox
+Files:
+  [Shared] Content.Shared/CardboardBox/SharedCardboardBoxSystem.cs
+  [Client] Content.Client/CardboardBox/CardboardBoxSystem.cs
+Deps: EntityLookupSystem _entityLookup, ExamineSystemShared _examine, IGameTiming _timing, INetManager _net, MobStateSystem _mobState, SharedAudioSystem _audio, SharedEntityStorageSystem _storage, SharedPhysicsSystem _physics, SpriteSystem _sprite, StealthSystem _stealth, TransformSystem _transform, VehicleSystem _vehicle
+Sub: PlayBoxEffectMessage->OnBoxEffect, [CardboardBoxComponent] ActivateInWorldEvent->OnInteracted, [CardboardBoxComponent] StorageAfterCloseEvent->AfterStorageClosed, [CardboardBoxComponent] StorageAfterOpenEvent->AfterStorageOpen, [CardboardBoxComponent] StorageBeforeOpenEvent->BeforeStorageOpen, [CardboardBoxComponent] VehicleOperatorSetEvent->OnOperatorSet
+Raise: PlayBoxEffectMessage
+## Internals
+[Shared]
+  void OnInteracted(Entity<CardboardBoxComponent> ent, ref ActivateInWorldEvent args)
+  void BeforeStorageOpen(Entity<CardboardBoxComponent> ent, ref StorageBeforeOpenEvent args)
+  void AfterStorageOpen(Entity<CardboardBoxComponent> ent, ref StorageAfterOpenEvent args)
+  void AfterStorageClosed(Entity<CardboardBoxComponent> ent, ref StorageAfterCloseEvent args)
+  void OnOperatorSet(Entity<CardboardBoxComponent> ent, ref VehicleOperatorSetEvent args)
+[Client]
+  void Initialize()
+  void OnBoxEffect(PlayBoxEffectMessage msg)

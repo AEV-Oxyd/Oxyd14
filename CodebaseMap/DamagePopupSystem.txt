@@ -1,0 +1,9 @@
+# DamagePopupSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamagePopupSystem.cs
+Deps: DamageableSystem _damageable, SharedPopupSystem _popupSystem
+Queries: DamageableComponent _damageableQuery
+Sub: [DamagePopupComponent] DamageChangedEvent->OnDamageChange, [DamagePopupComponent] InteractHandEvent->OnInteractHand
+## Internals
+  void OnDamageChange(Entity<DamagePopupComponent> ent, ref DamageChangedEvent args)
+  void OnInteractHand(Entity<DamagePopupComponent> ent, ref InteractHandEvent args)

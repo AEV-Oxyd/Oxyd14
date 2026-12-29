@@ -1,0 +1,8 @@
+# RandomHumanoidAppearanceSystem | Humanoid
+Files:
+  [Server] Content.Server/Humanoid/Systems/RandomHumanoidAppearanceSystem.cs
+Deps: HumanoidProfileSystem _humanoidProfile, MetaDataSystem _metaData, SharedVisualBodySystem _visualBody
+Sub: [RandomHumanoidAppearanceComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, RandomHumanoidAppearanceComponent component, MapInitEvent args)

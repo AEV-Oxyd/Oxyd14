@@ -1,0 +1,7 @@
+# FreeObjectiveSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/FreeObjectiveSystem.cs
+Sub: [FreeObjectiveComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(Entity<FreeObjectiveComponent> ent, ref ObjectiveGetProgressEvent args)

@@ -1,0 +1,19 @@
+# SlipperySystem | Slippery
+Files:
+  [Shared] Content.Shared/Slippery/SlipperySystem.cs
+Deps: ISharedAdminLogManager _adminLogger, MovementModStatusSystem _movementMod, SharedAudioSystem _audio, SharedContainerSystem _container, SharedPhysicsSystem _physics, SharedStaminaSystem _stamina, SharedStunSystem _stun, SpeedModifierContactsSystem _speedModifier, StatusEffectsSystem _status
+Queries: KnockedDownComponent _knockedDownQuery, PhysicsComponent _physicsQuery, SlidingComponent _slidingQuery
+Sub: [NoSlipComponent] SlipAttemptEvent->OnNoSlipAttempt, [SlipperyComponent] EndCollideEvent->OnEntityExit, [SlipperyComponent] StepTriggerAttemptEvent->HandleAttemptCollide, [SlipperyComponent] StepTriggeredOffEvent->HandleStepTrigger, [SlowedOverSlipperyComponent] SlipAttemptEvent->OnSlowedOverSlipAttempt, [ThrownItemComponent] SlipCausingAttemptEvent->OnThrownSlipAttempt
+Raise: DropHandItemsEvent, SlipAttemptEvent, SlipCausingAttemptEvent, SlipEvent
+## Public
+  void TrySlip(EntityUid uid, SlipperyComponent component, EntityUid other, bool requiresContact = true)
+## Internals
+  void Initialize()
+  void HandleStepTrigger(EntityUid uid, SlipperyComponent component, ref StepTriggeredOffEvent args)
+  void HandleAttemptCollide(EntityUid uid, SlipperyComponent component, ref StepTriggerAttemptEvent args)
+  void OnNoSlipAttempt(EntityUid uid, NoSlipComponent component, SlipAttemptEvent args)
+  void OnSlowedOverSlipAttempt(EntityUid uid, SlowedOverSlipperyComponent component, SlipAttemptEvent args)
+  void OnThrownSlipAttempt(EntityUid uid, ThrownItemComponent comp, ref SlipCausingAttemptEvent args)
+  void OnGetSlowedOverSlipperyModifier(EntityUid uid, SlowedOverSlipperyComponent comp, ref InventoryRelayedEvent<GetSlowedOverSlipperyModifierEvent> args)
+  void OnEntityExit(EntityUid uid, SlipperyComponent component, ref EndCollideEvent args)
+  bool CanSlip(EntityUid uid, EntityUid toSlip)

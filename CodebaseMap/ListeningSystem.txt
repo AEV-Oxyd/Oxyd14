@@ -1,0 +1,10 @@
+# ListeningSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/ListeningSystem.cs
+Deps: SharedTransformSystem _xforms
+Sub: EntitySpokeEvent->OnSpeak
+Raise: ListenAttemptEvent, ListenEvent
+## Public
+  void PingListeners(EntityUid source, string message, string? obfuscatedMessage) // Sends a speech message to entities listening within range.
+## Internals
+  void OnSpeak(EntitySpokeEvent ev)

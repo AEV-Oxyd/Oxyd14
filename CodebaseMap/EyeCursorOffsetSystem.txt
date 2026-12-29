@@ -1,0 +1,11 @@
+# EyeCursorOffsetSystem | Movement
+Files:
+  [Client] Content.Client/Movement/Systems/EyeCursorOffsetSystem.cs
+Deps: HandsSystem _handsSystem, IEyeManager _eyeManager, IInputManager _inputManager
+Sub: [CursorOffsetInHandComponent] HeldRelayedEvent<GetEyeOffsetRelayedEvent>->OnHeldRelayedOffset, [EyeCursorOffsetComponent] GetEyeOffsetEvent->OnGetEyeOffsetEvent
+## Public
+  Vector2? OffsetAfterMouse(EntityUid uid, EyeCursorOffsetComponent? component)
+## Internals
+  void Initialize()
+  void OnHeldRelayedOffset(Entity<CursorOffsetInHandComponent> entity, ref HeldRelayedEvent<GetEyeOffsetRelayedEvent> args)
+  void OnGetEyeOffsetEvent(EntityUid uid, EyeCursorOffsetComponent component, ref GetEyeOffsetEvent args)

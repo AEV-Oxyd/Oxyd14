@@ -1,0 +1,15 @@
+# InactivityTimeRestartRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/InactivityTimeRestartRuleSystem.cs
+Deps: IChatManager _chatManager, IPlayerManager _playerManager
+Sub: GameRunLevelChangedEvent->RunLevelChanged
+## Public
+  void RestartTimer(EntityUid uid, InactivityRuleComponent? component = null)
+  void StopTimer(EntityUid uid, InactivityRuleComponent? component = null)
+## Internals
+  void Initialize()
+  void Shutdown()
+  [protected] void Ended(Entity<InactivityRuleComponent> rule, ref GameRuleEndedEvent args)
+  void TimerFired(EntityUid uid, InactivityRuleComponent? component = null)
+  void RunLevelChanged(GameRunLevelChangedEvent args)
+  void PlayerStatusChanged(object? sender, SessionStatusEventArgs e)

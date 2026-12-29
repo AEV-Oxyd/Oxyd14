@@ -1,0 +1,11 @@
+# DisposalSignalRouterSystem | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/SignalRouter/DisposalSignalRouterSystem.cs
+Deps: DeviceLinkSystem _deviceLink, DisposalTubeSystem _disposalTube
+Sub: [DisposalSignalRouterComponent] ComponentInit->OnInit, [DisposalSignalRouterComponent] GetDisposalsNextDirectionEvent->OnGetNextDirection, [DisposalSignalRouterComponent] SignalReceivedEvent->OnSignalReceived, [DisposalSignalRouterComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived
+## Internals
+  void Initialize()
+  void OnInit(Entity<DisposalSignalRouterComponent> ent, ref ComponentInit args)
+  void OnSignalReceived(Entity<DisposalSignalRouterComponent> ent, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<DisposalSignalRouterComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void OnGetNextDirection(Entity<DisposalSignalRouterComponent> ent, ref GetDisposalsNextDirectionEvent args)

@@ -1,0 +1,7 @@
+# TriggerOnLandSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnLandSystem.cs
+Sub: [TriggerOnLandComponent] LandEvent->OnLand
+## Internals
+  void Initialize()
+  void OnLand(Entity<TriggerOnLandComponent> ent, ref LandEvent args)

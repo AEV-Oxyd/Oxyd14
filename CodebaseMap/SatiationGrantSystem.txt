@@ -1,0 +1,8 @@
+# SatiationGrantSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/SatiationGrantSystem.cs
+Deps: SatiationSystem _satiation
+Sub: [SatiationGrantComponent] ComponentShutdown->OnShutdown, [SatiationGrantComponent] MapInitEvent->OnMapInit
+## Internals
+  void OnMapInit(Entity<SatiationGrantComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<SatiationGrantComponent> ent, ref ComponentShutdown args)

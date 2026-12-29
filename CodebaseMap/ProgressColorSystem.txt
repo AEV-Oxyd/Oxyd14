@@ -1,0 +1,10 @@
+# ProgressColorSystem | UserInterface
+Files:
+  [Client] Content.Client/UserInterface/Systems/ProgressColorSystem.cs
+Deps: IConfigurationManager _configuration
+## Public
+  Color GetProgressColor(float progress)
+  Color InterpolateColorGaussian(Color[] colors, double x) // Interpolates between multiple colors based on a gaussian distribution. Taken from https...
+## Internals
+  void Initialize()
+  void OnColorBlindFriendlyChanged(bool value, in CVarChangeInfo info)

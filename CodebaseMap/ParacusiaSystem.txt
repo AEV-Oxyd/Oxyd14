@@ -1,0 +1,17 @@
+# ParacusiaSystem (ParacusiaSystem, SharedParacusiaSystem) | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/SharedParacusiaSystem.cs
+  [Server] Content.Server/Traits/Assorted/ParacusiaSystem.cs
+  [Client] Content.Client/Traits/ParacusiaSystem.cs
+Deps: IGameTiming _timing, IPlayerManager _player, IRobustRandom _random, SharedAudioSystem _audio
+Sub: [ParacusiaComponent] ComponentStartup->OnComponentStartup, [ParacusiaComponent] LocalPlayerDetachedEvent->OnPlayerDetach
+## Public
+  void SetSounds(EntityUid uid, SoundSpecifier sounds, ParacusiaComponent? component = null)
+  void SetTime(EntityUid uid, float minTime, float maxTime, ParacusiaComponent? component = null)
+  void SetDistance(EntityUid uid, float maxSoundDistance, ParacusiaComponent? component = null)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnComponentStartup(EntityUid uid, ParacusiaComponent component, ComponentStartup args)
+  void OnPlayerDetach(EntityUid uid, ParacusiaComponent component, LocalPlayerDetachedEvent args)
+  void PlayParacusiaSounds(EntityUid uid)

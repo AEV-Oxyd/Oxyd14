@@ -1,0 +1,7 @@
+# ClientSatiationSystem | Nutrition
+Files:
+  [Client] Content.Client/Nutrition/EntitySystems/ClientSatiationSystem.cs
+Queries: SatiationCounterAlertComponent _counterQuery
+Sub: [SatiationComponent] GetGenericAlertCounterAmountEvent->OnGenericCounter
+## Internals
+  void OnGenericCounter(Entity<SatiationComponent> entity, ref GetGenericAlertCounterAmountEvent args)

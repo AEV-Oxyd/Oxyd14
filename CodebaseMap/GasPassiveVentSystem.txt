@@ -1,0 +1,8 @@
+# GasPassiveVentSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasPassiveVentSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, NodeContainerSystem _nodeContainer
+Sub: [GasPassiveVentComponent] AtmosDeviceUpdateEvent->OnPassiveVentUpdated
+## Internals
+  void Initialize()
+  void OnPassiveVentUpdated(EntityUid uid, GasPassiveVentComponent vent, ref AtmosDeviceUpdateEvent args)

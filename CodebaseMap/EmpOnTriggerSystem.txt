@@ -1,0 +1,6 @@
+# EmpOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/EmpOnTriggerSystem.cs
+Deps: SharedEmpSystem _emp
+## Internals
+  [protected] void OnTrigger(Entity<EmpOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

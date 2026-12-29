@@ -1,0 +1,12 @@
+# CounterConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/ConditionCounterSystem.cs
+Deps: NumberObjectiveSystem _number
+Queries: CounterConditionComponent _compQuery
+Sub: [CounterConditionComponent] ObjectiveGetProgressEvent->OnCounterGetProgress
+## Public
+  void IncreaseCount(Entity<CounterConditionComponent?> objective)
+## Internals
+  void Initialize()
+  void OnCounterGetProgress(Entity<CounterConditionComponent> ent, ref ObjectiveGetProgressEvent args)
+  float GetProgress(Entity<CounterConditionComponent> ent, int target)

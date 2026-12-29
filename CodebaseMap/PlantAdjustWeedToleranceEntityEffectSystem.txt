@@ -1,0 +1,6 @@
+# PlantAdjustWeedToleranceEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAdjustWeedToleranceEntityEffectSystem.cs
+Deps: PlantHolderSystem _plantHolder, PlantWeedPestSystem _plantWeedPest
+## Internals
+  [protected] void Effect(Entity<PlantWeedPestComponent> entity, ref EntityEffectEvent<PlantAdjustWeedTolerance> args)

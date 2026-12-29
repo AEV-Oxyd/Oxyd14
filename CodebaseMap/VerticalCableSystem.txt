@@ -1,0 +1,13 @@
+# VerticalCableSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Power/VerticalCableSystem.cs
+Deps: NodeGroupSystem _nodeGroup, SharedMapSystem _map, SharedZLevelsSystem _zLevels
+Queries: MapGridComponent _gridQuery, NodeContainerComponent _nodeQuery, TransformComponent _xformQuery
+Sub: MultiZGridDeckChangedEvent->OnMultiZDeckChanged, TileChangedEvent->OnTileChanged
+## Public
+  void RefloodVerticalCableNeighbors(EntityUid uid)
+## Internals
+  void OnTileChanged(ref TileChangedEvent args)
+  void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
+  void RefloodDirection(EntityUid gridUid, Vector2i tile, int deltaZ)
+  void RefloodTile(EntityUid gridUid, MapGridComponent grid, Vector2i tile)

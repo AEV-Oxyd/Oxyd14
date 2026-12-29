@@ -1,0 +1,13 @@
+# SmartEquipSystem | Interaction
+Files:
+  [Shared] Content.Shared/Interaction/SmartEquipSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, EntityWhitelistSystem _whitelistSystem, InventorySystem _inventory, ItemSlotsSystem _slots, SharedContainerSystem _container, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedStorageSystem _storage
+## Internals
+  void Initialize()
+  void Shutdown()
+  void HandleSmartEquipBackpack(ICommonSession? session)
+  void HandleSmartEquipBelt(ICommonSession? session)
+  void HandleSmartEquipPocket1(ICommonSession? session)
+  void HandleSmartEquipPocket2(ICommonSession? session)
+  void HandleSmartEquipSuitStorage(ICommonSession? session)
+  void HandleSmartEquip(ICommonSession? session, string equipmentSlot)

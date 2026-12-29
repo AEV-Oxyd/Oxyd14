@@ -1,0 +1,8 @@
+# DamageOnHitSystem | Damage
+Files:
+  [Server] Content.Server/Damage/Systems/DamageOnHitSystem.cs
+Deps: DamageableSystem _damageableSystem
+Sub: [DamageOnHitComponent] MeleeHitEvent->DamageItem
+## Internals
+  void Initialize()
+  void DamageItem(EntityUid uid, DamageOnHitComponent component, MeleeHitEvent args)

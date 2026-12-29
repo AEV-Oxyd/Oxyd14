@@ -1,0 +1,9 @@
+# PlanetLightSystem | Light
+Files:
+  [Client] Content.Client/Light/EntitySystems/PlanetLightSystem.cs
+Deps: IConfigurationManager _cfgManager, IOverlayManager _overlayMan
+Sub: GetClearColorEvent->OnClearColor
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnClearColor(ref GetClearColorEvent ev)

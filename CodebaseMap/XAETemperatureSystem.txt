@@ -1,0 +1,7 @@
+# XAETemperatureSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAETemperatureSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, TransformSystem _transformSystem
+## Internals
+  [protected] void OnActivated(Entity<XAETemperatureComponent> ent, ref XenoArtifactNodeActivatedEvent args)
+  void UpdateTileTemperature(XAETemperatureComponent component, GasMixture environment)

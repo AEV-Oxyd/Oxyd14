@@ -1,0 +1,9 @@
+# XAEFoamSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEFoamSystem.cs
+Deps: IRobustRandom _random, MetaDataSystem _metaData, SmokeSystem _smoke
+Sub: [XAEFoamComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, XAEFoamComponent component, MapInitEvent args)
+  [protected] void OnActivated(Entity<XAEFoamComponent> ent, ref XenoArtifactNodeActivatedEvent args)

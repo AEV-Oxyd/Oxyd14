@@ -1,0 +1,6 @@
+# SpawnEntityInInventoryEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/EntitySpawning/SpawnEntityInInventoryEntityEffectSystem.cs
+Deps: InventorySystem _inventory
+## Internals
+  [protected] void Effect(Entity<InventoryComponent> entity, ref EntityEffectEvent<SpawnEntityInInventory> args)

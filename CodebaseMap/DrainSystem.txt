@@ -1,0 +1,15 @@
+# DrainSystem | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/EntitySystems/DrainSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming _timing, IRobustRandom _random, SharedAmbientSoundSystem _ambientSound, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedPuddleSystem _puddle, SharedSolutionContainerSystem _solutionContainerSystem, TagSystem _tag
+Sub: [DrainComponent] AfterInteractUsingEvent->OnInteract, [DrainComponent] DrainDoAfterEvent->OnDoAfter, [DrainComponent] EntRemovedFromContainerMessage->OnEntRemoved, [DrainComponent] ExaminedEvent->OnExamined, [DrainComponent] MapInitEvent->OnDrainMapInit
+## Internals
+  void Initialize()
+  void OnDrainMapInit(Entity<DrainComponent> ent, ref MapInitEvent args)
+  void AddEmptyVerb(Entity<DrainComponent> ent, ref GetVerbsEvent<Verb> args)
+  void Empty(Entity<DrainComponent> ent, EntityUid user, EntityUid container)
+  void Update(float frameTime)
+  void OnExamined(Entity<DrainComponent> ent, ref ExaminedEvent args)
+  void OnInteract(Entity<DrainComponent> ent, ref AfterInteractUsingEvent args)
+  void OnDoAfter(Entity<DrainComponent> ent, ref DrainDoAfterEvent args)
+  void OnEntRemoved(Entity<DrainComponent> ent, ref EntRemovedFromContainerMessage args)

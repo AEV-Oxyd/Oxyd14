@@ -1,0 +1,6 @@
+# FlingEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Smite/FlingEntityEffectSystem.cs
+Deps: FixtureSystem _fixtures, IGameTiming _timing, SharedPhysicsSystem _physics, SharedTransformSystem _transform
+## Internals
+  [protected] void Effect(Entity<PhysicsComponent> entity, ref EntityEffectEvent<Fling> args)

@@ -1,0 +1,58 @@
+# SalvageSystem (SalvageSystem, SharedSalvageSystem) | Salvage
+Files:
+  [Shared] Content.Shared/Salvage/SharedSalvageSystem.{cs, Magnet.cs}
+  [Server] Content.Server/Salvage/SalvageSystem.{cs, ExpeditionConsole.cs, Expeditions.cs, Magnet.cs, Runner.cs}
+  [Client] Content.Client/Salvage/SalvageSystem.cs
+Deps: AnchorableSystem _anchorable, BiomeSystem _biome, ContentAudioSystem _audio, DungeonSystem _dungeon, GravitySystem _gravity, IChatManager _chat, IConfigurationManager CfgManager/_configurationManager, IGameTiming _timing, IPlayerManager _playerManager, IRobustRandom _random, IRuntimeLog _runtimeLog, LabelSystem _labelSystem, MapLoaderSystem _loader, MetaDataSystem _metaData, MobStateSystem _mobState, RadioSystem _radioSystem, ServerStationSystem _station, SharedAudioSystem _audio, SharedMapSystem _mapSystem, SharedTransformSystem _transform, ShuttleConsoleSystem _shuttleConsoles, ShuttleSystem _shuttle, UserInterfaceSystem _ui
+Queries: MapGridComponent _gridQuery, MobStateComponent _mobStateQuery, SalvageMobRestrictionsComponent _salvMobQuery
+Sub: ConsoleFTLAttemptEvent->OnConsoleFTLAttempt, FTLCompletedEvent->OnFTLCompleted, FTLRequestEvent->OnFTLRequest, FTLStartedEvent->OnFTLStarted, PlayAmbientMusicEvent->OnPlayAmbientMusic, [SalvageExpeditionComponent] ComponentGetState->OnExpeditionGetState, [SalvageExpeditionComponent] ComponentHandleState->OnExpeditionHandleState, [SalvageExpeditionComponent] ComponentShutdown->OnExpeditionShutdown, [SalvageExpeditionComponent] MapInitEvent->OnExpeditionMapInit, [SalvageExpeditionConsoleComponent] ClaimSalvageMessage->OnSalvageClaimMessage, [SalvageExpeditionConsoleComponent] ComponentInit->OnSalvageConsoleInit, [SalvageExpeditionConsoleComponent] EntParentChangedMessage->OnSalvageConsoleParent, [SalvageMagnetComponent] AnchorStateChangedEvent->OnMagnetAnchored, [SalvageMagnetComponent] ComponentStartup->OnMagnetStartup, [SalvageMagnetComponent] MagnetClaimOfferEvent->OnMagnetClaim, [SalvageMagnetDataComponent] MapInitEvent->OnMagnetDataMapInit, [SalvageMagnetTargetComponent] GridSplitEvent->OnMagnetTargetSplit
+Raise: SalvageMagnetActivatedEvent
+## Public
+  ISalvageMagnetOffering GetSalvageOffering(int seed)
+  string GetFTLName(LocalizedDatasetPrototype dataset, int seed)
+  SalvageMission GetMission(SalvageDifficultyPrototype difficulty, int seed)
+## Internals
+[Server]
+  void OnSalvageClaimMessage(EntityUid uid, SalvageExpeditionConsoleComponent component, ClaimSalvageMessage args)
+  void OnSalvageConsoleInit(Entity<SalvageExpeditionConsoleComponent> console, ref ComponentInit args)
+  void OnSalvageConsoleParent(Entity<SalvageExpeditionConsoleComponent> console, ref EntParentChangedMessage args)
+  void UpdateConsoles(Entity<SalvageExpeditionDataComponent> component)
+  void UpdateConsole(Entity<SalvageExpeditionConsoleComponent> component)
+  void InitializeExpeditions()
+  void OnExpeditionGetState(EntityUid uid, SalvageExpeditionComponent component, ref ComponentGetState args)
+  void SetCooldownChange(float obj)
+  void OnExpeditionMapInit(EntityUid uid, SalvageExpeditionComponent component, MapInitEvent args)
+  void OnExpeditionShutdown(EntityUid uid, SalvageExpeditionComponent component, ref ComponentShutdown args)
+  void UpdateExpeditions()
+  void FinishExpedition(Entity<SalvageExpeditionDataComponent> expedition, EntityUid uid)
+  void GenerateMissions(SalvageExpeditionDataComponent component)
+  SalvageExpeditionConsoleState GetState(SalvageExpeditionDataComponent component)
+  void SpawnMission(SalvageMissionParams missionParams, EntityUid station, EntityUid? coordinatesDisk)
+  void InitializeMagnet()
+  void OnMagnetClaim(EntityUid uid, SalvageMagnetComponent component, ref MagnetClaimOfferEvent args)
+  void OnMagnetStartup(EntityUid uid, SalvageMagnetComponent component, ComponentStartup args)
+  void OnMagnetAnchored(EntityUid uid, SalvageMagnetComponent component, ref AnchorStateChangedEvent args)
+  void OnMagnetDataMapInit(EntityUid uid, SalvageMagnetDataComponent component, ref MapInitEvent args)
+  void OnMagnetTargetSplit(EntityUid uid, SalvageMagnetTargetComponent component, ref GridSplitEvent args)
+  void UpdateMagnet()
+  void EndMagnet(Entity<SalvageMagnetDataComponent> data)
+  void CreateMagnetOffers(Entity<SalvageMagnetDataComponent> data)
+  Entity<SalvageMagnetComponent>? GetMagnet(Entity<SalvageMagnetDataComponent> data)
+  void UpdateMagnetUI(Entity<SalvageMagnetComponent> entity, TransformComponent xform)
+  void UpdateMagnetUIs(Entity<SalvageMagnetDataComponent> data)
+  Task TakeMagnetOffer(Entity<SalvageMagnetDataComponent> data, int index, Entity<SalvageMagnetComponent> magnet)
+  bool TryGetSalvagePlacementLocation(Entity<SalvageMagnetComponent> magnet, MapId mapId, Box2Rotated attachedBounds, Box2 bounds, Angle worldAngle, out MapCoordinates coords, out Angle angle)
+  void InitializeRunner()
+  void OnConsoleFTLAttempt(ref ConsoleFTLAttemptEvent ev)
+  void Announce(EntityUid mapUid, string text)
+  void OnFTLRequest(ref FTLRequestEvent ev)
+  void OnFTLCompleted(ref FTLCompletedEvent args)
+  void OnFTLStarted(ref FTLStartedEvent ev)
+  void UpdateRunner()
+  void Initialize()
+  void Report(EntityUid source, string channelName, string messageKey, params (string, object)[] args)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void OnExpeditionHandleState(EntityUid uid, SalvageExpeditionComponent component, ref ComponentHandleState args)
+  void OnPlayAmbientMusic(ref PlayAmbientMusicEvent ev)

@@ -1,0 +1,15 @@
+# NotifyOnNonFunctioningSystem | Radio
+Files:
+  [Server] Content.Server/Radio/EntitySystems/NotifyOnNonFunctioningSystem.cs
+Deps: IGameTiming _timing, NavMapSystem _navMap, PowerStateSystem _powerState, RadioSystem _radio
+Queries: ApcPowerReceiverComponent _powerReceiverQuery, PowerConsumerComponent _powerConsumerQuery
+Sub: [NotifyOnNonFunctioningComponent] AnchorStateChangedEvent->OnAnchorStateChanged, [NotifyOnNonFunctioningComponent] DestructionEventArgs->OnDestruction, [NotifyOnNonFunctioningComponent] LockToggledEvent->OnLockToggled, [NotifyOnNonFunctioningComponent] MachineDeconstructedEvent->OnDeconstructed, [NotifyOnNonFunctioningComponent] PowerConsumerReceivedChanged->ReceivedChanged, [NotifyOnNonFunctioningComponent] TurnedOnStateChanged->OnTurnedOnChanges
+## Internals
+  void OnDestruction(Entity<NotifyOnNonFunctioningComponent> ent, ref DestructionEventArgs args)
+  void OnDeconstructed(Entity<NotifyOnNonFunctioningComponent> ent, ref MachineDeconstructedEvent args)
+  void OnLockToggled(Entity<NotifyOnNonFunctioningComponent> ent, ref LockToggledEvent args)
+  void OnTurnedOnChanges(Entity<NotifyOnNonFunctioningComponent> ent, ref TurnedOnStateChanged args)
+  void OnAnchorStateChanged(Entity<NotifyOnNonFunctioningComponent> ent, ref AnchorStateChangedEvent args)
+  void ReceivedChanged(Entity<NotifyOnNonFunctioningComponent> ent, ref PowerConsumerReceivedChanged args)
+  void AlertRadioIfWasWorking(Entity<NotifyOnNonFunctioningComponent> ent, string locString, bool ignorePower = false)
+  void AlertRadio(Entity<NotifyOnNonFunctioningComponent> ent, string locString, bool ignorePower = false)

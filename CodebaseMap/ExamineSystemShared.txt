@@ -1,0 +1,31 @@
+# ExamineSystemShared | Examine
+Files:
+  [Shared] Content.Shared/Examine/ExamineSystemShared.{cs, Group.cs}
+Deps: MobStateSystem MobStateSystem, OccluderSystem _occluder, SharedContainerSystem _containerSystem, SharedInteractionSystem _interactionSystem, SharedTransformSystem _transform
+Queries: ActiveCameraViewerComponent _cameraViewerQuery, GhostComponent _ghostQuery, OccluderComponent _occluderQuery, SurveillanceCameraComponent _cameraQuery, TransformComponent _xformQuery
+Raise: ExaminedEvent, InRangeOverrideEvent
+## Public
+  bool EntityHasComponent(EntityUid uid, List<string> components) // Checks if the entity uid has any of the listed components.
+  void SendExamineGroup(EntityUid user, EntityUid target, ExamineGroup group) // Sends an ExamineTooltip based on the contents of group
+  FormattedMessage GetFormattedMessageFromExamineEntries(List<ExamineEntry> entries) // Build a formatted message from a list of examine entries to be displayed in an examine...
+  void AddDetailedExamineVerb(GetVerbsEvent<ExamineVerb> verbsEvent, Component component, List<ExamineEntry> entries, string verbText, string iconTexture = DefaultIconTexture, string hoverMessage = "", bool isHoverExamine = false) // Either sends the details to a GroupExamineComponent if it finds one, or adds a details...
+  void AddDetailedExamineVerb(GetVerbsEvent<ExamineVerb> verbsEvent, Component component, ExamineEntry entry, string verbText, string iconTexture = DefaultIconTexture, string hoverMessage = "", bool isHoverExamine = false) // Either adds a details examine verb, or sends the details to a GroupExamineComponent if...
+  void AddDetailedExamineVerb(GetVerbsEvent<ExamineVerb> verbsEvent, Component component, FormattedMessage message, string verbText, string iconTexture = DefaultIconTexture, string hoverMessage = "", bool isHoverExamine = false) // Either adds a details examine verb, or sends the details to a GroupExamineComponent if...
+  void AddHoverExamineVerb(GetVerbsEvent<ExamineVerb> verbsEvent, Component component, string verbText, string hoverMessage, string iconTexture = DefaultIconTexture) // Adds an icon aligned to the left of examine window that gives you info on hover.
+  bool IsInDetailsRange(EntityUid examiner, EntityUid entity) // Checks if an entity is close enough to an examiner to show information classified as de...
+  bool CanExamine(EntityUid examiner, EntityUid examined) // Checks if an entity may be examined by another.
+  bool CanExamine(EntityUid examiner, MapCoordinates target, Ignored? predicate = null, EntityUid? examined = null, ExaminerComponent? examinerComp = null) // Check if an entity can examine another entity at specific coordinates.
+  float GetExaminerRange(EntityUid examiner, MobStateComponent? mobState = null) // Check if a given examiner is incapacitated. If yes, return a reduced examine range. Oth...
+  bool IsOccluded(EntityUid uid) // True if occluders are drawn for this entity, otherwise false.
+  bool InRangeUnOccluded(MapCoordinates origin, MapCoordinates other, float range, Ignored? predicate) // Checks if there is clear line of sight between two points and the distance to smale.
+  bool InRangeUnOccluded<TState>(MapCoordinates origin, MapCoordinates other, float range, TState state, Func<EntityUid, TState, bool> predicate) // Checks if there is clear line of sight between two points and the distance to smale.
+  bool InRangeUnOccluded(EntityUid origin, EntityUid other, float range = ExamineRange, Ignored? predicate = null) // Checks if there is clear line of sight between to entities.
+  bool InRangeUnOccluded(EntityUid origin, EntityCoordinates other, float range = ExamineRange, Ignored? predicate = null) // Checks if there is clear line of sight between an entity and some space.
+  bool InRangeUnOccluded(EntityUid origin, MapCoordinates other, float range = ExamineRange, Ignored? predicate = null) // Checks if there is clear line of sight between an entity and some space.
+  FormattedMessage GetExamineText(EntityUid entity, EntityUid? examiner) // Generate the examine message for a pair of examiner and an entity.
+## Internals
+  void Initialize()
+  void OnGroupExamineVerb(EntityUid uid, GroupExamineComponent component, GetVerbsEvent<ExamineVerb> args)
+  [protected] bool IsInCameraDetailsRange(EntityUid examiner, EntityUid entity)
+  [protected] bool IsTargetNearActiveCamera(EntityUid examiner, MapCoordinates target, float range)
+  [protected] bool CanExamineThroughActiveCamera(EntityUid examiner, MapCoordinates target, float range, Ignored? predicate = null, EntityUid? examined = null)

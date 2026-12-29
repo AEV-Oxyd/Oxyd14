@@ -1,0 +1,35 @@
+# PlantTraySystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantTraySystem.cs
+Deps: IGameTiming _timing, PlantHolderSystem _plantHolder, PlantSystem _plant, SharedAudioSystem _audio, SharedEntityEffectsSystem _entityEffects, SharedInteractionSystem _interaction, SharedSolutionContainerSystem _solutionContainer, SharedTransformSystem _transform
+Queries: PlantDataComponent _dataQuery, PlantHolderComponent _holderQuery, PlantTrayComponent _trayQuery
+Sub: [PlantComponent] EntityTerminatingEvent->OnPlantTerminating, [PlantTrayComponent] EntRemovedFromContainerMessage->OnEntRemoved, [PlantTrayComponent] ExaminedEvent->OnExamine, [PlantTrayComponent] PlantAnalyzerAttemptEvent->OnPlantAnalyzerAttempt, [PlantTrayComponent] PlantHolderRelayedEvent<InteractUsingEvent>->OnRelayInteractUsing, [PlantTrayComponent] SolutionTransferredEvent->OnSolutionTransferred
+Raise: TrayUpdateEvent
+## Public
+  void UpdateReagents(Entity<PlantTrayComponent?> ent) // Updates the reagents of the tray.
+  void PlantingPlantInTray(Entity<PlantTrayComponent?> trayEnt, EntityUid plantUid, float? healthOverride = null) // Planting a plant in a tray.
+  void AdjustNutrient(Entity<PlantTrayComponent?> ent, float amount) // Adjusts the nutrient level of the tray.
+  void AdjustWater(Entity<PlantTrayComponent?> ent, float amount) // Adjusts the water level of the tray.
+  void AdjustPest(Entity<PlantTrayComponent?> ent, float amount) // Adjusts the pest level of the tray.
+  void AdjustToxin(Entity<PlantTrayComponent?> ent, float amount) // Adjusts the toxin level of the tray.
+  void AdjustWeed(Entity<PlantTrayComponent?> ent, float amount) // Adjusts the weed level of the tray.
+  bool GetToxinThreshold(Entity<PlantTrayComponent?> ent) // Checks whether the tray's toxin level has reached half its maximum.
+  bool TryGetPlant(Entity<PlantTrayComponent?> ent)
+  bool HasPlant(Entity<PlantTrayComponent?> ent) // Checks whether the tray contains a plant entity.
+  bool TryGetPlant(Entity<PlantTrayComponent?> ent, [NotNullWhen(true)] out EntityUid? plant) // Tries to get the plant entity in the tray.
+  bool HasAlivePlant(Entity<PlantTrayComponent?> ent) // Checks whether the tray contains a living plant entity.
+  bool TryGetAlivePlant(Entity<PlantTrayComponent?> ent, [NotNullWhen(true)] out EntityUid? plant) // Tries to get the living plant entity in the tray.
+  string GetTrayWarningsMarkup(Entity<PlantTrayComponent?> ent) // Gets the warnings markup of the tray.
+  bool GetWeedThreshold(Entity<PlantTrayComponent?> ent) // Checks whether the tray's weed level has reached half its maximum.
+  bool GetPestThreshold(Entity<PlantTrayComponent?> ent) // Checks whether the tray's pest level has reached half its maximum.
+  bool GetWaterThreshold(Entity<PlantTrayComponent?> ent) // Checks whether the tray's water level is critically low.
+  bool GetNutrientThreshold(Entity<PlantTrayComponent?> ent) // Checks whether the tray's nutrient level is critically low.
+## Internals
+  void OnExamine(Entity<PlantTrayComponent> ent, ref ExaminedEvent args)
+  void OnSolutionTransferred(Entity<PlantTrayComponent> ent, ref SolutionTransferredEvent args)
+  void OnPlantTerminating(Entity<PlantComponent> ent, ref EntityTerminatingEvent args)
+  void OnEntRemoved(Entity<PlantTrayComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnRelayInteractUsing(Entity<PlantTrayComponent> ent, ref PlantHolderRelayedEvent<InteractUsingEvent> args)
+  void OnPlantAnalyzerAttempt(Entity<PlantTrayComponent> ent, ref PlantAnalyzerAttemptEvent args)
+  void Update(float frameTime)
+  void GrowthWeeds(Entity<PlantTrayComponent?> ent)

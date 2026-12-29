@@ -1,0 +1,8 @@
+# UseDelayOnShootSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Ranged/Systems/UseDelayOnShootSystem.cs
+Deps: UseDelaySystem _delay
+Sub: [UseDelayOnShootComponent] GunShotEvent->OnUseShoot
+## Internals
+  void Initialize()
+  void OnUseShoot(Entity<UseDelayOnShootComponent> ent, ref GunShotEvent args)

@@ -1,0 +1,16 @@
+# ClientEyeBlinkingSystem | Eye
+Files:
+  [Client] Content.Client/Eye/Blinking/ClientEyeBlinkingSystem.cs
+Deps: DisplacementMapSystem _displacement, IGameTiming _timing, IResourceCache _resCache, IRobustRandom _random, SpriteSystem _sprite, StatusEffectsSystem _statusEffects
+Queries: SpriteComponent _spriteQuery
+Sub: BlinkEyeEvent->OnBlinkEyes, [EyeBlinkingComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState
+## Public
+  void ResetBlink(Entity<EyeBlinkingComponent> ent) // Resets the blink timer for the specified entity, scheduling the next blink within the e...
+## Internals
+  void OnAfterAutoHandleState(Entity<EyeBlinkingComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnBlinkEyes(BlinkEyeEvent ev)
+  void ChangeEyesState(Entity<EyeBlinkingComponent> ent, bool eyeClosed)
+  void InitEyeBlinking(Entity<EyeBlinkingComponent> ent, EntityUid body)
+  void UpdateEyelidsColor(Entity<EyeBlinkingComponent> ent, EntityUid body)
+  void InitEyelidsLayers(Entity<EyeBlinkingComponent> ent, EntityUid body, int eyelidsLayer)
+  [protected] void StatusChanged(Entity<EyeBlinkingComponent> ent, BlinkStatus oldValue)

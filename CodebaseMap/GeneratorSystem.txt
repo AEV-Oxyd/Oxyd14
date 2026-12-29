@@ -1,0 +1,30 @@
+# GeneratorSystem (GeneratorSystem, SharedGeneratorSystem) | Power
+Files:
+  [Shared] Content.Shared/Power/Generator/SharedGeneratorSystem.cs
+  [Server] Content.Server/Power/Generator/GeneratorSystem.cs
+Deps: AmbientSoundSystem _ambientSound, AppearanceSystem _appearance, MaterialStorageSystem _materialStorage, PopupSystem _popup, PuddleSystem _puddle, SharedSolutionContainerSystem _solutionContainer
+Sub: [ChemicalFuelGeneratorAdapterComponent] GeneratorEmpty->ChemicalEmpty, [ChemicalFuelGeneratorAdapterComponent] GeneratorGetCloggedEvent->ChemicalGetClogged, [ChemicalFuelGeneratorAdapterComponent] GeneratorGetFuelEvent->ChemicalGetFuel, [ChemicalFuelGeneratorAdapterComponent] GeneratorUseFuel->ChemicalUseFuel, [FuelGeneratorComponent] AnchorStateChangedEvent->OnAnchorStateChanged, [FuelGeneratorComponent] PortableGeneratorEjectFuelMessage->OnEjectFuel, [FuelGeneratorComponent] PortableGeneratorSetTargetPowerMessage->OnTargetPowerSet, [SolidFuelGeneratorAdapterComponent] GeneratorEmpty->SolidEmpty, [SolidFuelGeneratorAdapterComponent] GeneratorGetFuelEvent->SolidGetFuel, [SolidFuelGeneratorAdapterComponent] GeneratorUseFuel->SolidUseFuel
+Raise: GeneratorUseFuel
+## Public
+[Shared]
+  float CalcFuelEfficiency(float targetPower, float optimalPower, FuelGeneratorComponent component) // Calculates the expected fuel efficiency based on the optimal and target power levels.
+[Server]
+  void SetFuelGeneratorOn(EntityUid uid, bool on, FuelGeneratorComponent? generator = null)
+  float GetFuel(EntityUid generator)
+  bool GetIsClogged(EntityUid generator)
+  void EmptyGenerator(EntityUid generator)
+## Internals
+  void Initialize()
+  void OnAnchorStateChanged(EntityUid uid, FuelGeneratorComponent component, ref AnchorStateChangedEvent args)
+  void OnEjectFuel(EntityUid uid, FuelGeneratorComponent component, PortableGeneratorEjectFuelMessage args)
+  void SolidEmpty(EntityUid uid, SolidFuelGeneratorAdapterComponent component, GeneratorEmpty args)
+  void ChemicalEmpty(Entity<ChemicalFuelGeneratorAdapterComponent> entity, ref GeneratorEmpty args)
+  void ChemicalGetClogged(Entity<ChemicalFuelGeneratorAdapterComponent> entity, ref GeneratorGetCloggedEvent args)
+  void ChemicalUseFuel(Entity<ChemicalFuelGeneratorAdapterComponent> entity, ref GeneratorUseFuel args)
+  void ChemicalGetFuel(Entity<ChemicalFuelGeneratorAdapterComponent> entity, ref GeneratorGetFuelEvent args)
+  void SolidUseFuel(EntityUid uid, SolidFuelGeneratorAdapterComponent component, GeneratorUseFuel args)
+  int RemoveFractionalFuel(ref float fractional, float fuelUsed, float multiplier, int availableQuantity)
+  void SolidGetFuel(EntityUid uid, SolidFuelGeneratorAdapterComponent component, ref GeneratorGetFuelEvent args)
+  void OnTargetPowerSet(EntityUid uid, FuelGeneratorComponent component, PortableGeneratorSetTargetPowerMessage args)
+  void Update(float frameTime)
+  void UpdateState(EntityUid generator, FuelGeneratorComponent component)

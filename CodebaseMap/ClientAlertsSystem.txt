@@ -1,0 +1,19 @@
+# ClientAlertsSystem | Alerts
+Files:
+  [Client] Content.Client/Alerts/ClientAlertsSystem.cs
+Deps: IPlayerManager _playerManager, IUserInterfaceManager _ui
+Sub: [AlertsComponent] ComponentHandleState->OnHandleState, [AlertsComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [AlertsComponent] LocalPlayerDetachedEvent->OnPlayerDetached
+Raise: ClickAlertEvent
+## Public
+  void AlertClicked(ProtoId<AlertPrototype> alertType)
+## Internals
+  void Initialize()
+  [protected] void HandledAlert()
+  [protected] void LoadPrototypes()
+  void OnHandleState(Entity<AlertsComponent> alerts, ref ComponentHandleState args)
+  [protected] void AfterShowAlert(Entity<AlertsComponent> alerts)
+  [protected] void AfterClearAlert(Entity<AlertsComponent> alerts)
+  void UpdateHud(Entity<AlertsComponent> entity)
+  void OnPlayerAttached(EntityUid uid, AlertsComponent component, LocalPlayerAttachedEvent args)
+  [protected] void HandleComponentShutdown(EntityUid uid, AlertsComponent component, ref ComponentShutdown args)
+  void OnPlayerDetached(EntityUid uid, AlertsComponent component, LocalPlayerDetachedEvent args)

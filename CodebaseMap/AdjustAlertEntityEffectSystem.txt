@@ -1,0 +1,6 @@
+# AdjustAlertEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/AdjustAlertEntityEffectSystem.cs
+Deps: AlertsSystem _alerts, IGameTiming _timing
+## Internals
+  [protected] void Effect(Entity<AlertsComponent> entity, ref EntityEffectEvent<AdjustAlert> args)

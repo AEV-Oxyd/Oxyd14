@@ -1,0 +1,14 @@
+# ServerAntagSelectionSystem | Antag
+Files:
+  [Server] Content.Server/Antag/ServerAntagSelectionSystem.cs
+Deps: GhostRoleSystem _ghostRole, IBanManager _ban, IChatManager _chat, IServerPreferencesManager _pref, PlayTimeTrackingSystem _playTime
+Sub: NoJobsAvailableSpawningEvent->OnJobNotAssigned, [AntagSelectionComponent] ObjectivesTextGetInfoEvent->OnObjectivesTextGetInfo, [GhostRoleAntagSpawnerComponent] TakeGhostRoleEvent->OnTakeGhostRole
+## Public
+  IEnumerable<ProtoId<AntagPrototype>> GetValidAntagPreferences(ICommonSession session, List<ProtoId<AntagPrototype>>? filter = null)
+  void SendBriefing(ICommonSession? session, string briefing, Color? briefingColor, SoundSpecifier? briefingSound)
+  bool IsAntagBanned(ICommonSession session, AntagSpecifierPrototype definition)
+## Internals
+  void OnTakeGhostRole(Entity<GhostRoleAntagSpawnerComponent> ent, ref TakeGhostRoleEvent args)
+  void OnObjectivesTextGetInfo(Entity<AntagSelectionComponent> ent, ref ObjectivesTextGetInfoEvent args)
+  void OnJobNotAssigned(NoJobsAvailableSpawningEvent args)
+  [protected] Entity<AntagSelectionComponent>? ForceGetGameRuleEnt<T>(string id)

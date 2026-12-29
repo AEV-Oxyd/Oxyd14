@@ -1,0 +1,11 @@
+# BotanySeedSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Items/Systems/BotanySeedSystem.cs
+Deps: BotanySystem _botany, ISharedAdminLogManager _adminLogger, ItemSlotsSystem _itemSlots, PlantTraySystem _plantTray, SharedPopupSystem _popup
+Queries: PaperLabelComponent _labelQuery, PlantDataComponent _dataQuery, PlantTrayComponent _trayQuery
+Sub: [PlantTrayComponent] PlantingSeedAttemptEvent->OnPlantingSeedAttempt, [SeedComponent] AfterInteractEvent->OnAfterInteract, [SeedComponent] PlantAnalyzerAttemptEvent->OnPlantAnalyzerAttempt
+Raise: PlantingSeedAttemptEvent
+## Internals
+  void OnAfterInteract(Entity<SeedComponent> ent, ref AfterInteractEvent args)
+  void OnPlantAnalyzerAttempt(Entity<SeedComponent> ent, ref PlantAnalyzerAttemptEvent args)
+  void OnPlantingSeedAttempt(Entity<PlantTrayComponent> ent, ref PlantingSeedAttemptEvent args)

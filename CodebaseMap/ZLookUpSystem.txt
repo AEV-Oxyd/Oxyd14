@@ -1,0 +1,13 @@
+# ZLookUpSystem (SharedZLookUpSystem) | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/LookUp/SharedZLookUpSystem.cs
+Deps: IConfigurationManager Cfg, SharedActionsSystem Actions, SharedZLevelsSystem ZLevels
+Queries: GhostComponent GhostQuery, MapComponent MapQuery, TransformComponent XformQuery, ZLookUpComponent LookUpQuery
+Sub: [ZLookUpComponent] ComponentShutdown->OnShutdown, [ZLookUpComponent] MapInitEvent->OnMapInit
+## Public
+  [protected] void OnModeUpdated(ZLookUpMode newMode)
+## Internals
+  void Initialize()
+  void OnLookUpModeChanged(int rawMode)
+  void OnMapInit(Entity<ZLookUpComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<ZLookUpComponent> ent, ref ComponentShutdown args)

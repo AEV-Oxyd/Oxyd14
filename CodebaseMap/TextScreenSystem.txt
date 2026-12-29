@@ -1,0 +1,17 @@
+# TextScreenSystem | TextScreen
+Files:
+  [Client] Content.Client/TextScreen/TextScreenSystem.cs
+Deps: IGameTiming _timing
+Queries: SpriteComponent _spriteQuery, TextScreenTimerVisualsComponent _screenTimerQuery
+Sub: [TextScreenVisualsComponent] EntityUnpausedEvent->OnUnpaused
+## Public
+  void SetTextToDisplay(Entity<TextScreenVisualsComponent?> ent, string? text) // Updates the text to display for a text screen, flags an update on the next Update.
+  string? GetStateFromChar(char? character) // Returns the Effects/text.rsi state to draw for character, or null if none available.
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, TextScreenVisualsComponent comp, ref AppearanceChangeEvent args)
+  void Update(float frameTime)
+  void OnUnpaused(Entity<TextScreenVisualsComponent> ent, ref EntityUnpausedEvent args)
+  void UpdateAndDrawText(Entity<TextScreenVisualsComponent, SpriteComponent> ent)
+  void ScrollRow(ref TextScreenRow rowData)
+  void DrawLayers(Entity<TextScreenVisualsComponent, SpriteComponent> ent, ref TextScreenRow rowData, int rowIndex)
+  void UpdateTimerSprite(Entity<TextScreenTimerVisualsComponent> ent, bool running)

@@ -1,0 +1,11 @@
+# SineWaveAnimationSystem | Animations
+Files:
+  [Client] Content.Client/Animations/SineWaveAnimationSystem.cs
+Deps: AnimationPlayerSystem _animationPlayer, IRobustRandom _random, SpriteSystem _sprite
+Sub: [SineWaveAnimationComponent] AnimationCompletedEvent->OnAnimationCompleted, [SineWaveAnimationComponent] ComponentShutdown->OnShutdown, [SineWaveAnimationComponent] ComponentStartup->OnStartup
+## Internals
+  void OnStartup(Entity<SineWaveAnimationComponent> ent, ref ComponentStartup args)
+  void OnShutdown(Entity<SineWaveAnimationComponent> ent, ref ComponentShutdown args)
+  void OnAnimationCompleted(Entity<SineWaveAnimationComponent> ent, ref AnimationCompletedEvent args)
+  Animation GetAnimation(SineWaveAnimationComponent sineComp, SpriteComponent sprite)
+  void TryResetFields(Entity<SineWaveAnimationComponent> ent)

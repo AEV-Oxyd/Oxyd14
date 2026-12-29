@@ -1,0 +1,6 @@
+# XATShockSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATShockSystem.cs
+## Internals
+  void Initialize()
+  void OnZapped(Entity<XenoArtifactComponent> artifact, Entity<XATShockComponent, XenoArtifactNodeComponent> node, ref ElectrocutionAttemptEvent args)

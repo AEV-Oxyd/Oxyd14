@@ -1,0 +1,24 @@
+# SupermatterCrystalSystem | _Oxyd/Supermatter
+Files:
+  [Server] Content.Server/_Oxyd/Supermatter/SupermatterCrystalSystem.cs
+Deps: AtmosphereSystem _atmos, ExplosionSystem _explosion, GibbingSystem _gibbing, IRobustRandom _random, InventorySystem _inventory, PointLightSystem _pointLight, ServerOxydProjectileSystem _projectiles, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels
+Queries: GhostComponent _ghostQuery, ItemComponent _itemQuery, MetaDataComponent _metaQuery, MobStateComponent _mobStateQuery, OxydProjectileComponent _oxydProjQuery, PhysicsComponent _physicsQuery, SupermatterLaserFrequencyComponent _laserFreqQuery, SupermatterProofComponent _proofQuery
+Sub: [SupermatterCrystalComponent] ExaminedEvent->OnExamined, [SupermatterCrystalComponent] InteractHandEvent->OnInteractHand, [SupermatterCrystalComponent] InteractUsingEvent->OnInteractUsing, [SupermatterCrystalComponent] OxydProjectileHitEvent->OnProjectileHit, [SupermatterCrystalComponent] StartCollideEvent->OnStartCollide, [SupermatterCrystalComponent] SupermatterSealDoAfterEvent->OnSealDoAfter
+## Public
+  void ApplyFrequencyCharge(Entity<SupermatterCrystalComponent> ent, SupermatterFrequency frequency, float amount)
+## Internals
+  void Update(float frameTime)
+  void OnProjectileHit(Entity<SupermatterCrystalComponent> ent, ref OxydProjectileHitEvent args)
+  void OnStartCollide(Entity<SupermatterCrystalComponent> ent, ref StartCollideEvent args)
+  void OnInteractHand(Entity<SupermatterCrystalComponent> ent, ref InteractHandEvent args)
+  void OnInteractUsing(Entity<SupermatterCrystalComponent> ent, ref InteractUsingEvent args)
+  void OnSealDoAfter(Entity<SupermatterCrystalComponent> ent, ref SupermatterSealDoAfterEvent args)
+  void OnExamined(Entity<SupermatterCrystalComponent> ent, ref ExaminedEvent args)
+  void ReleaseGases(Entity<SupermatterCrystalComponent> ent, TransformComponent xform, float dt)
+  void UpdateLaserEmissions(Entity<SupermatterCrystalComponent> ent, TransformComponent xform, float frameTime)
+  void SetCrackStage(Entity<SupermatterCrystalComponent> ent, int newStage, bool playSound)
+  void UpdateCrystalLight(Entity<SupermatterCrystalComponent> ent)
+  void DetonateSupermatter(Entity<SupermatterCrystalComponent> ent)
+  bool HasSupermatterGloves(EntityUid user)
+  bool IsAsh(SupermatterCrystalComponent comp, EntityUid uid)
+  void AnnihilateEntity(Entity<SupermatterCrystalComponent> crystal, EntityUid target)

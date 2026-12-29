@@ -1,0 +1,11 @@
+# ToggleCellDrawSystem | PowerCell
+Files:
+  [Shared] Content.Shared/PowerCell/ToggleCellDrawSystem.cs
+Deps: ItemToggleSystem _toggle, PowerCellSystem _cell
+Sub: [ToggleCellDrawComponent] ItemToggleActivateAttemptEvent->OnActivateAttempt, [ToggleCellDrawComponent] ItemToggledEvent->OnToggled, [ToggleCellDrawComponent] MapInitEvent->OnMapInit, [ToggleCellDrawComponent] PowerCellSlotEmptyEvent->OnEmpty
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ToggleCellDrawComponent> ent, ref MapInitEvent args)
+  void OnActivateAttempt(Entity<ToggleCellDrawComponent> ent, ref ItemToggleActivateAttemptEvent args)
+  void OnToggled(Entity<ToggleCellDrawComponent> ent, ref ItemToggledEvent args)
+  void OnEmpty(Entity<ToggleCellDrawComponent> ent, ref PowerCellSlotEmptyEvent args)

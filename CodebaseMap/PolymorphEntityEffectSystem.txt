@@ -1,0 +1,6 @@
+# PolymorphEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/PolymorphEntityEffectSystem.cs
+Deps: PolymorphSystem _polymorph
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Shared.EntityEffects.Effects.Polymorph> args)

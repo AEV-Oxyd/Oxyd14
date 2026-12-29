@@ -1,0 +1,19 @@
+# DefibrillatorSystem (DefibrillatorSystem, SharedDefibrillatorSystem) | Medical
+Files:
+  [Shared] Content.Shared/Medical/SharedDefibrillatorSystem.cs
+  [Server] Content.Server/Medical/DefibrillatorSystem.cs
+Deps: DamageableSystem _damageable, EuiManager _eui, ISharedPlayerManager _player, ItemToggleSystem _toggle, MobStateSystem _mobState, MobThresholdSystem _mobThreshold, PowerCellSystem _powerCell, SharedAudioSystem _audio, SharedChatSystem _chat, SharedDoAfterSystem _doAfter, SharedElectrocutionSystem _electrocution, SharedInteractionSystem _interaction, SharedMindSystem _mind, SharedPopupSystem _popup, SharedRottingSystem _rotting, UseDelaySystem _useDelay
+Sub: [DefibrillatorComponent] AfterInteractEvent->OnAfterInteract, [DefibrillatorComponent] DefibrillatorZapDoAfterEvent->OnDoAfter
+Raise: SelfBeforeDefibrillatorZapsEvent, TargetBeforeDefibrillatorZapsEvent, TargetDefibrillatedEvent
+## Public
+  bool CanZap(Entity<DefibrillatorComponent?> ent, EntityUid target, EntityUid? user = null) // Checks if you can actually defib a target.
+  bool TryStartZap(Entity<DefibrillatorComponent?> ent, EntityUid target, EntityUid user) // Tries to start defibrillating the target. If the target is valid, will start the defib...
+  void Zap(Entity<DefibrillatorComponent?> ent, EntityUid target, EntityUid user) // Tries to defibrillate the target with the given defibrillator.
+  [protected] void OpenReturnToBodyEui(Entity<MindComponent> mind, ICommonSession session)
+## Internals
+[Shared]
+  void OnAfterInteract(Entity<DefibrillatorComponent> ent, ref AfterInteractEvent args)
+  void OnDoAfter(Entity<DefibrillatorComponent> ent, ref DefibrillatorZapDoAfterEvent args)
+  bool TryRevive(Entity<DefibrillatorComponent> ent, EntityUid user, EntityUid target, bool isOriginal)
+[Server]
+  [protected] void OpenReturnToBodyEui(Entity<MindComponent> mind, ICommonSession session)

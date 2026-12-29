@@ -1,0 +1,24 @@
+# CameraRecoilSystem (CameraRecoilSystem, SharedCameraRecoilSystem) | Camera
+Files:
+  [Shared] Content.Shared/Camera/SharedCameraRecoilSystem.cs
+  [Server] Content.Server/Camera/CameraRecoilSystem.cs
+  [Client] Content.Client/Camera/CameraRecoilSystem.cs
+Deps: IConfigurationManager _configManager, INetManager _net, SharedContentEyeSystem _eye
+Sub: CameraKickEvent->OnCameraKick, [CameraRecoilComponent] GetEyeOffsetEvent->OnCameraRecoilGetEyeOffset
+Raise: CameraKickEvent
+## Public
+[Server]
+  void KickCamera(EntityUid euid, Vector2 kickback, CameraRecoilComponent? component = null)
+[Client]
+  void KickCamera(EntityUid uid, Vector2 recoil, CameraRecoilComponent? component = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnCameraRecoilGetEyeOffset(Entity<CameraRecoilComponent> ent, ref GetEyeOffsetEvent args)
+  void UpdateEyes(float frameTime)
+  void Update(float frameTime)
+  void FrameUpdate(float frameTime)
+[Client]
+  void Initialize()
+  void OnCvarChanged(float value)
+  void OnCameraKick(CameraKickEvent ev)

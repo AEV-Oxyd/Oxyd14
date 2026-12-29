@@ -1,0 +1,23 @@
+# GasThermoMachineSystem (GasThermoMachineSystem, SharedGasThermoMachineSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Piping/Unary/Systems/SharedGasThermoMachineSystem.cs
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasThermoMachineSystem.cs
+  [Client] Content.Client/Atmos/Piping/Unary/Systems/GasThermoMachineSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, DeviceNetworkSystem _deviceNetwork, ISharedAdminLogManager _adminLogger, NodeContainerSystem _nodeContainer, PowerReceiverSystem _power, SharedPowerReceiverSystem _receiver, SharedUserInterfaceSystem _ui
+Sub: [GasThermoMachineComponent] AfterAutoHandleStateEvent->OnGasAfterState, [GasThermoMachineComponent] AtmosDeviceUpdateEvent->OnThermoMachineUpdated, [GasThermoMachineComponent] DeviceNetworkPacketEvent<AtmosSyncPayload>->OnSyncPayload, [GasThermoMachineComponent] ExaminedEvent->OnExamined
+## Public
+  bool IsHeater(GasThermoMachineComponent comp)
+  [protected] void DirtyUI(EntityUid uid, GasThermoMachineComponent? thermoMachine, UserInterfaceComponent? ui=null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamined(EntityUid uid, GasThermoMachineComponent thermoMachine, ExaminedEvent args)
+[Server]
+  void Initialize()
+  void OnThermoMachineUpdated(EntityUid uid, GasThermoMachineComponent thermoMachine, ref AtmosDeviceUpdateEvent args)
+  void GetHeatExchangeGasMixture(EntityUid uid, GasThermoMachineComponent thermoMachine, out GasMixture? heatExchangeGasMixture)
+  void OnSyncPayload(Entity<GasThermoMachineComponent> ent, ref DeviceNetworkPacketEvent<AtmosSyncPayload> args)
+[Client]
+  void Initialize()
+  void OnGasAfterState(Entity<GasThermoMachineComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void DirtyUI(EntityUid uid, GasThermoMachineComponent? thermoMachine, UserInterfaceComponent? ui = null)

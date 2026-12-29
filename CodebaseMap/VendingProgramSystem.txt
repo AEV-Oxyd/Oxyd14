@@ -1,0 +1,17 @@
+# VendingProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/VendingProgramSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, IPrototypeManager _proto, KioskOsSystem _kiosk, OxydComputerSystem _computer, SharedUserInterfaceSystem _ui
+Queries: KioskOsProgramComponent _kioskQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: [VendingProgramComponent] ComputerOsAuthChangedEvent->OnOsAuthChanged, [VendingProgramComponent] ProgramActivatedEvent->OnVendingActivated, [VendingProgramComponent] ProgramDeviceLinkReceivedEvent->OnVendingDeviceLink, [VendingProgramComponent] ProgramStartupEvent->OnVendingStartup
+## Internals
+  void Initialize()
+  void OnVendingStartup(Entity<VendingProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnVendingActivated(Entity<VendingProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnOsAuthChanged(Entity<VendingProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnVendingBuiOpened(Entity<VendingProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnVendingDeviceLink(Entity<VendingProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnVendingAction(Entity<VendingProgramComponent> ent, ref VendingProgramActionMessage args)
+  bool IsKioskLocked(EntityUid compUid)
+  void RequestStatus(EntityUid compUid, EntityUid? actor = null)
+  void UpdateUi(EntityUid progUid, VendingProgramComponent comp, EntityUid? actor = null)

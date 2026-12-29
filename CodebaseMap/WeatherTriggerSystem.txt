@@ -1,0 +1,6 @@
+# WeatherTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/WeatherTriggerSystem.cs
+Deps: IGameTiming _timing, SharedWeatherSystem _weather
+## Internals
+  [protected] void OnTrigger(Entity<WeatherOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

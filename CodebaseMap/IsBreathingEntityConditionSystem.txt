@@ -1,0 +1,6 @@
+# IsBreathingEntityConditionSystem | EntityConditions
+Files:
+  [Server] Content.Server/EntityConditions/Conditions/BreathingEntityConditionSystem.cs
+Deps: RespiratorSystem _respirator
+## Internals
+  [protected] void Condition(Entity<RespiratorComponent> entity, ref EntityConditionEvent<BreathingCondition> args)

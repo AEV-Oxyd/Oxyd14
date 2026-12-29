@@ -1,0 +1,20 @@
+# DynamicRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/DynamicRuleSystem.cs
+Deps: EntityTableSystem _entityTable, IAdminLogManager _adminLog, IRobustRandom _random, RoundEndSystem _roundEnd
+Queries: DynamicRuleCostComponent _ruleCostQuery
+## Public
+  float? GetRuleBudget(Entity<DynamicRuleComponent?> entity)
+  float? AdjustBudget(Entity<DynamicRuleComponent?> entity, float amount)
+  float? SetBudget(Entity<DynamicRuleComponent?> entity, float amount)
+  IEnumerable<EntProtoId> DryRun(Entity<DynamicRuleComponent?> entity)
+  IEnumerable<EntityUid> ExecuteNow(Entity<DynamicRuleComponent?> entity)
+  IEnumerable<EntityUid> Rules(Entity<DynamicRuleComponent?> entity)
+## Internals
+  [protected] void Added(Entity<DynamicRuleComponent, GameRuleComponent> ent, ref GameRuleAddedEvent args)
+  [protected] void Started(Entity<DynamicRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  [protected] void Ended(Entity<DynamicRuleComponent> rule, ref GameRuleEndedEvent args)
+  [protected] void ActiveTick(EntityUid uid, DynamicRuleComponent component, GameRuleComponent gameRule, float frameTime)
+  IEnumerable<EntProtoId> GetRuleSpawns(Entity<DynamicRuleComponent> entity)
+  void UpdateBudget(Entity<DynamicRuleComponent> entity)
+  List<EntityUid> Execute(Entity<DynamicRuleComponent> entity)

@@ -1,0 +1,8 @@
+# TeslaCoilSystem | Tesla
+Files:
+  [Server] Content.Server/Tesla/EntitySystem/TeslaCoilSystem.cs
+Deps: BatterySystem _battery
+Sub: [TeslaCoilComponent] HitByLightningEvent->OnHitByLightning
+## Internals
+  void Initialize()
+  void OnHitByLightning(Entity<TeslaCoilComponent> coil, ref HitByLightningEvent args)

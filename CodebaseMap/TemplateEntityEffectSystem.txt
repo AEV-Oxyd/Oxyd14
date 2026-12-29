@@ -1,0 +1,5 @@
+# TemplateEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/TemplateEntityEffectSystem.cs
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Template> args)

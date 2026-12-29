@@ -1,0 +1,17 @@
+# EntityEffectsSystem (SharedEntityEffectsSystem) | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/SharedEntityEffectsSystem.{cs, Nested.cs}
+Deps: IGameTiming _timing, ISharedAdminLogManager _adminLog, SharedEntityConditionsSystem _condition
+Sub: [EntityEffectOnMapInitComponent] MapInitEvent->OnMapInit, [ReactiveComponent] ReactionEntityEvent->OnReactive
+## Public
+  void TryApplyEffect(EntityUid target, [ForbidLiteral] ProtoId<EntityEffectPrototype> id, float scale = 1f, EntityUid? user = null) // TryApplyEffect overload using a EntityEffectPrototype instead of EntityEffect.
+  void ApplyEffects(EntityUid target, EntityEffect[] effects, FixedPoint2 scale, EntityUid? user = null)
+  bool TryApplyEffects(EntityUid target, EntityEffect[] effects, float scale = 1f, EntityUid? user = null) // Applies a list of entity effects to a target entity. Returns true if at least one succe...
+  void ApplyEffects(EntityUid target, EntityEffect[] effects, float scale = 1f, EntityUid? user = null) // Applies a list of entity effects to a target entity. Works using TryApplyEffects
+  bool TryApplyEffect(EntityUid target, EntityEffect effect, float scale = 1f, EntityUid? user = null) // Applies an entity effect to a target if all conditions pass.
+  void ApplyEffect(EntityUid target, EntityEffect effect, float scale = 1f, EntityUid? user = null) // Applies an EntityEffect to a given target. This doesn't check conditions so you should...
+  void RaiseEffectEvent<T>(EntityUid target, T effect, float scale, EntityUid? user) // Raises an effect to an entity. You should not be calling this unless you know what you'...
+## Internals
+  void Initialize()
+  void OnReactive(Entity<ReactiveComponent> entity, ref ReactionEntityEvent args)
+  void OnMapInit(Entity<EntityEffectOnMapInitComponent> entity, ref MapInitEvent args)

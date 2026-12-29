@@ -1,0 +1,8 @@
+# GeneratorExhaustGasSystem | Power
+Files:
+  [Server] Content.Server/Power/Generator/GeneratorExhaustGasSystem.cs
+Deps: AtmosphereSystem _atmosphere
+Sub: [GeneratorExhaustGasComponent] GeneratorUseFuel->FuelUsed
+## Internals
+  void Initialize()
+  void FuelUsed(EntityUid uid, GeneratorExhaustGasComponent component, GeneratorUseFuel args)

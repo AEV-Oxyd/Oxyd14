@@ -1,0 +1,14 @@
+# MedibotSystem | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/Bots/MedibotSystem.cs
+Deps: DamageableSystem _damageable, EmagSystem _emag, MobStateSystem _mobState, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer
+Sub: [EmaggableMedibotComponent] GotEmaggedEvent->OnEmagged, [MedibotComponent] MedibotInjectDoAfterEvent->OnInject, [MedibotComponent] UserActivateInWorldEvent->OnInteract
+## Public
+  bool TryGetTreatment(MedibotComponent comp, MobState state, [NotNullWhen(true)] out MedibotTreatment? treatment) // Get a treatment for a given mob state.
+  bool CheckInjectable(Entity<MedibotComponent?> medibot, EntityUid target, bool manual = false) // Checks if the target can be injected.
+  bool TryInject(Entity<MedibotComponent?> medibot, EntityUid target) // Tries to inject the target.
+## Internals
+  void Initialize()
+  void OnEmagged(EntityUid uid, EmaggableMedibotComponent comp, ref GotEmaggedEvent args)
+  void OnInteract(Entity<MedibotComponent> medibot, ref UserActivateInWorldEvent args)
+  void OnInject(EntityUid uid, MedibotComponent comp, ref MedibotInjectDoAfterEvent args)

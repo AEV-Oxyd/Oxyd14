@@ -1,0 +1,7 @@
+# ServerCableMultitoolSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/ServerCableMultitoolSystem.cs
+Deps: ExamineSystemShared _examine, PowerNetSystem _powerNet
+## Internals
+  [protected] void ExamineCable(Entity<CableComponent> ent, EntityUid user)
+  string GenerateCableMarkup(Entity<NodeContainerComponent?> ent)

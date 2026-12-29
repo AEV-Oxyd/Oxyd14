@@ -1,0 +1,9 @@
+# PlantTraitLigneousSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Traits/Systems/PlantTraitLigneousSystem.cs
+Deps: PlantHarvestSystem _plantHarvest, PlantHolderSystem _plantHolder, SharedPopupSystem _popup, SharedToolSystem _tool
+Queries: PlantHolderComponent _holderQuery
+Sub: [PlantTraitLigneousComponent] InteractUsingEvent->OnInteractUsing, [PlantTraitLigneousComponent] PlantHarvestAttemptEvent->OnHarvestAttempt
+## Internals
+  void OnInteractUsing(Entity<PlantTraitLigneousComponent> ent, ref InteractUsingEvent args)
+  void OnHarvestAttempt(Entity<PlantTraitLigneousComponent> ent, ref PlantHarvestAttemptEvent args)

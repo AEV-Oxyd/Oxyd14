@@ -1,0 +1,50 @@
+# ChangelingIdentitySystem (ChangelingIdentitySystem, SharedChangelingIdentitySystem) | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/SharedChangelingIdentitySystem.cs
+  [Server] Content.Server/Changeling/Systems/ChangelingIdentitySystem.cs
+  [Client] Content.Client/Changeling/Systems/ChangelingIdentitySystem.cs
+Deps: INetManager _net, MetaDataSystem _metaSystem, SharedCloningSystem _cloningSystem, SharedJobSystem _job, SharedMapSystem _map, SharedMindSystem _mind, SharedPvsOverrideSystem _pvsOverrideSystem, UserInterfaceSystem _ui
+Sub: [ChangelingDevouredComponent] ComponentShutdown->OnDevouredShutdown, [ChangelingIdentityComponent] ChangelingDevouredEvent->OnDevouredEntity, [ChangelingIdentityComponent] ComponentGetState->OnGetState, [ChangelingIdentityComponent] ComponentHandleState->OnHandleState, [ChangelingIdentityComponent] ComponentShutdown->OnShutdown, [ChangelingIdentityComponent] MapInitEvent->OnMapInit, [ChangelingIdentityComponent] PlayerAttachedEvent->OnPlayerAttached, [ChangelingIdentityComponent] PlayerDetachedEvent->OnPlayerDetached, [ChangelingStoredIdentityComponent] ComponentRemove->OnStoredRemove, [RecentlyDevouredComponent] MobStateChangedEvent->OnRecentlyDevouredMobState
+Raise: IsIdentitySafeEvent
+## Public
+[Shared]
+  void CleanupChangelingNullspaceIdentities(Entity<ChangelingIdentityComponent> ent) // Cleanup all nullspaced Identities when the changeling no longer exists
+  EntityUid? CloneToPausedMap(ProtoId<CloningSettingsPrototype> settings, EntityUid target) // Clone a target humanoid to a paused map. It creates a perfect copy of the target and ca...
+  EntityUid? GrantIdentity(Entity<ChangelingIdentityComponent?> ent, EntityUid target, bool devoured = false, bool bypassLimit = false) // Clone a target humanoid to a paused map and add it to the Changelings list of identitie...
+  void AddDevouredReference(Entity<ChangelingIdentityComponent> ent, EntityUid target) // Marks that the changeling has successfully devoured the target.
+  int GetSafeIdentityCount(Entity<ChangelingIdentityComponent> ent) // Returns the amount of safe identities a changeling has - a "safe" identity is an identi...
+  int GetRemainingIdentityCount(Entity<ChangelingIdentityComponent?> ent) // Returns the amount of identity slots the changeling still has.
+  bool IsSafe(EntityUid ent) // Returns true if the identity is "safe" (see GetSafeIdentityCount)
+  void DropStoredIdentity(Entity<ChangelingIdentityComponent?> ent, EntityUid identity) // Drop a stored identity from the changeling's storage.
+  void HandOverPvsOverride(Entity<ChangelingIdentityComponent> ent, ICommonSession session) // Inform another session of the entities stored for transformation.
+  bool HasFreeDisguiseSlot(Entity<ChangelingIdentityComponent?> ent) // Returns whether the changeling has space to store another disguise.
+  bool HasIdentity(Entity<ChangelingIdentityComponent?> changeling, EntityUid devoured) // Whether the given changeling has a valid identity of the given entity.
+  ChangelingIdentityData CreateIdentityData(EntityUid identity, EntityUid original) // Creates a ChangelingIdentityData for given entities.
+  void UpdateIdentityData(ChangelingIdentityData data, EntityUid? identity, EntityUid original) // Updates an existing identity data with information from a new identity and original ent...
+  bool TryGetDataFromIdentity(Entity<ChangelingIdentityComponent?> ent, EntityUid identity, [NotNullWhen(true)] out ChangelingIdentityData? identityData) // Fetches the relevant ChangelingIdentityData from an entity's ChangelingIdentityComponen...
+  bool TryGetDataFromOriginal(Entity<ChangelingIdentityComponent?> ent, EntityUid original, [NotNullWhen(true)] out ChangelingIdentityData? identityData) // Fetches the relevant ChangelingIdentityData from an entity's ChangelingIdentityComponen...
+  bool TryGetCurrentIdentityData(Entity<ChangelingIdentityComponent?> ent, [NotNullWhen(true)] out ChangelingIdentityData? identityData) // Fetches the ChangelingIdentityData from an entity's ChangelingIdentityComponent based o...
+[Client]
+  void UpdateUi(EntityUid uid)
+## Internals
+[Shared]
+  void Initialize()
+  void OnDevouredEntity(Entity<ChangelingIdentityComponent> ent, ref ChangelingDevouredEvent args)
+  void OnPlayerAttached(Entity<ChangelingIdentityComponent> ent, ref PlayerAttachedEvent args)
+  void OnPlayerDetached(Entity<ChangelingIdentityComponent> ent, ref PlayerDetachedEvent args)
+  void OnMapInit(Entity<ChangelingIdentityComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<ChangelingIdentityComponent> ent, ref ComponentShutdown args)
+  void OnDevouredShutdown(Entity<ChangelingDevouredComponent> ent, ref ComponentShutdown args)
+  void OnRecentlyDevouredMobState(Entity<RecentlyDevouredComponent> ent, ref MobStateChangedEvent args)
+  void OnStoredRemove(Entity<ChangelingStoredIdentityComponent> ent, ref ComponentRemove args)
+  void CleanupDevouredReferences(Entity<ChangelingIdentityComponent> ent)
+  void RemoveOriginalReference(Entity<ChangelingIdentityComponent> ent, EntityUid original)
+  void HandlePvsOverride(EntityUid uid, EntityUid identity)
+  void CleanupPvsOverride(Entity<ChangelingIdentityComponent> ent, ICommonSession session)
+  void EnsurePausedMap()
+[Server]
+  void Initialize()
+  void OnGetState(Entity<ChangelingIdentityComponent> entity, ref ComponentGetState args)
+[Client]
+  void Initialize()
+  void OnHandleState(Entity<ChangelingIdentityComponent> ent, ref ComponentHandleState args)

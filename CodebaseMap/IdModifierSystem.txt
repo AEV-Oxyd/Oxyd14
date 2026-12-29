@@ -1,0 +1,27 @@
+# IdModifierSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/IdModifierSystem.cs
+Deps: AccessReaderSystem _access, AccessSystem _accessSystem, ComputerCardReaderSystem _cardReaders, IPrototypeManager _proto, IdCardSystem _idCard, ItemSlotsSystem _itemSlots, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem, SharedHandsSystem _hands, SharedUserInterfaceSystem _ui, StationRecordsSystem _stationRecords
+Queries: AccessComponent _accessQuery, IdCardComponent _idCardQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: [IdModifierProgramComponent] BoundUIOpenedEvent->OnBuiOpened, [IdModifierProgramComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [IdModifierProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [IdModifierProgramComponent] ProgramActivatedEvent->OnActivated, [IdModifierProgramComponent] ProgramCardScannedEvent->OnCardScanned, [IdModifierProgramComponent] ProgramDeviceLinkReceivedEvent->OnDeviceLink, [IdModifierProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid compUid, IdModifierProgramComponent comp)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<IdModifierProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<IdModifierProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnDeviceLink(Entity<IdModifierProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnHardwareChanged(Entity<IdModifierProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnCardReaderChanged(Entity<IdModifierProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnCardScanned(Entity<IdModifierProgramComponent> ent, ref ProgramCardScannedEvent scanned)
+  void OnBuiOpened(Entity<IdModifierProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<IdModifierProgramComponent> ent, ref IdModifierActionMessage args)
+  void HandleToggleSlot(IdModifierProgramComponent comp, EntityUid compUid, EntityUid actor, int slotIndex)
+  void HandleWriteTargetIdentity(IdModifierProgramComponent comp, EntityUid compUid, EntityUid actor, string fullName, string jobTitle, string jobProtoId)
+  void HandleToggleTargetAccessTag(IdModifierProgramComponent comp, EntityUid compUid, string rawTag)
+  void HandleApplyAccFileToTarget(IdModifierProgramComponent comp, EntityUid compUid, string requestedPath)
+  void HandleBulkTargetAccess(IdModifierProgramComponent comp, EntityUid compUid, bool grant)
+  bool HasDualSlots(EntityUid compUid, out int count)
+  bool TryGetTargetCard(EntityUid compUid, out EntityUid targetCard)
+  bool TryValidateModificationContext(IdModifierProgramComponent comp, EntityUid compUid, out EntityUid targetCardUid, out HashSet<string> allowedTags, out string authName)
+  bool ResolvePrivilegedAuthority(IdModifierProgramComponent comp, EntityUid compUid, out HashSet<string> allowedTags, out string authorityName)

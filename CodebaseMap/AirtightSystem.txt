@@ -1,0 +1,16 @@
+# AirtightSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/AirtightSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, ExplosionSystem _explosionSystem, SharedMapSystem _mapSystem, SharedTransformSystem _transform
+Sub: [AirtightComponent] AnchorStateChangedEvent->OnAirtightPositionChanged, [AirtightComponent] ComponentInit->OnAirtightInit, [AirtightComponent] ComponentShutdown->OnAirtightShutdown, [AirtightComponent] MoveEvent->OnAirtightMoved
+## Public
+  void SetAirblocked(Entity<AirtightComponent> airtight, bool airblocked, TransformComponent? xform = null)
+  void UpdatePosition(Entity<AirtightComponent> ent, TransformComponent? xform = null)
+  void InvalidatePosition(Entity<MapGridComponent?> grid, Vector2i pos)
+## Internals
+  void Initialize()
+  void OnAirtightInit(Entity<AirtightComponent> airtight, ref ComponentInit args)
+  void OnAirtightShutdown(Entity<AirtightComponent> airtight, ref ComponentShutdown args)
+  void OnAirtightPositionChanged(EntityUid uid, AirtightComponent airtight, ref AnchorStateChangedEvent args)
+  void OnAirtightMoved(Entity<AirtightComponent> ent, ref MoveEvent ev)
+  AtmosDirection Rotate(AtmosDirection myDirection, Angle myAngle)

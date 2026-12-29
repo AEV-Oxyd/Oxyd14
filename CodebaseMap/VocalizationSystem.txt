@@ -1,0 +1,13 @@
+# VocalizationSystem | Vocalization
+Files:
+  [Server] Content.Server/Vocalization/Systems/VocalizationSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, ChatSystem _chat, IGameTiming _gameTiming, IRobustRandom _random
+Sub: [VocalizerComponent] MapInitEvent->OnMapInit, [VocalizerRequiresPowerComponent] TryVocalizeEvent->OnRequiresPowerTryVocalize
+Raise: TryVocalizeEvent, VocalizeEvent
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<VocalizerComponent> ent, ref MapInitEvent args)
+  void OnRequiresPowerTryVocalize(Entity<VocalizerRequiresPowerComponent> ent, ref TryVocalizeEvent args)
+  void TrySpeak(Entity<VocalizerComponent> entity)
+  void Speak(Entity<VocalizerComponent> entity, string message)
+  void Update(float frameTime)

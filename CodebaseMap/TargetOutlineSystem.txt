@@ -1,0 +1,13 @@
+# TargetOutlineSystem | Outline
+Files:
+  [Client] Content.Client/Outline/TargetOutlineSystem.cs
+Deps: EntityLookupSystem _lookup, EntityWhitelistSystem _whitelistSystem, IEyeManager _eyeManager, IGameTiming _timing, IInputManager _inputManager, IPlayerManager _playerManager, SharedInteractionSystem _interactionSystem, SharedTransformSystem _transformSystem, SpriteSystem _sprite
+Queries: SpriteComponent _spriteQuery
+## Public
+  void Disable()
+  void Enable(float? range, bool checkObstructions, Func<EntityUid, bool>? predicate, EntityWhitelist? whitelist, EntityWhitelist? blacklist, CancellableEntityEventArgs? validationEvent)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void HighlightTargets()
+  void RemoveHighlights()

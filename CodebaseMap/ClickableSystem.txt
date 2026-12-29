@@ -1,0 +1,8 @@
+# ClickableSystem | Clickable
+Files:
+  [Client] Content.Client/Clickable/ClickableSystem.cs
+Deps: IClickMapManager _clickMapManager, SharedTransformSystem _transforms, SpriteSystem _sprites
+Queries: ClickableComponent _clickableQuery, FadingSpriteComponent _fadingSpriteQuery, TransformComponent _xformQuery
+## Public
+  bool CheckClick(Entity<ClickableComponent?, SpriteComponent, TransformComponent?, FadingSpriteComponent?> entity, Vector2 worldPos, IEye eye, bool excludeFaded, out int drawDepth, out uint renderOrder, out float bottom) // Used to check whether a click worked. Will first check if the click falls inside of som...
+  bool CheckDirBound(Entity<ClickableComponent, SpriteComponent> entity, Angle relativeRotation, Vector2 localPos)

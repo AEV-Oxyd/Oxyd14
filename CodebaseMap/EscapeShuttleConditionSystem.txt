@@ -1,0 +1,9 @@
+# EscapeShuttleConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/EscapeShuttleConditionSystem.cs
+Deps: EmergencyShuttleSystem _emergencyShuttle, SharedCuffableSystem _cuffable, SharedMindSystem _mind
+Sub: [EscapeShuttleConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, EscapeShuttleConditionComponent comp, ref ObjectiveGetProgressEvent args)
+  float GetProgress(EntityUid mindId, MindComponent mind)

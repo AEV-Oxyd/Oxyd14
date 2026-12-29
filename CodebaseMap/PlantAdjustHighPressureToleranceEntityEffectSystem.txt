@@ -1,0 +1,6 @@
+# PlantAdjustHighPressureToleranceEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAdjustHighPressureToleranceEntityEffectSystem.cs
+Deps: PlantHolderSystem _plantHolder, SharedPlantAtmosphericSystem _plantAtmospheric
+## Internals
+  [protected] void Effect(Entity<PlantAtmosphericComponent> entity, ref EntityEffectEvent<PlantAdjustHighPressureTolerance> args)

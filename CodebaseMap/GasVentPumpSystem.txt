@@ -1,0 +1,24 @@
+# GasVentPumpSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, DeviceLinkSystem _signalSystem, DeviceNetworkSystem _deviceNetSystem, IGameTiming _timing, ISharedAdminLogManager _adminLogger, NodeContainerSystem _nodeContainer, PowerReceiverSystem _powerReceiverSystem, SharedAmbientSoundSystem _ambientSoundSystem, SharedAppearanceSystem _appearance, SharedDoAfterSystem _doAfterSystem, WeldableSystem _weldable
+Sub: [GasVentPumpComponent] AtmosAlarmEvent->OnAtmosAlarm, [GasVentPumpComponent] AtmosDeviceDisabledEvent->OnGasVentPumpLeaveAtmosphere, [GasVentPumpComponent] AtmosDeviceEnabledEvent->OnGasVentPumpEnterAtmosphere, [GasVentPumpComponent] AtmosDeviceUpdateEvent->OnGasVentPumpUpdated, [GasVentPumpComponent] ComponentInit->OnInit, [GasVentPumpComponent] DeviceNetworkPacketEvent<AtmosSyncPayload>->OnSyncPayload, [GasVentPumpComponent] DeviceNetworkPacketEvent<GasVentPumpSetDataPayload>->OnSetPayload, [GasVentPumpComponent] ExaminedEvent->OnExamine, [GasVentPumpComponent] GasAnalyzerScanEvent->OnAnalyzed, [GasVentPumpComponent] PowerChangedEvent->OnPowerChanged, [GasVentPumpComponent] SignalReceivedEvent->OnSignalReceived, [GasVentPumpComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived, [GasVentPumpComponent] VentScrewedDoAfterEvent->OnVentScrewed, [GasVentPumpComponent] WeldableChangedEvent->OnWeldChanged
+## Public
+  void UpdateState(EntityUid uid, GasVentPumpComponent vent, AppearanceComponent? appearance = null)
+## Internals
+  void Initialize()
+  void OnGasVentPumpUpdated(EntityUid uid, GasVentPumpComponent vent, ref AtmosDeviceUpdateEvent args)
+  void OnGasVentPumpLeaveAtmosphere(EntityUid uid, GasVentPumpComponent component, ref AtmosDeviceDisabledEvent args)
+  void OnGasVentPumpEnterAtmosphere(EntityUid uid, GasVentPumpComponent component, ref AtmosDeviceEnabledEvent args)
+  void OnAtmosAlarm(EntityUid uid, GasVentPumpComponent component, AtmosAlarmEvent args)
+  void OnPowerChanged(EntityUid uid, GasVentPumpComponent component, ref PowerChangedEvent args)
+  void OnSyncPayload(Entity<GasVentPumpComponent> ent, ref DeviceNetworkPacketEvent<AtmosSyncPayload> args)
+  void OnSetPayload(Entity<GasVentPumpComponent> ent, ref DeviceNetworkPacketEvent<GasVentPumpSetDataPayload> args)
+  void OnInit(EntityUid uid, GasVentPumpComponent component, ComponentInit args)
+  void OnSignalReceived(EntityUid uid, GasVentPumpComponent component, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<GasVentPumpComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void OnExamine(EntityUid uid, GasVentPumpComponent component, ExaminedEvent args)
+  void OnAnalyzed(EntityUid uid, GasVentPumpComponent component, GasAnalyzerScanEvent args)
+  void OnWeldChanged(EntityUid uid, GasVentPumpComponent component, ref WeldableChangedEvent args)
+  void OnGetVerbs(Entity<GasVentPumpComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnVentScrewed(EntityUid uid, GasVentPumpComponent component, VentScrewedDoAfterEvent args)

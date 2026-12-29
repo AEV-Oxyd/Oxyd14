@@ -1,0 +1,11 @@
+# DeployFoldableSystem | Foldable
+Files:
+  [Shared] Content.Shared/Foldable/DeployFoldableSystem.cs
+Deps: AnchorableSystem _anchorable, FoldableSystem _foldable, SharedHandsSystem _hands, SharedPopupSystem _popup
+Sub: [DeployFoldableComponent] AfterInteractEvent->OnAfterInteract, [DeployFoldableComponent] CanDragEvent->OnCanDrag, [DeployFoldableComponent] CanDropDraggedEvent->OnCanDropDragged, [DeployFoldableComponent] DragDropDraggedEvent->OnDragDropDragged
+## Internals
+  void Initialize()
+  void OnCanDropDragged(Entity<DeployFoldableComponent> ent, ref CanDropDraggedEvent args)
+  void OnDragDropDragged(Entity<DeployFoldableComponent> ent, ref DragDropDraggedEvent args)
+  void OnCanDrag(Entity<DeployFoldableComponent> ent, ref CanDragEvent args)
+  void OnAfterInteract(Entity<DeployFoldableComponent> ent, ref AfterInteractEvent args)

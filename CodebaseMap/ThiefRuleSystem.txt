@@ -1,0 +1,9 @@
+# ThiefRuleSystem | GameTicking
+Files:
+  [Shared] Content.Shared/GameTicking/Rules/ThiefRuleSystem.cs
+Deps: AntagSelectionSystem _antag
+Sub: [ThiefRoleComponent] GetBriefingEvent->OnGetBriefing, [ThiefRuleComponent] AfterAntagEntitySelectedEvent->AfterAntagSelected
+## Internals
+  void AfterAntagSelected(Entity<ThiefRuleComponent> mindId, ref AfterAntagEntitySelectedEvent args)
+  void OnGetBriefing(Entity<ThiefRoleComponent> role, ref GetBriefingEvent args)
+  string MakeBriefing(EntityUid ent)

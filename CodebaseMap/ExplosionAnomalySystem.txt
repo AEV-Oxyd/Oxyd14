@@ -1,0 +1,8 @@
+# ExplosionAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/ExplosionAnomalySystem.cs
+Deps: ExplosionSystem _boom
+Sub: [ExplosionAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnSupercritical(EntityUid uid, ExplosionAnomalyComponent component, ref AnomalySupercriticalEvent args)

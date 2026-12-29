@@ -1,0 +1,10 @@
+# MumbleAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/MumbleAccentSystem.cs
+Deps: ReplacementAccentSystem _replacement, SharedChatSystem _chat
+Sub: [MumbleAccentComponent] EmoteEvent->OnEmote
+## Public
+  string Accentuate(string message, Entity<MumbleAccentComponent>? ent = null)
+## Internals
+  void Initialize()
+  void OnEmote(Entity<MumbleAccentComponent> ent, ref EmoteEvent args)

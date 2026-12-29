@@ -1,0 +1,10 @@
+# PlayerSystem (PlayerSystem, SharedPlayerSystem) | Players
+Files:
+  [Shared] Content.Shared/Players/SharedPlayerSystem.cs
+  [Server] Content.Server/Players/PlayerSystem.cs
+  [Client] Content.Client/Players/PlayerSystem.cs
+## Public
+[Server]
+  ContentPlayerData? ContentData(ICommonSession? session)
+[Client]
+  ContentPlayerData? ContentData(ICommonSession? session)

@@ -1,0 +1,6 @@
+# SatiationEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Body/SatiationEntityConditionSystem.cs
+Deps: SatiationSystem _satiation
+## Internals
+  [protected] void Condition(Entity<SatiationComponent> entity, ref EntityConditionEvent<SatiationCondition> args)

@@ -1,0 +1,6 @@
+# AdjustReagentEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Solution/AdjustReagentEntityEffectSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainer
+## Internals
+  [protected] void Effect(Entity<SolutionComponent> entity, ref EntityEffectEvent<AdjustReagent> args)

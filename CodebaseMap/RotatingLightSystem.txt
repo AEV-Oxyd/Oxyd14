@@ -1,0 +1,19 @@
+# RotatingLightSystem (RotatingLightSystem, SharedRotatingLightSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/SharedRotatingLightSystem.cs
+  [Server] Content.Server/Light/EntitySystems/RotatingLightSystem.cs
+  [Client] Content.Client/Light/EntitySystems/RotatingLightSystem.cs
+Deps: AnimationPlayerSystem _animations
+Sub: [RotatingLightComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState, [RotatingLightComponent] AnimationCompletedEvent->OnAnimationComplete, [RotatingLightComponent] ComponentStartup->OnStartup, [RotatingLightComponent] PointLightToggleEvent->OnLightToggle
+## Public
+  void PlayAnimation(EntityUid uid, RotatingLightComponent? comp = null, AnimationPlayerComponent? player = null) // Play the light rotation animation.
+## Internals
+[Server]
+  void Initialize()
+  void OnLightToggle(EntityUid uid, RotatingLightComponent comp, PointLightToggleEvent args)
+[Client]
+  Animation GetAnimation(float speed)
+  void Initialize()
+  void OnStartup(EntityUid uid, RotatingLightComponent comp, ComponentStartup args)
+  void OnAfterAutoHandleState(EntityUid uid, RotatingLightComponent comp, ref AfterAutoHandleStateEvent args)
+  void OnAnimationComplete(EntityUid uid, RotatingLightComponent comp, AnimationCompletedEvent args)

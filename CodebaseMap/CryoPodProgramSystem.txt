@@ -1,0 +1,19 @@
+# CryoPodProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/CryoPodProgramSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, CryoPodSystem _cryoPod, NetworkRouterSystem _router, OxydComputerSystem _computer, PowerReceiverSystem _power, SharedInteractionSystem _interaction, SharedUserInterfaceSystem _ui
+Queries: CryoPodComponent _cryoQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: CryoPodUpdatedEvent->OnCryoPodUpdated, [CryoPodProgramComponent] ProgramActivatedEvent->OnActivated, [CryoPodProgramComponent] ProgramDeviceLinkReceivedEvent->OnCryoDeviceLink, [CryoPodProgramComponent] ProgramStartupEvent->OnStartup
+## Internals
+  void Initialize()
+  void OnStartup(Entity<CryoPodProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<CryoPodProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnCryoDeviceLink(Entity<CryoPodProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnCryoPodUpdated(CryoPodUpdatedEvent ev)
+  void OnBuiOpened(Entity<CryoPodProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<CryoPodProgramComponent> ent, ref CryoPodProgramActionMessage args)
+  bool IsTargetingLocalHost(EntityUid compUid, CryoPodProgramComponent comp)
+  void RequestLocalStatus(EntityUid compUid, CryoPodProgramComponent comp, EntityUid? actor = null)
+  void SendLocalCryoDeviceLink(EntityUid compUid, CryoPodProgramComponent comp, string cmd, string arg, EntityUid? actor, ComputerPacket pkt)
+  bool TryResolveTarget(EntityUid compUid, OxydComputerComponent cComp, CryoPodProgramComponent comp, out EntityUid targetUid, out CryoPodComponent cryoPod)
+  void UpdateUi(EntityUid progUid, EntityUid compUid, CryoPodProgramComponent comp)

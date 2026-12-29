@@ -1,0 +1,12 @@
+# HideLayerClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/HideLayerClothingSystem.cs
+Deps: IGameTiming _timing, SharedHideableHumanoidLayersSystem _hideableHumanoidLayers
+Sub: [HideLayerClothingComponent] ClothingGotEquippedEvent->OnHideGotEquipped, [HideLayerClothingComponent] ClothingGotUnequippedEvent->OnHideGotUnequipped, [HideLayerClothingComponent] ItemMaskToggledEvent->OnHideToggled
+## Internals
+  void Initialize()
+  void OnHideToggled(Entity<HideLayerClothingComponent> ent, ref ItemMaskToggledEvent args)
+  void OnHideGotEquipped(Entity<HideLayerClothingComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnHideGotUnequipped(Entity<HideLayerClothingComponent> ent, ref ClothingGotUnequippedEvent args)
+  void SetLayerVisibility(Entity<HideLayerClothingComponent?, ClothingComponent?> clothing, Entity<HideableHumanoidLayersComponent?> user, bool hideLayers)
+  bool IsEnabled(Entity<HideLayerClothingComponent, ClothingComponent> clothing)

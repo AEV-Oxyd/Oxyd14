@@ -1,0 +1,15 @@
+# BundleVisualiserSystem | _Oxyd/Frameworks
+Files:
+  [Client] Content.Client/_Oxyd/Frameworks/Bundle/BundleVisualiserSystem.cs
+Deps: ContainerSystem _containers, OxydPredContainerSystem _predCont
+Sub: [BundleComponent] AfterAutoHandleStateEvent->OnBundleAfterState, [BundleComponent] ComponentStartup->OnBundleStartup
+## Public
+  void MarkDirty(EntityUid uid)
+## Internals
+  void Initialize()
+  [protected] void OnAppearanceChange(EntityUid uid, BundableComponent component, ref AppearanceChangeEvent args)
+  void FrameUpdate(float frameTime)
+  void OnBundleStartup(Entity<BundleComponent> ent, ref ComponentStartup args)
+  void OnBundleAfterState(Entity<BundleComponent> ent, ref AfterAutoHandleStateEvent args)
+  void RebuildBundleSprite(Entity<SpriteComponent> target)
+  Vector2 ComputeDeterministicOffset(NetEntity bundle, NetEntity item)

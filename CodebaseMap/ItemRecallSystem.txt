@@ -1,0 +1,18 @@
+# ItemRecallSystem (ItemRecallSystem, SharedItemRecallSystem) | ItemRecall
+Files:
+  [Shared] Content.Shared/ItemRecall/SharedItemRecallSystem.cs
+  [Server] Content.Server/ItemRecall/ItemRecallSystem.cs
+  [Client] Content.Client/ItemRecall/ItemRecallSystem.cs
+Deps: ISharedPlayerManager _player, MetaDataSystem _metaData, SharedActionsSystem _actions, SharedHandsSystem _hands, SharedPopupSystem _popups, SharedProjectileSystem _proj, SharedPvsOverrideSystem _pvs
+Sub: [ItemRecallComponent] MapInitEvent->OnMapInit, [ItemRecallComponent] OnItemRecallActionEvent->OnItemRecallActionUse, [RecallMarkerComponent] ComponentShutdown->OnRecallMarkerShutdown
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ItemRecallComponent> ent, ref MapInitEvent args)
+  void OnItemRecallActionUse(Entity<ItemRecallComponent> ent, ref OnItemRecallActionEvent args)
+  void RecallItem(Entity<RecallMarkerComponent?> ent)
+  void OnRecallMarkerShutdown(Entity<RecallMarkerComponent> ent, ref ComponentShutdown args)
+  void TryMarkItem(Entity<ItemRecallComponent> ent, EntityUid item)
+  void TryUnmarkItem(EntityUid item)
+  void UpdateActionAppearance(Entity<ActionComponent, ItemRecallComponent> action)
+  void AddToPvsOverride(EntityUid uid, EntityUid user)
+  void RemoveFromPvsOverride(EntityUid uid, EntityUid user)

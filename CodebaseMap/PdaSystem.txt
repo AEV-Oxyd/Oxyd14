@@ -1,0 +1,38 @@
+# PdaSystem (PdaSystem, SharedPdaSystem) | PDA
+Files:
+  [Shared] Content.Shared/PDA/SharedPdaSystem.cs
+  [Server] Content.Server/PDA/PdaSystem.cs
+Deps: DeviceLinkSystem _deviceLink, IdCardSystem _idCard, InstrumentSystem _instrument, ItemSlotsSystem ItemSlotsSystem, RingerSystem _ringer, ServerStationSystem _station, SharedAppearanceSystem Appearance, SharedContainerSystem _container, SharedInteractionSystem _interaction, SharedJobStatusSystem _jobStatus, StoreSystem _store, UnpoweredFlashlightSystem _unpoweredFlashlight
+Sub: AlertLevelChangedEvent->OnAlertLevelChanged, EntityRenamedEvent->OnEntityRenamed, StationRenamedEvent->OnStationRenamed, [PdaComponent] ComponentInit->OnComponentInit, [PdaComponent] ComponentRemove->OnComponentRemove, [PdaComponent] EntInsertedIntoContainerMessage->OnItemInserted, [PdaComponent] EntRemovedFromContainerMessage->OnItemRemoved, [PdaComponent] GetAdditionalAccessEvent->OnGetAdditionalAccess, [PdaComponent] LightToggleEvent->OnLightToggle, [PdaComponent] SignalReceivedEvent->OnPdaSignalReceived
+## Public
+[Shared]
+  [protected] void OnComponentInit(EntityUid uid, PdaComponent pda, ComponentInit args)
+  [protected] void OnItemInserted(EntityUid uid, PdaComponent pda, EntInsertedIntoContainerMessage args)
+  [protected] void OnItemRemoved(EntityUid uid, PdaComponent pda, EntRemovedFromContainerMessage args)
+  void SetOwner(EntityUid uid, PdaComponent pda, EntityUid idCard, string? ownerName)
+  void NotifyHardwareStateChanged(EntityUid uid, PdaComponent? pda = null)
+[Server]
+  bool TryGetUnlockedStore(EntityUid uid, [NotNullWhen(true)] out EntityUid? store)
+  void NotifyHardwareStateChanged(EntityUid uid, PdaComponent? pda = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnComponentRemove(EntityUid uid, PdaComponent pda, ComponentRemove args)
+  void OnGetAdditionalAccess(EntityUid uid, PdaComponent component, ref GetAdditionalAccessEvent args)
+  [protected] void UpdatePdaAppearance(EntityUid uid, PdaComponent pda)
+[Server]
+  void Initialize()
+  void OnPdaSignalReceived(Entity<PdaComponent> ent, ref SignalReceivedEvent args)
+  void OnPdaDeviceLinkPayload(Entity<PdaComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void OnPdaPacketSignalReceived(Entity<PdaComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void HandlePdaPortCommand(Entity<PdaComponent> ent, string port, string cmd, EntityUid? actor)
+  void TryEjectPdaSlot(EntityUid pdaUid, string slotId, EntityUid? actor)
+  bool IsHeldOrWornByUser(EntityUid entity, EntityUid user)
+  [protected] void OnItemInserted(EntityUid uid, PdaComponent pda, EntInsertedIntoContainerMessage args)
+  [protected] void OnItemRemoved(EntityUid uid, PdaComponent pda, EntRemovedFromContainerMessage args)
+  void OnLightToggle(EntityUid uid, PdaComponent pda, LightToggleEvent args)
+  void OnStationRenamed(StationRenamedEvent ev)
+  void OnAlertLevelChanged(ref AlertLevelChangedEvent args)
+  void OnEntityRenamed(ref EntityRenamedEvent ev)
+  void OnRelayedEventToIdCard<T>(Entity<PdaComponent> ent, ref InventoryRelayedEvent<T> args)
+  void UpdateStationDataOnAllPdas()

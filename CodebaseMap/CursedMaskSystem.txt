@@ -1,0 +1,20 @@
+# CursedMaskSystem (CursedMaskSystem, SharedCursedMaskSystem) | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/SharedCursedMaskSystem.cs
+  [Server] Content.Server/Clothing/Systems/CursedMaskSystem.cs
+Deps: GhostSystem _ghostSystem, HTNSystem _htn, IAdminLogManager _adminLog, IGameTiming _timing, MindSystem _mind, MovementSpeedModifierSystem _movementSpeedModifier, NPCSystem _npc, NpcFactionSystem _npcFaction, PopupSystem _popup, SharedAppearanceSystem _appearance
+Sub: [CursedMaskComponent] ClothingGotEquippedEvent->OnClothingEquip, [CursedMaskComponent] ClothingGotUnequippedEvent->OnClothingUnequip, [CursedMaskComponent] ExaminedEvent->OnExamine
+## Public
+  [protected] void OnClothingUnequip(Entity<CursedMaskComponent> ent, ref ClothingGotUnequippedEvent args)
+  [protected] void TryTakeover(Entity<CursedMaskComponent> ent, EntityUid wearer)
+## Internals
+[Shared]
+  void Initialize()
+  void OnClothingEquip(Entity<CursedMaskComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnExamine(Entity<CursedMaskComponent> ent, ref ExaminedEvent args)
+  void OnMovementSpeedModifier(Entity<CursedMaskComponent> ent, ref InventoryRelayedEvent<RefreshMovementSpeedModifiersEvent> args)
+  void OnModifyDamage(Entity<CursedMaskComponent> ent, ref InventoryRelayedEvent<DamageModifyEvent> args)
+  [protected] void RandomizeCursedMask(Entity<CursedMaskComponent> ent, EntityUid wearer)
+[Server]
+  [protected] void TryTakeover(Entity<CursedMaskComponent> ent, EntityUid wearer)
+  [protected] void OnClothingUnequip(Entity<CursedMaskComponent> ent, ref ClothingGotUnequippedEvent args)

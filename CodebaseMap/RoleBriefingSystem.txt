@@ -1,0 +1,7 @@
+# RoleBriefingSystem | Roles
+Files:
+  [Server] Content.Server/Roles/RoleBriefingSystem.cs
+Sub: [RoleBriefingComponent] GetBriefingEvent->OnGetBriefing
+## Internals
+  void Initialize()
+  void OnGetBriefing(EntityUid uid, RoleBriefingComponent comp, ref GetBriefingEvent args)

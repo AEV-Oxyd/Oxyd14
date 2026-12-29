@@ -1,0 +1,25 @@
+# QuickDialogSystem | Administration
+Files:
+  [Server] Content.Server/Administration/QuickDialogSystem.{cs, OpenDialog.cs}
+  [Client] Content.Client/Administration/QuickDialogSystem.cs
+Deps: IPlayerManager _playerManager
+Sub: QuickDialogOpenEvent->OpenDialog, QuickDialogResponseEvent->Handler
+Raise: QuickDialogOpenEvent, QuickDialogResponseEvent
+## Public
+  void OpenDialog<T1>(ICommonSession session, string title, string prompt, Action<T1> okAction, Action? cancelAction = null) // Opens a dialog for the given client, allowing them to enter in the desired data.
+  void OpenDialog<T1, T2>(ICommonSession session, string title, string prompt1, string prompt2, Action<T1, T2> okAction, Action? cancelAction = null) // Opens a dialog for the given client, allowing them to enter in the desired data.
+  void OpenDialog<T1, T2, T3>(ICommonSession session, string title, string prompt1, string prompt2, string prompt3, Action<T1, T2, T3> okAction, Action? cancelAction = null) // Opens a dialog for the given client, allowing them to enter in the desired data.
+  void OpenDialog<T1, T2, T3, T4>(ICommonSession session, string title, string prompt1, string prompt2, string prompt3, string prompt4, Action<T1, T2, T3, T4> okAction, Action? cancelAction = null) // Opens a dialog for the given client, allowing them to enter in the desired data.
+## Internals
+[Server]
+  void Initialize()
+  void Shutdown()
+  void Handler(QuickDialogResponseEvent msg, EntitySessionEventArgs args)
+  int GetDialogId()
+  void PlayerManagerOnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void OpenDialogInternal(ICommonSession session, string title, List<QuickDialogEntry> entries, QuickDialogButtonFlag buttons, Action<QuickDialogResponseEvent> okAction, Action cancelAction)
+  bool TryParseQuickDialog<T>(QuickDialogEntryType entryType, string input, [NotNullWhen(true)] out T? output)
+  QuickDialogEntryType TypeToEntryType(Type T)
+[Client]
+  void Initialize()
+  void OpenDialog(QuickDialogOpenEvent ev)

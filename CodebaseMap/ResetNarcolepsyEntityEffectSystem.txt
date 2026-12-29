@@ -1,0 +1,6 @@
+# ResetNarcolepsyEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/ResetNarcolepsyEntityEffectSystem.cs
+Deps: NarcolepsySystem _narcolepsy
+## Internals
+  [protected] void Effect(Entity<NarcolepsyComponent> entity, ref EntityEffectEvent<ResetNarcolepsy> args)

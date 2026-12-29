@@ -1,0 +1,8 @@
+# SelfUnremovableClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/SelfUnremovableClothingSystem.cs
+Sub: [SelfUnremovableClothingComponent] BeingUnequippedAttemptEvent->OnUnequip, [SelfUnremovableClothingComponent] ExaminedEvent->OnUnequipMarkup
+## Internals
+  void Initialize()
+  void OnUnequip(Entity<SelfUnremovableClothingComponent> selfUnremovableClothing, ref BeingUnequippedAttemptEvent args)
+  void OnUnequipMarkup(Entity<SelfUnremovableClothingComponent> selfUnremovableClothing, ref ExaminedEvent args)

@@ -1,0 +1,16 @@
+# ClientLimbTargetSystem | _Oxyd/Limbs
+Files:
+  [Client] Content.Client/_Oxyd/Limbs/ClientLimbTargetSystem.cs
+Deps: IConfigurationManager _cfg, IPlayerManager _playerManager, IUserInterfaceManager _uiManager, SharedHandsSystem _hands
+## Public
+  OxydLimb GetTargetLimbs(EntityUid? target)
+  OxydLimb GetSelfTarget()
+  OxydLimb GetOtherTarget()
+  OxydLimb ResolveUsingLimbs(EntityUid? user = null, bool consumeAutoReset = true) // Resolves the limb(s) the user is acting with: If SelfTarget is set to anything other th...
+  bool TryGetSingleOtherTarget(out OxydLimb singleLimb) // Resolves a strictly single limb for interactions that forbid multi-limb targets (e.g.,...
+  OxydLimb GetSingleOtherTarget(OxydLimb fallback = OxydLimb.Chest)
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnZoneChanged(ZoneSelectorKind kind, OxydLimb limbs)
+  OxydLimb ResolveActiveHandLimb(EntityUid user)

@@ -1,0 +1,21 @@
+# DrunkSystem (DrunkSystem, SharedDrunkSystem) | Drunk
+Files:
+  [Shared] Content.Shared/Drunk/SharedDrunkSystem.cs
+  [Client] Content.Client/Drunk/DrunkSystem.cs
+Deps: IOverlayManager _overlayMan, IPlayerManager _player, IRobustRandom _random, StatusEffectsSystem Status
+Sub: [DrunkStatusEffectComponent] StatusEffectAppliedEvent->OnStatusApplied, [DrunkStatusEffectComponent] StatusEffectRemovedEvent->OnStatusRemoved, [LightweightDrunkComponent] DrunkEvent->OnLightweightDrinking
+Raise: DrunkEvent
+## Public
+  void TryApplyDrunkenness(EntityUid uid, TimeSpan boozePower)
+  void TryRemoveDrunkenness(EntityUid uid)
+  void TryRemoveDrunkennessTime(EntityUid uid, TimeSpan boozePower)
+## Internals
+[Shared]
+  void Initialize()
+  void OnLightweightDrinking(Entity<LightweightDrunkComponent> entity, ref DrunkEvent args)
+[Client]
+  void Initialize()
+  void OnStatusApplied(Entity<DrunkStatusEffectComponent> entity, ref StatusEffectAppliedEvent args)
+  void OnStatusRemoved(Entity<DrunkStatusEffectComponent> entity, ref StatusEffectRemovedEvent args)
+  void OnPlayerAttached(Entity<DrunkStatusEffectComponent> entity, ref StatusEffectRelayedEvent<LocalPlayerAttachedEvent> args)
+  void OnPlayerDetached(Entity<DrunkStatusEffectComponent> entity, ref StatusEffectRelayedEvent<LocalPlayerDetachedEvent> args)

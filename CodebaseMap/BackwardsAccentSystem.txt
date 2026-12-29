@@ -1,0 +1,5 @@
+# BackwardsAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/BackwardsAccentSystem.cs
+## Public
+  string Accentuate(string message, Entity<BackwardsAccentComponent>? ent = null)

@@ -1,0 +1,33 @@
+# DeviceNetworkSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/DeviceNetworkSystem.{cs, API.cs, Net.cs}
+Deps: IPrototypeManager _protoMan, IRobustRandom _random, SharedTransformSystem _transformSystem
+Queries: DeviceNetworkComponent _deviceQuery
+Sub: [DeviceNetworkComponent] ComponentShutdown->OnNetworkShutdown, [DeviceNetworkComponent] ExaminedEvent->OnExamine, [DeviceNetworkComponent] MapInitEvent->OnMapInit
+Raise: BeforeBroadcastAttemptEvent, BeforePacketSentEvent, DeviceAddressChangedEvent
+## Public
+  bool SendPacket<T>(Entity<DeviceNetworkComponent?> ent, DeviceAddress? address, ref T data, DeviceFrequency? frequency = null, int? network = null) // Sends the given payload as a device network packet to the entity with the given address...
+  bool ConnectDevice(Entity<DeviceNetworkComponent?> ent) // Connect an entity with a DeviceNetworkComponent. Note that this will re-use an existing...
+  bool DisconnectDevice(Entity<DeviceNetworkComponent?> ent, bool preventAutoConnect = true) // Disconnect an entity with a DeviceNetworkComponent.
+  bool IsDeviceConnected(Entity<DeviceNetworkComponent?> ent) // Checks if a device is already connected to its network.
+  bool IsAddressPresent(int netId, int? address) // Checks if an address exists in the network with the given netId.
+  void SetReceiveFrequency(Entity<DeviceNetworkComponent?> ent, DeviceFrequency? frequency) // Sets the receive frequency of an entity.
+  void SetTransmitFrequency(Entity<DeviceNetworkComponent?> ent, DeviceFrequency? frequency) // Sets the transmit frequency of an entity.
+  void SetReceiveAll(Entity<DeviceNetworkComponent?> ent, bool receiveAll) // Sets the target device's ability to receive all network packets, regardless of the addr...
+  void SetAddress(Entity<DeviceNetworkComponent?> ent, DeviceAddress address) // Sets the address of the target device.
+  void SetAddressPrefix(Entity<DeviceNetworkComponent?> ent, LocId? prefix) // Sets the address prefix of the target device.
+  void RandomizeAddress(Entity<DeviceNetworkComponent?> ent) // Randomizes the address of the target device.
+  string GetAddress(Entity<DeviceNetworkComponent?> ent) // Gets the visible address as a string for the players to see.
+## Internals
+  bool AddToNetwork(Entity<DeviceNetworkComponent?> ent, DeviceNet network)
+  bool RemoveFromNetwork(Entity<DeviceNetworkComponent?> ent, DeviceNet network)
+  DeviceAddress GenerateValidAddressId(DeviceNet network)
+  void OnExamine(Entity<DeviceNetworkComponent> ent, ref ExaminedEvent args)
+  void OnMapInit(Entity<DeviceNetworkComponent> ent, ref MapInitEvent args)
+  void OnNetworkShutdown(Entity<DeviceNetworkComponent> ent, ref ComponentShutdown args)
+  bool TryGetDevice(int netId, int address, [NotNullWhen(true)] out Device? device)
+  bool TryEnsureNetwork(int netId, [NotNullWhen(true)] out DeviceNet? network)
+  bool TryGetNetwork(int netId, [NotNullWhen(true)] out DeviceNet? network)
+  void SendPacket<T>(ref DeviceNetworkPacketEvent<T> packet)
+  bool CheckRecipientsList<T>(DeviceNetworkPacketEvent<T> packet, ref HashSet<Device> recipients)
+  void SendToConnections<T>(ReadOnlySpan<Device> connections, DeviceNetworkPacketEvent<T> packet)

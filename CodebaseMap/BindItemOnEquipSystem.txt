@@ -1,0 +1,7 @@
+# BindItemOnEquipSystem | Item
+Files:
+  [Shared] Content.Shared/Item/BindItemOnEquipSystem.cs
+Sub: [BindItemOnEquipComponent] GotEquippedEvent->OnEquipped
+Raise: BindItemEvent
+## Internals
+  void OnEquipped(Entity<BindItemOnEquipComponent> ent, ref GotEquippedEvent args)

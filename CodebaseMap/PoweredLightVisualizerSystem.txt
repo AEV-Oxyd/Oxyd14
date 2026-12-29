@@ -1,0 +1,11 @@
+# PoweredLightVisualizerSystem | Light
+Files:
+  [Client] Content.Client/Light/Visualizers/PoweredLightVisualizerSystem.cs
+Deps: IRobustRandom _random, SharedAudioSystem _audio
+Sub: [PoweredLightVisualsComponent] AnimationCompletedEvent->OnAnimationCompleted
+## Internals
+  void Initialize()
+  [protected] void OnAppearanceChange(EntityUid uid, PoweredLightVisualsComponent comp, ref AppearanceChangeEvent args)
+  void OnAnimationCompleted(EntityUid uid, PoweredLightVisualsComponent comp, AnimationCompletedEvent args)
+  void SetBlinkingAnimation(EntityUid uid, bool shouldBeBlinking, PoweredLightVisualsComponent comp)
+  Animation BlinkingAnimation(PoweredLightVisualsComponent comp)

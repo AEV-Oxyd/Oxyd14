@@ -1,0 +1,8 @@
+# AntiRotOnBuckleSystem | Buckle
+Files:
+  [Server] Content.Server/Buckle/Systems/AntiRotOnBuckleSystem.cs
+Sub: [AntiRotOnBuckleComponent] PowerChangedEvent->OnPowerChanged, [BuckleComponent] IsRottingEvent->OnIsRotting
+## Internals
+  void Initialize()
+  void OnIsRotting(EntityUid uid, BuckleComponent buckle, ref IsRottingEvent args)
+  void OnPowerChanged(EntityUid uid, AntiRotOnBuckleComponent component, ref PowerChangedEvent args)

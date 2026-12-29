@@ -1,0 +1,82 @@
+# ResearchSystem (ResearchSystem, SharedResearchSystem) | Research
+Files:
+  [Shared] Content.Shared/Research/Systems/SharedResearchSystem.cs
+  [Server] Content.Server/Research/Systems/ResearchSystem.{cs, Client.cs, Console.cs, PointSource.cs, Server.cs, Technology.cs}
+Deps: AccessReaderSystem _accessReader, DataServerSystem _dataServer, EmagSystem _emag, EntityLookupSystem _lookup, IAdminLogManager _adminLog, IGameTiming _timing, IRobustRandom _random, IdentitySystem _identity, NetworkRouterSystem _router, RadioSystem _radio, SharedFileSystemSystem _fileSystem, SharedLatheSystem _lathe, SharedPopupSystem _popup, UserInterfaceSystem _uiSystem
+Sub: [ResearchClientComponent] AnchorStateChangedEvent->OnClientAnchorStateChanged, [ResearchClientComponent] BoundUIOpenedEvent->OnClientUIOpen, [ResearchClientComponent] ComponentShutdown->OnClientShutdown, [ResearchClientComponent] ConsoleServerSelectionMessage->OnConsoleSelect, [ResearchClientComponent] MapInitEvent->OnClientMapInit, [ResearchClientComponent] ResearchClientServerDeselectedMessage->OnClientDeselected, [ResearchClientComponent] ResearchClientServerSelectedMessage->OnClientSelected, [ResearchClientComponent] ResearchClientSyncMessage->OnClientSyncMessage, [ResearchClientComponent] ResearchRegistrationChangedEvent->OnClientRegistrationChanged, [ResearchConsoleComponent] BeforeActivatableUIOpenEvent->OnConsoleBeforeUiOpened, [ResearchConsoleComponent] ConsoleUnlockTechnologyMessage->OnConsoleUnlock, [ResearchConsoleComponent] GotEmaggedEvent->OnEmagged, [ResearchConsoleComponent] ResearchRegistrationChangedEvent->OnConsoleRegistrationChanged, [ResearchConsoleComponent] ResearchServerPointsChangedEvent->OnPointsChanged, [ResearchConsoleComponent] TechnologyDatabaseModifiedEvent->OnConsoleDatabaseModified, [ResearchConsoleComponent] TechnologyDatabaseSynchronizedEvent->OnConsoleDatabaseSynchronized, [ResearchPointSourceComponent] ResearchServerGetPointsPerSecondEvent->OnGetPointsPerSecond, [ResearchServerComponent] ComponentShutdown->OnServerShutdown, [ResearchServerComponent] ComponentStartup->OnServerStartup, [ResearchServerComponent] TechnologyDatabaseModifiedEvent->OnServerDatabaseModified, [TechnologyDatabaseComponent] MapInitEvent->OnMapInit, [TechnologyDatabaseComponent] ResearchRegistrationChangedEvent->OnDatabaseRegistrationChanged
+Raise: ResearchServerPointsChangedEvent, ResearchServerUpdatedEvent, TechnologyDatabaseModifiedEvent
+## Public
+[Shared]
+  void UpdateTechnologyCards(EntityUid uid, TechnologyDatabaseComponent? component = null)
+  List<TechnologyPrototype> GetAvailableTechnologies(EntityUid uid, TechnologyDatabaseComponent? component = null)
+  List<TechnologyPrototype> GetAvailableTechnologies(IReadOnlyCollection<ProtoId<TechDisciplinePrototype>> supportedDisciplines, IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies, ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+  bool IsTechnologyAvailable(TechnologyDatabaseComponent component, TechnologyPrototype tech, Dictionary<string, int>? disciplineTiers = null)
+  bool IsTechnologyAvailable(IReadOnlyCollection<ProtoId<TechDisciplinePrototype>> supportedDisciplines, IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies, TechnologyPrototype tech, Dictionary<string, int>? disciplineTiers = null, ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+  Dictionary<string, int> GetDisciplineTiers(TechnologyDatabaseComponent component)
+  Dictionary<string, int> GetDisciplineTiers(IReadOnlyCollection<ProtoId<TechDisciplinePrototype>> supportedDisciplines, IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies, ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+  int GetHighestDisciplineTier(TechnologyDatabaseComponent component, string disciplineId)
+  int GetHighestDisciplineTier(IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies, string disciplineId, ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+  int GetHighestDisciplineTier(TechnologyDatabaseComponent component, TechDisciplinePrototype techDiscipline)
+  int GetHighestDisciplineTier(IReadOnlyCollection<ProtoId<TechnologyPrototype>> unlockedTechnologies, TechDisciplinePrototype techDiscipline, ProtoId<TechDisciplinePrototype>? mainDiscipline = null)
+  FormattedMessage GetTechnologyDescription(TechnologyPrototype technology, bool includeCost = true, bool includeTier = true, bool includePrereqs = false, TechDisciplinePrototype? disciplinePrototype = null)
+  bool IsTechnologyUnlocked(EntityUid uid, TechnologyPrototype technology, TechnologyDatabaseComponent? component = null) // Returns whether a technology is unlocked on this database or not.
+  bool IsTechnologyUnlocked(EntityUid uid, string technologyId, TechnologyDatabaseComponent? component = null) // Returns whether a technology is unlocked on this database or not.
+  void TrySetMainDiscipline(TechnologyPrototype prototype, EntityUid uid, TechnologyDatabaseComponent? component = null)
+  bool TryRemoveTechnology(Entity<TechnologyDatabaseComponent> entity, ProtoId<TechnologyPrototype> tech) // Removes a technology and its recipes from a technology database.
+  bool TryRemoveTechnology(Entity<TechnologyDatabaseComponent> entity, TechnologyPrototype tech) // Removes a technology and its recipes from a technology database.
+  void ClearTechs(EntityUid uid, TechnologyDatabaseComponent? comp = null) // Clear all unlocked technologies from the database.
+  void AddLatheRecipe(EntityUid uid, string recipe, TechnologyDatabaseComponent? component = null) // Adds a lathe recipe to the specified technology database without checking if it can be...
+[Server]
+  bool TryGetClientServer(EntityUid uid, [NotNullWhen(returnValue: true)] out EntityUid? server, [NotNullWhen(returnValue: true)] out ResearchServerComponent? serverComponent, ResearchClientComponent? component = null) // Tries to get the server belonging to a client
+  bool CanProduce(Entity<ResearchPointSourceComponent> source)
+  void RegisterClient(EntityUid client, EntityUid server, ResearchClientComponent? clientComponent = null, ResearchServerComponent? serverComponent = null, bool dirtyServer = true) // Registers a client to the specified server.
+  void UnregisterClient(EntityUid client, ResearchClientComponent? clientComponent = null, bool dirtyServer = true) // Unregisterse a client from its server
+  void UnregisterClient(EntityUid client, EntityUid server, ResearchClientComponent? clientComponent = null, ResearchServerComponent? serverComponent = null, bool dirtyServer = true) // Unregisters a client from its server
+  int GetPointsPerSecond(EntityUid uid, ResearchServerComponent? component = null) // Gets the amount of points generated by all the server's sources in a second.
+  void ModifyServerPoints(EntityUid uid, int points, ResearchServerComponent? component = null) // Adds a specified number of points to a server.
+  void Sync(EntityUid primaryUid, EntityUid otherUid, TechnologyDatabaseComponent? primaryDb = null, TechnologyDatabaseComponent? otherDb = null) // Syncs the primary entity's database to that of the secondary entity's database.
+  void SyncClientWithServer(EntityUid uid, TechnologyDatabaseComponent? databaseComponent = null, ResearchClientComponent? clientComponent = null) // If there's a research client component attached to the owner entity, and the research c...
+  bool UnlockTechnology(EntityUid client, string prototypeid, EntityUid user, ResearchClientComponent? component = null, TechnologyDatabaseComponent? clientDatabase = null) // Tries to add a technology to a database, checking if it is able to
+  bool UnlockTechnology(EntityUid client, TechnologyPrototype prototype, EntityUid user, ResearchClientComponent? component = null, TechnologyDatabaseComponent? clientDatabase = null) // Tries to add a technology to a database, checking if it is able to
+  void AddTechnology(EntityUid uid, string technology, TechnologyDatabaseComponent? component = null) // Adds a technology to the database without checking if it could be unlocked.
+  void AddTechnology(EntityUid uid, TechnologyPrototype technology, TechnologyDatabaseComponent? component = null) // Adds a technology to the database without checking if it could be unlocked.
+  void CreateResearchBlueprintFile(EntityUid serverUid, TechnologyPrototype technology) // Creates a local .ntrsf research blueprint file on the RnD server's hard drive containin...
+  bool CanServerUnlockTechnology(EntityUid uid, TechnologyPrototype technology, TechnologyDatabaseComponent? database = null, ResearchClientComponent? client = null) // Returns whether a technology can be unlocked on this database, taking parent technologi...
+  bool TryGetServerById(EntityUid client, int id, [NotNullWhen(true)] out EntityUid? serverUid, [NotNullWhen(true)] out ResearchServerComponent? serverComponent) // Gets a server based on its unique numeric id.
+  string[] GetServerNames(EntityUid client) // Gets the names of all the servers.
+  int[] GetServerIds(EntityUid client) // Gets the ids of all the servers
+  HashSet<Entity<ResearchServerComponent>> GetServers(EntityUid client)
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(EntityUid uid, TechnologyDatabaseComponent component, MapInitEvent args)
+[Server]
+  void InitializeClient()
+  void OnClientDeselected(EntityUid uid, ResearchClientComponent component, ResearchClientServerDeselectedMessage args)
+  void OnClientSyncMessage(EntityUid uid, ResearchClientComponent component, ResearchClientSyncMessage args)
+  void OnConsoleSelect(EntityUid uid, ResearchClientComponent component, ConsoleServerSelectionMessage args)
+  void OnClientMapInit(EntityUid uid, ResearchClientComponent component, MapInitEvent args)
+  void OnClientShutdown(EntityUid uid, ResearchClientComponent component, ref ComponentShutdown args)
+  void OnClientUIOpen(EntityUid uid, ResearchClientComponent component, BoundUIOpenedEvent args)
+  void OnClientAnchorStateChanged(Entity<ResearchClientComponent> ent, ref AnchorStateChangedEvent args)
+  void UpdateClientInterface(EntityUid uid, ResearchClientComponent? component = null)
+  void InitializeConsole()
+  void OnConsoleUnlock(EntityUid uid, ResearchConsoleComponent component, ConsoleUnlockTechnologyMessage args)
+  void OnConsoleBeforeUiOpened(EntityUid uid, ResearchConsoleComponent component, BeforeActivatableUIOpenEvent args)
+  void UpdateConsoleInterface(EntityUid uid, ResearchConsoleComponent? component = null, ResearchClientComponent? clientComponent = null)
+  void OnPointsChanged(EntityUid uid, ResearchConsoleComponent component, ref ResearchServerPointsChangedEvent args)
+  void OnConsoleRegistrationChanged(EntityUid uid, ResearchConsoleComponent component, ref ResearchRegistrationChangedEvent args)
+  void OnConsoleDatabaseModified(EntityUid uid, ResearchConsoleComponent component, ref TechnologyDatabaseModifiedEvent args)
+  void OnConsoleDatabaseSynchronized(EntityUid uid, ResearchConsoleComponent component, ref TechnologyDatabaseSynchronizedEvent args)
+  void OnEmagged(Entity<ResearchConsoleComponent> ent, ref GotEmaggedEvent args)
+  void InitializeSource()
+  void OnGetPointsPerSecond(Entity<ResearchPointSourceComponent> source, ref ResearchServerGetPointsPerSecondEvent args)
+  void InitializeServer()
+  void OnServerStartup(EntityUid uid, ResearchServerComponent component, ComponentStartup args)
+  void OnServerShutdown(EntityUid uid, ResearchServerComponent component, ref ComponentShutdown args)
+  void OnServerDatabaseModified(EntityUid uid, ResearchServerComponent component, ref TechnologyDatabaseModifiedEvent args)
+  bool CanRun(EntityUid uid)
+  void UpdateServer(EntityUid uid, int time, ResearchServerComponent? component = null)
+  void OnDatabaseRegistrationChanged(EntityUid uid, TechnologyDatabaseComponent component, ref ResearchRegistrationChangedEvent args)
+  void Initialize()
+  void Update(float frameTime)

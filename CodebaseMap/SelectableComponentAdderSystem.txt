@@ -1,0 +1,9 @@
+# SelectableComponentAdderSystem | SelectableComponentAdder
+Files:
+  [Shared] Content.Shared/SelectableComponentAdder/SelectableComponentAdderSystem.cs
+Deps: SharedPopupSystem _popup
+## Internals
+  void Initialize()
+  void OnGetVerb(Entity<SelectableComponentAdderComponent> ent, ref GetVerbsEvent<Verb> args)
+  bool CheckDisabled(EntityUid target, ComponentRegistry? registry, ComponentExistsSetting setting)
+  void AddComponents(EntityUid target, ComponentRegistry? registry, ComponentExistsSetting setting)

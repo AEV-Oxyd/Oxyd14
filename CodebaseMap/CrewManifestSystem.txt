@@ -1,0 +1,31 @@
+# CrewManifestSystem | CrewManifest
+Files:
+  [Server] Content.Server/CrewManifest/CrewManifestSystem.cs
+  [Client] Content.Client/CrewManifest/CrewManifestSystem.cs
+Deps: EuiManager _euiManager, IConfigurationManager _configManager, ServerStationSystem _stationSystem, StationRecordsSystem _recordsSystem
+Sub: GeneralRecordCreatedEvent->GeneralRecordCreated, PrototypesReloadedEventArgs->OnPrototypesReload, RecordModifiedEvent->OnRecordModified, RecordRemovedEvent->OnRecordRemoved, RequestCrewManifestMessage->OnRequestCrewManifest, RoundRestartCleanupEvent->OnRoundRestart, [CrewManifestViewerComponent] BoundUIClosedEvent->OnBoundUiClose, [CrewManifestViewerComponent] CrewManifestOpenUiMessage->OpenEuiFromBui
+Raise: RequestCrewManifestMessage
+## Public
+[Server]
+  (string name, CrewManifestEntries? entries) GetCrewManifest(EntityUid station) // Gets the crew manifest for a given station, along with the name of the station.
+  void OpenEui(EntityUid station, ICommonSession session, EntityUid? owner = null) // Opens a crew manifest EUI for a given player.
+  void CloseEui(EntityUid station, ICommonSession session, EntityUid? owner = null) // Closes an EUI for a given player.
+[Client]
+  void RequestCrewManifest(NetEntity netEntity) // Requests a crew manifest from the server.
+  int GetDepartmentOrder(string department, string jobPrototype)
+## Internals
+[Server]
+  void Initialize()
+  void OnRoundRestart(RoundRestartCleanupEvent ev)
+  void OnRequestCrewManifest(RequestCrewManifestMessage message, EntitySessionEventArgs args)
+  void GeneralRecordCreated(ref GeneralRecordCreatedEvent ev)
+  void OnRecordModified(ref RecordModifiedEvent ev)
+  void OnRecordRemoved(ref RecordRemovedEvent ev)
+  void OnBoundUiClose(EntityUid uid, CrewManifestViewerComponent component, BoundUIClosedEvent ev)
+  void UpdateEuis(EntityUid station)
+  void OpenEuiFromBui(EntityUid uid, CrewManifestViewerComponent component, CrewManifestOpenUiMessage msg)
+  void BuildCrewManifest(EntityUid station)
+[Client]
+  void Initialize()
+  void OnPrototypesReload(PrototypesReloadedEventArgs args)
+  void BuildDepartmentLookup()

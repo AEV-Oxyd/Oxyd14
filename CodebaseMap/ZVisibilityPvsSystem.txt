@@ -1,0 +1,36 @@
+# ZVisibilityPvsSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Pvs/ZVisibilityPvsSystem.cs
+Deps: ChunkEntitySystem _chunkEntities, EntityLookupSystem _lookup, IConfigurationManager _cfg, IGameTiming _timing, IPlayerManager _player, ServerZLevelsSystem _zLevels, SharedEyeSystem _eye, SharedMapSystem _map, SharedTransformSystem _transform, ViewSubscriberSystem _viewSubscriber, VisibilitySystem _visibility, ZOpeningCacheSystem _openingCache
+Queries: ActiveZViewerPvsComponent _viewerQuery, DecalChunkComponent _decalChunkQuery, EyeComponent _eyeQuery, GhostComponent _ghostQuery, MapComponent _mapQuery, MapGridComponent _gridQuery, MultiZGridDeckComponent _deckQuery, TransformComponent _xformQuery, ZLadderComponent _ladderQuery
+Sub: ExpandPvsEvent->OnExpandPvs, MultiZGridDeckChangedEvent->OnMultiZDeckChanged, PlayerAttachedEvent->OnPlayerAttached, PlayerDetachedEvent->OnPlayerDetached, PostGridSplitEvent->OnGridSplit, ZOpeningCacheChangedEvent->OnZOpeningCacheChanged, [ActiveZViewerPvsComponent] EntityTerminatingEvent->OnViewerTerminating
+## Public
+  void ForceEvaluateSession(ICommonSession session) // Forces an immediate evaluation for a specific session (useful in tests and after telepo...
+  int GetActiveApertureEyeCount(ICommonSession session, int? depthFilter = null) // Returns the number of currently subscribed Z-deck eyes for session.
+  List<(int Depth, EntityUid EyeUid, EntityUid? ParentUid, float PvsScale)> GetActiveApertureEyes(ICommonSession session) // Returns a snapshot of currently subscribed Z-deck eye metadata for inspection/testing.
+## Internals
+  void Initialize()
+  void Shutdown()
+  void Update(float frameTime)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
+  void OnPlayerAttached(PlayerAttachedEvent args)
+  void OnPlayerDetached(PlayerDetachedEvent args)
+  void OnViewerTerminating(Entity<ActiveZViewerPvsComponent> ent, ref EntityTerminatingEvent args)
+  void OnGridSplit(ref PostGridSplitEvent args)
+  void OnZOpeningCacheChanged(ref ZOpeningCacheChangedEvent args)
+  void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
+  void OnExpandPvs(ref ExpandPvsEvent args)
+  void AddGridDecalChunksToPvs(EntityUid gridUid, Vector2 anchorWorldPos, float halfExtent, ref List<EntityUid>? entities, ref HashSet<EntityUid>? addedGrids)
+  void EvaluateViewer(EntityUid viewerUid, ActiveZViewerPvsComponent viewer, TimeSpan curTime)
+  void EvaluateGridViewer(ICommonSession session, EntityUid viewerUid, ActiveZViewerPvsComponent viewer, EntityUid gridUid, MapGridComponent grid, TransformComponent anchorXform, EntityUid currentMapUid, int currentDepth, Vector2i anchorTile, int viewRadius, float deckPvsScale, TimeSpan curTime)
+  void EvaluateOffGridViewer(ICommonSession session, ActiveZViewerPvsComponent viewer, TransformComponent anchorXform, EntityUid currentMapUid, int currentDepth, float deckPvsScale, TimeSpan curTime)
+  void ActivateDeckEye(ICommonSession session, ActiveZViewerPvsComponent viewer, int targetDepth, EntityUid targetMapUid, MapId targetMapId, EntityUid? siblingGridUid, TransformComponent anchorXform, float pvsScale, TimeSpan curTime)
+  bool HasAnyStairInTileBox(EntityUid gridUid, MapGridComponent grid, ZOpeningCacheComponent cache, Vector2i anchorTile, HashSet<EntityUid> stairs, int minTileX, int minTileY, int maxTileX, int maxTileY)
+  bool HasLowerDeckWorldContent(EntityUid targetMapUid, MapId targetMapId, Box2 worldBox, EntityUid? ignoreGridUid, out bool blockedFurtherCascade)
+  PooledDeckEye EnsureDeckEye(ActiveZViewerPvsComponent viewer, int depth)
+  EntityUid SpawnDeckEyeEntity()
+  void ResetSeenFlagsForEval(ActiveZViewerPvsComponent viewer)
+  void MarkUnseenEyesInactive(ActiveZViewerPvsComponent viewer, TimeSpan curTime)
+  void PruneExpiredHysteresisEyes(ActiveZViewerPvsComponent viewer, TimeSpan curTime, bool immediate)
+  void CleanupViewerEyes(ActiveZViewerPvsComponent viewer, bool deleteEntities)
+  Box2 TransformBox(Box2 box, in Matrix3x2 matrix)

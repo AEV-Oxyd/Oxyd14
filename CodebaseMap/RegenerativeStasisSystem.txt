@@ -1,0 +1,15 @@
+# RegenerativeStasisSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/RegenerativeStasisSystem.cs
+Deps: BloodstreamSystem _bloodstream, DamageableSystem _damage, MetaDataSystem _metaData, MobStateSystem _mobs, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedDeathgaspSystem _deathgasp, SharedPopupSystem _popup
+Sub: [RegenerativeStasisActionComponent] ActionRelayedEvent<BodyTakenByHeadslugEvent>->OnHeadslugTookBody, [RegenerativeStasisActionComponent] ActionRelayedEvent<GhostAttemptEvent>->OnMoveGhost, [RegenerativeStasisActionComponent] ActionRelayedEvent<MobStateChangedEvent>->OnStateChanged, [RegenerativeStasisActionComponent] ChangelingStasisActionEvent->OnStasisUse, [RegenerativeStasisActionComponent] MapInitEvent->OnMapInit
+## Public
+  void EnterStasis(Entity<RegenerativeStasisActionComponent?> ent, EntityUid target, float durationMultiplier = 1f) // Enter the stasis and set the action cooldown depending on the damage you have taken.
+  void ExitStasis(Entity<RegenerativeStasisActionComponent?> ent, EntityUid target) // Exit the stasis and heal all damage and bloodloss. TODO: Maybe add a some sort of rejuv...
+  void CancelStasis(Entity<RegenerativeStasisActionComponent?> ent) // Cancel the stasis without healing.
+## Internals
+  void OnMapInit(Entity<RegenerativeStasisActionComponent> ent, ref MapInitEvent args)
+  void OnStateChanged(Entity<RegenerativeStasisActionComponent> ent, ref ActionRelayedEvent<MobStateChangedEvent> args)
+  void OnMoveGhost(Entity<RegenerativeStasisActionComponent> ent, ref ActionRelayedEvent<GhostAttemptEvent> args)
+  void OnStasisUse(Entity<RegenerativeStasisActionComponent> ent, ref ChangelingStasisActionEvent args)
+  void OnHeadslugTookBody(Entity<RegenerativeStasisActionComponent> ent, ref ActionRelayedEvent<BodyTakenByHeadslugEvent> args)

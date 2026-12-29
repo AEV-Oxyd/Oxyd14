@@ -1,0 +1,8 @@
+# RadiationPulseSystem | Radiation
+Files:
+  [Shared] Content.Shared/Radiation/Systems/RadiationPulseSystem.cs
+Deps: IGameTiming _timing
+Sub: [RadiationPulseComponent] ComponentStartup->OnStartup
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, RadiationPulseComponent component, ComponentStartup args)

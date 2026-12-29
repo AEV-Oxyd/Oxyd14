@@ -1,0 +1,13 @@
+# CableSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/CableSystem.{cs, Placer.cs}
+Deps: ElectrocutionSystem _electrocutionSystem, EntityWhitelistSystem _whitelistSystem, IAdminLogManager _adminLogger, ITileDefinitionManager _tileManager, SharedMapSystem _map, SharedToolSystem _toolSystem, SharedTransformSystem _transform, StackSystem _stack
+Sub: [CableComponent] AnchorStateChangedEvent->OnAnchorChanged, [CableComponent] CableCuttingFinishedEvent->OnCableCut, [CableComponent] InteractUsingEvent->OnInteractUsing, [CablePlacerComponent] AfterInteractEvent->OnCablePlacerAfterInteract
+Raise: CableAnchorStateChangedEvent
+## Internals
+  void InitializeCablePlacer()
+  void OnCablePlacerAfterInteract(Entity<CablePlacerComponent> placer, ref AfterInteractEvent args)
+  void Initialize()
+  void OnInteractUsing(EntityUid uid, CableComponent cable, InteractUsingEvent args)
+  void OnCableCut(EntityUid uid, CableComponent cable, DoAfterEvent args)
+  void OnAnchorChanged(EntityUid uid, CableComponent cable, ref AnchorStateChangedEvent args)

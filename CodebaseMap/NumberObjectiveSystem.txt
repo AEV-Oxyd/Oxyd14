@@ -1,0 +1,11 @@
+# NumberObjectiveSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/NumberObjectiveSystem.cs
+Deps: IRobustRandom _random, MetaDataSystem _metaData
+Sub: [NumberObjectiveComponent] ObjectiveAfterAssignEvent->OnAfterAssign, [NumberObjectiveComponent] ObjectiveAssignedEvent->OnAssigned
+## Public
+  int GetTarget(EntityUid uid, NumberObjectiveComponent? comp = null) // Gets the objective's target count.
+## Internals
+  void Initialize()
+  void OnAssigned(EntityUid uid, NumberObjectiveComponent comp, ref ObjectiveAssignedEvent args)
+  void OnAfterAssign(EntityUid uid, NumberObjectiveComponent comp, ref ObjectiveAfterAssignEvent args)

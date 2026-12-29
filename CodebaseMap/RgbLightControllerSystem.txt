@@ -1,0 +1,27 @@
+# RgbLightControllerSystem (RgbLightControllerSystem, SharedRgbLightControllerSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/SharedRgbLightControllerSystem.cs
+  [Client] Content.Client/Light/RgbLightControllerSystem.cs
+Deps: IGameTiming _gameTiming, ItemSystem _itemSystem, SharedPointLightSystem _lights, SpriteSystem _sprite
+Sub: [RgbLightControllerComponent] ComponentGetState->OnGetState, [RgbLightControllerComponent] ComponentHandleState->OnHandleState, [RgbLightControllerComponent] ComponentShutdown->OnComponentShutdown, [RgbLightControllerComponent] ComponentStartup->OnComponentStart, [RgbLightControllerComponent] EquipmentVisualsUpdatedEvent->OnEquipmentVisualsUpdated, [RgbLightControllerComponent] GotUnequippedEvent->OnGotUnequipped, [RgbLightControllerComponent] HeldVisualsUpdatedEvent->OnHeldVisualsUpdated
+## Public
+[Shared]
+  void SetLayers(EntityUid uid, List<int>? layers, RgbLightControllerComponent? rgb = null)
+  void SetCycleRate(EntityUid uid, float rate, RgbLightControllerComponent? rgb = null)
+[Client]
+  Color GetCurrentRgbColor(TimeSpan curTime, TimeSpan offset, Entity<RgbLightControllerComponent> rgb)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetState(EntityUid uid, RgbLightControllerComponent component, ref ComponentGetState args)
+[Client]
+  void Initialize()
+  void OnComponentStart(EntityUid uid, RgbLightControllerComponent rgb, ComponentStartup args)
+  void OnComponentShutdown(EntityUid uid, RgbLightControllerComponent rgb, ref ComponentShutdown args)
+  void OnGotUnequipped(EntityUid uid, RgbLightControllerComponent rgb, GotUnequippedEvent args)
+  void OnHeldVisualsUpdated(EntityUid uid, RgbLightControllerComponent rgb, HeldVisualsUpdatedEvent args)
+  void OnEquipmentVisualsUpdated(EntityUid uid, RgbLightControllerComponent rgb, EquipmentVisualsUpdatedEvent args)
+  void OnHandleState(EntityUid uid, RgbLightControllerComponent rgb, ref ComponentHandleState args)
+  void GetOriginalColors(EntityUid uid, RgbLightControllerComponent? rgb = null, PointLightComponent? light = null, SpriteComponent? sprite = null)
+  void ResetOriginalColors(EntityUid uid, RgbLightControllerComponent? rgb = null, PointLightComponent? light = null, SpriteComponent? sprite = null)
+  void FrameUpdate(float frameTime)

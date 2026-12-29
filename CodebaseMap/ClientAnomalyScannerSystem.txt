@@ -1,0 +1,9 @@
+# ClientAnomalyScannerSystem | Anomaly
+Files:
+  [Client] Content.Client/Anomaly/ClientAnomalyScannerSystem.cs
+Deps: IClyde _clyde, SpriteSystem _sprite
+Sub: [AnomalyScannerScreenComponent] AppearanceChangeEvent->OnScannerAppearanceChanged, [AnomalyScannerScreenComponent] ComponentInit->OnComponentInit, [AnomalyScannerScreenComponent] ComponentStartup->OnComponentStartup
+## Internals
+  void OnComponentInit(Entity<AnomalyScannerScreenComponent> ent, ref ComponentInit args)
+  void OnComponentStartup(Entity<AnomalyScannerScreenComponent> ent, ref ComponentStartup args)
+  void OnScannerAppearanceChanged(Entity<AnomalyScannerScreenComponent> ent, ref AppearanceChangeEvent args)

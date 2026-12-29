@@ -1,0 +1,18 @@
+# PryingSystem | Prying
+Files:
+  [Shared] Content.Shared/Prying/Systems/PryingSystem.cs
+Deps: AlertsSystem _alerts, ISharedAdminLogManager _adminLog, SharedAudioSystem _audioSystem, SharedDoAfterSystem _doAfterSystem, SharedPopupSystem _popup
+Sub: [DoorComponent] DoorPryDoAfterEvent->OnDoAfter, [DoorComponent] InteractUsingEvent->TryPryDoor, [PryingComponent] ComponentShutdown->OnPryingShutdown, [PryingComponent] ComponentStartup->OnPryingStartup
+Raise: GetPryTimeModifierEvent, PriedEvent
+## Public
+  bool TryPry(EntityUid target, EntityUid user, out DoAfterId? id, EntityUid tool) // Attempt to pry an entity.
+  bool TryPry(EntityUid target, EntityUid user, out DoAfterId? id) // Try to pry an entity.
+## Internals
+  void Initialize()
+  void OnPryingStartup(Entity<PryingComponent> ent, ref ComponentStartup args)
+  void OnPryingShutdown(Entity<PryingComponent> ent, ref ComponentShutdown args)
+  void TryPryDoor(EntityUid uid, DoorComponent comp, InteractUsingEvent args)
+  void OnDoorAltVerb(EntityUid uid, DoorComponent component, GetVerbsEvent<AlternativeVerb> args)
+  bool CanPry(EntityUid target, EntityUid user, out string? message, PryingComponent? comp = null, PryUnpoweredComponent? unpoweredComp = null)
+  bool StartPry(EntityUid target, EntityUid user, EntityUid? tool, float toolModifier, [NotNullWhen(true)] out DoAfterId? id)
+  void OnDoAfter(EntityUid uid, DoorComponent door, DoorPryDoAfterEvent args)

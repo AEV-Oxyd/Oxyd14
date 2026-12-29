@@ -1,0 +1,60 @@
+# CryoPodSystem (CryoPodSystem, SharedCryoPodSystem) | Medical
+Files:
+  [Shared] Content.Shared/Medical/Cryogenics/SharedCryoPodSystem.cs, Content.Shared/Medical/Cryogenics/SharedInsideCryoPodSystem.cs
+  [Server] Content.Server/Medical/CryoPodSystem.cs
+  [Client] Content.Client/Medical/Cryogenics/CryoPodSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, BloodstreamSystem _bloodstream, ClimbSystem _climb, ContainerAirSystem _containerAir, DamageableSystem _damageable, DeviceLinkSystem _deviceLink, EmagSystem _emag, GasAnalyzerSystem _gasAnalyzerSystem, GasCanisterSystem _gasCanisterSystem, HealthAnalyzerSystem _healthAnalyzerSystem, IGameTiming Timing, ISharedAdminLogManager _adminLogger, ItemSlotsSystem _itemSlots, MobStateSystem _mobState, NodeContainerSystem _nodeContainer, PowerReceiverSystem _powerReceiver, ReactiveSystem _reactive, SharedAppearanceSystem Appearance, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedPointLightSystem _light, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, SharedToolSystem _tool, SharedUserInterfaceSystem UI, SpriteSystem _sprite, StandingStateSystem _standingState
+Queries: BloodstreamComponent _bloodstreamQuery, FitsInDispenserComponent _dispenserQuery, ItemSlotsComponent _itemSlotsQuery
+Sub: [CryoPodComponent] ActivatableUIOpenAttemptEvent->OnActivateUIAttempt, [CryoPodComponent] AppearanceChangeEvent->OnAppearanceChange, [CryoPodComponent] AtmosDeviceUpdateEvent->OnCryoPodUpdateAtmosphere, [CryoPodComponent] CanDropTargetEvent->OnCryoPodCanDropOn, [CryoPodComponent] ComponentInit->OnComponentInit, [CryoPodComponent] CryoPodDragFinished->OnDragFinished, [CryoPodComponent] CryoPodPryFinished->OnCryoPodPryFinished, [CryoPodComponent] DragDropTargetEvent->HandleDragDropOn, [CryoPodComponent] EntInsertedIntoContainerMessage->OnBodyInserted, [CryoPodComponent] EntRemovedFromContainerMessage->OnEjected, [CryoPodComponent] ExaminedEvent->OnExamined, [CryoPodComponent] GasAnalyzerScanEvent->OnGasAnalyzed, [CryoPodComponent] GotEmaggedEvent->OnEmagged, [CryoPodComponent] InteractUsingEvent->OnInteractUsing, [CryoPodComponent] PowerChangedEvent->OnPowerChanged, [CryoPodComponent] SignalReceivedEvent<ComputerDeviceLinkPayload>->OnCryoDeviceLinkSignal, [CryoPodComponent] SignalReceivedEvent<ComputerPacket>->OnCryoComputerPacket, [InsideCryoPodComponent] BeforeHeatExchangeEvent->OnBeforeHeatExchange, [InsideCryoPodComponent] ComponentRemove->OnCryoPodRemoval, [InsideCryoPodComponent] ComponentStartup->OnCryoPodInsertion, [InsideCryoPodComponent] DownAttemptEvent->HandleDown, [InsideCryoPodComponent] EntGotRemovedFromContainerMessage->OnEntGotRemovedFromContainer
+Raise: CryoPodUpdatedEvent
+## Public
+[Shared]
+  bool InsertBody(EntityUid uid, EntityUid target, CryoPodComponent cryoPodComponent)
+  void TryEjectBody(EntityUid uid, EntityUid userId, CryoPodComponent? cryoPodComponent)
+  EntityUid? EjectBody(EntityUid uid, CryoPodComponent? cryoPodComponent) // Ejects the contained body
+  void TryEjectBeaker(Entity<CryoPodComponent> cryoPod, EntityUid? user)
+  void TryInject(Entity<CryoPodComponent> cryoPod, FixedPoint2 transferAmount) // Transfers reagents from the cryopod beaker into the injection buffer.
+  void ClearInjectionBuffer(Entity<CryoPodComponent> cryoPod)
+  void InitializeInsideCryoPod()
+[Server]
+  CryoPodUserMessage? BuildCryoPodUiData(Entity<CryoPodComponent> entity)
+## Internals
+[Shared]
+  void Initialize()
+  void Update(float frameTime)
+  void UpdateInjection(Entity<CryoPodComponent> entity)
+  void HandleDragDropOn(Entity<CryoPodComponent> ent, ref DragDropTargetEvent args)
+  void OnDragFinished(Entity<CryoPodComponent> ent, ref CryoPodDragFinished args)
+  void OnActivateUIAttempt(Entity<CryoPodComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+  void OnInteractUsing(Entity<CryoPodComponent> ent, ref InteractUsingEvent args)
+  void OnCryoPodPryFinished(EntityUid uid, CryoPodComponent cryoPodComponent, CryoPodPryFinished args)
+  void OnPowerChanged(Entity<CryoPodComponent> ent, ref PowerChangedEvent args)
+  void OnExamined(Entity<CryoPodComponent> entity, ref ExaminedEvent args)
+  void OnCryoPodCanDropOn(EntityUid uid, CryoPodComponent component, ref CanDropTargetEvent args)
+  void OnComponentInit(EntityUid uid, CryoPodComponent cryoPodComponent, ComponentInit args)
+  void UpdateAppearance(EntityUid uid, CryoPodComponent? cryoPod = null, AppearanceComponent? appearance = null)
+  [protected] (FixedPoint2? capacity, List<ReagentQuantity>? reagents) GetBeakerInfo(Entity<CryoPodComponent> entity)
+  [protected] List<ReagentQuantity>? GetInjectingReagents(Entity<CryoPodComponent> entity)
+  [protected] void AddAlternativeVerbs(EntityUid uid, CryoPodComponent cryoPodComponent, GetVerbsEvent<AlternativeVerb> args)
+  [protected] void OnEmagged(EntityUid uid, CryoPodComponent cryoPodComponent, ref GotEmaggedEvent args)
+  void OnSimpleUiMessage(Entity<CryoPodComponent> cryoPod, ref CryoPodSimpleUiMessage msg)
+  void OnInjectUiMessage(Entity<CryoPodComponent> cryoPod, ref CryoPodInjectUiMessage msg)
+  void OnBoundUiOpened(Entity<CryoPodComponent> cryoPod, ref BoundUIOpenedEvent args)
+  void OnEjected(Entity<CryoPodComponent> cryoPod, ref EntRemovedFromContainerMessage args)
+  void OnBodyInserted(Entity<CryoPodComponent> cryoPod, ref EntInsertedIntoContainerMessage args)
+  void OnEntGotRemovedFromContainer(Entity<InsideCryoPodComponent> entity, ref EntGotRemovedFromContainerMessage args)
+  void HandleDown(Entity<InsideCryoPodComponent> entity, ref DownAttemptEvent args)
+  void OnBeforeHeatExchange(Entity<InsideCryoPodComponent> entity, ref BeforeHeatExchangeEvent args)
+[Server]
+  void Update(float frameTime)
+  [protected] void UpdateUi(Entity<CryoPodComponent> entity)
+  void OnCryoPodUpdateAtmosphere(Entity<CryoPodComponent> entity, ref AtmosDeviceUpdateEvent args)
+  void OnGasAnalyzed(Entity<CryoPodComponent> entity, ref GasAnalyzerScanEvent args)
+  void OnCryoDeviceLinkSignal(Entity<CryoPodComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void OnCryoComputerPacket(Entity<CryoPodComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void EmitCryoPodStatus(Entity<CryoPodComponent> ent)
+[Client]
+  void OnCryoPodInsertion(EntityUid uid, InsideCryoPodComponent component, ComponentStartup args)
+  void OnCryoPodRemoval(EntityUid uid, InsideCryoPodComponent component, ComponentRemove args)
+  void OnAppearanceChange(EntityUid uid, CryoPodComponent component, ref AppearanceChangeEvent args)
+  [protected] void UpdateUi(Entity<CryoPodComponent> cryoPod)

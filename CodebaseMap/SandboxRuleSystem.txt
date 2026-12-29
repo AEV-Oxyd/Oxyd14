@@ -1,0 +1,7 @@
+# SandboxRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/SandboxRuleSystem.cs
+Deps: SandboxSystem _sandbox
+## Internals
+  [protected] void Started(Entity<SandboxRuleComponent, GameRuleComponent> rule, ref GameRuleStartedEvent args)
+  [protected] void Ended(Entity<SandboxRuleComponent> rule, ref GameRuleEndedEvent args)

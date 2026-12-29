@@ -1,0 +1,10 @@
+# RandomDecalSpawnerSystem | Spawners
+Files:
+  [Server] Content.Server/Spawners/EntitySystems/RandomDecalSpawnerSystem.cs
+Deps: DecalSystem _decal, IRobustRandom _random, ITileDefinitionManager _tileDefs, SharedMapSystem _map
+Sub: [RandomDecalSpawnerComponent] MapInitEvent->OnMapInit
+## Public
+  bool TrySpawn(Entity<RandomDecalSpawnerComponent?> ent)
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, RandomDecalSpawnerComponent component, MapInitEvent args)

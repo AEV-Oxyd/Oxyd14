@@ -1,0 +1,23 @@
+# ArtifactCrusherSystem (ArtifactCrusherSystem, SharedArtifactCrusherSystem) | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Equipment/SharedArtifactCrusherSystem.cs
+  [Server] Content.Server/Xenoarchaeology/Equipment/Systems/ArtifactCrusherSystem.cs
+Deps: DamageableSystem _damageable, EmagSystem _emag, EntityWhitelistSystem _whitelistSystem, GibbingSystem _gibbing, IGameTiming _timing, IRobustRandom _random, SharedAppearanceSystem _appearance, SharedAudioSystem AudioSystem, SharedContainerSystem ContainerSystem, SharedPopupSystem _popup, SharedPowerReceiverSystem _power, StackSystem _stack
+Sub: [ArtifactCrusherComponent] ComponentInit->OnInit, [ArtifactCrusherComponent] ExaminedEvent->OnExamine, [ArtifactCrusherComponent] GotEmaggedEvent->OnEmagged, [ArtifactCrusherComponent] PowerChangedEvent->OnPowerChanged, [ArtifactCrusherComponent] StorageAfterOpenEvent->OnStorageAfterOpen, [ArtifactCrusherComponent] StorageOpenAttemptEvent->OnStorageOpenAttempt
+## Public
+[Shared]
+  void StartCrushing(Entity<ArtifactCrusherComponent, EntityStorageComponent> ent, EntityUid? user = null)
+  void StopCrushing(Entity<ArtifactCrusherComponent> ent, bool early = true)
+  void FinishCrushing(Entity<ArtifactCrusherComponent, EntityStorageComponent> ent)
+[Server]
+  void FinishCrushing(Entity<ArtifactCrusherComponent, EntityStorageComponent> ent)
+## Internals
+  void Initialize()
+  void OnInit(Entity<ArtifactCrusherComponent> ent, ref ComponentInit args)
+  void OnStorageAfterOpen(Entity<ArtifactCrusherComponent> ent, ref StorageAfterOpenEvent args)
+  void OnEmagged(Entity<ArtifactCrusherComponent> ent, ref GotEmaggedEvent args)
+  void OnStorageOpenAttempt(Entity<ArtifactCrusherComponent> ent, ref StorageOpenAttemptEvent args)
+  void OnExamine(Entity<ArtifactCrusherComponent> ent, ref ExaminedEvent args)
+  void OnGetVerbs(Entity<ArtifactCrusherComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnPowerChanged(Entity<ArtifactCrusherComponent> ent, ref PowerChangedEvent args)
+  void Update(float frameTime)

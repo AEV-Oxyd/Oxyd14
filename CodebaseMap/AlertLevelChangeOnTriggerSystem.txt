@@ -1,0 +1,8 @@
+# AlertLevelChangeOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/AlertLevelChangeOnTriggerSystem.cs
+Deps: AlertLevelSystem _alertLevel, StationSystem _station
+Sub: [AlertLevelChangeOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<AlertLevelChangeOnTriggerComponent> ent, ref TriggerEvent args)

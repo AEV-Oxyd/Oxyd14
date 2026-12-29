@@ -1,0 +1,51 @@
+# ServerStationJobsSystem | Station
+Files:
+  [Server] Content.Server/Station/Systems/ServerStationJobsSystem.{cs, Roundstart.cs}
+Deps: AntagSelectionSystem _antag, IBanManager _banManager, IConfigurationManager _configurationManager, IPlayerManager _player, IRobustRandom _random, ServerGameTicker _gameTicker, SharedJobSystem _jobs
+Sub: PlayerJoinedLobbyEvent->OnPlayerJoinedLobby, StationInitializedEvent->OnStationInitialized, StationPostInitEvent->OnStationPostInit, [StationJobsComponent] ComponentInit->OnInit, [StationJobsComponent] ComponentShutdown->OnStationDeletion, [StationJobsComponent] StationRenamedEvent->OnStationRenamed
+Raise: StationJobsGetCandidatesEvent
+## Public
+  bool TryGetJobWeight(JobPrototype job, ProtoId<JobWeightPrototype>? mapWeights, out int weight) // Resolves a job's map-specific weight, falling back to the global default profile.
+  bool HasDefaultJobWeights() // Returns whether the global fallback job-weight profile is available.
+  Dictionary<NetUserId, (ProtoId<JobPrototype>?, EntityUid)> AssignJobs(Dictionary<NetUserId, HumanoidCharacterProfile> profiles, IReadOnlyList<EntityUid> stations, bool useRoundStartJobs = true) // Assigns jobs based on the given preferences and list of stations to assign for. This do...
+  void AssignOverflowJobs(ref Dictionary<NetUserId, (ProtoId<JobPrototype>?, EntityUid)> assignedJobs, IEnumerable<NetUserId> allPlayersToAssign, IReadOnlyDictionary<NetUserId, HumanoidCharacterProfile> profiles, IReadOnlyList<EntityUid> stations) // Attempts to assign overflow jobs to any player in allPlayersToAssign that is not in ass...
+  void CalcExtendedAccess(Dictionary<EntityUid, int> jobsCount)
+  bool TryAssignJob(EntityUid station, string jobPrototypeId, NetUserId netUserId, StationJobsComponent? stationJobs = null) // Attempts to assign the given job once. (essentially, it decrements the slot if possible).
+  bool TryAdjustJobSlot(EntityUid station, JobPrototype job, int amount, bool createSlot = false, bool clamp = false, StationJobsComponent? stationJobs = null) // Station to adjust the job slot on. Job to adjust. Amount to adjust by. Whether or not i...
+  bool TryAdjustJobSlot(EntityUid station, string jobPrototypeId, int amount, bool createSlot = false, bool clamp = false, StationJobsComponent? stationJobs = null) // Attempts to adjust the given job slot by the amount provided.
+  bool TryGetPlayerJobs(EntityUid station, NetUserId userId, [NotNullWhen(true)] out List<ProtoId<JobPrototype>>? jobs, StationJobsComponent? jobsComponent = null)
+  bool TryRemovePlayerJobs(EntityUid station, NetUserId userId, StationJobsComponent? jobsComponent = null)
+  bool TrySetJobSlot(EntityUid station, JobPrototype jobPrototype, int amount, bool createSlot = false, StationJobsComponent? stationJobs = null) // Station to adjust the job slot on. Job prototype to adjust. Amount to set to. Whether o...
+  bool TrySetJobSlot(EntityUid station, string jobPrototypeId, int amount, bool createSlot = false, StationJobsComponent? stationJobs = null) // Attempts to set the given job slot to the amount provided.
+  void MakeJobUnlimited(EntityUid station, JobPrototype job, StationJobsComponent? stationJobs = null) // Station to make a job unlimited on. Job to make unlimited. Resolve pattern, station job...
+  void MakeJobUnlimited(EntityUid station, string jobPrototypeId, StationJobsComponent? stationJobs = null) // Makes the given job have unlimited slots.
+  bool IsJobUnlimited(EntityUid station, JobPrototype job, StationJobsComponent? stationJobs = null) // Station to check. Job to check. Resolve pattern, station jobs component of the station.
+  bool IsJobUnlimited(EntityUid station, string jobPrototypeId, StationJobsComponent? stationJobs = null) // Checks if the given job is unlimited.
+  bool TryGetJobSlot(EntityUid station, JobPrototype job, out int? slots, StationJobsComponent? stationJobs = null)
+  bool TryGetJobSlot(EntityUid station, string jobPrototypeId, out int? slots, StationJobsComponent? stationJobs = null) // Returns information about the given job slot.
+  IEnumerable<ProtoId<JobPrototype>> GetAvailableJobs(EntityUid station, StationJobsComponent? stationJobs = null) // Returns all jobs available on the station.
+  IReadOnlySet<ProtoId<JobPrototype>> GetOverflowJobs(EntityUid station, StationJobsComponent? stationJobs = null) // Returns all overflow jobs available on the station.
+  IReadOnlyDictionary<ProtoId<JobPrototype>, int?> GetJobs(EntityUid station, StationJobsComponent? stationJobs = null) // Returns a readonly dictionary of all jobs and their slot info.
+  Dictionary<ProtoId<JobPrototype>, int?> GetRoundStartJobs(EntityUid station, StationJobsComponent? stationJobs = null) // Returns a readonly dictionary of all round-start minimum jobs and their slot info.
+  ProtoId<JobPrototype>? PickBestAvailableJobWithPriority(EntityUid station, IReadOnlyDictionary<ProtoId<JobPrototype>, JobPriority> jobPriorities, bool pickOverflows, params HashSet<ProtoId<JobPrototype>> disallowedJobs) // Looks at the given priority list, and picks the best available job (optionally with the...
+## Internals
+  int GetJobWeight(EntityUid station, JobPrototype job)
+  void RemovePlayerFromCandidates(NetUserId player, Dictionary<ProtoId<JobPrototype>, Dictionary<JobPriority, HashSet<NetUserId>>> jobCandidates, Dictionary<NetUserId, Dictionary<JobPriority, List<ProtoId<JobPrototype>>>> playerCandidates)
+  bool TryPickCandidate(ProtoId<JobPrototype> job, Dictionary<ProtoId<JobPrototype>, Dictionary<JobPriority, HashSet<NetUserId>>> jobCandidates, out NetUserId player)
+  bool TryPickJob(NetUserId player, EntityUid station, Dictionary<EntityUid, Dictionary<ProtoId<JobPrototype>, int?>> stationJobs, Dictionary<NetUserId, Dictionary<JobPriority, List<ProtoId<JobPrototype>>>> playerCandidates, out ProtoId<JobPrototype> job)
+  void AssignPlayer(NetUserId player, ProtoId<JobPrototype> job, EntityUid station, Dictionary<EntityUid, Dictionary<ProtoId<JobPrototype>, int?>> stationJobs, Dictionary<ProtoId<JobPrototype>, Dictionary<JobPriority, HashSet<NetUserId>>> jobCandidates, Dictionary<NetUserId, Dictionary<JobPriority, List<ProtoId<JobPrototype>>>> playerCandidates, Dictionary<NetUserId, HumanoidCharacterProfile> profiles, Dictionary<NetUserId, (ProtoId<JobPrototype>?, EntityUid)> assigned)
+  Dictionary<ProtoId<JobPrototype>, Dictionary<JobPriority, HashSet<NetUserId>>> GetJobCandidates(IReadOnlyDictionary<NetUserId, HumanoidCharacterProfile> profiles)
+  bool TryPickMinimumJobFallbackCandidate(ProtoId<JobPrototype> job, IReadOnlyDictionary<NetUserId, HumanoidCharacterProfile> profiles, MinimumJobFallback fallback, out NetUserId player)
+  bool TryPickSameDepartmentCandidate(ProtoId<JobPrototype> job, IReadOnlyDictionary<NetUserId, HumanoidCharacterProfile> profiles, out NetUserId player)
+  bool TryPickCandidateIgnoringPreferences(ProtoId<JobPrototype> job, IReadOnlyDictionary<NetUserId, HumanoidCharacterProfile> profiles, out NetUserId player)
+  Dictionary<NetUserId, Dictionary<JobPriority, List<ProtoId<JobPrototype>>>> GetPlayerCandidates(Dictionary<ProtoId<JobPrototype>, Dictionary<JobPriority, HashSet<NetUserId>>> jobCandidates)
+  void Initialize()
+  void OnInit(Entity<StationJobsComponent> ent, ref ComponentInit args)
+  void Update(float _)
+  void OnStationDeletion(EntityUid uid, StationJobsComponent component, ref ComponentShutdown args)
+  void OnStationInitialized(StationInitializedEvent msg)
+  void OnStationPostInit(ref StationPostInitEvent ev)
+  TickerJobsAvailableEvent GenerateJobsAvailableEvent()
+  void UpdateJobsAvailable()
+  void OnPlayerJoinedLobby(PlayerJoinedLobbyEvent ev)
+  void OnStationRenamed(EntityUid uid, StationJobsComponent component, StationRenamedEvent args)

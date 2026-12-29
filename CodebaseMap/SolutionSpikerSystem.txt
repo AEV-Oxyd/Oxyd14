@@ -1,0 +1,9 @@
+# SolutionSpikerSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/SolutionSpikerSystem.cs
+Deps: SharedPopupSystem _popup, SharedSolutionContainerSystem _solution
+Sub: [RefillableSolutionComponent] InteractUsingEvent->OnInteractUsing
+## Internals
+  void Initialize()
+  void OnInteractUsing(Entity<RefillableSolutionComponent> entity, ref InteractUsingEvent args)
+  bool TrySpike(Entity<SolutionSpikerComponent?> source, Entity<RefillableSolutionComponent?> target, EntityUid user)

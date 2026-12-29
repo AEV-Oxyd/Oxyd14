@@ -1,0 +1,8 @@
+# DirectionalArrowIndicatorSystem | DirectionalArrowIndicator
+Files:
+  [Client] Content.Client/DirectionalArrowIndicator/DirectionalArrowIndicatorSystem.cs
+Deps: TransformSystem _transform
+Sub: [DirectionalArrowIndicatorComponent] ExaminedEvent->OnExamined
+## Internals
+  void Initialize()
+  void OnExamined(Entity<DirectionalArrowIndicatorComponent> ent, ref ExaminedEvent args)

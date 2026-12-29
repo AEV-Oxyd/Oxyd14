@@ -1,0 +1,8 @@
+# MovementSoundSystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/MovementSoundSystem.cs
+Deps: IGameTiming _timing, SharedAudioSystem _audio
+Sub: [MovementSoundComponent] MoveInputEvent->OnMoveInput
+## Internals
+  void Initialize()
+  void OnMoveInput(Entity<MovementSoundComponent> ent, ref MoveInputEvent args)

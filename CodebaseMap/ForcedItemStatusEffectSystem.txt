@@ -1,0 +1,15 @@
+# ForcedItemStatusEffectSystem | Item
+Files:
+  [Shared] Content.Shared/Item/ForcedItemStatusEffectSystem.cs
+Deps: INetManager _net, InventorySystem _inventory, SharedAudioSystem _audio, SharedHandsSystem _hands, StatusEffectsSystem _status
+Sub: [ForcedItemStatusEffectComponent] StatusEffectAppliedEvent->OnEffectApplied, [ForcedItemStatusEffectComponent] StatusEffectRelayedEvent<TargetHandcuffedEvent>->OnGotHandcuffed, [ForcedItemStatusEffectComponent] StatusEffectRemovedEvent->OnEffectRemoved, [ForcedItemStatusEffectItemComponent] ComponentShutdown->OnItemShutdown
+## Internals
+  void Initialize()
+  void OnEffectApplied(Entity<ForcedItemStatusEffectComponent> entity, ref StatusEffectAppliedEvent args)
+  void OnEffectRemoved(Entity<ForcedItemStatusEffectComponent> entity, ref StatusEffectRemovedEvent args)
+  void OnItemShutdown(Entity<ForcedItemStatusEffectItemComponent> entity, ref ComponentShutdown args)
+  void OnBeforeGotHandcuffed(Entity<ForcedItemStatusEffectItemComponent> entity, ref BeforeTargetHandcuffedEvent args)
+  void OnGotHandcuffed(Entity<ForcedItemStatusEffectComponent> entity, ref StatusEffectRelayedEvent<TargetHandcuffedEvent> args)
+  void DisposeItem(EntityUid entity, Entity<ForcedItemStatusEffectComponent> status, EntityUid holder, bool playSound = true, EntityUid? user = null)
+  bool SpawnItemInInventory(Entity<ForcedItemStatusEffectComponent> ent, EntProtoId item, EntityUid target, string slot)
+  void TrackItem(EntityUid item, Entity<ForcedItemStatusEffectComponent> ent)

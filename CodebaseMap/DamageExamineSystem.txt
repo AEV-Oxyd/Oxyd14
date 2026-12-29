@@ -1,0 +1,11 @@
+# DamageExamineSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamageExamineSystem.cs
+Deps: ExamineSystemShared _examine, SharedStaminaSystem _stamina
+Raise: DamageExamineEvent
+## Public
+  void AddDamageExamine(FormattedMessage message, DamageSpecifier damageSpecifier, string? type = null, float? stamina = null)
+## Internals
+  void Initialize()
+  void OnGetExamineVerbs(EntityUid uid, DamageExaminableComponent component, GetVerbsEvent<ExamineVerb> args)
+  FormattedMessage GetDamageExamine(DamageSpecifier damageSpecifier, string? type = null, float? stamina = null)

@@ -1,0 +1,7 @@
+# TriggerOnActivateImplantSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnActivateImplantSystem.cs
+Sub: [TriggerOnActivateImplantComponent] ActivateImplantEvent->OnActivateImplant
+## Internals
+  void Initialize()
+  void OnActivateImplant(Entity<TriggerOnActivateImplantComponent> ent, ref ActivateImplantEvent args)

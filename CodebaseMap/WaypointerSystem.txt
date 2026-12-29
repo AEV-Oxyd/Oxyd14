@@ -1,0 +1,36 @@
+# WaypointerSystem (SharedWaypointerSystem, WaypointerSystem) | Waypointer
+Files:
+  [Shared] Content.Shared/Waypointer/SharedWaypointerSystem.cs
+  [Server] Content.Server/Waypointer/WaypointerSystem.cs
+  [Client] Content.Client/Waypointer/WaypointerSystem.cs
+Deps: EntityWhitelistSystem _whitelist, IGameTiming Timing, IOverlayManager _overlay, IPlayerManager _player, IPrototypeManager _prototype, SharedActionsSystem _actions, SharedUserInterfaceSystem _ui, TransformSystem _transform
+Queries: TransformComponent _transformQuery
+Sub: WaypointerUpdatedMessage->OnWaypointerUpdate, [ActionComponent] WaypointerStatusChangedMessage->OnWaypointersStatusChanged, [ActionComponent] WaypointersToggledMessage->OnWaypointersToggled, [ActiveWaypointerComponent] ActionManageWaypointersEvent->OnActionPressed, [ActiveWaypointerComponent] ComponentShutdown->OnShutdown, [ActiveWaypointerComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [ActiveWaypointerComponent] LocalPlayerDetachedEvent->OnPlayerDetached, [ActiveWaypointerComponent] MapInitEvent->OnMapInit, [ActiveWaypointerComponent] MapUidChangedEvent->OnMapChanged, [ActiveWaypointerComponent] PlayerAttachedEvent->OnPlayerAttached, [ActiveWaypointerComponent] PlayerDetachedEvent->OnPlayerDetached, [ClothingShowWaypointerComponent] ClothingGotEquippedEvent->OnEquip, [ClothingShowWaypointerComponent] ClothingGotUnequippedEvent->OnUnequip, [ClothingShowWaypointerComponent] InventoryRelayedEvent<WaypointerChangedEvent>->OnWaypointerChanged, [InnateWaypointerComponent] MapInitEvent->OnMapInit, [InnateWaypointerComponent] WaypointerChangedEvent->OnWaypointerChanged
+Raise: WaypointerChangedEvent
+## Public
+  [protected] void OnMapInit(Entity<ActiveWaypointerComponent> player, ref MapInitEvent args)
+  [protected] void OnShutdown(Entity<ActiveWaypointerComponent> player, ref ComponentShutdown args)
+  [protected] void OnWaypointersToggled(Entity<ActionComponent> action, ref WaypointersToggledMessage args)
+## Internals
+[Shared]
+  void OnMapInit(Entity<InnateWaypointerComponent> player, ref MapInitEvent args)
+  void OnActionPressed(Entity<ActiveWaypointerComponent> player, ref ActionManageWaypointersEvent args)
+  void OnWaypointersStatusChanged(Entity<ActionComponent> action, ref WaypointerStatusChangedMessage args)
+  void OnEquip(Entity<ClothingShowWaypointerComponent> clothing, ref ClothingGotEquippedEvent args)
+  void OnUnequip(Entity<ClothingShowWaypointerComponent> clothing, ref ClothingGotUnequippedEvent args)
+  void OnWaypointerChanged(Entity<InnateWaypointerComponent> clothing, ref WaypointerChangedEvent args)
+  void OnWaypointerChanged(Entity<ClothingShowWaypointerComponent> clothing, ref InventoryRelayedEvent<WaypointerChangedEvent> args)
+  void SetWaypointerComponent(EntityUid player)
+[Server]
+  void OnMapChanged(Entity<ActiveWaypointerComponent> player, ref MapUidChangedEvent args)
+  void OnPlayerAttached(Entity<ActiveWaypointerComponent> player, ref PlayerAttachedEvent args)
+  void OnPlayerDetached(Entity<ActiveWaypointerComponent> player, ref PlayerDetachedEvent args)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  [protected] void OnMapInit(Entity<ActiveWaypointerComponent> player, ref MapInitEvent args)
+  [protected] void OnShutdown(Entity<ActiveWaypointerComponent> player, ref ComponentShutdown args)
+  void OnPlayerAttached(Entity<ActiveWaypointerComponent> player, ref LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(Entity<ActiveWaypointerComponent> player, ref LocalPlayerDetachedEvent args)
+  void OnWaypointerUpdate(WaypointerUpdatedMessage args)
+  [protected] void OnWaypointersToggled(Entity<ActionComponent> action, ref WaypointersToggledMessage args)

@@ -1,0 +1,12 @@
+# ArcadeSystem | Arcade
+Files:
+  [Server] Content.Server/Arcade/ArcadeSystem.cs
+## Public
+  HighScorePlacement RegisterHighScore(string name, int score)
+  List<HighScoreEntry> GetLocalHighscores()
+  List<HighScoreEntry> GetGlobalHighscores()
+## Internals
+  void Initialize()
+  List<HighScoreEntry> GetSortedHighscores(List<BlockGameMessages.HighScoreEntry> highScoreEntries)
+  int? TryInsertIntoList(List<BlockGameMessages.HighScoreEntry> highScoreEntries, BlockGameMessages.HighScoreEntry entry)
+  int? GetPlacement(List<BlockGameMessages.HighScoreEntry> highScoreEntries, BlockGameMessages.HighScoreEntry entry)

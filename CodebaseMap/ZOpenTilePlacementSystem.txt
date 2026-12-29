@@ -1,0 +1,13 @@
+# ZOpenTilePlacementSystem (SharedZOpenTilePlacementSystem) | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Systems/SharedZOpenTilePlacementSystem.cs
+Deps: SharedMapSystem _map, SharedPopupSystem _popup, SharedZLevelsSystem _zLevels
+Sub: [ConveyorComponent] AnchorAttemptEvent->OnConveyorAnchorAttempt, [DisposalVerticalTubeComponent] AnchorAttemptEvent->OnDisposalVerticalAnchorAttempt, [VerticalConveyorComponent] AnchorAttemptEvent->OnVerticalConveyorAnchorAttempt, [ZNetworkRiserComponent] AnchorAttemptEvent->OnNetworkRiserAnchorAttempt, [ZRiserVisualizerComponent] AnchorAttemptEvent->OnRiserVisualizerAnchorAttempt
+## Internals
+  void Initialize()
+  void OnConveyorAnchorAttempt(Entity<ConveyorComponent> ent, ref AnchorAttemptEvent args)
+  void OnVerticalConveyorAnchorAttempt(Entity<VerticalConveyorComponent> ent, ref AnchorAttemptEvent args)
+  void OnRiserVisualizerAnchorAttempt(Entity<ZRiserVisualizerComponent> ent, ref AnchorAttemptEvent args)
+  void OnNetworkRiserAnchorAttempt(Entity<ZNetworkRiserComponent> ent, ref AnchorAttemptEvent args)
+  void OnDisposalVerticalAnchorAttempt(Entity<DisposalVerticalTubeComponent> ent, ref AnchorAttemptEvent args)
+  void CheckOpenTileAnchor(EntityUid uid, ref AnchorAttemptEvent args)

@@ -1,0 +1,7 @@
+# ClientRandomIconSmoothSystem | IconSmoothing
+Files:
+  [Client] Content.Client/IconSmoothing/ClientRandomIconSmoothSystem.cs
+Deps: IconSmoothSystem _iconSmooth
+Sub: [RandomIconSmoothComponent] AppearanceChangeEvent->OnAppearanceChange
+## Internals
+  void OnAppearanceChange(Entity<RandomIconSmoothComponent> ent, ref AppearanceChangeEvent args)

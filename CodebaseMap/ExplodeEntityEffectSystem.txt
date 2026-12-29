@@ -1,0 +1,6 @@
+# ExplodeEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/ExplodeEntityEffectSystem.cs
+Deps: ExplosionSystem _explosion
+## Internals
+  [protected] void Effect(Entity<ExplosiveComponent> entity, ref EntityEffectEvent<Explode> args)

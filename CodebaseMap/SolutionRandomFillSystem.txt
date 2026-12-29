@@ -1,0 +1,8 @@
+# SolutionRandomFillSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/SolutionRandomFillSystem.cs
+Deps: IRobustRandom _random, SharedSolutionContainerSystem _solutionsSystem
+Sub: [RandomFillSolutionComponent] MapInitEvent->OnRandomSolutionFillMapInit
+## Internals
+  void Initialize()
+  void OnRandomSolutionFillMapInit(Entity<RandomFillSolutionComponent> entity, ref MapInitEvent args)

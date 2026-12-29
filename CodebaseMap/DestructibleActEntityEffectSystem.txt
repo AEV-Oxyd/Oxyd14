@@ -1,0 +1,6 @@
+# DestructibleActEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/MetaData/DestructibleActEntityEffectSystem.cs
+Deps: SharedDestructibleSystem _destructible
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<DestructibleAct> args)

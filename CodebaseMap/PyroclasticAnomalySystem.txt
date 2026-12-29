@@ -1,0 +1,11 @@
+# PyroclasticAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/PyroclasticAnomalySystem.cs
+Deps: EntityLookupSystem _lookup, FlammableSystem _flammable
+Sub: [PyroclasticAnomalyComponent] AnomalyPulseEvent->OnPulse, [PyroclasticAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Public
+  void IgniteNearby(EntityUid uid, EntityCoordinates coordinates, float severity, float radius)
+## Internals
+  void Initialize()
+  void OnPulse(EntityUid uid, PyroclasticAnomalyComponent component, ref AnomalyPulseEvent args)
+  void OnSupercritical(EntityUid uid, PyroclasticAnomalyComponent component, ref AnomalySupercriticalEvent args)

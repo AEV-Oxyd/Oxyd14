@@ -1,0 +1,18 @@
+# OxydDamageBridgeSystem | _Oxyd/Damage
+Files:
+  [Shared] Content.Shared/_Oxyd/Damage/OxydDamageBridgeSystem.cs
+Deps: DamageableSystem _damageable, INetManager _netMan, OxydDamageSystem _oxydDamage
+Sub: [DamageableComponent] ComponentStartup->OnDamageableStartup, [DamageableComponent] DamageableChangeOverrideEvent->OnChangeOverride, [DamageableComponent] DamageableHealOverrideEvent->OnHealOverride, [DamageableComponent] DamageableSetAllOverrideEvent->OnSetAllOverride, [DamageableComponent] DamageableSetOverrideEvent->OnSetOverride, [DamageableComponent] OxydCollectDamageHandlersEvent->OnCollectModifierSet, [DamageableComponent] OxydDamageChangedEvent->OnOxydDamageChanged
+Raise: DamageDealtEvent
+## Internals
+  void Initialize()
+  void OnDamageableStartup(Entity<DamageableComponent> ent, ref ComponentStartup args)
+  void OnChangeOverride(Entity<DamageableComponent> ent, ref DamageableChangeOverrideEvent args)
+  void OnSetOverride(Entity<DamageableComponent> ent, ref DamageableSetOverrideEvent args)
+  void OnSetAllOverride(Entity<DamageableComponent> ent, ref DamageableSetAllOverrideEvent args)
+  void OnHealOverride(Entity<DamageableComponent> ent, ref DamageableHealOverrideEvent args)
+  void OnCollectModifierSet(Entity<DamageableComponent> ent, ref OxydCollectDamageHandlersEvent args)
+  void OnOxydDamageChanged(Entity<DamageableComponent> ent, ref OxydDamageChangedEvent args)
+  void HandleModifierSet(EntityUid handlerEntity, in OxydDamageHandlerContext context, ref OxydDamage[] damages)
+  bool UsesUnmappedTypes(EntityUid uid, DamageSpecifier? spec)
+  OxydDamageableComponent EnsureOxydDamageable(Entity<DamageableComponent> ent)

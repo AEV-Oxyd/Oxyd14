@@ -1,0 +1,125 @@
+# HandsSystem (HandsSystem, SharedHandsSystem) | Hands
+Files:
+  [Shared] Content.Shared/Hands/EntitySystems/SharedHandsSystem.{cs, AI.cs, Drop.cs, EventListeners.cs, Interactions.cs, Pickup.cs, Relay.cs, Whitelist.cs}
+  [Server] Content.Server/Hands/Systems/HandsSystem.cs
+  [Client] Content.Client/Hands/Systems/HandsSystem.cs
+Deps: ActionBlockerSystem _actionBlocker/_actionBlockerSystem, DisplacementMapSystem _displacement, EntityWhitelistSystem _entityWhitelist, ExamineSystem _examine, IGameTiming _timing, IPlayerManager _playerManager, IRobustRandom _random, ISharedAdminLogManager _adminLogger, IUserInterfaceManager _ui, InventorySystem _inventory, PullingSystem _pullingSystem, SharedContainerSystem ContainerSystem, SharedInteractionSystem _interactionSystem, SharedMapSystem _map, SharedStorageSystem _storage, SharedTransformSystem TransformSystem/_transformSystem, SharedVirtualItemSystem _virtualSystem, SharedZBallisticSystem _zBallistic, SharedZLadderSystem _zLadders, SharedZLevelsSystem _zLevels, SpriteSystem _sprite, StackSystem _stackSystem, StrippableSystem _stripSys, TagSystem _tagSystem, ThrowingSystem _throwingSystem
+Queries: PhysicsComponent _physicsQuery
+Sub: RequestActivateInHandEvent->HandleActivateItemInHand, RequestHandAltInteractEvent->HandleHandAltInteract, RequestHandInteractUsingEvent->HandleInteractUsingInHand, RequestMoveHandItemEvent->HandleMoveItemFromHand, RequestSetHandEvent->HandleSetHand, RequestUseInHandEvent->HandleUseInHand, [HandsComponent] BeforeExplodeEvent->OnExploded, [HandsComponent] BeforeTargetHandcuffedEvent->RefRelayEvent, [HandsComponent] CloningEvent->OnClone, [HandsComponent] ComponentGetState->GetComponentState, [HandsComponent] ComponentHandleState->HandleComponentState, [HandsComponent] ComponentInit->OnInit, [HandsComponent] ComponentShutdown->OnHandsShutdown, [HandsComponent] ComponentStartup->OnHandsStartup, [HandsComponent] DisarmedEvent->OnDisarmed, [HandsComponent] DropHandItemsEvent->OnDropHandItems, [HandsComponent] EntInsertedIntoContainerMessage->HandleEntityInserted, [HandsComponent] EntRemovedFromContainerMessage->HandleEntityRemoved, [HandsComponent] EntityStorageIntoContainerAttemptEvent->OnEntityStorageDump, [HandsComponent] ExaminedEvent->HandleExamined, [HandsComponent] ExtinguishEvent->RefRelayEvent, [HandsComponent] GetEyeOffsetRelayedEvent->RefRelayEvent, [HandsComponent] GetEyePvsScaleRelayedEvent->RelayEvent, [HandsComponent] GetStandUpTimeEvent->OnStandupArgs, [HandsComponent] GetUsedEntityEvent->OnGetUsedEntity, [HandsComponent] HitScanReflectAttemptEvent->RefRelayEvent, [HandsComponent] KnockedDownRefreshEvent->OnKnockedDownRefresh, [HandsComponent] LocalPlayerAttachedEvent->HandlePlayerAttached, [HandsComponent] LocalPlayerDetachedEvent->HandlePlayerDetached, [HandsComponent] MapInitEvent->OnMapInit, [HandsComponent] ProjectileReflectAttemptEvent->RefRelayEvent, [HandsComponent] RefreshMovementSpeedModifiersEvent->RelayEvent, [HandsComponent] RefreshStealthEvent->RefRelayEvent, [HandsComponent] RefreshWeightlessModifiersEvent->RefRelayEvent, [HandsComponent] TargetHandcuffedEvent->RefRelayEvent, [HandsComponent] UnwieldAttemptEvent->RefRelayEvent, [HandsComponent] VisualsChangedEvent->OnVisualsChanged, [HandsComponent] WieldAttemptEvent->RefRelayEvent, [PreventForcedThrowComponent] FellDownThrowAttemptEvent->OnAttemptedItemDrop
+Raise: BeforeEquippingHandEvent, BeforeGettingEquippedHandEvent, BeforeThrowEvent, DidEquipHandEvent, DidUnequipHandEvent, FellDownThrowAttemptEvent, GetInhandVisualsEvent, GotEquippedHandEvent, GotUnequippedHandEvent, HandCountChangedEvent, HandDeselectedEvent, HandSelectedEvent, HeldVisualsUpdatedEvent, RequestActivateInHandEvent, RequestHandAltInteractEvent, RequestHandInteractUsingEvent, RequestMoveHandItemEvent, RequestSetHandEvent, RequestUseInHandEvent
+## Public
+[Shared]
+  bool TrySelect(EntityUid uid, EntityUid? entity, HandsComponent? handsComp = null)
+  bool TrySelect<TComponent>(EntityUid uid, [NotNullWhen(true)] out TComponent? component, HandsComponent? handsComp = null)
+  bool TrySelectEmptyHand(EntityUid uid, HandsComponent? handsComp = null)
+  [protected] void HandleEntityRemoved(EntityUid uid, HandsComponent hands, EntRemovedFromContainerMessage args)
+  bool CanDrop(Entity<HandsComponent?> ent, EntityUid entity, bool checkActionBlocker = true) // Checks whether an entity can drop a given entity. Will return false if they are not hol...
+  bool CanDropHeld(EntityUid uid, string handId, bool checkActionBlocker = true) // Checks if the contents of a hand is able to be removed from its container.
+  bool TryDrop(Entity<HandsComponent?> ent, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true) // Attempts to drop the item in the currently active hand.
+  bool TryDrop(Entity<HandsComponent?> ent, EntityUid entity, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true) // Drops an item at the target location.
+  bool TryDrop(Entity<HandsComponent?> ent, string handId, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true) // Drops a hands contents at the target location.
+  bool TryDropIntoContainer(Entity<HandsComponent?> ent, EntityUid entity, BaseContainer targetContainer, bool checkActionBlocker = true) // Attempts to move a held item from a hand into a container that is not another hand, wit...
+  void DropAll(Entity<HandsComponent?> ent, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true) // Tries to drop all currently held items.
+  void DoDrop(Entity<HandsComponent?> ent, string handId, bool doDropInteraction = true, bool log = true, EntityCoordinates? targetDropLocation = null) // Removes the contents of a hand from its container. Assumes that the removal is allowed....
+  bool TryInteractHandWithActiveHand(EntityUid uid, string handName, HandsComponent? handsComp = null)
+  bool TryUseItemInHand(EntityUid uid, bool altInteract = false, HandsComponent? handsComp = null, string? handName = null)
+  bool TryMoveHeldEntityToActiveHand(EntityUid uid, string handName, bool checkActionBlocker = true, HandsComponent? handsComp = null) // Moves an entity from one hand to the active hand.
+  [protected] void HandleEntityInserted(EntityUid uid, HandsComponent hands, EntInsertedIntoContainerMessage args)
+  bool TryPickupAnyHand(EntityUid uid, EntityUid entity, bool checkActionBlocker = true, bool animateUser = false, bool animate = true, HandsComponent? handsComp = null, ItemComponent? item = null) // Attempts to pick up an item into any empty hand. Prioritizes the currently active hand.
+  bool TryPickup(EntityUid uid, EntityUid entity, string? handId = null, bool checkActionBlocker = true, bool animateUser = false, bool animate = true, HandsComponent? handsComp = null, ItemComponent? item = null) // Tries to pick up an entity to a specific hand. If no explicit hand is specified, defaul...
+  bool TryForcePickup(Entity<HandsComponent?> ent, EntityUid entity, string hand, bool checkActionBlocker = true, bool animate = true, HandsComponent? handsComp = null, ItemComponent? item = null) // Tries to pick up an entity into a hand, forcing to drop an item if its not free. By def...
+  bool TryForcePickupAnyHand(EntityUid uid, EntityUid entity, bool checkActionBlocker = true, HandsComponent? handsComp = null, ItemComponent? item = null) // Tries to pick up an entity into any hand, forcing to drop an item if there are no free...
+  bool CanPickupAnyHand(EntityUid uid, EntityUid entity, bool checkActionBlocker = true, bool showPopup = false, HandsComponent? handsComp = null, ItemComponent? item = null) // Checks whether a given item will fit into the user's first free hand. Unless otherwise...
+  bool CanPickupToHand(EntityUid uid, EntityUid entity, string handId, bool checkActionBlocker = true, bool showPopup = false, HandsComponent? handsComp = null, ItemComponent? item = null) // Checks whether a given item will fit into a specific user's hand. Unless otherwise spec...
+  void PickupOrDrop(EntityUid? uid, EntityUid entity, bool checkActionBlocker = true, bool animateUser = false, bool animate = true, bool dropNear = false, HandsComponent? handsComp = null, ItemComponent? item = null) // Puts an item into any hand, preferring the active hand, or puts it on the floor.
+  void DoPickup(EntityUid uid, string hand, EntityUid entity, HandsComponent? hands = null, bool log = true) // Puts an entity into the player's hand, assumes that the insertion is allowed. In genera...
+  void AddHand(Entity<HandsComponent?> ent, string handName, HandLocation handLocation, LocId? emptyLabel = null, EntProtoId? emptyRepresentative = null, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null) // Adds a hand with the given container id and supplied location to the specified entity.
+  void AddHand(Entity<HandsComponent?> ent, string handName, Hand hand) // Adds a hand with the given container id and supplied hand definition to the given entity.
+  void RemoveHand(Entity<HandsComponent?> ent, string handName) // Removes the specified hand from the specified entity
+  void RemoveHands(Entity<HandsComponent?> ent) // Gets rid of all the entity's hands.
+  bool TryGetEmptyHand(Entity<HandsComponent?> ent, [NotNullWhen(true)] out string? emptyHand) // Get any empty hand. Prioritizes the currently active hand.
+  int GetEmptyHandCount(Entity<HandsComponent?> entity) // Does this entity have any empty hands, and how many?
+  bool TryGetActiveItem(Entity<HandsComponent?> entity, [NotNullWhen(true)] out EntityUid? item) // Attempts to retrieve the item held in the entity's active hand.
+  EntityUid GetActiveItemOrSelf(Entity<HandsComponent?> entity) // Gets active hand item if relevant otherwise gets the entity itself.
+  string? GetActiveHand(Entity<HandsComponent?> entity) // Gets the current active hand's Id for the specified entity
+  EntityUid? GetActiveItem(Entity<HandsComponent?> entity) // Gets the current active hand's held entity for the specified entity
+  bool ActiveHandIsEmpty(Entity<HandsComponent?> entity)
+  HandEnumerable EnumerateHands(Entity<HandsComponent?> ent) // Enumerate over hands, starting with the currently active hand.
+  HeldEnumerable EnumerateHeld(Entity<HandsComponent?> ent) // Enumerate over held items, starting with the item in the currently active hand (if ther...
+  bool TrySetActiveHand(Entity<HandsComponent?> ent, string? name) // Set the currently active hand and raise hand (de)selection events directed at the held...
+  bool SetActiveHand(Entity<HandsComponent?> ent, string? handId) // Set the currently active hand and raise hand (de)selection events directed at the held...
+  void SwapHands(Entity<HandsComponent?> ent, bool checkActionBlocker = false, bool reverse = false) // Cycles the currently active hand.
+  bool IsHeld(Entity<TransformComponent?> item, [NotNullWhen(true)] out EntityUid? user) // Checks if an item is being held by another entity.
+  bool IsHolding(Entity<HandsComponent?> entity, [NotNullWhen(true)] EntityUid? item)
+  bool IsHolding(Entity<HandsComponent?> ent, [NotNullWhen(true)] EntityUid? entity, [NotNullWhen(true)] out string? inHand)
+  bool TryGetHand(Entity<HandsComponent?> ent, [NotNullWhen(true)] string? handId, [NotNullWhen(true)] out Hand? hand) // Attempts to retrieve the associated hand struct corresponding to a hand ID on a given e...
+  EntityUid? GetHeldItem(Entity<HandsComponent?> ent, string? handId, bool hideVirtualItems = false) // Retrieves the item currently held in the specified hand of an entity.
+  bool TryGetHeldItem(Entity<HandsComponent?> ent, string? handId, [NotNullWhen(true)] out EntityUid? held, bool hideVirtualItems = false) // Attempts to retrieve the item currently held in the specified hand of an entity.
+  bool HandIsEmpty(Entity<HandsComponent?> ent, string handId) // Checks if the specified hand of the entity is empty. Assumes that the entity has hands,...
+  int GetHandCount(Entity<HandsComponent?> ent) // Counts the number of hands on this entity.
+  int CountFreeHands(Entity<HandsComponent?> ent) // Counts the number of hands that are empty.
+  int CountFreeableHands(Entity<HandsComponent?> hands, EntityUid? except = null) // Counts the number of hands that are empty or can be emptied by dropping an item. Unremo...
+[Server]
+  bool ThrowHeldItem(EntityUid player, EntityCoordinates coordinates, float minDistance = 0.1f) // Throw the player's currently held item.
+[Client]
+  void DoDrop(Entity<HandsComponent?> ent, string handId, bool doDropInteraction = true, bool log = true, EntityCoordinates? targetDropLocation = null)
+  EntityUid? GetActiveHandEntity()
+  bool TryGetPlayerHands([NotNullWhen(true)] out Entity<HandsComponent>? hands) // Get the hands component of the local player
+  void UIHandClick(Entity<HandsComponent> ent, string handName) // Called when a user clicked on their hands GUI
+  void UIHandActivate(string handName) // Called when a user clicks on the little "activation" icon in the hands GUI. This is cur...
+  void UIInventoryExamine(string handName)
+  void UIHandOpenContextMenu(string handName) // Called when a user clicks on the little "activation" icon in the hands GUI. This is cur...
+  void UIHandAltActivateItem(string handName)
+## Internals
+[Shared]
+  void InitializeDrop()
+  void OnEntityStorageDump(Entity<HandsComponent> ent, ref EntityStorageIntoContainerAttemptEvent args)
+  bool ShouldIgnoreRestrictions(EntityUid user)
+  Vector2 GetFinalDropCoordinates(EntityUid user, MapCoordinates origin, MapCoordinates target, EntityUid held)
+  void InitializeEventListeners()
+  void OnStandupArgs(Entity<HandsComponent> ent, ref GetStandUpTimeEvent time)
+  void OnKnockedDownRefresh(Entity<HandsComponent> ent, ref KnockedDownRefreshEvent args)
+  void OnAttemptedItemDrop(Entity<PreventForcedThrowComponent> ent, ref FellDownThrowAttemptEvent args)
+  void InitializeInteractions()
+  void HandleUseItem(ICommonSession? session)
+  void HandleMoveItemFromHand(RequestMoveHandItemEvent msg, EntitySessionEventArgs args)
+  void HandleUseInHand(RequestUseInHandEvent msg, EntitySessionEventArgs args)
+  void HandleActivateItemInHand(RequestActivateInHandEvent msg, EntitySessionEventArgs args)
+  void HandleInteractUsingInHand(RequestHandInteractUsingEvent msg, EntitySessionEventArgs args)
+  void HandleHandAltInteract(RequestHandAltInteractEvent msg, EntitySessionEventArgs args)
+  void SwapHandsPressed(ICommonSession? session)
+  void SwapHandsReversePressed(ICommonSession? session)
+  bool DropPressed(ICommonSession? session, EntityCoordinates coords, EntityUid netEntity)
+  void OnGetUsedEntity(EntityUid uid, HandsComponent component, ref GetUsedEntityEvent args)
+  void HandleExamined(EntityUid examinedUid, HandsComponent handsComp, ExaminedEvent args)
+  void InitializePickup()
+  bool BeforeDoPickup(Entity<HandsComponent?> user, EntityUid item)
+  void InitializeRelay()
+  void RelayEvent<T>(Entity<HandsComponent> entity, ref T args)
+  void RefRelayEvent<T>(Entity<HandsComponent> entity, ref T args)
+  HeldRelayedEvent<T> CoreRelayEvent<T>(Entity<HandsComponent> entity, ref T args)
+  bool CheckWhitelists(Entity<HandsComponent?> ent, string handId, EntityUid toTest)
+  void Initialize()
+  void Shutdown()
+  void OnInit(Entity<HandsComponent> ent, ref ComponentInit args)
+  void OnMapInit(Entity<HandsComponent> ent, ref MapInitEvent args)
+  void OnClone(Entity<HandsComponent> ent, ref CloningEvent args)
+  void HandleSetHand(RequestSetHandEvent msg, EntitySessionEventArgs eventArgs)
+  HandEnumerator GetHandEnumerator(Entity<HandsComponent?> ent)
+  HeldEnumerator GetHeldEnumerator(Entity<HandsComponent?> ent)
+[Server]
+  void Initialize()
+  void Shutdown()
+  void GetComponentState(EntityUid uid, HandsComponent hands, ref ComponentGetState args)
+  void OnExploded(Entity<HandsComponent> ent, ref BeforeExplodeEvent args)
+  void OnDisarmed(EntityUid uid, HandsComponent component, ref DisarmedEvent args)
+  void OnDropHandItems(Entity<HandsComponent> entity, ref DropHandItemsEvent args)
+[Client]
+  void Initialize()
+  [protected] void HandleEntityRemoved(EntityUid uid, HandsComponent hands, EntRemovedFromContainerMessage args)
+  void UpdateAllHandVisuals(Entity<HandsComponent?> ent)
+  void UpdateHandVisuals(Entity<HandsComponent?, SpriteComponent?> ent, EntityUid held, string handId)
+  void OnVisualsChanged(EntityUid uid, HandsComponent component, VisualsChangedEvent args)
+  void HandlePlayerDetached(EntityUid uid, HandsComponent component, LocalPlayerDetachedEvent args)
+  void OnHandsStartup(EntityUid uid, HandsComponent component, ComponentStartup args)
+  void OnHandsShutdown(EntityUid uid, HandsComponent component, ref ComponentShutdown args)

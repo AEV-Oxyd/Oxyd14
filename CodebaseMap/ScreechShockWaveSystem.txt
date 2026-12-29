@@ -1,0 +1,9 @@
+# ScreechShockWaveSystem | Effects
+Files:
+  [Client] Content.Client/Effects/ScreechShockWaveSystem.cs
+Deps: IOverlayManager _overlayMan
+Sub: [ScreechShockWaveComponent] ComponentRemove->OnScreechShockWaveRemoved, [ScreechShockWaveComponent] ComponentStartup->OnScreechShockWaveStartup
+## Internals
+  void Initialize()
+  void OnScreechShockWaveStartup(Entity<ScreechShockWaveComponent> ent, ref ComponentStartup args)
+  void OnScreechShockWaveRemoved(Entity<ScreechShockWaveComponent> ent, ref ComponentRemove args)

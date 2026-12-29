@@ -1,0 +1,11 @@
+# XenoborgSystem | Xenoborgs
+Files:
+  [Server] Content.Server/Xenoborgs/XenoborgSystem.cs
+Deps: AntagSelectionSystem _antag, BorgSystem _borg, ServerXenoborgsRuleSystem _xenoborgsRule, SharedRoleSystem _roles
+Sub: [MothershipCoreComponent] DestructionEventArgs->OnCoreDestroyed, [XenoborgComponent] DestructionEventArgs->OnXenoborgDestroyed, [XenoborgComponent] MindAddedMessage->OnXenoborgMindAdded, [XenoborgComponent] MindRemovedMessage->OnXenoborgMindRemoved
+## Internals
+  void Initialize()
+  void OnXenoborgDestroyed(EntityUid uid, XenoborgComponent component, DestructionEventArgs args)
+  void OnCoreDestroyed(EntityUid ent, MothershipCoreComponent component, DestructionEventArgs args)
+  void OnXenoborgMindAdded(EntityUid ent, XenoborgComponent comp, MindAddedMessage args)
+  void OnXenoborgMindRemoved(EntityUid ent, XenoborgComponent comp, MindRemovedMessage args)

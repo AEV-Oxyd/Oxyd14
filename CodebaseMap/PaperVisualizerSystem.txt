@@ -1,0 +1,5 @@
+# PaperVisualizerSystem | Paper
+Files:
+  [Client] Content.Client/Paper/PaperVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, PaperVisualizerComponent component, ref AppearanceChangeEvent args)

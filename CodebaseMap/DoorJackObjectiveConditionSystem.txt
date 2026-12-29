@@ -1,0 +1,8 @@
+# DoorJackObjectiveConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/DoorJackObjectiveConditionSystem.cs
+Deps: CounterConditionSystem _counterCondition, SharedMindSystem _mind, SharedPopupSystem _popupSystem
+Sub: [SpaceNinjaComponent] EmaggedSomethingEvent->OnDoorjack
+## Internals
+  void Initialize()
+  void OnDoorjack(EntityUid uid, SpaceNinjaComponent comp, ref EmaggedSomethingEvent args)

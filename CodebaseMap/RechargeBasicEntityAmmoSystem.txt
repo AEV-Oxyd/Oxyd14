@@ -1,0 +1,12 @@
+# RechargeBasicEntityAmmoSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Ranged/Systems/RechargeBasicEntityAmmoSystem.cs
+Deps: IGameTiming _timing, INetManager _netManager, MetaDataSystem _metadata, SharedAudioSystem _audio, SharedGunSystem _gun
+Sub: [RechargeBasicEntityAmmoComponent] ExaminedEvent->OnExamined, [RechargeBasicEntityAmmoComponent] MapInitEvent->OnInit
+## Public
+  void Reset(Entity<RechargeBasicEntityAmmoComponent?> ent)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnInit(Entity<RechargeBasicEntityAmmoComponent> ent, ref MapInitEvent args)
+  void OnExamined(Entity<RechargeBasicEntityAmmoComponent> ent, ref ExaminedEvent args)

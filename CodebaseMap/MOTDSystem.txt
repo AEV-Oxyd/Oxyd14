@@ -1,0 +1,12 @@
+# MOTDSystem | Motd
+Files:
+  [Server] Content.Server/Motd/MOTDSystem.cs
+Deps: IChatManager _chatManager, IConfigurationManager _configurationManager
+Sub: PlayerJoinedLobbyEvent->OnPlayerJoinedLobby
+## Public
+  void TrySendMOTD() // Sends the Message Of The Day, if any, to all connected players.
+  void TrySendMOTD(ICommonSession player) // Sends the Message Of The Day, if any, to a specific player.
+  void TrySendMOTD(IConsoleShell shell) // Sends the Message Of The Day, if any, to a specific player's console and chat.
+## Internals
+  void Initialize()
+  void OnMOTDChanged(string val)

@@ -1,0 +1,25 @@
+# AlertLevelSystem | AlertLevel
+Files:
+  [Shared] Content.Shared/AlertLevel/AlertLevelSystem.cs
+Deps: IConfigurationManager _cfg, IGameTiming _timing, INetManager _net, IPrototypeManager _prototype, SharedAudioSystem _audio, SharedChatSystem _chat, StationSystem _station
+Raise: AlertLevelChangedEvent
+## Public
+  bool CanChangeAlertLevel(Entity<AlertLevelComponent?> station) // Can the alert level currently be changed from the communications console? This consider...
+  List<ProtoId<AlertLevelPrototype>> GetSelectableAlertLevels(Entity<AlertLevelComponent?> station) // Gets a list of alert levels that are available on this station and can be selected from...
+  bool TryGetLevel(Entity<AlertLevelComponent?> station, [NotNullWhen(true)] out ProtoId<AlertLevelPrototype>? level) // Gets the current alert level for this station entity.
+  bool TryGetDefaultLevel(Entity<AlertLevelComponent?> station, [NotNullWhen(true)] out ProtoId<AlertLevelPrototype>? level) // Gets the default alert level for this station entity.
+  TimeSpan GetAlertLevelDelay(Entity<AlertLevelComponent?> station) // Gets the remaining cooldown for changing the alert level from the communications console.
+  void SetLevel(Entity<AlertLevelComponent?> station, ProtoId<AlertLevelPrototype> level, bool playSound = true, bool announce = true, bool force = false, bool? locked = null) // Set the alert level based on the station's entity uid.
+  (string Name, string Announcement, string Instructions) AlertLevelData(Entity<AlertLevelComponent?> station) // Returns the name, announcement, and description of this station's alert level.
+  (string Name, string Announcement, string Instructions) AlertLevelData(ProtoId<AlertLevelPrototype>? level) // Returns the name, announcement, and description of the given alert level.
+  (string Name, string Announcement, string Instructions) AlertLevelData(AlertLevelPrototype level) // Returns the name, announcement, and description of the given alert level.
+  string AlertLevelName(Entity<AlertLevelComponent?> station) // Returns the name of this station's current alert level.
+  string AlertLevelName(ProtoId<AlertLevelPrototype>? level) // Returns the name of the given alert level.
+  string AlertLevelAnnouncement(Entity<AlertLevelComponent?> station) // Gets the announcement message for the stations' current alert level.
+  string AlertLevelAnnouncement(ProtoId<AlertLevelPrototype>? level) // AlertLevelAnnouncement(AlertLevelPrototype)
+  string AlertLevelAnnouncement(AlertLevelPrototype level) // Gets the announcement message for the given alert level.
+  string AlertLevelInstructions(Entity<AlertLevelComponent?> station) // Gets the instructions for the station's current alert level.
+  string AlertLevelInstructions(ProtoId<AlertLevelPrototype>? level) // AlertLevelInstructions(AlertLevelPrototype)
+  string AlertLevelInstructions(AlertLevelPrototype level) // Gets the instructions for the given alert level.
+## Internals
+  void Update(float time)

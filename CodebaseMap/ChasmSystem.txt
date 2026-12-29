@@ -1,0 +1,12 @@
+# ChasmSystem | Chasm
+Files:
+  [Shared] Content.Shared/Chasm/ChasmSystem.cs
+Deps: ActionBlockerSystem _blocker, EntityWhitelistSystem _whitelist, IGameTiming _timing, INetManager _net, SharedAudioSystem _audio, SharedChatSystem _chat, SharedGrapplingGunSystem _grapple
+Queries: ChasmComponent _chasmQuery, ChasmFallingComponent _chasmFallingQuery
+Sub: [ChasmComponent] ComponentShutdown->OnShutdown, [ChasmComponent] StepTriggerAttemptEvent->OnStepTriggerAttempt, [ChasmFallingComponent] UpdateCanMoveEvent->OnUpdateCanMove
+Raise: EntityStartFallingAttemptEvent, EntityStartedFallingIntoChasmEvent, FallerRejectedByChasmEvent, StartedFallingIntoChasmEvent
+## Internals
+  void Update(float frameTime)
+  void OnStepTriggerAttempt(Entity<ChasmComponent> entity, ref StepTriggerAttemptEvent args)
+  void OnShutdown(Entity<ChasmComponent> entity, ref ComponentShutdown args)
+  void OnUpdateCanMove(Entity<ChasmFallingComponent> entity, ref UpdateCanMoveEvent args)

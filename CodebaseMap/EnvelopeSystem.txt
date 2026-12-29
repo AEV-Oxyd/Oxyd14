@@ -1,0 +1,19 @@
+# EnvelopeSystem | Paper
+Files:
+  [Shared] Content.Shared/Paper/EnvelopeSystem.cs
+  [Client] Content.Client/Paper/EnvelopeSystem.cs
+Deps: ItemSlotsSystem _itemSlotsSystem, SharedAudioSystem _audioSystem, SharedDoAfterSystem _doAfterSystem
+Sub: [EnvelopeComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState, [EnvelopeComponent] EnvelopeDoAfterEvent->OnDoAfter, [EnvelopeComponent] ExaminedEvent->OnExamine, [EnvelopeComponent] ItemSlotEjectAttemptEvent->OnEjectAttempt, [EnvelopeComponent] ItemSlotInsertAttemptEvent->OnInsertAttempt
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamine(Entity<EnvelopeComponent> ent, ref ExaminedEvent args)
+  void OnGetAltVerbs(Entity<EnvelopeComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnInsertAttempt(Entity<EnvelopeComponent> ent, ref ItemSlotInsertAttemptEvent args)
+  void OnEjectAttempt(Entity<EnvelopeComponent> ent, ref ItemSlotEjectAttemptEvent args)
+  void TryStartDoAfter(Entity<EnvelopeComponent> ent, EntityUid user, TimeSpan delay)
+  void OnDoAfter(Entity<EnvelopeComponent> ent, ref EnvelopeDoAfterEvent args)
+[Client]
+  void Initialize()
+  void OnAfterAutoHandleState(Entity<EnvelopeComponent> ent, ref AfterAutoHandleStateEvent args)
+  void UpdateAppearance(Entity<EnvelopeComponent> ent, SpriteComponent? sprite = null)

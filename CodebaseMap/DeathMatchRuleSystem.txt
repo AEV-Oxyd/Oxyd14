@@ -1,0 +1,12 @@
+# DeathMatchRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/DeathMatchRuleSystem.cs
+Deps: EntityTableSystem _entityTable, IPlayerManager _player, KillTrackingSystem _killTracking, MindSystem _mind, OutfitSystem _outfitSystem, PointSystem _point, RespawnRuleSystem _respawn, RoundEndSystem _roundEnd, StationSpawningSystem _stationSpawning
+Sub: KillReportedEvent->OnKillReported, PlayerBeforeSpawnEvent->OnBeforeSpawn, PlayerSpawnCompleteEvent->OnSpawnComplete, [DeathMatchRuleComponent] PlayerPointChangedEvent->OnPointChanged
+## Internals
+  void Initialize()
+  void OnBeforeSpawn(PlayerBeforeSpawnEvent ev)
+  void OnSpawnComplete(PlayerSpawnCompleteEvent ev)
+  void OnKillReported(ref KillReportedEvent ev)
+  void OnPointChanged(EntityUid uid, DeathMatchRuleComponent component, ref PlayerPointChangedEvent args)
+  [protected] void AppendRoundEndText(Entity<DeathMatchRuleComponent> entity, ref RoundEndTextAppendEvent args)

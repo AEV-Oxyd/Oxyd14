@@ -1,0 +1,12 @@
+# EyeProtectionSystem | Eye
+Files:
+  [Shared] Content.Shared/Eye/Blinding/Systems/EyeProtectionSystem.cs
+Deps: BlindableSystem _blindingSystem, StatusEffectsSystem _statusEffectsSystem
+Sub: [EyeProtectionComponent] GetEyeProtectionEvent->OnGetProtection, [RequiresEyeProtectionComponent] ItemToggledEvent->OnWelderToggled, [RequiresEyeProtectionComponent] ToolUseAttemptEvent->OnUseAttempt
+Raise: GetEyeProtectionEvent
+## Internals
+  void Initialize()
+  void OnGetRelayedProtection(EntityUid uid, EyeProtectionComponent component, InventoryRelayedEvent<GetEyeProtectionEvent> args)
+  void OnGetProtection(EntityUid uid, EyeProtectionComponent component, GetEyeProtectionEvent args)
+  void OnUseAttempt(EntityUid uid, RequiresEyeProtectionComponent component, ToolUseAttemptEvent args)
+  void OnWelderToggled(EntityUid uid, RequiresEyeProtectionComponent component, ItemToggledEvent args)

@@ -1,0 +1,32 @@
+# EmpSystem (EmpSystem, SharedEmpSystem) | Emp
+Files:
+  [Shared] Content.Shared/Emp/SharedEmpSystem.cs
+  [Server] Content.Server/Emp/EmpSystem.cs
+  [Client] Content.Client/Emp/EmpSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming Timing, INetManager _net, IRobustRandom _random, SharedAudioSystem _audio, SharedTransformSystem _transform
+Queries: EmpResistanceComponent _resistanceQuery
+Sub: [EmpDisabledComponent] ApcToggleMainBreakerAttemptEvent->OnApcToggleMainBreaker, [EmpDisabledComponent] ComponentRemove->OnRemove, [EmpDisabledComponent] ComponentStartup->OnStartup, [EmpDisabledComponent] ExaminedEvent->OnExamine, [EmpDisabledComponent] RadioReceiveAttemptEvent->OnRadioReceiveAttempt, [EmpDisabledComponent] RadioSendAttemptEvent->OnRadioSendAttempt, [EmpDisabledComponent] RejuvenateEvent->OnRejuvenate, [EmpDisabledComponent] SurveillanceCameraSetActiveAttemptEvent->OnCameraSetActive, [EmpResistanceComponent] EmpAttemptEvent->OnResistEmpAttempt
+Raise: EmpAttemptEvent, EmpDisabledRemovedEvent
+## Public
+  void EmpPulse(MapCoordinates mapCoordinates, float range, float energyConsumption, TimeSpan duration, EntityUid? user = null) // Triggers an EMP pulse at the given location, by first raising an EmpAttemptEvent, then...
+  void EmpPulse(EntityCoordinates coordinates, float range, float energyConsumption, TimeSpan duration, EntityUid? user = null, bool predicted = true) // Triggers an EMP pulse at the given location, by first raising an EmpAttemptEvent, then...
+  bool TryEmpEffects(EntityUid uid, float energyConsumption, TimeSpan duration, EntityUid? user = null) // Attempts to apply the effects of an EMP pulse onto an entity by first raising an EmpAtt...
+  bool DoEmpEffects(EntityUid uid, float energyConsumption, TimeSpan duration, EntityUid? user = null) // Applies the effects of an EMP pulse onto an entity by raising a EmpPulseEvent on it.
+## Internals
+[Shared]
+  void Initialize()
+  void Update(float frameTime)
+  void OnExamine(Entity<EmpDisabledComponent> ent, ref ExaminedEvent args)
+  void OnRemove(Entity<EmpDisabledComponent> ent, ref ComponentRemove args)
+  void OnRejuvenate(Entity<EmpDisabledComponent> ent, ref RejuvenateEvent args)
+  void OnResistEmpAttempt(Entity<EmpResistanceComponent> ent, ref EmpAttemptEvent args)
+[Server]
+  void Initialize()
+  void OnRadioSendAttempt(EntityUid uid, EmpDisabledComponent component, ref RadioSendAttemptEvent args)
+  void OnRadioReceiveAttempt(EntityUid uid, EmpDisabledComponent component, ref RadioReceiveAttemptEvent args)
+  void OnApcToggleMainBreaker(EntityUid uid, EmpDisabledComponent component, ref ApcToggleMainBreakerAttemptEvent args)
+  void OnCameraSetActive(EntityUid uid, EmpDisabledComponent component, ref SurveillanceCameraSetActiveAttemptEvent args)
+[Client]
+  void Initialize()
+  void OnStartup(Entity<EmpDisabledComponent> ent, ref ComponentStartup args)
+  void Update(float frameTime)

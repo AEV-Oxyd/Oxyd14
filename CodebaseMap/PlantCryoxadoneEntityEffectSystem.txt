@@ -1,0 +1,6 @@
+# PlantCryoxadoneEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantCryoxadoneEntityEffectSystem.cs
+Deps: BotanySystem _botany, IGameTiming _timing, PlantHarvestSystem _plantHarvest, PlantHolderSystem _plantHolder, PlantSystem _plant
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantCryoxadone> args)

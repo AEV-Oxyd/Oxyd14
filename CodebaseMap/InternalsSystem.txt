@@ -1,0 +1,31 @@
+# InternalsSystem (InternalsSystem, SharedInternalsSystem) | Body
+Files:
+  [Shared] Content.Shared/Body/Systems/SharedInternalsSystem.cs
+  [Server] Content.Server/Body/Systems/InternalsSystem.cs
+  [Client] Content.Client/Body/Systems/InternalsSystem.cs
+Deps: GasTankSystem _gasTank, InventorySystem _inventory, RespiratorSystem _respirator, SharedDoAfterSystem _doAfter, SharedGasTankSystem _gasTank, SharedPopupSystem _popupSystem, SharedUserInterfaceSystem _ui
+Sub: ToggleInternalsRequestEvent->OnToggleInternalsRequest, [InternalsComponent] AfterAutoHandleStateEvent->OnInternalsAfterState, [InternalsComponent] InhaleLocationEvent->OnInhaleLocation, [InternalsComponent] InternalsDoAfterEvent->OnDoAfter, [InternalsComponent] StartingGearEquippedEvent->OnStartingGear, [InternalsComponent] ToggleInternalsAlertEvent->OnToggleInternalsAlert
+## Public
+  void ConnectBreathTool(Entity<InternalsComponent> ent, EntityUid toolEntity)
+  void DisconnectBreathTool(Entity<InternalsComponent> ent, EntityUid toolEntity, bool forced = false)
+  void DisconnectTank(Entity<InternalsComponent> ent, bool forced = false)
+  bool TryConnectTank(Entity<InternalsComponent> ent, EntityUid tankEntity)
+  bool AreInternalsWorking(EntityUid uid, InternalsComponent? component = null)
+  bool AreInternalsWorking(InternalsComponent component)
+  Entity<GasTankComponent>? FindBestGasTank(Entity<HandsComponent?, InventoryComponent?, ContainerManagerComponent?> user)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetInteractionVerbs(Entity<InternalsComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  [protected] bool ToggleInternals(EntityUid target, EntityUid user, bool force, InternalsComponent? internals = null, ToggleMode mode = ToggleMode.Toggle)
+  bool StartToggleInternalsDoAfter(EntityUid user, Entity<InternalsComponent> targetEnt, ToggleMode mode)
+  void OnDoAfter(Entity<InternalsComponent> ent, ref InternalsDoAfterEvent args)
+  void OnToggleInternalsAlert(Entity<InternalsComponent> ent, ref ToggleInternalsAlertEvent args)
+  void OnToggleInternalsRequest(ToggleInternalsRequestEvent msg, EntitySessionEventArgs args)
+[Server]
+  void Initialize()
+  void OnStartingGear(EntityUid uid, InternalsComponent component, ref StartingGearEquippedEvent args)
+  void OnInhaleLocation(Entity<InternalsComponent> ent, ref InhaleLocationEvent args)
+[Client]
+  void Initialize()
+  void OnInternalsAfterState(Entity<InternalsComponent> ent, ref AfterAutoHandleStateEvent args)

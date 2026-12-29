@@ -1,0 +1,71 @@
+# DecalSystem (DecalSystem, SharedDecalSystem) | Decals
+Files:
+  [Shared] Content.Shared/Decals/SharedDecalSystem.cs
+  [Server] Content.Server/Decals/DecalSystem.cs
+  [Client] Content.Client/Decals/DecalSystem.cs
+Deps: ChunkEntitySystem ChunkEntities, IAdminLogManager _adminLogger, IAdminManager _adminManager, IOverlayManager _overlayManager, SharedMapSystem _mapSystem, SharedTransformSystem _transform, SpriteSystem _sprites, TurfSystem _turf
+Queries: ChunkEntityComponent _chunkEntityQuery, DecalChunkComponent DecalChunkQuery, MapGridComponent _gridQuery, MetaDataComponent _metaQuery
+Sub: BeforeSerializationEvent->OnBeforeSerialization, PostGridSplitEvent->OnGridSplit, RequestDecalPlacementEvent->OnDecalPlacementRequest, RequestDecalRemovalEvent->OnDecalRemovalRequest, TileChangedEvent->OnTileChanged, [DecalChunkComponent] AfterAutoHandleStateEvent->OnDecalAfterState, [DecalChunkComponent] ComponentShutdown->OnDecalChunkShutdown, [DecalChunkComponent] ComponentStartup->OnChunkStartup, [DecalChunkComponent] EntityTerminatingEvent->OnDecalChunkTerminating, [DecalGridComponent] ComponentGetState->OnGetState, [DecalGridComponent] ComponentStartup->OnLegacyDecalGridStartup
+## Public
+[Shared]
+  [protected] void OnChunkStartup(Entity<DecalChunkComponent> ent, ref ComponentStartup args)
+  HashSet<(DecalIndex Index, Decal Decal)> GetDecalsInRange(EntityUid gridId, Vector2 position, float distance = 0.75f, Func<Decal, bool>? validDelegate = null)
+  HashSet<(DecalIndex Index, Decal Decal)> GetDecalsIntersecting(EntityUid gridUid, Box2 bounds)
+  bool RemoveDecal(EntityUid gridId, DecalIndex decal)
+[Server]
+  bool TryAddDecal(string id, EntityCoordinates coordinates, out DecalIndex decalId, Color? color = null, Angle? rotation = null, int zIndex = 0, bool cleanable = false)
+  bool TryAddDecal(Decal decal, EntityCoordinates coordinates, out DecalIndex decalId)
+  bool RemoveDecal(EntityUid gridId, DecalIndex decal)
+  bool RemoveDecal(EntityUid gridId, Vector2i chunkIndices, ushort decalId)
+  void RemoveGeneratedTileBorders(EntityUid gridUid) // Removes all server-generated TileBorderDecals decals on gridUid, cleaning up any decal...
+  bool SetDecalPosition(EntityUid gridId, DecalIndex decalId, EntityCoordinates coordinates) // Changes a decal's position. Note this will actually result in a new decal being created...
+  bool SetDecalColor(EntityUid gridId, DecalIndex decalId, Color? value)
+  bool SetDecalRotation(EntityUid gridId, DecalIndex decalId, Angle value)
+  bool SetDecalZIndex(EntityUid gridId, DecalIndex decalId, int value)
+  bool SetDecalCleanable(EntityUid gridId, DecalIndex decalId, bool value)
+  bool SetDecalId(EntityUid gridId, DecalIndex decalId, string id)
+[Client]
+  bool TryGetTrackedDecalChunks(EntityUid root, [NotNullWhen(true)] out HashSet<EntityUid>? chunks) // Returns all client-known DecalChunkComponent chunk entities whose Root matches root, in...
+  bool IsChunkEntityAvailable(EntityUid uid)
+  HashSet<(DecalIndex Index, Decal Decal)> GetDecalsIntersecting(EntityUid gridUid, Box2 bounds)
+  bool TryAddDecal(Decal decal, EntityCoordinates coordinates, out DecalIndex decalId)
+  bool RemoveDecal(EntityUid gridId, DecalIndex decal)
+  void ToggleOverlay()
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetState(Entity<DecalGridComponent> ent, ref ComponentGetState args)
+  void RebuildFreeDecalIds(DecalChunkComponent component)
+[Server]
+  void Initialize()
+  void OnLegacyDecalGridStartup(Entity<DecalGridComponent> ent, ref ComponentStartup args)
+  void OnBeforeSerialization(BeforeSerializationEvent ev)
+  void MigrateLegacyDecalGrid(Entity<DecalGridComponent> ent)
+  void OnGridSplit(ref PostGridSplitEvent ev)
+  void OnTileChanged(ref TileChangedEvent args)
+  [protected] void OnDecalPlacementRequest(RequestDecalPlacementEvent ev, EntitySessionEventArgs eventArgs)
+  [protected] void OnDecalRemovalRequest(RequestDecalRemovalEvent ev, EntitySessionEventArgs eventArgs)
+  bool RemoveDecalInternal(EntityUid gridId, DecalIndex decal, out Decal? removed)
+  bool RemoveDecalInternal(EntityUid gridId, Vector2i chunkIndices, ushort decalId, out Decal? removed)
+  bool ModifyDecal(EntityUid gridId, DecalIndex decalId, Func<Decal, Decal> modifyDecal)
+  void AddDecalWithId(EntityUid gridUid, ushort id, Decal decal)
+  void AddDecalWithId(Entity<ChunkEntityComponent, DecalChunkComponent> chunk, ushort id, Decal decal)
+  Entity<ChunkEntityComponent, DecalChunkComponent> GetOrCreateDecalChunk(EntityUid gridUid, Vector2 coordinates)
+  bool TryGetDecalChunk(EntityUid gridUid, DecalIndex decalId, out Entity<ChunkEntityComponent, DecalChunkComponent> chunk)
+  bool TryAllocateDecalId(Entity<ChunkEntityComponent, DecalChunkComponent> chunk, out ushort decalId)
+  void FreeDecalId(DecalChunkComponent chunk, ushort decalId)
+  void SortFreeDecalIds(DecalChunkComponent chunk)
+  void DirtyChunk(Entity<ChunkEntityComponent, DecalChunkComponent> chunk)
+[Client]
+  void Initialize()
+  [protected] void OnChunkStartup(Entity<DecalChunkComponent> ent, ref ComponentStartup args)
+  void OnDecalAfterState(EntityUid uid, DecalChunkComponent component, ref AfterAutoHandleStateEvent args)
+  void OnDecalChunkShutdown(Entity<DecalChunkComponent> ent, ref ComponentShutdown args)
+  void OnDecalChunkTerminating(Entity<DecalChunkComponent> ent, ref EntityTerminatingEvent args)
+  void TrackDecalChunk(EntityUid uid)
+  void UntrackDecalChunk(EntityUid uid)
+  void ResolvePendingDecalChunks()
+  [protected] void OnDecalPlacementRequest(RequestDecalPlacementEvent ev, EntitySessionEventArgs eventArgs)
+  [protected] void OnDecalRemovalRequest(RequestDecalRemovalEvent ev, EntitySessionEventArgs eventArgs)
+  bool TryAllocatePredictedDecalId(DecalChunkComponent decals, out ushort decalId)
+  void Shutdown()

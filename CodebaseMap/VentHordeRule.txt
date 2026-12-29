@@ -1,0 +1,8 @@
+# VentHordeRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/VentHordeRule.cs
+Deps: EntityTableSystem _table, IGameTiming _timing, IRobustRandom _random, NavMapSystem _navMap, SharedTransformSystem _transform, VentHordeSystem _horde
+## Internals
+  [protected] void Added(Entity<VentHordeRuleComponent, GameRuleComponent> ent, ref GameRuleAddedEvent args)
+  [protected] void Started(Entity<VentHordeRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  EntityUid? ChooseVent()

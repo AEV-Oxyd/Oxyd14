@@ -1,0 +1,6 @@
+# BarkAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/BarkAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random
+## Public
+  string Accentuate(string message, Entity<BarkAccentComponent>? ent = null)

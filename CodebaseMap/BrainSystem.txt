@@ -1,0 +1,9 @@
+# BrainSystem | Body
+Files:
+  [Shared] Content.Shared/Body/Systems/BrainSystem.cs
+Deps: SharedMindSystem _mindSystem
+Sub: [BrainComponent] PointAttemptEvent->OnPointAttempt
+## Internals
+  void Initialize()
+  void HandleMind(EntityUid newEntity, EntityUid oldEntity)
+  void OnPointAttempt(Entity<BrainComponent> ent, ref PointAttemptEvent args)

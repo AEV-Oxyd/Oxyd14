@@ -1,0 +1,12 @@
+# KillSignSystem | Administration
+Files:
+  [Client] Content.Client/Administration/Systems/KillSignSystem.cs
+Deps: IPlayerManager _player, SpriteSystem _sprite
+Sub: [KillSignComponent] AfterAutoHandleStateEvent->AfterAutoHandleState, [KillSignComponent] ComponentShutdown->KillSignRemoved, [KillSignComponent] ComponentStartup->KillSignAdded
+## Internals
+  void Initialize()
+  void KillSignRemoved(Entity<KillSignComponent> ent, ref ComponentShutdown args)
+  void KillSignAdded(Entity<KillSignComponent> ent, ref ComponentStartup args)
+  void AfterAutoHandleState(Entity<KillSignComponent> ent, ref AfterAutoHandleStateEvent args)
+  void AddKillsign(Entity<KillSignComponent> ent)
+  void RemoveKillsign(Entity<KillSignComponent> ent)

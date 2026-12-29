@@ -1,0 +1,7 @@
+# XAELightFlickerSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAELightFlickerSystem.cs
+Deps: EntityLookupSystem _lookup, GhostSystem _ghost, IRobustRandom _random
+Queries: PoweredLightComponent _poweredLightsQuery
+## Internals
+  [protected] void OnActivated(Entity<XAELightFlickerComponent> ent, ref XenoArtifactNodeActivatedEvent args)

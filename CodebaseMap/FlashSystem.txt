@@ -1,0 +1,29 @@
+# FlashSystem (FlashSystem, SharedFlashSystem) | Flash
+Files:
+  [Shared] Content.Shared/Flash/SharedFlashSystem.cs
+  [Client] Content.Client/Flash/FlashSystem.cs
+Deps: EntityLookupSystem _entityLookup, ExamineSystemShared _examine, IGameTiming _timing, IOverlayManager _overlayMan, IPlayerManager _player, MovementModStatusSystem _movementMod, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedChargesSystem _sharedCharges, SharedPopupSystem _popup, SharedStunSystem _stun, SharedTransformSystem _transform, StatusEffectsSystem _statusEffects/_statusEffectsSystem, TagSystem _tag, UseDelaySystem _useDelay
+Queries: DamagedByFlashingComponent _damagedByFlashingQuery
+Sub: [FlashComponent] BeforeRangedInteractEvent->OnRangedInteract, [FlashComponent] LightToggleEvent->OnLightToggle, [FlashComponent] MeleeHitEvent->OnFlashMeleeHit, [FlashComponent] UseInHandEvent->OnFlashUseInHand, [FlashImmunityComponent] ExaminedEvent->OnExamine, [FlashedStatusEffectComponent] StatusEffectAppliedEvent->OnApplied, [FlashedStatusEffectComponent] StatusEffectRelayedEvent<LocalPlayerAttachedEvent>->OnPlayerAttached, [FlashedStatusEffectComponent] StatusEffectRelayedEvent<LocalPlayerDetachedEvent>->OnPlayerDetached, [FlashedStatusEffectComponent] StatusEffectRemovedEvent->OnRemoved, [PermanentBlindnessComponent] FlashAttemptEvent->OnPermanentBlindnessFlashAttempt
+Raise: AfterFlashedEvent, FlashAttemptEvent
+## Public
+  bool TryUseFlashItem(Entity<FlashComponent?> ent, EntityUid? user) // Try to use charges, play the sound and set the visuals of a flash item. This does not a...
+  void Flash(EntityUid target, EntityUid? user, EntityUid? used, TimeSpan flashDuration, float slowTo, bool displayPopup = true, bool melee = false, TimeSpan? stunDuration = null) // Cause an entity to be flashed, obstructing their vision, slowing them down and stunning...
+  void FlashArea(EntityUid source, EntityUid? user, float range, TimeSpan flashDuration, float slowTo = 0.8f, bool displayPopup = false, float probability = 1f, SoundSpecifier? sound = null) // Cause all entities in range of a source entity to be flashed.
+## Internals
+[Shared]
+  void Update(float frameTime)
+  void Initialize()
+  void OnFlashMeleeHit(Entity<FlashComponent> ent, ref MeleeHitEvent args)
+  void OnFlashUseInHand(Entity<FlashComponent> ent, ref UseInHandEvent args)
+  void OnRangedInteract(Entity<FlashComponent> ent, ref BeforeRangedInteractEvent args)
+  void OnLightToggle(Entity<FlashComponent> ent, ref LightToggleEvent args)
+  void OnPermanentBlindnessFlashAttempt(Entity<PermanentBlindnessComponent> ent, ref FlashAttemptEvent args)
+  void OnExamine(Entity<FlashImmunityComponent> ent, ref ExaminedEvent args)
+  void OnFlashImmunityFlashAttempt(Entity<FlashImmunityComponent> ent, ref FlashAttemptEvent args)
+[Client]
+  void Initialize()
+  void OnApplied(Entity<FlashedStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnRemoved(Entity<FlashedStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnPlayerAttached(Entity<FlashedStatusEffectComponent> ent, ref StatusEffectRelayedEvent<LocalPlayerAttachedEvent> args)
+  void OnPlayerDetached(Entity<FlashedStatusEffectComponent> ent, ref StatusEffectRelayedEvent<LocalPlayerDetachedEvent> args)

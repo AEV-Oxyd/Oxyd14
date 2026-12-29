@@ -1,0 +1,11 @@
+# NPCImprintingOnSpawnBehaviourSystem (NPCImprintingOnSpawnBehaviourSystem, SharedNPCImprintingOnSpawnBehaviourSystem) | NPC
+Files:
+  [Shared] Content.Shared/NPC/Systems/SharedNPCImprintingOnSpawnBehaviourSystem.cs
+  [Server] Content.Server/NPC/Systems/NPCImprintingOnSpawnBehaviourSystem.cs
+Deps: EntityLookupSystem _lookup, EntityWhitelistSystem _whitelistSystem, IRobustRandom _random, NPCSystem _npc
+Sub: [NPCImprintingOnSpawnBehaviourComponent] MapInitEvent->OnMapInit
+## Public
+  void AddImprintingTarget(EntityUid entity, EntityUid friend, NPCImprintingOnSpawnBehaviourComponent component)
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<NPCImprintingOnSpawnBehaviourComponent> imprinting, ref MapInitEvent args)

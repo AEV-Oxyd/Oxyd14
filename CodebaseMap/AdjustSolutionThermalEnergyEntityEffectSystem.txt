@@ -1,0 +1,6 @@
+# AdjustSolutionThermalEnergyEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Solution/SolutionTemperatureEntityEffectsSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainer
+## Internals
+  [protected] void Effect(Entity<SolutionComponent> entity, ref EntityEffectEvent<AdjustSolutionThermalEnergy> args)

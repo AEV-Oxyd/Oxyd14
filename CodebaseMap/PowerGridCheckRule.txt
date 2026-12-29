@@ -1,0 +1,13 @@
+# PowerGridCheckRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/PowerGridCheckRule.cs
+Deps: ApcSystem _apc
+Sub: [PowerGridCheckNotifyComponent] ApcToggleMainBreakerAttemptEvent->OnApcToggleMainBreaker, [PowerGridCheckNotifyComponent] ComponentStartup->OnApcStartup, [PowerGridCheckRuleComponent] ComponentShutdown->OnShutdown
+## Internals
+  [protected] void Started(Entity<PowerGridCheckRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
+  void OnApcStartup(EntityUid apcUid, PowerGridCheckNotifyComponent comp, ComponentStartup args)
+  void OnApcToggleMainBreaker(EntityUid uid, PowerGridCheckNotifyComponent component, ref ApcToggleMainBreakerAttemptEvent args)
+  PowerGridCheckRuleComponent? GetRuleAffectingEntity(EntityUid uid)
+  [protected] void Ended(Entity<PowerGridCheckRuleComponent> rule, ref GameRuleEndedEvent args)
+  void OnShutdown(EntityUid uid, PowerGridCheckRuleComponent component, ComponentShutdown args)
+  [protected] void ActiveTick(EntityUid uid, PowerGridCheckRuleComponent component, GameRuleComponent gameRule, float frameTime)

@@ -1,0 +1,9 @@
+# SpawnItemsOnUseSystem | Storage
+Files:
+  [Server] Content.Server/Storage/EntitySystems/SpawnItemsOnUseSystem.cs
+Deps: IAdminLogManager _adminLogger, IRobustRandom _random, PricingSystem _pricing, SharedAudioSystem _audio, SharedHandsSystem _hands, SharedTransformSystem _transform
+Sub: [SpawnItemsOnUseComponent] PriceCalculationEvent->CalculatePrice, [SpawnItemsOnUseComponent] UseInHandEvent->OnUseInHand
+## Internals
+  void Initialize()
+  void CalculatePrice(EntityUid uid, SpawnItemsOnUseComponent component, ref PriceCalculationEvent args)
+  void OnUseInHand(EntityUid uid, SpawnItemsOnUseComponent component, UseInHandEvent args)

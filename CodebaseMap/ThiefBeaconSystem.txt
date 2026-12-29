@@ -1,0 +1,12 @@
+# ThiefBeaconSystem | Thief
+Files:
+  [Shared] Content.Shared/Thief/Systems/ThiefBeaconSystem.cs
+Deps: SharedAudioSystem _audio, SharedMindSystem _mind, SharedPopupSystem _popup, SharedRoleSystem _roles
+Sub: [ThiefBeaconComponent] ExaminedEvent->OnExamined, [ThiefBeaconComponent] FoldedEvent->OnFolded
+## Internals
+  void Initialize()
+  void OnGetInteractionVerbs(Entity<ThiefBeaconComponent> beacon, ref GetVerbsEvent<InteractionVerb> args)
+  void OnFolded(Entity<ThiefBeaconComponent> beacon, ref FoldedEvent args)
+  void OnExamined(Entity<ThiefBeaconComponent> beacon, ref ExaminedEvent args)
+  void SetCoordinate(Entity<ThiefBeaconComponent> beacon, EntityUid mind, EntityUid? user = null)
+  void ClearCoordinate(Entity<ThiefBeaconComponent> beacon, EntityUid? user = null)

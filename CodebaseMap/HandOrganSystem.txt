@@ -1,0 +1,9 @@
+# HandOrganSystem | Body
+Files:
+  [Shared] Content.Shared/Body/HandOrganSystem.cs
+Deps: SharedHandsSystem _hands
+Sub: [HandOrganComponent] OrganGotInsertedEvent->OnGotInserted, [HandOrganComponent] OrganGotRemovedEvent->OnGotRemoved
+## Internals
+  void Initialize()
+  void OnGotInserted(Entity<HandOrganComponent> ent, ref OrganGotInsertedEvent args)
+  void OnGotRemoved(Entity<HandOrganComponent> ent, ref OrganGotRemovedEvent args)

@@ -1,0 +1,17 @@
+# SpaceLightSystem | Light
+Files:
+  [Server] Content.Server/Light/EntitySystems/SpaceLightSystem.cs
+Deps: IConfigurationManager _cfg, SharedMapSystem _map
+Sub: MapRemovedEvent->OnMapRemoved, MultiZGameMapLoadedEvent->OnMultiZGameMapLoaded, MultiZGridDeckChangedEvent->OnMultiZGridDeckChanged, MultiZMapNetworkInitializedEvent->OnMultiZMapNetworkInitialized, PostGameMapLoad->OnPostGameMapLoad
+## Public
+  void PropagateSpaceLightToNetwork(EntityUid networkUid) // Ensures every sibling map in a space-lit ZMapNetworkComponent shares the same SpaceLigh...
+  void ApplySpaceLightToMap(EntityUid mapUid, MapId mapId) // Marks mapUid as space-starlight lit and assigns the current space ambient light color.
+## Internals
+  void Initialize()
+  void OnPostGameMapLoad(PostGameMapLoad ev)
+  void OnMultiZGameMapLoaded(ref MultiZGameMapLoadedEvent ev)
+  void OnMultiZMapNetworkInitialized(ref MultiZMapNetworkInitializedEvent ev)
+  void OnMultiZGridDeckChanged(ref MultiZGridDeckChangedEvent ev)
+  void OnMapRemoved(MapRemovedEvent ev)
+  void OnSpaceLightColorChanged(string value)
+  Color ParseSpaceLightColor(string value)

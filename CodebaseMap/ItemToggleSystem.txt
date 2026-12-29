@@ -1,0 +1,31 @@
+# ItemToggleSystem | Item
+Files:
+  [Shared] Content.Shared/Item/ItemToggle/ItemToggleSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, IGameTiming _gameTiming, INetManager _netManager, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedBatterySystem _battery, SharedPopupSystem _popup
+Queries: ItemToggleComponent _itemToggleQuery
+Sub: [ItemToggleActiveSoundComponent] ItemToggledEvent->UpdateActiveSound, [ItemToggleComponent] ActivateInWorldEvent->OnActivate, [ItemToggleComponent] ComponentStartup->OnStartup, [ItemToggleComponent] GetVerbsEvent<ActivationVerb>->OnActivateVerb, [ItemToggleComponent] ItemUnwieldedEvent->TurnOffOnUnwielded, [ItemToggleComponent] ItemWieldedEvent->TurnOnOnWielded, [ItemToggleComponent] MapInitEvent->OnMapInit, [ItemToggleComponent] UseInHandEvent->OnUseInHand, [ItemToggleExaminableStatusComponent] ExaminedEvent->OnExamined, [ItemToggleHotComponent] IsHotEvent->OnIsHotEvent, [ItemToggleRequiresChargeComponent] ChargeChangedEvent->OnChargeChanged, [ItemToggleRequiresChargeComponent] ItemToggleActivateAttemptEvent->OnToggleCheckCharge
+Raise: ItemToggleActivateAttemptEvent, ItemToggleDeactivateAttemptEvent, ItemToggledEvent
+## Public
+  bool Toggle(Entity<ItemToggleComponent?> ent, EntityUid? user = null, bool predicted = true, bool showPopup = true) // Used when an item is attempted to be toggled. Sets its state to the opposite of what it...
+  bool TrySetActive(Entity<ItemToggleComponent?> ent, bool active, EntityUid? user = null, bool predicted = true, bool showPopup = true) // Tries to set the activated bool from a value.
+  bool TryActivate(Entity<ItemToggleComponent?> ent, EntityUid? user, bool predicted, bool showPopup, bool consciousAction = true) // Used when an item is attempting to be activated. It returns false if the attempt fails...
+  bool TryActivate(Entity<ItemToggleComponent?> ent, EntityUid? user = null, bool predicted = true, bool showPopup = true)
+  bool TryDeactivate(Entity<ItemToggleComponent?> ent, EntityUid? user = null, bool predicted = true, bool showPopup = true, bool consciousAction = true) // Used when an item is attempting to be deactivated. It returns false if the attempt fail...
+  void SetOnActivate(Entity<ItemToggleComponent?> ent, bool val) // Sets if this toggleable item can be activated in world by pressing "e"
+  bool IsActivated(Entity<ItemToggleComponent?> ent)
+## Internals
+  void OnStartup(Entity<ItemToggleComponent> ent, ref ComponentStartup args)
+  void OnMapInit(Entity<ItemToggleComponent> ent, ref MapInitEvent args)
+  void OnUseInHand(Entity<ItemToggleComponent> ent, ref UseInHandEvent args)
+  void OnActivateVerb(Entity<ItemToggleComponent> ent, ref GetVerbsEvent<ActivationVerb> args)
+  void OnActivate(Entity<ItemToggleComponent> ent, ref ActivateInWorldEvent args)
+  void Activate(Entity<ItemToggleComponent> ent, bool predicted, EntityUid? user = null, bool showPopup = true)
+  void Deactivate(Entity<ItemToggleComponent> ent, bool predicted, EntityUid? user = null, bool showPopup = true)
+  void UpdateVisuals(Entity<ItemToggleComponent> ent)
+  void TurnOffOnUnwielded(Entity<ItemToggleComponent> ent, ref ItemUnwieldedEvent args)
+  void TurnOnOnWielded(Entity<ItemToggleComponent> ent, ref ItemWieldedEvent args)
+  void OnIsHotEvent(Entity<ItemToggleHotComponent> ent, ref IsHotEvent args)
+  void UpdateActiveSound(Entity<ItemToggleActiveSoundComponent> ent, ref ItemToggledEvent args)
+  void OnToggleCheckCharge(Entity<ItemToggleRequiresChargeComponent> ent, ref ItemToggleActivateAttemptEvent args)
+  void OnChargeChanged(Entity<ItemToggleRequiresChargeComponent> ent, ref ChargeChangedEvent args)
+  void OnExamined(Entity<ItemToggleExaminableStatusComponent> ent, ref ExaminedEvent args)

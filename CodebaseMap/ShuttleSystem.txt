@@ -1,0 +1,111 @@
+# ShuttleSystem (SharedShuttleSystem, ShuttleSystem) | Shuttles
+Files:
+  [Shared] Content.Shared/Shuttles/Systems/SharedShuttleSystem.{cs, EmergencyConsole.cs, IFF.cs}
+  [Server] Content.Server/Shuttles/Systems/ShuttleSystem.{cs, FasterThanLight.cs, GridFill.cs, IFF.cs, Impact.cs}
+  [Client] Content.Client/Shuttles/Systems/ShuttleSystem.{cs, Console.cs, EmergencyConsole.cs}
+Deps: BiomeSystem _biomes, BuckleSystem _buckle, DamageableSystem _damageSys, DockingSystem _dockSystem, DungeonSystem _dungeon, EntityLookupSystem _lookup, EntityWhitelistSystem _whitelistSystem, FixtureSystem Fixtures, GibbingSystem _gibbing, IAdminLogManager _logger, IConfigurationManager _cfg, IGameTiming _gameTiming, IOverlayManager _overlays, IResourceCache _resource, IRobustRandom _random, ItemSlotsSystem _itemSlots, MapLoaderSystem _loader, MapSystem _mapSystem, MetaDataSystem _metadata, PvsOverrideSystem _pvs, ServerStationSystem _station, ServerZLevelsSystem _zLevels, SharedAudioSystem _audio, SharedMapSystem Maps, SharedPhysicsSystem Physics/_physics, SharedSalvageSystem _salvage, SharedTransformSystem XformSystem/_transform, ShuttleConsoleSystem _console, StunSystem _stuns, ThrowingSystem _throwing, ThrusterSystem _thruster, TurfSystem _turf, UserInterfaceSystem _uiSystem
+Queries: BodyComponent _bodyQuery, BroadphaseComponent _broadphaseQuery, BuckleComponent _buckleQuery, DamageableComponent _damageableQuery, DockingComponent _dockingQuery, FTLSmashImmuneComponent _immuneQuery, MapComponent _mapQuery, MapGridComponent _gridQuery/_mapGridQuery, MovedByPressureComponent _movedByPressureQuery, MultiZGridComponent _multiZGridQuery, MultiZGridDeckComponent _multiZDeckQuery, PhysicsComponent _physicsQuery, ShuttleComponent _shuttleQuery
+Sub: EmergencyShuttlePositionMessage->OnShuttlePosMessage, GridInitializeEvent->OnGridInit, GridSplitEvent->OnGridSplit, PrototypesReloadedEventArgs->OnImpactPrototypesReloaded, StationPostInitEvent->OnStationPostInit, [FTLComponent] ComponentShutdown->OnFtlShutdown, [FixturesComponent] GridFixtureChangeEvent->OnGridFixtureChange, [GridFillComponent] MapInitEvent->OnGridFillMapInit, [GridSpawnComponent] StationPostInitEvent->OnGridSpawnPostInit, [IFFConsoleComponent] AnchorStateChangedEvent->OnIFFConsoleAnchor, [IFFConsoleComponent] IFFShowIFFMessage->OnIFFShow, [IFFConsoleComponent] MapInitEvent->OnInitIFFConsole, [ShuttleComponent] ComponentShutdown->OnShuttleShutdown, [ShuttleComponent] ComponentStartup->OnShuttleStartup, [ShuttleComponent] FTLCompletedEvent->OnFTLCompleted, [ShuttleComponent] FTLStartedEvent->OnFTLStarted, [ShuttleComponent] StartCollideEvent->OnShuttleCollide, [ShuttleComponent] TileFrictionEvent->OnTileFriction, [StationCargoShuttleComponent] StationPostInitEvent->OnCargoSpawnPostInit
+Raise: EmergencyShuttleRequestPositionMessage, FTLCompletedEvent, ShuttleFlattenEvent
+## Public
+[Shared]
+  [protected] void UpdateIFFInterfaces(EntityUid gridUid, IFFComponent component)
+  Color GetIFFColor(EntityUid gridUid, bool self = false, IFFComponent? component = null)
+  string? GetIFFLabel(EntityUid gridUid, bool self = false, IFFComponent? component = null)
+  bool HasIFFFlag(EntityUid gridUid, IFFFlags requiredFlag, IFFComponent? component = null) // Checks if the GridUid has the specified IFF-Flag.
+  void SetIFFColor(EntityUid gridUid, Color color, IFFComponent? component = null) // Sets the color for this grid to appear as on radar.
+  void AddIFFFlag(EntityUid gridUid, IFFFlags flags, IFFComponent? component = null)
+  void RemoveIFFFlag(EntityUid gridUid, IFFFlags flags, IFFComponent? component = null)
+  bool CanFTLTo(EntityUid shuttleUid, MapId targetMap, EntityUid consoleUid) // Returns whether an entity can FTL to the specified map.
+  IEnumerable<(ShuttleExclusionObject Exclusion, MapCoordinates Coordinates)> GetExclusions(MapId mapId, List<ShuttleExclusionObject> exclusions) // Gets the list of map objects relevant for the specified map.
+  IEnumerable<(ShuttleBeaconObject Beacon, MapCoordinates Coordinates)> GetBeacons(MapId mapId, List<ShuttleBeaconObject> beacons) // Gets the list of map objects relevant for the specified map.
+  bool CanDraw(EntityUid gridUid, PhysicsComponent? physics = null, IFFComponent? iffComp = null)
+  bool IsBeaconMap(EntityUid mapUid)
+  bool CanFTLBeacon(NetCoordinates nCoordinates) // Returns true if a beacon can be FTLd to.
+  float GetFTLRange(EntityUid shuttleUid)
+  float GetFTLBufferRange(EntityUid shuttleUid, MapGridComponent? grid = null)
+  bool FTLFree(EntityUid shuttleUid, EntityCoordinates coordinates, Angle angle, List<ShuttleExclusionObject>? exclusionZones) // Returns true if the spot is free to be FTLd to (not close to any objects and in range).
+[Server]
+  StartEndTime GetStateTime(FTLComponent component)
+  void SetFTLWhitelist(Entity<FTLDestinationComponent?> entity, EntityWhitelist? whitelist) // Updates the whitelist for this FTL destination.
+  bool TryAddFTLDestination(MapId mapId, bool enabled, [NotNullWhen(true)] out FTLDestinationComponent? component) // Adds the target map as available for FTL.
+  bool TryAddFTLDestination(MapId mapId, bool enabled, bool requireDisk, bool beaconsOnly, [NotNullWhen(true)] out FTLDestinationComponent? component)
+  void RemoveFTLDestination(EntityUid uid)
+  bool CanFTL(EntityUid shuttleUid, [NotNullWhen(false)] out string? reason) // Returns true if the grid can FTL. Used to block protected shuttles like the emergency s...
+  void FTLToCoordinates(EntityUid shuttleUid, ShuttleComponent component, EntityCoordinates coordinates, Angle angle, float? startupTime = null, float? hyperspaceTime = null, string? priorityTag = null) // Moves a shuttle from its current position to the target one without any checks. Goes th...
+  void FTLToDock(EntityUid shuttleUid, ShuttleComponent component, EntityUid target, float? startupTime = null, float? hyperspaceTime = null, string? priorityTag = null) // Moves a shuttle from its current position to docked on the target one. If no docks are...
+  bool TryFTLDock(EntityUid shuttleUid, ShuttleComponent component, EntityUid targetUid, string? priorityTag = null) // Tries to dock with the target grid, otherwise falls back to proximity. This bypasses FT...
+  bool TryFTLDock(EntityUid shuttleUid, ShuttleComponent component, EntityUid targetUid, [NotNullWhen(true)] out DockingConfig? config, string? priorityTag = null) // Tries to dock with the target grid, otherwise falls back to proximity. This bypasses FT...
+  void FTLDock(Entity<TransformComponent> shuttle, DockingConfig config) // Forces an FTL dock.
+  bool TryFTLProximity(EntityUid shuttleUid, EntityUid targetUid, TransformComponent? xform = null, TransformComponent? targetXform = null) // Tries to arrive nearby without overlapping with other grids.
+  bool TryFTLProximity(Entity<TransformComponent?> shuttle, EntityCoordinates targetCoordinates) // Tries to FTL to the target coordinates; will move nearby if not possible.
+  void Toggle(EntityUid uid, ShuttleComponent component)
+  void Enable(EntityUid uid, FixturesComponent? manager = null, PhysicsComponent? component = null, ShuttleComponent? shuttle = null)
+  void Disable(EntityUid uid, FixturesComponent? manager = null, PhysicsComponent? component = null)
+[Client]
+  Texture GetTexture(Entity<ShuttleMapParallaxComponent?> entity) // Gets the parallax to use for the specified map or uses the fallback if not available.
+  MapCoordinates GetMapCoordinates(IMapObject mapObj) // Gets the map coordinates of a map object.
+## Internals
+[Shared]
+  void Initialize()
+  void OnGridFixtureChange(EntityUid uid, FixturesComponent manager, GridFixtureChangeEvent args)
+[Server]
+  void InitializeFTL()
+  void OnFtlShutdown(Entity<FTLComponent> ent, ref ComponentShutdown args)
+  void OnStationPostInit(ref StationPostInitEvent ev)
+  EntityUid EnsureFTLMap()
+  bool TrySetupFTL(EntityUid uid, ShuttleComponent shuttle, [NotNullWhen(true)] out FTLComponent? component)
+  void UpdateFTLStarting(Entity<FTLComponent, ShuttleComponent> entity)
+  void UpdateFTLTravelling(Entity<FTLComponent, ShuttleComponent> entity)
+  void UpdateFTLArriving(Entity<FTLComponent, ShuttleComponent> entity)
+  void UpdateFTLCooldown(Entity<FTLComponent, ShuttleComponent> entity)
+  void UpdateHyperspace()
+  void DoTheDinosaur(TransformComponent xform)
+  void LeaveNoFTLBehind(Entity<TransformComponent> grid, Matrix3x2 oldGridMatrix, EntityUid? oldMapUid)
+  void KnockOverKids(TransformComponent xform, ref ValueList<EntityUid> toKnock)
+  void TossIfSpaced(Entity<MapGridComponent, PhysicsComponent> shuttleEntity, EntityUid tossed)
+  bool TryGetFTLProximity(EntityUid shuttleUid, EntityCoordinates targetCoordinates, out EntityCoordinates coordinates, out Angle angle, float minOffset = 0f, float maxOffset = 64f, TransformComponent? xform = null, TransformComponent? targetXform = null)
+  void Smimsh(EntityUid uid, FixturesComponent? manager = null, MapGridComponent? grid = null, TransformComponent? xform = null)
+  void InitializeGridFills()
+  void OnGridFillChange(bool obj)
+  void OnGridSpawnPostInit(EntityUid uid, GridSpawnComponent component, ref StationPostInitEvent args)
+  void OnCargoSpawnPostInit(EntityUid uid, StationCargoShuttleComponent component, ref StationPostInitEvent args)
+  void CargoSpawn(EntityUid uid, StationCargoShuttleComponent component)
+  bool TryDungeonSpawn(Entity<MapGridComponent?> targetGrid, DungeonSpawnGroup group, out EntityUid spawned)
+  bool TryGridSpawn(EntityUid targetGrid, EntityUid stationUid, MapId mapId, GridSpawnGroup group, out EntityUid spawned)
+  void GridSpawns(EntityUid uid, GridSpawnComponent component)
+  void OnGridFillMapInit(EntityUid uid, GridFillComponent component, MapInitEvent args)
+  void InitializeIFF()
+  void OnGridSplit(ref GridSplitEvent ev)
+  void OnIFFShow(EntityUid uid, IFFConsoleComponent component, IFFShowIFFMessage args)
+  void OnInitIFFConsole(EntityUid uid, IFFConsoleComponent component, MapInitEvent args)
+  void OnIFFConsoleAnchor(EntityUid uid, IFFConsoleComponent component, ref AnchorStateChangedEvent args)
+  [protected] void UpdateIFFInterfaces(EntityUid gridUid, IFFComponent component)
+  void AddAllSupportedIFFFlags(TransformComponent xform, IFFConsoleComponent component)
+  void InitializeImpact()
+  void OnImpactPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void UpdateImpacts()
+  void OnShuttleCollide(EntityUid uid, ShuttleComponent component, ref StartCollideEvent args)
+  void DoGridImpact(Entity<MapGridComponent, TransformComponent, PhysicsComponent> ent, Fixture fix, Vector2 inelasticVelocity, Vector2 velocity, Vector2i tile, int tiles, float energy, bool destructive, float shoveFactor)
+  float GetCompositeImpactMass(EntityUid gridUid, PhysicsComponent body)
+  void ThrowEntitiesOnGrid(EntityUid gridUid, Vector2 direction)
+  bool GridQueryCallback(ref (List<Entity<PhysicsComponent>> List, HashSet<EntityUid> Processed, EntityQuery<PhysicsComponent> PhysicsQuery) state, in EntityUid uid)
+  bool GridQueryCallback(ref (List<Entity<PhysicsComponent>> List, HashSet<EntityUid> Processed, EntityQuery<PhysicsComponent> PhysicsQuery) state, in FixtureProxy proxy)
+  Vector2i? GetLocalTile(EntityUid gridUid, MapGridComponent grid, TransformComponent xform)
+  Box2 GetTileRangeBounds(MapGridComponent grid, Vector2i min, Vector2i max)
+  float GetRegionMass(EntityUid uid, MapGridComponent grid, Vector2i centerTile, float radius, out int tileCount)
+  void ProcessImpactZone(EntityUid uid, MapGridComponent grid, Vector2i centerTile, float energy, Vector2 dir, float radius)
+  bool CheckShouldLog(EntityUid uid)
+  void Initialize()
+  void Update(float frameTime)
+  void OnGridInit(GridInitializeEvent ev)
+  void OnShuttleStartup(EntityUid uid, ShuttleComponent component, ComponentStartup args)
+  void OnShuttleShutdown(EntityUid uid, ShuttleComponent component, ref ComponentShutdown args)
+  void OnTileFriction(Entity<ShuttleComponent> ent, ref TileFrictionEvent args)
+  void OnFTLStarted(Entity<ShuttleComponent> ent, ref FTLStartedEvent args)
+  void OnFTLCompleted(Entity<ShuttleComponent> ent, ref FTLCompletedEvent args)
+[Client]
+  void InitializeEmergency()
+  void OnShuttlePosMessage(EmergencyShuttlePositionMessage ev)
+  void Initialize()
+  void Shutdown()

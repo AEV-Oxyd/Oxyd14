@@ -1,0 +1,13 @@
+# ServerMappingZLevelsSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Systems/ServerMappingZLevelsSystem.cs
+Deps: IAdminManager _admin, ITileDefinitionManager _tileDefs, ServerZLevelsSystem _zLevels, SharedMapSystem _map, SharedPopupSystem _popup, SharedTransformSystem _transform, ZVisibilityPvsSystem _zPvs
+Sub: MappingExpandGridZLevelRequestEvent->OnExpandGridRequest, MappingMoveZLevelRequestEvent->OnMoveZLevelRequest
+## Public
+  bool TryMoveMapperZLevel(EntityUid mapper, int deltaZ, out string message) // Moves a mapper observer vertically to currentDepth + deltaZ, preserving exact aligned g...
+  bool TryExpandGridForMapper(EntityUid mapper, int deltaZ, EntityUid? explicitGrid, out EntityUid targetGridUid, out string message) // Expands the grid beneath mapper (or explicitGrid) upward or downward by 1 Z-level, ensu...
+## Internals
+  void Initialize()
+  void OnMoveZLevelRequest(MappingMoveZLevelRequestEvent ev, EntitySessionEventArgs args)
+  void OnExpandGridRequest(MappingExpandGridZLevelRequestEvent ev, EntitySessionEventArgs args)
+  EntityUid ResolveTargetGridForMapper(EntityUid mapper, TransformComponent xform, EntityUid? explicitGrid, Vector2 worldPos)

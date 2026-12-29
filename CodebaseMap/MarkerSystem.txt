@@ -1,0 +1,10 @@
+# MarkerSystem | Markers
+Files:
+  [Client] Content.Client/Markers/MarkerSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [MarkerComponent] ComponentStartup->OnStartup
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, MarkerComponent marker, ComponentStartup args)
+  void UpdateVisibility(EntityUid uid)
+  void UpdateMarkers()

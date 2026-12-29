@@ -1,0 +1,9 @@
+# HelpProgressConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/HelpProgressConditionSystem.cs
+Deps: SharedObjectivesSystem _objectives, TargetObjectiveSystem _target
+Sub: [HelpProgressConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, HelpProgressConditionComponent comp, ref ObjectiveGetProgressEvent args)
+  float GetProgress(EntityUid target)

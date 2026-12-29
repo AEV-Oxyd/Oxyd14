@@ -1,0 +1,16 @@
+# ExecutionSystem (SharedExecutionSystem) | Execution
+Files:
+  [Shared] Content.Shared/Execution/SharedExecutionSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, MobStateSystem _mobState, SharedAudioSystem _audio, SharedCombatModeSystem _combat, SharedDoAfterSystem _doAfter, SharedExecutionSystem _execution, SharedMeleeWeaponSystem _melee, SharedPopupSystem _popup, SharedSuicideSystem _suicide
+Sub: [ExecutionComponent] ExecutionDoAfterEvent->OnExecutionDoAfter, [ExecutionComponent] GetMeleeDamageEvent->OnGetMeleeDamage, [ExecutionComponent] SuicideByEnvironmentEvent->OnSuicideByEnvironment
+Raise: AttemptExecutionStartEvent, SuicideEvent, SuicideGhostEvent
+## Public
+  bool CanBeExecuted(EntityUid victim, EntityUid attacker) // Check if someone can be executed.
+## Internals
+  void Initialize()
+  void OnGetInteractionsVerbs(EntityUid uid, ExecutionComponent comp, GetVerbsEvent<UtilityVerb> args)
+  void TryStartExecutionDoAfter(EntityUid weapon, EntityUid victim, EntityUid attacker, ExecutionComponent comp)
+  void OnGetMeleeDamage(Entity<ExecutionComponent> entity, ref GetMeleeDamageEvent args)
+  void OnSuicideByEnvironment(Entity<ExecutionComponent> entity, ref SuicideByEnvironmentEvent args)
+  void ShowExecutionPopup(string targetMessage, string otherMessage, EntityUid attacker, EntityUid victim, EntityUid weapon)
+  void OnExecutionDoAfter(Entity<ExecutionComponent> entity, ref ExecutionDoAfterEvent args)

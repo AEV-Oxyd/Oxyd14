@@ -1,0 +1,12 @@
+# TrashOnSolutionEmptySystem | Nutrition
+Files:
+  [Server] Content.Server/Nutrition/EntitySystems/TrashOnSolutionEmptySystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainerSystem, TagSystem _tagSystem
+Sub: [TrashOnSolutionEmptyComponent] MapInitEvent->OnMapInit, [TrashOnSolutionEmptyComponent] SolutionChangedEvent->OnSolutionChange
+## Public
+  void OnMapInit(Entity<TrashOnSolutionEmptyComponent> entity, ref MapInitEvent args)
+  void OnSolutionChange(Entity<TrashOnSolutionEmptyComponent> entity, ref SolutionChangedEvent args)
+  void CheckSolutions(Entity<TrashOnSolutionEmptyComponent> entity)
+  void UpdateTags(Entity<TrashOnSolutionEmptyComponent> entity, Solution solution)
+## Internals
+  void Initialize()

@@ -1,0 +1,31 @@
+# MultipartMachineSystem (MultipartMachineSystem, SharedMultipartMachineSystem) | Machines
+Files:
+  [Shared] Content.Shared/Machines/EntitySystems/SharedMultipartMachineSystem.cs
+  [Server] Content.Server/Machines/EntitySystems/MultipartMachineSystem.cs
+  [Client] Content.Client/Machines/EntitySystems/MultipartMachineSystem.cs
+Deps: EntityLookupSystem _lookupSystem, MetaDataSystem _metaData, SharedMapSystem _mapSystem, SpriteSystem _sprite
+Queries: MultipartMachineComponent _machineQuery, MultipartMachineGhostComponent _ghostQuery, SpriteComponent _spriteQuery
+Sub: [MultipartMachineComponent] AfterAutoHandleStateEvent->OnHandleState, [MultipartMachineComponent] AnchorStateChangedEvent->OnMachineAnchorChanged, [MultipartMachineComponent] ClientExaminedEvent->OnMachineExamined, [MultipartMachineComponent] ComponentStartup->OnComponentStartup, [MultipartMachineGhostComponent] TimedDespawnEvent->OnGhostDespawned, [MultipartMachinePartComponent] AfterConstructionChangeEntityEvent->OnPartConstructionNodeChanged, [MultipartMachinePartComponent] AnchorStateChangedEvent->OnPartAnchorChanged, [MultipartMachinePartComponent] ComponentShutdown->OnPartShutdown
+## Public
+[Shared]
+  bool IsAssembled(Entity<MultipartMachineComponent?> ent) // Returns whether each non-optional part of the machine has a matched entity
+  bool HasPartEntity(Entity<MultipartMachineComponent?> machine, EntityUid entity) // Returns whether a machine has a specifed EntityUid bound to one of its parts.
+  EntityUid? GetPartEntity(Entity<MultipartMachineComponent?> ent, Enum part) // Get the EntityUid for the entity bound to a specific part, if one exists.
+  bool TryGetPartEntity(Entity<MultipartMachineComponent?> ent, Enum part, [NotNullWhen(true)] out EntityUid? entity) // Get the EntityUid for the entity bound to a specific part, if one exists.
+  bool HasPart(Entity<MultipartMachineComponent?> ent, Enum part) // Check if a machine has an entity bound to a specific part
+[Server]
+  void ClearPartEntity(Entity<MultipartMachineComponent?> ent, Enum part) // Clears the matched entity from the specified part
+  bool Rescan(Entity<MultipartMachineComponent> ent, EntityUid? user = null) // Performs a rescan of all parts of the machine to confirm they exist and match the speci...
+## Internals
+[Server]
+  void ClearAllParts(Entity<MultipartMachineComponent> ent)
+  void OnComponentStartup(Entity<MultipartMachineComponent> ent, ref ComponentStartup args)
+  void OnPartShutdown(Entity<MultipartMachinePartComponent> ent, ref ComponentShutdown args)
+  void OnMachineAnchorChanged(Entity<MultipartMachineComponent> ent, ref AnchorStateChangedEvent args)
+  void OnPartConstructionNodeChanged(Entity<MultipartMachinePartComponent> ent, ref AfterConstructionChangeEntityEvent args)
+  void OnPartAnchorChanged(Entity<MultipartMachinePartComponent> ent, ref AnchorStateChangedEvent args)
+  bool ScanPart(Vector2i machineOrigin, Angle rotation, EntityQuery<IComponent> query, EntityUid gridUid, MapGridComponent grid, MachinePart part)
+[Client]
+  void OnMachineExamined(Entity<MultipartMachineComponent> ent, ref ClientExaminedEvent args)
+  void OnHandleState(Entity<MultipartMachineComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnGhostDespawned(Entity<MultipartMachineGhostComponent> ent, ref TimedDespawnEvent args)

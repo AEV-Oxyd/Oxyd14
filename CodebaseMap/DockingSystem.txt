@@ -1,0 +1,45 @@
+# DockingSystem (DockingSystem, SharedDockingSystem) | Shuttles
+Files:
+  [Shared] Content.Shared/Shuttles/Systems/SharedDockingSystem.cs
+  [Server] Content.Server/Shuttles/Systems/DockingSystem.{cs, Shuttle.cs}
+Deps: DoorSystem _doorSystem, EntityLookupSystem _lookup, PathfindingSystem _pathfinding, SharedJointSystem _jointSystem, SharedMapSystem _mapSystem, SharedPopupSystem _popup, SharedTransformSystem XformSystem/_transform, SharedZLevelsSystem _zLevels, ShuttleConsoleSystem _console
+Queries: DockingComponent _dockingQuery, MapGridComponent _gridQuery, PhysicsComponent _physicsQuery
+Sub: [DockingComponent] AnchorStateChangedEvent->OnAnchorChange, [DockingComponent] BeforeDoorAutoCloseEvent->OnAutoClose, [DockingComponent] ComponentShutdown->OnShutdown, [DockingComponent] ComponentStartup->OnStartup, [DockingComponent] MoveEvent->OnDockingMove, [ShuttleConsoleComponent] DockRequestMessage->OnRequestDock, [ShuttleConsoleComponent] UndockRequestMessage->OnRequestUndock
+Raise: DockEvent
+## Public
+[Shared]
+  bool CanShuttleDock(EntityUid? shuttle)
+  bool CanShuttleUndock(EntityUid? shuttle)
+  bool CanDock(MapCoordinates mapPosA, Angle worldRotA, MapCoordinates mapPosB, Angle worldRotB)
+  bool InRange(MapCoordinates mapPosA, MapCoordinates mapPosB)
+  bool InAlignment(MapCoordinates mapPosA, Angle worldRotA, MapCoordinates mapPosB, Angle worldRotB)
+  bool CanDock(NetCoordinates coordinatesOne, Angle angleOne, NetCoordinates coordinatesTwo, Angle angleTwo)
+[Server]
+  Angle GetAngle(EntityUid uid, TransformComponent xform, EntityUid targetUid, TransformComponent targetXform)
+  DockingConfig? GetDockingConfig(EntityUid shuttleUid, EntityUid targetGrid, EntityUid shuttleDockUid, DockingComponent shuttleDock, EntityUid gridDockUid, DockingComponent gridDock) // Gets docking config between 2 specific docks.
+  DockingConfig? GetDockingConfig(EntityUid shuttleUid, EntityUid targetGrid, string? priorityTag = null) // Tries to get a valid docking configuration for the shuttle to the target grid.
+  DockingConfig? GetDockingConfigAt(EntityUid shuttleUid, EntityUid targetGrid, EntityCoordinates coordinates, Angle angle, bool fallback = true) // Tries to get a docking config at the specified coordinates and angle.
+  bool IsConfigPriority(DockingConfig config, string? priorityTag)
+  List<Entity<DockingComponent>> GetDocks(EntityUid uid)
+  void Dock(Entity<DockingComponent> dockA, Entity<DockingComponent> dockB) // Docks 2 ports together and assumes it is valid.
+  void Undock(Entity<DockingComponent> dock)
+  void UndockDocks(EntityUid gridUid)
+  void SetDockBolts(EntityUid gridUid, bool enabled)
+  bool CanUndock(Entity<DockingComponent?> dock)
+  bool CanDock(Entity<DockingComponent> dockA, Entity<DockingComponent> dockB) // Returns true if both docks can connect. Does not consider whether the shuttle allows it.
+## Internals
+  bool CanDock(EntityUid shuttleDockUid, DockingComponent shuttleDock, EntityUid gridDockUid, DockingComponent gridDock, Box2 shuttleAABB, Angle targetGridRotation, FixturesComponent shuttleFixtures, Entity<MapGridComponent> gridEntity, bool isMap, out Matrix3x2 matty, out Box2 shuttleDockedAABB, out Angle gridRotation)
+  List<DockingConfig> GetDockingConfigs(EntityUid shuttleUid, EntityUid targetGrid, List<Entity<DockingComponent>> shuttleDocks, List<Entity<DockingComponent>> gridDocks)
+  DockingConfig? GetDockingConfigPrivate(EntityUid shuttleUid, EntityUid targetGrid, List<Entity<DockingComponent>> shuttleDocks, List<Entity<DockingComponent>> gridDocks, string? priorityTag = null)
+  bool ValidSpawn(Entity<MapGridComponent> gridEntity, Matrix3x2 matty, Angle angle, FixturesComponent shuttleFixturesComp, bool isMap)
+  void OnAutoClose(EntityUid uid, DockingComponent component, BeforeDoorAutoCloseEvent args)
+  void OnShutdown(EntityUid uid, DockingComponent component, ref ComponentShutdown args)
+  void OnStartup(Entity<DockingComponent> entity, ref ComponentStartup args)
+  void OnAnchorChange(Entity<DockingComponent> entity, ref AnchorStateChangedEvent args)
+  void OnDockingMove(Entity<DockingComponent> entity, ref MoveEvent args)
+  void OnRequestUndock(EntityUid uid, ShuttleConsoleComponent component, UndockRequestMessage args)
+  void OnRequestDock(EntityUid uid, ShuttleConsoleComponent component, DockRequestMessage args)
+  void Cleanup(EntityUid dockAUid, DockingComponent dockA)
+  void OnUndock(EntityUid dockUid)
+  void UndockSingleGridDocks(EntityUid gridUid)
+  void SetSingleGridDockBolts(EntityUid gridUid, bool enabled)

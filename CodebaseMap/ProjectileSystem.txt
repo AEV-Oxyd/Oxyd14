@@ -1,0 +1,32 @@
+# ProjectileSystem (ProjectileSystem, SharedProjectileSystem) | Projectiles
+Files:
+  [Shared] Content.Shared/Projectiles/SharedProjectileSystem.cs
+  [Server] Content.Server/Projectiles/ProjectileSystem.cs
+  [Client] Content.Client/Projectiles/ProjectileSystem.cs
+Deps: AnimationPlayerSystem _player, ColorFlashEffectSystem _color, DamageableSystem _damageableSystem, DestructibleSystem _destructibleSystem, EntityWhitelistSystem _whitelist, GunSystem _guns, IAdminLogManager _adminLogger, IGameTiming _timing, SharedAudioSystem _audio, SharedCameraRecoilSystem _sharedCameraRecoil, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SpriteSystem _sprite
+Sub: ImpactEffectEvent->OnProjectileImpact, [ComplexProjectileDamageComponent] BeforeProjectileHitEvent->OnBeforeComplexProjectileHit, [EmbeddableProjectileComponent] ActivateInWorldEvent->OnEmbedActivate, [EmbeddableProjectileComponent] ComponentShutdown->OnEmbeddableCompShutdown, [EmbeddableProjectileComponent] ProjectileHitEvent->OnEmbedProjectileHit, [EmbeddableProjectileComponent] RemoveEmbeddedProjectileEvent->OnEmbedRemove, [EmbeddableProjectileComponent] ThrowDoHitEvent->OnEmbedThrowDoHit, [EmbeddedContainerComponent] EntityTerminatingEvent->OnEmbeddableTermination, [ProjectileComponent] PreventCollideEvent->PreventCollision, [ProjectileComponent] ProjectileShotEvent->OnBeingShot, [ProjectileComponent] StartCollideEvent->OnStartCollide
+Raise: BeforeProjectileHitEvent, EmbedDetachEvent, ImpactEffectEvent, LandEvent, ProjectileHitEvent, ProjectileReflectAttemptEvent
+## Public
+  void EmbedDetach(EntityUid uid, EmbeddableProjectileComponent? component, EntityUid? user = null)
+  void DetachAllEmbedded(Entity<EmbeddedContainerComponent> container)
+  void SetShooter(EntityUid id, ProjectileComponent component, EntityUid shooterId)
+## Internals
+[Shared]
+  void Initialize()
+  void OnEmbedActivate(Entity<EmbeddableProjectileComponent> embeddable, ref ActivateInWorldEvent args)
+  void OnEmbedRemove(Entity<EmbeddableProjectileComponent> embeddable, ref RemoveEmbeddedProjectileEvent args)
+  void OnEmbeddableCompShutdown(Entity<EmbeddableProjectileComponent> embeddable, ref ComponentShutdown arg)
+  void OnEmbedThrowDoHit(Entity<EmbeddableProjectileComponent> embeddable, ref ThrowDoHitEvent args)
+  void OnEmbedProjectileHit(Entity<EmbeddableProjectileComponent> embeddable, ref ProjectileHitEvent args)
+  void EmbedAttach(EntityUid uid, EntityUid target, EntityUid? user, EmbeddableProjectileComponent component)
+  void OnEmbeddableTermination(Entity<EmbeddedContainerComponent> container, ref EntityTerminatingEvent args)
+  void OnBeforeComplexProjectileHit(Entity<ComplexProjectileDamageComponent> ent, ref BeforeProjectileHitEvent args)
+  void OnBeingShot(Entity<ProjectileComponent> entity, ref ProjectileShotEvent args)
+  void PreventCollision(EntityUid uid, ProjectileComponent component, ref PreventCollideEvent args)
+[Server]
+  void Initialize()
+  void OnStartCollide(EntityUid uid, ProjectileComponent component, ref StartCollideEvent args)
+  bool TryPenetrate(Entity<ProjectileComponent> projectile, DamageSpecifier damage, FixedPoint2 damageRequired)
+[Client]
+  void Initialize()
+  void OnProjectileImpact(ImpactEffectEvent ev)

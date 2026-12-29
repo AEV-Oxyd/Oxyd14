@@ -1,0 +1,26 @@
+# ContainmentFieldGeneratorSystem | Singularity
+Files:
+  [Server] Content.Server/Singularity/EntitySystems/ContainmentFieldGeneratorSystem.cs
+Deps: AppearanceSystem _visualizer, IAdminLogManager _adminLogger, PhysicsSystem _physics, PopupSystem _popupSystem, SharedPointLightSystem _light, SharedTransformSystem _transformSystem, TagSystem _tags
+Queries: ContainmentFieldGeneratorComponent _genQuery
+Sub: [ContainmentFieldGeneratorComponent] ActivateInWorldEvent->OnActivate, [ContainmentFieldGeneratorComponent] AnchorStateChangedEvent->OnAnchorChanged, [ContainmentFieldGeneratorComponent] ComponentRemove->OnComponentRemoved, [ContainmentFieldGeneratorComponent] EventHorizonAttemptConsumeEntityEvent->PreventBreach, [ContainmentFieldGeneratorComponent] ExaminedEvent->OnExamine, [ContainmentFieldGeneratorComponent] MapInitEvent->OnMapInit, [ContainmentFieldGeneratorComponent] StartCollideEvent->HandleGeneratorCollide, [ContainmentFieldGeneratorComponent] UnanchorAttemptEvent->OnUnanchorAttempt
+## Public
+  void LosePower(Entity<ContainmentFieldGeneratorComponent> generator, int power)
+  void UpdateConnectionLights(Entity<ContainmentFieldGeneratorComponent> generator) // Creates a light component for the spawned fields.
+  void GridCheck(Entity<ContainmentFieldGeneratorComponent> generator) // Checks to see if this or the other gens connected to a new grid. If they did, remove co...
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void HandleGeneratorCollide(Entity<ContainmentFieldGeneratorComponent> generator, ref StartCollideEvent args)
+  void OnExamine(EntityUid uid, ContainmentFieldGeneratorComponent component, ExaminedEvent args)
+  void OnActivate(Entity<ContainmentFieldGeneratorComponent> generator, ref ActivateInWorldEvent args)
+  void OnAnchorChanged(Entity<ContainmentFieldGeneratorComponent> generator, ref AnchorStateChangedEvent args)
+  void OnUnanchorAttempt(EntityUid uid, ContainmentFieldGeneratorComponent component, UnanchorAttemptEvent args)
+  void TurnOn(Entity<ContainmentFieldGeneratorComponent> generator)
+  void TurnOff(Entity<ContainmentFieldGeneratorComponent> generator)
+  void OnComponentRemoved(Entity<ContainmentFieldGeneratorComponent> generator, ref ComponentRemove args)
+  void RemoveConnections(Entity<ContainmentFieldGeneratorComponent> generator, Func<Entity<ContainmentFieldGeneratorComponent>, Entity<ContainmentFieldGeneratorComponent>, bool>? removePredicate = null)
+  bool TryGenerateFieldConnection(Direction dir, Entity<ContainmentFieldGeneratorComponent> generator, TransformComponent gen1XForm)
+  List<EntityUid> GenerateFieldConnection(Entity<ContainmentFieldGeneratorComponent> firstGen, Entity<ContainmentFieldGeneratorComponent> secondGen)
+  void ChangeFieldVisualizer(Entity<ContainmentFieldGeneratorComponent> generator)
+  void ChangeOnLightVisualizer(Entity<ContainmentFieldGeneratorComponent> generator)

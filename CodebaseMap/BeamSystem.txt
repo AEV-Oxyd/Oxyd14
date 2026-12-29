@@ -1,0 +1,21 @@
+# BeamSystem (BeamSystem, SharedBeamSystem) | Beam
+Files:
+  [Shared] Content.Shared/Beam/SharedBeamSystem.cs
+  [Server] Content.Server/Beam/BeamSystem.cs
+  [Client] Content.Client/Beam/BeamSystem.cs
+Deps: FixtureSystem _fixture, SharedAudioSystem _audio, SharedBroadphaseSystem _broadphase, SpriteSystem _sprite, TransformSystem _transform
+Sub: BeamVisualizerEvent->BeamVisualizerMessage, [BeamComponent] BeamControllerCreatedEvent->OnControllerCreated, [BeamComponent] BeamFiredEvent->OnBeamFired, [BeamComponent] ComponentRemove->OnRemove, [BeamComponent] CreateBeamSuccessEvent->OnBeamCreationSuccess
+Raise: BeamControllerCreatedEvent, BeamFiredEvent, BeamVisualizerEvent, CreateBeamSuccessEvent
+## Public
+  void TryCreateBeam(EntityUid user, EntityUid target, string bodyPrototype, string? bodyState = null, string shader = "unshaded", EntityUid? controller = null) // Called where you want an entity to create a beam from one target to another. Tries to c...
+## Internals
+[Server]
+  void Initialize()
+  void OnBeamCreationSuccess(EntityUid uid, BeamComponent component, CreateBeamSuccessEvent args)
+  void OnControllerCreated(EntityUid uid, BeamComponent component, BeamControllerCreatedEvent args)
+  void OnBeamFired(EntityUid uid, BeamComponent component, BeamFiredEvent args)
+  void OnRemove(EntityUid uid, BeamComponent component, ComponentRemove args)
+  void CreateBeam(string prototype, Angle userAngle, Vector2 calculatedDistance, MapCoordinates beamStartPos, Vector2 distanceCorrection, EntityUid? controller, string? bodyState = null, string shader = "unshaded")
+[Client]
+  void Initialize()
+  void BeamVisualizerMessage(BeamVisualizerEvent args)

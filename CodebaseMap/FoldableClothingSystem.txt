@@ -1,0 +1,9 @@
+# FoldableClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/FoldableClothingSystem.cs
+Deps: ClothingSystem _clothingSystem, InventorySystem _inventorySystem, SharedItemSystem _itemSystem
+Sub: [FoldableClothingComponent] FoldAttemptEvent->OnFoldAttempt, [FoldableClothingComponent] FoldedEvent->OnFolded
+## Internals
+  void Initialize()
+  void OnFoldAttempt(Entity<FoldableClothingComponent> ent, ref FoldAttemptEvent args)
+  void OnFolded(Entity<FoldableClothingComponent> ent, ref FoldedEvent args)

@@ -1,0 +1,25 @@
+# ChemMasterProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/ChemMasterProgramSystem.cs
+Deps: ChemDispenserProgramSystem _dispenserProg, ComputerRateLimitSystem _rateLimit, IPrototypeManager _proto, OxydComputerSystem _computer, SharedUserInterfaceSystem _ui
+Queries: ProgramComponent _programQuery
+Sub: [ChemMasterProgramComponent] ProgramActivatedEvent->OnChemMasterActivated, [ChemMasterProgramComponent] ProgramDeviceLinkReceivedEvent->OnChemMasterDeviceLink, [ChemMasterProgramComponent] ProgramStartupEvent->OnChemMasterStartup, [ChemMixerProgramComponent] FileSystemChangedEvent->OnChemMixerFileSystemChanged, [ChemMixerProgramComponent] ProgramActivatedEvent->OnChemMixerActivated, [ChemMixerProgramComponent] ProgramDeviceLinkReceivedEvent->OnChemMixerDeviceLink, [ChemMixerProgramComponent] ProgramStartupEvent->OnChemMixerStartup
+## Internals
+  void Initialize()
+  void OnChemMasterStartup(Entity<ChemMasterProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnChemMasterActivated(Entity<ChemMasterProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnChemMasterBuiOpened(Entity<ChemMasterProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnChemMasterDeviceLink(Entity<ChemMasterProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnChemMasterAction(Entity<ChemMasterProgramComponent> ent, ref ChemMasterActionMessage args)
+  void OnChemMixerStartup(Entity<ChemMixerProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnChemMixerActivated(Entity<ChemMixerProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnChemMixerFileSystemChanged(Entity<ChemMixerProgramComponent> ent, ref FileSystemChangedEvent args)
+  void OnChemMixerBuiOpened(Entity<ChemMixerProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnChemMixerDeviceLink(Entity<ChemMixerProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnChemMixerAction(Entity<ChemMixerProgramComponent> ent, ref ChemMixerActionMessage args)
+  void ApplyStatusPacket(ChemMasterProgramComponent comp, ComputerPacket pkt)
+  List<ChemReagentEntryDto> ParseReagentList(string raw)
+  void RequestStatus(EntityUid compUid, EntityUid? actor = null)
+  void SendCommand(EntityUid compUid, string cmd, string arg, EntityUid? actor, ComputerPacket pkt)
+  void UpdateMasterUi(EntityUid progUid, ChemMasterProgramComponent comp)
+  void UpdateMixerUi(EntityUid progUid, EntityUid compUid, ChemMixerProgramComponent comp)

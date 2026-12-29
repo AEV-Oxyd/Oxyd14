@@ -1,0 +1,34 @@
+# OxydDamageSystem | _Oxyd/Damage
+Files:
+  [Shared] Content.Shared/_Oxyd/Damage/OxydDamageSystem.cs
+Sub: [OxydDamageableComponent] ComponentGetState->OnGetState, [OxydDamageableComponent] ComponentHandleState->OnHandleState, [OxydDamageableComponent] ComponentInit->OnInit, [OxydDamageableComponent] OxydCollectDamageHandlersEvent->OnCollectBodyCommit, [OxydDamageableComponent] RejuvenateEvent->OnRejuvenate
+Raise: OxydBeforeDamageEvent, OxydCollectDamageHandlersEvent, OxydDamageAppliedEvent, OxydDamageChangedEvent
+## Public
+  bool TryApplyDamage(EntityUid target, ReadOnlySpan<OxydDamage> sourceDamages, OxydLimb targetLimbs, OxydMultiLimbMode multiLimbMode = OxydMultiLimbMode.SplitEqually, EntityUid? origin = null, EntityUid? source = null, bool ignoreShields = false, bool ignoreArmor = false, bool simulateOnly = false, bool interruptsDoAfters = true, bool ignoreModifiers = false)
+  OxydDamageResult ApplyDamage(EntityUid target, ReadOnlySpan<OxydDamage> sourceDamages, OxydLimb targetLimbs, OxydMultiLimbMode multiLimbMode = OxydMultiLimbMode.SplitEqually, EntityUid? origin = null, EntityUid? source = null, bool ignoreShields = false, bool ignoreArmor = false, bool simulateOnly = false, bool interruptsDoAfters = true, bool ignoreModifiers = false)
+  bool TryHealDamage(EntityUid target, float amount, OxydLimb targetLimbs = OxydLimb.All, OxydDamageType typeMask = OxydDamageType.All, EntityUid? origin = null, EntityUid? source = null)
+  Dictionary<OxydDamageType, float>? TryHealDamageByTypes(EntityUid target, IReadOnlyDictionary<OxydDamageType, float> healByType, OxydLimb targetLimbs = OxydLimb.All, EntityUid? origin = null, EntityUid? source = null)
+  Dictionary<OxydDamageType, float>? HealEvenly(EntityUid target, float amount, OxydDamageType typeMask = OxydDamageType.All, OxydLimb targetLimbs = OxydLimb.All, EntityUid? origin = null, EntityUid? source = null)
+  Dictionary<OxydDamageType, float>? HealDistributed(EntityUid target, float amount, OxydDamageType typeMask = OxydDamageType.All, OxydLimb targetLimbs = OxydLimb.All, EntityUid? origin = null, EntityUid? source = null)
+  void ClearAllDamage(EntityUid target, EntityUid? origin = null, EntityUid? source = null)
+  void SetDamage(EntityUid target, IReadOnlyDictionary<OxydDamageType, float> damages, OxydLimb? limb = null, EntityUid? origin = null, EntityUid? source = null)
+  void SetAllDamage(EntityUid target, float newValue, EntityUid? origin = null, EntityUid? source = null)
+  void RecalculateTotals(OxydDamageableComponent comp)
+  float GetTotalDamage(Entity<OxydDamageableComponent?> ent)
+  float GetLimbDamage(Entity<OxydDamageableComponent?> ent, OxydLimb limb)
+  float GetDamageByType(Entity<OxydDamageableComponent?> ent, OxydDamageType typeMask)
+  float GetDamageByGroup(Entity<OxydDamageableComponent?> ent, OxydDamageGroup groupMask)
+  float GetLimbDamageByType(Entity<OxydDamageableComponent?> ent, OxydLimb limb, OxydDamageType typeMask)
+## Internals
+  void Initialize()
+  void OnInit(Entity<OxydDamageableComponent> ent, ref ComponentInit args)
+  void OnGetState(Entity<OxydDamageableComponent> ent, ref ComponentGetState args)
+  void OnHandleState(Entity<OxydDamageableComponent> ent, ref ComponentHandleState args)
+  void OnRejuvenate(Entity<OxydDamageableComponent> ent, ref RejuvenateEvent args)
+  void OnCollectBodyCommit(Entity<OxydDamageableComponent> ent, ref OxydCollectDamageHandlersEvent args)
+  Dictionary<OxydDamageType, float> CollectPositiveDamageByType(OxydDamageableComponent comp, OxydDamageType typeMask, OxydLimb targetLimbs)
+  float HealLimbBucket(OxydDamageableComponent comp, OxydLimb limb, OxydDamageType typeMask, float budget)
+  List<OxydDamageHandlerEntry> RentHandlerList()
+  void ReturnHandlerList(List<OxydDamageHandlerEntry> list)
+  OxydDamage[] RunPipelineForLimb(EntityUid target, OxydLimb limb, OxydDamage[] damages, EntityUid? origin, EntityUid? source, bool ignoreShields, bool ignoreArmor, bool ignoreModifiers, bool simulateOnly)
+  void CommitToBody(EntityUid target, in OxydDamageHandlerContext context, ref OxydDamage[] damages)

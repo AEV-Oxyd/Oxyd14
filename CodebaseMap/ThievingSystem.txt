@@ -1,0 +1,11 @@
+# ThievingSystem | Strip
+Files:
+  [Shared] Content.Shared/Strip/ThievingSystem.cs
+Deps: AlertsSystem _alertsSystem
+Sub: [ThievingComponent] BeforeStripEvent->OnBeforeStrip, [ThievingComponent] ComponentInit->OnCompInit, [ThievingComponent] ComponentRemove->OnCompRemoved, [ThievingComponent] ToggleThievingEvent->OnToggleStealthy
+## Internals
+  void Initialize()
+  void OnBeforeStrip(EntityUid uid, ThievingComponent component, BeforeStripEvent args)
+  void OnCompInit(Entity<ThievingComponent> entity, ref ComponentInit args)
+  void OnCompRemoved(Entity<ThievingComponent> entity, ref ComponentRemove args)
+  void OnToggleStealthy(Entity<ThievingComponent> ent, ref ToggleThievingEvent args)

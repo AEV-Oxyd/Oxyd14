@@ -1,0 +1,7 @@
+# StutteringSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/StutteringSystem.cs
+Deps: IGameTiming _timing, StatusEffectsSystem _statusEffects
+## Public
+  string Accentuate(string message, Entity<StutteringAccentComponent>? ent = null)
+  void DoStutter(EntityUid uid, TimeSpan time, bool refresh) // Applies or refreshes the stuttering speech status effect on an entity.

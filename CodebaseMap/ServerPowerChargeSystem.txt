@@ -1,0 +1,23 @@
+# ServerPowerChargeSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/ServerPowerChargeSystem.cs
+Deps: AmbientSoundSystem _ambientSoundSystem, IAdminLogManager _adminLogger, SharedAppearanceSystem _appearance, UserInterfaceSystem _uiSystem
+Sub: [PowerChargeComponent] ActivatableUIOpenAttemptEvent->OnUIOpenAttempt, [PowerChargeComponent] AfterActivatableUIOpenEvent->OnAfterUiOpened, [PowerChargeComponent] AnchorStateChangedEvent->OnAnchorStateChange, [PowerChargeComponent] ComponentShutdown->OnComponentShutdown, [PowerChargeComponent] MapInitEvent->OnMapInit, [PowerChargeComponent] SwitchChargingMachineMessage->OnSwitchGenerator
+Raise: ChargedMachineDeactivatedEvent
+## Internals
+  void Initialize()
+  void OnAnchorStateChange(EntityUid uid, PowerChargeComponent component, AnchorStateChangedEvent args)
+  void OnAfterUiOpened(EntityUid uid, PowerChargeComponent component, AfterActivatableUIOpenEvent args)
+  void OnSwitchGenerator(EntityUid uid, PowerChargeComponent component, SwitchChargingMachineMessage args)
+  void OnUIOpenAttempt(EntityUid uid, PowerChargeComponent component, ActivatableUIOpenAttemptEvent args)
+  void OnComponentShutdown(EntityUid uid, PowerChargeComponent component, ref ComponentShutdown args)
+  void OnMapInit(Entity<PowerChargeComponent> ent, ref MapInitEvent args)
+  void SetSwitchedOn(EntityUid uid, PowerChargeComponent component, bool on, ApcPowerReceiverComponent? powerReceiver = null, EntityUid? user = null)
+  void UpdatePowerState(PowerChargeComponent component, ApcPowerReceiverComponent powerReceiver)
+  void Update(float frameTime)
+  void UpdateUI(Entity<PowerChargeComponent, ApcPowerReceiverComponent> ent, float chargeRate)
+  void UpdateState(Entity<PowerChargeComponent, ApcPowerReceiverComponent> ent)
+  void MakeBroken(Entity<PowerChargeComponent> ent, AppearanceComponent? appearance)
+  void MakeUnpowered(Entity<PowerChargeComponent> ent, AppearanceComponent? appearance)
+  void MakeOff(Entity<PowerChargeComponent> ent, AppearanceComponent? appearance)
+  void MakeOn(Entity<PowerChargeComponent> ent, AppearanceComponent? appearance)

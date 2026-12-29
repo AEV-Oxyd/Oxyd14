@@ -1,0 +1,7 @@
+# MeleeSoundSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Melee/MeleeSoundSystem.cs
+Deps: SharedAudioSystem _audio
+## Public
+  void PlaySwingSound(EntityUid userUid, EntityUid weaponUid, MeleeWeaponComponent weaponComponent) // Plays the SwingSound from a weapon component for immediate feedback, misses and such (S...
+  void PlayHitSound(EntityUid targetUid, EntityUid? userUid, string? damageType, SoundSpecifier? hitSoundOverride, MeleeWeaponComponent weaponComponent) // Takes a "damageType" string as an argument and uses it to search one of the various Dic...

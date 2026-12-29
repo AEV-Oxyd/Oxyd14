@@ -1,0 +1,12 @@
+# ImpairedMobilitySystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/ImpairedMobilitySystem.cs
+Deps: MovementSpeedModifierSystem _speedModifier, SharedHandsSystem _hands
+Sub: [ImpairedMobilityComponent] ComponentInit->OnInit, [ImpairedMobilityComponent] ComponentShutdown->OnShutdown, [ImpairedMobilityComponent] GetStandUpTimeEvent->OnGetStandUpTime, [ImpairedMobilityComponent] RefreshMovementSpeedModifiersEvent->OnRefreshMovementSpeed
+## Internals
+  void Initialize()
+  void OnInit(Entity<ImpairedMobilityComponent> ent, ref ComponentInit args)
+  void OnShutdown(Entity<ImpairedMobilityComponent> ent, ref ComponentShutdown args)
+  void OnRefreshMovementSpeed(Entity<ImpairedMobilityComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+  void OnGetStandUpTime(Entity<ImpairedMobilityComponent> ent, ref GetStandUpTimeEvent args)
+  bool HasMobilityAid(Entity<HandsComponent?> entity)

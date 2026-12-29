@@ -1,0 +1,79 @@
+# GhostSystem (GhostSystem, SharedGhostSystem) | Ghost
+Files:
+  [Shared] Content.Shared/Ghost/Systems/SharedGhostSystem.cs
+  [Server] Content.Server/Ghost/GhostSystem.{cs, Boo.cs}
+  [Client] Content.Client/Ghost/GhostSystem.cs
+Deps: AudioSystem _audio, ChatSystem _chat, ContentEyeSystem _contentEye, DamageableSystem _damageable, EntityLookupSystem _lookup, FlammableSystem _flammable, FollowerSystem _follower/_followerSystem, GhostSpriteStateSystem _ghostState, IAdminLogManager _adminLog, IChatManager _chatManager, IClientConsoleHost _console, IConfigurationManager _configurationManager, IGameTiming GameTiming/_timing, IPlayerManager _playerManager, IRobustRandom _random, ISharedAdminManager _admin, ISharedPlayerManager _player, JobSystem _jobs, MetaDataSystem _metaData, MindSystem _minds, MobStateSystem _mobState, MobThresholdSystem _mobThresholdSystem, NameModifierSystem _nameMod, ServerGameTicker _gameTicker, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedEyeSystem _eye, SharedMindSystem _mind, SharedNightVisionSystem _nv, SharedPhysicsSystem _physics, SharedPopupSystem Popup/_popup, SharedZLevelsSystem _zLevels, SpriteSystem _sprite, TagSystem _tag, TransformSystem _transformSystem, VisibilitySystem _visibilitySystem
+Queries: BlinkingPoweredLightComponent _blinkingQuery, FollowerComponent _followerQuery, GhostComponent _ghostQuery, NightVisionComponent _nightVisionQuery, PhysicsComponent _physicsQuery
+Sub: GhostChatWarpRequest->OnGhostChatWarpRequest, GhostReturnToBodyRequest->OnGhostReturnToBodyRequest, GhostRoleLotteryAlertEvent->OnGhostRoleLotteryAlert, GhostUpdateGhostRoleCountEvent->OnUpdateGhostRoleCount, GhostWarpToTargetRequestEvent->OnGhostWarpToTargetRequest, GhostWarpsRequestEvent->OnGhostWarpsRequest, GhostWarpsResponseEvent->OnGhostWarpsResponse, GhostnadoRequestEvent->OnGhostnadoRequest, ToggleGhostVisibilityToAllEvent->OnToggleGhostVisibilityToAll, WarpToRandomFollowedRequestEvent->OnWarpToRandomFollowedRequest, WarpToRandomRequestEvent->OnWarpToRandomRequest, [EyeComponent] ToggleFoVActionEvent->OnToggleFoV, [EyeComponent] ToggleLightingActionEvent->OnToggleLighting, [GhostComponent] AfterAutoHandleStateEvent->OnGhostState, [GhostComponent] BooActionEvent->OnGhostBooAction, [GhostComponent] ClickEntityLinkEvent->OnGhostClickMessageSenderAttempt, [GhostComponent] ComponentRemove->OnGhostRemove, [GhostComponent] ComponentShutdown->OnGhostShutdown, [GhostComponent] ComponentStartup->OnGhostStartup, [GhostComponent] ComponentStartup->OnStartup, [GhostComponent] DropAttemptEvent->OnAttempt, [GhostComponent] EmoteAttemptEvent->OnAttempt, [GhostComponent] ExaminedEvent->OnGhostExamine, [GhostComponent] GetVisMaskEvent->OnGhostVis, [GhostComponent] GhostZDownActionEvent->OnGhostZDownAction, [GhostComponent] GhostZUpActionEvent->OnGhostZUpAction, [GhostComponent] InsertIntoEntityStorageAttemptEvent->OnEntityStorageInsertAttempt, [GhostComponent] InteractionAttemptEvent->OnAttemptInteract, [GhostComponent] LocalPlayerAttachedEvent->OnGhostPlayerAttach, [GhostComponent] LocalPlayerDetachedEvent->OnGhostPlayerDetach, [GhostComponent] MapInitEvent->OnMapInit, [GhostComponent] MindRemovedMessage->OnMindRemovedMessage, [GhostComponent] MindUnvisitedMessage->OnMindUnvisitedMessage, [GhostComponent] PickupAttemptEvent->OnAttempt, [GhostComponent] PlayerDetachedEvent->OnPlayerDetached, [GhostComponent] ToggleGhostHearingActionEvent->OnGhostHearingAction, [GhostComponent] ToggleGhostsActionEvent->OnToggleGhosts, [GhostComponent] UseAttemptEvent->OnAttempt, [GhostOnMoveComponent] MoveInputEvent->OnRelayMoveInput, [SpookyExtinguishableComponent] GhostBooEvent->OnExtinguishBoo, [SpookyPoweredLightComponent] GhostBooEvent->OnPoweredLightBoo
+Raise: GhostAttemptEvent, GhostAttemptHandleEvent, GhostBooEvent, GhostChatWarpRequest, GhostWarpsRequestEvent
+## Public
+[Shared]
+  void SetTimeOfDeath(Entity<GhostComponent?> entity, TimeSpan value) // Sets the ghost's time of death.
+  void SetTimeOfDeath(EntityUid uid, TimeSpan value, GhostComponent? component)
+  void SetCanReturnToBody(Entity<GhostComponent?> entity, bool value) // Sets whether or not the ghost player is allowed to return to their original body.
+  void SetCanReturnToBody(EntityUid uid, bool value, GhostComponent? component = null)
+  void SetCanReturnToBody(GhostComponent component, bool value)
+  void SetCanGhostInteract(Entity<GhostComponent?> entity, bool value) // Sets whether the ghost is allowed to interact with other entities.
+[Server]
+  void MakeVisible(bool visible) // When the round ends, make all players able to see ghosts.
+  bool DoGhostBooEvent(EntityUid target, GhostBooIntensity allowedIntensity = GhostBooIntensity.Normal) // Raises a GhostBooEvent on a particular entity.
+  EntityUid? SpawnGhost(Entity<MindComponent?> mind, EntityUid targetEntity, bool canReturn = false)
+  EntityUid? SpawnGhost(Entity<MindComponent?> mind, EntityCoordinates? spawnPosition = null, bool canReturn = false)
+  bool CanEntityGhost(EntityUid uid, EntityUid? mindId = null) // Checks whether the given entity is capable of ghosting.
+  bool OnGhostAttempt(EntityUid mindId, bool canReturnGlobal, bool viaCommand = false, bool forced = false, MindComponent? mind = null)
+[Client]
+  void RequestWarps()
+  void ReturnToBody()
+  void OpenGhostRoles()
+  void ToggleGhostVisibility() // Advances through the available ghost visibility modes in sequence.
+## Internals
+[Shared]
+  void Initialize()
+  void OnGhostExamine(EntityUid uid, GhostComponent component, ExaminedEvent args)
+  void OnAttemptInteract(Entity<GhostComponent> ent, ref InteractionAttemptEvent args)
+  void OnAttempt(EntityUid uid, GhostComponent component, CancellableEntityEventArgs args)
+  [protected] bool CheckCanChatWarp(EntityUid entity, EntityUid warpTarget)
+[Server]
+  void OnGhostBooAction(Entity<GhostComponent> ent, ref BooActionEvent args)
+  void OnExtinguishBoo(Entity<SpookyExtinguishableComponent> ent, ref GhostBooEvent args)
+  void OnPoweredLightBoo(Entity<SpookyPoweredLightComponent> ent, ref GhostBooEvent args)
+  void Initialize()
+  void OnGhostVis(Entity<GhostComponent> ent, ref GetVisMaskEvent args)
+  void OnGhostHearingAction(EntityUid uid, GhostComponent component, ToggleGhostHearingActionEvent args)
+  void OnRelayMoveInput(EntityUid uid, GhostOnMoveComponent component, ref MoveInputEvent args)
+  void OnGhostStartup(EntityUid uid, GhostComponent component, ComponentStartup args)
+  void OnGhostShutdown(EntityUid uid, GhostComponent component, ref ComponentShutdown args)
+  void OnMapInit(EntityUid uid, GhostComponent component, MapInitEvent args)
+  void OnGhostZUpAction(EntityUid uid, GhostComponent component, GhostZUpActionEvent args)
+  void OnGhostZDownAction(EntityUid uid, GhostComponent component, GhostZDownActionEvent args)
+  bool TryMoveGhostZLevel(EntityUid uid, int deltaZ)
+  void OnMindUnvisitedMessage(EntityUid uid, GhostComponent component, MindUnvisitedMessage args)
+  void OnPlayerDetached(EntityUid uid, GhostComponent component, PlayerDetachedEvent args)
+  void DeleteEntity(EntityUid uid)
+  void OnGhostChatWarpRequest(GhostChatWarpRequest msg, EntitySessionEventArgs args)
+  void OnGhostWarpsRequest(GhostWarpsRequestEvent msg, EntitySessionEventArgs args)
+  void OnGhostWarpToTargetRequest(GhostWarpToTargetRequestEvent msg, EntitySessionEventArgs args)
+  void OnGhostnadoRequest(GhostnadoRequestEvent msg, EntitySessionEventArgs args)
+  void OnWarpToRandomFollowedRequest(WarpToRandomFollowedRequestEvent msg, EntitySessionEventArgs args)
+  void OnWarpToRandomRequest(WarpToRandomRequestEvent msg, EntitySessionEventArgs args)
+  void WarpTo(EntityUid uid, EntityUid target)
+  IEnumerable<GhostWarp> GetLocationWarps()
+  IEnumerable<GhostWarp> GetPlayerWarps(EntityUid? except = null)
+  void OnToggleGhostVisibilityToAll(ToggleGhostVisibilityToAllEvent ev)
+  bool IsValidSpawnPosition(EntityCoordinates? spawnPosition)
+[Client]
+  void OnStartup(EntityUid uid, GhostComponent component, ComponentStartup args)
+  void OnToggleLighting(EntityUid uid, EyeComponent component, ToggleLightingActionEvent args)
+  void OnToggleFoV(EntityUid uid, EyeComponent component, ToggleFoVActionEvent args)
+  void OnToggleGhosts(EntityUid uid, GhostComponent component, ToggleGhostsActionEvent args)
+  void OnGhostRemove(EntityUid uid, GhostComponent component, ComponentRemove args)
+  void OnGhostPlayerAttach(EntityUid uid, GhostComponent component, LocalPlayerAttachedEvent localPlayerAttachedEvent)
+  void OnGhostState(EntityUid uid, GhostComponent component, ref AfterAutoHandleStateEvent args)
+  void OnGhostPlayerDetach(EntityUid uid, GhostComponent component, LocalPlayerDetachedEvent args)
+  void OnGhostClickMessageSenderAttempt(Entity<GhostComponent> ent, ref ClickEntityLinkEvent args)
+  void OnGhostWarpsResponse(GhostWarpsResponseEvent msg)
+  void OnUpdateGhostRoleCount(GhostUpdateGhostRoleCountEvent msg)
+  void OnGhostRoleLotteryAlert(GhostRoleLotteryAlertEvent msg)
+  void ApplyGhostVisibility(GhostVisibilityMode mode)
+  bool GetGhostVisible(EntityUid uid, GhostVisibilityMode mode)

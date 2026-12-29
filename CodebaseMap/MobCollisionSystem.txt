@@ -1,0 +1,27 @@
+# MobCollisionSystem (MobCollisionSystem, SharedMobCollisionSystem) | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/SharedMobCollisionSystem.cs
+  [Server] Content.Server/Movement/Systems/MobCollisionSystem.cs
+  [Client] Content.Client/Movement/Systems/MobCollisionSystem.cs
+Deps: IConfigurationManager CfgManager, IGameTiming _timing, IPlayerManager _player, IRobustRandom _random, MovementSpeedModifierSystem _moveMod, SharedPhysicsSystem Physics, SharedTransformSystem _xformSystem
+Queries: ActorComponent _actorQuery, MobCollisionComponent MobQuery, PhysicsComponent PhysicsQuery
+Sub: MobCollisionMessage->OnCollision, [MobCollisionComponent] MobCollisionMessage->OnServerMobCollision, [MobCollisionComponent] RefreshMovementSpeedModifiersEvent->OnMoveModifier
+Raise: AttemptMobCollideEvent, AttemptMobTargetCollideEvent, MobCollisionMessage
+## Internals
+[Shared]
+  void Initialize()
+  void UpdatePushCap()
+  void Update(float frameTime)
+  void OnMoveModifier(Entity<MobCollisionComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+  void SetColliding(Entity<MobCollisionComponent> entity, bool value, float speedMod)
+  void OnCollision(MobCollisionMessage msg, EntitySessionEventArgs args)
+  [protected] void MoveMob(Entity<MobCollisionComponent, TransformComponent> entity, Vector2 direction, float speedMod)
+  [protected] bool HandleCollisions(Entity<MobCollisionComponent, PhysicsComponent> entity, float frameTime)
+[Server]
+  void Initialize()
+  void OnServerMobCollision(Entity<MobCollisionComponent> ent, ref MobCollisionMessage args)
+  void Update(float frameTime)
+  [protected] void RaiseCollisionEvent(EntityUid uid, Vector2 direction, float speedMod)
+[Client]
+  void Update(float frameTime)
+  [protected] void RaiseCollisionEvent(EntityUid uid, Vector2 direction, float speedMod)

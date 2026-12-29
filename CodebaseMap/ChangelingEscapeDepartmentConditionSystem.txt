@@ -1,0 +1,9 @@
+# ChangelingEscapeDepartmentConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/ChangelingEscapeDepartmentConditionSystem.cs
+Deps: EmergencyShuttleSystem _emergencyShuttle, IRobustRandom _random, SharedChangelingIdentitySystem _changelingIdentity, SharedCuffableSystem _cuffable, SharedIdCardSystem _idCard, SharedJobSystem _job, SharedMindSystem _mind, TargetObjectiveSystem _target
+Sub: [ChangelingEscapeDepartmentConditionComponent] ObjectiveAfterAssignEvent->OnAfterAssign, [ChangelingEscapeDepartmentConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void OnAfterAssign(Entity<ChangelingEscapeDepartmentConditionComponent> ent, ref ObjectiveAfterAssignEvent args)
+  void OnGetProgress(Entity<ChangelingEscapeDepartmentConditionComponent> ent, ref ObjectiveGetProgressEvent args)
+  float GetProgress(Entity<ChangelingEscapeDepartmentConditionComponent> ent, Entity<MindComponent> mind)

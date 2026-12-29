@@ -1,0 +1,24 @@
+# PaperSystem | Paper
+Files:
+  [Shared] Content.Shared/Paper/PaperSystem.cs
+Deps: IRobustRandom _random, ISharedAdminLogManager _adminLogger, MetaDataSystem _metaSystem, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedInteractionSystem _interaction, SharedPopupSystem _popupSystem, SharedUserInterfaceSystem _uiSystem, TagSystem _tagSystem
+Queries: PaperComponent _paperQuery
+Sub: [ActivateOnPaperOpenedComponent] PaperWriteEvent->OnPaperWrite, [PaperComponent] BeforeActivatableUIOpenEvent->BeforeUIOpen, [PaperComponent] ComponentInit->OnInit, [PaperComponent] ExaminedEvent->OnExamined, [PaperComponent] InteractUsingEvent->OnInteractUsing, [PaperComponent] MapInitEvent->OnMapInit, [PaperComponent] PaperInputTextMessage->OnInputTextMessage, [RandomPaperContentComponent] MapInitEvent->OnRandomPaperContentMapInit
+Raise: PaperWriteAttemptEvent, PaperWriteEvent
+## Public
+  bool TryStamp(Entity<PaperComponent> entity, StampDisplayInfo stampInfo, string spriteStampState) // Accepts the name and state to be stamped onto the paper, returns true if successful.
+  void CopyStamps(Entity<PaperComponent?> source, Entity<PaperComponent?> target) // Copy any stamp information from one piece of paper to another.
+  void SetContent(EntityUid entity, string content)
+  void SetContent(Entity<PaperComponent> entity, string content)
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<PaperComponent> entity, ref MapInitEvent args)
+  void OnInit(Entity<PaperComponent> entity, ref ComponentInit args)
+  void BeforeUIOpen(Entity<PaperComponent> entity, ref BeforeActivatableUIOpenEvent args)
+  void OnExamined(Entity<PaperComponent> entity, ref ExaminedEvent args)
+  void OnInteractUsing(Entity<PaperComponent> entity, ref InteractUsingEvent args)
+  StampDisplayInfo GetStampInfo(StampComponent stamp)
+  void OnInputTextMessage(Entity<PaperComponent> entity, ref PaperInputTextMessage args)
+  void OnRandomPaperContentMapInit(Entity<RandomPaperContentComponent> ent, ref MapInitEvent args)
+  void OnPaperWrite(Entity<ActivateOnPaperOpenedComponent> entity, ref PaperWriteEvent args)
+  void UpdateUserInterface(Entity<PaperComponent> entity)

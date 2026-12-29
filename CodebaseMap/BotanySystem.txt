@@ -1,0 +1,20 @@
+# BotanySystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/BotanySystem.{Produce.cs, Seed.cs}
+Deps: IGameTiming _timing, MetaDataSystem _metaData, PlantSystem _plant, RandomHelperSystem _randomHelper, SharedAppearanceSystem _appearance, SharedCloningSystem _cloning, SharedEntityEffectsSystem _entityEffects, SharedHandsSystem _hands, SharedSolutionContainerSystem _solutionContainer, SharedTransformSystem _transform
+Sub: [BotanySwabComponent] ComponentShutdown->OnSwabShutdown, [ProduceComponent] ComponentShutdown->OnProduceShutdown, [ProduceComponent] ExaminedEvent->OnProduceExamined, [SeedComponent] ComponentShutdown->OnSeedShutdown, [SeedComponent] ExaminedEvent->OnExamined
+Raise: PlantProduceSpawnedEvent
+## Public
+  void SpawnProduce(Entity<PlantComponent?, PlantDataComponent?> ent, EntityCoordinates position, int amount) // Spawns a produce item from a plant and produces the produce.
+  EntityUid? ClonePlantSnapshotData(EntityUid source, EntityUid? parent = null, bool cloneLifecycle = false) // Clones a component snapshot of a plant.
+  void DeletePlantSnapshot(EntityUid? snapshot) // Deletes a stored plant snapshot, if one exists.
+  void ApplyPlantSnapshotData(EntityUid? snapshot, EntityUid target, bool cloneLifecycle = false) // Applies the component data stored in a plant snapshot to a target entity.
+  EntityUid SpawnSeedPacket(PlantDataComponent plantData, EntProtoId plantProtoId, EntityUid? snapshot, EntityCoordinates coords, EntityUid user, float? healthOverride = null) // Internal method to spawn a seed packet from a plant component.
+  bool TryRevertPlantToSeed(Entity<PlantComponent?, PlantDataComponent?> ent) // Reverts a planted plant back into a seed packet while preserving its genetics.
+## Internals
+  void OnProduceExamined(Entity<ProduceComponent> ent, ref ExaminedEvent args)
+  void ProduceGrown(Entity<ProduceComponent> ent)
+  void OnExamined(Entity<SeedComponent> ent, ref ExaminedEvent args)
+  void OnSeedShutdown(Entity<SeedComponent> ent, ref ComponentShutdown args)
+  void OnProduceShutdown(Entity<ProduceComponent> ent, ref ComponentShutdown args)
+  void OnSwabShutdown(Entity<BotanySwabComponent> ent, ref ComponentShutdown args)

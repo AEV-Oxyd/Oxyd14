@@ -1,0 +1,12 @@
+# ArrivalsSystem | Shuttles
+Files:
+  [Shared] Content.Shared/Shuttles/Systems/ArrivalsSystem.cs
+Deps: GameTicker Ticker, IConfigurationManager Cfg, IGameTiming Timing, IRobustRandom Random, StationSpawningSystem _stationSpawning
+Sub: [ArrivalsShuttleComponent] ComponentStartup->OnShuttleStartup
+## Public
+  bool TryGetArrivals(out EntityUid uid)
+  bool IsOnArrivals(Entity<TransformComponent?> entity) // Check if an entity is on the arrivals grid.
+  TimeSpan? NextShuttleArrival()
+## Internals
+  void Initialize()
+  void OnShuttleStartup(EntityUid uid, ArrivalsShuttleComponent component, ComponentStartup args)

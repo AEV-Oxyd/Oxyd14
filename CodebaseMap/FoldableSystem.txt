@@ -1,0 +1,20 @@
+# FoldableSystem | Foldable
+Files:
+  [Shared] Content.Shared/Foldable/FoldableSystem.cs
+Deps: AnchorableSystem _anchorable, SharedAppearanceSystem _appearance, SharedBuckleSystem _buckle, SharedContainerSystem _container, SharedPopupSystem _popup
+Sub: [FoldableComponent] AfterAutoHandleStateEvent->OnHandleState, [FoldableComponent] ComponentInit->OnFoldableInit, [FoldableComponent] ContainerGettingInsertedAttemptEvent->OnInsertEvent, [FoldableComponent] EntityStorageInsertedIntoAttemptEvent->OnEntityStorageAttemptInsert, [FoldableComponent] StorageOpenAttemptEvent->OnFoldableOpenAttempt, [FoldableComponent] StrapAttemptEvent->OnStrapAttempt
+Raise: FoldAttemptEvent
+## Public
+  void OnStrapAttempt(EntityUid uid, FoldableComponent comp, ref StrapAttemptEvent args)
+  bool IsFolded(EntityUid uid, FoldableComponent? component = null) // Returns false if the entity isn't foldable.
+  void SetFolded(EntityUid uid, FoldableComponent component, bool folded, EntityUid? user = null) // Set the folded state of the given FoldableComponent
+  bool TryToggleFold(EntityUid uid, FoldableComponent comp, EntityUid? folder = null)
+  bool CanToggleFold(EntityUid uid, FoldableComponent? fold = null)
+  bool TrySetFolded(EntityUid uid, FoldableComponent comp, bool state, EntityUid? user = null) // Try to fold/unfold
+## Internals
+  void Initialize()
+  void OnHandleState(EntityUid uid, FoldableComponent component, ref AfterAutoHandleStateEvent args)
+  void OnFoldableInit(EntityUid uid, FoldableComponent component, ComponentInit args)
+  void OnFoldableOpenAttempt(EntityUid uid, FoldableComponent component, ref StorageOpenAttemptEvent args)
+  void OnEntityStorageAttemptInsert(Entity<FoldableComponent> entity, ref EntityStorageInsertedIntoAttemptEvent args)
+  void OnInsertEvent(EntityUid uid, FoldableComponent component, ContainerGettingInsertedAttemptEvent args)

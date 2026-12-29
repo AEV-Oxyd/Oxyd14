@@ -1,0 +1,15 @@
+# SunShadowSystem (SharedSunShadowSystem, SunShadowSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/SharedSunShadowSystem.cs
+  [Client] Content.Client/Light/EntitySystems/SunShadowSystem.cs
+Deps: GameTicker _ticker, IGameTiming _timing, IRobustRandom _random, MetaDataSystem _metadata
+Sub: [SunShadowCycleComponent] LightCycleOffsetEvent->OnCycleOffset, [SunShadowCycleComponent] MapInitEvent->OnCycleMapInit
+## Public
+  (Vector2 Direction, float Alpha) GetShadow(Entity<SunShadowCycleComponent> entity, float time)
+## Internals
+[Shared]
+  void Initialize()
+  void OnCycleOffset(Entity<SunShadowCycleComponent> ent, ref LightCycleOffsetEvent args)
+  void OnCycleMapInit(Entity<SunShadowCycleComponent> ent, ref MapInitEvent args)
+[Client]
+  void Update(float frameTime)

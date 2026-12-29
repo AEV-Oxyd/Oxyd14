@@ -1,0 +1,41 @@
+# ZMovementSystem (SharedZMovementSystem) | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Movement/SharedZMovementSystem.cs
+Deps: ActionBlockerSystem ActionBlocker, ClimbSystem Climb, EntityLookupSystem Lookup, INetManager Net, InventorySystem Inventory, ItemToggleSystem ItemToggle, MobStateSystem MobState, SharedActionsSystem Actions, SharedAudioSystem Audio, SharedBuckleSystem Buckle, SharedContainerSystem Containers, SharedDoAfterSystem DoAfter, SharedGravitySystem Gravity, SharedMapSystem Map, SharedPhysicsSystem Physics, SharedPopupSystem Popup, SharedTransformSystem TransformSys, SharedZBallisticSystem ZBallistic, SharedZLevelsSystem ZLevels, SharedZPhysicsSystem ZPhysics, TurfSystem Turf
+Sub: ZClimbUpTileRequestEvent->OnClimbUpTileRequest, ZMoveRequestEvent->OnZMoveRequest, [TransformComponent] CanDropTargetEvent->OnCanDropOntoCrossZSupport, [TransformComponent] DragDropTargetEvent->OnDragDropOntoCrossZSupport, [ZMovementComponent] ComponentShutdown->OnShutdown, [ZMovementComponent] MapInitEvent->OnMapInit, [ZMovementComponent] ZClimbDownOntoClimbableDoAfterEvent->OnClimbDownOntoClimbableDoAfter, [ZMovementComponent] ZMoveDoAfterEvent->OnZMoveDoAfter, [ZMovementComponent] ZMoveDownActionEvent->OnMoveDownAction, [ZMovementComponent] ZMoveUpActionEvent->OnMoveUpAction
+Raise: ZLevelAfterMapMoveEvent, ZLevelBeforeMapMoveEvent
+## Public
+  bool TryInitiateZMove(EntityUid user, int deltaZ) // Initiates a gear/environment-based Z-level move (+1 or -1) for user.
+  bool TryStartSupportClimbUp(EntityUid user, EntityCoordinates targetCoords) // Starts the DoAfter to climb up from an elevated support onto a clicked Deck z + 1 tile...
+  [protected] bool TryForwardGhostZMove(EntityUid entity, int deltaZ)
+  [protected] bool TryGetAndConsumeJetpack(EntityUid user, out EntityUid jetpackUid)
+  [protected] void OnUnroofedZeroGBoost(EntityUid user)
+  bool IsCrossZClimbDownCandidate(EntityUid user, EntityUid dragged, EntityUid target) // Returns true if user is dragging themselves from Deck z onto a visible ClimbableCompone...
+  bool HasActiveMagboots(EntityUid user) // Returns true if user has equipped and activated MagbootsComponent.
+  bool IsOnClimbSupport(EntityUid user) // Returns true if user is currently climbed on top of a table/climbable or standing/buckl...
+  bool HasAdjacentClimbableWall(EntityUid user, int deltaZ) // Returns true if there is an adjacent full-height static wall/structure within WallClimb...
+  bool HasSolidFloorOrSupportUnder(EntityUid user) // Returns true if the user has a solid floor tile or solid full-tile entity support direc...
+  bool IsDestinationBlockedByWall(MapId mapId, Vector2 worldPos, EntityUid excludeUid) // Returns true if a solid impassable wall blocks standing at worldPos on mapId.
+  bool CanClimbUpOntoTile(EntityUid user, EntityCoordinates targetCoords, out MapCoordinates targetMapCoords, out string? failReason) // Validates whether user (in gravity, on a climbed support, looking up) can climb up onto...
+## Internals
+  void Initialize()
+  void OnMoveUpAction(Entity<ZMovementComponent> ent, ref ZMoveUpActionEvent args)
+  void OnMoveDownAction(Entity<ZMovementComponent> ent, ref ZMoveDownActionEvent args)
+  void OnZMoveRequest(ZMoveRequestEvent ev, EntitySessionEventArgs args)
+  void OnClimbUpTileRequest(ZClimbUpTileRequestEvent ev, EntitySessionEventArgs args)
+  void OnZMoveDoAfter(Entity<ZMovementComponent> ent, ref ZMoveDoAfterEvent args)
+  void OnClimbDownOntoClimbableDoAfter(Entity<ZMovementComponent> ent, ref ZClimbDownOntoClimbableDoAfterEvent args)
+  [protected] bool CanPassVertically(MapId curMapId, MapId targetMapId, Vector2 worldPos, int deltaZ, EntityUid user, out string blockReason)
+  [protected] bool HasRoofAbovePosition(EntityUid? mapUid, EntityUid? gridUid, Vector2 worldPos)
+  [protected] bool TryExecuteVerticalStep(EntityUid user, int deltaZ, ZMoveMethod method, EntityUid? jetpackUid)
+  [protected] bool TryFindAdjacentWalkableLedge(MapId targetMapId, Vector2 worldPos, EntityUid user, out Vector2 ledgeWorldPos)
+  [protected] bool TryTransitionEntityToCoords(EntityUid user, MapCoordinates targetMapPos, int deltaZ)
+  [protected] bool CanPredictZTransition(EntityUid user, EntityUid targetMapUid, EntityUid? targetGridUid)
+  [protected] void ResetZPhysicsAfterControlledMove(EntityUid user, TransformComponent xform)
+  [protected] void UnbuckleIfNeeded(EntityUid user)
+  void OnMapInit(Entity<ZMovementComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<ZMovementComponent> ent, ref ComponentShutdown args)
+  void OnCanDropOntoCrossZSupport(Entity<TransformComponent> ent, ref CanDropTargetEvent args)
+  void OnDragDropOntoCrossZSupport(Entity<TransformComponent> ent, ref DragDropTargetEvent args)
+  [protected] bool StartClimbDownOntoSupport(EntityUid user, EntityUid target)
+  bool HasWallNearWorldPos(MapId mapId, Vector2 worldPos, EntityUid excludeUid)

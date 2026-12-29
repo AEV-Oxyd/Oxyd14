@@ -1,0 +1,9 @@
+# ShowSatiationIconsSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ShowSatiationIconsSystem.cs
+Deps: SatiationSystem _satiation
+Sub: [SatiationComponent] GetStatusIconsEvent->OnGetStatusIconsEvent
+## Internals
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<ShowSatiationIconsComponent> args)
+  [protected] void DeactivateInternal()
+  void OnGetStatusIconsEvent(Entity<SatiationComponent> entity, ref GetStatusIconsEvent args)

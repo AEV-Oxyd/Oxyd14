@@ -1,0 +1,15 @@
+# BlueprintSystem | Research
+Files:
+  [Shared] Content.Shared/Research/Systems/BlueprintSystem.cs
+Deps: EntityWhitelistSystem _entityWhitelist, SharedContainerSystem _container, SharedPopupSystem _popup
+Sub: [BlueprintReceiverComponent] AfterInteractUsingEvent->OnAfterInteract, [BlueprintReceiverComponent] ComponentStartup->OnStartup, [BlueprintReceiverComponent] LatheGetRecipesEvent->OnGetRecipes
+Raise: TechnologyDatabaseModifiedEvent
+## Public
+  bool TryInsertBlueprint(Entity<BlueprintReceiverComponent> ent, Entity<BlueprintComponent> blueprint, EntityUid? user)
+  bool CanInsertBlueprint(Entity<BlueprintReceiverComponent> ent, Entity<BlueprintComponent> blueprint, EntityUid? user)
+  HashSet<ProtoId<LatheRecipePrototype>> GetBlueprintRecipes(Entity<BlueprintReceiverComponent> ent)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<BlueprintReceiverComponent> ent, ref ComponentStartup args)
+  void OnAfterInteract(Entity<BlueprintReceiverComponent> ent, ref AfterInteractUsingEvent args)
+  void OnGetRecipes(Entity<BlueprintReceiverComponent> ent, ref LatheGetRecipesEvent args)

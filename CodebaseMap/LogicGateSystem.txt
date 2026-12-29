@@ -1,0 +1,14 @@
+# LogicGateSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/LogicGateSystem.cs
+Deps: DeviceLinkSystem _deviceLink, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedToolSystem _tool, UseDelaySystem _useDelay
+Queries: UseDelayComponent _useDelayQuery
+Sub: [LogicGateComponent] ComponentInit->OnInit, [LogicGateComponent] ExaminedEvent->OnExamined, [LogicGateComponent] InteractUsingEvent->OnInteractUsing, [LogicGateComponent] SignalReceivedEvent->OnSignalReceived, [LogicGateComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived
+## Internals
+  void Update(float deltaTime)
+  void OnInit(Entity<LogicGateComponent> ent, ref ComponentInit args)
+  void OnExamined(Entity<LogicGateComponent> ent, ref ExaminedEvent args)
+  void OnInteractUsing(Entity<LogicGateComponent> ent, ref InteractUsingEvent args)
+  void OnSignalReceived(Entity<LogicGateComponent> ent, ref SignalReceivedEvent args)
+  void OnSignalReceived(Entity<LogicGateComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void UpdateOutput(Entity<LogicGateComponent> ent)

@@ -1,0 +1,6 @@
+# ServerTileReclaimerSystem | Materials
+Files:
+  [Server] Content.Server/Materials/ServerTileReclaimerSystem.cs
+Deps: MaterialStorageSystem _materialStorage
+## Internals
+  [protected] void SpawnMaterialsFromComposition(Entity<MaterialStorageComponent?, TransformComponent?> ent, ContentTileDefinition tileDefinition, float efficiency)

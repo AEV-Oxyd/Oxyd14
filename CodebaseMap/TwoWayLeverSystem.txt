@@ -1,0 +1,10 @@
+# TwoWayLeverSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/TwoWayLeverSystem.cs
+Deps: DeviceLinkSystem _signalSystem, SharedAppearanceSystem _appearance
+Sub: [TwoWayLeverComponent] ActivateInWorldEvent->OnActivated, [TwoWayLeverComponent] ComponentInit->OnInit, [TwoWayLeverComponent] GetVerbsEvent<InteractionVerb>->OnGetInteractionVerbs
+## Internals
+  void OnInit(Entity<TwoWayLeverComponent> ent, ref ComponentInit args)
+  void OnActivated(Entity<TwoWayLeverComponent> ent, ref ActivateInWorldEvent args)
+  void OnGetInteractionVerbs(Entity<TwoWayLeverComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void StateChanged(Entity<TwoWayLeverComponent> ent)

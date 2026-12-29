@@ -1,0 +1,6 @@
+# ScaleEyeZoomEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/ScaleEyeZoomEntityEffectSystem.cs
+Deps: SharedContentEyeSystem _contentEye
+## Internals
+  [protected] void Effect(Entity<ContentEyeComponent> entity, ref EntityEffectEvent<ScaleEyeZoom> args)

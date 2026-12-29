@@ -1,0 +1,14 @@
+# AlertLevelDisplaySystem | AlertLevel
+Files:
+  [Server] Content.Server/AlertLevel/AlertLevelDisplaySystem.cs
+  [Client] Content.Client/AlertLevel/AlertLevelDisplaySystem.cs
+Deps: ServerStationSystem _stationSystem, SharedAppearanceSystem _appearance, SpriteSystem _sprite
+Sub: AlertLevelChangedEvent->OnAlertChanged, [AlertLevelDisplayComponent] AppearanceChangeEvent->OnAppearanceChange, [AlertLevelDisplayComponent] ComponentInit->OnDisplayInit, [AlertLevelDisplayComponent] PowerChangedEvent->OnPowerChanged
+## Internals
+[Server]
+  void Initialize()
+  void OnAlertChanged(ref AlertLevelChangedEvent args)
+  void OnDisplayInit(EntityUid uid, AlertLevelDisplayComponent alertLevelDisplay, ComponentInit args)
+  void OnPowerChanged(EntityUid uid, AlertLevelDisplayComponent alertLevelDisplay, ref PowerChangedEvent args)
+[Client]
+  void OnAppearanceChange(EntityUid uid, AlertLevelDisplayComponent alertLevelDisplay, ref AppearanceChangeEvent args)

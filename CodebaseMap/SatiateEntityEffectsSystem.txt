@@ -1,0 +1,6 @@
+# SatiateEntityEffectsSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/SatiateEntityEffectSystem.cs
+Deps: SatiationSystem _satiation
+## Internals
+  [protected] void Effect(Entity<SatiationComponent> entity, ref EntityEffectEvent<Satiate> args)

@@ -1,0 +1,5 @@
+# GasCanisterAppearanceSystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/EntitySystems/GasCanisterAppearanceSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, GasCanisterComponent component, ref AppearanceChangeEvent args)

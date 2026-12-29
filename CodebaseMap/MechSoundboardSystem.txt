@@ -1,0 +1,8 @@
+# MechSoundboardSystem | Mech
+Files:
+  [Shared] Content.Shared/Mech/Equipment/Systems/MechSoundboardSystem.cs
+Deps: SharedAudioSystem _audio, UseDelaySystem _useDelay
+Sub: [MechSoundboardComponent] MechEquipmentUiMessageRelayEvent->OnSoundboardMessage, [MechSoundboardComponent] MechEquipmentUiStateReadyEvent->OnUiStateReady
+## Internals
+  void OnUiStateReady(EntityUid uid, MechSoundboardComponent comp, MechEquipmentUiStateReadyEvent args)
+  void OnSoundboardMessage(EntityUid uid, MechSoundboardComponent comp, MechEquipmentUiMessageRelayEvent args)

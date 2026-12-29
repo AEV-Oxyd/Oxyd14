@@ -1,0 +1,15 @@
+# PowerStateSystem | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/PowerStateSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedPowerReceiverSystem _powerReceiverSystem
+Queries: PowerStateComponent _powerStateQuery
+Sub: [PowerStateComponent] PowerChangedEvent->OnApcChanged
+## Public
+  void SetWorkingState(Entity<PowerStateComponent?> ent, bool isWorking) // Sets the working state of the entity, adjusting its power draw accordingly.
+  void TrySetWorkingState(Entity<PowerStateComponent?> ent, bool isWorking) // Tries to set the working state of the entity, adjusting its power draw accordingly. Use...
+  bool GetWorkingState(Entity<PowerStateComponent?> ent) // Tries to get working state out of PowerStateComponent, returns it if found, returns fal...
+  [protected] bool SetPowerLoadGetHasPower(Entity<PowerStateComponent> ent, bool isWorking) // Sets up power load for provided working state and return if device is sufficiently powe...
+## Internals
+  void OnApcChanged(Entity<PowerStateComponent> ent, ref PowerChangedEvent args)
+  [protected] void SetIsPoweredState(Entity<PowerStateComponent> ent, bool hasPower)
+  [protected] void UpdateAppearance(Entity<PowerStateComponent> ent, bool hasPower)

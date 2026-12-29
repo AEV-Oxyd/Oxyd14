@@ -1,0 +1,15 @@
+# TechAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/TechAnomalySystem.cs
+Deps: BeamSystem _beam, DeviceLinkSystem _signal, EntityLookupSystem _lookup, IGameTiming _timing, IRobustRandom _random
+Sub: [TechAnomalyComponent] AnomalyPulseEvent->OnPulse, [TechAnomalyComponent] AnomalyStabilityChangedEvent->OnStabilityChanged, [TechAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical, [TechAnomalyComponent] MapInitEvent->OnTechMapInit
+Raise: GotEmaggedEvent
+## Internals
+  void Initialize()
+  void OnTechMapInit(Entity<TechAnomalyComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)
+  void OnStabilityChanged(Entity<TechAnomalyComponent> tech, ref AnomalyStabilityChangedEvent args)
+  void CreateNewRandomLink(Entity<TechAnomalyComponent> tech, int count)
+  void CreateNewLink(Entity<TechAnomalyComponent> tech, Entity<DeviceLinkSourceComponent> source, Entity<DeviceLinkSinkComponent> target)
+  void OnSupercritical(Entity<TechAnomalyComponent> tech, ref AnomalySupercriticalEvent args)
+  void OnPulse(Entity<TechAnomalyComponent> tech, ref AnomalyPulseEvent args)

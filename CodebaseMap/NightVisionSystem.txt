@@ -1,0 +1,31 @@
+# NightVisionSystem (NightVisionSystem, SharedNightVisionSystem) | NightVision
+Files:
+  [Shared] Content.Shared/NightVision/SharedNightVisionSystem.cs
+  [Client] Content.Client/NightVision/NightVisionSystem.cs
+Deps: IOverlayManager _overlayMan, IPlayerManager _player, SharedActionsSystem _actions
+Sub: LocalPlayerAttachedEvent->OnPlayerAttached, LocalPlayerDetachedEvent->OnPlayerDetached, RoundRestartCleanupEvent->OnRoundRestart, ToggleNightVisionEvent->OnToggleNightVisionEvent, [NightVisionComponent] AfterAutoHandleStateEvent->OnHandleState, [NightVisionComponent] ComponentShutdown->OnRemove, [NightVisionComponent] GotEquippedEvent->OnCompEquip, [NightVisionComponent] GotUnequippedEvent->OnCompUnequip, [NightVisionComponent] InventoryRelayedEvent<RefreshNightVisionEvent>->OnRefreshEquipmentHud, [NightVisionComponent] MapInitEvent->OnStartup, [NightVisionComponent] RefreshNightVisionEvent->OnRefreshComponentHud, [NightVisionComponent] StatusEffectAppliedEvent->OnCompEquip, [NightVisionComponent] StatusEffectRelayedEvent<RefreshNightVisionEvent>->OnRefreshStatusEffect, [NightVisionComponent] StatusEffectRemovedEvent->OnCompEquip
+Raise: RefreshNightVisionEvent
+## Public
+  [protected] void OnRefreshEquipmentHud(Entity<NightVisionComponent> ent, ref InventoryRelayedEvent<RefreshNightVisionEvent> args)
+  [protected] void OnRefreshComponentHud(Entity<NightVisionComponent> ent, ref RefreshNightVisionEvent args)
+  void SetEnabled(Entity<NightVisionComponent?> ent, bool enabled, EntityUid? viewer = null) // Enables or disables the component.
+  [protected] void RefreshOverlay(EntityUid entity)
+## Internals
+[Shared]
+  void OnStartup(Entity<NightVisionComponent> ent, ref MapInitEvent args)
+  void OnRefreshStatusEffect(Entity<NightVisionComponent> ent, ref StatusEffectRelayedEvent<RefreshNightVisionEvent> args)
+  void OnRemove(Entity<NightVisionComponent> ent, ref ComponentShutdown args)
+  void OnCompEquip(Entity<NightVisionComponent> ent, ref GotEquippedEvent args)
+  void OnCompUnequip(Entity<NightVisionComponent> ent, ref GotUnequippedEvent args)
+  void OnToggleNightVisionEvent(ToggleNightVisionEvent args)
+[Client]
+  void Initialize()
+  void OnPlayerAttached(LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(LocalPlayerDetachedEvent args)
+  void OnHandleState(Entity<NightVisionComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnCompEquip(Entity<NightVisionComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnCompEquip(Entity<NightVisionComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnRoundRestart(RoundRestartCleanupEvent args)
+  void Update(EntityUid entity, List<Entity<NightVisionComponent>> entities)
+  void Deactivate(EntityUid? ent)
+  [protected] void RefreshOverlay(EntityUid target)

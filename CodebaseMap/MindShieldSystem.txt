@@ -1,0 +1,18 @@
+# MindShieldSystem | Mindshield
+Files:
+  [Shared] Content.Shared/Mindshield/MindShieldSystem.cs
+Deps: IGameTiming _timing
+Sub: [MindShieldComponent] ClothingGotEquippedEvent->OnMindshieldEquip, [MindShieldComponent] ClothingGotUnequippedEvent->OnMindshieldUnequip, [MindShieldComponent] ComponentRemove->OnMindshieldRemoved, [MindShieldComponent] GetMindShieldStatusEvent->OnStatusQuery, [MindShieldComponent] ImplantImplantedEvent->OnMindshieldImplanted, [MindShieldComponent] ImplantRemovedEvent->OnMindshieldImplantRemoved, [MindShieldComponent] MapInitEvent->OnMindshieldMapInit
+Raise: GetMindShieldStatusEvent
+## Public
+  void RefreshMindshieldStatus(EntityUid ent) // This function updates MindShieldStatusComponent. It should be called when anything make...
+  void GetMindshieldStatus(EntityUid entity, out bool isMindshielded, out bool isVisible) // Retrieves mindshielding data of an entity. Works via MindShieldStatusComponent, and so...
+## Internals
+  void Initialize()
+  void OnMindshieldUnequip(Entity<MindShieldComponent> ent, ref ClothingGotUnequippedEvent args)
+  void OnMindshieldEquip(Entity<MindShieldComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnMindshieldRemoved(Entity<MindShieldComponent> ent, ref ComponentRemove args)
+  void OnMindshieldImplantRemoved(Entity<MindShieldComponent> ent, ref ImplantRemovedEvent args)
+  void OnMindshieldImplanted(Entity<MindShieldComponent> ent, ref ImplantImplantedEvent args)
+  void OnMindshieldMapInit(Entity<MindShieldComponent> ent, ref MapInitEvent args)
+  void OnStatusQuery(Entity<MindShieldComponent> e, ref GetMindShieldStatusEvent args)

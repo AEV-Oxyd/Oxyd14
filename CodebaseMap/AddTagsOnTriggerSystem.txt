@@ -1,0 +1,6 @@
+# AddTagsOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TagOnTriggerSystem.cs
+Deps: TagSystem _tag
+## Internals
+  [protected] void OnTrigger(Entity<AddTagsOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

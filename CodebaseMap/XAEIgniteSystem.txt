@@ -1,0 +1,7 @@
+# XAEIgniteSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEIgniteSystem.cs
+Deps: EntityLookupSystem _lookup, FlammableSystem _flammable, IRobustRandom _random
+Queries: FlammableComponent _flammables
+## Internals
+  [protected] void OnActivated(Entity<XAEIgniteComponent> ent, ref XenoArtifactNodeActivatedEvent args)

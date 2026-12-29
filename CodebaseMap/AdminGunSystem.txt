@@ -1,0 +1,7 @@
+# AdminGunSystem | Administration
+Files:
+  [Shared] Content.Shared/Administration/Systems/AdminGunSystem.cs
+Sub: [AdminMinigunComponent] GunRefreshModifiersEvent->OnGunRefreshModifiers
+## Internals
+  void Initialize()
+  void OnGunRefreshModifiers(Entity<AdminMinigunComponent> ent, ref GunRefreshModifiersEvent args)

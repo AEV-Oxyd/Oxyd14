@@ -1,0 +1,16 @@
+# ThermomachineProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/ThermomachineProgramSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, GasThermoMachineSystem _thermo, IAdminLogManager _adminLogger, OxydComputerSystem _computer, PowerReceiverSystem _power, SharedUserInterfaceSystem _ui
+Queries: ApcPowerReceiverComponent _powerQuery, GasThermoMachineComponent _thermoQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: GasThermomachineUpdatedEvent->OnThermoUpdated, [GasThermoMachineComponent] PowerChangedEvent->OnHostPowerChanged, [ThermomachineProgramComponent] ProgramActivatedEvent->OnActivated, [ThermomachineProgramComponent] ProgramStartupEvent->OnStartup
+## Internals
+  void Initialize()
+  void OnStartup(Entity<ThermomachineProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<ThermomachineProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnThermoUpdated(GasThermomachineUpdatedEvent ev)
+  void OnHostPowerChanged(Entity<GasThermoMachineComponent> ent, ref PowerChangedEvent args)
+  void RefreshOpenUisForHost(EntityUid machineUid)
+  void OnBuiOpened(Entity<ThermomachineProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<ThermomachineProgramComponent> ent, ref ThermomachineProgramActionMessage args)
+  void UpdateUi(EntityUid progUid, EntityUid compUid, ThermomachineProgramComponent comp)

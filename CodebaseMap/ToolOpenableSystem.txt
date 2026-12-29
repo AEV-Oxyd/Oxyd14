@@ -1,0 +1,16 @@
+# ToolOpenableSystem | Tools
+Files:
+  [Shared] Content.Shared/Tools/Systems/ToolOpenableSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedToolSystem _tool
+Sub: [ToolOpenableComponent] ComponentInit->OnInit, [ToolOpenableComponent] ExaminedEvent->OnExamine, [ToolOpenableComponent] InteractUsingEvent->OnInteractUsing, [ToolOpenableComponent] ToolOpenableDoAfterEventToggleOpen->OnOpenableStateToggled
+## Public
+  bool IsOpen(EntityUid uid, ToolOpenableComponent? component = null)
+## Internals
+  void Initialize()
+  void OnInit(Entity<ToolOpenableComponent> entity, ref ComponentInit args)
+  void OnInteractUsing(Entity<ToolOpenableComponent> entity, ref InteractUsingEvent args)
+  bool TryOpenClose(Entity<ToolOpenableComponent> entity, EntityUid? toolToToggle, EntityUid user)
+  void OnOpenableStateToggled(Entity<ToolOpenableComponent> entity, ref ToolOpenableDoAfterEventToggleOpen args)
+  void ToggleState(Entity<ToolOpenableComponent> entity)
+  void UpdateAppearance(Entity<ToolOpenableComponent> entity)
+  void OnGetVerb(Entity<ToolOpenableComponent> entity, ref GetVerbsEvent<InteractionVerb> args)

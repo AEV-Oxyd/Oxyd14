@@ -1,0 +1,65 @@
+# PuddleSystem (PuddleSystem, SharedPuddleSystem) | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/SharedPuddleSystem.{cs, Evaporation.cs, Spillable.cs}
+  [Server] Content.Server/Fluids/EntitySystems/PuddleSystem.{cs, Spillable.cs}
+  [Client] Content.Client/Fluids/PuddleSystem.cs
+Deps: EntityLookupSystem _lookup, IGameTiming _timing, INetManager _net, IRobustRandom _random, ISharedAdminLogManager AdminLogger, IconSmoothSystem _smooth, InjectorSystem _injectorSystem, OpenableSystem Openable, ReactiveSystem Reactive, SharedAppearanceSystem _appearance, SharedAudioSystem Audio, SharedColorFlashEffectSystem _color, SharedDoAfterSystem _doAfterSystem, SharedMapSystem _map, SharedPopupSystem Popups, SharedSolutionContainerSystem _solutionContainerSystem, SharedTransformSystem _transform, SpeedModifierContactsSystem _speedModContacts, SpriteSystem _sprite, StepTriggerSystem _stepTrigger, TileFrictionController _tile, TurfSystem _turf
+Queries: EvaporationComponent _evaporationQuery, EvaporationSparkleComponent _evaporationSparklesQuery, PuddleComponent _puddleQuery, ReactiveComponent _reactiveQuery, StepTriggerComponent _stepTriggerQuery
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded, TileChangedEvent->OnTileChanged, [EvaporationComponent] MapInitEvent->OnEvaporationMapInit, [PuddleComponent] AnchorStateChangedEvent->OnAnchorChanged, [PuddleComponent] AppearanceChangeEvent->OnPuddleAppearance, [PuddleComponent] EntRemovedFromContainerMessage->OnEntRemoved, [PuddleComponent] ExaminedEvent->HandlePuddleExamined, [PuddleComponent] GetFootstepSoundEvent->OnGetFootstepSound, [PuddleComponent] SlipEvent->OnPuddleSlip, [PuddleComponent] SolutionChangedEvent->OnSolutionUpdate, [PuddleComponent] SpreadNeighborsEvent->OnPuddleSpread, [SpillableComponent] AttemptPacifiedThrowEvent->OnAttemptPacifiedThrow, [SpillableComponent] ExaminedEvent->OnExamined, [SpillableComponent] LandEvent->SpillOnLand, [SpillableComponent] MeleeHitEvent->SplashOnMeleeHit, [SpillableComponent] SolutionOverflowEvent->OnOverflow, [SpillableComponent] SpillDoAfterEvent->OnDoAfter
+## Public
+[Shared]
+  ProtoId<ReagentPrototype>[] GetEvaporatingReagents(Solution solution)
+  ProtoId<ReagentPrototype>[] GetAbsorbentReagents(Solution solution)
+  bool CanFullyEvaporate(Solution solution)
+  Dictionary<ProtoId<ReagentPrototype>, FixedPoint2> GetEvaporationSpeeds(Solution solution) // Gets a mapping of evaporating speed of the reagents within a solution. The speed at whi...
+  [protected] void InitializeSpillable()
+  void DoTileReactions(TileRef tileRef, Solution solution)
+[Server]
+  FixedPoint2 CurrentVolume(EntityUid uid, PuddleComponent? puddleComponent = null) // Gets the current volume of the given puddle, which may not necessarily be PuddleVolume.
+  bool TryAddSolution(EntityUid puddleUid, Solution addedSolution, bool sound = true, bool checkForOverflow = true, PuddleComponent? puddleComponent = null) // Try to add solution to puddleUid.
+  bool WouldOverflow(EntityUid uid, Solution solution, PuddleComponent? puddle = null) // Whether adding this solution to this puddle would overflow.
+  Solution GetOverflowSolution(EntityUid uid, PuddleComponent? puddle = null) // Gets the solution amount above the overflow threshold for the puddle.
+  bool TrySplashSpillAt(EntityUid entity, EntityCoordinates coordinates, Solution solution, out EntityUid puddleUid, bool sound = true, EntityUid? user = null)
+  bool TrySpillAt(EntityCoordinates coordinates, Solution solution, out EntityUid puddleUid, bool sound = true)
+  bool TrySpillAt(EntityUid uid, Solution solution, out EntityUid puddleUid, bool sound = true, TransformComponent? transformComponent = null)
+  bool TrySpillAt(TileRef tileRef, Solution solution, out EntityUid puddleUid, bool sound = true, bool tileReact = true)
+[Client]
+  bool TrySplashSpillAt(EntityUid entity, EntityCoordinates coordinates, Solution spilled, out EntityUid puddleUid, bool sound = true, EntityUid? user = null)
+  bool TrySpillAt(EntityCoordinates coordinates, Solution solution, out EntityUid puddleUid, bool sound = true)
+  bool TrySpillAt(EntityUid uid, Solution solution, out EntityUid puddleUid, bool sound = true, TransformComponent? transformComponent = null)
+  bool TrySpillAt(TileRef tileRef, Solution solution, out EntityUid puddleUid, bool sound = true, bool tileReact = true)
+## Internals
+[Shared]
+  void OnEvaporationMapInit(Entity<EvaporationComponent> ent, ref MapInitEvent args)
+  void UpdateEvaporation(EntityUid uid, Solution solution)
+  void TickEvaporation()
+  void OnExamined(Entity<SpillableComponent> entity, ref ExaminedEvent args)
+  void AddSpillVerb(Entity<SpillableComponent> entity, ref GetVerbsEvent<Verb> args)
+  void SplashOnMeleeHit(Entity<SpillableComponent> entity, ref MeleeHitEvent args)
+  void OnAttemptPacifiedThrow(Entity<SpillableComponent> ent, ref AttemptPacifiedThrowEvent args)
+  void Initialize()
+  void Update(float frameTime)
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs ev)
+  void CacheStandsout()
+  void OnSolutionUpdate(Entity<PuddleComponent> entity, ref SolutionChangedEvent args)
+  void OnGetFootstepSound(Entity<PuddleComponent> entity, ref GetFootstepSoundEvent args)
+  void HandlePuddleExamined(Entity<PuddleComponent> entity, ref ExaminedEvent args)
+  void OnAnchorChanged(Entity<PuddleComponent> entity, ref AnchorStateChangedEvent args)
+  void OnEntRemoved(Entity<PuddleComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnTileChanged(ref TileChangedEvent ev)
+  void UpdateAppearance(Entity<PuddleComponent?, AppearanceComponent?> ent)
+  void UpdateSlip(Entity<PuddleComponent> entity, Solution solution)
+  void DirtySlipIfChanged(Entity<SlipperyComponent> ent, (bool, float, float, TimeSpan, TimeSpan, bool, float) old)
+  void UpdateSlow(EntityUid uid, Solution solution)
+[Server]
+  [protected] void InitializeSpillable()
+  void OnOverflow(Entity<SpillableComponent> entity, ref SolutionOverflowEvent args)
+  void SpillOnLand(Entity<SpillableComponent> entity, ref LandEvent args)
+  void OnDoAfter(Entity<SpillableComponent> entity, ref SpillDoAfterEvent args)
+  void Initialize()
+  void OnPuddleSpread(Entity<PuddleComponent> entity, ref SpreadNeighborsEvent args)
+  void OnPuddleSlip(Entity<PuddleComponent> entity, ref SlipEvent args)
+  bool IsOverflowing(EntityUid uid, PuddleComponent? puddle = null)
+  bool TrySplashSpillAt(EntityUid entity, EntityCoordinates coordinates, Entity<SolutionComponent> solution, out EntityUid puddleUid, bool sound = true, EntityUid? user = null)
+[Client]
+  void OnPuddleAppearance(EntityUid uid, PuddleComponent component, ref AppearanceChangeEvent args)

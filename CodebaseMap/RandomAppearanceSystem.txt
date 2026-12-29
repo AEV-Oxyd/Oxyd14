@@ -1,0 +1,8 @@
+# RandomAppearanceSystem | RandomAppearance
+Files:
+  [Server] Content.Server/RandomAppearance/RandomAppearanceSystem.cs
+Deps: IRobustRandom _random, SharedAppearanceSystem _appearance
+Sub: [RandomAppearanceComponent] ComponentInit->OnComponentInit
+## Internals
+  void Initialize()
+  void OnComponentInit(EntityUid uid, RandomAppearanceComponent component, ComponentInit args)

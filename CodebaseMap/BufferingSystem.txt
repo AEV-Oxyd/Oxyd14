@@ -1,0 +1,7 @@
+# BufferingSystem (BufferingSystem, SharedBufferingSystem) | Administration
+Files:
+  [Shared] Content.Shared/Administration/Systems/SharedBufferingSystem.cs
+  [Server] Content.Server/Administration/Systems/BufferingSystem.cs
+Deps: IRobustRandom _random
+## Internals
+  void Update(float frameTime)

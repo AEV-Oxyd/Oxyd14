@@ -1,0 +1,13 @@
+# MeleeSpeechSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/MeleeSpeechSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, SharedActionsSystem _action, SharedUserInterfaceSystem _ui
+Sub: [MeleeSpeechComponent] GetItemActionsEvent->OnGetActions, [MeleeSpeechComponent] MapInitEvent->OnComponentMapInit, [MeleeSpeechComponent] MeleeSpeechBattlecryChangedMessage->OnBattlecryChanged, [MeleeSpeechComponent] MeleeSpeechConfigureActionEvent->OnConfigureAction
+## Public
+  void TryOpenUi(EntityUid user, Entity<MeleeSpeechComponent?> source) // Attempts to open the Battlecry UI for a user.
+  bool TryChangeBattlecry(Entity<MeleeSpeechComponent?> ent, string? battlecry) // Attempts to change the battlecry of an entity. Returns true/false.
+## Internals
+  void OnComponentMapInit(Entity<MeleeSpeechComponent> ent, ref MapInitEvent args)
+  void OnGetActions(Entity<MeleeSpeechComponent> ent, ref GetItemActionsEvent args)
+  void OnBattlecryChanged(Entity<MeleeSpeechComponent> ent, ref MeleeSpeechBattlecryChangedMessage args)
+  void OnConfigureAction(Entity<MeleeSpeechComponent> ent, ref MeleeSpeechConfigureActionEvent args)

@@ -1,0 +1,13 @@
+# MeleeThrowOnHitSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Melee/MeleeThrowOnHitSystem.cs
+Deps: SharedStunSystem _stun, SharedTransformSystem _transform, ThrowingSystem _throwing, UseDelaySystem _delay
+Sub: [MeleeThrowOnHitComponent] LandEvent->OnLand, [MeleeThrowOnHitComponent] MeleeHitEvent->OnMeleeHit, [MeleeThrowOnHitComponent] ThrowDoHitEvent->OnThrowHit, [MeleeThrowOnHitComponent] ThrownEvent->OnThrow
+Raise: AttemptMeleeThrowOnHitEvent, MeleeThrowOnHitStartEvent
+## Internals
+  void Initialize()
+  void OnThrow(Entity<MeleeThrowOnHitComponent> ent, ref ThrownEvent args)
+  void OnLand(Entity<MeleeThrowOnHitComponent> ent, ref LandEvent args)
+  void OnMeleeHit(Entity<MeleeThrowOnHitComponent> weapon, ref MeleeHitEvent args)
+  void OnThrowHit(Entity<MeleeThrowOnHitComponent> weapon, ref ThrowDoHitEvent args)
+  void ThrowOnHitHelper(Entity<MeleeThrowOnHitComponent> ent, EntityUid? user, EntityUid target, Vector2 direction)

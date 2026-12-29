@@ -1,0 +1,10 @@
+# BlindfoldSystem | Eye
+Files:
+  [Shared] Content.Shared/Eye/Blinding/Systems/BlindfoldSystem.cs
+Deps: BlindableSystem _blindableSystem
+Sub: [BlindfoldComponent] GotEquippedEvent->OnEquipped, [BlindfoldComponent] GotUnequippedEvent->OnUnequipped
+## Internals
+  void Initialize()
+  void OnBlindfoldTrySee(Entity<BlindfoldComponent> blindfold, ref InventoryRelayedEvent<CanSeeAttemptEvent> args)
+  void OnEquipped(Entity<BlindfoldComponent> blindfold, ref GotEquippedEvent args)
+  void OnUnequipped(Entity<BlindfoldComponent> blindfold, ref GotUnequippedEvent args)

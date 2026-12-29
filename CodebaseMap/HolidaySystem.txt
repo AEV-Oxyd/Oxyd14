@@ -1,0 +1,26 @@
+# HolidaySystem (HolidaySystem, SharedHolidaySystem) | Holiday
+Files:
+  [Shared] Content.Shared/Holiday/SharedHolidaySystem.cs
+  [Server] Content.Server/Holiday/HolidaySystem.cs
+  [Client] Content.Client/Holiday/HolidaySystem.cs
+Deps: IChatManager _chatManager, IConfigurationManager _configManager, IResourceCache _rescache, SharedAppearanceSystem _appearance, SpriteSystem _sprite
+Sub: GameRunLevelChangedEvent->OnRunLevelChanged, [HolidayRsiSwapComponent] AppearanceChangeEvent->OnAppearanceChange, [HolidayVisualsComponent] ComponentInit->OnVisualsInit
+Raise: HolidaysRefreshedEvent
+## Public
+[Server]
+  void RefreshCurrentHolidays()
+  void DoGreet()
+  void DoCelebrate()
+  IEnumerable<HolidayPrototype> GetCurrentHolidays()
+  bool IsCurrentlyHoliday(ProtoId<HolidayPrototype>? holiday)
+[Client]
+  bool IsCurrentlyHoliday(ProtoId<HolidayPrototype>? holiday) // Holidays are only tracked on the server.
+## Internals
+[Server]
+  void Initialize()
+  void OnHolidaysEnableChange(bool enabled)
+  void OnRunLevelChanged(GameRunLevelChangedEvent eventArgs)
+  void OnVisualsInit(Entity<HolidayVisualsComponent> ent, ref ComponentInit args)
+[Client]
+  void Initialize()
+  void OnAppearanceChange(Entity<HolidayRsiSwapComponent> ent, ref AppearanceChangeEvent args)

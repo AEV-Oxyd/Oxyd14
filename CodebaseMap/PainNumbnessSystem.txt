@@ -1,0 +1,11 @@
+# PainNumbnessSystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/PainNumbnessSystem.cs
+Deps: MobThresholdSystem _mobThresholdSystem
+Sub: [PainNumbnessStatusEffectComponent] StatusEffectAppliedEvent->OnEffectApplied, [PainNumbnessStatusEffectComponent] StatusEffectRemovedEvent->OnEffectRemoved
+## Internals
+  void Initialize()
+  void OnEffectApplied(Entity<PainNumbnessStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnEffectRemoved(Entity<PainNumbnessStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnChangeForceSay(Entity<PainNumbnessStatusEffectComponent> ent, ref StatusEffectRelayedEvent<BeforeForceSayEvent> args)
+  void OnAlertSeverityCheck(Entity<PainNumbnessStatusEffectComponent> ent, ref StatusEffectRelayedEvent<BeforeAlertSeverityCheckEvent> args)

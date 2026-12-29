@@ -1,0 +1,8 @@
+# AutoImplantSystem | Implants
+Files:
+  [Server] Content.Server/Implants/AutoImplantSystem.cs
+Deps: SubdermalImplantSystem _subdermalImplant
+Sub: [AutoImplantComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, AutoImplantComponent comp, MapInitEvent args)

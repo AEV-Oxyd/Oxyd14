@@ -1,0 +1,16 @@
+# FatExtractorSystem | Nutrition
+Files:
+  [Server] Content.Server/Nutrition/EntitySystems/FatExtractorSystem.cs
+Deps: EmagSystem _emag, IGameTiming _timing, SatiationSystem _satiation, SharedAppearanceSystem _appearance, SharedAudioSystem _audio
+Sub: [FatExtractorComponent] GotEmaggedEvent->OnGotEmagged, [FatExtractorComponent] PowerChangedEvent->OnPowerChanged, [FatExtractorComponent] StorageAfterCloseEvent->OnClosed, [FatExtractorComponent] StorageAfterOpenEvent->OnOpen
+## Public
+  void StartProcessing(EntityUid uid, FatExtractorComponent? component = null, EntityStorageComponent? storage = null)
+  void StopProcessing(EntityUid uid, FatExtractorComponent? component = null)
+  bool TryGetValidOccupant(EntityUid uid, [NotNullWhen(true)] out Entity<SatiationComponent>? occupant, FatExtractorComponent? component = null, EntityStorageComponent? storage = null)
+## Internals
+  void Initialize()
+  void OnGotEmagged(EntityUid uid, FatExtractorComponent component, ref GotEmaggedEvent args)
+  void OnClosed(EntityUid uid, FatExtractorComponent component, ref StorageAfterCloseEvent args)
+  void OnOpen(EntityUid uid, FatExtractorComponent component, ref StorageAfterOpenEvent args)
+  void OnPowerChanged(EntityUid uid, FatExtractorComponent component, ref PowerChangedEvent args)
+  void Update(float frameTime)

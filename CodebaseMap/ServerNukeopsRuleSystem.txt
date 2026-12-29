@@ -1,0 +1,24 @@
+# ServerNukeopsRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/ServerNukeopsRuleSystem.cs
+Deps: EmergencyShuttleSystem _emergency, IPlayerManager _player, NavMapSystem _navMap, PopupSystem _popupSystem, RoundEndSystem _roundEndSystem, ServerStationSystem _station, SharedContainerSystem _containers, SharedIdCardSystem _idCard, SharedJobSystem _jobs, SharedMindSystem _mind, SharedRoleSystem _roles, StationRecordsSystem _records, StoreSystem _store, TagSystem _tag
+Sub: CommunicationConsoleCallShuttleAttemptEvent->OnShuttleCallAttempt, ConsoleFTLAttemptEvent->OnShuttleFTLAttempt, GameRunLevelChangedEvent->OnRunLevelChanged, NukeDisarmSuccessEvent->OnNukeDisarm, NukeExplodedEvent->OnNukeExploded, WarDeclaredEvent->OnWarDeclared, [NukeOperativeComponent] ComponentRemove->OnComponentRemove, [NukeOperativeComponent] EntityZombifiedEvent->OnOperativeZombified, [NukeOperativeComponent] MobStateChangedEvent->OnMobStateChanged, [NukeopsRuleComponent] RuleLoadedGridsEvent->OnRuleLoadedGrids
+## Internals
+  void OnNukeExploded(NukeExplodedEvent ev)
+  void OnRunLevelChanged(GameRunLevelChangedEvent ev)
+  void OnRoundEnd(Entity<NukeopsRuleComponent> ent)
+  void OnNukeDisarm(NukeDisarmSuccessEvent ev)
+  void OnComponentRemove(Entity<NukeOperativeComponent> entity, ref ComponentRemove args)
+  void OnMobStateChanged(Entity<NukeOperativeComponent> entity, ref MobStateChangedEvent ev)
+  void OnOperativeZombified(Entity<NukeOperativeComponent> entity, ref EntityZombifiedEvent args)
+  void OnRuleLoadedGrids(Entity<NukeopsRuleComponent> ent, ref RuleLoadedGridsEvent args)
+  void OnShuttleFTLAttempt(ref ConsoleFTLAttemptEvent ev)
+  void OnShuttleCallAttempt(ref CommunicationConsoleCallShuttleAttemptEvent ev)
+  void OnWarDeclared(ref WarDeclaredEvent ev)
+  void DistributeExtraTc(Entity<NukeopsRuleComponent> nukieRule)
+  void SetWinType(Entity<NukeopsRuleComponent> ent, WinType type, bool endRound = true)
+  void CheckRoundShouldEnd()
+  void CheckRoundShouldEnd(Entity<NukeopsRuleComponent> ent)
+  EntityUid? GetOutpost(Entity<RuleGridsComponent?> ent)
+  EntityUid? GetShuttle(Entity<NukeopsRuleComponent?> ent)
+  void GetDiskCarrierData(EntityUid carrier, out string name, out string job, out string username)

@@ -1,0 +1,6 @@
+# HomingRodEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Smite/HomingRodEntityEffectSystem.cs
+Deps: IRobustRandom _random, SharedTransformSystem _transform
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<HomingRod> args)

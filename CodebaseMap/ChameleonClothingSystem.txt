@@ -1,0 +1,38 @@
+# ChameleonClothingSystem (ChameleonClothingSystem, SharedChameleonClothingSystem) | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/SharedChameleonClothingSystem.cs
+  [Server] Content.Server/Clothing/Systems/ChameleonClothingSystem.cs
+  [Client] Content.Client/Clothing/Systems/ChameleonClothingSystem.cs
+Deps: ClothingSystem _clothingSystem, ContrabandSystem _contraband, IGameTiming Timing, INetManager _net, IRobustRandom _random, IdentitySystem _identity, LockSystem _lock, MetaDataSystem _metaData, SharedAppearanceSystem _appearance, SharedItemSystem _itemSystem, SharedUserInterfaceSystem UI, TagSystem _tag
+Sub: PrototypesReloadedEventArgs->OnProtoReloaded, [ChameleonClothingComponent] AfterAutoHandleStateEvent->HandleState, [ChameleonClothingComponent] ChameleonPrototypeSelectedMessage->OnSelected, [ChameleonClothingComponent] EmpPulseEvent->OnEmpPulse, [ChameleonClothingComponent] GotEquippedEvent->OnGotEquipped, [ChameleonClothingComponent] GotUnequippedEvent->OnGotUnequipped, [ChameleonClothingComponent] MapInitEvent->OnMapInit, [ChameleonClothingComponent] PrototypesReloadedEventArgs->OnPrototypeReload
+## Public
+[Shared]
+  [protected] void UpdateSprite(EntityUid uid, EntityPrototype proto)
+  bool IsValidTarget(EntityPrototype proto, SlotFlags chameleonSlot = SlotFlags.NONE, string? requiredTag = null) // Check if this entity prototype is valid target for chameleon item.
+  IEnumerable<EntProtoId> GetValidTargets(SlotFlags slot, string? tag = null) // Get a list of valid chameleon targets for these slots.
+  string GetRandomValidPrototype(SlotFlags slot, string? tag = null) // Get a random prototype for a given slot.
+  void SetSelectedPrototype(EntityUid uid, string? protoId, bool forceUpdate = false, bool validate = true, ChameleonClothingComponent? component = null) // Change chameleon items name, description and sprite to mimic other entity prototype.
+[Server]
+  void SetSelectedPrototype(EntityUid uid, string? protoId, bool forceUpdate = false, bool validate = true, ChameleonClothingComponent? component = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnPrototypeReload(EntityUid uid, ChameleonClothingComponent component, PrototypesReloadedEventArgs args)
+  void OnGotEquipped(EntityUid uid, ChameleonClothingComponent component, GotEquippedEvent args)
+  void OnGotUnequipped(EntityUid uid, ChameleonClothingComponent component, GotUnequippedEvent args)
+  [protected] void UpdateVisuals(EntityUid uid, ChameleonClothingComponent component)
+  void OnVerb(Entity<ChameleonClothingComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void OnEmpPulse(EntityUid uid, ChameleonClothingComponent component, ref EmpPulseEvent args)
+  [protected] void PrepareAllVariants()
+[Server]
+  void Initialize()
+  void OnMapInit(EntityUid uid, ChameleonClothingComponent component, MapInitEvent args)
+  void OnSelected(EntityUid uid, ChameleonClothingComponent component, ChameleonPrototypeSelectedMessage args)
+  void UpdateUi(EntityUid uid, ChameleonClothingComponent? component = null)
+  void Update(float frameTime)
+  void UpdateIdentityBlocker(EntityUid uid, ChameleonClothingComponent component, EntityPrototype proto)
+[Client]
+  void Initialize()
+  void OnProtoReloaded(PrototypesReloadedEventArgs args)
+  void HandleState(EntityUid uid, ChameleonClothingComponent component, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateSprite(EntityUid uid, EntityPrototype proto)

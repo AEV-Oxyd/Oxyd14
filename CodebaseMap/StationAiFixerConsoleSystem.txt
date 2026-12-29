@@ -1,0 +1,39 @@
+# StationAiFixerConsoleSystem (SharedStationAiFixerConsoleSystem, StationAiFixerConsoleSystem) | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/StationAi/SharedStationAiFixerConsoleSystem.cs
+  [Server] Content.Server/Silicons/StationAi/StationAiFixerConsoleSystem.cs
+  [Client] Content.Client/Silicons/StationAi/StationAiFixerConsoleSystem.cs
+Deps: EuiManager _eui, IGameTiming _timing, IPlayerManager _player, ISharedAdminLogManager _adminLogger, ItemSlotsSystem _itemSlots, MindSystem _mind, MobStateSystem _mobState, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedPopupSystem _popup, SharedUserInterfaceSystem _userInterface
+Sub: [StationAiCustomizationComponent] StationAiCustomizationStateChanged->OnStationAiCustomizationStateChanged, [StationAiFixerConsoleComponent] AppearanceChangeEvent->OnAppearanceChange, [StationAiFixerConsoleComponent] EntInsertedIntoContainerMessage->OnInserted, [StationAiFixerConsoleComponent] EntRemovedFromContainerMessage->OnRemoved, [StationAiFixerConsoleComponent] ExaminedEvent->OnExamined, [StationAiFixerConsoleComponent] LockToggledEvent->OnLockToggle, [StationAiFixerConsoleComponent] PowerChangedEvent->OnPowerChanged, [StationAiFixerConsoleComponent] StationAiFixerConsoleMessage->OnMessage
+## Public
+  [protected] void FinalizeAction(Entity<StationAiFixerConsoleComponent> ent) // Finalizes the action being conducted by the specified console (i.e., repairing or purgi...
+  bool TryGetTarget(Entity<StationAiFixerConsoleComponent> ent, [NotNullWhen(true)] out EntityUid? target) // Try to find a valid target being stored inside the specified console.
+  bool TryGetStationAiHolder(Entity<StationAiFixerConsoleComponent> ent, [NotNullWhen(true)] out EntityUid? holder) // Try to find a station AI holder being stored inside the specified console.
+  bool IsTargetValid(Entity<StationAiFixerConsoleComponent> ent, StationAiFixerConsoleAction actionType) // Determines if the specified console can act upon its action target.
+  bool IsStationAiHolderInserted(Entity<StationAiFixerConsoleComponent> ent) // Returns whether an station AI holder is inserted into the specified console.
+  bool IsActionInProgress(Entity<StationAiFixerConsoleComponent> ent) // Returns whether the specified console has an action in progress.
+## Internals
+[Shared]
+  void Initialize()
+  void OnInserted(Entity<StationAiFixerConsoleComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnRemoved(Entity<StationAiFixerConsoleComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnLockToggle(Entity<StationAiFixerConsoleComponent> ent, ref LockToggledEvent args)
+  void OnMessage(Entity<StationAiFixerConsoleComponent> ent, ref StationAiFixerConsoleMessage args)
+  void OnPowerChanged(Entity<StationAiFixerConsoleComponent> ent, ref PowerChangedEvent args)
+  void OnExamined(Entity<StationAiFixerConsoleComponent> ent, ref ExaminedEvent args)
+  void OnStationAiCustomizationStateChanged(Entity<StationAiCustomizationComponent> ent, ref StationAiCustomizationStateChanged args)
+  void EjectStationAiHolder(Entity<StationAiFixerConsoleComponent> ent, EntityUid user)
+  void RepairStationAi(Entity<StationAiFixerConsoleComponent> ent, EntityUid user)
+  void PurgeStationAi(Entity<StationAiFixerConsoleComponent> ent, EntityUid user)
+  void CancelAction(Entity<StationAiFixerConsoleComponent> ent, EntityUid user)
+  void StartAction(Entity<StationAiFixerConsoleComponent> ent, StationAiFixerConsoleAction actionType)
+  void UpdateAction(Entity<StationAiFixerConsoleComponent> ent)
+  void StopAction(Entity<StationAiFixerConsoleComponent> ent)
+  void UpdateAppearance(Entity<StationAiFixerConsoleComponent> ent)
+  int CalculateActionStage(Entity<StationAiFixerConsoleComponent> ent)
+  void Update(float frameTime)
+[Server]
+  [protected] void FinalizeAction(Entity<StationAiFixerConsoleComponent> ent)
+[Client]
+  void Initialize()
+  void OnAppearanceChange(Entity<StationAiFixerConsoleComponent> ent, ref AppearanceChangeEvent args)

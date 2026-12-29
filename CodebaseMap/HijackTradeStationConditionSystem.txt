@@ -1,0 +1,7 @@
+# HijackTradeStationConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/HijackTradeStationConditionSystem.cs
+Sub: [HijackTradeStationConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(Entity<HijackTradeStationConditionComponent> ent, ref ObjectiveGetProgressEvent args)

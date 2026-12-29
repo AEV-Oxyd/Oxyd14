@@ -1,0 +1,14 @@
+# ServerZBuildingSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Systems/ServerZBuildingSystem.cs
+Deps: ITileDefinitionManager _tileDefs, ServerZLevelsSystem _zLevels, SharedAudioSystem _audio, SharedChargesSystem _charges, SharedHandsSystem _hands, SharedMapSystem _map, SharedPopupSystem _popup, SharedStackSystem _stack, SharedTransformSystem _transform, TurfSystem _turf
+Sub: FloorTileOffGridZExpandEvent->OnFloorTileOffGridZExpand, [FloorTileComponent] GetVerbsEvent<AlternativeVerb>->OnFloorTileGetAltVerbs, [RCDComponent] GetVerbsEvent<AlternativeVerb>->OnRcdGetAltVerbs
+## Public
+  bool TryPlayerBuildZLevelTile(EntityUid user, EntityUid toolUid, int deltaZ, bool isRcd, out string? message) // Allows a player holding rods/lattice or an RCD to expand the grid they are standing on...
+## Internals
+  void Initialize()
+  void OnFloorTileOffGridZExpand(ref FloorTileOffGridZExpandEvent args)
+  void OnFloorTileGetAltVerbs(Entity<FloorTileComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnRcdGetAltVerbs(Entity<RCDComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void AddVerticalBuildVerbs(EntityUid user, EntityUid toolUid, bool isRcd, SortedSet<AlternativeVerb> verbs)
+  bool TryFindAdjacentDepthGridAtWorldPos(EntityUid currentMapUid, Vector2 worldPos, out EntityUid anchorGridUid)

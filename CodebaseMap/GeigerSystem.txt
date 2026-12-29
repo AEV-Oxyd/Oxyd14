@@ -1,0 +1,32 @@
+# GeigerSystem (GeigerSystem, SharedGeigerSystem) | Radiation
+Files:
+  [Shared] Content.Shared/Radiation/Systems/SharedGeigerSystem.cs
+  [Server] Content.Server/Radiation/Systems/GeigerSystem.cs
+  [Client] Content.Client/Radiation/Systems/GeigerSystem.cs
+Deps: AudioSystem _audio, IPlayerManager _player, RadiationSystem _radiation, SharedAppearanceSystem _appearance
+Sub: RadiationSystemUpdatedEvent->OnUpdate, [GeigerComponent] ActivateInWorldEvent->OnActivate, [GeigerComponent] AfterAutoHandleStateEvent->OnHandleState, [GeigerComponent] ExaminedEvent->OnExamine, [GeigerComponent] GotEquippedEvent->OnEquipped, [GeigerComponent] GotEquippedHandEvent->OnEquippedHand, [GeigerComponent] GotUnequippedEvent->OnUnequipped, [GeigerComponent] GotUnequippedHandEvent->OnUnequippedHand
+## Public
+[Shared]
+  Color LevelToColor(GeigerDangerLevel level)
+[Server]
+  GeigerDangerLevel RadsToLevel(float rads)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamine(EntityUid uid, GeigerComponent component, ExaminedEvent args)
+[Server]
+  void Initialize()
+  void OnActivate(Entity<GeigerComponent> geiger, ref ActivateInWorldEvent args)
+  void OnEquipped(Entity<GeigerComponent> geiger, ref GotEquippedEvent args)
+  void OnEquippedHand(Entity<GeigerComponent> geiger, ref GotEquippedHandEvent args)
+  void OnUnequipped(Entity<GeigerComponent> geiger, ref GotUnequippedEvent args)
+  void OnUnequippedHand(Entity<GeigerComponent> geiger, ref GotUnequippedHandEvent args)
+  void OnUpdate(RadiationSystemUpdatedEvent ev)
+  void SetCurrentRadiation(EntityUid uid, GeigerComponent component, float rads)
+  void SetUser(Entity<GeigerComponent> component, EntityUid? user)
+  void SetEnabled(Entity<GeigerComponent> geiger, bool isEnabled)
+  void UpdateAppearance(EntityUid uid, GeigerComponent? component = null, AppearanceComponent? appearance = null)
+  void UpdateSound(EntityUid uid, GeigerComponent? component = null)
+[Client]
+  void Initialize()
+  void OnHandleState(EntityUid uid, GeigerComponent component, ref AfterAutoHandleStateEvent args)

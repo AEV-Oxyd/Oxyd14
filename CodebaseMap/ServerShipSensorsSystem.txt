@@ -1,0 +1,16 @@
+# ServerShipSensorsSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Ships/ServerShipSensorsSystem.cs
+Deps: IGameTiming _timing, ServerZLevelsSystem _zLevels, SharedMapSystem _map, SharedShuttleSystem _shuttles, SharedTransformSystem _transform, UserInterfaceSystem _ui
+Sub: [MapGridComponent] EntityTerminatingEvent->OnGridTerminating
+## Public
+  void PushRadarState(EntityUid consoleUid, ShipWeaponsConsoleComponent? console = null) // Computes and pushes the latest zero-PVS-leak ShipWeaponsRadarState to all open UI sessi...
+  ShipWeaponsRadarState BuildRadarState(EntityUid consoleUid, ShipWeaponsConsoleComponent? console = null) // Builds a compact, zero-PVS-leak multi-Z tactical snapshot centered on consoleUid. Scans...
+  CachedHullOutline GetOrBuildHullOutline(EntityUid gridUid, MapGridComponent grid) // Returns cached simplified perimeter edges for gridUid, rebuilding lazily only when Last...
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnGridTerminating(Entity<MapGridComponent> ent, ref EntityTerminatingEvent args)
+  void OnConsoleUiOpened(Entity<ShipWeaponsConsoleComponent> ent, ref BoundUIOpenedEvent args)
+  void OnConsoleUiClosed(Entity<ShipWeaponsConsoleComponent> ent, ref BoundUIClosedEvent args)
+  void OnSelectTargetZ(Entity<ShipWeaponsConsoleComponent> ent, ref ShipWeaponsSelectTargetZMessage args)

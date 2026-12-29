@@ -1,0 +1,18 @@
+# ServerStationSystem | Station
+Files:
+  [Server] Content.Server/Station/Systems/ServerStationSystem.cs
+Deps: AtmosphereSystem _atmos, IPlayerManager _player, PvsOverrideSystem _pvsOverride
+Sub: GameRunLevelChangedEvent->OnRoundEnd, PostGameMapLoad->OnPostGameMapLoad, StationGridAddedEvent->OnStationGridAdded, StationGridRemovedEvent->OnStationGridRemoved, [StationDataComponent] ComponentShutdown->OnStationDeleted, [StationDataComponent] ComponentStartup->OnStationAdd, [StationMemberComponent] ComponentShutdown->OnStationGridDeleted, [StationMemberComponent] PostGridSplitEvent->OnStationSplitEvent
+Raise: StationGridRemovedEvent, StationInitializedEvent, StationsUpdatedEvent
+## Internals
+  void Initialize()
+  void OnStationSplitEvent(EntityUid uid, StationMemberComponent component, ref PostGridSplitEvent args)
+  void OnStationGridDeleted(EntityUid uid, StationMemberComponent component, ref ComponentShutdown args)
+  void Shutdown()
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void UpdateTrackersOnGrid(EntityUid gridId, EntityUid? station)
+  void OnStationDeleted(EntityUid uid, StationDataComponent component, ref ComponentShutdown args)
+  void OnPostGameMapLoad(PostGameMapLoad ev)
+  void OnRoundEnd(GameRunLevelChangedEvent eventArgs)
+  void OnStationGridAdded(StationGridAddedEvent ev)
+  void OnStationGridRemoved(StationGridRemovedEvent ev)

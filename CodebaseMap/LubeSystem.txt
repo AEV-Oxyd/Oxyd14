@@ -1,0 +1,10 @@
+# LubeSystem | Lube
+Files:
+  [Shared] Content.Shared/Lube/LubeSystem.cs
+Deps: IGameTiming _timing, ISharedAdminLogManager _adminLogger, LubedSystem _lubed, OpenableSystem _openable, SharedAudioSystem _audio, SharedContainerSystem _container, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer
+Sub: [LubeComponent] AfterInteractEvent->OnInteract
+## Internals
+  void Initialize()
+  void OnInteract(Entity<LubeComponent> entity, ref AfterInteractEvent args)
+  void OnUtilityVerb(Entity<LubeComponent> entity, ref GetVerbsEvent<UtilityVerb> args)
+  bool TryLube(Entity<LubeComponent> entity, EntityUid target, EntityUid actor)

@@ -1,0 +1,6 @@
+# ExtinguishEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Atmos/ExtinguishEntityEffectSystem.cs
+Raise: ExtinguishEvent
+## Internals
+  [protected] void Effect(Entity<FlammableComponent> entity, ref EntityEffectEvent<Extinguish> args)

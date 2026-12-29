@@ -1,0 +1,17 @@
+# ParallaxSystem (ParallaxSystem, SharedParallaxSystem) | Parallax
+Files:
+  [Shared] Content.Shared/Parallax/SharedParallaxSystem.cs
+  [Server] Content.Server/Parallax/ParallaxSystem.cs
+  [Client] Content.Client/Parallax/ParallaxSystem.cs
+Deps: IOverlayManager _overlay, IParallaxManager _parallax, SharedMapSystem _map
+Sub: PrototypesReloadedEventArgs->OnReload, [ParallaxComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState
+## Public
+  ParallaxLayerPrepared[] GetParallaxLayers(MapId mapId)
+  string GetParallax(MapId mapId)
+  string GetParallax(EntityUid mapUid)
+  void DrawParallax(DrawingHandleWorld worldHandle, Box2 worldAABB, Texture sprite, TimeSpan curTime, Vector2 position, Vector2 scrolling, float scale = 1f, float slowness = 0f, Color? modulate = null) // Draws a texture as parallax in the specified world handle.
+## Internals
+  void Initialize()
+  void OnReload(PrototypesReloadedEventArgs obj)
+  void Shutdown()
+  void OnAfterAutoHandleState(EntityUid uid, ParallaxComponent component, ref AfterAutoHandleStateEvent args)

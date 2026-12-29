@@ -1,0 +1,19 @@
+# GuidebookDataSystem | Guidebook
+Files:
+  [Server] Content.Server/Guidebook/GuidebookDataSystem.cs
+  [Client] Content.Client/Guidebook/GuidebookDataSystem.cs
+Deps: IPlayerManager _player
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded, UpdateGuidebookDataEvent->OnServerUpdated
+Raise: UpdateGuidebookDataEvent
+## Public
+  bool TryGetValue(string prototype, string component, string field, out object? value) // Attempts to retrieve a value using the given identifiers. See TryGetValue for more info...
+## Internals
+[Server]
+  void Initialize()
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void GatherData(ref GuidebookData cache)
+  void RebuildDataCache()
+[Client]
+  void Initialize()
+  void OnServerUpdated(UpdateGuidebookDataEvent args)

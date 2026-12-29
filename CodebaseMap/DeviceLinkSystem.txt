@@ -1,0 +1,51 @@
+# DeviceLinkSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/DeviceLinkSystem.{cs, Links.cs, Packets.cs, Ports.cs}
+Deps: DeviceNetworkSystem _deviceNetwork, IGameTiming _gameTiming, INetManager _net, ISharedAdminLogManager _adminLogger, SharedPopupSystem _popup, SharedTransformSystem _transform
+Queries: DeviceLinkSinkComponent _deviceLinkSinkQuery, DeviceLinkSourceComponent _deviceLinkSourceQuery, DeviceNetworkComponent _deviceNetworkQuery
+Sub: [DeviceLinkSinkComponent] ComponentRemove->OnSinkRemoved, [DeviceLinkSinkComponent] DeviceNetworkPacketEvent<SignalPayload<LogicStatePayload>>->OnPacketReceived, [DeviceLinkSinkComponent] DeviceNetworkPacketEvent<SignalPayload>->OnPacketReceived, [DeviceLinkSourceComponent] ComponentGetState->OnGetState, [DeviceLinkSourceComponent] ComponentHandleState->OnHandleState, [DeviceLinkSourceComponent] ComponentRemove->OnSourceRemoved, [DeviceLinkSourceComponent] ComponentStartup->OnSourceStartup, [DeviceLinkSourceComponent] NewLinkEvent->OnNewLink
+Raise: DeviceLinkOverloadedEvent, LinkAttemptEvent, NewLinkEvent, SignalReceivedEvent, SinkPortDisconnectedEvent, SourcePortDisconnectedEvent
+## Public
+  HashSet<DeviceLink> GetLinks(Entity<DeviceLinkSourceComponent?> source, EntityUid sinkUid) // Returns the links of a source.
+  HashSet<EntityUid> GetLinkedSinks(Entity<DeviceLinkSourceComponent?> source, ProtoId<SourcePortPrototype> port) // Gets the entities linked to a specific source port.
+  List<DeviceLink> GetDefaults(HashSet<ProtoId<SourcePortPrototype>> sources) // Returns the default links for the given list of source port prototypes.
+  void LinkDefaults(EntityUid? userId, Entity<DeviceLinkSourceComponent?> source, Entity<DeviceLinkSinkComponent?> sink) // Links the given source and sink by their default links.
+  void SaveLinks(EntityUid? userId, Entity<DeviceLinkSourceComponent?> source, Entity<DeviceLinkSinkComponent?> sink, List<DeviceLink> links) // Saves multiple links between a source and a sink device. Ignores links where either the...
+  void RemoveAllFromSink(Entity<DeviceLinkSinkComponent?> sink) // Removes every link from the given sink.
+  void RemoveSinkFromSource(Entity<DeviceLinkSourceComponent?> source, Entity<DeviceLinkSinkComponent?> sink) // Removes all links between a source and a sink.
+  bool ToggleLink(EntityUid? userId, Entity<DeviceLinkSourceComponent?> source, Entity<DeviceLinkSinkComponent?> sink, ProtoId<SourcePortPrototype> sourcePort, ProtoId<SinkPortPrototype> sinkPort) // Adds or removes a link depending on if it's already present.
+  bool ToggleLink(EntityUid? userId, Entity<DeviceLinkSourceComponent?> source, Entity<DeviceLinkSinkComponent?> sink, DeviceLink link) // Adds or removes a link depending on if it's already present.
+  void InvokePort(Entity<DeviceLinkSourceComponent?> ent, [ForbidLiteral] ProtoId<SourcePortPrototype> port) // Sends a network payload directed at the sink entity. Just raises a SignalReceivedEvent...
+  void InvokePort<T>(Entity<DeviceLinkSourceComponent?> ent, [ForbidLiteral] ProtoId<SourcePortPrototype> port, ref T data) // Sends a network payload directed at the sink entity. Just raises a SignalReceivedEvent...
+  void InvokeDirect<T>(EntityUid source, [ForbidLiteral] ProtoId<SourcePortPrototype> sourcePort, T data)
+  void InvokeDirect<T>(EntityUid source, EntityUid sink, [ForbidLiteral] ProtoId<SinkPortPrototype> sinkPort, T data)
+  void SendSignal(Entity<DeviceLinkSourceComponent?> ent, [ForbidLiteral] ProtoId<SourcePortPrototype> port, bool signal) // Helper function that invokes a port with a high/low binary logic signal.
+  void ClearSignal(Entity<DeviceLinkSourceComponent?> ent, [ForbidLiteral] ProtoId<SourcePortPrototype> port) // Clears the last signals state for linking. This is not to be confused with sending a lo...
+  void EnsureSourcePort(EntityUid uid, ProtoId<SourcePortPrototype> port) // Convenience function to add a source port to an entity.
+  void EnsureSinkPort(EntityUid uid, ProtoId<SinkPortPrototype> port) // Convenience function to a sink port to an entity.
+  void EnsureSourcePorts(EntityUid uid, params ProtoId<SourcePortPrototype>[] ports) // Convenience function to add several ports to an entity.
+  void EnsureSinkPorts(EntityUid uid, params ProtoId<SinkPortPrototype>[] ports) // Convenience function to add several ports to an entity.
+  ProtoId<SourcePortPrototype>[] GetSourcePortIds(Entity<DeviceLinkSourceComponent> source)
+  HashSet<ProtoId<SourcePortPrototype>> GetSourcePorts(Entity<DeviceLinkSourceComponent?> source) // Retrieves the available ports from a source
+  ProtoId<SinkPortPrototype>[] GetSinkPortIds(Entity<DeviceLinkSinkComponent> source)
+  List<SinkPortPrototype> GetSinkPorts(Entity<DeviceLinkSinkComponent?> sink) // Retrieves the available ports from a sink.
+  string PortName<TPort>(string port) // Convenience function to retrieve the name of a DevicePortPrototype.
+  int GetEffectiveInvokeCounter(DeviceLinkSinkComponent sink) // Gets how many times a DeviceLinkSinkComponent has been invoked recently.
+  void SetInvokeLimit(Entity<DeviceLinkSinkComponent> sink, int value) // Sets InvokeLimit to a new value and dirties it.
+## Internals
+  void RemoveSinkFromSourceInternal(Entity<DeviceLinkSourceComponent> source, Entity<DeviceLinkSinkComponent> sink)
+  bool CanLink(EntityUid? userId, Entity<DeviceLinkSourceComponent?> source, EntityUid sinkUid, string sourcePort, string sinkPort, bool checkRange = true)
+  bool InRange(EntityUid sourceUid, EntityUid sinkUid, float range)
+  void SendNewLinkEvent(EntityUid? user, EntityUid sourceUid, string source, EntityUid sinkUid, string sink)
+  void CreateLinkPopup(EntityUid? userId, EntityUid sourceUid, string source, EntityUid sinkUid, string sink, bool removed)
+  void InvokeDirect(Entity<DeviceLinkSourceComponent> source, Entity<DeviceLinkSinkComponent?> sink, ProtoId<SinkPortPrototype> sinkPort)
+  void InvokeDirect<T>(Entity<DeviceLinkSourceComponent> source, Entity<DeviceLinkSinkComponent?> sink, ProtoId<SinkPortPrototype> sinkPort, ref T data)
+  void OnPacketReceived(Entity<DeviceLinkSinkComponent> ent, ref DeviceNetworkPacketEvent<SignalPayload> args)
+  void OnPacketReceived(Entity<DeviceLinkSinkComponent> ent, ref DeviceNetworkPacketEvent<SignalPayload<LogicStatePayload>> args)
+  void OnNewLink(Entity<DeviceLinkSourceComponent> ent, ref NewLinkEvent args)
+  void OnGetState(Entity<DeviceLinkSourceComponent> ent, ref ComponentGetState args)
+  void OnHandleState(Entity<DeviceLinkSourceComponent> ent, ref ComponentHandleState args)
+  void OnSourceStartup(Entity<DeviceLinkSourceComponent> source, ref ComponentStartup args)
+  void OnSourceRemoved(Entity<DeviceLinkSourceComponent> source, ref ComponentRemove args)
+  void OnSinkRemoved(Entity<DeviceLinkSinkComponent> sink, ref ComponentRemove args)
+  void SetInvokeCounter(Entity<DeviceLinkSinkComponent> sink, int value)

@@ -1,0 +1,11 @@
+# BalloonPopperSystem | Weapons
+Files:
+  [Server] Content.Server/Weapons/Melee/Balloon/BalloonPopperSystem.cs
+Deps: HandsSystem _hands, PopupSystem _popup, SharedAudioSystem _audio, TagSystem _tag
+Sub: [BalloonPopperComponent] MeleeHitEvent->OnMeleeHit, [BalloonPopperComponent] ThrowDoHitEvent->OnThrowHit
+## Public
+  void PopBallooon(EntityUid popper, EntityUid balloon, BalloonPopperComponent? component = null) // Pops a target balloon, making a popup and playing a sound.
+## Internals
+  void Initialize()
+  void OnMeleeHit(EntityUid uid, BalloonPopperComponent component, MeleeHitEvent args)
+  void OnThrowHit(EntityUid uid, BalloonPopperComponent component, ThrowDoHitEvent args)

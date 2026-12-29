@@ -1,0 +1,9 @@
+# ServerEyeBlinkingSystem | Eye
+Files:
+  [Server] Content.Server/Eye/Blinking/ServerEyeBlinkingSystem.cs
+Sub: [EyeBlinkingComponent] BodyRelayedEvent<EmoteEvent>->OnEmote, [EyeBlinkingComponent] EmoteEvent->OnEmote
+Raise: BlinkEyeEvent
+## Internals
+  void OnEmote(Entity<EyeBlinkingComponent> ent, ref EmoteEvent args)
+  void OnEmote(Entity<EyeBlinkingComponent> ent, ref BodyRelayedEvent<EmoteEvent> args)
+  bool TrySendEmoteMessage(Entity<EyeBlinkingComponent> ent, string emoteId)

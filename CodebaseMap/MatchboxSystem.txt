@@ -1,0 +1,8 @@
+# MatchboxSystem | IgnitionSource
+Files:
+  [Shared] Content.Shared/IgnitionSource/EntitySystems/MatchboxSystem.cs
+Deps: MatchstickSystem _match
+Sub: [MatchboxComponent] InteractUsingEvent->OnInteractUsing
+## Internals
+  void Initialize()
+  void OnInteractUsing(Entity<MatchboxComponent> ent, ref InteractUsingEvent args)

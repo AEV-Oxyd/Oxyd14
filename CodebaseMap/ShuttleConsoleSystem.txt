@@ -1,0 +1,66 @@
+# ShuttleConsoleSystem (SharedShuttleConsoleSystem, ShuttleConsoleSystem) | Shuttles
+Files:
+  [Shared] Content.Shared/Shuttles/Systems/SharedShuttleConsoleSystem.cs
+  [Server] Content.Server/Shuttles/Systems/ShuttleConsoleSystem.{cs, Drone.cs, FTL.cs}
+  [Client] Content.Client/Shuttles/Systems/ShuttleConsoleSystem.cs
+Deps: ActionBlockerSystem ActionBlockerSystem/_blocker, AlertsSystem _alertsSystem, IInputManager _input, IPlayerManager _playerManager, ServerStationSystem _station, SharedContentEyeSystem _eyeSystem, SharedMapSystem _mapSystem, SharedPopupSystem _popup, SharedTransformSystem _transform, ShuttleSystem _shuttle, TagSystem _tags, UserInterfaceSystem _ui
+Queries: PilotComponent _pilotQuery
+Sub: DockEvent->OnDock, UndockEvent->OnUndock, [DroneConsoleComponent] AfterActivatableUIOpenEvent->OnDronePilotConsoleOpen, [DroneConsoleComponent] ConsoleShuttleEvent->OnCargoGetConsole, [FTLBeaconComponent] AnchorStateChangedEvent->OnBeaconAnchorChanged, [FTLBeaconComponent] ComponentStartup->OnBeaconStartup, [FTLDestinationComponent] ComponentShutdown->OnFtlDestShutdown, [FTLDestinationComponent] ComponentStartup->OnFtlDestStartup, [FTLExclusionComponent] ComponentStartup->OnExclusionStartup, [PilotComponent] ComponentGetState->OnGetState, [PilotComponent] ComponentHandleState->OnHandleState, [PilotComponent] ComponentShutdown->HandlePilotShutdown, [PilotComponent] ComponentStartup->OnStartup, [PilotComponent] StopPilotingAlertEvent->OnStopPilotingAlert, [PilotComponent] UpdateCanMoveEvent->HandleMovementBlock, [ShuttleConsoleComponent] AfterActivatableUIOpenEvent->OnConsoleUIOpenAttempt, [ShuttleConsoleComponent] AnchorStateChangedEvent->OnConsoleAnchorChange, [ShuttleConsoleComponent] ComponentShutdown->OnConsoleShutdown, [ShuttleConsoleComponent] PowerChangedEvent->OnConsolePowerChange
+Raise: ConsoleShuttleEvent, FTLTagEvent, ShuttleConsoleFTLTravelStartEvent
+## Public
+[Shared]
+  [protected] void HandlePilotShutdown(EntityUid uid, PilotComponent component, ref ComponentShutdown args)
+[Server]
+  EntityUid? GetDroneConsole(EntityUid consoleUid) // Gets the drone console target if applicable otherwise returns itself.
+  void RefreshDroneConsoles() // Refreshes all drone console entities.
+  void RefreshShuttleConsoles(EntityUid gridUid) // Refreshes all the shuttle console data for a particular grid.
+  void RefreshShuttleConsoles() // Refreshes all of the data for shuttle consoles.
+  Dictionary<NetEntity, List<DockingPortState>> GetAllDocks() // Returns the position and angle of all dockingcomponents.
+  void AddPilot(EntityUid uid, EntityUid entity, ShuttleConsoleComponent component)
+  void RemovePilot(EntityUid pilotUid, PilotComponent pilotComponent)
+  void RemovePilot(EntityUid entity)
+  void ClearPilots(ShuttleConsoleComponent component)
+  NavInterfaceState GetNavState(Entity<RadarConsoleComponent?, TransformComponent?> entity, Dictionary<NetEntity, List<DockingPortState>> docks) // Specific for a particular shuttle.
+  NavInterfaceState GetNavState(Entity<RadarConsoleComponent?, TransformComponent?> entity, Dictionary<NetEntity, List<DockingPortState>> docks, EntityCoordinates coordinates, Angle angle)
+  DockingInterfaceState GetDockState() // Global for all shuttles.
+  ShuttleMapInterfaceState GetMapState(Entity<FTLComponent?> shuttle) // Specific to a particular shuttle.
+## Internals
+[Shared]
+  void Initialize()
+  void OnStartup(EntityUid uid, PilotComponent component, ComponentStartup args)
+  void HandleMovementBlock(EntityUid uid, PilotComponent component, UpdateCanMoveEvent args)
+[Server]
+  void OnDronePilotConsoleOpen(EntityUid uid, DroneConsoleComponent component, AfterActivatableUIOpenEvent args)
+  void OnDronePilotConsoleClose(EntityUid uid, DroneConsoleComponent component, BoundUIClosedEvent args)
+  void OnCargoGetConsole(EntityUid uid, DroneConsoleComponent component, ref ConsoleShuttleEvent args)
+  EntityUid? GetShuttleConsole(EntityUid uid, DroneConsoleComponent? component = null)
+  void InitializeFTL()
+  void OnExclusionStartup(Entity<FTLExclusionComponent> ent, ref ComponentStartup args)
+  void OnBeaconStartup(Entity<FTLBeaconComponent> ent, ref ComponentStartup args)
+  void OnBeaconAnchorChanged(Entity<FTLBeaconComponent> ent, ref AnchorStateChangedEvent args)
+  void OnBeaconFTLMessage(Entity<ShuttleConsoleComponent> ent, ref ShuttleConsoleFTLBeaconMessage args)
+  void OnPositionFTLMessage(Entity<ShuttleConsoleComponent> entity, ref ShuttleConsoleFTLPositionMessage args)
+  void GetBeacons(ref List<ShuttleBeaconObject>? beacons)
+  void GetExclusions(ref List<ShuttleExclusionObject>? exclusions)
+  void ConsoleFTL(Entity<ShuttleConsoleComponent> ent, EntityCoordinates targetCoordinates, Angle targetAngle, MapId targetMap)
+  void Initialize()
+  void OnFtlDestStartup(EntityUid uid, FTLDestinationComponent component, ComponentStartup args)
+  void OnFtlDestShutdown(EntityUid uid, FTLDestinationComponent component, ref ComponentShutdown args)
+  void OnDock(DockEvent ev)
+  void OnUndock(UndockEvent ev)
+  void OnConsoleUIClose(EntityUid uid, ShuttleConsoleComponent component, BoundUIClosedEvent args)
+  void OnConsoleUIOpenAttempt(EntityUid uid, ShuttleConsoleComponent component, AfterActivatableUIOpenEvent args)
+  void OnConsoleAnchorChange(EntityUid uid, ShuttleConsoleComponent component, ref AnchorStateChangedEvent args)
+  void OnConsolePowerChange(EntityUid uid, ShuttleConsoleComponent component, ref PowerChangedEvent args)
+  bool TryPilot(EntityUid user, EntityUid uid)
+  void OnGetState(EntityUid uid, PilotComponent component, ref ComponentGetState args)
+  void OnStopPilotingAlert(Entity<PilotComponent> ent, ref StopPilotingAlertEvent args)
+  void UpdateState(EntityUid consoleUid, ref DockingInterfaceState? dockState)
+  void Update(float frameTime)
+  [protected] void HandlePilotShutdown(EntityUid uid, PilotComponent component, ref ComponentShutdown args)
+  void OnConsoleShutdown(EntityUid uid, ShuttleConsoleComponent component, ref ComponentShutdown args)
+[Client]
+  void Initialize()
+  void Shutdown()
+  [protected] void HandlePilotShutdown(EntityUid uid, PilotComponent component, ref ComponentShutdown args)
+  void OnHandleState(EntityUid uid, PilotComponent component, ref ComponentHandleState args)

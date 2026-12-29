@@ -1,0 +1,28 @@
+# RottingSystem (RottingSystem, SharedRottingSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Rotting/SharedRottingSystem.cs
+  [Server] Content.Server/Atmos/Rotting/RottingSystem.cs
+Deps: AtmosphereSystem _atmosphere, ContainerSystem _container, DamageableSystem _damageable, IGameTiming _timing, MobStateSystem _mobState, SharedContainerSystem _container
+Sub: [PerishableComponent] ExaminedEvent->OnPerishableExamined, [PerishableComponent] MapInitEvent->OnPerishableMapInit, [PerishableComponent] MobStateChangedEvent->OnMobStateChanged, [RottingComponent] ExaminedEvent->OnExamined, [RottingComponent] GibbedBeforeDeletionEvent->OnGibbed, [RottingComponent] MobStateChangedEvent->OnRottingMobStateChanged, [RottingComponent] RejuvenateEvent->OnRejuvenate, [TemperatureComponent] IsRottingEvent->OnTempIsRotting
+Raise: BeginRottingEvent, IsRottingEvent
+## Public
+  int PerishStage(Entity<PerishableComponent> perishable, int maxStages) // Return an integer from 0 to maxStage representing how close to rotting an entity is. Us...
+  bool IsRotProgressing(EntityUid uid, PerishableComponent? perishable)
+  bool IsRotten(EntityUid uid, RottingComponent? rotting = null)
+  void ReduceAccumulator(EntityUid uid, TimeSpan time)
+  int RotStage(EntityUid uid, RottingComponent? comp = null, PerishableComponent? perishable = null) // Return the rot stage, usually from 0 to 2 inclusive.
+## Internals
+[Shared]
+  void Initialize()
+  void OnPerishableMapInit(Entity<PerishableComponent> ent, ref MapInitEvent args)
+  void OnMobStateChanged(Entity<PerishableComponent> ent, ref MobStateChangedEvent args)
+  void OnPerishableExamined(Entity<PerishableComponent> perishable, ref ExaminedEvent args)
+  void OnRottingMobStateChanged(EntityUid uid, RottingComponent component, MobStateChangedEvent args)
+  void OnRejuvenate(EntityUid uid, RottingComponent component, RejuvenateEvent args)
+  void OnExamined(EntityUid uid, RottingComponent component, ExaminedEvent args)
+[Server]
+  void Initialize()
+  void OnGibbed(EntityUid uid, RottingComponent component, GibbedBeforeDeletionEvent args)
+  void OnTempIsRotting(EntityUid uid, TemperatureComponent component, ref IsRottingEvent args)
+  float GetRotRate(EntityUid uid)
+  void Update(float frameTime)

@@ -1,0 +1,6 @@
+# ScrambledAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/ScrambledAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random
+## Public
+  string Accentuate(string message, Entity<ScrambledAccentComponent>? ent = null)

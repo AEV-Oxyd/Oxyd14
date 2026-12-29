@@ -1,0 +1,20 @@
+# ColorFlashEffectSystem (ColorFlashEffectSystem, SharedColorFlashEffectSystem) | Effects
+Files:
+  [Shared] Content.Shared/Effects/SharedColorFlashEffectSystem.cs
+  [Server] Content.Server/Effects/ColorFlashEffectSystem.cs
+  [Client] Content.Client/Effects/ColorFlashEffectSystem.cs
+Deps: AnimationPlayerSystem _animation, IGameTiming _timing, SpriteSystem _sprite
+Sub: ColorFlashEffectEvent->OnColorFlashEffect, [ColorFlashEffectComponent] AnimationCompletedEvent->OnEffectAnimationCompleted
+Raise: ColorFlashEffectEvent, GetFlashEffectTargetEvent
+## Public
+[Server]
+  void RaiseEffect(Color color, List<EntityUid> entities, Filter filter)
+[Client]
+  void RaiseEffect(Color color, List<EntityUid> entities, Filter filter)
+  void RaiseEffectLocal(Color color, List<EntityUid> entities) // Plays a local color flash immediately without gating on IsFirstTimePredicted. Intended...
+## Internals
+  void Initialize()
+  void OnEffectAnimationCompleted(EntityUid uid, ColorFlashEffectComponent component, AnimationCompletedEvent args)
+  void Update(float frameTime)
+  Animation? GetDamageAnimation(EntityUid uid, Color color, SpriteComponent? sprite = null)
+  void OnColorFlashEffect(ColorFlashEffectEvent ev)

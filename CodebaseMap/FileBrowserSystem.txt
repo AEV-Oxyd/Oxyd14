@@ -1,0 +1,20 @@
+# FileBrowserSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/FileBrowserSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, DeviceGuidSystem _guid, ItemSlotsSystem _itemSlots, OxydComputerSystem _computer, SharedContainerSystem _container, SharedFileSystemSystem _fileSystem, SharedInteractionSystem _interaction, SharedUserInterfaceSystem _ui
+Queries: ProgramComponent _programQuery
+Sub: [FileBrowserProgramComponent] FileSystemChangedEvent->OnFileSystemChanged, [FileBrowserProgramComponent] ProgramActivatedEvent->OnActivated, [FileBrowserProgramComponent] ProgramDeviceLinkReceivedEvent->OnDeviceLink, [FileBrowserProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid compUid, FileBrowserProgramComponent comp)
+## Internals
+  void Initialize()
+  void OnBuiOpened(Entity<FileBrowserProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnStartup(Entity<FileBrowserProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<FileBrowserProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnDeviceLink(Entity<FileBrowserProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnFileSystemChanged(Entity<FileBrowserProgramComponent> ent, ref FileSystemChangedEvent args)
+  bool TryGetInsertedDisk(EntityUid compUid, out EntityUid diskUid, out FileSystemComponent? diskFs, out string diskName)
+  void OnUiAction(Entity<FileBrowserProgramComponent> ent, ref FileBrowserActionMessage args)
+  string MoveFileInView(EntityUid compUid, EntityUid actor, string cleanPath, FileBrowserProgramComponent comp, EntityUid? hddDriveUid, FileSystemComponent? hddFs, bool moveUp)
+  bool IsHeldOrWornByUser(EntityUid entity, EntityUid user)
+  string FormatFileContent(VirtualFile f)

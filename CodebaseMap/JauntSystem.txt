@@ -1,0 +1,9 @@
+# JauntSystem | Jaunt
+Files:
+  [Shared] Content.Shared/Jaunt/JauntSystem.cs
+Deps: SharedActionsSystem _actions
+Sub: [JauntComponent] ComponentShutdown->OnShutdown, [JauntComponent] MapInitEvent->OnInit
+## Internals
+  void Initialize()
+  void OnInit(Entity<JauntComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<JauntComponent> ent, ref ComponentShutdown args)

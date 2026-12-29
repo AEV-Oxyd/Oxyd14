@@ -1,0 +1,8 @@
+# AddReagentToSolutionEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Solution/AddReagentToSolutionEntityEffectSystem.cs
+Deps: SharedSolutionContainerSystem _solutionContainer
+## Internals
+  void Initialize()
+  [protected] void Effect(Entity<SolutionManagerComponent> entity, ref EntityEffectEvent<AddReagentToSolution> args)
+  void Effect(Entity<SolutionComponent> entity, ref EntityEffectEvent<AddReagentToSolution> args)

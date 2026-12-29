@@ -1,0 +1,6 @@
+# StoryGeneratorSystem | StoryGen
+Files:
+  [Shared] Content.Shared/StoryGen/EntitySystems/StoryGeneratorSystem.cs
+Deps: IRobustRandom _random
+## Public
+  bool TryGenerateStoryFromTemplate(ProtoId<StoryTemplatePrototype> template, [NotNullWhen(true)] out string? story, int? seed = null) // Tries to generate a random story using the given template, picking a random word from t...

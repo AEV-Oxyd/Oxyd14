@@ -1,0 +1,20 @@
+# ItemCounterSystem (ItemCounterSystem, SharedItemCounterSystem) | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/SharedItemCounterSystem.cs
+  [Server] Content.Server/Storage/EntitySystems/ItemCounterSystem.cs
+  [Client] Content.Client/Storage/Systems/ItemCounterSystem.cs
+Deps: AppearanceSystem _appearanceSystem, EntityWhitelistSystem _whitelistSystem, SharedAppearanceSystem _appearance, SpriteSystem _sprite
+Sub: [ItemCounterComponent] AppearanceChangeEvent->OnAppearanceChange, [ItemCounterComponent] EntInsertedIntoContainerMessage->CounterEntityInserted, [ItemCounterComponent] EntRemovedFromContainerMessage->CounterEntityRemoved
+## Public
+  void ProcessOpaqueSprite(EntityUid uid, string layer, int count, int maxCount, List<string> states, bool hide = false, SpriteComponent? sprite = null)
+  void ProcessCompositeSprite(EntityUid uid, int count, int maxCount, List<string> layers, bool hide = false, SpriteComponent? sprite = null)
+## Internals
+[Shared]
+  void Initialize()
+  void CounterEntityInserted(EntityUid uid, ItemCounterComponent itemCounter, EntInsertedIntoContainerMessage args)
+  void CounterEntityRemoved(EntityUid uid, ItemCounterComponent itemCounter, EntRemovedFromContainerMessage args)
+[Server]
+  [protected] int? GetCount(ContainerModifiedMessage msg, ItemCounterComponent itemCounter)
+[Client]
+  void OnAppearanceChange(Entity<ItemCounterComponent> ent, ref AppearanceChangeEvent args)
+  [protected] int? GetCount(ContainerModifiedMessage msg, ItemCounterComponent itemCounter)

@@ -1,0 +1,8 @@
+# BlackAndWhiteOverlaySystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/BlackAndWhiteOverlaySystem.cs
+Deps: IOverlayManager _overlayMan
+## Internals
+  void Initialize()
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<BlackAndWhiteOverlayComponent> component)
+  [protected] void DeactivateInternal()

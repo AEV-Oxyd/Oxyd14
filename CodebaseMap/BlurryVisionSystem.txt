@@ -1,0 +1,21 @@
+# BlurryVisionSystem | Eye
+Files:
+  [Shared] Content.Shared/Eye/Blinding/Systems/BlurryVisionSystem.cs
+  [Client] Content.Client/Eye/Blinding/BlurryVisionSystem.cs
+Deps: IOverlayManager _overlayMan, IPlayerManager _player
+Sub: [BlurryVisionComponent] ComponentInit->OnBlurryInit, [BlurryVisionComponent] ComponentShutdown->OnBlurryShutdown, [BlurryVisionComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [BlurryVisionComponent] LocalPlayerDetachedEvent->OnPlayerDetached, [VisionCorrectionComponent] GotEquippedEvent->OnGlassesEquipped, [VisionCorrectionComponent] GotUnequippedEvent->OnGlassesUnequipped
+Raise: GetBlurEvent
+## Public
+  void UpdateBlurMagnitude(Entity<BlindableComponent?> ent) // Update a blurry vision component according to a blindable component.
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetBlur(Entity<VisionCorrectionComponent> glasses, ref InventoryRelayedEvent<GetBlurEvent> args)
+  void OnGlassesEquipped(Entity<VisionCorrectionComponent> glasses, ref GotEquippedEvent args)
+  void OnGlassesUnequipped(Entity<VisionCorrectionComponent> glasses, ref GotUnequippedEvent args)
+[Client]
+  void Initialize()
+  void OnPlayerAttached(EntityUid uid, BlurryVisionComponent component, LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(EntityUid uid, BlurryVisionComponent component, LocalPlayerDetachedEvent args)
+  void OnBlurryInit(EntityUid uid, BlurryVisionComponent component, ComponentInit args)
+  void OnBlurryShutdown(EntityUid uid, BlurryVisionComponent component, ref ComponentShutdown args)

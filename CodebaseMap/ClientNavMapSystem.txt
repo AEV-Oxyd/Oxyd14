@@ -1,0 +1,13 @@
+# ClientNavMapSystem | Pinpointer
+Files:
+  [Client] Content.Client/Pinpointer/ClientNavMapSystem.{cs, Regions.cs}
+Sub: [NavMapComponent] ComponentHandleState->OnHandleState
+## Internals
+  void Update(float frameTime)
+  void FloodFillNextEnqueuedRegion(EntityUid uid, NavMapComponent component)
+  (HashSet<Vector2i>, HashSet<Vector2i>) FloodFillRegion(EntityUid uid, NavMapComponent component, NavMapRegionProperties regionProperties)
+  bool RegionCanPropagateInDirection(NavMapChunk chunk, Vector2i tile, AtmosDirection direction)
+  List<(Vector2i, Vector2i)> GetMergedRegionTiles(HashSet<Vector2i> tiles)
+  List<(Vector2i, Vector2i)> GetMergedRegionTiles(int[,] matrix, Vector2i offset)
+  bool IsArrayEmpty(int[,] matrix)
+  void OnHandleState(EntityUid uid, NavMapComponent component, ref ComponentHandleState args)

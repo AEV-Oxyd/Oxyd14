@@ -1,0 +1,12 @@
+# TargetObjectiveSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/TargetObjectiveSystem.cs
+Deps: MetaDataSystem _metaData, SharedJobSystem _job
+Sub: [TargetObjectiveComponent] ObjectiveAfterAssignEvent->OnAfterAssign
+## Public
+  void SetTarget(EntityUid uid, EntityUid target, TargetObjectiveComponent? comp = null) // Sets the Target field for the title and other components to use.
+  bool GetTarget(EntityUid uid, [NotNullWhen(true)] out EntityUid? target, TargetObjectiveComponent? comp = null) // Gets the target from the component.
+## Internals
+  void Initialize()
+  void OnAfterAssign(EntityUid uid, TargetObjectiveComponent comp, ref ObjectiveAfterAssignEvent args)
+  string GetTitle(EntityUid target, string title)

@@ -1,0 +1,20 @@
+# SubdermalImplantSystem (SharedSubdermalImplantSystem) | Implants
+Files:
+  [Shared] Content.Shared/Implants/SharedSubdermalImplantSystem.{cs, Relays.cs}
+Deps: IGameTiming _timing, INetManager _net, SharedActionsSystem _actions, SharedContainerSystem _container
+Sub: [ImplantedComponent] ChameleonControllerOutfitSelectedEvent->RefRelayToImplantEvent, [ImplantedComponent] CurrencyInsertAttemptEvent->RefRelayToImplantEvent, [ImplantedComponent] FakeMindShieldToggleEvent->RelayToImplantEvent, [ImplantedComponent] GetMindShieldStatusEvent->RefRelayToImplantEvent, [ImplantedComponent] GetStoreEvent->RefRelayToImplantEvent, [ImplantedComponent] MobStateChangedEvent->RelayToImplantEvent, [ImplantedComponent] SeeIdentityAttemptEvent->RelayToImplantEvent, [ImplantedComponent] SuicideEvent->RelayToImplantEvent, [ImplantedComponent] TransformSpeakerNameEvent->RelayToImplantEvent, [ImplantedComponent] TransformSpeechEvent->RelayToImplantEvent, [ImplantedComponent] VoiceMaskToggledEvent->RelayToImplantEvent, [SubdermalImplantComponent] ContainerGettingRemovedAttemptEvent->OnRemoveAttempt, [SubdermalImplantComponent] EntGotInsertedIntoContainerMessage->OnInsert, [SubdermalImplantComponent] EntGotRemovedFromContainerMessage->OnRemove
+Raise: ImplantRemovedEvent
+## Public
+  void InitializeRelay()
+  void AddImplants(EntityUid uid, IEnumerable<EntProtoId> implants) // Add a list of implants to a person. Logs any implant ids that don't have SubdermalImpla...
+  EntityUid? AddImplant(EntityUid target, EntProtoId implantId) // Adds a single implant to a person, and returns the implant. Logs any implant ids that d...
+  void ForceImplant(EntityUid target, Entity<SubdermalImplantComponent?> implant) // Forces an implant into a person Good for on spawn related code or admin additions
+  void ForceRemove(Entity<ImplantedComponent?> target, EntityUid implant) // Force remove a singular implant
+  void WipeImplants(Entity<ImplantedComponent?> target) // Removes and deletes implants by force
+## Internals
+  void RelayToImplantEvent<T>(EntityUid uid, ImplantedComponent component, T args)
+  void RefRelayToImplantEvent<T>(Entity<ImplantedComponent> entity, ref T args)
+  void Initialize()
+  void OnInsert(Entity<SubdermalImplantComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnRemoveAttempt(Entity<SubdermalImplantComponent> ent, ref ContainerGettingRemovedAttemptEvent args)
+  void OnRemove(Entity<SubdermalImplantComponent> ent, ref EntGotRemovedFromContainerMessage args)

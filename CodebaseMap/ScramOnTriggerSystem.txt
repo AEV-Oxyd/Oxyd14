@@ -1,0 +1,7 @@
+# ScramOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/ScramOnTriggerSystem.cs
+Deps: INetManager _net, IRobustRandom _random, PullingSystem _pulling, SharedAudioSystem _audio, SharedTransformSystem _transform, TurfSystem _turfSystem
+## Internals
+  [protected] void OnTrigger(Entity<ScramOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)
+  EntityCoordinates? SelectRandomTileInRange(EntityUid uid, Vector2 radius, int tries = 40, PhysicsComponent? physicsComponent = null)

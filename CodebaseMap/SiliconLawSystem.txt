@@ -1,0 +1,40 @@
+# SiliconLawSystem (SharedSiliconLawSystem, SiliconLawSystem) | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/Laws/SharedSiliconLawSystem.{cs, Updater.cs}
+  [Server] Content.Server/Silicons/Laws/SiliconLawSystem.cs
+Deps: EmagSystem _emag, IChatManager _chatManager, ISharedAdminLogManager _adminLogger, ServerStationSystem _station, SharedMindSystem _mind, SharedPopupSystem _popup, SharedRoleSystem _roles, SharedStunSystem _stunSystem, UserInterfaceSystem _userInterface
+Sub: [EmagSiliconLawComponent] GotEmaggedEvent->OnGotEmagged, [SiliconLawBoundComponent] BoundUIOpenedEvent->OnBoundUIOpened, [SiliconLawBoundComponent] MapInitEvent->OnMapInit, [SiliconLawBoundComponent] MindAddedMessage->OnMindAdded, [SiliconLawBoundComponent] PlayerSpawnCompleteEvent->OnPlayerSpawnComplete, [SiliconLawBoundComponent] ToggleLawsScreenEvent->OnToggleLawsScreen, [SiliconLawProviderComponent] GetSiliconLawsEvent->OnDirectedGetLaws, [SiliconLawProviderComponent] IonStormLawsEvent->OnIonStormLaws, [SiliconLawProviderComponent] MindAddedMessage->OnLawProviderMindAdded, [SiliconLawProviderComponent] MindRemovedMessage->OnLawProviderMindRemoved, [SiliconLawProviderComponent] SiliconEmaggedEvent->OnEmagLawsAdded, [SiliconLawUpdaterComponent] EntInsertedIntoContainerMessage->OnUpdaterInsert
+Raise: GetSiliconLawsEvent, SiliconEmaggedEvent
+## Public
+[Shared]
+  [protected] void OnUpdaterInsert(Entity<SiliconLawUpdaterComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void NotifyLawsChanged(Entity<SiliconLawProviderComponent> ent, SoundSpecifier? cue = null)
+  [protected] void EnsureSubvertedSiliconRole(EntityUid mindId)
+  [protected] void RemoveSubvertedSiliconRole(EntityUid mindId)
+[Server]
+  SiliconLawset GetLaws(EntityUid uid, SiliconLawBoundComponent? component = null)
+  void NotifyLawsChanged(Entity<SiliconLawProviderComponent> ent, SoundSpecifier? cue = null)
+  SiliconLawset GetLawset(ProtoId<SiliconLawsetPrototype> lawset) // Extract all the laws from a lawset's prototype ids.
+  void SetLaws(List<SiliconLaw> newLaws, EntityUid target, SoundSpecifier? cue = null) // Set the laws of a silicon entity while notifying the player.
+  void RankLaws(List<SiliconLaw> laws) // Given a list of laws, sets all unobfuscated laws' identifier in order from highest to l...
+## Internals
+[Shared]
+  void InitializeUpdater()
+  void Initialize()
+  void OnGotEmagged(EntityUid uid, EmagSiliconLawComponent component, ref GotEmaggedEvent args)
+[Server]
+  void Initialize()
+  void OnMapInit(EntityUid uid, SiliconLawBoundComponent component, MapInitEvent args)
+  void OnMindAdded(EntityUid uid, SiliconLawBoundComponent component, MindAddedMessage args)
+  void OnLawProviderMindAdded(Entity<SiliconLawProviderComponent> ent, ref MindAddedMessage args)
+  void OnLawProviderMindRemoved(Entity<SiliconLawProviderComponent> ent, ref MindRemovedMessage args)
+  void OnToggleLawsScreen(EntityUid uid, SiliconLawBoundComponent component, ToggleLawsScreenEvent args)
+  void OnBoundUIOpened(EntityUid uid, SiliconLawBoundComponent component, BoundUIOpenedEvent args)
+  void OnPlayerSpawnComplete(EntityUid uid, SiliconLawBoundComponent component, PlayerSpawnCompleteEvent args)
+  void OnDirectedGetLaws(EntityUid uid, SiliconLawProviderComponent component, ref GetSiliconLawsEvent args)
+  void OnIonStormLaws(Entity<SiliconLawProviderComponent> ent, ref IonStormLawsEvent args)
+  void OnEmagLawsAdded(EntityUid uid, SiliconLawProviderComponent component, ref SiliconEmaggedEvent args)
+  [protected] void EnsureSubvertedSiliconRole(EntityUid mindId)
+  [protected] void RemoveSubvertedSiliconRole(EntityUid mindId)
+  [protected] void OnUpdaterInsert(Entity<SiliconLawUpdaterComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void UpdateLawVersion(Entity<SiliconLawBoundComponent?> target)

@@ -1,0 +1,5 @@
+# SlowAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SlowAccentSystem.cs
+## Public
+  string Accentuate(string message, Entity<SlowAccentComponent>? ent = null)

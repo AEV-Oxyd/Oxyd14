@@ -1,0 +1,12 @@
+# PuddleDebugOverlaySystem (PuddleDebugOverlaySystem, SharedPuddleDebugOverlaySystem) | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/SharedPuddleDebugOverlaySystem.cs
+  [Client] Content.Client/Fluids/PuddleDebugOverlaySystem.cs
+Deps: IOverlayManager _overlayManager
+Sub: PuddleOverlayDebugMessage->RenderDebugData, PuddleOverlayDisableMessage->DisableOverlay
+## Public
+  PuddleDebugOverlayData[] GetData(EntityUid mapGridGridEntityId)
+## Internals
+  void Initialize()
+  void RenderDebugData(PuddleOverlayDebugMessage message)
+  void DisableOverlay(PuddleOverlayDisableMessage message)

@@ -1,0 +1,11 @@
+# DamageOnHoldingSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamageOnHoldingSystem.cs
+Deps: DamageableSystem _damageableSystem, IGameTiming _timing, SharedContainerSystem _container
+Sub: [DamageOnHoldingComponent] MapInitEvent->OnMapInit
+## Public
+  void SetEnabled(EntityUid uid, bool enabled, DamageOnHoldingComponent? component = null)
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, DamageOnHoldingComponent component, MapInitEvent args)
+  void Update(float frameTime)

@@ -1,0 +1,6 @@
+# SlipEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/SlipEntityEffectSystem.cs
+Deps: SlipperySystem _slippery
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Slip> args)

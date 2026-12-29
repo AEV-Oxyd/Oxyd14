@@ -1,0 +1,83 @@
+# VendingMachineSystem (SharedVendingMachineSystem, VendingMachineSystem) | VendingMachines
+Files:
+  [Shared] Content.Shared/VendingMachines/SharedVendingMachineSystem.{cs, Eject.cs, Restock.cs}
+  [Server] Content.Server/VendingMachines/VendingMachineSystem.cs
+  [Client] Content.Client/VendingMachines/VendingMachineSystem.cs
+Deps: AccessReaderSystem _access/_accessReader, AnimationPlayerSystem _animationPlayer, DeviceLinkSystem _deviceLink, EmagSystem _emag, IGameTiming Timing, IRobustRandom Randomizer/_random, PricingSystem _pricing, SharedAudioSystem Audio, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedPointLightSystem _light, SharedPopupSystem Popup, SharedPowerReceiverSystem _powerReceiver/_receiver, SharedSpeakOnUIClosedSystem _speakOn, SharedTransformSystem _transform, SharedUserInterfaceSystem UISystem, SpriteSystem _sprite, ThrowingSystem _throwingSystem
+Sub: [VendingMachineComponent] ActivatableUIOpenAttemptEvent->OnActivatableUIOpenAttempt, [VendingMachineComponent] BreakageEventArgs->OnBreak, [VendingMachineComponent] ComponentGetState->OnVendingGetState, [VendingMachineComponent] ComponentHandleState->OnVendingHandleState, [VendingMachineComponent] DamageChangedEvent->OnDamageChanged, [VendingMachineComponent] EmpPulseEvent->OnEmpPulse, [VendingMachineComponent] GotEmaggedEvent->OnEmagged, [VendingMachineComponent] InteractUsingEvent->OnInteractUsing, [VendingMachineComponent] MapInitEvent->OnMapInit, [VendingMachineComponent] OpenVendingUIActionEvent->OnOpenVendingUIAction, [VendingMachineComponent] PowerChangedEvent->OnPowerChanged, [VendingMachineComponent] PriceCalculationEvent->OnVendingPrice, [VendingMachineComponent] RestockDoAfterEvent->OnRestockDoAfter, [VendingMachineComponent] SignalReceivedEvent<ComputerDeviceLinkPayload>->OnVendingDeviceLinkSignal, [VendingMachineComponent] SignalReceivedEvent<ComputerPacket>->OnVendingComputerPacket, [VendingMachineComponent] TryVocalizeEvent->OnTryVocalize, [VendingMachineComponent] VendingMachineSelfDispenseEvent->OnSelfDispense, [VendingMachineEjectComponent] AfterAutoHandleStateEvent->OnEjectHandleState, [VendingMachineRestockComponent] AfterInteractEvent->OnAfterInteract, [VendingMachineRestockComponent] PriceCalculationEvent->OnPriceCalculation, [VendingMachineVisualsComponent] AnimationCompletedEvent->OnAnimationCompleted, [VendingMachineVisualsComponent] ComponentStartup->OnVisualsStartup
+Raise: EmbeddedComputerHostActivatedEvent
+## Public
+[Shared]
+  [protected] void EjectItem(Entity<VendingMachineComponent?, VendingMachineEjectComponent?> entity, bool forceEject = false)
+  [protected] void OnEjectStateChanged(Entity<VendingMachineComponent?> entity, VendingMachineEjectComponent? ejectComponent = null)
+  [protected] bool ShouldThrowVendItem(Entity<VendingMachineEjectComponent> entity)
+  bool IsAuthorized(EntityUid uid, EntityUid sender, VendingMachineComponent? vendComponent = null, bool predicted = true) // Checks if the user is authorized to use this vending machine
+  void TryEjectVendorItem(EntityUid uid, InventoryType type, string itemId, bool throwItem, EntityUid? user = null, VendingMachineComponent? vendComponent = null, VendingMachineEjectComponent? ejectComponent = null, bool predicted = true) // Tries to eject the provided item. Will do nothing if the vending machine is incapable o...
+  void Deny(Entity<VendingMachineComponent?> entity, EntityUid? user = null, VendingMachineEjectComponent? ejectComponent = null, bool predicted = true)
+  void AuthorizedVend(EntityUid uid, EntityUid sender, InventoryType type, string itemId, VendingMachineComponent component, bool predicted = true) // Checks whether the user is authorized to use the vending machine, then ejects the provi...
+  bool TryAccessMachine(EntityUid uid, VendingMachineRestockComponent restock, VendingMachineComponent machineComponent, EntityUid user, EntityUid target)
+  bool TryMatchPackageToMachine(EntityUid uid, VendingMachineRestockComponent component, VendingMachineComponent machineComponent, EntityUid user, EntityUid target)
+  void TryRestockInventory(EntityUid uid, VendingMachineComponent? vendComponent = null)
+  [protected] void OnMapInit(EntityUid uid, VendingMachineComponent component, MapInitEvent args)
+  [protected] void UpdateUI(Entity<VendingMachineComponent?> entity)
+  void RestockInventoryFromPrototype(EntityUid uid, VendingMachineComponent? component = null, float restockQuality = 1f)
+  List<VendingMachineInventoryEntry> GetAllInventory(EntityUid uid, VendingMachineComponent? component = null) // Returns all of the vending machine's inventory. Only includes emagged and contraband in...
+  List<VendingMachineInventoryEntry> GetAvailableInventory(EntityUid uid, VendingMachineComponent? component = null)
+[Server]
+  void SetShooting(Entity<VendingMachineEjectComponent?> entity, bool canShoot)
+  void SetContraband(Entity<VendingMachineComponent> entity, bool contraband) // Sets the Contraband property of the vending machine.
+  void EjectRandom(Entity<VendingMachineComponent?, VendingMachineEjectComponent?> entity, bool throwItem, bool forceEject = false) // Ejects a random item from the available stock. Will do nothing if the vending machine i...
+[Client]
+  bool IsUiEnabled(EntityUid uid)
+  IReadOnlyList<VendingMachineInventoryCategory> GetInventoryCategories(EntityUid uid)
+## Internals
+[Shared]
+  void OnInventoryEjectMessage(Entity<VendingMachineComponent> entity, ref VendingMachineEjectMessage args)
+  void OnEmpPulse(Entity<VendingMachineComponent> ent, ref EmpPulseEvent args)
+  void UpdateEjectState(Entity<VendingMachineComponent, VendingMachineEjectComponent> entity, TimeSpan curTime)
+  [protected] VendingMachineInventoryEntry? GetEntry(EntityUid uid, string entryId, InventoryType type, VendingMachineComponent? component = null)
+  void OnAfterInteract(EntityUid uid, VendingMachineRestockComponent component, AfterInteractEvent args)
+  void OnRestockDoAfter(Entity<VendingMachineComponent> ent, ref RestockDoAfterEvent args)
+  void Initialize()
+  void OnOpenVendingUIAction(Entity<VendingMachineComponent> entity, ref OpenVendingUIActionEvent args)
+  void OnVendingGetState(Entity<VendingMachineComponent> entity, ref ComponentGetState args)
+  [protected] void CopyInventory(Dictionary<string, VendingMachineInventoryEntry> source, Dictionary<string, VendingMachineInventoryEntry> target)
+  void Update(float frameTime)
+  void OnEmagged(EntityUid uid, VendingMachineComponent component, ref GotEmaggedEvent args)
+  void OnActivatableUIOpenAttempt(EntityUid uid, VendingMachineComponent component, ActivatableUIOpenAttemptEvent args)
+  void OnBreak(EntityUid uid, VendingMachineComponent vendComponent, BreakageEventArgs eventArgs)
+  void AddInventoryFromPrototype(EntityUid uid, IEnumerable<KeyValuePair<EntProtoId, uint>> entries, InventoryType type, VendingMachineComponent? component = null, float restockQuality = 1.0f)
+[Server]
+  [protected] bool ShouldThrowVendItem(Entity<VendingMachineEjectComponent> entity)
+  [protected] void EjectItem(Entity<VendingMachineComponent?, VendingMachineEjectComponent?> entity, bool forceEject = false)
+  void Update(float frameTime)
+  void OnVendingPrice(Entity<VendingMachineComponent> entity, ref PriceCalculationEvent args)
+  void OnDamageChanged(Entity<VendingMachineComponent> entity, ref DamageChangedEvent args)
+  void OnSelfDispense(Entity<VendingMachineComponent> entity, ref VendingMachineSelfDispenseEvent args)
+  void OnPriceCalculation(Entity<VendingMachineRestockComponent> entity, ref PriceCalculationEvent args)
+  void OnTryVocalize(Entity<VendingMachineComponent> ent, ref TryVocalizeEvent args)
+  [protected] void UpdateUI(Entity<VendingMachineComponent?> entity)
+  void OnPowerChanged(Entity<VendingMachineComponent> ent, ref PowerChangedEvent args)
+  void OnVendingComputerPacket(Entity<VendingMachineComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  void OnInteractUsing(Entity<VendingMachineComponent> ent, ref InteractUsingEvent args)
+  bool TryTakeStoredEntity(BaseContainer container, string protoId, out EntityUid taken)
+  void OnVendingDeviceLinkSignal(Entity<VendingMachineComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void EmitVendingStatus(Entity<VendingMachineComponent> ent)
+[Client]
+  [protected] void UpdateUI(Entity<VendingMachineComponent?> entity)
+  [protected] void OnEjectStateChanged(Entity<VendingMachineComponent?> entity, VendingMachineEjectComponent? ejectComponent = null)
+  void OnVendingHandleState(Entity<VendingMachineComponent> entity, ref ComponentHandleState args)
+  void OnEjectHandleState(Entity<VendingMachineEjectComponent> entity, ref AfterAutoHandleStateEvent args)
+  void OnPowerChanged(Entity<VendingMachineComponent> entity, ref PowerChangedEvent args)
+  void OnAnimationCompleted(EntityUid uid, VendingMachineVisualsComponent visuals, AnimationCompletedEvent args)
+  void OnVisualsStartup(Entity<VendingMachineVisualsComponent> entity, ref ComponentStartup args)
+  void TryUpdateVisualState(Entity<VendingMachineComponent?> entity, VendingMachineEjectComponent? ejectComponent = null)
+  VendingMachineVisualState GetVisualState(EntityUid uid, VendingMachineComponent vend, VendingMachineEjectComponent? eject)
+  void UpdatePointLight(EntityUid uid, VendingMachineVisualState visualState)
+  void UpdateAppearance(EntityUid uid, VendingMachineVisualState visualState, VendingMachineVisualsComponent visuals, VendingMachineEjectComponent? eject, SpriteComponent sprite)
+  void SetLayerState(VendingMachineVisualLayers layer, string? state, Entity<SpriteComponent> sprite)
+  void PlayAnimation(EntityUid uid, VendingMachineVisualLayers layer, string? state, float animationTime, SpriteComponent sprite)
+  Animation GetAnimation(VendingMachineVisualLayers layer, string state, float animationTime)
+  void HideLayers(Entity<SpriteComponent> sprite)
+  void HideLayer(VendingMachineVisualLayers layer, Entity<SpriteComponent> sprite)
+  bool TryGetOpenUi(EntityUid uid, [NotNullWhen(true)] out VendingMachineBoundUserInterface? bui)

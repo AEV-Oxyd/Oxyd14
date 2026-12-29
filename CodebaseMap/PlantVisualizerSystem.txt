@@ -1,0 +1,15 @@
+# PlantVisualizerSystem | Botany
+Files:
+  [Client] Content.Client/Botany/PlantVisualizerSystem.cs
+Deps: PlantAnalyzerSystem _plantAnalyzer, PlantHolderSystem _plantHolder, PlantSystem _plant, PlantTrayVisualizerSystem _plantTrayVisualizer
+Sub: EntityUid->UpdateSprite, [PlantAtmosphericComponent] AfterAutoHandleStateEvent->OnAtmosphericState, [PlantChemicalsComponent] AfterAutoHandleStateEvent->OnChemicalsState, [PlantComponent] AfterAutoHandleStateEvent->OnPlantState, [PlantConsumeExudeGasComponent] AfterAutoHandleStateEvent->OnGasState, [PlantGrowthComponent] AfterAutoHandleStateEvent->OnGrowthState, [PlantHolderComponent] AfterAutoHandleStateEvent->OnHolderState, [PlantVisualsComponent] ComponentInit->OnComponentInit, [PlantVisualsComponent] ComponentStartup->OnComponentStartup
+## Internals
+  void OnComponentInit(EntityUid uid, PlantVisualsComponent component, ComponentInit args)
+  void OnComponentStartup(Entity<PlantVisualsComponent> ent, ref ComponentStartup args)
+  void OnPlantState(Entity<PlantComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnHolderState(Entity<PlantHolderComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnChemicalsState(Entity<PlantChemicalsComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnGrowthState(Entity<PlantGrowthComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnAtmosphericState(Entity<PlantAtmosphericComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnGasState(Entity<PlantConsumeExudeGasComponent> ent, ref AfterAutoHandleStateEvent args)
+  void UpdateSprite(EntityUid plantUid)

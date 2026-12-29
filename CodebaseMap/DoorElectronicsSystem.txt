@@ -1,0 +1,12 @@
+# DoorElectronicsSystem | Doors
+Files:
+  [Server] Content.Server/Doors/Electronics/Systems/DoorElectronicsSystem.cs
+Deps: AccessReaderSystem _accessReader, UserInterfaceSystem _uiSystem
+Sub: [DoorElectronicsComponent] AccessReaderConfigurationChangedEvent->OnAccessReaderChanged, [DoorElectronicsComponent] BoundUIOpenedEvent->OnBoundUIOpened, [DoorElectronicsComponent] DoorElectronicsUpdateConfigurationMessage->OnChangeConfiguration
+## Public
+  void UpdateUserInterface(EntityUid uid, DoorElectronicsComponent component)
+## Internals
+  void Initialize()
+  void OnChangeConfiguration(EntityUid uid, DoorElectronicsComponent component, DoorElectronicsUpdateConfigurationMessage args)
+  void OnAccessReaderChanged(EntityUid uid, DoorElectronicsComponent component, AccessReaderConfigurationChangedEvent args)
+  void OnBoundUIOpened(EntityUid uid, DoorElectronicsComponent component, BoundUIOpenedEvent args)

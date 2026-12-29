@@ -1,0 +1,5 @@
+# TimerTriggerItemStatusSystem | Trigger
+Files:
+  [Client] Content.Client/Trigger/Systems/TimerTriggerItemStatusSystem.cs
+## Internals
+  void Initialize()

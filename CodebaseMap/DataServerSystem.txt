@@ -1,0 +1,49 @@
+# DataServerSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Servers/DataServerSystem.{cs, Access.cs, Discovery.cs, Records.cs}
+Deps: CrewManifestSystem _crewManifest, DeviceNetworkSystem _deviceNet, IChatManager _chat, IPrototypeManager _proto, IRobustRandom _random, NetworkBandwidthSystem _bandwidth, NetworkRouterSystem _router, NewsSystem _news, OxydComputerSystem _computer, ServerStationSystem _station, SharedFileSystemSystem _fileSystem, SharedIdCardSystem _idCard, StationRecordsSystem _records
+Queries: ComputerStatsComponent _statsQuery, DataServerComponent _serverQuery, OxydComputerComponent _computerQuery, TerminalProgramComponent _terminalQuery
+Sub: [DataServerComponent] ComputerHardwareChangedEvent->OnComputerHardwareChanged, [DataServerComponent] DeviceNetworkPacketEvent<ServiceRequestPayload>->OnServiceRequest, [DataServerComponent] MapInitEvent->OnDataServerMapInit
+## Public
+  bool HasRemoteCredentialsConfigured(EntityUid serverHostOrComp)
+  bool HasSystemAdminAccess(EntityUid clientCompUid, EntityUid? actor)
+  bool CanAuthenticateRemotely(EntityUid serverHostOrComp)
+  bool IsClientAuthenticatedToServer(EntityUid clientCompUid, EntityUid serverHostOrComp)
+  bool IsFilePublicAccess(EntityUid serverHostOrComp, VirtualFile file)
+  DataServerDownloadAccessComponent EnsureDownloadAccessComponent(EntityUid serverHostOrComp) // Ensures the DataServer's DataServerDownloadAccessComponent has been seeded with initial...
+  IReadOnlyList<ProtoId<AccessLevelPrototype>> GetRequiredDownloadAccess(EntityUid serverHostOrComp, VirtualFile file)
+  bool SetDownloadAccessRule(EntityUid serverHostOrComp, string filePath, List<ProtoId<AccessLevelPrototype>> tags)
+  bool AddDownloadAccessTag(EntityUid serverHostOrComp, string filePath, ProtoId<AccessLevelPrototype> tag)
+  bool RemoveDownloadAccessTag(EntityUid serverHostOrComp, string filePath, ProtoId<AccessLevelPrototype> tag)
+  bool ClearDownloadAccessRule(EntityUid serverHostOrComp, string filePath)
+  Dictionary<string, List<ProtoId<AccessLevelPrototype>>> GetAllDownloadAccessRules(EntityUid serverHostOrComp)
+  bool IsFileAvailableForDownload(EntityUid serverHostOrComp, string filePath)
+  bool SetFileAvailableForDownload(EntityUid serverHostOrComp, string filePath, bool available)
+  bool IsGpsServiceAvailable(EntityUid originCompUid, out string error) // Checks whether an operational GPS service (GpsService) with an installed ComputerGpsMod...
+  bool TryFindAvailableGpsServer(EntityUid originCompUid, out EntityUid serverUid, out string error) // Resolves an operational GPS service (GpsService) host (local or remote on the network)...
+  List<RepositoryServerInfo> GetOnlineRepositoryServers(EntityUid originCompUid, out string error)
+  bool TryGetOnlineRepositoryServer(EntityUid originCompUid, string? preferredServerGuid, out EntityUid serverUid, out EntityUid serverCompUid, [NotNullWhen(true)] out EntityUid? serverDriveUid, [NotNullWhen(true)] out FileSystemComponent? serverFs, out string error)
+  bool TryGetFirstOnlineRepositoryServer(EntityUid originCompUid, out EntityUid serverUid, out EntityUid serverCompUid, [NotNullWhen(true)] out EntityUid? serverDriveUid, [NotNullWhen(true)] out FileSystemComponent? serverFs, out string error)
+  void EnsureInitialRecordSlotsPrefilled(EntityUid uid, DataServerComponent? srv = null)
+  bool TryFindRecordHostComputer(EntityUid originCompUid, ServerProtocol protocol, string filePath, out EntityUid hostUid, out EntityUid hostCompUid, [NotNullWhen(true)] out EntityUid? hostDriveUid, [NotNullWhen(true)] out FileSystemComponent? hostFs, out string error) // Resolves the online computer-backed network handler (protocol-matching DataServer compu...
+  bool TryFindRecordHostComputer(EntityUid originCompUid, string serviceProtocol, string filePath, out EntityUid hostUid, out EntityUid hostCompUid, [NotNullWhen(true)] out EntityUid? hostDriveUid, [NotNullWhen(true)] out FileSystemComponent? hostFs, out string error)
+  bool TryGetLocalRecordCopyFromHost(EntityUid originCompUid, ServerProtocol protocol, string filePath, EntityUid station, out EntityUid hostCompUid, [NotNullWhen(true)] out DatabaseVirtualFile? localCopy, out string error) // Retrieves a clone of the local record database stored on the network server/router comp...
+  bool TryGetLocalRecordCopyFromHost(EntityUid originCompUid, string serviceProtocol, string filePath, EntityUid station, out EntityUid hostCompUid, [NotNullWhen(true)] out DatabaseVirtualFile? localCopy, out string error)
+  bool TryWriteRecordCopyToHost(EntityUid originCompUid, ServerProtocol protocol, string filePath, DatabaseVirtualFile updatedFile, out EntityUid hostCompUid, out string error) // Writes an updated authoritative record database back to the serving DataServer / Router...
+  bool TryWriteRecordCopyToHost(EntityUid originCompUid, string serviceProtocol, string filePath, DatabaseVirtualFile updatedFile, out EntityUid hostCompUid, out string error)
+  bool TryGetCoreRecordDrive(EntityUid coreRouterHostOrComp, ServerProtocol protocol, out EntityUid hostCompUid, [NotNullWhen(true)] out EntityUid? hostDriveUid, [NotNullWhen(true)] out FileSystemComponent? hostFs) // Locates the best operational DataServer HDD for the Network Core OS to write records to...
+  void EnsureShiftStartPassword(EntityUid serverHostOrComp)
+  bool TryGetDataServer(EntityUid hostOrComp, out Entity<DataServerComponent> server)
+  string GetServerDisplayName(EntityUid serverHostOrComp)
+  bool HasRequiredAppsForService(FileSystemComponent? fs, ServerProtocol protocol)
+  bool HasRequiredAppsForService(FileSystemComponent? fs, string serviceProtocol)
+  bool IsLocalServiceProvider(EntityUid compUid, ServerProtocol protocol)
+  bool IsLocalServiceProvider(EntityUid compUid, string serviceProtocol)
+  EntityUid? GetServerDrive(EntityUid serverUid, out FileSystemComponent? fs)
+## Internals
+  bool HasOperationalGpsHardware(EntityUid compUid)
+  Dictionary<string, string>? BuildLiveRecordSnapshot(string filePath, EntityUid station, out string sourceHash, out string tableName, out string dir, out string name)
+  void OnDataServerMapInit(Entity<DataServerComponent> ent, ref MapInitEvent args)
+  void OnComputerHardwareChanged(Entity<DataServerComponent> ent, ref ComputerHardwareChangedEvent args)
+  void EnforceUniqueNetworkProtocols(Entity<DataServerComponent> ent)
+  void OnServiceRequest(Entity<DataServerComponent> ent, ref DeviceNetworkPacketEvent<ServiceRequestPayload> args)

@@ -1,0 +1,11 @@
+# TriggerOnMobstateChangeSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnMobstateChangeSystem.cs
+Deps: SharedPopupSystem _popup
+Sub: [TriggerOnMobstateChangeComponent] MobStateChangedEvent->OnMobStateChanged, [TriggerOnMobstateChangeComponent] SuicideEvent->OnSuicide
+## Internals
+  void Initialize()
+  void OnMobStateChanged(EntityUid uid, TriggerOnMobstateChangeComponent component, MobStateChangedEvent args)
+  void OnMobStateRelay(EntityUid uid, TriggerOnMobstateChangeComponent component, ImplantRelayEvent<MobStateChangedEvent> args)
+  void OnSuicide(EntityUid uid, TriggerOnMobstateChangeComponent component, SuicideEvent args)
+  void OnSuicideRelay(EntityUid uid, TriggerOnMobstateChangeComponent component, ImplantRelayEvent<SuicideEvent> args)

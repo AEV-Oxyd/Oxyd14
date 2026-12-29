@@ -1,0 +1,11 @@
+# DisposalTaggerSystem | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/Tagger/DisposalTaggerSystem.cs
+Deps: AccessReaderSystem _accessReaderSystem, SharedAudioSystem _audio, SharedDisposalHolderSystem _disposalHolder, SharedUserInterfaceSystem _uiSystem
+Sub: [DisposalTaggerComponent] BeforeDisposalFlushEvent->OnDisposalFlush, [DisposalTaggerComponent] GetDisposalsNextDirectionEvent->OnGetTaggerNextDirection
+## Internals
+  void Initialize()
+  void OnDisposalFlush(Entity<DisposalTaggerComponent> ent, ref BeforeDisposalFlushEvent args)
+  void OnGetTaggerNextDirection(Entity<DisposalTaggerComponent> ent, ref GetDisposalsNextDirectionEvent args)
+  void OnOpenUiAction(Entity<DisposalTaggerComponent> ent, ref DisposalTaggerOpenUiMessage args)
+  void OnUiAction(Entity<DisposalTaggerComponent> ent, ref DisposalTaggerUiActionMessage msg)

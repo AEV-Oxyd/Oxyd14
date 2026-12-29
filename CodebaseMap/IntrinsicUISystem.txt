@@ -1,0 +1,13 @@
+# IntrinsicUISystem | UserInterface
+Files:
+  [Shared] Content.Shared/UserInterface/IntrinsicUISystem.cs
+Deps: SharedActionsSystem _actionsSystem, SharedUserInterfaceSystem _uiSystem
+Sub: [IntrinsicUIComponent] ComponentShutdown->OnShutdown, [IntrinsicUIComponent] MapInitEvent->InitActions, [IntrinsicUIComponent] ToggleIntrinsicUIEvent->OnActionToggle
+Raise: IntrinsicUIOpenAttemptEvent
+## Public
+  bool InteractUI(EntityUid uid, Enum key, IntrinsicUIComponent? iui = null)
+## Internals
+  void Initialize()
+  void OnActionToggle(EntityUid uid, IntrinsicUIComponent component, ToggleIntrinsicUIEvent args)
+  void OnShutdown(EntityUid uid, IntrinsicUIComponent component, ref ComponentShutdown args)
+  void InitActions(EntityUid uid, IntrinsicUIComponent component, MapInitEvent args)

@@ -1,0 +1,9 @@
+# ThrowInsertContainerSystem | Containers
+Files:
+  [Server] Content.Server/Containers/ThrowInsertContainerSystem.cs
+Deps: IAdminLogManager _adminLogger, IRobustRandom _random, SharedAudioSystem _audio, SharedContainerSystem _containerSystem, SharedPopupSystem _popup
+Sub: [ThrowInsertContainerComponent] ThrowHitByEvent->OnThrowCollide
+Raise: BeforeThrowInsertEvent
+## Internals
+  void Initialize()
+  void OnThrowCollide(Entity<ThrowInsertContainerComponent> ent, ref ThrowHitByEvent args)

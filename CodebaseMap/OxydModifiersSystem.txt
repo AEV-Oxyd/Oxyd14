@@ -1,0 +1,23 @@
+# OxydModifiersSystem | _Oxyd/Guns
+Files:
+  [Shared] Content.Shared/_Oxyd/Guns/OxydModifiersSystem.cs
+Deps: EntityWhitelistSystem _whitelist, INetManager _net, ISharedPlayerManager _player, SharedContainerSystem _container, SharedDoAfterSystem _after, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedRadialMenuSystem _radials, SharedToolSystem _tools
+Sub: [OxydAttachmentHolderComponent] AfterInteractUsingEvent->onUse, [OxydAttachmentHolderComponent] ComponentGetState->OnGetState, [OxydAttachmentHolderComponent] ComponentHandleState->OnHandleState, [OxydAttachmentHolderComponent] ComponentInit->onInit, [OxydAttachmentHolderComponent] RemoveAttachmentEvent->onRemove, [OxydAttachmentSpawnerComponent] ComponentStartup->onStart
+Raise: ModifiersUpdatedEvent
+## Public
+  void onStart(Entity<OxydAttachmentSpawnerComponent> ent, ref ComponentStartup args)
+  bool tryGetModifiers(EntityUid target, [NotNullWhen(true)] out CompoundedModifiers? mods)
+  CompoundedModifiers getModifiers(EntityUid target)
+  void onRemove(Entity<OxydAttachmentHolderComponent> holder, ref RemoveAttachmentEvent args)
+  void onUse(Entity<OxydAttachmentHolderComponent> holder, ref AfterInteractUsingEvent args)
+  void onInit(Entity<OxydAttachmentHolderComponent> ent, ref ComponentInit args)
+  List<OxydModifier> getModifiers(Entity<OxydAttachmentHolderComponent> ent, Type filter)
+  List<OxydModifier> getGunModifiers(Entity<OxydAttachmentHolderComponent?> ent)
+  List<OxydModifier> getToolModifiers(Entity<OxydAttachmentHolderComponent?> ent)
+  void updateModifiers(Entity<OxydAttachmentHolderComponent> ent)
+  bool tryAddAttachment(Entity<OxydAttachmentHolderComponent> ent, Entity<OxydAttachmentComponent> attachment, out string errorMsg)
+  bool tryRemoveAttachment(Entity<OxydAttachmentHolderComponent> ent, AttSlot slot, out EntityUid removed, out string errorMsg)
+## Internals
+  void Initialize()
+  void OnGetState(Entity<OxydAttachmentHolderComponent> ent, ref ComponentGetState args)
+  void OnHandleState(Entity<OxydAttachmentHolderComponent> ent, ref ComponentHandleState args)

@@ -1,0 +1,19 @@
+# MovementSpeedModifierSystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/MovementSpeedModifierSystem.cs
+Deps: IConfigurationManager _configManager, IGameTiming _timing, SharedGravitySystem _gravity
+Sub: [MovementSpeedModifierComponent] DownedEvent->OnDowned, [MovementSpeedModifierComponent] MapInitEvent->OnModMapInit, [MovementSpeedModifierComponent] StoodEvent->OnStand
+Raise: RefreshFrictionModifiersEvent
+## Public
+  void CopyComponent(Entity<MovementSpeedModifierComponent?> source, EntityUid target) // Copy this component's datafields from one entity to another. This needs to refresh the...
+  void RefreshMovementModifiers(Entity<MovementSpeedModifierComponent?> ent) // This API method refreshes the movement modifiers for both being weightless and grounded.
+  void RefreshWeightlessModifiers(Entity<MovementSpeedModifierComponent?> ent) // This method refreshes the weightless movement modifiers for an entity.
+  void RefreshMovementSpeedModifiers(Entity<MovementSpeedModifierComponent?> ent) // Refreshes the grounded speed modifiers for an entity.
+  void ChangeBaseSpeed(EntityUid uid, float baseWalkSpeed, float baseSprintSpeed, float acceleration, MovementSpeedModifierComponent? move = null)
+  void RefreshFrictionModifiers(Entity<MovementSpeedModifierComponent?> ent) // Refreshes the grounded friction and acceleration modifiers for an entity.
+  void ChangeBaseFriction(EntityUid uid, float friction, float frictionNoInput, float acceleration, MovementSpeedModifierComponent? move = null)
+## Internals
+  void Initialize()
+  void OnModMapInit(Entity<MovementSpeedModifierComponent> ent, ref MapInitEvent args)
+  void OnDowned(Entity<MovementSpeedModifierComponent> entity, ref DownedEvent args)
+  void OnStand(Entity<MovementSpeedModifierComponent> entity, ref StoodEvent args)

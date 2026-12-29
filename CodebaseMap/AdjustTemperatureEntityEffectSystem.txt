@@ -1,0 +1,6 @@
+# AdjustTemperatureEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/AdjustTemperatureEntityEffectsSystem.cs
+Deps: SharedTemperatureSystem _temperature
+## Internals
+  [protected] void Effect(Entity<TemperatureComponent> entity, ref EntityEffectEvent<AdjustTemperature> args)

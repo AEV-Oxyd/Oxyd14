@@ -1,0 +1,14 @@
+# CriminalRecordsHackerSystem (CriminalRecordsHackerSystem, SharedCriminalRecordsHackerSystem) | CriminalRecords
+Files:
+  [Shared] Content.Shared/CriminalRecords/Systems/SharedCriminalRecordsHackerSystem.cs
+  [Server] Content.Server/CriminalRecords/Systems/CriminalRecordsHackerSystem.cs
+Deps: ChatSystem _chat, CriminalRecordsSystem _criminalRecords, IRobustRandom _random, ServerStationSystem _station, SharedDoAfterSystem _doAfter, SharedNinjaGlovesSystem _gloves, StationRecordsSystem _records
+Sub: [CriminalRecordsHackerComponent] BeforeInteractHandEvent->OnBeforeInteractHand, [CriminalRecordsHackerComponent] CriminalRecordsHackDoAfterEvent->OnDoAfter
+Raise: CriminalRecordsHackedEvent
+## Internals
+[Shared]
+  void Initialize()
+  void OnBeforeInteractHand(Entity<CriminalRecordsHackerComponent> ent, ref BeforeInteractHandEvent args)
+[Server]
+  void Initialize()
+  void OnDoAfter(Entity<CriminalRecordsHackerComponent> ent, ref CriminalRecordsHackDoAfterEvent args)

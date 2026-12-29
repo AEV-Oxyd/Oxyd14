@@ -1,0 +1,6 @@
+# PlantChangeStatEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Botany/PlantAttributes/PlantChangeStatEntityEffectSystem.cs
+Deps: IRobustRandom _random, PlantHolderSystem _plantHolder, SharedEntityEffectsSystem _entityEffects
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantChangeStat> args)

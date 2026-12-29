@@ -1,0 +1,16 @@
+# LightBehaviorSystem | Light
+Files:
+  [Client] Content.Client/Light/EntitySystems/LightBehaviorSystem.cs
+Deps: AnimationPlayerSystem _player, IRobustRandom _random
+Sub: [LightBehaviourComponent] AnimationCompletedEvent->OnBehaviorAnimationCompleted, [LightBehaviourComponent] ComponentStartup->OnLightStartup
+## Public
+  void StartLightBehaviour(Entity<LightBehaviourComponent?> entity, string id = "") // Start animating a light behaviour with the specified ID. If the specified ID is empty,...
+  void StopLightBehaviour(Entity<LightBehaviourComponent> entity, string id = "", bool removeBehaviour = false, bool resetToOriginalSettings = false) // If any light behaviour with the specified ID is animating, then stop it. If no ID is sp...
+  bool HasRunningBehaviours(Entity<LightBehaviourComponent> entity) // Checks if at least one behaviour is running.
+  void AddNewLightBehaviour(Entity<LightBehaviourComponent> entity, LightBehaviourAnimationTrack behaviour, bool playImmediately = true) // Add a new light behaviour to the component and start it immediately unless otherwise sp...
+## Internals
+  void Initialize()
+  void OnBehaviorAnimationCompleted(EntityUid uid, LightBehaviourComponent component, AnimationCompletedEvent args)
+  void OnLightStartup(Entity<LightBehaviourComponent> entity, ref ComponentStartup args)
+  void CopyLightSettings(Entity<LightBehaviourComponent> entity, string property)
+  void ResetToOriginalSettings(Entity<LightBehaviourComponent, PointLightComponent?> entity)

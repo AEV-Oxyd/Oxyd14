@@ -1,0 +1,17 @@
+# SlidingSystem | Slippery
+Files:
+  [Shared] Content.Shared/Slippery/SlidingSystem.cs
+Deps: MovementSpeedModifierSystem _speedModifierSystem, SharedPhysicsSystem _physics
+Queries: SlipperyComponent _slipperyQuery
+Sub: [SlidingComponent] ComponentInit->OnComponentInit, [SlidingComponent] ComponentShutdown->OnComponentShutdown, [SlidingComponent] EndCollideEvent->OnEndCollide, [SlidingComponent] RefreshFrictionModifiersEvent->OnRefreshFrictionModifiers, [SlidingComponent] ShooterImpulseEvent->ShooterImpulseEvent, [SlidingComponent] StartCollideEvent->OnStartCollide, [SlidingComponent] StoodEvent->OnStand, [SlidingComponent] ThrowerImpulseEvent->OnThrowerImpulse
+## Internals
+  void Initialize()
+  void OnComponentInit(Entity<SlidingComponent> entity, ref ComponentInit args)
+  void OnComponentShutdown(Entity<SlidingComponent> entity, ref ComponentShutdown args)
+  void OnStand(EntityUid uid, SlidingComponent component, ref StoodEvent args)
+  void OnStartCollide(Entity<SlidingComponent> entity, ref StartCollideEvent args)
+  void OnEndCollide(Entity<SlidingComponent> entity, ref EndCollideEvent args)
+  bool CalculateSlidingModifier(Entity<SlidingComponent, PhysicsComponent?> entity, EntityUid? ignore = null)
+  void OnRefreshFrictionModifiers(Entity<SlidingComponent> entity, ref RefreshFrictionModifiersEvent args)
+  void OnThrowerImpulse(Entity<SlidingComponent> entity, ref ThrowerImpulseEvent args)
+  void ShooterImpulseEvent(Entity<SlidingComponent> entity, ref ShooterImpulseEvent args)

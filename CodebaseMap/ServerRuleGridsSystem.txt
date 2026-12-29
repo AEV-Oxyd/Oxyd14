@@ -1,0 +1,6 @@
+# ServerRuleGridsSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/ServerRuleGridsSystem.cs
+Sub: GridSplitEvent->OnGridSplit
+## Internals
+  void OnGridSplit(ref GridSplitEvent args)

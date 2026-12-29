@@ -1,0 +1,16 @@
+# TechnologyDiskSystem | Research
+Files:
+  [Shared] Content.Shared/Research/TechnologyDisk/Systems/TechnologyDiskSystem.cs
+Deps: IRobustRandom _random, NameModifierSystem _nameModifier, SharedAppearanceSystem _appearance, SharedLatheSystem _lathe, SharedPopupSystem _popup, SharedResearchSystem _research
+Sub: [TechnologyDiskComponent] AfterInteractEvent->OnAfterInteract, [TechnologyDiskComponent] ExaminedEvent->OnExamine, [TechnologyDiskComponent] MapInitEvent->OnMapInit, [TechnologyDiskComponent] PriceCalculationEvent->OnPriceCalculation, [TechnologyDiskComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<TechnologyDiskComponent> ent, ref MapInitEvent args)
+  void TryPickAndSetRecipe(Entity<TechnologyDiskComponent> ent)
+  void TrySetVisuals(Entity<TechnologyDiskComponent> ent)
+  void TrySetTierVisuals(Entity<TechnologyDiskComponent> ent)
+  void TrySetDisciplineVisuals(Entity<TechnologyDiskComponent> ent)
+  void OnAfterInteract(Entity<TechnologyDiskComponent> ent, ref AfterInteractEvent args)
+  void OnExamine(Entity<TechnologyDiskComponent> ent, ref ExaminedEvent args)
+  void OnPriceCalculation(Entity<TechnologyDiskComponent> ent, ref PriceCalculationEvent args)
+  void OnRefreshNameModifiers(Entity<TechnologyDiskComponent> entity, ref RefreshNameModifiersEvent args)

@@ -1,0 +1,8 @@
+# AccessStealerSystem | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/AccessStealerSystem.cs
+Deps: LockSystem _lock, SharedPopupSystem _popup
+Queries: AccessComponent _accessQuery, IdCardComponent _idCardQuery
+Sub: [AccessStealerComponent] AfterInteractEvent->OnAfterInteract
+## Internals
+  void OnAfterInteract(Entity<AccessStealerComponent> ent, ref AfterInteractEvent args)

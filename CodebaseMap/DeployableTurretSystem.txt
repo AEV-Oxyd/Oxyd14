@@ -1,0 +1,42 @@
+# DeployableTurretSystem (DeployableTurretSystem, SharedDeployableTurretSystem) | Turrets
+Files:
+  [Shared] Content.Shared/Turrets/SharedDeployableTurretSystem.cs
+  [Server] Content.Server/Turrets/DeployableTurretSystem.cs
+  [Client] Content.Client/Turrets/DeployableTurretSystem.cs
+Deps: AccessReaderSystem _accessReader, AnimationPlayerSystem _animation, AppearanceSystem _appearance, BatteryWeaponFireModesSystem _fireModes, DamageableSystem _damageable, DeviceNetworkSystem _deviceNetwork, HTNSystem _htn, IGameTiming _timing, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedWiresSystem _wires, SpriteSystem _sprite, TurretTargetSettingsSystem _turretTargetingSettings, UseDelaySystem _useDelay
+Queries: DeviceNetworkComponent _deviceQuery
+Sub: [DeployableTurretComponent] ActivateInWorldEvent->OnActivate, [DeployableTurretComponent] AmmoShotEvent->OnAmmoShot, [DeployableTurretComponent] AnimationCompletedEvent->OnAnimationCompleted, [DeployableTurretComponent] AppearanceChangeEvent->OnAppearanceChange, [DeployableTurretComponent] AttemptChangePanelEvent->OnAttemptChangeWirePanelWire, [DeployableTurretComponent] BeforeBroadcastAttemptEvent->OnBeforeBroadcast, [DeployableTurretComponent] BreakageEventArgs->OnBroken, [DeployableTurretComponent] ChargeChangedEvent->OnChargeChanged, [DeployableTurretComponent] ComponentInit->OnComponentInit, [DeployableTurretComponent] DeviceNetworkPacketEvent<TurretControllerRequestPayload>->OnRequest, [DeployableTurretComponent] DeviceNetworkPacketEvent<TurretControllerSetAccessPayload>->OnSetAccess, [DeployableTurretComponent] DeviceNetworkPacketEvent<TurretControllerSetArmamentPayload>->OnSetArmament, [DeployableTurretComponent] PowerChangedEvent->OnPowerChanged, [DeployableTurretComponent] RepairedEvent->OnRepaired
+Raise: GetAmmoCountEvent
+## Public
+  bool TryToggleState(Entity<DeployableTurretComponent> ent, EntityUid? user = null)
+  bool TrySetState(Entity<DeployableTurretComponent> ent, bool enabled, EntityUid? user = null)
+  [protected] void SetState(Entity<DeployableTurretComponent> ent, bool enabled, EntityUid? user = null)
+  bool HasAmmo(Entity<DeployableTurretComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetVerb(Entity<DeployableTurretComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnActivate(Entity<DeployableTurretComponent> ent, ref ActivateInWorldEvent args)
+  void OnAttemptChangeWirePanelWire(Entity<DeployableTurretComponent> ent, ref AttemptChangePanelEvent args)
+[Server]
+  void Initialize()
+  void OnAmmoShot(Entity<DeployableTurretComponent> ent, ref AmmoShotEvent args)
+  void OnChargeChanged(Entity<DeployableTurretComponent> ent, ref ChargeChangedEvent args)
+  void OnPowerChanged(Entity<DeployableTurretComponent> ent, ref PowerChangedEvent args)
+  void OnBroken(Entity<DeployableTurretComponent> ent, ref BreakageEventArgs args)
+  void OnRepaired(Entity<DeployableTurretComponent> ent, ref RepairedEvent args)
+  void OnSetArmament(Entity<DeployableTurretComponent> ent, ref DeviceNetworkPacketEvent<TurretControllerSetArmamentPayload> args)
+  void OnSetAccess(Entity<DeployableTurretComponent> ent, ref DeviceNetworkPacketEvent<TurretControllerSetAccessPayload> args)
+  void OnRequest(Entity<DeployableTurretComponent> ent, ref DeviceNetworkPacketEvent<TurretControllerRequestPayload> args)
+  void OnBeforeBroadcast(Entity<DeployableTurretComponent> ent, ref BeforeBroadcastAttemptEvent args)
+  void SendStateUpdateToDeviceNetwork(Entity<DeployableTurretComponent> ent)
+  [protected] void SetState(Entity<DeployableTurretComponent> ent, bool enabled, EntityUid? user = null)
+  void UpdateAmmoStatus(Entity<DeployableTurretComponent> ent)
+  DeployableTurretState GetTurretState(Entity<DeployableTurretComponent> ent, DestructibleComponent? destructable = null, HTNComponent? htn = null)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void OnComponentInit(Entity<DeployableTurretComponent> ent, ref ComponentInit args)
+  void OnAnimationCompleted(Entity<DeployableTurretComponent> ent, ref AnimationCompletedEvent args)
+  void OnAppearanceChange(Entity<DeployableTurretComponent> ent, ref AppearanceChangeEvent args)
+  void UpdateVisuals(Entity<DeployableTurretComponent> ent, DeployableTurretState state, SpriteComponent sprite, AnimationPlayerComponent? animPlayer = null)

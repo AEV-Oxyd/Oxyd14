@@ -1,0 +1,10 @@
+# ApcNetworkSystem | DeviceNetwork
+Files:
+  [Server] Content.Server/DeviceNetwork/Systems/ApcNetworkSystem.cs
+Deps: NodeContainerSystem _nodeContainer
+Sub: [ApcNetworkComponent] BeforePacketSentEvent->OnBeforePacketSent, [ApcNetworkComponent] ProviderConnectedEvent->OnProviderConnected, [ApcNetworkComponent] ProviderDisconnectedEvent->OnProviderDisconnected
+## Internals
+  void Initialize()
+  void OnBeforePacketSent(Entity<ApcNetworkComponent> ent, ref BeforePacketSentEvent args)
+  void OnProviderConnected(EntityUid uid, ApcNetworkComponent component, ExtensionCableSystem.ProviderConnectedEvent args)
+  void OnProviderDisconnected(EntityUid uid, ApcNetworkComponent component, ExtensionCableSystem.ProviderDisconnectedEvent args)

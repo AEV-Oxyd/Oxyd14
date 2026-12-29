@@ -1,0 +1,7 @@
+# PassiveDamageSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/PassiveDamageSystem.cs
+Deps: DamageableSystem _damageable, IGameTiming _timing
+Sub: [PassiveDamageComponent] DamageDealtEvent->OnDamageTaken
+## Internals
+  void OnDamageTaken(Entity<PassiveDamageComponent> ent, ref DamageDealtEvent args)

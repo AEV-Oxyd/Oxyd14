@@ -1,0 +1,8 @@
+# MailFraudObjectiveSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/MailFraudObjectiveSystem.cs
+Deps: CounterConditionSystem _counterCondition, FingerprintReaderSystem _fingerprintReader, MindSystem _mind
+Sub: [DeliveryComponent] DeliveryOpenedEvent->OnDeliveryOpened
+## Internals
+  void Initialize()
+  void OnDeliveryOpened(Entity<DeliveryComponent> ent, ref DeliveryOpenedEvent args)

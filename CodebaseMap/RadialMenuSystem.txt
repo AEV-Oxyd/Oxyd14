@@ -1,0 +1,6 @@
+# RadialMenuSystem (SharedRadialMenuSystem) | _Oxyd/Framework
+Files:
+  [Shared] Content.Shared/_Oxyd/Framework/RadialMenu/SharedRadialMenuSystem.cs
+Deps: IGameTiming _timing
+## Public
+  Guid? ShowRadial(ICommonSession player, List<NetEntity> entities, Action<RadialItemSelection> callback, EntityUid? target = null, Action? onCancel = null) // Helper to show a radial menu with entity icons.

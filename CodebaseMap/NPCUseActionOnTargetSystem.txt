@@ -1,0 +1,11 @@
+# NPCUseActionOnTargetSystem | NPC
+Files:
+  [Server] Content.Server/NPC/Systems/NPCUseActionOnTargetSystem.cs
+Deps: SharedActionsSystem _actions
+Sub: [NPCUseActionOnTargetComponent] MapInitEvent->OnMapInit
+## Public
+  bool TryUseTentacleAttack(Entity<NPCUseActionOnTargetComponent?> user, EntityUid target)
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<NPCUseActionOnTargetComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)

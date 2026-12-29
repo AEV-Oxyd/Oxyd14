@@ -1,0 +1,6 @@
+# XAEDamageInAreaSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAE/XAEDamageInAreaSystem.cs
+Deps: DamageableSystem _damageable, EntityLookupSystem _lookup, EntityWhitelistSystem _whitelistSystem, IGameTiming _timing
+## Internals
+  [protected] void OnActivated(Entity<XAEDamageInAreaComponent> ent, ref XenoArtifactNodeActivatedEvent args)

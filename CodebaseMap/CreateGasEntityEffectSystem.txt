@@ -1,0 +1,6 @@
+# CreateGasEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Atmos/CreateGasEntityEffectSystem.cs
+Deps: AtmosphereSystem _atmosphere
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<CreateGas> args)

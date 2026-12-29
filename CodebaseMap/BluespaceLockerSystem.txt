@@ -1,0 +1,18 @@
+# BluespaceLockerSystem | Storage
+Files:
+  [Server] Content.Server/Storage/EntitySystems/BluespaceLockerSystem.cs
+Deps: ContainerAirSystem _containerAir, EntityStorageSystem _entityStorage, ExplosionSystem _explosionSystem, IGameTiming _timing, IRobustRandom _robustRandom, LockSystem _lockSystem, SharedContainerSystem _containerSystem, SharedDoAfterSystem _doAfterSystem, SharedTransformSystem _transformSystem, WeldableSystem _weldableSystem
+Sub: [BluespaceLockerComponent] BluespaceLockerDoAfterEvent->OnDoAfter, [BluespaceLockerComponent] ComponentStartup->OnStartup, [BluespaceLockerComponent] StorageAfterCloseEvent->PostClose, [BluespaceLockerComponent] StorageBeforeOpenEvent->PreOpen
+## Public
+  void BluespaceEffect(EntityUid effectTargetUid, BluespaceLockerComponent effectSourceComponent, BluespaceLockerComponent? effectTargetComponent, bool bypassLimit = false)
+## Internals
+  void OnStartup(EntityUid uid, BluespaceLockerComponent component, ComponentStartup args)
+  void PreOpen(EntityUid uid, BluespaceLockerComponent component, ref StorageBeforeOpenEvent args)
+  bool ValidLink(EntityUid locker, EntityUid link, BluespaceLockerComponent lockerComponent, bool intendToLink = false)
+  bool AccessMatch(IReadOnlyCollection<HashSet<ProtoId<AccessLevelPrototype>>>? a, IReadOnlyCollection<HashSet<ProtoId<AccessLevelPrototype>>>? b)
+  bool ValidAutolink(EntityUid locker, EntityUid link, BluespaceLockerComponent lockerComponent)
+  void PostClose(EntityUid uid, BluespaceLockerComponent component, ref StorageAfterCloseEvent args)
+  void OnDoAfter(Entity<BluespaceLockerComponent> ent, ref BluespaceLockerDoAfterEvent args)
+  void PostClose(EntityUid uid, BluespaceLockerComponent component, bool doDelay = true)
+  void TransferGas(EntityUid uid, EntityUid target, BluespaceLockerComponent component)
+  void DestroyAfterLimit(EntityUid uid, BluespaceLockerComponent component, int transportedEntities)

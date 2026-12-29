@@ -1,0 +1,6 @@
+# RejuvenateOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/RejuvenateOnTriggerSystem.cs
+Deps: RejuvenateSystem _rejuvenate
+## Internals
+  [protected] void OnTrigger(Entity<RejuvenateOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

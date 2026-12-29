@@ -1,0 +1,6 @@
+# PlantMutateChemicalsEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantMutateChemicalsEntityEffectSystem.cs
+Deps: PlantChemicalsSystem _plantChemicals
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantMutateChemicals> args)

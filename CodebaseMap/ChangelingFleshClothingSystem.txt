@@ -1,0 +1,14 @@
+# ChangelingFleshClothingSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingFleshClothingSystem.cs
+Deps: AlertsSystem _alerts, INetManager _net, InventorySystem _inventory, SharedChameleonClothingSystem _chameleonClothing
+Sub: [ChangelingFleshClothingAbilityComponent] AfterChangelingTransformEvent->OnAfterChangelingTransform, [ChangelingFleshClothingAbilityComponent] BeforeChangelingTransformEvent->OnBeforeChangelingTransform, [ChangelingFleshClothingAbilityComponent] MapInitEvent->OnMapInit, [ChangelingFleshClothingAbilityComponent] ToggleFleshClothingEvent->OnToggle
+## Public
+  void RemoveRedundantFleshClothing(Entity<InventoryComponent?> target, Entity<InventoryComponent?> original) // Removes any flesh clothing items the target is wearing in slots the original does not h...
+  void SpawnAndTransformClothing(Entity<InventoryComponent?> target, Entity<InventoryComponent?> original, Dictionary<string, EntProtoId> clothingPrototypes) // Spawns the given clothing items into empty inventory slots. If the item has and then it...
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<ChangelingFleshClothingAbilityComponent> ent, ref MapInitEvent args)
+  void OnToggle(Entity<ChangelingFleshClothingAbilityComponent> ent, ref ToggleFleshClothingEvent args)
+  void OnBeforeChangelingTransform(Entity<ChangelingFleshClothingAbilityComponent> ent, ref BeforeChangelingTransformEvent args)
+  void OnAfterChangelingTransform(Entity<ChangelingFleshClothingAbilityComponent> ent, ref AfterChangelingTransformEvent args)

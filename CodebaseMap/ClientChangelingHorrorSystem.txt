@@ -1,0 +1,7 @@
+# ClientChangelingHorrorSystem | Changeling
+Files:
+  [Client] Content.Client/Changeling/Systems/ClientChangelingHorrorSystem.cs
+Deps: IGameTiming _timing
+Sub: [ChangelingHorrorComponent] GetGenericAlertCounterAmountEvent->OnGetCounterAmount
+## Internals
+  void OnGetCounterAmount(Entity<ChangelingHorrorComponent> ent, ref GetGenericAlertCounterAmountEvent args)

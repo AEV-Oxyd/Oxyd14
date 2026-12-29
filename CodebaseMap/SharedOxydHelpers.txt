@@ -1,0 +1,13 @@
+# SharedOxydHelpers | _Oxyd/Framework
+Files:
+  [Shared] Content.Shared/_Oxyd/Framework/OxydHelpers.cs
+Deps: EntityWhitelistSystem _whitelistSystem, IConfigurationManager _config, SharedContainerSystem containers
+## Public
+  float getRangeToPvsMultiplier(float range)
+  List<EntityUid> extractEntitities(object? variable, List<EntityUid>? lst)
+  HashSet<Entity<T>> GetChildrenWithComp<T>(EntityUid uid)
+  bool GetParentWithComp<T>(EntityUid uid,[NotNullWhen(true)] out Entity<T>? ent)
+  bool checkIntersect(Vector2 p, Box2Rotated b)
+  Box2 buildWorldBox(float x1, float y1, float x2, float y2)
+  List<ItemSlot> GetValidSlots(EntityUid item, Entity<ItemSlotsComponent?> target) // Returns a list of ItemSlots that the given item can be inserted into, checking ONLY whi...
+  bool IsSlotValid(EntityUid item, ItemSlot slot)

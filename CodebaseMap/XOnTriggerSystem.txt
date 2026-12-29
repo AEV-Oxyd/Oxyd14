@@ -1,0 +1,7 @@
+# XOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/SharedTriggerSystems.cs
+Sub: [T] TriggerEvent->OnTrigger
+## Internals
+  void Initialize()
+  void OnTrigger(Entity<T> ent, ref TriggerEvent args)

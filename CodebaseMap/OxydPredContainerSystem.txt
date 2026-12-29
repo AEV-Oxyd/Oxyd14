@@ -1,0 +1,34 @@
+# OxydPredContainerSystem | _Oxyd/Framework
+Files:
+  [Shared] Content.Shared/_Oxyd/Framework/PredictedContainers/OxydPredContainerSystem.cs
+Deps: IGameTiming GameTime, INetManager _net, SharedContainerSystem _containers, SharedHandsSystem _hands, SharedTransformSystem TransformSys
+Sub: [OxydPredContComponent] ComponentGetState->GetState, [OxydPredContComponent] ComponentHandleState->HandleState, [OxydPredContComponent] EntInsertedIntoContainerMessage->OnContInserted, [OxydPredContComponent] EntRemovedFromContainerMessage->OnContRemoved
+Raise: PredContRemoved, PredContStateReset
+## Public
+  [protected] NetEntity GetLocalActorNetEntity()
+  [protected] GameTick GetStateExpiryReferenceTick()
+  [protected] void OnPendingOpRecorded(EntityUid uid)
+  [protected] void ReplayDuePendingOps(EntityUid uid, OxydContainer container, GameTick maxTickInclusive)
+  void OnContRemoved(EntityUid uid, OxydPredContComponent comp, EntRemovedFromContainerMessage args)
+  void OnContInserted(EntityUid uid, OxydPredContComponent comp, EntInsertedIntoContainerMessage args)
+  void GetState(Entity<OxydPredContComponent> ent, ref ComponentGetState args)
+  void HandleState(Entity<OxydPredContComponent> ent, ref ComponentHandleState args)
+  OxydContainer EnsureContainer(EntityUid entity, string key, int? capacity = null)
+  bool GetContainer(EntityUid uid, string key, [NotNullWhen(true)] out OxydContainer? cont)
+  void SetContainerCapacity(EntityUid uid, string key, int? capacity = null)
+  bool TryInsertEntity(EntityUid uid, string key, EntityUid target, ContainerOpMode mode = ContainerOpMode.Predicted, int? targetIndex = null, uint opId = 0, EntityUid? actor = null)
+  bool TryInsertEntity(EntityUid uid, OxydContainer container, EntityUid target, ContainerOpMode mode = ContainerOpMode.Predicted, int? targetIndex = null, uint opId = 0, EntityUid? actor = null)
+  bool TryRemoveEntity(EntityUid uid, string key, EntityUid target, ContainerOpMode mode = ContainerOpMode.Predicted, bool consumeDelete = false, uint opId = 0, bool reparent = true, EntityUid? actor = null)
+  bool TryRemoveEntity(EntityUid uid, OxydContainer container, EntityUid target, ContainerOpMode mode = ContainerOpMode.Predicted, bool consumeDelete = false, uint opId = 0, bool reparent = true, EntityUid? actor = null)
+  bool TryTransferEntity(EntityUid fromUid, string fromKey, EntityUid toUid, string toKey, EntityUid target, ContainerOpMode mode = ContainerOpMode.Predicted, int? targetIndex = null, uint opId = 0, EntityUid? actor = null)
+  bool TryTransferEntity(EntityUid fromUid, OxydContainer fromContainer, EntityUid toUid, OxydContainer toContainer, EntityUid target, ContainerOpMode mode = ContainerOpMode.Predicted, int? targetIndex = null, uint opId = 0, EntityUid? actor = null)
+  void AckClientOp(EntityUid uid, EntityUid actorEntity, uint opId, string? key = null)
+  void ForceResync(EntityUid uid, string? key = null)
+## Internals
+  void Initialize()
+  [protected] bool DetachAndRemoveForConsume(EntityUid target, BaseContainer mirror)
+  void RebuildContainedFromServerSnapshot(EntityUid owner, OxydContainer local, EntityUid? forceInclude = null)
+  void RecordServerPredictedMutation(OxydContainer cont, EntityUid? actor)
+  void ApplyAck(OxydContainer cont, NetEntity netActor, uint opId)
+  void RecordPendingOp(EntityUid uid, OxydContainer container, PendingContainerOp op)
+  bool ListsEqual(List<NetEntity> a, List<NetEntity> b)

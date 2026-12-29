@@ -1,0 +1,42 @@
+# ClientRemoteScreenSystem | _Oxyd/Computers
+Files:
+  [Client] Content.Client/_Oxyd/Computers/ScreenSharing/ClientRemoteScreenSystem.cs
+Deps: IPlayerManager _player, IUserInterfaceManager _uiManager
+Sub: LocalPlayerDetachedEvent->OnLocalPlayerDetached, RemoteScreenBringToFrontEvent->OnRemoteScreenBringToFront, [EmbeddedComputerHostComponent] EmbeddedComputerHostActivatedEvent->OnHostActivated, [UserInterfaceComponent] ActivateInWorldEvent->OnActivateInWorld, [UserInterfaceComponent] GetVerbsEvent<ActivationVerb>->OnGetActivationVerbs, [UserInterfaceComponent] UseInHandEvent->OnUseInHand
+Raise: RemoteScreenLocalWindowStateEvent
+## Public
+  LayoutContainer? GetExistingOffscreenStash()
+  LayoutContainer GetOrCreateOffscreenStash(IUserInterfaceManager? uiManager = null)
+  void RegisterTarget(RemoteScreenView.RemoteBuiTarget target)
+  void UnregisterTarget(RemoteScreenView.RemoteBuiTarget target)
+  void RegisterTargetUid(EntityUid uid, RemoteScreenView.RemoteBuiTarget target)
+  void UnregisterTargetUid(EntityUid uid, RemoteScreenView.RemoteBuiTarget target)
+  void RegisterTargetWindow(BaseWindow window, RemoteScreenView.RemoteBuiTarget target)
+  void UnregisterTargetWindow(BaseWindow window, RemoteScreenView.RemoteBuiTarget target)
+  bool TryGetForEntity(EntityUid uid, out RemoteScreenView.RemoteBuiTarget target)
+  bool TryBringTargetToScreen(EntityUid uid)
+  bool TryHandleWindowClose(BaseWindow window)
+  void RegisterPipSurface(string guid, PipScreenSurface surface)
+  void UnregisterPipSurface(string guid, PipScreenSurface surface)
+  PipScreenSurface? ResolvePipSurface(Control requester, string? deviceGuid)
+  void InvalidatePipDevice(string? deviceGuid, int cascadeBounces = 3)
+  void InvalidateAllPipSurfaces(int cascadeBounces = 2)
+  void BeginPipUiFrame()
+  void DeferPipDispose(IRenderTexture? target)
+  void FlushDeferredPipDisposals()
+  bool CanCapturePip(Control control, string? guid)
+  void RenderPipToTarget(IRenderHandle renderHandle, IRenderTexture writeTarget, Control control, string? captureGuid)
+  void NotifyLocalWindowState(NetEntity targetEntity, bool isOpenOnScreen)
+## Internals
+  void FrameUpdate(float frameTime)
+  void Shutdown()
+  void SyncAllTargets()
+  void OnLocalPlayerDetached(LocalPlayerDetachedEvent args)
+  void ClearClientTargetTracking()
+  void OnPipCaptureRender()
+  bool TryBringRemoteTargetToScreen(EntityUid uid)
+  void OnRemoteScreenBringToFront(RemoteScreenBringToFrontEvent ev)
+  void OnActivateInWorld(EntityUid uid, UserInterfaceComponent comp, ActivateInWorldEvent args)
+  void OnUseInHand(EntityUid uid, UserInterfaceComponent comp, UseInHandEvent args)
+  void OnHostActivated(Entity<EmbeddedComputerHostComponent> ent, ref EmbeddedComputerHostActivatedEvent args)
+  void OnGetActivationVerbs(EntityUid uid, UserInterfaceComponent comp, GetVerbsEvent<ActivationVerb> args)

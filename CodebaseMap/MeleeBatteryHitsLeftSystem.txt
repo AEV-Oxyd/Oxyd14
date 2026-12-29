@@ -1,0 +1,12 @@
+# MeleeBatteryHitsLeftSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Melee/MeleeBatteryHitsLeftSystem.cs
+Deps: SharedBatterySystem _battery
+Queries: MeleeBatteryHitsLeftComponent _query
+Sub: [MeleeBatteryHitsLeftComponent] ExaminedEvent->OnExamined, [MeleeBatteryHitsLeftComponent] MapInitEvent->OnInit
+Raise: ModifyHitPowerCostEvent
+## Public
+  void UpdateHitPowerCost(Entity<MeleeBatteryHitsLeftComponent?> ent) // Updates how much battery power it costs to hit with this weapon.
+## Internals
+  void OnInit(Entity<MeleeBatteryHitsLeftComponent> ent, ref MapInitEvent args)
+  void OnExamined(Entity<MeleeBatteryHitsLeftComponent> ent, ref ExaminedEvent args)

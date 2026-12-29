@@ -1,0 +1,9 @@
+# FlippableClothingVisualizerSystem | Clothing
+Files:
+  [Client] Content.Client/Clothing/FlippableClothingVisualizerSystem.cs
+Deps: SharedItemSystem _itemSys
+Sub: [FlippableClothingVisualsComponent] FoldedEvent->OnFolded, [FlippableClothingVisualsComponent] GetEquipmentVisualsEvent->OnGetVisuals
+## Internals
+  void Initialize()
+  void OnFolded(Entity<FlippableClothingVisualsComponent> ent, ref FoldedEvent args)
+  void OnGetVisuals(Entity<FlippableClothingVisualsComponent> ent, ref GetEquipmentVisualsEvent args)

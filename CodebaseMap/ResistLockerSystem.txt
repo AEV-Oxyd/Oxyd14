@@ -1,0 +1,10 @@
+# ResistLockerSystem | Resist
+Files:
+  [Server] Content.Server/Resist/ResistLockerSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, EntityStorageSystem _entityStorage, LockSystem _lockSystem, PopupSystem _popupSystem, SharedDoAfterSystem _doAfterSystem, WeldableSystem _weldable
+Sub: [ResistLockerComponent] ContainerRelayMovementEntityEvent->OnRelayMovement, [ResistLockerComponent] ResistLockerDoAfterEvent->OnDoAfter
+## Internals
+  void Initialize()
+  void OnRelayMovement(EntityUid uid, ResistLockerComponent component, ref ContainerRelayMovementEntityEvent args)
+  void AttemptResist(EntityUid user, EntityUid target, EntityStorageComponent? storageComponent = null, ResistLockerComponent? resistLockerComponent = null)
+  void OnDoAfter(EntityUid uid, ResistLockerComponent component, DoAfterEvent args)

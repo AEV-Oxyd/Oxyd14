@@ -1,0 +1,8 @@
+# EntityEffectActionSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/EntityEffectActionSystem.cs
+Deps: SharedEntityEffectsSystem _effects
+Sub: [EntityEffectActionComponent] EntityEffectActionEvent->OnEntityEffectAction, [EntityEffectActionComponent] EntityEffectInstantActionEvent->OnEntityEffectInstantAction
+## Internals
+  void OnEntityEffectInstantAction(Entity<EntityEffectActionComponent> ent, ref EntityEffectInstantActionEvent args)
+  void OnEntityEffectAction(Entity<EntityEffectActionComponent> ent, ref EntityEffectActionEvent args)

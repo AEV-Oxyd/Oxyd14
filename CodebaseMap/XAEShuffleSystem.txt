@@ -1,0 +1,7 @@
+# XAEShuffleSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEShuffleSystem.cs
+Deps: EntityLookupSystem _lookup, IRobustRandom _random, SharedTransformSystem _xform
+Queries: MobStateComponent _mobState
+## Internals
+  [protected] void OnActivated(Entity<XAEShuffleComponent> ent, ref XenoArtifactNodeActivatedEvent args)

@@ -1,0 +1,8 @@
+# AntagRandomObjectivesSystem | Antag
+Files:
+  [Server] Content.Server/Antag/AntagRandomObjectivesSystem.cs
+Deps: IRobustRandom _random, ObjectivesSystem _objectives, SharedMindSystem _mind
+Sub: [AntagRandomObjectivesComponent] AfterAntagEntitySelectedEvent->OnAntagSelected
+## Internals
+  void Initialize()
+  void OnAntagSelected(Entity<AntagRandomObjectivesComponent> ent, ref AfterAntagEntitySelectedEvent args)

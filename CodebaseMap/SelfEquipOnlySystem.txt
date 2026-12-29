@@ -1,0 +1,9 @@
+# SelfEquipOnlySystem | Inventory
+Files:
+  [Shared] Content.Shared/Inventory/SelfEquipOnlySystem.cs
+Deps: ActionBlockerSystem _actionBlocker
+Sub: [SelfEquipOnlyComponent] BeingEquippedAttemptEvent->OnBeingEquipped, [SelfEquipOnlyComponent] BeingUnequippedAttemptEvent->OnBeingUnequipped
+## Internals
+  void Initialize()
+  void OnBeingEquipped(Entity<SelfEquipOnlyComponent> ent, ref BeingEquippedAttemptEvent args)
+  void OnBeingUnequipped(Entity<SelfEquipOnlyComponent> ent, ref BeingUnequippedAttemptEvent args)

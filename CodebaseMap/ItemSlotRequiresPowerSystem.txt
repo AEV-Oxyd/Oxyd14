@@ -1,0 +1,8 @@
+# ItemSlotRequiresPowerSystem | Power
+Files:
+  [Shared] Content.Shared/Power/EntitySystems/ItemSlotRequiresPowerSystem.cs
+Deps: SharedPowerReceiverSystem _receiver
+Sub: [ItemSlotRequiresPowerComponent] ItemSlotInsertAttemptEvent->OnInsertAttempt
+## Internals
+  void Initialize()
+  void OnInsertAttempt(Entity<ItemSlotRequiresPowerComponent> ent, ref ItemSlotInsertAttemptEvent args)

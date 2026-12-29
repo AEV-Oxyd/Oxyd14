@@ -1,0 +1,30 @@
+# AdminVerbSystem | Administration
+Files:
+  [Server] Content.Server/Administration/Systems/AdminVerbSystem.{cs, Antags.cs, Prototypes.cs, Tools.cs}
+  [Client] Content.Client/Administration/Systems/AdminVerbSystem.cs
+Deps: AdminFrozenSystem _freeze, AdminSystem _adminSystem, AdminTestArenaSystem _adminTestArenaSystem, AfkConfirmSystem _afkConfirm, AirlockSystem _airlockSystem, AntagSelectionSystem _antag, DisposalTubeSystem _disposalTubes, DoorSystem _door, EntityWhitelistSystem _whitelistSystem, EuiManager _euiManager, ExamineSystemShared _examine, GhostRoleSystem _ghostRoleSystem, GunSystem _gun, HandsSystem _handsSystem, IAdminLogManager _adminLogs, IAdminManager _adminManager, IClientConGroupController _clientConGroupController, IClientConsoleHost _clientConsoleHost, IConGroupController _groupController, IConsoleHost _console, IPlayerManager _playerManager, ISharedAdminManager _admin, InventorySystem _inventorySystem, JointSystem _jointSystem, MetaDataSystem _metaSystem, MindSystem _mindSystem, OutfitSystem _outfit, QuickDialogSystem _quickDialog, RejuvenateSystem _rejuvenate, ServerGameTicker _gameTicker, ServerPrayerSystem _prayerSystem, ServerStationJobsSystem _stationJobsSystem, SharedAccessSystem _accessSystem, SharedBatterySystem _batterySystem, SharedEntityEffectsSystem _entityEffects, SharedGodmodeSystem _sharedGodmodeSystem, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedTransformSystem _transformSystem, SiliconLawSystem _siliconLawSystem, StackSystem _stackSystem, StationSpawningSystem _spawning, StationSystem _stations, ToolshedManager _toolshed, UserInterfaceSystem _uiSystem, ZombieSystem _zombie
+Queries: ActorComponent _actorQuery, HumanoidProfileComponent _humanoidQuery, MindContainerComponent _mindContainerQuery
+Sub: RoundRestartCleanupEvent->Reset
+## Public
+  void OpenEditSolutionsEui(ICommonSession session, EntityUid uid)
+  void OnEditSolutionsEuiClosed(ICommonSession session, EditSolutionsEui eui)
+## Internals
+[Server]
+  void AddAntagVerbs(GetVerbsEvent<Verb> args)
+  void AddPrototypeVerbs(GetVerbsEvent<Verb> args)
+  void AddTricksVerbs(GetVerbsEvent<Verb> args)
+  void RefillEquippedTanks(EntityUid target, Gas gasType)
+  void RefillGasTank(EntityUid tank, Gas gasType, GasTankComponent? tankComponent = null)
+  bool TryGetGridChildren(EntityUid target, [NotNullWhen(true)] out IEnumerable<EntityUid>? enumerator)
+  IEnumerable<EntityUid> GetGridChildrenInner(EntityUid target)
+  EntityUid? FindActiveId(EntityUid target)
+  void GiveAllAccess(EntityUid entity)
+  void RevokeAllAccess(EntityUid entity)
+  void Initialize()
+  void GetVerbs(GetVerbsEvent<Verb> ev)
+  void AddAdminVerbs(GetVerbsEvent<Verb> args)
+  void AddDebugVerbs(GetVerbsEvent<Verb> args)
+  void Reset(RoundRestartCleanupEvent ev)
+[Client]
+  void Initialize()
+  void AddAdminVerbs(GetVerbsEvent<Verb> args)

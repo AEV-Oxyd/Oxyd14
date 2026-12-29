@@ -1,0 +1,17 @@
+# HugBotSystem (HugBotSystem, SharedHugBotSystem) | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/Bots/SharedHugBotSystem.cs
+  [Server] Content.Server/Silicons/Bots/HugBotSystem.cs
+Deps: EmagSystem _emag, IGameTiming _gameTiming
+Sub: [HugBotComponent] GotEmaggedEvent->OnEmagged, [HugBotComponent] HTNRaisedEvent->OnHtnRaisedEvent
+Raise: HugBotHugEvent
+## Public
+  void ApplyHugBotCooldown(Entity<HugBotComponent> hugBot, EntityUid target) // Applies RecentlyHuggedByHugBotComponent to target based on the configuration of hugBot.
+## Internals
+[Shared]
+  void Initialize()
+  void OnEmagged(Entity<HugBotComponent> entity, ref GotEmaggedEvent args)
+[Server]
+  void Initialize()
+  void OnHtnRaisedEvent(Entity<HugBotComponent> entity, ref HTNRaisedEvent args)
+  void Update(float frameTime)

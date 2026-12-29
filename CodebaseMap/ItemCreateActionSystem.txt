@@ -1,0 +1,8 @@
+# ItemCreateActionSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ItemCreateActionSystem.cs
+Deps: SharedHandsSystem _hands
+Sub: [ActionsContainerComponent] CreateItemEvent->OnCreateItem
+Raise: CreateItemAttemptEvent
+## Internals
+  void OnCreateItem(Entity<ActionsContainerComponent> ent, ref CreateItemEvent args)

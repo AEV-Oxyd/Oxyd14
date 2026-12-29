@@ -1,0 +1,14 @@
+# TileAnomalySystem (SharedTileAnomalySystem, TileAnomalySystem) | Anomaly
+Files:
+  [Shared] Content.Shared/Anomaly/Effects/SharedTileAnomalySystem.cs
+  [Server] Content.Server/Anomaly/Effects/TileAnomalySystem.cs
+Deps: AnomalySystem _anomaly, ITileDefinitionManager _tiledef, TileSystem _tile
+Sub: [TileSpawnAnomalyComponent] AnomalyPulseEvent->OnPulse, [TileSpawnAnomalyComponent] AnomalySeverityChangedEvent->OnSeverityChanged, [TileSpawnAnomalyComponent] AnomalyShutdownEvent->OnShutdown, [TileSpawnAnomalyComponent] AnomalyStabilityChangedEvent->OnStabilityChanged, [TileSpawnAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnPulse(Entity<TileSpawnAnomalyComponent> component, ref AnomalyPulseEvent args)
+  void OnSupercritical(Entity<TileSpawnAnomalyComponent> component, ref AnomalySupercriticalEvent args)
+  void OnShutdown(Entity<TileSpawnAnomalyComponent> component, ref AnomalyShutdownEvent args)
+  void OnStabilityChanged(Entity<TileSpawnAnomalyComponent> component, ref AnomalyStabilityChangedEvent args)
+  void OnSeverityChanged(Entity<TileSpawnAnomalyComponent> component, ref AnomalySeverityChangedEvent args)
+  void SpawnTiles(Entity<TileSpawnAnomalyComponent> anomaly, TileSpawnSettingsEntry entry, float stability, float severity, float powerMod)

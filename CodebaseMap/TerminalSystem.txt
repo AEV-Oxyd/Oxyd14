@@ -1,0 +1,58 @@
+# TerminalSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/Terminal/TerminalSystem.{cs, Dispatch.cs, FileCommands.cs, NetworkCommands.cs, SystemCommands.cs}
+Deps: AccessReaderSystem _access, ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, DeviceGuidSystem _guid, IGameTiming _timing, IPrototypeManager _proto, LockSystem _lock, NetworkBandwidthSystem _bandwidth, NetworkRouterSystem _router, OxydComputerSystem _computer, ServerRemoteScreenSystem _remoteScreen, SharedFileSystemSystem _fileSystem, SharedTransformSystem _transform, SharedUserInterfaceSystem _ui
+Queries: OxydComputerComponent _computerQuery, PhysicalDebugControllerComponent _debugControllerQuery, ProgramComponent _programQuery
+Sub: [TerminalProgramComponent] ProgramActivatedEvent->OnActivated, [TerminalProgramComponent] ProgramDeactivatedEvent->OnDeactivated, [TerminalProgramComponent] ProgramStartupEvent->OnStartup, [TerminalProgramComponent] ProgramTerminatedEvent->OnTerminated
+Raise: ComputerHardwareChangedEvent
+## Public
+  bool ConnectPhysicalTarget(EntityUid progUid, EntityUid localCompUid, EntityUid targetCompUid, EntityUid user, float maxRange, out string message) // Attaches a Terminal directly to a target computer over a physical diagnostic JTAG link...
+  void SetConnectedRemoteGuid(EntityUid progUid, TerminalProgramComponent comp, string? targetGuid)
+  void UpdateTerminalUi(EntityUid progUid)
+## Internals
+  void HandleLocalCommand(EntityUid progUid, EntityUid compUid, TerminalProgramComponent comp, string input, EntityUid actor)
+  void HandleRemoteSshCommand(EntityUid progUid, EntityUid localCompUid, TerminalProgramComponent comp, string input, EntityUid actor)
+  void AppendDirectoryListing(EntityUid compUid, string dir, TerminalProgramComponent comp)
+  void AppendCatFile(EntityUid compUid, string path, TerminalProgramComponent comp)
+  bool CanModifyProtectedFile(EntityUid targetCompUid, EntityUid authCompUid, EntityUid actor, string path, VirtualFile? existing)
+  void WriteTextFileCmd(EntityUid targetCompUid, EntityUid authCompUid, string path, string text, TerminalProgramComponent comp, EntityUid actor)
+  void DeleteFileCmd(EntityUid targetCompUid, EntityUid authCompUid, string path, TerminalProgramComponent comp, EntityUid actor)
+  string? ResolveExistingFilePath(FileSystemComponent fs, string curDir, string rawArg)
+  void HandleFilePositionCommand(EntityUid targetCompUid, EntityUid authCompUid, string[] args, string curDir, TerminalProgramComponent comp, EntityUid actor)
+  void ApplyDestinationPath(VirtualFile clone, string rawDest, string baseDir)
+  void HandleDiskCommand(EntityUid targetCompUid, EntityUid authCompUid, string[] args, string curDir, TerminalProgramComponent comp, EntityUid actor)
+  void HandleDownloadAccessCommand(EntityUid targetCompUid, EntityUid authCompUid, string[] args, TerminalProgramComponent comp, EntityUid actor)
+  void HandlePasswordAuth(EntityUid progUid, EntityUid compUid, TerminalProgramComponent comp, string password, EntityUid actor)
+  void EstablishSshSession(EntityUid progUid, EntityUid compUid, TerminalProgramComponent comp, EntityUid targetUid, string targetGuid, string user)
+  bool RequireNetwork(EntityUid compUid, TerminalProgramComponent comp)
+  void TransferFileAcrossNetwork(EntityUid progUid, EntityUid srcComp, EntityUid dstComp, string srcPath, bool isUpload, TerminalProgramComponent comp)
+  void ParseAuthArgs(string[] parts, int startIndex, out string action, out string? fileArg)
+  void HandleRemoteAuthCommand(EntityUid localCompUid, TerminalProgramComponent comp, string rawTarget, string action, string? fileArg)
+  bool TryResolveAccessCodesFile(EntityUid compUid, string currentDir, string rawArg, out string resolvedPath, out AccessCodesVirtualFile? accFile, out string error)
+  void InitiateSsh(EntityUid progUid, EntityUid localCompUid, TerminalProgramComponent comp, string rawTarget, string localGuid, EntityUid actor)
+  void HandlePingCommand(EntityUid localCompUid, TerminalProgramComponent comp, string target)
+  void HandleLocateCommand(EntityUid localCompUid, TerminalProgramComponent comp, string rawTarget)
+  void AppendNetworkScan(EntityUid localCompUid, TerminalProgramComponent comp)
+  void AppendNetworkProbeQuery(EntityUid originCompUid, TerminalProgramComponent comp, string? filter)
+  void HandleNetCommand(EntityUid compUid, TerminalProgramComponent comp, string[] parts, EntityUid actor)
+  void HandleDiscoverableCommand(EntityUid compUid, TerminalProgramComponent comp, string? arg)
+  void RefreshOsUiAfterNetChange(EntityUid compUid, EntityUid bootUid)
+  void AppendProcessList(EntityUid compUid, TerminalProgramComponent comp, string guid)
+  void HandleViewCommand(EntityUid targetCompUid, TerminalProgramComponent comp, string[] args, EntityUid actor)
+  void AppendHardwareMetrics(EntityUid compUid, TerminalProgramComponent comp, string guid)
+  string NormalizeDir(string current, string target)
+  string ResolvePath(string currentDir, string path)
+  string BuildPrompt(string localGuid, TerminalProgramComponent comp)
+  void Initialize()
+  void Update(float frameTime)
+  void OnStartup(Entity<TerminalProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<TerminalProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnDeactivated(Entity<TerminalProgramComponent> ent, ref ProgramDeactivatedEvent args)
+  void OnTerminated(Entity<TerminalProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnBuiOpened(Entity<TerminalProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnBuiClosed(Entity<TerminalProgramComponent> ent, ref BoundUIClosedEvent args)
+  void DetachRemoteScreenSession(EntityUid progUid, TerminalProgramComponent comp, EntityUid? actor = null, bool forceDetachAll = false)
+  EntityUid ResolvePhysicalAnchor(EntityUid compUid)
+  bool IsPhysicalLinkActive(EntityUid localCompUid, TerminalProgramComponent comp, out EntityUid targetUid, out string error)
+  void OnExecuteCommand(Entity<TerminalProgramComponent> ent, ref TerminalExecuteCommandMessage args)
+  void OnRemoteScreenAction(Entity<TerminalProgramComponent> ent, ref TerminalRemoteScreenActionMessage args)

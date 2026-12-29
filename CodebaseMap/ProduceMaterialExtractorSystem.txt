@@ -1,0 +1,8 @@
+# ProduceMaterialExtractorSystem | Materials
+Files:
+  [Server] Content.Server/Materials/ProduceMaterialExtractorSystem.cs
+Deps: AudioSystem _audio, MaterialStorageSystem _materialStorage, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer
+Sub: [ProduceMaterialExtractorComponent] AfterInteractUsingEvent->OnInteractUsing
+## Internals
+  void Initialize()
+  void OnInteractUsing(Entity<ProduceMaterialExtractorComponent> ent, ref AfterInteractUsingEvent args)

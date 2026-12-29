@@ -1,0 +1,10 @@
+# DamageOnInteractSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/DamageOnInteractSystem.cs
+Deps: DamageableSystem _damageableSystem, IGameTiming _gameTiming, IRobustRandom _random, ISharedAdminLogManager _adminLogger, InventorySystem _inventorySystem, SharedAudioSystem _audioSystem, SharedPopupSystem _popupSystem, SharedStunSystem _stun, ThrowingSystem _throwingSystem
+Sub: [DamageOnInteractComponent] InteractHandEvent->OnHandInteract
+## Public
+  void SetIsDamageActiveTo(Entity<DamageOnInteractComponent> entity, bool mode)
+## Internals
+  void Initialize()
+  void OnHandInteract(Entity<DamageOnInteractComponent> entity, ref InteractHandEvent args)

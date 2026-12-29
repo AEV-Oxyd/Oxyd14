@@ -1,0 +1,12 @@
+# DoorSignalControlSystem | DeviceLinking
+Files:
+  [Shared] Content.Shared/DeviceLinking/Systems/DoorSignalControlSystem.cs
+Deps: DeviceLinkSystem _signal, SharedDoorSystem _door
+Queries: DoorBoltComponent _doorBoltQuery, DoorComponent _doorQuery
+Sub: [DoorSignalControlComponent] ComponentInit->OnInit, [DoorSignalControlComponent] DoorBoltsChangedEvent->OnBoltsChanged, [DoorSignalControlComponent] DoorStateChangedEvent->OnStateChanged, [DoorSignalControlComponent] SignalReceivedEvent->OnSignalReceived, [DoorSignalControlComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived
+## Internals
+  void OnInit(Entity<DoorSignalControlComponent> ent, ref ComponentInit args)
+  void OnSignalReceived(Entity<DoorSignalControlComponent> ent, ref SignalReceivedEvent args)
+  void OnSignalReceived(Entity<DoorSignalControlComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void OnStateChanged(Entity<DoorSignalControlComponent> ent, ref DoorStateChangedEvent args)
+  void OnBoltsChanged(Entity<DoorSignalControlComponent> ent, ref DoorBoltsChangedEvent args)

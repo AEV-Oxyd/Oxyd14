@@ -1,0 +1,14 @@
+# HotPotatoSystem (HotPotatoSystem, SharedHotPotatoSystem) | HotPotato
+Files:
+  [Shared] Content.Shared/HotPotato/SharedHotPotatoSystem.cs
+  [Client] Content.Client/HotPotato/HotPotatoSystem.cs
+Deps: DamageOnHoldingSystem _damageOnHolding, IGameTiming _timing, IRobustRandom _random, SharedAmbientSoundSystem _ambientSound, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedTransformSystem _transform
+Sub: [HotPotatoComponent] ActiveTimerTriggerEvent->OnActiveTimer, [HotPotatoComponent] ContainerGettingRemovedAttemptEvent->OnRemoveAttempt, [HotPotatoComponent] MeleeHitEvent->OnMeleeHit
+## Internals
+[Shared]
+  void Initialize()
+  void OnRemoveAttempt(Entity<HotPotatoComponent> ent, ref ContainerGettingRemovedAttemptEvent args)
+  void OnActiveTimer(Entity<HotPotatoComponent> ent, ref ActiveTimerTriggerEvent args)
+  void OnMeleeHit(Entity<HotPotatoComponent> ent, ref MeleeHitEvent args)
+[Client]
+  void Update(float frameTime)

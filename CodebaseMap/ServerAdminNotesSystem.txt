@@ -1,0 +1,8 @@
+# ServerAdminNotesSystem | Administration
+Files:
+  [Server] Content.Server/Administration/Notes/ServerAdminNotesSystem.cs
+Deps: EuiManager _euis, IAdminNotesManager _notes, IChatManager _chat, IConsoleHost _console, IPlayerManager _playerManager
+## Internals
+  void Initialize()
+  [protected] void OpenNotes(EntityUid user, EntityUid target)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)

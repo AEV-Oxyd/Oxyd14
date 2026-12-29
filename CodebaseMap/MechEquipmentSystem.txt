@@ -1,0 +1,7 @@
+# MechEquipmentSystem | Mech
+Files:
+  [Shared] Content.Shared/Mech/Systems/MechEquipmentSystem.cs
+Sub: [MechEquipmentComponent] AfterInteractEvent->OnUsed, [MechEquipmentComponent] InsertEquipmentEvent->OnInsertEquipment
+## Internals
+  void OnUsed(EntityUid uid, MechEquipmentComponent component, AfterInteractEvent args)
+  void OnInsertEquipment(EntityUid uid, MechEquipmentComponent component, InsertEquipmentEvent args)

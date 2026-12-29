@@ -1,0 +1,10 @@
+# GasProducerAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/GasProducerAnomalySystem.cs
+Deps: AtmosphereSystem _atmosphere, IRobustRandom _random, SharedMapSystem _map
+Sub: [GasProducerAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnSupercritical(EntityUid uid, GasProducerAnomalyComponent component, ref AnomalySupercriticalEvent args)
+  void Update(float frameTime)
+  void ReleaseGas(EntityUid uid, Gas gas, float mols, float radius, int count, float temp)

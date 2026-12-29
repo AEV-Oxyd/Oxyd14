@@ -1,0 +1,34 @@
+# JobSystem (JobSystem, SharedJobSystem) | Roles
+Files:
+  [Shared] Content.Shared/Roles/Jobs/SharedJobSystem.cs
+  [Server] Content.Server/Roles/Jobs/JobSystem.cs
+Deps: IChatManager _chat, ISharedPlayerManager _player, RoleSystem _roles, SharedRoleSystem _roles
+Sub: PrototypesReloadedEventArgs->OnProtoReload, RoleAddedEvent->OnRoleAddedEvent, RoleRemovedEvent->OnRoleRemovedEvent
+## Public
+[Shared]
+  string GetJobPrototype(string trackerProto) // Gets the corresponding Job Prototype to a PlayTimeTrackerPrototype
+  bool TryGetJobFromIcon(ProtoId<JobIconPrototype> jobIcon, [NotNullWhen(true)] out JobPrototype? jobPrototype) // Tries to get the first job prototype using the given job icon.
+  bool TryGetDepartment(string jobProto, [NotNullWhen(true)] out DepartmentPrototype? departmentPrototype) // Tries to get the first corresponding department for this job prototype.
+  bool TryGetPrimaryDepartment(string jobProto, [NotNullWhen(true)] out DepartmentPrototype? departmentPrototype) // Like TryGetDepartment but ignores any non-primary departments. For example, with CE it...
+  bool TryGetSecondaryDepartmentsOrFallback(ProtoId<JobPrototype> jobProto, [NotNullWhen(true)] out List<DepartmentPrototype>? departmentPrototypes) // Like TryGetPrimaryDepartment but tries to get any non-primary department(s) first. For...
+  bool MindIsInDepartment(EntityUid mind, ProtoId<DepartmentPrototype> deptProto) // Gets all departments for a mind's job (if any) and checks if the chosen department is a...
+  bool JobIsInDepartment(ProtoId<JobPrototype> jobProto, ProtoId<DepartmentPrototype> deptProto) // Checks if the job is contained within a department, and returns true if it does.
+  bool TryGetAllDepartments(string jobProto, out List<DepartmentPrototype> departmentPrototypes) // Tries to get all the departments for a given job. Will return an empty list if none are...
+  bool TryGetLowestWeightDepartment(string jobProto, [NotNullWhen(true)] out DepartmentPrototype? departmentPrototype) // Try to get the lowest weighted department for the given job. If the job has no departme...
+  bool MindHasJobWithId(EntityUid? mindId, params ProtoId<JobPrototype>[] prototypes)
+  bool MindTryGetJob([NotNullWhen(true)] EntityUid? mindId, [NotNullWhen(true)] out JobPrototype? prototype)
+  bool MindTryGetJobId([NotNullWhen(true)] EntityUid? mindId, out ProtoId<JobPrototype>? job)
+  bool MindTryGetJobName([NotNullWhen(true)] EntityUid? mindId, out string name) // Tries to get the job name for this mind. Returns unknown if not found.
+  string MindTryGetJobName([NotNullWhen(true)] EntityUid? mindId) // Tries to get the job name for this mind. Returns unknown if not found.
+[Server]
+  void MindAddJob(EntityUid mindId, string jobPrototypeId)
+## Internals
+[Shared]
+  void Initialize()
+  void OnProtoReload(PrototypesReloadedEventArgs obj)
+  void SetupTrackerLookup()
+[Server]
+  void Initialize()
+  void OnRoleAddedEvent(RoleAddedEvent args)
+  void OnRoleRemovedEvent(RoleRemovedEvent args)
+  void MindOnDoGreeting(EntityUid mindId, MindComponent component, RoleAddedEvent args)

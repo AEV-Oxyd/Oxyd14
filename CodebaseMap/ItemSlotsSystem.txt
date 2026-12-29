@@ -1,0 +1,49 @@
+# ItemSlotsSystem | Containers
+Files:
+  [Shared] Content.Shared/Containers/ItemSlots/ItemSlotsSystem.{cs, Eject.cs, Insert.cs, Interactions.cs, Lock.cs, Verbs.cs}
+Deps: ActionBlockerSystem _actionBlockerSystem, EntityWhitelistSystem _whitelistSystem, ISerializationManager _serializationManager, ISharedAdminLogManager _adminLogger, SharedAudioSystem _audioSystem, SharedContainerSystem _containers, SharedHandsSystem _handsSystem, SharedInteractionSystem _interactionSystem, SharedPopupSystem _popupSystem
+Sub: [ActivatableUIRequiresFilledItemSlotComponent] ActivatableUIOpenAttemptEvent->OnActivatableUIRequiresItemSlot, [ItemSlotsComponent] BreakageEventArgs->OnBreak, [ItemSlotsComponent] ComponentGetState->GetItemSlotsState, [ItemSlotsComponent] ComponentHandleState->HandleItemSlotsState, [ItemSlotsComponent] ComponentInit->OnInitialize, [ItemSlotsComponent] DestructionEventArgs->OnDestruction, [ItemSlotsComponent] GetVerbsEvent<AlternativeVerb>->AddAlternativeVerbs, [ItemSlotsComponent] GetVerbsEvent<InteractionVerb>->AddInteractionVerbs, [ItemSlotsComponent] InteractHandEvent->OnInteractHand, [ItemSlotsComponent] InteractUsingEvent->OnInteractUsing, [ItemSlotsComponent] ItemSlotButtonPressedEvent->HandleButtonPressed, [ItemSlotsComponent] MapInitEvent->OnMapInit, [ItemSlotsComponent] UseInHandEvent->OnUseInHand, [ItemSlotsLockComponent] LockToggledEvent->OnLockToggled, [ItemSlotsLockComponent] MapInitEvent->OnLockMapInit
+Raise: ItemSlotEjectAttemptEvent, ItemSlotInsertAttemptEvent
+## Public
+  bool CanEject(EntityUid uid, ItemSlot slot, EntityUid? user, EntityUid? popup = null) // Checks whether an item can currently be ejected from a slot.
+  bool TryEject(EntityUid uid, ItemSlot slot, EntityUid? user, [NotNullWhen(true)] out EntityUid? item, bool excludeUserAudio = false) // Tries to eject an item from a slot.
+  bool TryEject(Entity<ItemSlotsComponent?> ent, string id, EntityUid? user, [NotNullWhen(true)] out EntityUid? item, bool excludeUserAudio = false) // Tries to eject an item from a slot selected by ID.
+  bool TryEjectToHands(EntityUid uid, ItemSlot slot, EntityUid? user, bool excludeUserAudio = false) // Tries to eject an item and then place it in a user's hands or drop it.
+  void EjectFromAllSlots(Entity<ItemSlotsComponent> entity) // Unlocks every occupied slot and attempts to eject its item.
+  bool CanInsert(EntityUid uid, ItemSlot slot, EntityUid item, EntityUid? user, bool swap = false) // Checks whether an item can currently be inserted into a slot. Unless swap is true, this...
+  bool TryInsert(Entity<ItemSlotsComponent?> ent, string id, EntityUid item, EntityUid? user, bool excludeUserAudio = false, bool playSound = true) // Tries to insert an item into a slot selected by ID.
+  bool TryInsert(EntityUid uid, ItemSlot slot, EntityUid item, EntityUid? user, bool excludeUserAudio = false, bool playSound = true) // Tries to insert an item into a specific slot.
+  bool TryInsertFromHand(EntityUid uid, ItemSlot slot, Entity<HandsComponent?> user, bool excludeUserAudio = false) // Tries to insert the item in a user's active hand into a specific slot.
+  bool TryInsertEmpty(Entity<ItemSlotsComponent?> ent, EntityUid item, EntityUid? user, bool excludeUserAudio = false) // Tries to insert an item into any compatible empty slot.
+  bool TryGetAvailableSlot(Entity<ItemSlotsComponent?> ent, EntityUid item, Entity<HandsComponent?>? userEnt, [NotNullWhen(true)] out ItemSlot? itemSlot, bool emptyOnly = false) // Tries to get a slot that the item can be inserted into.
+  void SetLock(Entity<ItemSlotsComponent?> ent, string id, bool locked) // Sets whether an item slot is locked, preventing checked insertion and ejection while lo...
+  void SetLock(Entity<ItemSlotsComponent?> ent, ItemSlot slot, bool locked) // Sets whether an item slot is locked, preventing checked insertion and ejection while lo...
+  void AddItemSlot(Entity<ItemSlotsComponent?> ent, string id, ItemSlot slot) // Stores a new item slot in the ItemSlotsComponent and ensures that it has a backing cont...
+  void RemoveItemSlot(Entity<ItemSlotsComponent?> ent, ItemSlot slot) // Removes an item slot. This should generally be called whenever a component that added a...
+  bool TryGetSlot(Entity<ItemSlotsComponent?> ent, string slotId, [NotNullWhen(true)] out ItemSlot? itemSlot)
+  EntityUid? GetItemOrNull(Entity<ItemSlotsComponent?> ent, string id) // Get the contents of some item slot.
+## Internals
+  bool Eject(EntityUid uid, ItemSlot slot, EntityUid item, EntityUid? user, bool excludeUserAudio = false)
+  void EjectFromAllSlots(Entity<ItemSlotsComponent> entity, Func<ItemSlot, bool> shouldEject)
+  bool Insert(EntityUid uid, ItemSlot slot, EntityUid item, EntityUid? user, bool excludeUserAudio = false, bool playSound = true)
+  bool CanInsertWhitelist(EntityUid item, ItemSlot slot)
+  int SortEmpty(ItemSlot a, ItemSlot b)
+  void OnInteractHand(Entity<ItemSlotsComponent> ent, ref InteractHandEvent args)
+  void OnUseInHand(Entity<ItemSlotsComponent> ent, ref UseInHandEvent args)
+  void OnInteractUsing(Entity<ItemSlotsComponent> ent, ref InteractUsingEvent args)
+  void OnActivatableUIRequiresItemSlot(Entity<ActivatableUIRequiresFilledItemSlotComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+  void HandleButtonPressed(Entity<ItemSlotsComponent> ent, ref ItemSlotButtonPressedEvent args)
+  void OnLockMapInit(Entity<ItemSlotsLockComponent> ent, ref MapInitEvent args)
+  void OnLockToggled(Entity<ItemSlotsLockComponent> ent, ref LockToggledEvent args)
+  void UpdateLocks(Entity<ItemSlotsLockComponent> ent, bool locked)
+  void AddAlternativeVerbs(Entity<ItemSlotsComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void AddInteractionVerbs(Entity<ItemSlotsComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+  void OnMapInit(Entity<ItemSlotsComponent> ent, ref MapInitEvent args)
+  void OnInitialize(Entity<ItemSlotsComponent> ent, ref ComponentInit args)
+  void OnBreak(Entity<ItemSlotsComponent> ent, ref BreakageEventArgs args)
+  void OnDestruction(Entity<ItemSlotsComponent> ent, ref DestructionEventArgs args)
+  void EjectOnBreak(Entity<ItemSlotsComponent> ent)
+  void CopySlotState(ItemSlot source, ref ItemSlot target)
+  bool HasItemInAnySlot(Entity<ItemSlotsComponent?> container)
+  void HandleItemSlotsState(Entity<ItemSlotsComponent> ent, ref ComponentHandleState args)
+  void GetItemSlotsState(Entity<ItemSlotsComponent> ent, ref ComponentGetState args)

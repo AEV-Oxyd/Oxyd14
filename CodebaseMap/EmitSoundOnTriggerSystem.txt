@@ -1,0 +1,7 @@
+# EmitSoundOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/EmitSoundOnTriggerSystem.cs
+Deps: INetManager _netMan, SharedAudioSystem _audio
+## Internals
+  [protected] void OnTrigger(Entity<EmitSoundOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)
+  bool TryEmitSound(Entity<EmitSoundOnTriggerComponent> ent, EntityUid target, EntityUid? user = null)

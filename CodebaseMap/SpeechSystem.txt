@@ -1,0 +1,9 @@
+# SpeechSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/SpeechSystem.cs
+Sub: SpeakAttemptEvent->OnSpeakAttempt
+## Public
+  void SetSpeech(EntityUid uid, bool value, SpeechComponent? component = null)
+## Internals
+  void Initialize()
+  void OnSpeakAttempt(SpeakAttemptEvent args)

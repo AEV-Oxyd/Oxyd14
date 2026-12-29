@@ -1,0 +1,13 @@
+# WaggingSystem | Wagging
+Files:
+  [Shared] Content.Shared/Wagging/WaggingSystem.cs
+Deps: SharedActionsSystem _actions, SharedVisualBodySystem _visualBody
+Sub: [WaggingComponent] CloningEvent->OnCloning, [WaggingComponent] ComponentShutdown->OnWaggingShutdown, [WaggingComponent] MapInitEvent->OnWaggingMapInit, [WaggingComponent] MobStateChangedEvent->OnMobStateChanged, [WaggingComponent] ToggleActionEvent->OnWaggingToggle
+## Public
+  bool TryToggleWagging(Entity<WaggingComponent?> ent, bool? desired = null) // If desired provided - attempts to set wagging to it, otherwise tries to toggle wagging.
+## Internals
+  void OnCloning(Entity<WaggingComponent> ent, ref CloningEvent args)
+  void OnWaggingMapInit(Entity<WaggingComponent> ent, ref MapInitEvent args)
+  void OnWaggingShutdown(Entity<WaggingComponent> ent, ref ComponentShutdown args)
+  void OnWaggingToggle(Entity<WaggingComponent> ent, ref ToggleActionEvent args)
+  void OnMobStateChanged(Entity<WaggingComponent> ent, ref MobStateChangedEvent args)

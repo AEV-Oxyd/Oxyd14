@@ -1,0 +1,12 @@
+# WarDeclaratorSystem | NukeOps
+Files:
+  [Server] Content.Server/NukeOps/WarDeclaratorSystem.cs
+Deps: AccessReaderSystem _accessReaderSystem, ChatSystem _chat, IAdminLogManager _adminLogger, IConfigurationManager _cfg, IGameTiming _gameTiming, PopupSystem _popupSystem, UserInterfaceSystem _userInterfaceSystem
+Sub: [WarDeclaratorComponent] ActivatableUIOpenAttemptEvent->OnAttemptOpenUI, [WarDeclaratorComponent] MapInitEvent->OnMapInit, [WarDeclaratorComponent] WarDeclaratorActivateMessage->OnActivated
+Raise: WarDeclaredEvent
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<WarDeclaratorComponent> ent, ref MapInitEvent args)
+  void OnAttemptOpenUI(Entity<WarDeclaratorComponent> ent, ref ActivatableUIOpenAttemptEvent args)
+  void OnActivated(Entity<WarDeclaratorComponent> ent, ref WarDeclaratorActivateMessage args)
+  void UpdateUI(Entity<WarDeclaratorComponent> ent, WarConditionStatus? status = null)

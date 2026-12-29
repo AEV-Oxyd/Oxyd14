@@ -1,0 +1,8 @@
+# AutoTraitorSystem | Traitor
+Files:
+  [Server] Content.Server/Traitor/Systems/AutoTraitorSystem.cs
+Deps: AntagSelectionSystem _antag, ISharedPlayerManager _player
+Sub: [AutoTraitorComponent] MindAddedMessage->OnMindAdded
+## Internals
+  void Initialize()
+  void OnMindAdded(EntityUid uid, AutoTraitorComponent comp, MindAddedMessage args)

@@ -1,0 +1,27 @@
+# PricingSystem | Cargo
+Files:
+  [Server] Content.Server/Cargo/Systems/PricingSystem.cs
+Deps: IConsoleHost _consoleHost, IRobustRandom _random, MobStateSystem _mobStateSystem, SharedSolutionContainerSystem _solutionContainerSystem
+Sub: [MobPriceComponent] PriceCalculationEvent->CalculateMobPrice, [RandomPriceComponent] MapInitEvent->SetRandomPrice, [RandomPriceComponent] PriceCalculationEvent->CalculateRandomPrice
+Raise: PriceCalculationEvent
+## Public
+  double GetLatheRecipePrice(LatheRecipePrototype recipe)
+  double GetEstimatedPrice(EntityPrototype prototype) // Get a rough price for an entityprototype. Does not consider contained entities.
+  double GetPrice(EntityUid uid, bool includeContents = true, HashSet<string>? pricingStack = null) // Appraises an entity, returning it's price.
+  double AppraiseGrid(EntityUid grid, Func<EntityUid, bool>? predicate = null, Action<EntityUid, double>? afterPredicate = null) // Appraises a grid, this is mainly meant to be used by yarrs.
+## Internals
+  void Initialize()
+  void AppraiseGridCommand(IConsoleShell shell, string argstr, string[] args)
+  void CalculateMobPrice(EntityUid uid, MobPriceComponent component, ref PriceCalculationEvent args)
+  void SetRandomPrice(Entity<RandomPriceComponent> entity, ref MapInitEvent args)
+  void CalculateRandomPrice(Entity<RandomPriceComponent> entity, ref PriceCalculationEvent args)
+  double GetMaterialPrice(PhysicalCompositionComponent component)
+  double GetOwnPrice(EntityUid uid)
+  double GetMaterialsPrice(EntityUid uid)
+  double GetMaterialsPrice(EntityPrototype prototype)
+  double GetSolutionsPrice(EntityUid uid)
+  double GetSolutionsPrice(EntityPrototype? prototype)
+  double GetStackPrice(EntityUid uid)
+  double GetStackPrice(EntityPrototype prototype)
+  double GetStaticPrice(EntityUid uid)
+  double GetStaticPrice(EntityPrototype prototype)

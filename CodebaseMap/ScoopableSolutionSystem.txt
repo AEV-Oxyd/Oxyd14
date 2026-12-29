@@ -1,0 +1,10 @@
+# ScoopableSolutionSystem | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/ScoopableSolutionSystem.cs
+Deps: INetManager _netManager, SharedPopupSystem _popup, SharedSolutionContainerSystem _solution, SolutionTransferSystem _solutionTransfer
+Sub: [ScoopableSolutionComponent] InteractUsingEvent->OnInteractUsing
+## Public
+  bool TryScoop(Entity<ScoopableSolutionComponent> ent, EntityUid beaker, EntityUid user)
+## Internals
+  void Initialize()
+  void OnInteractUsing(Entity<ScoopableSolutionComponent> ent, ref InteractUsingEvent args)

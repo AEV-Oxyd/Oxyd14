@@ -1,0 +1,16 @@
+# LightningSystem (LightningSystem, SharedLightningSystem) | Lightning
+Files:
+  [Shared] Content.Shared/Lightning/SharedLightningSystem.cs
+  [Server] Content.Server/Lightning/LightningSystem.cs
+Deps: BeamSystem _beam, EntityLookupSystem _lookup, IRobustRandom _random, TransformSystem _transform
+Sub: [LightningComponent] ComponentRemove->OnRemove
+Raise: HitByLightningEvent
+## Public
+[Shared]
+  string LightningRandomizer() // Picks a random sprite state for the lightning. It's just data that gets passed to the B...
+[Server]
+  void ShootLightning(EntityUid user, EntityUid target, string lightningPrototype = "Lightning", bool triggerLightningEvents = true) // Fires lightning from user to target
+  void ShootRandomLightnings(EntityUid user, float range, int boltCount, string lightningPrototype = "Lightning", int arcDepth = 0, bool triggerLightningEvents = true) // Looks for objects with a LightningTarget component in the radius, prioritizes them, and...
+## Internals
+  void Initialize()
+  void OnRemove(EntityUid uid, LightningComponent component, ComponentRemove args)

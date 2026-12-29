@@ -1,0 +1,9 @@
+# ExtraHandsEquipmentSystem | Hands
+Files:
+  [Shared] Content.Shared/Hands/EntitySystems/ExtraHandsEquipmentSystem.cs
+Deps: IGameTiming _timing, SharedHandsSystem _hands
+Sub: [ExtraHandsEquipmentComponent] GotEquippedEvent->OnEquipped, [ExtraHandsEquipmentComponent] GotUnequippedEvent->OnUnequipped
+## Internals
+  void Initialize()
+  void OnEquipped(Entity<ExtraHandsEquipmentComponent> ent, ref GotEquippedEvent args)
+  void OnUnequipped(Entity<ExtraHandsEquipmentComponent> ent, ref GotUnequippedEvent args)

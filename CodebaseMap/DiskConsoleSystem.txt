@@ -1,0 +1,15 @@
+# DiskConsoleSystem | Research
+Files:
+  [Server] Content.Server/Research/TechnologyDisk/Systems/DiskConsoleSystem.cs
+Deps: AudioSystem _audio, IGameTiming _timing, ResearchSystem _research, UserInterfaceSystem _ui
+Sub: [DiskConsoleComponent] BeforeActivatableUIOpenEvent->OnBeforeUiOpen, [DiskConsoleComponent] DiskConsolePrintDiskMessage->OnPrintDisk, [DiskConsoleComponent] ResearchRegistrationChangedEvent->OnRegistrationChanged, [DiskConsoleComponent] ResearchServerPointsChangedEvent->OnPointsChanged, [DiskConsolePrintingComponent] ComponentShutdown->OnShutdown
+## Public
+  void UpdateUserInterface(EntityUid uid, DiskConsoleComponent? component = null)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnPrintDisk(EntityUid uid, DiskConsoleComponent component, DiskConsolePrintDiskMessage args)
+  void OnPointsChanged(EntityUid uid, DiskConsoleComponent component, ref ResearchServerPointsChangedEvent args)
+  void OnRegistrationChanged(EntityUid uid, DiskConsoleComponent component, ref ResearchRegistrationChangedEvent args)
+  void OnBeforeUiOpen(EntityUid uid, DiskConsoleComponent component, BeforeActivatableUIOpenEvent args)
+  void OnShutdown(EntityUid uid, DiskConsolePrintingComponent component, ref ComponentShutdown args)

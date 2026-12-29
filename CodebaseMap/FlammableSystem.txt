@@ -1,0 +1,12 @@
+# FlammableSystem | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/FlammableSystem.cs
+Deps: ISharedAdminLogManager _adminLogger, SharedAppearanceSystem _appearance, SharedIgnitionSourceSystem IgnitionSourceSystem
+Raise: IgnitedEvent
+## Public
+  void AdjustFireStacks(Entity<FlammableComponent?> ent, float relativeFireStacks, bool ignite = false) // Adjusts the firestacks of an entity by a value.
+  void SetFireStacks(Entity<FlammableComponent?> ent, float stacks, bool ignite = false) // Directly sets the firestacks of an entity to some value.
+  bool TryExtinguish(Entity<FlammableComponent?> ent) // Extinguishes an entity if it can be extinguished.
+  void Ignite(Entity<FlammableComponent?> ent, EntityUid ignitionSource, EntityUid? ignitionSourceUser = null) // Ignites the entity.
+  void UpdateAppearance(Entity<FlammableComponent?, AppearanceComponent?> ent) // Updates the appearance of an entity with FlammableComponent to reflect it's current state.
+  void CopyComponent(Entity<FlammableComponent?> entity, EntityUid clone)

@@ -1,0 +1,35 @@
+# LockSystem | Lock
+Files:
+  [Shared] Content.Shared/Lock/LockSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, EmagSystem _emag, SharedAppearanceSystem _appearanceSystem, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _sharedPopupSystem, SharedUserInterfaceSystem _ui
+Sub: [ItemToggleRequiresLockComponent] ItemToggleActivateAttemptEvent->OnActivateAttempt, [LockComponent] ActivateInWorldEvent->OnActivated, [LockComponent] ComponentStartup->OnStartup, [LockComponent] ExaminedEvent->OnExamined, [LockComponent] GotEmaggedEvent->OnEmagged, [LockComponent] InteractUsingEvent->OnInteractUsing, [LockComponent] LockDoAfter->OnDoAfterLock, [LockComponent] StorageOpenAttemptEvent->OnStorageOpenAttempt, [LockComponent] UnlockDoAfter->OnDoAfterUnlock, [LockComponent] UseInHandEvent->OnUseInHand, [LockedAnchorableComponent] UnanchorAttemptEvent->OnUnanchorAttempt, [LockedStorageComponent] StorageInteractAttemptEvent->OnStorageInteractAttempt, [LockedWiresPanelComponent] AttemptChangePanelEvent->OnAttemptChangePanel, [LockedWiresPanelComponent] LockToggleAttemptEvent->OnLockToggleAttempt, [UIRequiresLockComponent] ActivatableUIOpenAttemptEvent->OnUIOpenAttempt, [UIRequiresLockComponent] LockToggledEvent->LockToggled
+Raise: CheckUserHasLockAccessEvent, FindAvailableLocksEvent, LockToggledEvent, UserLockToggleAttemptEvent
+## Public
+  bool TryLock(EntityUid uid, EntityUid user, LockComponent? lockComp = null, bool skipDoAfter = false) // Attmempts to lock a given entity
+  void Lock(EntityUid uid, EntityUid? user, LockComponent? lockComp = null) // Forces a given entity to be locked, does not activate a do-after.
+  void Unlock(EntityUid uid, EntityUid? user, LockComponent? lockComp = null) // Forces a given entity to be unlocked
+  bool TryUnlock(EntityUid uid, EntityUid user, LockComponent? lockComp = null, bool skipDoAfter = false) // Attmempts to unlock a given entity
+  void ToggleLock(EntityUid uid, EntityUid? user, LockComponent? lockComp = null) // Toggle the lock to locked if unlocked, and unlocked if locked.
+  bool IsLocked(Entity<LockComponent?> ent) // Returns true if the entity is locked. Entities with no lock component are considered un...
+  bool CanToggleLock(Entity<LockComponent?> ent, EntityUid user, bool quiet = true) // Raises an event for other components to check whether or not the entity can be locked i...
+  bool HasUserAccess(Entity<LockComponent?> ent, EntityUid user, bool quiet = true) // Checks whether the user has access to locks on an entity.
+## Internals
+  void Initialize()
+  void OnStartup(EntityUid uid, LockComponent lockComp, ComponentStartup args)
+  void OnActivated(EntityUid uid, LockComponent lockComp, ActivateInWorldEvent args)
+  void OnUseInHand(EntityUid uid, LockComponent lockComp, UseInHandEvent args)
+  void OnInteractUsing(EntityUid uid, LockComponent lockComp, InteractUsingEvent args)
+  bool TryGetSwipedIdCard(EntityUid used, out EntityUid card)
+  void OnStorageOpenAttempt(EntityUid uid, LockComponent component, ref StorageOpenAttemptEvent args)
+  void OnExamined(EntityUid uid, LockComponent lockComp, ExaminedEvent args)
+  void AddToggleLockVerb(EntityUid uid, LockComponent component, GetVerbsEvent<AlternativeVerb> args)
+  void OnEmagged(EntityUid uid, LockComponent component, ref GotEmaggedEvent args)
+  void OnDoAfterLock(EntityUid uid, LockComponent component, LockDoAfter args)
+  void OnDoAfterUnlock(EntityUid uid, LockComponent component, UnlockDoAfter args)
+  void OnStorageInteractAttempt(Entity<LockedStorageComponent> ent, ref StorageInteractAttemptEvent args)
+  void OnLockToggleAttempt(Entity<LockedWiresPanelComponent> ent, ref LockToggleAttemptEvent args)
+  void OnAttemptChangePanel(Entity<LockedWiresPanelComponent> ent, ref AttemptChangePanelEvent args)
+  void OnUnanchorAttempt(Entity<LockedAnchorableComponent> ent, ref UnanchorAttemptEvent args)
+  void OnUIOpenAttempt(EntityUid uid, UIRequiresLockComponent component, ActivatableUIOpenAttemptEvent args)
+  void LockToggled(EntityUid uid, UIRequiresLockComponent component, LockToggledEvent args)
+  void OnActivateAttempt(EntityUid uid, ItemToggleRequiresLockComponent component, ref ItemToggleActivateAttemptEvent args)

@@ -1,0 +1,27 @@
+# ZNetworkRiserSystem (SharedZNetworkRiserSystem) | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Systems/SharedZNetworkRiserSystem.cs
+Deps: INetManager _net, SharedAppearanceSystem _appearance, SharedMapSystem _map, SharedZLevelsSystem _zLevels
+Sub: MultiZGridDeckChangedEvent->OnMultiZDeckChanged, TileChangedEvent->OnTileChanged, [ZNetworkRiserComponent] AnchorStateChangedEvent->OnRiserAnchorChanged, [ZNetworkRiserComponent] ComponentShutdown->OnRiserShutdown, [ZNetworkRiserComponent] ComponentStartup->OnRiserStartup, [ZNetworkRiserComponent] EntParentChangedMessage->OnRiserParentChanged
+Raise: ZNetworkRiserTopologyChangedEvent
+## Public
+  void SetRiserIntact(EntityUid uid, bool intact, ZNetworkRiserComponent? comp = null) // Cuts or repairs a fiber riser, immediately invalidating cross-deck network topology.
+  bool AreDecksFiberConnected(EntityUid gridA, EntityUid gridB) // Returns true if gridA and gridB are identical or connected by an unbroken chain of inta...
+  void GetDirectlyLinkedFiberDecks(EntityUid gridUid, HashSet<EntityUid> directlyLinked) // Populates directlyLinked with every deck grid directly connected to gridUid by at least...
+  void GetFiberReachableDecks(EntityUid originGrid, HashSet<EntityUid> reachable, Func<EntityUid, bool>? stopAtDeckWithRouters = null) // Populates reachable with all other decks reachable from gridUid over intact fiber riser...
+## Internals
+  void Initialize()
+  void OnRiserStartup(Entity<ZNetworkRiserComponent> ent, ref ComponentStartup args)
+  void OnRiserShutdown(Entity<ZNetworkRiserComponent> ent, ref ComponentShutdown args)
+  void OnRiserAnchorChanged(Entity<ZNetworkRiserComponent> ent, ref AnchorStateChangedEvent args)
+  void OnRiserParentChanged(Entity<ZNetworkRiserComponent> ent, ref EntParentChangedMessage args)
+  void OnTileChanged(ref TileChangedEvent args)
+  bool HasRiserOnTile(EntityUid gridUid, MapGridComponent grid, Vector2i tile)
+  void OnMultiZDeckChanged(ref MultiZGridDeckChangedEvent args)
+  void InvalidateRiserTopology(EntityUid riserUid, EntityUid? fallbackGridUid = null, EntityUid? excludedUid = null)
+  void UpdateAllRiserVisuals(EntityUid? excludedUid = null)
+  ZRiserConnectionFlags ComputeRiserConnections(EntityUid uid, ZNetworkRiserComponent riser, TransformComponent xform, EntityUid? excludedUid)
+  bool HasComplementaryRiser(EntityUid sourceUid, EntityUid gridUid, MapGridComponent grid, Vector2i tile, int deltaZ, EntityUid? excludedUid)
+  void EnsureCacheBuilt()
+  void TryRegisterPair(EntityUid sourceUid, EntityUid gridUid, MapGridComponent grid, Vector2i tile, int deltaZ)
+  void AddUndirectedEdge(EntityUid a, EntityUid b)

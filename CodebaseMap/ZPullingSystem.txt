@@ -1,0 +1,9 @@
+# ZPullingSystem | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Systems/ZPullingSystem.cs
+Deps: IGameTiming _timing, INetManager _net, PullingSystem _pulling, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels
+Sub: [PullerComponent] ZLevelAfterMapMoveEvent->OnAfterPullerMapMove, [PullerComponent] ZLevelBeforeMapMoveEvent->OnBeforePullerMapMove
+## Internals
+  void Initialize()
+  void OnBeforePullerMapMove(Entity<PullerComponent> ent, ref ZLevelBeforeMapMoveEvent args)
+  void OnAfterPullerMapMove(Entity<PullerComponent> ent, ref ZLevelAfterMapMoveEvent args)

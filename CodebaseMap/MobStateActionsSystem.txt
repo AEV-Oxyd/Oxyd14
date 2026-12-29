@@ -1,0 +1,10 @@
+# MobStateActionsSystem | Mobs
+Files:
+  [Shared] Content.Shared/Mobs/Systems/MobStateActionsSystem.cs
+Deps: SharedActionsSystem _actions
+Sub: [MobStateActionsComponent] MobStateChangedEvent->OnMobStateChanged, [MobStateComponent] ComponentInit->OnMobStateComponentInit
+## Internals
+  void Initialize()
+  void OnMobStateChanged(EntityUid uid, MobStateActionsComponent component, MobStateChangedEvent args)
+  void OnMobStateComponentInit(EntityUid uid, MobStateComponent component, ComponentInit args)
+  void ComposeActions(EntityUid uid, MobStateActionsComponent component, MobState newMobState)

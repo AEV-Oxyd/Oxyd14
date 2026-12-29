@@ -1,0 +1,34 @@
+# MobStateSystem | Mobs
+Files:
+  [Shared] Content.Shared/Mobs/Systems/MobStateSystem.{cs, StateMachine.cs, Subscribers.cs}
+Deps: ActionBlockerSystem _blocker, DamageableSystem _damageable, IGameTiming _timing, ISharedAdminLogManager _adminLogger, SharedAppearanceSystem _appearance, SharedPopupSystem _popup, StandingStateSystem _standing
+Queries: MobStateComponent _mobStateQuery
+Sub: [MobStateComponent] AttackAttemptEvent->CheckAct, [MobStateComponent] AttemptPacifiedAttackEvent->OnAttemptPacifiedAttack, [MobStateComponent] AttemptToolRefineEvent->OnAttemptToolRefine, [MobStateComponent] BeforeGettingStrippedEvent->OnGettingStripped, [MobStateComponent] ChangeDirectionAttemptEvent->CheckAct, [MobStateComponent] CheckIncapacitatedCuffEvent->OnIncapCuffCheck, [MobStateComponent] CombatModeShouldHandInteractEvent->OnCombatModeShouldHandInteract, [MobStateComponent] ConsciousAttemptEvent->CheckConcious, [MobStateComponent] DamageModifyEvent->OnDamageModify, [MobStateComponent] DropAttemptEvent->CheckAct, [MobStateComponent] EmoteAttemptEvent->CheckAct, [MobStateComponent] IsEquippingAttemptEvent->OnEquipAttempt, [MobStateComponent] IsUnequippingAttemptEvent->OnUnequipAttempt, [MobStateComponent] PickupAttemptEvent->CheckAct, [MobStateComponent] PointAttemptEvent->OnPointAttempt, [MobStateComponent] SpeakAttemptEvent->OnSpeakAttempt, [MobStateComponent] StandAttemptEvent->CheckAct, [MobStateComponent] StartPullAttemptEvent->CheckAct, [MobStateComponent] ThrowAttemptEvent->CheckAct, [MobStateComponent] UnbuckleAttemptEvent->OnUnbuckleAttempt, [MobStateComponent] UpdateCanMoveEvent->CheckAct, [MobStateComponent] UseAttemptEvent->CheckAct
+Raise: DropHandItemsEvent, MobStateChangedEvent
+## Public
+  void ChangeMobState(EntityUid entity, MobState mobState, MobStateComponent? component = null, EntityUid? origin = null) // Change the MobState without triggering UpdateMobState events. WARNING: use this sparing...
+  [protected] void OnStateChanged(EntityUid entity, MobStateComponent component, MobState oldState, MobState newState) // Called when this entity changes MobState
+  [protected] void OnExitState(EntityUid entity, MobStateComponent component, MobState state) // Called when a new MobState is exited.
+  bool IsCritical(EntityUid target, MobStateComponent? component = null) // Check if a Mob is Critical
+  bool IsDead(EntityUid target, MobStateComponent? component = null) // Check if a Mob is Dead
+  bool IsIncapacitated(EntityUid target, MobStateComponent? component = null) // Check if a Mob is Critical or Dead
+  bool IsInvalidState(EntityUid target, MobStateComponent? component = null) // Check if a Mob is in an Invalid state
+## Internals
+  void SubscribeEvents()
+  void OnUnbuckleAttempt(Entity<MobStateComponent> ent, ref UnbuckleAttemptEvent args)
+  void Down(EntityUid target)
+  void CheckConcious(Entity<MobStateComponent> ent, ref ConsciousAttemptEvent args)
+  void OnStateExitSubscribers(EntityUid target, MobStateComponent component, MobState state)
+  void OnStateEnteredSubscribers(EntityUid target, MobStateComponent component, MobState state)
+  void OnAttemptToolRefine(Entity<MobStateComponent> ent, ref AttemptToolRefineEvent args)
+  void OnGettingStripped(EntityUid target, MobStateComponent component, BeforeGettingStrippedEvent args)
+  void OnSpeakAttempt(EntityUid uid, MobStateComponent component, SpeakAttemptEvent args)
+  void CheckAct(EntityUid target, MobStateComponent component, CancellableEntityEventArgs args)
+  void OnPointAttempt(Entity<MobStateComponent> ent, ref PointAttemptEvent args)
+  void OnEquipAttempt(EntityUid target, MobStateComponent component, IsEquippingAttemptEvent args)
+  void OnUnequipAttempt(EntityUid target, MobStateComponent component, IsUnequippingAttemptEvent args)
+  void OnCombatModeShouldHandInteract(EntityUid uid, MobStateComponent component, ref CombatModeShouldHandInteractEvent args)
+  void OnAttemptPacifiedAttack(Entity<MobStateComponent> ent, ref AttemptPacifiedAttackEvent args)
+  void OnDamageModify(Entity<MobStateComponent> ent, ref DamageModifyEvent args)
+  void OnIncapCuffCheck(Entity<MobStateComponent> ent, ref CheckIncapacitatedCuffEvent args)
+  void Initialize()

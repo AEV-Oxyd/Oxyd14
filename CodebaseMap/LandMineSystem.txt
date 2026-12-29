@@ -1,0 +1,10 @@
+# LandMineSystem | LandMines
+Files:
+  [Server] Content.Server/LandMines/LandMineSystem.cs
+Deps: SharedAudioSystem _audioSystem, SharedPopupSystem _popupSystem, TriggerSystem _trigger
+Sub: [LandMineComponent] StepTriggerAttemptEvent->HandleStepTriggerAttempt, [LandMineComponent] StepTriggeredOffEvent->HandleStepOffTriggered, [LandMineComponent] StepTriggeredOnEvent->HandleStepOnTriggered
+## Internals
+  void Initialize()
+  void HandleStepOnTriggered(EntityUid uid, LandMineComponent component, ref StepTriggeredOnEvent args)
+  void HandleStepOffTriggered(EntityUid uid, LandMineComponent component, ref StepTriggeredOffEvent args)
+  void HandleStepTriggerAttempt(EntityUid uid, LandMineComponent component, ref StepTriggerAttemptEvent args)

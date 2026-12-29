@@ -1,0 +1,7 @@
+# DetachableOrganSystem | Body
+Files:
+  [Shared] Content.Shared/Body/DetachableOrganSystem.cs
+Deps: OrganRelationSystem _organRelation, SharedContainerSystem _container
+Queries: DetachableOrganComponent _detachableOrgan, OrganComponent _organ
+## Public
+  EntityUid? Detach(Entity<DetachableOrganComponent?> organ) // Detaches an organ from its containing body.

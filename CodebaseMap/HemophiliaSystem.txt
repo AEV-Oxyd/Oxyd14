@@ -1,0 +1,6 @@
+# HemophiliaSystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/HemophiliaSystem.cs
+## Internals
+  void Initialize()
+  void OnBleedModifier(Entity<HemophiliaStatusEffectComponent> ent, ref StatusEffectRelayedEvent<BleedModifierEvent> args)

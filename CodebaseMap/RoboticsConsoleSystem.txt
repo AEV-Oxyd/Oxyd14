@@ -1,0 +1,20 @@
+# RoboticsConsoleSystem | Robotics
+Files:
+  [Server] Content.Server/Robotics/Systems/RoboticsConsoleSystem.cs
+Deps: DeviceNetworkSystem _deviceNetwork, IAdminLogManager _adminLogger, IGameTiming _timing, LockSystem _lock, RadioSystem _radio, UserInterfaceSystem _ui
+Queries: DeviceNetworkComponent _deviceNetworkComp
+Sub: [RoboticsConsoleComponent] DeviceNetworkPacketEvent<RoboticsCyborgDataPayload>->OnPacketReceived
+Raise: RoboticsConsoleUpdatedEvent
+## Public
+  bool TryDisableCyborg(Entity<RoboticsConsoleComponent> ent, DeviceAddress address, EntityUid actor, out string status)
+  bool TryDestroyCyborg(Entity<RoboticsConsoleComponent> ent, DeviceAddress address, EntityUid actor, out string status)
+  List<(string Address, CyborgControlData Data)> GetCyborgEntries(RoboticsConsoleComponent comp)
+  bool TryFindAddress(RoboticsConsoleComponent comp, string addressStr, out DeviceAddress address)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnPacketReceived(Entity<RoboticsConsoleComponent> ent, ref DeviceNetworkPacketEvent<RoboticsCyborgDataPayload> args)
+  void OnOpened(Entity<RoboticsConsoleComponent> ent, ref BoundUIOpenedEvent args)
+  void OnDisable(Entity<RoboticsConsoleComponent> ent, ref RoboticsConsoleDisableMessage args)
+  void OnDestroy(Entity<RoboticsConsoleComponent> ent, ref RoboticsConsoleDestroyMessage args)
+  void UpdateUserInterface(Entity<RoboticsConsoleComponent> ent)

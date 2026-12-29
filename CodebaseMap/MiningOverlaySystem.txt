@@ -1,0 +1,11 @@
+# MiningOverlaySystem | Mining
+Files:
+  [Client] Content.Client/Mining/MiningOverlaySystem.cs
+Deps: IOverlayManager _overlayMan, IPlayerManager _player
+Sub: [MiningScannerViewerComponent] ComponentInit->OnInit, [MiningScannerViewerComponent] ComponentShutdown->OnShutdown, [MiningScannerViewerComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [MiningScannerViewerComponent] LocalPlayerDetachedEvent->OnPlayerDetached
+## Internals
+  void Initialize()
+  void OnPlayerAttached(Entity<MiningScannerViewerComponent> ent, ref LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(Entity<MiningScannerViewerComponent> ent, ref LocalPlayerDetachedEvent args)
+  void OnInit(Entity<MiningScannerViewerComponent> ent, ref ComponentInit args)
+  void OnShutdown(Entity<MiningScannerViewerComponent> ent, ref ComponentShutdown args)

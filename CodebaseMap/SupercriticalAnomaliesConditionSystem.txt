@@ -1,0 +1,9 @@
+# SupercriticalAnomaliesConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/SupercriticalAnomaliesConditionSystem.cs
+Deps: NumberObjectiveSystem _numberObjective
+Sub: AnomalyShutdownEvent->OnAnomalySupercrit, [SupercriticalAnomaliesConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnAnomalySupercrit(ref AnomalyShutdownEvent args)
+  void OnGetProgress(Entity<SupercriticalAnomaliesConditionComponent> ent, ref ObjectiveGetProgressEvent args)

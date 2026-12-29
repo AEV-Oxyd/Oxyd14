@@ -1,0 +1,6 @@
+# PirateAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/PirateAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random, ReplacementAccentSystem _replacement
+## Public
+  string Accentuate(string message, Entity<PirateAccentComponent>? ent = null)

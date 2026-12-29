@@ -1,0 +1,8 @@
+# BonusDamageOnMetabolismSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Melee/Metabolizer/BonusDamageOnMetabolismSystem.cs
+Deps: MetabolizerSystem _metabolizer
+Sub: [BonusDamageOnMetabolismComponent] GetVerbsEvent<Verb>->OnGetVerb, [BonusDamageOnMetabolismComponent] MeleeHitEvent->OnSwingTrigger
+## Internals
+  void OnGetVerb(Entity<BonusDamageOnMetabolismComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnSwingTrigger(Entity<BonusDamageOnMetabolismComponent> ent, ref MeleeHitEvent args)

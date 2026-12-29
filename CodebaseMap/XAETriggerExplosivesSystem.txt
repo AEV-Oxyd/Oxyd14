@@ -1,0 +1,6 @@
+# XAETriggerExplosivesSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAETriggerExplosivesSystem.cs
+Deps: ExplosionSystem _explosion
+## Internals
+  [protected] void OnActivated(Entity<XAETriggerExplosivesComponent> ent, ref XenoArtifactNodeActivatedEvent args)

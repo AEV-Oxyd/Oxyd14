@@ -1,0 +1,6 @@
+# FalseAlarmRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/FalseAlarmRule.cs
+Deps: EventManagerSystem _event
+## Internals
+  [protected] void Started(Entity<FalseAlarmRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

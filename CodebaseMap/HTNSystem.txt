@@ -1,0 +1,32 @@
+# HTNSystem | NPC
+Files:
+  [Server] Content.Server/NPC/HTN/HTNSystem.cs
+  [Client] Content.Client/NPC/HTN/HTNSystem.cs
+Deps: IAdminManager _admin, IDependencyCollection _collection, NPCSystem _npc, NPCUtilitySystem _utility
+Sub: HTNMessage->OnHTNMessage, PrototypesReloadedEventArgs->OnPrototypeLoad, RequestHTNMessage->OnHTNMessage, [HTNComponent] ComponentShutdown->OnHTNShutdown
+Raise: HTNMessage, RequestHTNMessage
+## Public
+  void SetHTNEnabled(Entity<HTNComponent> ent, bool state, float planCooldown = 0f)
+  void Replan(HTNComponent component) // Forces the NPC to replan.
+  void UpdateNPC(ref int count, int maxUpdates, float frameTime)
+  void ShutdownTask(HTNOperator currentOperator, NPCBlackboard blackboard, HTNOperatorStatus status)
+  void ShutdownPlan(HTNComponent component)
+  string GetDomain(HTNCompoundTask compound)
+## Internals
+[Server]
+  void Initialize()
+  void OnHTNMessage(RequestHTNMessage msg, EntitySessionEventArgs args)
+  void OnLoad()
+  void OnPrototypeLoad(PrototypesReloadedEventArgs obj)
+  void UpdateCompound(HTNCompoundPrototype compound)
+  void UpdateTask(HTNTask task)
+  void OnHTNShutdown(EntityUid uid, HTNComponent component, ref ComponentShutdown args)
+  void AppendDebugText(HTNTask task, StringBuilder text, List<int> planBtr, List<int> btr, ref int level)
+  void Update(HTNComponent component, float frameTime)
+  void ConditionalShutdown(HTNPlan plan, HTNOperator currentOperator, NPCBlackboard blackboard, HTNPlanState state)
+  void StartupTask(HTNPrimitiveTask primitive, NPCBlackboard blackboard, Dictionary<string, object>? effects)
+  void RequestPlan(HTNComponent component)
+  void AppendDomain(StringBuilder builder, HTNTask task, ref int indent)
+[Client]
+  void Initialize()
+  void OnHTNMessage(HTNMessage ev)

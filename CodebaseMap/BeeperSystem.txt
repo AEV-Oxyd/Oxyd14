@@ -1,0 +1,15 @@
+# BeeperSystem | Beeper
+Files:
+  [Shared] Content.Shared/Beeper/Systems/BeeperSystem.cs
+Deps: IGameTiming _timing, INetManager _net, ItemToggleSystem _toggle, SharedAudioSystem _audio
+Raise: BeepPlayedEvent
+## Public
+  void SetIntervalScaling(EntityUid owner, BeeperComponent beeper, FixedPoint2 newScaling)
+  void SetInterval(EntityUid owner, BeeperComponent beeper, TimeSpan newInterval)
+  void SetIntervalScaling(EntityUid owner, FixedPoint2 newScaling, BeeperComponent? beeper = null)
+  void SetMute(EntityUid owner, bool isMuted, BeeperComponent? comp = null)
+  void ForceUpdate(EntityUid owner, BeeperComponent? beeper = null)
+## Internals
+  void Update(float frameTime)
+  void UpdateBeepInterval(EntityUid owner, BeeperComponent beeper)
+  void RunUpdate_Internal(EntityUid owner, BeeperComponent beeper)

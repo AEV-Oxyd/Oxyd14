@@ -1,0 +1,16 @@
+# CorporealSystem (CorporealSystem, SharedCorporealSystem) | Revenant
+Files:
+  [Shared] Content.Shared/Revenant/EntitySystems/SharedCorporealSystem.cs
+  [Server] Content.Server/Revenant/EntitySystems/CorporealSystem.cs
+Deps: MovementSpeedModifierSystem _movement, ServerGameTicker _ticker, SharedAppearanceSystem _appearance, SharedPhysicsSystem _physics, VisibilitySystem _visibilitySystem
+Sub: [CorporealComponent] ComponentShutdown->OnShutdown, [CorporealComponent] ComponentStartup->OnStartup, [CorporealComponent] RefreshMovementSpeedModifiersEvent->OnRefresh
+## Public
+[Shared]
+  void OnStartup(EntityUid uid, CorporealComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, CorporealComponent component, ref ComponentShutdown args)
+[Server]
+  void OnStartup(EntityUid uid, CorporealComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, CorporealComponent component, ref ComponentShutdown args)
+## Internals
+  void Initialize()
+  void OnRefresh(EntityUid uid, CorporealComponent component, RefreshMovementSpeedModifiersEvent args)

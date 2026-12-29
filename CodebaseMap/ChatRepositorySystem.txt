@@ -1,0 +1,15 @@
+# ChatRepositorySystem | Chat
+Files:
+  [Server] Content.Server/Chat/V2/Repository/ChatRepository.cs
+Deps: IPlayerManager _player, IReplayRecordingManager _replay
+Raise: MessageCreatedEvent, MessageDeletedEvent, MessagePatchedEvent, MessagesNukedEvent
+## Public
+  bool Add(IChatEvent ev) // Adds an IChatEvent to the repo and raises it with a UID for consumption elsewhere.
+  IChatEvent? GetEventFor(uint id) // Returns the event associated with a UID, if it exists.
+  bool Patch(uint id, string message) // Edits a specific message and issues a MessagePatchedEvent that says this happened both...
+  bool Delete(uint id) // Deletes a message from the repository and issues a MessageDeletedEvent that says this h...
+  bool NukeForUsername(string userName, [NotNullWhen(false)] out string? reason) // Nukes a user's entire chat history from the repo and issues a MessageDeletedEvent sayin...
+  bool NukeForUserId(NetUserId userId, [NotNullWhen(false)] out string? reason) // Nukes a user's entire chat history from the repo and issues a MessageDeletedEvent sayin...
+  void Refresh() // Dumps held chat storage data and refreshes the repo.
+## Internals
+  void Initialize()

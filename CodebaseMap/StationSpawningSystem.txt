@@ -1,0 +1,18 @@
+# StationSpawningSystem | Station
+Files:
+  [Shared] Content.Shared/Station/Systems/StationSpawningSystem.cs
+Deps: ActorSystem _actors, HumanoidProfileSystem _humanoidProfile, IConfigurationManager _configurationManager, IRobustRandom _random, IdentitySystem _identity, InventorySystem _inventory, MetaDataSystem _metadata, SharedAccessSystem _accessSystem, SharedHandsSystem _handsSystem, SharedIdCardSystem _cardSystem, SharedMindSystem _mindSystem, SharedPdaSystem _pdaSystem, SharedStorageSystem _storage, SharedTransformSystem _xformSystem, SharedVisualBodySystem _visualBody
+Queries: HandsComponent _handsQuery, InventoryComponent _inventoryQuery, StorageComponent _storageQuery, TransformComponent _xformQuery
+Raise: JobAfterSpawnEvent, PlayerSpawningEvent, StartingGearEquippedEvent
+## Public
+  void EquipRoleLoadout(EntityUid entity, RoleLoadout loadout, RoleLoadoutPrototype roleProto) // Equips the data from a `RoleLoadout` onto an entity.
+  void EquipRoleName(EntityUid entity, RoleLoadout loadout, RoleLoadoutPrototype roleProto) // Applies the role's name as applicable to the entity.
+  void EquipStartingGear(EntityUid entity, LoadoutPrototype loadout, bool raiseEvent = true)
+  void EquipStartingGear(EntityUid entity, ProtoId<StartingGearPrototype>? startingGear, bool raiseEvent = true) // StartingGearPrototype}},bool)
+  void EquipStartingGear(EntityUid entity, StartingGearPrototype? startingGear, bool raiseEvent = true) // StartingGearPrototype}},bool)
+  void EquipStartingGear(EntityUid entity, IEquipmentLoadout? startingGear, bool raiseEvent = true) // Equips starting gear onto the given entity.
+  string? GetGearForSlot(RoleLoadout? loadout, string slot) // Gets all the gear for a given slot when passed a loadout.
+  EntityUid? SpawnPlayerCharacterOnStation(EntityUid? station, ProtoId<JobPrototype>? job, HumanoidCharacterProfile? profile, StationSpawningComponent? stationSpawning = null) // Attempts to spawn a player character onto the given station.
+  void SetPdaAndIdCardData(EntityUid entity, string characterName, JobPrototype jobPrototype, EntityUid? station) // Sets the ID card and PDA name, job, and access data.
+## Internals
+  void DoJobSpecials(ProtoId<JobPrototype>? job, EntityUid entity)

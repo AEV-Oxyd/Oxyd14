@@ -1,0 +1,42 @@
+# RingerSystem (RingerSystem, SharedRingerSystem) | PDA
+Files:
+  [Shared] Content.Shared/PDA/SharedRingerSystem.cs
+  [Server] Content.Server/PDA/Ringer/RingerSystem.cs
+  [Client] Content.Client/PDA/Ringer/RingerSystem.cs
+Deps: IGameTiming _timing, INetManager _net, IRobustRandom _random, SharedAudioSystem _audio, SharedPdaSystem _pda, SharedPopupSystem _popup, SharedStoreSystem Store, SharedTransformSystem _xform, SharedUserInterfaceSystem UI
+Sub: RoundRestartCleanupEvent->CleanupReserved, [RingerAccessUplinkComponent] GenerateUplinkCodeEvent->OnGenerateUplinkCode, [RingerComponent] AfterAutoHandleStateEvent->OnRingerUpdate, [RingerComponent] CurrencyInsertAttemptEvent->OnCurrencyInsert, [RingerComponent] MapInitEvent->OnMapInit, [RingerComponent] RingerPlayRingtoneMessage->OnPlayRingtone, [RingerComponent] RingerSetRingtoneMessage->OnSetRingtone
+## Public
+[Shared]
+  bool TryToggleRingerUi(EntityUid uid, EntityUid actor) // Toggles the ringer UI for the given entity.
+  void LockUplink(Entity<RingerUplinkComponent?> ent) // Locks the uplink and closes the window, if its open.
+  bool TryToggleUplink(Entity<RingerUplinkComponent?> entity, Note[] ringtone, EntityUid? user = null) // Attempts to unlock or lock the uplink by checking the provided ringtone against the upl...
+  [protected] void UpdateRingerUi(Entity<RingerComponent> ent) // Updates the RingerBoundUserInterface.
+[Server]
+  bool TryToggleUplink(Entity<RingerUplinkComponent?> entity, Note[] ringtone, EntityUid? user = null)
+  bool TryMatchRingtoneToStore(Note[] notes, [NotNullWhen(true)] out EntityUid? store, EntityUid? ringer = null) // Try to get the store entity that has the matching ringer access.
+  void SetBoundUplinkEntity(Entity<RingerAccessUplinkComponent> entity, EntityUid? targetEntity)
+## Internals
+[Shared]
+  void Initialize()
+  void Update(float frameTime)
+  void OnPlayRingtone(Entity<RingerComponent> ent, ref RingerPlayRingtoneMessage args)
+  void StartRingtone(Entity<RingerComponent> ent)
+  [protected] void UpdateRingerRingtone(Entity<RingerComponent> ent, Note[] ringtone)
+  [protected] bool ToggleUplinkInternal(Entity<RingerUplinkComponent> ent)
+  SoundPathSpecifier GetSound(Note note)
+[Server]
+  void Initialize()
+  void OnMapInit(Entity<RingerComponent> ent, ref MapInitEvent args)
+  void OnCurrencyInsert(Entity<RingerComponent> ent, ref CurrencyInsertAttemptEvent args)
+  void OnGenerateUplinkCode(Entity<RingerAccessUplinkComponent> ent, ref GenerateUplinkCodeEvent ev)
+  void InitialSetup()
+  Note[]? GenerateRingtone(bool excludeReserved = false, bool reserveRingtone = false)
+  Note[]? GenerateRingtone(Note[] notes, bool excludeReserved = false, bool reserveRingtone = false)
+  bool TrySerializeRingtone(Note[] allowedNotes, Note[] ringtone, [NotNullWhen(true)] out int? serializedRingtone)
+  bool TryDeserializeRingtone(Note[] allowedNotes, int serializedRingtone, [NotNullWhen(true)] out Note[]? ringtone)
+  void CleanupReserved(RoundRestartCleanupEvent ev)
+  int NextIntInRangeButExclude(int start, int end, int[]? excludes)
+[Client]
+  void Initialize()
+  void OnRingerUpdate(Entity<RingerComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateRingerUi(Entity<RingerComponent> ent)

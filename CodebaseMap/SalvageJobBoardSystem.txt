@@ -1,0 +1,18 @@
+# SalvageJobBoardSystem | Salvage
+Files:
+  [Server] Content.Server/Salvage/JobBoard/SalvageJobBoardSystem.cs
+Deps: AudioSystem _audio, CargoSystem _cargo, IGameTiming _timing, LabelSystem _label, PaperSystem _paper, RadioSystem _radio, ServerStationSystem _station, UserInterfaceSystem _ui
+Sub: EntitySoldEvent->OnSold, [SalvageJobBoardConsoleComponent] BoundUIOpenedEvent->OnBUIOpened
+## Public
+  List<ProtoId<CargoBountyPrototype>> GetAvailableJobs(Entity<SalvageJobsDataComponent> ent) // Gets the jobs that the station can currently access.
+  float GetRankProgression(Entity<SalvageJobsDataComponent> ent) // Gets the "progression" of a rank, expressed as on the range [0, 1]
+  bool IsMaxRank(Entity<SalvageJobsDataComponent> ent) // Checks if the current station is the max rank
+  SalvageRankDatum GetRank(Entity<SalvageJobsDataComponent> ent) // Gets the current rank of the station
+  bool TryCompleteSalvageJob(Entity<SalvageJobsDataComponent> ent, ProtoId<CargoBountyPrototype> job)
+  bool FulfillsSalvageJob(EntityUid uid, Entity<SalvageJobsDataComponent>? station, [NotNullWhen(true)] out ProtoId<CargoBountyPrototype>? job) // Checks if a given entity fulfills a bounty for the station.
+## Internals
+  void Initialize()
+  void OnSold(ref EntitySoldEvent args)
+  void OnBUIOpened(Entity<SalvageJobBoardConsoleComponent> ent, ref BoundUIOpenedEvent args)
+  void OnPrintLabelMessage(Entity<SalvageJobBoardConsoleComponent> ent, ref JobBoardPrintLabelMessage args)
+  void UpdateUi(Entity<SalvageJobBoardConsoleComponent> ent, Entity<SalvageJobsDataComponent> stationEnt)

@@ -1,0 +1,18 @@
+# MorgueSystem (MorgueSystem, SharedMorgueSystem) | Morgue
+Files:
+  [Shared] Content.Shared/Morgue/SharedMorgueSystem.cs
+  [Server] Content.Server/Morgue/MorgueSystem.cs
+Deps: IGameTiming _timing, SharedAppearanceSystem _appearance, SharedAudioSystem _audio
+Sub: [MorgueComponent] ExaminedEvent->OnExamine, [MorgueComponent] MapInitEvent->OnMapInit, [MorgueComponent] StorageAfterCloseEvent->OnClosed, [MorgueComponent] StorageAfterOpenEvent->OnOpened
+## Public
+  void CheckContents(EntityUid uid, MorgueComponent? morgue = null, EntityStorageComponent? storage = null, AppearanceComponent? app = null) // Updates data in case something died/got deleted in the morgue.
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamine(Entity<MorgueComponent> ent, ref ExaminedEvent args)
+  void OnClosed(Entity<MorgueComponent> ent, ref StorageAfterCloseEvent args)
+  void OnOpened(Entity<MorgueComponent> ent, ref StorageAfterOpenEvent args)
+[Server]
+  void Initialize()
+  void OnMapInit(Entity<MorgueComponent> ent, ref MapInitEvent args)
+  void Update(float frameTime)

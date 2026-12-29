@@ -1,0 +1,24 @@
+# SpraySystem (SharedSpraySystem, SpraySystem) | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/EntitySystems/SharedSpraySystem.cs
+  [Server] Content.Server/Fluids/EntitySystems/SpraySystem.cs
+Deps: ContainerSystem _container, GravitySystem _gravity, IConfigurationManager _cfg, PhysicsSystem _physics, PopupSystem _popupSystem, SharedAudioSystem _audio, SharedSolutionContainerSystem _solutionContainer, SharedTransformSystem _transform, UseDelaySystem _useDelay, VaporSystem _vapor
+Sub: SprayLiquidEvent->SprayLiquid, [SprayComponent] AfterInteractEvent->OnAfterInteract, [SprayComponent] UserActivateInWorldEvent->OnActivateInWorld
+Raise: SprayAttemptEvent
+## Public
+[Shared]
+  void Spray(Entity<SprayComponent> entity, MapCoordinates mapcoord, EntityUid? user = null) // Spray starting from the entity, to the given coordinates. If the user is supplied, will...
+  void Spray(Entity<SprayComponent> entity, EntityUid? user = null) // Spray starting from the entity and facing the direction its pointing.
+[Server]
+  void Spray(Entity<SprayComponent> entity, EntityUid? user = null)
+  void Spray(Entity<SprayComponent> entity, MapCoordinates mapcoord, EntityUid? user = null)
+## Internals
+[Shared]
+  void Initialize()
+  void SprayLiquid(SprayLiquidEvent ev)
+  void OnGetVerb(Entity<EquipSprayComponent> entity, ref GetVerbsEvent<EquipmentVerb> args)
+[Server]
+  void Initialize()
+  void OnActivateInWorld(Entity<SprayComponent> entity, ref UserActivateInWorldEvent args)
+  void UpdateGridMassMultiplier(float value)
+  void OnAfterInteract(Entity<SprayComponent> entity, ref AfterInteractEvent args)

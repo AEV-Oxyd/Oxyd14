@@ -1,0 +1,47 @@
+# NewsProgramsSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/News/NewsProgramsSystem.{cs, Reader.cs, Service.cs, Writer.cs}
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, IAdminLogManager _adminLogger, IGameTiming _timing, IPrototypeManager _proto, IdentitySystem _identity, LockSystem _lock, NetworkBandwidthSystem _bandwidth, NetworkRouterSystem _router, OxydComputerSystem _computer, ServerGameTicker _ticker, ServerStationSystem _station, SharedFileSystemSystem _fileSystem, UserInterfaceSystem _ui
+Queries: NewsReaderProgramComponent _readerQuery, NewsServiceProgramComponent _serviceQuery, NewsWriterProgramComponent _writerQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: NewsArticleDeletedEvent->OnLegacyNewsDeleted, NewsArticlePublishedEvent->OnLegacyNewsPublished, [NewsReaderProgramComponent] NetworkConnectionClosedEvent->OnNewsReaderConnectionClosed, [NewsReaderProgramComponent] ProgramActivatedEvent->OnNewsReaderActivated, [NewsReaderProgramComponent] ProgramStartupEvent->OnNewsReaderStartup, [NewsReaderProgramComponent] ProgramTerminatedEvent->OnNewsReaderTerminated, [NewsServiceProgramComponent] ProgramActivatedEvent->OnNewsServiceActivated, [NewsServiceProgramComponent] ProgramStartupEvent->OnNewsServiceStartup, [NewsWriterProgramComponent] NetworkConnectionClosedEvent->OnNewsWriterConnectionClosed, [NewsWriterProgramComponent] ProgramActivatedEvent->OnNewsWriterActivated, [NewsWriterProgramComponent] ProgramCardScannedEvent->OnNewsWriterCardScanned, [NewsWriterProgramComponent] ProgramStartupEvent->OnNewsWriterStartup, [NewsWriterProgramComponent] ProgramTerminatedEvent->OnNewsWriterTerminated
+## Public
+  void SendNewsReaderFromLocalCache(EntityUid progUid, EntityUid compUid, NewsReaderProgramComponent comp, string status)
+  void UpdateNewsServiceUi(EntityUid progUid)
+  void SendNewsWriterFromLocalCache(EntityUid progUid, EntityUid compUid, NewsWriterProgramComponent comp, string status, bool? isOnline = null, string? serverName = null)
+  void RefreshNewsProgramsFromLocalCache(EntityUid compUid, string filePath) // Refreshes any running News Reader, News Writer, or News Service UI on a target computer...
+  void NotifyNewsSubscribers(EntityUid newsServerCompUid) // Notifies all network-subscribed News Readers, News Writers, and local News Service daem...
+## Internals
+  void OnNewsReaderStartup(Entity<NewsReaderProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnNewsReaderActivated(Entity<NewsReaderProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnNewsReaderBuiOpened(Entity<NewsReaderProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnNewsReaderBuiClosed(Entity<NewsReaderProgramComponent> ent, ref BoundUIClosedEvent args)
+  void OnNewsReaderTerminated(Entity<NewsReaderProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnNewsReaderConnectionClosed(Entity<NewsReaderProgramComponent> ent, ref NetworkConnectionClosedEvent args)
+  void OnNewsReaderAction(Entity<NewsReaderProgramComponent> ent, ref NewsReaderActionMessage args)
+  void SyncAndSendNewsReader(EntityUid progUid, EntityUid compUid, NewsReaderProgramComponent comp)
+  void OnNewsServiceStartup(Entity<NewsServiceProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnNewsServiceActivated(Entity<NewsServiceProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnNewsServiceBuiOpened(Entity<NewsServiceProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnNewsServiceAction(Entity<NewsServiceProgramComponent> ent, ref NewsServiceActionMessage msg)
+  void OnNewsWriterStartup(Entity<NewsWriterProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnNewsWriterActivated(Entity<NewsWriterProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnNewsWriterCardScanned(Entity<NewsWriterProgramComponent> ent, ref ProgramCardScannedEvent args)
+  void OnNewsWriterBuiOpened(Entity<NewsWriterProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnNewsWriterBuiClosed(Entity<NewsWriterProgramComponent> ent, ref BoundUIClosedEvent args)
+  void OnNewsWriterTerminated(Entity<NewsWriterProgramComponent> ent, ref ProgramTerminatedEvent args)
+  void OnNewsWriterConnectionClosed(Entity<NewsWriterProgramComponent> ent, ref NetworkConnectionClosedEvent args)
+  void OnNewsWriterAction(Entity<NewsWriterProgramComponent> ent, ref NewsWriterActionMessage msg)
+  void HandlePublishArticle(EntityUid progUid, EntityUid compUid, NewsWriterProgramComponent comp, EntityUid actor, string rawTitle, string rawContent)
+  void HandleDeleteArticle(EntityUid progUid, EntityUid compUid, NewsWriterProgramComponent comp, EntityUid actor, int articleIndex)
+  void CommitNewsUpdateToServer(EntityUid progUid, EntityUid compUid, EntityUid srvCompUid, NewsWriterProgramComponent comp, EntityUid actor, DatabaseVirtualFile updatedDb, List<NewsArticle> articles, string actionDescription, Action onCommitted)
+  void SyncAndSendNewsWriter(EntityUid progUid, EntityUid compUid, NewsWriterProgramComponent comp)
+  void Initialize()
+  void OnLegacyNewsPublished(ref NewsArticlePublishedEvent args)
+  void OnLegacyNewsDeleted(ref NewsArticleDeletedEvent args)
+  void SyncExternalNewsEventToNewsServers(NewsArticle? addedArticle)
+  DatabaseVirtualFile EnsureLocalNewsDatabaseOnServer(EntityUid serverCompUid)
+  NetworkDataPacket BuildNewsPacket(EntityUid srcCompUid, EntityUid dstCompUid, DatabaseVirtualFile db, string summary)
+  void WriteLocalNewsCache(EntityUid compUid, DatabaseVirtualFile serverCopy)
+  bool CanModifyNews(EntityUid compUid)
+  string ResolveAuthorName(EntityUid compUid, EntityUid actor)
+  void MirrorArticlesToStationNews(EntityUid anchorUid, IReadOnlyList<NewsArticle> articles)

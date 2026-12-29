@@ -1,0 +1,9 @@
+# PickObjectiveTargetSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/PickObjectiveTargetSystem.cs
+Deps: SharedMindSystem _mind, TargetObjectiveSystem _target
+Sub: [PickRandomPersonComponent] ObjectiveAssignedEvent->OnRandomPersonAssigned, [PickSpecificPersonComponent] ObjectiveAssignedEvent->OnSpecificPersonAssigned
+## Internals
+  void Initialize()
+  void OnSpecificPersonAssigned(Entity<PickSpecificPersonComponent> ent, ref ObjectiveAssignedEvent args)
+  void OnRandomPersonAssigned(Entity<PickRandomPersonComponent> ent, ref ObjectiveAssignedEvent args)

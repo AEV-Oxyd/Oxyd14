@@ -1,0 +1,10 @@
+# RandomHumanoidSystem | Humanoid
+Files:
+  [Server] Content.Server/Humanoid/Systems/RandomHumanoidSystem.cs
+Deps: HumanoidProfileSystem _humanoidProfile, ISerializationManager _serialization, MetaDataSystem _metaData, SharedVisualBodySystem _visualBody
+Sub: [RandomHumanoidSpawnerComponent] MapInitEvent->OnMapInit
+## Public
+  EntityUid SpawnRandomHumanoid(string prototypeId, EntityCoordinates coordinates, string name)
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, RandomHumanoidSpawnerComponent component, MapInitEvent args)

@@ -1,0 +1,8 @@
+# SimpleSpriteOverlaySystem | Sprite
+Files:
+  [Client] Content.Client/Sprite/SimpleSpriteOverlaySystem.cs
+Deps: SpriteSystem _sprite
+Sub: [SimpleSpriteOverlayComponent] AfterAutoHandleStateEvent->OnAfterHandleState, [SimpleSpriteOverlayComponent] ComponentShutdown->OnCompShutdown
+## Internals
+  void OnAfterHandleState(Entity<SimpleSpriteOverlayComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnCompShutdown(Entity<SimpleSpriteOverlayComponent> ent, ref ComponentShutdown args)

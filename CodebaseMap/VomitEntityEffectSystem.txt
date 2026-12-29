@@ -1,0 +1,6 @@
+# VomitEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/VomitEntityEffectSystem.cs
+Deps: VomitSystem _vomit
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Vomit> args)

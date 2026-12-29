@@ -1,0 +1,19 @@
+# CriminalRecordsSystem (CriminalRecordsSystem, SharedCriminalRecordsSystem) | CriminalRecords
+Files:
+  [Shared] Content.Shared/CriminalRecords/Systems/SharedCriminalRecordsSystem.cs
+  [Server] Content.Server/CriminalRecords/Systems/CriminalRecordsSystem.cs
+Deps: ServerGameTicker _ticker, StationRecordsSystem _records
+Sub: GeneralRecordCreatedEvent->OnGeneralRecordCreated
+Raise: CriminalHistoryRemovedEvent
+## Public
+[Shared]
+  void UpdateCriminalIdentity(string name, SecurityStatus status) // Any entity that has a the name of the record that was just changed as their visible nam...
+  void SetCriminalIcon(string name, SecurityStatus status, EntityUid characterUid) // Decides the icon that should be displayed on the entity based on the security status
+[Server]
+  bool TryChangeStatus(StationRecordKey key, SecurityStatus status, string? reason, string? initiatorName = null) // Tries to change the status of the record found by the StationRecordKey. Reason should o...
+  bool TryAddHistory(StationRecordKey key, CrimeHistory entry) // Tries to add a history entry to a criminal record.
+  bool TryAddHistory(StationRecordKey key, string line, string? initiatorName = null) // Creates and tries to add a history entry using the current time.
+  bool TryDeleteHistory(StationRecordKey key, uint index) // Tries to delete a sepcific line of history from a criminal record, by index.
+## Internals
+  void Initialize()
+  void OnGeneralRecordCreated(ref GeneralRecordCreatedEvent ev)

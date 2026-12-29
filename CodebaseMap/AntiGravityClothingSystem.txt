@@ -1,0 +1,12 @@
+# AntiGravityClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/AntiGravityClothingSystem.cs
+Deps: SharedGravitySystem _gravity, StandingStateSystem _standing
+Sub: [AntiGravityClothingComponent] ClothingGotEquippedEvent->OnEquipped, [AntiGravityClothingComponent] ClothingGotUnequippedEvent->OnUnequipped
+## Internals
+  void Initialize()
+  void OnIsWeightless(Entity<AntiGravityClothingComponent> ent, ref InventoryRelayedEvent<IsWeightlessEvent> args)
+  void OnEquipped(Entity<AntiGravityClothingComponent> entity, ref ClothingGotEquippedEvent args)
+  void OnUnequipped(Entity<AntiGravityClothingComponent> entity, ref ClothingGotUnequippedEvent args)
+  void OnDowned(Entity<AntiGravityClothingComponent> entity, ref InventoryRelayedEvent<DownedEvent> args)
+  void OnStood(Entity<AntiGravityClothingComponent> entity, ref InventoryRelayedEvent<StoodEvent> args)

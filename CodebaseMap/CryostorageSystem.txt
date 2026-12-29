@@ -1,0 +1,39 @@
+# CryostorageSystem (CryostorageSystem, SharedCryostorageSystem) | Bed
+Files:
+  [Shared] Content.Shared/Bed/Cryostorage/SharedCryostorageSystem.cs
+  [Server] Content.Server/Bed/Cryostorage/CryostorageSystem.cs
+Deps: AccessReaderSystem _accessReader, ClimbSystem _climb, GhostSystem _ghostSystem, IChatManager _chatManager, IConfigurationManager _configuration, IGameTiming Timing, IPlayerManager _playerManager, ISharedAdminLogManager AdminLog, ISharedPlayerManager _player, InventorySystem _inventory, MetaDataSystem _meta, MobStateSystem _mobState, ServerStationJobsSystem _stationJobs, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedChatSystem _chatSystem, SharedContainerSystem _container, SharedHandsSystem _hands, SharedMapSystem _map, SharedMindSystem Mind, SharedPopupSystem _popup, SharedTransformSystem _transform, SharedUserInterfaceSystem _ui, StationRecordsSystem _stationRecords, StationSystem _station
+Sub: RoundRestartCleanupEvent->OnRoundRestart, [CryostorageComponent] BeforeActivatableUIOpenEvent->OnBeforeUIOpened, [CryostorageComponent] CanDropTargetEvent->OnCanDropTarget, [CryostorageComponent] ComponentShutdown->OnShutdownContainer, [CryostorageComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt, [CryostorageComponent] CryostorageRemoveItemBuiMessage->OnRemoveItemBuiMessage, [CryostorageComponent] EntInsertedIntoContainerMessage->OnInsertedContainer, [CryostorageComponent] EntRemovedFromContainerMessage->OnRemovedContainer, [CryostorageContainedComponent] ComponentShutdown->OnShutdownContained, [CryostorageContainedComponent] EntGotRemovedFromContainerMessage->OnRemovedContained, [CryostorageContainedComponent] MindRemovedMessage->OnMindRemoved, [CryostorageContainedComponent] PlayerSpawnCompleteEvent->OnPlayerSpawned
+## Public
+[Shared]
+  [protected] void OnInsertedContainer(Entity<CryostorageComponent> ent, ref EntInsertedIntoContainerMessage args)
+  bool IsInPausedMap(Entity<TransformComponent?> entity)
+[Server]
+  void HandleEnterCryostorage(Entity<CryostorageContainedComponent> ent, NetUserId? userId)
+## Internals
+[Shared]
+  void Initialize()
+  void OnCvarChanged(bool value)
+  void OnRemovedContainer(Entity<CryostorageComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnInsertAttempt(Entity<CryostorageComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+  void OnShutdownContainer(Entity<CryostorageComponent> ent, ref ComponentShutdown args)
+  void OnCanDropTarget(Entity<CryostorageComponent> ent, ref CanDropTargetEvent args)
+  void OnRemovedContained(Entity<CryostorageContainedComponent> ent, ref EntGotRemovedFromContainerMessage args)
+  void OnShutdownContained(Entity<CryostorageContainedComponent> ent, ref ComponentShutdown args)
+  void OnRoundRestart(RoundRestartCleanupEvent _)
+  void DeletePausedMap()
+  [protected] void EnsurePausedMap()
+[Server]
+  void Initialize()
+  void Shutdown()
+  void OnBeforeUIOpened(Entity<CryostorageComponent> ent, ref BeforeActivatableUIOpenEvent args)
+  void OnRemoveItemBuiMessage(Entity<CryostorageComponent> ent, ref CryostorageRemoveItemBuiMessage args)
+  void UpdateCryostorageUIState(Entity<CryostorageComponent> ent)
+  void OnPlayerSpawned(Entity<CryostorageContainedComponent> ent, ref PlayerSpawnCompleteEvent args)
+  void OnMindRemoved(Entity<CryostorageContainedComponent> ent, ref MindRemovedMessage args)
+  void PlayerStatusChanged(object? sender, SessionStatusEventArgs args)
+  void HandleCryostorageReconnection(Entity<CryostorageContainedComponent> entity)
+  [protected] void OnInsertedContainer(Entity<CryostorageComponent> ent, ref EntInsertedIntoContainerMessage args)
+  List<CryostorageContainedPlayerData> GetAllContainedData(Entity<CryostorageComponent> ent)
+  CryostorageContainedPlayerData GetContainedData(EntityUid uid)
+  void Update(float frameTime)

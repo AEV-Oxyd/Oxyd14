@@ -1,0 +1,8 @@
+# AntagLoadProfileRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/AntagLoadProfileRuleSystem.cs
+Deps: HumanoidProfileSystem _humanoidProfile, IServerPreferencesManager _prefs, SharedVisualBodySystem _visualBody
+Sub: [AntagLoadProfileRuleComponent] AntagSelectEntityEvent->OnSelectEntity
+## Internals
+  void Initialize()
+  void OnSelectEntity(Entity<AntagLoadProfileRuleComponent> ent, ref AntagSelectEntityEvent args)

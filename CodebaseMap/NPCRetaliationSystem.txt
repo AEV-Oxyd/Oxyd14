@@ -1,0 +1,11 @@
+# NPCRetaliationSystem | NPC
+Files:
+  [Server] Content.Server/NPC/Systems/NPCRetaliationSystem.cs
+Deps: IGameTiming _timing, NpcFactionSystem _npcFaction
+Sub: [NPCRetaliationComponent] DamageDealtEvent->OnDamageDealt, [NPCRetaliationComponent] DisarmedEvent->OnDisarmed
+## Public
+  bool TryRetaliate(Entity<NPCRetaliationComponent> ent, EntityUid target)
+## Internals
+  void OnDamageDealt(Entity<NPCRetaliationComponent> ent, ref DamageDealtEvent args)
+  void OnDisarmed(Entity<NPCRetaliationComponent> ent, ref DisarmedEvent args)
+  void Update(float frameTime)

@@ -1,0 +1,7 @@
+# PlantTraitScreamSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Traits/Systems/PlantTraitScreamSystem.cs
+Deps: SharedAudioSystem _audio
+Sub: [PlantTraitScreamComponent] PlantHarvestedEvent->OnPlantHarvested
+## Internals
+  void OnPlantHarvested(Entity<PlantTraitScreamComponent> ent, ref PlantHarvestedEvent args)

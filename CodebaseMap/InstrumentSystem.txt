@@ -1,0 +1,66 @@
+# InstrumentSystem (InstrumentSystem, SharedInstrumentSystem) | Instruments
+Files:
+  [Shared] Content.Shared/Instruments/SharedInstrumentSystem.cs
+  [Server] Content.Server/Instruments/InstrumentSystem.{cs, CVars.cs}
+  [Client] Content.Client/Instruments/InstrumentSystem.{cs, MidiParsing.cs}
+Deps: ExamineSystemShared _examineSystem, IAdminLogManager _adminLogSystem, IClientNetManager _netManager, IConfigurationManager _cfg, IConsoleHost _conHost, IGameTiming _gameTiming/_timing, IMidiManager _midiManager, PopupSystem _popup, StunSystem _stuns, TransformSystem _transform, UserInterfaceSystem _bui
+Queries: ActiveInstrumentComponent _activeInstrumentQuery, InstrumentComponent _instrumentQuery
+Sub: InstrumentMidiEventEvent->OnMidiEventRx, InstrumentSetChannelsEvent->OnMidiSetChannels, InstrumentSetFilteredChannelEvent->OnMidiSetFilteredChannel, InstrumentSetMasterEvent->OnMidiSetMaster, InstrumentSetMidiMinVolumeEvent->OnMidiSetMinVolume, InstrumentSetMidiMinVolumeEvent->OnSetMidiMinVolume, InstrumentStartMidiEvent->OnMidiStart, InstrumentStopMidiEvent->OnMidiStop, [ActiveInstrumentComponent] AfterAutoHandleStateEvent->OnActiveInstrumentAfterHandleState, [InstrumentComponent] ComponentGetState->OnStrumentGetState, [InstrumentComponent] ComponentHandleState->OnHandleState, [InstrumentComponent] ComponentShutdown->OnShutdown
+Raise: InstrumentMidiEventEvent, InstrumentSetChannelsEvent, InstrumentSetFilteredChannelEvent, InstrumentSetMasterEvent, InstrumentSetMidiMinVolumeEvent, InstrumentStartMidiEvent, InstrumentStopMidiEvent
+## Public
+[Shared]
+  void SetupRenderer(EntityUid uid, bool fromStateChange, SharedInstrumentComponent? instrument = null)
+  void EndRenderer(EntityUid uid, bool fromStateChange, SharedInstrumentComponent? instrument = null)
+  void SetInstrumentProgram(EntityUid uid, SharedInstrumentComponent component, byte program, byte bank)
+[Server]
+  EntityUid? GetInstrumentPlayer(EntityUid uid) // Returns the entity currently playing this instrument.
+  void Clean(EntityUid uid, InstrumentComponent? instrument = null)
+  void ToggleInstrumentUi(EntityUid uid, EntityUid actor, InstrumentComponent? component = null)
+  bool ResolveInstrument(EntityUid uid, ref SharedInstrumentComponent? component)
+[Client]
+  void SetMaster(EntityUid uid, EntityUid? masterUid)
+  void SetMinVolume(EntityUid uid, int volume)
+  void SetFilteredChannel(EntityUid uid, int channel, bool value)
+  bool ResolveInstrument(EntityUid uid, ref SharedInstrumentComponent? component)
+  void SetupRenderer(EntityUid uid, bool fromStateChange, SharedInstrumentComponent? component = null)
+  void UpdateRenderer(EntityUid uid, InstrumentComponent? instrument = null)
+  void EndRenderer(EntityUid uid, bool fromStateChange, SharedInstrumentComponent? component = null)
+  void SetPlayerTick(EntityUid uid, int playerTick, InstrumentComponent? instrument = null)
+  bool OpenInput(EntityUid uid, InstrumentComponent? instrument = null)
+  bool OpenMidi(EntityUid uid, ReadOnlySpan<byte> data, InstrumentComponent? instrument = null)
+  bool OpenMidi(EntityUid uid, byte[] data, InstrumentComponent? instrument = null)
+  bool CloseInput(EntityUid uid, bool fromStateChange, InstrumentComponent? instrument = null)
+  bool CloseMidi(EntityUid uid, bool fromStateChange, InstrumentComponent? instrument = null)
+## Internals
+[Server]
+  void InitializeCVars()
+  void Initialize()
+  void OnStrumentGetState(EntityUid uid, InstrumentComponent component, ref ComponentGetState args)
+  void AddToBandCommand(IConsoleShell shell, string _, string[] args)
+  void OnMidiStart(InstrumentStartMidiEvent msg, EntitySessionEventArgs args)
+  void OnMidiStop(InstrumentStopMidiEvent msg, EntitySessionEventArgs args)
+  void OnMidiSetMinVolume(InstrumentSetMidiMinVolumeEvent msg, EntitySessionEventArgs args)
+  void OnMidiSetChannels(InstrumentSetChannelsEvent msg, EntitySessionEventArgs args)
+  void OnMidiSetMaster(InstrumentSetMasterEvent msg, EntitySessionEventArgs args)
+  void OnMidiSetFilteredChannel(InstrumentSetFilteredChannelEvent msg, EntitySessionEventArgs args)
+  void OnBoundUIClosed(EntityUid uid, InstrumentComponent component, BoundUIClosedEvent args)
+  void OnBoundUIOpened(EntityUid uid, InstrumentComponent component, BoundUIOpenedEvent args)
+  void OnBoundUIRequestBands(EntityUid uid, InstrumentComponent component, InstrumentBandRequestBuiMessage args)
+  void OnMidiEventRx(InstrumentMidiEventEvent msg, EntitySessionEventArgs args)
+  void Update(float frameTime)
+[Client]
+  bool TrySetChannels(EntityUid uid, byte[] data)
+  void Initialize()
+  void OnActiveInstrumentAfterHandleState(Entity<ActiveInstrumentComponent> ent, ref AfterAutoHandleStateEvent args)
+  void FrameUpdate(float frameTime)
+  void OnHandleState(EntityUid uid, SharedInstrumentComponent component, ref ComponentHandleState args)
+  void OnShutdown(EntityUid uid, InstrumentComponent component, ref ComponentShutdown args)
+  void UpdateRendererMaster(InstrumentComponent instrument)
+  void OnMaxMidiEventsPerSecondChanged(int obj)
+  void OnMaxMidiEventsPerBatchChanged(int obj)
+  void OnMidiEventRx(InstrumentMidiEventEvent midiEv)
+  void SendMidiEvents(IReadOnlyList<RobustMidiEvent> midiEvents, InstrumentComponent instrument)
+  void OnMidiStart(InstrumentStartMidiEvent ev)
+  void OnMidiStop(InstrumentStopMidiEvent ev)
+  void OnSetMidiMinVolume(InstrumentSetMidiMinVolumeEvent ev)
+  void Update(float frameTime)

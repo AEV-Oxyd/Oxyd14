@@ -1,0 +1,7 @@
+# PlantTraitUnviableSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Traits/Systems/PlantTraitUnviableSystem.cs
+Deps: PlantHarvestSystem _plantHarvest, PlantHolderSystem _plantHolder
+Sub: [PlantTraitUnviableComponent] PlantGrowEvent->OnPlantGrow
+## Internals
+  void OnPlantGrow(Entity<PlantTraitUnviableComponent> ent, ref PlantGrowEvent args)

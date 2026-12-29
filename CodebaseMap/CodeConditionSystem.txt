@@ -1,0 +1,12 @@
+# CodeConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/CodeConditionSystem.cs
+Deps: SharedMindSystem _mind
+Sub: [CodeConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Public
+  bool IsCompleted(Entity<CodeConditionComponent?> ent) // Returns whether an objective is completed.
+  void SetCompleted(Entity<CodeConditionComponent?> ent, bool completed = true) // Sets an objective's completed field.
+  void SetCompleted(Entity<MindContainerComponent?> mob, string prototype, bool completed = true) // Sets a mob's objective to complete.
+## Internals
+  void Initialize()
+  void OnGetProgress(Entity<CodeConditionComponent> ent, ref ObjectiveGetProgressEvent args)

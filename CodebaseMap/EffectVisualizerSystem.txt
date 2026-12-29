@@ -1,0 +1,7 @@
+# EffectVisualizerSystem | Effects
+Files:
+  [Client] Content.Client/Effects/EffectVisualizerSystem.cs
+Sub: [EffectVisualsComponent] AnimationCompletedEvent->OnEffectAnimComplete
+## Internals
+  void Initialize()
+  void OnEffectAnimComplete(EntityUid uid, EffectVisualsComponent component, AnimationCompletedEvent args)

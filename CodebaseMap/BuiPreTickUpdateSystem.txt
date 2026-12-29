@@ -1,0 +1,7 @@
+# BuiPreTickUpdateSystem | UserInterface
+Files:
+  [Client] Content.Client/UserInterface/BuiPreTickUpdateSystem.cs
+Deps: IGameTiming _gameTiming, IPlayerManager _playerManager, UserInterfaceSystem _uiSystem
+Queries: UserInterfaceUserComponent _userQuery
+## Public
+  void RunUpdates()

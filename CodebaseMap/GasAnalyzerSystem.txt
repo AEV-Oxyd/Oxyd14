@@ -1,0 +1,18 @@
+# GasAnalyzerSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/GasAnalyzerSystem.cs
+Deps: AtmosphereSystem _atmo, PopupSystem _popup, SharedAppearanceSystem _appearance, SharedInteractionSystem _interactionSystem, UserInterfaceSystem _userInterface
+Sub: [GasAnalyzerComponent] AfterInteractEvent->OnAfterInteract
+Raise: GasAnalyzerScanEvent
+## Public
+  GasMixEntry GenerateGasMixEntry(string name, GasMixture? mixture) // Generates a GasMixEntry for a given GasMixture
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnAfterInteract(Entity<GasAnalyzerComponent> entity, ref AfterInteractEvent args)
+  void ActivateAnalyzer(Entity<GasAnalyzerComponent> entity, EntityUid user, EntityUid? target = null)
+  void DisableAnalyzer(Entity<GasAnalyzerComponent> entity, EntityUid? user = null)
+  void OnBoundUIClosed(Entity<GasAnalyzerComponent> entity, ref BoundUIClosedEvent args)
+  void OnBoundUIOpened(Entity<GasAnalyzerComponent> entity, ref BoundUIOpenedEvent args)
+  bool UpdateAnalyzer(EntityUid uid, GasAnalyzerComponent? component = null)
+  GasEntry[] GenerateGasEntryArray(GasMixture? mixture)

@@ -1,0 +1,16 @@
+# SSDIndicatorSystem | SSDIndicator
+Files:
+  [Shared] Content.Shared/SSDIndicator/SSDIndicatorSystem.cs
+  [Client] Content.Client/SSDIndicator/SSDIndicatorSystem.cs
+Deps: IConfigurationManager _cfg, IGameTiming _timing, MobStateSystem _mobState, StatusEffectsSystem _statusEffects
+Sub: [SSDIndicatorComponent] GetStatusIconsEvent->OnGetStatusIcon, [SSDIndicatorComponent] MapInitEvent->OnMapInit, [SSDIndicatorComponent] PlayerAttachedEvent->OnPlayerAttached, [SSDIndicatorComponent] PlayerDetachedEvent->OnPlayerDetached
+## Internals
+[Shared]
+  void Initialize()
+  void OnPlayerAttached(EntityUid uid, SSDIndicatorComponent component, PlayerAttachedEvent args)
+  void OnPlayerDetached(EntityUid uid, SSDIndicatorComponent component, PlayerDetachedEvent args)
+  void OnMapInit(EntityUid uid, SSDIndicatorComponent component, MapInitEvent args)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void OnGetStatusIcon(EntityUid uid, SSDIndicatorComponent component, ref GetStatusIconsEvent args)

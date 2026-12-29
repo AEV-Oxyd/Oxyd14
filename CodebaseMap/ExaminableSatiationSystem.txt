@@ -1,0 +1,8 @@
+# ExaminableSatiationSystem | Nutrition
+Files:
+  [Shared] Content.Shared/Nutrition/EntitySystems/ExaminableSatiationSystem.cs
+Sub: [ExaminableSatiationComponent] ExaminedEvent->OnExamine
+## Internals
+  [protected] Dictionary<ProtoId<SatiationTypePrototype>, SatiationThresholds<LocId?>> GetThresholds(ExaminableSatiationComponent comp)
+  [protected] LocId? DefaultValue()
+  void OnExamine(Entity<ExaminableSatiationComponent> entity, ref ExaminedEvent args)

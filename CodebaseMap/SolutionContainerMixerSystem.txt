@@ -1,0 +1,21 @@
+# SolutionContainerMixerSystem (SharedSolutionContainerMixerSystem, SolutionContainerMixerSystem) | Chemistry
+Files:
+  [Shared] Content.Shared/Chemistry/EntitySystems/SharedSolutionContainerMixerSystem.cs
+  [Server] Content.Server/Chemistry/EntitySystems/SolutionContainerMixerSystem.cs
+Deps: IGameTiming _timing, INetManager _net, PowerStateSystem _powerState, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedPopupSystem _popup, SharedSolutionContainerSystem _solution
+Sub: [SolutionContainerMixerComponent] ActivateInWorldEvent->OnActivateInWorld, [SolutionContainerMixerComponent] ContainerIsRemovingAttemptEvent->OnRemoveAttempt, [SolutionContainerMixerComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  [protected] bool HasPower(Entity<SolutionContainerMixerComponent> entity)
+  void TryStartMix(Entity<SolutionContainerMixerComponent> entity, EntityUid? user)
+  void StopMix(Entity<SolutionContainerMixerComponent> entity)
+  void FinishMix(Entity<SolutionContainerMixerComponent> entity)
+## Internals
+[Shared]
+  void Initialize()
+  void OnActivateInWorld(Entity<SolutionContainerMixerComponent> entity, ref ActivateInWorldEvent args)
+  void OnRemoveAttempt(Entity<SolutionContainerMixerComponent> ent, ref ContainerIsRemovingAttemptEvent args)
+  void Update(float frameTime)
+[Server]
+  void Initialize()
+  void OnPowerChanged(Entity<SolutionContainerMixerComponent> ent, ref PowerChangedEvent args)
+  [protected] bool HasPower(Entity<SolutionContainerMixerComponent> entity)

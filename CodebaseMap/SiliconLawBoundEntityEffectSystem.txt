@@ -1,0 +1,6 @@
+# SiliconLawBoundEntityEffectSystem | EntityEffects
+Files:
+  [Server] Content.Server/EntityEffects/Effects/Smite/SiliconLawBoundEntityEffectSystem.cs
+Deps: SiliconLawSystem _siliconLaws
+## Internals
+  [protected] void Effect(Entity<SiliconLawProviderComponent> entity, ref EntityEffectEvent<SiliconLawBound> args)

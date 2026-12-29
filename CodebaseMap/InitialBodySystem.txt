@@ -1,0 +1,8 @@
+# InitialBodySystem | Body
+Files:
+  [Shared] Content.Shared/Body/InitialBodySystem.cs
+Deps: OrganRelationSystem _organRelation, SharedContainerSystem _container
+Sub: [InitialBodyComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<InitialBodyComponent> ent, ref MapInitEvent args)

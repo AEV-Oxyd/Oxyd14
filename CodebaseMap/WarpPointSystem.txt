@@ -1,0 +1,7 @@
+# WarpPointSystem | Warps
+Files:
+  [Shared] Content.Shared/Warps/WarpPointSystem.cs
+Sub: [WarpPointComponent] ExaminedEvent->OnWarpPointExamine
+## Internals
+  void Initialize()
+  void OnWarpPointExamine(EntityUid uid, WarpPointComponent component, ExaminedEvent args)

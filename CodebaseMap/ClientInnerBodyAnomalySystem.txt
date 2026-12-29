@@ -1,0 +1,13 @@
+# ClientInnerBodyAnomalySystem | Anomaly
+Files:
+  [Client] Content.Client/Anomaly/Effects/ClientInnerBodySystem.cs
+Deps: DisplacementMapSystem _displacement, SpriteSystem _sprite
+Queries: InnerBodyAnomalyComponent _anomalyQuery, InnerBodyAnomalyVisualsComponent _visualsQuery
+Sub: [InnerBodyAnomalyComponent] AfterAutoHandleStateEvent->OnAfterHandleState, [InnerBodyAnomalyComponent] ComponentShutdown->OnCompShutdown, [InnerBodyAnomalyVisualsComponent] AfterAutoHandleStateEvent->OnVisualsAfterHandleState, [InnerBodyAnomalyVisualsComponent] ComponentShutdown->OnVisualsShutdown
+## Internals
+  void Initialize()
+  void UpdateVisuals(Entity<InnerBodyAnomalyComponent, InnerBodyAnomalyVisualsComponent?> ent)
+  void OnAfterHandleState(Entity<InnerBodyAnomalyComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnVisualsAfterHandleState(Entity<InnerBodyAnomalyVisualsComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnCompShutdown(Entity<InnerBodyAnomalyComponent> ent, ref ComponentShutdown args)
+  void OnVisualsShutdown(Entity<InnerBodyAnomalyVisualsComponent> ent, ref ComponentShutdown args)

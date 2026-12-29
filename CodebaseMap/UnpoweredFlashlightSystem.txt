@@ -1,0 +1,17 @@
+# UnpoweredFlashlightSystem | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/UnpoweredFlashlightSystem.cs
+Deps: ActionContainerSystem _actionContainer, EmagSystem _emag, IRobustRandom _random, SharedActionsSystem _actionsSystem, SharedAppearanceSystem _appearance, SharedAudioSystem _audioSystem, SharedPointLightSystem _light
+Sub: [UnpoweredFlashlightComponent] GetItemActionsEvent->OnGetActions, [UnpoweredFlashlightComponent] GotEmaggedEvent->OnGotEmagged, [UnpoweredFlashlightComponent] MapInitEvent->OnMapInit, [UnpoweredFlashlightComponent] MindAddedMessage->OnMindAdded, [UnpoweredFlashlightComponent] ToggleActionEvent->OnToggleAction
+Raise: LightToggleEvent
+## Public
+  void TryToggleLight(Entity<UnpoweredFlashlightComponent?> ent, EntityUid? user = null, bool quiet = false)
+  void SetLight(Entity<UnpoweredFlashlightComponent?> ent, bool value, EntityUid? user = null, bool quiet = false)
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, UnpoweredFlashlightComponent component, MapInitEvent args)
+  void OnToggleAction(EntityUid uid, UnpoweredFlashlightComponent component, ToggleActionEvent args)
+  void OnGetActions(EntityUid uid, UnpoweredFlashlightComponent component, GetItemActionsEvent args)
+  void AddToggleLightVerbs(EntityUid uid, UnpoweredFlashlightComponent component, GetVerbsEvent<ActivationVerb> args)
+  void OnMindAdded(EntityUid uid, UnpoweredFlashlightComponent component, MindAddedMessage args)
+  void OnGotEmagged(EntityUid uid, UnpoweredFlashlightComponent component, ref GotEmaggedEvent args)

@@ -1,0 +1,10 @@
+# BotanyShovelSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Items/Systems/BotanyShovelSystem.cs
+Deps: PlantSystem _plant, PlantTraySystem _plantTray, SharedPopupSystem _popup
+Queries: PlantTrayComponent _trayQuery
+Sub: [PlantTrayComponent] TrayShovelAttemptEvent->OnTrayShovelAttempt, [ShovelComponent] AfterInteractEvent->OnAfterInteract
+Raise: TrayShovelAttemptEvent
+## Internals
+  void OnAfterInteract(Entity<ShovelComponent> ent, ref AfterInteractEvent args)
+  void OnTrayShovelAttempt(Entity<PlantTrayComponent> ent, ref TrayShovelAttemptEvent args)

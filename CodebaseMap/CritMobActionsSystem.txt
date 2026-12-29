@@ -1,0 +1,10 @@
+# CritMobActionsSystem | Mobs
+Files:
+  [Server] Content.Server/Mobs/CritMobActionsSystem.cs
+Deps: ChatSystem _chat, DeathgaspSystem _deathgasp, GhostSystem _ghost, IServerConsoleHost _host, MobStateSystem _mobState, PopupSystem _popupSystem, QuickDialogSystem _quickDialog, StatusEffectsSystem _statusEffects
+Sub: [MobStateActionsComponent] CritFakeDeathEvent->OnFakeDeath, [MobStateActionsComponent] CritLastWordsEvent->OnLastWords, [MobStateActionsComponent] CritSuccumbEvent->OnSuccumb
+## Internals
+  void Initialize()
+  void OnSuccumb(EntityUid uid, MobStateActionsComponent component, CritSuccumbEvent args)
+  void OnFakeDeath(EntityUid uid, MobStateActionsComponent component, CritFakeDeathEvent args)
+  void OnLastWords(EntityUid uid, MobStateActionsComponent component, CritLastWordsEvent args)

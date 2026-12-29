@@ -1,0 +1,21 @@
+# PowerSwitchableSystem (PowerSwitchableSystem, SharedPowerSwitchableSystem) | Power
+Files:
+  [Shared] Content.Shared/Power/Generator/SharedPowerSwitchableSystem.cs
+  [Server] Content.Server/Power/Generator/PowerSwitchableSystem.cs
+Deps: NodeGroupSystem _nodeGroup, PopupSystem _popup, SharedAudioSystem _audio, UseDelaySystem _useDelay
+Sub: [PowerSwitchableComponent] ExaminedEvent->OnExamined
+Raise: SwitchPowerCheckEvent
+## Public
+[Shared]
+  void Cycle(EntityUid uid, EntityUid user, PowerSwitchableComponent? comp = null) // Cycles voltage then updates nodes and optionally power supplier to match it.
+  string VoltageColor(SwitchableVoltage voltage) // Helper to get the colored markup string for a voltage type.
+  string VoltageString(SwitchableVoltage voltage) // Converts from "hv" to "HV" since for some reason the enum gets made lowercase???
+  int NextIndex(EntityUid uid, PowerSwitchableComponent? comp = null) // Returns index of the next cable type index to cycle to.
+  SwitchableVoltage GetVoltage(EntityUid uid, PowerSwitchableComponent? comp = null) // Returns the current cable voltage being used by a power-switchable device.
+  SwitchableVoltage GetNextVoltage(EntityUid uid, PowerSwitchableComponent? comp = null) // Returns the cable's next voltage to cycle to being used by a power-switchable device.
+[Server]
+  void Cycle(EntityUid uid, EntityUid user, PowerSwitchableComponent? comp = null)
+## Internals
+  void Initialize()
+  void OnExamined(EntityUid uid, PowerSwitchableComponent comp, ExaminedEvent args)
+  void GetVerbs(EntityUid uid, PowerSwitchableComponent comp, GetVerbsEvent<InteractionVerb> args)

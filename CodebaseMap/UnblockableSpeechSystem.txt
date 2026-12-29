@@ -1,0 +1,6 @@
+# UnblockableSpeechSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/UnblockableSpeechSystem.cs
+Sub: [UnblockableSpeechComponent] CheckIgnoreSpeechBlockerEvent->OnCheck
+## Internals
+  void OnCheck(Entity<UnblockableSpeechComponent> ent, ref CheckIgnoreSpeechBlockerEvent args)

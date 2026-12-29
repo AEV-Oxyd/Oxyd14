@@ -1,0 +1,6 @@
+# OwOAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/OwOAccentSystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random
+## Public
+  string Accentuate(string message, Entity<OwOAccentComponent>? ent = null)

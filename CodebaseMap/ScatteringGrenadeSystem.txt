@@ -1,0 +1,18 @@
+# ScatteringGrenadeSystem (ScatteringGrenadeSystem, SharedScatteringGrenadeSystem) | Explosion
+Files:
+  [Shared] Content.Shared/Explosion/EntitySystems/SharedScatteringGrenadeSystem.cs
+  [Server] Content.Server/Explosion/EntitySystems/ScatteringGrenadeSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, IRobustRandom _random, SharedAppearanceSystem _appearance, SharedContainerSystem _container, ThrowingSystem _throwingSystem, TransformSystem _transformSystem, TriggerSystem _trigger
+Sub: [ScatteringGrenadeComponent] ComponentInit->OnScatteringInit, [ScatteringGrenadeComponent] ComponentStartup->OnScatteringStartup, [ScatteringGrenadeComponent] InteractUsingEvent->OnScatteringInteractUsing, [ScatteringGrenadeComponent] TriggerEvent->OnScatteringTrigger
+## Internals
+[Shared]
+  void Initialize()
+  void OnScatteringInit(Entity<ScatteringGrenadeComponent> entity, ref ComponentInit args)
+  void OnScatteringStartup(Entity<ScatteringGrenadeComponent> entity, ref ComponentStartup args)
+  void OnScatteringInteractUsing(Entity<ScatteringGrenadeComponent> entity, ref InteractUsingEvent args)
+  void UpdateAppearance(Entity<ScatteringGrenadeComponent> entity)
+[Server]
+  void Initialize()
+  void OnScatteringTrigger(Entity<ScatteringGrenadeComponent> entity, ref TriggerEvent args)
+  void Update(float frametime)
+  bool TrySpawnContents(MapCoordinates spawnCoordinates, ScatteringGrenadeComponent component, out EntityUid contentUid)

@@ -1,0 +1,12 @@
+# DockingSignalControlSystem | Shuttles
+Files:
+  [Server] Content.Server/Shuttles/Systems/DockingSignalControlSystem.cs
+Deps: DeviceLinkSystem _deviceLinkSystem, DockingSystem _dockingSystem
+Sub: [DockingSignalControlComponent] DockEvent->OnDocked, [DockingSignalControlComponent] MapInitEvent->OnMapInit, [DockingSignalControlComponent] SignalReceivedEvent->OnSignalReceived, [DockingSignalControlComponent] SignalReceivedEvent<LogicStatePayload>->OnSignalReceived, [DockingSignalControlComponent] UndockEvent->OnUndocked
+## Internals
+  void OnMapInit(Entity<DockingSignalControlComponent> ent, ref MapInitEvent args)
+  void OnDocked(Entity<DockingSignalControlComponent> ent, ref DockEvent args)
+  void OnUndocked(Entity<DockingSignalControlComponent> ent, ref UndockEvent args)
+  void OnSignalReceived(Entity<DockingSignalControlComponent> ent, ref SignalReceivedEvent args)
+  void OnSignalReceived(Entity<DockingSignalControlComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void ToggleDock(Entity<DockingSignalControlComponent> ent, SignalState state)

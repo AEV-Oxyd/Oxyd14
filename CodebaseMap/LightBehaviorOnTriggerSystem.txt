@@ -1,0 +1,6 @@
+# LightBehaviorOnTriggerSystem | Trigger
+Files:
+  [Client] Content.Client/Trigger/Systems/LightBehaviorOnTriggerSystem.cs
+Deps: IGameTiming _timing, LightBehaviorSystem _light
+## Internals
+  [protected] void OnTrigger(Entity<LightBehaviorOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

@@ -1,0 +1,28 @@
+# ServerFlammableSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/ServerFlammableSystem.cs
+Deps: ActionBlockerSystem _actionBlockerSystem, AlertsSystem _alertsSystem, AtmosphereSystem _atmosphereSystem, AudioSystem _audio, DamageableSystem _damageableSystem, FixtureSystem _fixture, IGameTiming _timing, IRobustRandom _random, InventorySystem _inventory, SharedPopupSystem _popup, StunSystem _stunSystem, TemperatureSystem _temperatureSystem, UseDelaySystem _useDelay
+Queries: InventoryComponent _inventoryQuery, PhysicsComponent _physicsQuery
+Sub: [ExtinguishOnInteractComponent] ActivateInWorldEvent->OnExtinguishActivateInWorld, [FlammableComponent] AttackedEvent->OnAttacked, [FlammableComponent] InteractUsingEvent->OnInteractUsing, [FlammableComponent] IsHotEvent->OnIsHot, [FlammableComponent] MapInitEvent->OnMapInit, [FlammableComponent] RejuvenateEvent->OnRejuvenate, [FlammableComponent] ResistFireAlertEvent->OnResistFireAlert, [FlammableComponent] StartCollideEvent->OnCollide, [FlammableComponent] TileFireEvent->OnTileFire, [IgniteOnCollideComponent] LandEvent->OnIgniteLand, [IgniteOnCollideComponent] StartCollideEvent->IgniteOnCollide, [IgniteOnHeatDamageComponent] DamageDealtEvent->OnDamageDealt, [IgniteOnMeleeHitComponent] MeleeHitEvent->OnMeleeHit
+Raise: GetFireProtectionEvent, IsHotEvent
+## Public
+  void Extinguish(Entity<FlammableComponent>) instead.")] public void Extinguish(EntityUid uid, FlammableComponent? flammable = null) // Extinguishes an entity if it can be extinguished.
+  void Resist(EntityUid uid, FlammableComponent? flammable = null)
+## Internals
+  void Initialize()
+  void OnExtinguishEvent(Entity<FlammableComponent> ent, ref ExtinguishEvent args)
+  void OnMeleeHit(Entity<IgniteOnMeleeHitComponent> ent, ref MeleeHitEvent args)
+  void OnIgniteLand(Entity<IgniteOnCollideComponent> ent, ref LandEvent args)
+  void IgniteOnCollide(Entity<IgniteOnCollideComponent> ent, ref StartCollideEvent args)
+  void OnMapInit(Entity<FlammableComponent> ent, ref MapInitEvent args)
+  void OnInteractUsing(Entity<FlammableComponent> ent, ref InteractUsingEvent args)
+  void OnExtinguishActivateInWorld(Entity<ExtinguishOnInteractComponent> ent, ref ActivateInWorldEvent args)
+  void OnCollide(Entity<FlammableComponent> ent, ref StartCollideEvent args)
+  void OnIsHot(Entity<FlammableComponent> ent, ref IsHotEvent args)
+  void OnTileFire(Entity<FlammableComponent> ent, ref TileFireEvent args)
+  void OnRejuvenate(Entity<FlammableComponent> ent, ref RejuvenateEvent args)
+  void OnResistFireAlert(Entity<FlammableComponent> ent, ref ResistFireAlertEvent args)
+  void OnAttacked(Entity<FlammableComponent> ent, ref AttackedEvent args)
+  void OnDamageDealt(Entity<IgniteOnHeatDamageComponent> ent, ref DamageDealtEvent args)
+  bool TryIgniteFromHotSource(Entity<FlammableComponent> ent, EntityUid hotSource, EntityUid user)
+  void Update(float frameTime)

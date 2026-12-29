@@ -1,0 +1,10 @@
+# RoguePointingSystem | Pointing
+Files:
+  [Server] Content.Server/Pointing/EntitySystems/RoguePointingSystem.cs
+Deps: ExplosionSystem _explosion, IRobustRandom _random, SharedAppearanceSystem _appearance, SharedTransformSystem _transformSystem
+## Public
+  void SetTarget(EntityUid arrow, EntityUid target, RoguePointingArrowComponent? component = null)
+## Internals
+  EntityUid? RandomNearbyPlayer(EntityUid uid, RoguePointingArrowComponent? component = null, TransformComponent? transform = null)
+  void UpdateAppearance(EntityUid uid, RoguePointingArrowComponent? component = null, TransformComponent? transform = null, AppearanceComponent? appearance = null)
+  void Update(float frameTime)

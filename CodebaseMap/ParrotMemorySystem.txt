@@ -1,0 +1,22 @@
+# ParrotMemorySystem (ParrotMemorySystem, SharedParrotMemorySystem) | Animals
+Files:
+  [Shared] Content.Shared/Animals/Systems/SharedParrotMemorySystem.cs
+  [Server] Content.Server/Animals/Systems/ParrotMemorySystem.cs
+Deps: EntityWhitelistSystem _whitelist, IAdminLogManager _adminLogger, IGameTiming _gameTiming, INetManager _net, IRobustRandom _random, ISharedAdminManager _admin, MindSystem _mind, MobStateSystem _mobState, SharedPopupSystem _popup
+Sub: EraseEvent->OnErase, [ParrotListenerComponent] HeadsetRadioReceiveRelayEvent->OnHeadsetReceive, [ParrotListenerComponent] ListenEvent->OnListen, [ParrotListenerComponent] MapInitEvent->ListenerOnMapInit, [ParrotMemoryComponent] TryVocalizeEvent->OnTryVocalize
+## Public
+  void TryLearn(Entity<ParrotMemoryComponent?, ParrotListenerComponent?> entity, string incomingMessage, EntityUid source) // Try to learn a new message, returning early if this entity cannot learn a new message,...
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetVerbs(Entity<ParrotMemoryComponent> entity, ref GetVerbsEvent<Verb> args)
+[Server]
+  void Initialize()
+  void OnErase(ref EraseEvent args)
+  void ListenerOnMapInit(Entity<ParrotListenerComponent> entity, ref MapInitEvent args)
+  void OnListen(Entity<ParrotListenerComponent> entity, ref ListenEvent args)
+  void OnHeadsetReceive(Entity<ParrotListenerComponent> entity, ref HeadsetRadioReceiveRelayEvent args)
+  void OnTryVocalize(Entity<ParrotMemoryComponent> entity, ref TryVocalizeEvent args)
+  void Learn(Entity<ParrotMemoryComponent> entity, string message, EntityUid source)
+  void DeletePlayerMessages(NetUserId playerNetUserId)
+  void DeletePlayerMessages(ParrotMemoryComponent memoryComponent, NetUserId playerNetUserId)

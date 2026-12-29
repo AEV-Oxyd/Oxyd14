@@ -1,0 +1,30 @@
+# DefusableSystem (DefusableSystem, SharedDefusableSystem) | Defusable
+Files:
+  [Shared] Content.Shared/Defusable/SharedDefusableSystem.cs
+  [Server] Content.Server/Defusable/Systems/DefusableSystem.cs
+Deps: ExplosionSystem _explosion, ISharedAdminLogManager _adminLogger, PopupSystem _popup, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, TransformSystem _transform, TriggerSystem _trigger, WiresSystem _wiresSystem
+Sub: [DefusableComponent] AnchorAttemptEvent->OnAnchorAttempt, [DefusableComponent] ExaminedEvent->OnExamine, [DefusableComponent] UnanchorAttemptEvent->OnUnanchorAttempt
+Raise: BombArmedEvent, BombDefusedEvent, BombDetonatedEvent
+## Public
+  void TryDetonateBomb(EntityUid uid, EntityUid detonator, DefusableComponent comp)
+  void TryDefuseBomb(EntityUid uid, DefusableComponent comp)
+  void SetUsable(DefusableComponent component, bool value)
+  void SetDisplayTime(DefusableComponent component, bool value)
+  void SetActivated(DefusableComponent component, bool value) // Sets the Activated value of a component to a value.
+  void SetBolt(DefusableComponent component, bool value)
+  bool ProceedWireCut(EntityUid user, Wire wire, DefusableComponent comp)
+  void ProceedWirePulse(EntityUid user, Wire wire, DefusableComponent comp)
+  bool ActivateWireCut(EntityUid user, Wire wire, DefusableComponent comp)
+  void ActivateWirePulse(EntityUid user, Wire wire, DefusableComponent comp)
+  bool BoomWireCut(EntityUid user, Wire wire, DefusableComponent comp)
+  bool BoomWireMend(EntityUid user, Wire wire, DefusableComponent comp)
+  void BoomWirePulse(EntityUid user, Wire wire, DefusableComponent comp)
+  bool BoltWireMend(EntityUid user, Wire wire, DefusableComponent comp)
+  bool BoltWireCut(EntityUid user, Wire wire, DefusableComponent comp)
+  void BoltWirePulse(EntityUid user, Wire wire, DefusableComponent comp)
+## Internals
+  void Initialize()
+  void OnExamine(EntityUid uid, DefusableComponent comp, ExaminedEvent args)
+  void OnAnchorAttempt(EntityUid uid, DefusableComponent component, AnchorAttemptEvent args)
+  void OnUnanchorAttempt(EntityUid uid, DefusableComponent component, UnanchorAttemptEvent args)
+  bool CheckAnchorAttempt(EntityUid uid, DefusableComponent component, BaseAnchoredAttemptEvent args)

@@ -1,0 +1,9 @@
+# SuppressArtifactContainerSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Equipment/SuppressArtifactContainerSystem.cs
+Deps: SharedXenoArtifactSystem _xenoArtifact
+Sub: [SuppressArtifactContainerComponent] EntInsertedIntoContainerMessage->OnInserted, [SuppressArtifactContainerComponent] EntRemovedFromContainerMessage->OnRemoved
+## Internals
+  void Initialize()
+  void OnInserted(EntityUid uid, SuppressArtifactContainerComponent component, EntInsertedIntoContainerMessage args)
+  void OnRemoved(EntityUid uid, SuppressArtifactContainerComponent component, EntRemovedFromContainerMessage args)

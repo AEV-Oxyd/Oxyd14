@@ -1,0 +1,8 @@
+# TileGridSplitSystem | Maps
+Files:
+  [Server] Content.Server/Maps/TileGridSplitSystem.cs
+Deps: IGameTiming _timing, SharedMapSystem _maps
+Sub: GridSplitEvent->OnGridSplit
+## Internals
+  void Initialize()
+  void OnGridSplit(ref GridSplitEvent ev)

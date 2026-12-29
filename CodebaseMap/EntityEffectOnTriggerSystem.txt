@@ -1,0 +1,6 @@
+# EntityEffectOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/EntityEffectOnTriggerSystem.cs
+Deps: SharedEntityEffectsSystem _effects
+## Internals
+  [protected] void OnTrigger(Entity<EntityEffectOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

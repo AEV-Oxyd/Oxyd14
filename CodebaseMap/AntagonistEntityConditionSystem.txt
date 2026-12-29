@@ -1,0 +1,6 @@
+# AntagonistEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Mind/AntagonistEntityConditionSystem.cs
+Deps: SharedRoleSystem _roleSystem
+## Internals
+  [protected] void Condition(Entity<MindComponent> entity, ref EntityConditionEvent<AntagonistCondition> args)

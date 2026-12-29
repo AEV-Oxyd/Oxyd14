@@ -1,0 +1,11 @@
+# HijackShuttleConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/HijackShuttleConditionSystem.cs
+Deps: EmergencyShuttleSystem _emergencyShuttle, MobStateSystem _mobState, SharedMindSystem _mind, SharedRoleSystem _role
+Queries: CuffableComponent _cuffableQuery, HumanoidProfileComponent _humanoidsQuery
+Sub: [HijackShuttleConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, HijackShuttleConditionComponent comp, ref ObjectiveGetProgressEvent args)
+  float GetProgress(EntityUid mindId, MindComponent mind)
+  bool IsShuttleHijacked(EntityUid shuttleGridId, EntityUid mindId)

@@ -1,0 +1,10 @@
+# ZAudioSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Audio/ZAudioSystem.cs
+Deps: SharedAudioSystem _audio, SharedTransformSystem _transform, SharedZBallisticSystem _zBallistic, SharedZLevelsSystem _zLevels
+Sub: [MapGridComponent] ZDeckHullImpactEvent->OnDeckHullImpact, [ZPhysicsComponent] ZLevelFallImpactEvent->OnFallImpact
+## Public
+  void PlayCrossZ(SoundSpecifier sound, EntityCoordinates sourceCoords, AudioParams? baseParams = null, int maxDeltaZ = 1) // Plays sound at sourceCoords and relays attenuated copies to adjacent Z-levels within ma...
+## Internals
+  void OnFallImpact(Entity<ZPhysicsComponent> ent, ref ZLevelFallImpactEvent args)
+  void OnDeckHullImpact(Entity<MapGridComponent> ent, ref ZDeckHullImpactEvent args)

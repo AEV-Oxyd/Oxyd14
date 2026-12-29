@@ -1,0 +1,10 @@
+# SpawnOnBatteryFullSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/SpawnOnBatteryFullSystem.cs
+Deps: BatterySystem _battery, EntityTableSystem _entityTable
+Sub: [SpawnOnBatteryFullComponent] BatteryStateChangedEvent->OnBatteryStateChange
+## Internals
+  void Initialize()
+  void OnBatteryStateChange(Entity<SpawnOnBatteryFullComponent> entity, ref BatteryStateChangedEvent args)
+  void SpawnFromEntityTable(EntityUid entity, EntityTableSelector? table)
+  void SpawnFromProto(EntityUid entity, EntProtoId proto)

@@ -1,0 +1,29 @@
+# ChargesSystem (ChargesSystem, SharedChargesSystem) | Charges
+Files:
+  [Shared] Content.Shared/Charges/Systems/SharedChargesSystem.cs
+  [Client] Content.Client/Charges/Systems/ChargesSystem.cs
+Deps: IGameTiming _timing, SharedAppearanceSystem _appearance, SharedPopupSystem _popup
+Sub: [LimitedChargesComponent] ActionAttemptEvent->OnChargesAttempt, [LimitedChargesComponent] ActionPerformedEvent->OnChargesPerformed, [LimitedChargesComponent] ExaminedEvent->OnExamine, [LimitedChargesComponent] MapInitEvent->OnChargesMapInit, [LimitedChargesComponent] RejuvenateEvent->OnRejuvenate
+## Public
+  bool HasCharges(Entity<LimitedChargesComponent?> action, int charges)
+  void AddCharges(Entity<LimitedChargesComponent?, AutoRechargeComponent?> action, int addCharges) // Adds the specified charges. Does not reset the accumulator.
+  bool TryUseCharge(Entity<LimitedChargesComponent?> entity)
+  bool TryUseCharges(Entity<LimitedChargesComponent?> entity, int amount)
+  bool IsEmpty(Entity<LimitedChargesComponent?> entity)
+  void ResetCharges(Entity<LimitedChargesComponent?> action) // Resets action charges to MaxCharges.
+  void SetCharges(Entity<LimitedChargesComponent?> action, int value) // Set the number of charges an action has.
+  void SetMaxCharges(Entity<LimitedChargesComponent?> action, int value) // Sets the maximum charges of a given action.
+  TimeSpan GetNextRechargeTime(Entity<LimitedChargesComponent?, AutoRechargeComponent?> entity) // The next time a charge will be considered to be filled.
+  int GetCurrentCharges(Entity<LimitedChargesComponent?, AutoRechargeComponent?> entity) // Derives the current charges of an entity.
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamine(EntityUid uid, LimitedChargesComponent comp, ExaminedEvent args)
+  void OnRejuvenate(Entity<LimitedChargesComponent> ent, ref RejuvenateEvent args)
+  void OnChargesAttempt(Entity<LimitedChargesComponent> ent, ref ActionAttemptEvent args)
+  void OnChargesPerformed(Entity<LimitedChargesComponent> ent, ref ActionPerformedEvent args)
+  void OnChargesMapInit(Entity<LimitedChargesComponent> ent, ref MapInitEvent args)
+  [protected] void UpdateChargeVisuals(Entity<LimitedChargesComponent?, AutoRechargeComponent?> entity)
+[Client]
+  void Initialize()
+  void Update(float frameTime)

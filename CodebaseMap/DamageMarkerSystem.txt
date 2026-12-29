@@ -1,0 +1,16 @@
+# DamageMarkerSystem (DamageMarkerSystem, SharedDamageMarkerSystem) | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Marker/SharedDamageMarkerSystem.cs
+  [Client] Content.Client/Weapons/Marker/DamageMarkerSystem.cs
+Deps: DamageableSystem _damageable, EntityWhitelistSystem _whitelistSystem, IGameTiming _timing, INetManager _netManager, SharedAudioSystem _audio, SpriteSystem _sprite
+Sub: [DamageMarkerComponent] AttackedEvent->OnMarkerAttacked, [DamageMarkerComponent] ComponentShutdown->OnMarkerShutdown, [DamageMarkerComponent] ComponentStartup->OnMarkerStartup, [DamageMarkerOnCollideComponent] StartCollideEvent->OnMarkerCollide
+## Internals
+[Shared]
+  void Initialize()
+  void OnMarkerAttacked(EntityUid uid, DamageMarkerComponent component, AttackedEvent args)
+  void Update(float frameTime)
+  void OnMarkerCollide(EntityUid uid, DamageMarkerOnCollideComponent component, ref StartCollideEvent args)
+[Client]
+  void Initialize()
+  void OnMarkerStartup(EntityUid uid, DamageMarkerComponent component, ComponentStartup args)
+  void OnMarkerShutdown(EntityUid uid, DamageMarkerComponent component, ref ComponentShutdown args)

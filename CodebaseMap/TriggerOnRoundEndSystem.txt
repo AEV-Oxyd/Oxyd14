@@ -1,0 +1,7 @@
+# TriggerOnRoundEndSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnRoundEndSystem.cs
+Sub: RoundEndMessageEvent->OnRoundEnd
+## Internals
+  void Initialize()
+  void OnRoundEnd(RoundEndMessageEvent args)

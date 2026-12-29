@@ -1,0 +1,22 @@
+# NavMapSystem | Pinpointer
+Files:
+  [Shared] Content.Shared/Pinpointer/NavMapSystem.cs
+Deps: INetManager _net, SharedAppearanceSystem _appearance, SharedMapSystem MapSystem, SharedTransformSystem _transform, TagSystem _tagSystem
+Queries: NavMapDoorComponent _doorQuery, WallComponent _wallQuery
+Sub: [ConfigurableNavMapBeaconComponent] ExaminedEvent->OnConfigurableExamined
+## Public
+  int GetTileIndex(Vector2i relativeTile)
+  Vector2i GetTileFromIndex(int index) // Inverse of GetTileIndex
+  NavMapChunkType GetEntityType(EntityUid uid)
+  void ToggleBeacon(Entity<NavMapBeaconComponent?> ent) // Toggles the beacon's Enabled field and refreshes the grid.
+  string GetNearestBeaconString(Entity<TransformComponent?> ent, bool onlyName = false) // Returns a string describing the rough distance and direction to the position of ent fro...
+  string GetNearestBeaconString(MapCoordinates coordinates, bool onlyName = false) // Returns a string describing the rough distance and direction to coordinates from the ne...
+  bool TryGetNearestBeacon(Entity<TransformComponent?> ent, [NotNullWhen(true)] out Entity<NavMapBeaconComponent>? beacon, [NotNullWhen(true)] out MapCoordinates? beaconCoords) // For a given position, tries to find the nearest configurable beacon that is marked as v...
+  bool TryGetNearestBeacon(MapCoordinates coordinates, [NotNullWhen(true)] out Entity<NavMapBeaconComponent>? beacon, [NotNullWhen(true)] out MapCoordinates? beaconCoords) // For a given position, tries to find the nearest configurable beacon that is marked as v...
+  void AddOrUpdateNavMapRegion(EntityUid uid, NavMapComponent component, NetEntity regionOwner, NavMapRegionProperties regionProperties)
+  void RemoveNavMapRegion(EntityUid uid, NavMapComponent component, NetEntity regionOwner)
+  Dictionary<NetEntity, NavMapRegionOverlay> GetNavMapRegionOverlays(EntityUid uid, NavMapComponent component, Enum uiKey)
+## Internals
+  [protected] bool TryCreateNavMapBeaconData(EntityUid uid, NavMapBeaconComponent component, TransformComponent xform, MetaDataComponent meta, [NotNullWhen(true)] out NavMapBeacon? beaconData)
+  [protected] void UpdateBeaconEnabledVisuals(Entity<NavMapBeaconComponent> ent)
+  void OnConfigurableExamined(Entity<ConfigurableNavMapBeaconComponent> ent, ref ExaminedEvent args)

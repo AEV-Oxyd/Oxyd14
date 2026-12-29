@@ -1,0 +1,12 @@
+# SmesSystem | Power
+Files:
+  [Server] Content.Server/Power/SMES/SmesSystem.cs
+Deps: IGameTiming _gameTiming, SharedAppearanceSystem _appearance, SharedBatterySystem _battery
+Sub: [SmesComponent] ChargeChangedEvent->OnBatteryChargeChanged, [SmesComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, SmesComponent component, MapInitEvent args)
+  void OnBatteryChargeChanged(EntityUid uid, SmesComponent component, ref ChargeChangedEvent args)
+  void UpdateSmesState(EntityUid uid, SmesComponent smes)
+  int CalcChargeLevel(EntityUid uid, BatteryComponent? battery = null)
+  ChargeState CalcChargeState(EntityUid uid, PowerNetworkBatteryComponent? netBattery = null)

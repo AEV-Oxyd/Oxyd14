@@ -1,0 +1,46 @@
+# SingularitySystem (SharedSingularitySystem, SingularitySystem) | Singularity
+Files:
+  [Shared] Content.Shared/Singularity/EntitySystems/SharedSingularitySystem.cs
+  [Server] Content.Server/Singularity/EntitySystems/SingularitySystem.cs
+  [Client] Content.Client/Singularity/Systems/SingularitySystem.cs
+Deps: IViewVariablesManager Vvm, PvsOverrideSystem _pvs, SharedAppearanceSystem _visualizer, SharedAudioSystem _audio, SharedContainerSystem _containers, SharedEventHorizonSystem _horizons, SharedPhysicsSystem _physics, SharedRadiationSystem _radiation
+Sub: [GravityWellComponent] SingularityLevelChangedEvent->UpdateGravityWell, [RandomWalkComponent] SingularityLevelChangedEvent->UpdateRandomWalk, [SingularityComponent] ComponentGetState->HandleSingularityState, [SingularityComponent] ComponentHandleState->HandleSingularityState, [SingularityComponent] ComponentShutdown->OnSingularityShutdown, [SingularityComponent] ComponentStartup->OnSingularityStartup, [SingularityComponent] EntityConsumedByEventHorizonEvent->OnConsumedEntity, [SingularityComponent] EventHorizonConsumedEntityEvent->OnConsumed, [SingularityComponent] SingularityLevelChangedEvent->UpdateEnergyDrain, [SingularityComponent] TilesConsumedByEventHorizonEvent->OnConsumedTiles, [SingularityDistortionComponent] ComponentStartup->OnDistortionStartup, [SingularityDistortionComponent] EntGotInsertedIntoContainerMessage->UpdateDistortion, [SingularityDistortionComponent] EntGotRemovedFromContainerMessage->UpdateDistortion, [SingularityDistortionComponent] SingularityLevelChangedEvent->UpdateDistortion, [SinguloFoodComponent] EventHorizonConsumedEntityEvent->OnConsumed
+Raise: SingularityLevelChangedEvent
+## Public
+[Shared]
+  void SetRadsPerLevel(EntityUid uid, float value, SingularityComponent? singularity = null) // Setter for RadsPerLevel Also updates the radiation output of the singularity according...
+  void UpdateSingularityLevel(EntityUid uid, byte oldValue, SingularityComponent? singularity = null) // Alerts the entity hosting the singularity that the level of the singularity has changed...
+  void UpdateSingularityLevel(EntityUid uid, SingularityComponent? singularity = null) // Alerts the entity hosting the singularity that the level of the singularity has changed...
+  float GravPulseRange(SingularityComponent singulo) // Derives the proper gravity well radius for a singularity from its state.
+  (float, float) GravPulseAcceleration(SingularityComponent singulo) // Derives the proper base gravitational acceleration for a singularity from its state.
+  float EventHorizonRadius(SingularityComponent singulo) // Derives the proper event horizon radius for a singularity from its state.
+  bool CanBreachContainment(SingularityComponent singulo) // Derives whether a singularity should be able to breach containment from its state.
+  float GetFalloff(float level) // Derives the proper distortion shader falloff for a singularity from its state.
+  float GetIntensity(float level) // Derives the proper distortion shader intensity for a singularity from its state.
+[Server]
+  void AdjustEnergy(EntityUid uid, float delta, float min = float.MinValue, float max = float.MaxValue, bool snapMin = true, bool snapMax = true, SingularityComponent? singularity = null) // Adjusts the amount of energy the singularity has accumulated.
+  void OnDistortionStartup(EntityUid uid, SingularityDistortionComponent comp, ComponentStartup args) // Makes entities that have the singularity distortion visual warping always get their sta...
+  void OnSingularityShutdown(EntityUid uid, SingularityComponent comp, ref ComponentShutdown args) // Handles playing the shutdown sounds when a singulo dissipates. Always stops the ambient...
+  void OnConsumedEntity(EntityUid uid, SingularityComponent comp, ref EntityConsumedByEventHorizonEvent args) // Adds the energy of any entities that are consumed to the singularity that consumed them.
+  void OnConsumedTiles(EntityUid uid, SingularityComponent comp, ref TilesConsumedByEventHorizonEvent args) // Adds the energy of any tiles that are consumed to the singularity that consumed them.
+  void OnConsumed(EntityUid uid, SinguloFoodComponent comp, ref EventHorizonConsumedEntityEvent args) // Adds some bonus energy from any singularity food to the singularity that consumes it.
+  void UpdateEnergyDrain(EntityUid uid, SingularityComponent comp, SingularityLevelChangedEvent args) // Updates the rate at which the singularities energy drains at when its level changes.
+## Internals
+[Shared]
+  void Initialize()
+  void Shutdown()
+  void UpdateRadiation(EntityUid uid, SingularityComponent? singularity = null)
+  void UpdateDistortion(EntityUid uid, SingularityDistortionComponent comp, SingularityLevelChangedEvent args)
+  void UpdateDistortion(EntityUid uid, SingularityDistortionComponent comp, EntGotInsertedIntoContainerMessage args)
+  void UpdateDistortion(EntityUid uid, SingularityDistortionComponent comp, EntGotRemovedFromContainerMessage args)
+[Server]
+  void Initialize()
+  void Shutdown()
+  void Update(float frameTime)
+  void HandleSingularityState(EntityUid uid, SingularityComponent comp, ref ComponentGetState args)
+  void OnConsumed(EntityUid uid, SingularityComponent comp, ref EventHorizonConsumedEntityEvent args)
+  void UpdateRandomWalk(EntityUid uid, RandomWalkComponent comp, SingularityLevelChangedEvent args)
+  void UpdateGravityWell(EntityUid uid, GravityWellComponent comp, SingularityLevelChangedEvent args)
+[Client]
+  void Initialize()
+  void HandleSingularityState(EntityUid uid, SingularityComponent comp, ref ComponentHandleState args)

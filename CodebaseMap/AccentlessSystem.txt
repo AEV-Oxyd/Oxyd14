@@ -1,0 +1,7 @@
+# AccentlessSystem | Traits
+Files:
+  [Shared] Content.Shared/Traits/Assorted/AccentlessSystem.cs
+Sub: [AccentlessComponent] ComponentStartup->RemoveAccents
+## Internals
+  void Initialize()
+  void RemoveAccents(EntityUid uid, AccentlessComponent component, ComponentStartup args)

@@ -1,0 +1,7 @@
+# NotCommandRequirementSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/NotCommandRequirementSystem.cs
+Sub: [NotCommandRequirementComponent] RequirementCheckEvent->OnCheck
+## Internals
+  void Initialize()
+  void OnCheck(EntityUid uid, NotCommandRequirementComponent comp, ref RequirementCheckEvent args)

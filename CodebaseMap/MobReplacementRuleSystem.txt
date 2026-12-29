@@ -1,0 +1,6 @@
+# MobReplacementRuleSystem | Antag
+Files:
+  [Server] Content.Server/Antag/MobReplacementRuleSystem.cs
+Deps: IRobustRandom _random
+## Internals
+  [protected] void Started(Entity<MobReplacementRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

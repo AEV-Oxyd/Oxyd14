@@ -1,0 +1,8 @@
+# MousetrapSystem | Mousetrap
+Files:
+  [Shared] Content.Shared/Mousetrap/MousetrapSystem.cs
+Sub: [MousetrapComponent] BeforeDamageOnTriggerEvent->BeforeDamageOnTrigger, [MousetrapComponent] StepTriggerAttemptEvent->OnStepTriggerAttempt
+## Internals
+  void Initialize()
+  void OnStepTriggerAttempt(Entity<MousetrapComponent> ent, ref StepTriggerAttemptEvent args)
+  void BeforeDamageOnTrigger(Entity<MousetrapComponent> ent, ref BeforeDamageOnTriggerEvent args)

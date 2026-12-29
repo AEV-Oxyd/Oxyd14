@@ -1,0 +1,17 @@
+# MachineFrameSystem | Construction
+Files:
+  [Server] Content.Server/Construction/MachineFrameSystem.cs
+Deps: ConstructionSystem _construction, SharedContainerSystem _container, SharedPopupSystem _popupSystem, StackSystem _stack, TagSystem _tag
+Sub: [MachineFrameComponent] ComponentInit->OnInit, [MachineFrameComponent] ComponentStartup->OnStartup, [MachineFrameComponent] ExaminedEvent->OnMachineFrameExamined, [MachineFrameComponent] InteractUsingEvent->OnInteractUsing
+## Public
+  bool IsComplete(MachineFrameComponent component)
+  void ResetProgressAndRequirements(MachineFrameComponent component, MachineBoardComponent machineBoard)
+  void RegenerateProgress(MachineFrameComponent component)
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, MachineFrameComponent component, ComponentInit args)
+  void OnStartup(EntityUid uid, MachineFrameComponent component, ComponentStartup args)
+  void OnInteractUsing(EntityUid uid, MachineFrameComponent component, InteractUsingEvent args)
+  bool TryInsertBoard(EntityUid uid, EntityUid used, MachineFrameComponent component)
+  bool TryInsertStack(EntityUid uid, EntityUid used, MachineFrameComponent component, StackComponent stack)
+  void OnMachineFrameExamined(EntityUid uid, MachineFrameComponent component, ExaminedEvent args)

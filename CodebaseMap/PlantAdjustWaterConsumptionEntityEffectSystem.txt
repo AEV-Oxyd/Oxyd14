@@ -1,0 +1,6 @@
+# PlantAdjustWaterConsumptionEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAdjustWaterConsumptionEntityEffectSystem.cs
+Deps: PlantGrowthSystem _plantGrowth, PlantHolderSystem _plantHolder
+## Internals
+  [protected] void Effect(Entity<PlantGrowthComponent> entity, ref EntityEffectEvent<PlantAdjustWaterConsumption> args)

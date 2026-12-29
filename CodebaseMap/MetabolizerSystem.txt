@@ -1,0 +1,23 @@
+# MetabolizerSystem | Metabolism
+Files:
+  [Shared] Content.Shared/Metabolism/MetabolizerSystem.cs
+Deps: BodySystem _body, IGameTiming _gameTiming, MobStateSystem _mobStateSystem, SharedEntityConditionsSystem _entityConditions, SharedEntityEffectsSystem _entityEffects, SharedSolutionContainerSystem _solutionContainerSystem
+Queries: OrganComponent _organQuery, SolutionManagerComponent _solutionQuery
+Sub: [MetabolizerComponent] BodyRelayedEvent<ApplyMetabolicMultiplierEvent>->OnApplyMetabolicMultiplier, [MetabolizerComponent] MapInitEvent->OnMapInit, [RushedMetabolismStatusEffectComponent] StatusEffectAppliedEvent->OnStatusGetMetabolicMultiplier, [RushedMetabolismStatusEffectComponent] StatusEffectRelayedEvent<GetMetabolicMultiplierEvent>->OnStatusGetMetabolicMultiplier, [RushedMetabolismStatusEffectComponent] StatusEffectRemovedEvent->OnStatusGetMetabolicMultiplier
+Raise: ApplyMetabolicMultiplierEvent, GetMetabolicMultiplierEvent, MetabolismExclusionEvent, ReagentMetabolizedEvent
+## Public
+  void UpdateMetabolicMultiplier(EntityUid uid) // Updates the metabolic rate multiplier for a given entity, raising both GetMetabolicMult...
+  bool CanMetabolizeEffect(EntityUid body, EntityUid organ, Entity<SolutionComponent> solution, EntityCondition[] conditions) // Public API to check if a certain metabolism effect can be applied to an entity. TODO: W...
+  void AddMetabolizerToBody(EntityUid entity, ProtoId<MetabolizerTypePrototype> metabolizer) // Adds a metabolizer type to all organs with MetabolizerComponent owned by an entity.
+  bool TryAddMetabolizerType(Entity<MetabolizerComponent?> ent, ProtoId<MetabolizerTypePrototype> metabolizer) // Tries to add a new metabolizer type to an entity with MetabolizerComponent
+  bool HasMetabolizer(Entity<MetabolizerComponent?> targetOrgan, ProtoId<MetabolizerTypePrototype> targetMetabolizer) // Checks if the given organ has the given metabolizer.
+  bool BodyHasMetabolizer(EntityUid targetBody, ProtoId<MetabolizerTypePrototype> targetMetabolizer) // Checks if a given body has a metabolizer of the target type.
+## Internals
+  void OnMapInit(Entity<MetabolizerComponent> ent, ref MapInitEvent args)
+  void OnApplyMetabolicMultiplier(Entity<MetabolizerComponent> ent, ref BodyRelayedEvent<ApplyMetabolicMultiplierEvent> args)
+  void OnStatusGetMetabolicMultiplier(Entity<RushedMetabolismStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnStatusGetMetabolicMultiplier(Entity<RushedMetabolismStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnStatusGetMetabolicMultiplier(Entity<RushedMetabolismStatusEffectComponent> ent, ref StatusEffectRelayedEvent<GetMetabolicMultiplierEvent> args)
+  bool LookupSolution(Entity<MetabolizerComponent, OrganComponent?, SolutionManagerComponent?> ent, MetabolismSolutionEntry solutionData, bool lookupTransfer, [NotNullWhen(true)] out Solution? solution, [NotNullWhen(true)] out Entity<SolutionComponent>? solutionEntity, [NotNullWhen(true)] out EntityUid? solutionOwner)
+  void TryMetabolizeStage(Entity<MetabolizerComponent, OrganComponent?, SolutionManagerComponent?> ent, ProtoId<MetabolismStagePrototype> stage, ref int reagentsProcessed)
+  void TryMetabolize(Entity<MetabolizerComponent, OrganComponent?, SolutionManagerComponent?> ent)

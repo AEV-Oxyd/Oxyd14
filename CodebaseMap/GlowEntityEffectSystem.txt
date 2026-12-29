@@ -1,0 +1,6 @@
+# GlowEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/GlowEntityEffectSystem.cs
+Deps: INetManager _net, IRobustRandom _random, SharedPointLightSystem _lightSystem
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<Glow> args)

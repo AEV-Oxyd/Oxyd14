@@ -1,0 +1,38 @@
+# FaxSystem | Fax
+Files:
+  [Server] Content.Server/Fax/FaxSystem.cs
+Deps: DeviceNetworkSystem _deviceNetworkSystem, EmagSystem _emag, FaxecuteSystem _faxecute, GameTicker _gameTicker, IAdminManager _adminManager, IChatManager _chat, ISharedAdminLogManager _adminLogger, ItemSlotsSystem _itemSlotsSystem, LabelSystem _labelSystem, MetaDataSystem _metaData, PaperSystem _paperSystem, PopupSystem _popupSystem, QuickDialogSystem _quickDialog, SharedAppearanceSystem _appearanceSystem, SharedAudioSystem _audioSystem, ToolSystem _toolSystem, UserInterfaceSystem _userInterface
+Sub: [FaxMachineComponent] AfterActivatableUIOpenEvent->OnToggleInterface, [FaxMachineComponent] ComponentInit->OnComponentInit, [FaxMachineComponent] ComponentRemove->OnComponentRemove, [FaxMachineComponent] DeviceNetworkPacketEvent<FaxPingPayload>->OnPingPayload, [FaxMachineComponent] DeviceNetworkPacketEvent<FaxPongPayload>->OnPongPayload, [FaxMachineComponent] DeviceNetworkPacketEvent<FaxPrintPayload>->OnPrintPayload, [FaxMachineComponent] EntInsertedIntoContainerMessage->OnItemSlotChanged, [FaxMachineComponent] EntRemovedFromContainerMessage->OnItemSlotChanged, [FaxMachineComponent] FaxCopyMessage->OnCopyButtonPressed, [FaxMachineComponent] FaxDestinationMessage->OnDestinationSelected, [FaxMachineComponent] FaxFileMessage->OnFileButtonPressed, [FaxMachineComponent] FaxRefreshMessage->OnRefreshButtonPressed, [FaxMachineComponent] FaxSendMessage->OnSendButtonPressed, [FaxMachineComponent] GotEmaggedEvent->OnEmagged, [FaxMachineComponent] InteractUsingEvent->OnInteractUsing, [FaxMachineComponent] MapInitEvent->OnMapInit, [FaxMachineComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  void SetDestination(EntityUid uid, DeviceAddress destAddress, FaxMachineComponent? component = null) // Set fax destination address not checking if he knows it exists
+  void Refresh(EntityUid uid, FaxMachineComponent? component = null) // Clears current known fax info and make network scan ping Adds special data to payload i...
+  void PrintFile(EntityUid uid, FaxMachineComponent component, FaxFileMessage args) // Makes fax print from a file from the computer. A timeout is set after copying, which is...
+  void Copy(EntityUid uid, FaxMachineComponent? component, FaxCopyMessage args) // Copies the paper in the fax. A timeout is set after copying, which is shared by the sen...
+  void Send(EntityUid uid, FaxMachineComponent? component, FaxSendMessage args) // Sends message to addressee if paper is set and a known fax is selected A timeout is set...
+  void Receive(EntityUid uid, FaxPrintout printout, DeviceAddress? fromAddress = null, FaxMachineComponent? component = null) // Accepts a new message and adds it to the queue to print If has parameter "notifyAdmins"...
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void ProcessPrintingAnimation(EntityUid uid, float frameTime, FaxMachineComponent comp)
+  void ProcessInsertingAnimation(EntityUid uid, float frameTime, FaxMachineComponent comp)
+  void ProcessSendingTimeout(EntityUid uid, float frameTime, FaxMachineComponent comp)
+  void OnComponentInit(EntityUid uid, FaxMachineComponent component, ComponentInit args)
+  void OnComponentRemove(EntityUid uid, FaxMachineComponent component, ComponentRemove args)
+  void OnMapInit(EntityUid uid, FaxMachineComponent component, MapInitEvent args)
+  void OnItemSlotChanged(EntityUid uid, FaxMachineComponent component, ContainerModifiedMessage args)
+  void OnPowerChanged(EntityUid uid, FaxMachineComponent component, ref PowerChangedEvent args)
+  void OnInteractUsing(EntityUid uid, FaxMachineComponent component, InteractUsingEvent args)
+  void OnEmagged(EntityUid uid, FaxMachineComponent component, ref GotEmaggedEvent args)
+  void OnPingPayload(Entity<FaxMachineComponent> ent, ref DeviceNetworkPacketEvent<FaxPingPayload> args)
+  void OnPongPayload(Entity<FaxMachineComponent> ent, ref DeviceNetworkPacketEvent<FaxPongPayload> args)
+  void OnPrintPayload(Entity<FaxMachineComponent> ent, ref DeviceNetworkPacketEvent<FaxPrintPayload> args)
+  void OnToggleInterface(EntityUid uid, FaxMachineComponent component, AfterActivatableUIOpenEvent args)
+  void OnFileButtonPressed(EntityUid uid, FaxMachineComponent component, FaxFileMessage args)
+  void OnCopyButtonPressed(EntityUid uid, FaxMachineComponent component, FaxCopyMessage args)
+  void OnSendButtonPressed(EntityUid uid, FaxMachineComponent component, FaxSendMessage args)
+  void OnRefreshButtonPressed(EntityUid uid, FaxMachineComponent component, FaxRefreshMessage args)
+  void OnDestinationSelected(EntityUid uid, FaxMachineComponent component, FaxDestinationMessage args)
+  void UpdateAppearance(EntityUid uid, FaxMachineComponent? component = null)
+  void UpdateUserInterface(EntityUid uid, FaxMachineComponent? component = null)
+  void SpawnPaperFromQueue(EntityUid uid, FaxMachineComponent? component = null)
+  void NotifyAdmins(string faxName)

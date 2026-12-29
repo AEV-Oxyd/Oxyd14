@@ -1,0 +1,14 @@
+# SericultureSystem (SericultureSystem, SharedSericultureSystem) | Sericulture
+Files:
+  [Shared] Content.Shared/Sericulture/SericultureSystem.cs
+  [Server] Content.Server/Sericulture/SericultureSystem.cs
+  [Client] Content.Client/Sericulture/SericultureSystem.cs
+Deps: INetManager _netManager, SatiationSystem _satiation, SharedActionsSystem _actionsSystem, SharedDoAfterSystem _doAfterSystem, SharedPopupSystem _popupSystem, SharedStackSystem _stackSystem
+Sub: [SericultureComponent] CloningEvent->OnClone, [SericultureComponent] ComponentShutdown->OnCompRemove, [SericultureComponent] MapInitEvent->OnMapInit, [SericultureComponent] SericultureActionEvent->OnSericultureStart, [SericultureComponent] SericultureDoAfterEvent->OnSericultureDoAfter
+## Internals
+  void Initialize()
+  void OnClone(Entity<SericultureComponent> ent, ref CloningEvent args)
+  void OnMapInit(EntityUid uid, SericultureComponent comp, MapInitEvent args)
+  void OnCompRemove(EntityUid uid, SericultureComponent comp, ref ComponentShutdown args)
+  void OnSericultureStart(EntityUid uid, SericultureComponent comp, SericultureActionEvent args)
+  void OnSericultureDoAfter(EntityUid uid, SericultureComponent comp, SericultureDoAfterEvent args)

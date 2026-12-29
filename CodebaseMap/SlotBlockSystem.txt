@@ -1,0 +1,7 @@
+# SlotBlockSystem | Inventory
+Files:
+  [Shared] Content.Shared/Inventory/SlotBlockSystem.cs
+## Internals
+  void Initialize()
+  void OnEquipAttempt(Entity<SlotBlockComponent> ent, ref InventoryRelayedEvent<IsEquippingTargetAttemptEvent> args)
+  void OnUnequipAttempt(Entity<SlotBlockComponent> ent, ref InventoryRelayedEvent<IsUnequippingTargetAttemptEvent> args)

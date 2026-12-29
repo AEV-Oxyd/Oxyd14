@@ -1,0 +1,9 @@
+# GasPipeManifoldSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/EntitySystems/GasPipeManifoldSystem.cs
+Deps: NodeContainerSystem _nodeContainer
+Sub: [GasPipeManifoldComponent] ComponentInit->OnCompInit, [GasPipeManifoldComponent] GasAnalyzerScanEvent->OnAnalyzed
+## Internals
+  void Initialize()
+  void OnCompInit(Entity<GasPipeManifoldComponent> ent, ref ComponentInit args)
+  void OnAnalyzed(Entity<GasPipeManifoldComponent> ent, ref GasAnalyzerScanEvent args)

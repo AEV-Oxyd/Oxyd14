@@ -1,0 +1,10 @@
+# GridStencilSystem | Light
+Files:
+  [Client] Content.Client/Light/EntitySystems/GridStencilSystem.cs
+Deps: EntityLookupSystem _lookup, IClyde _clyde, IGameTiming _timing, SharedMapSystem _map, SharedTransformSystem _xform, TurfSystem _turf, ZOpeningCacheSystem _openingCache
+## Public
+  IRenderTexture GetNonSpaceStencil(in OverlayDrawArgs args) // Returns a viewport-sized texture where non-space grid tiles are white and everything el...
+  IRenderTexture GetTileStencil(in OverlayDrawArgs args, string key, string name, TileStencilPredicate predicate) // Returns a viewport-sized texture where tiles accepted by predicate are white and everyt...
+## Internals
+  IRenderTexture GetTileBoundsStencil(in OverlayDrawArgs args, string key, string name, Predicate<Tile> predicate)
+  void Shutdown()

@@ -1,0 +1,8 @@
+# EntitySpawnVariationPassEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/VariationPass/EntitySpawnVariationPassEntityEffect.cs
+Deps: EntityLookupSystem _lookup, EntityTableSystem _tables, IRobustRandom _random, SharedMapSystem _map
+## Internals
+  [protected] void Effect(Entity<MapGridComponent> entity, ref EntityEffectEvent<EntitySpawnVariationPass> args)
+  bool TryFindRandomTile(Entity<MapGridComponent> grid, List<TileRef> tiles, out EntityCoordinates targetCoords)
+  bool CheckTileEntities(Entity<MapGridComponent> grid, Vector2i tileCoords)

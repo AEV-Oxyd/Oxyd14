@@ -1,0 +1,15 @@
+# SolutionHeaterSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/SolutionHeaterSystem.cs
+Deps: PowerReceiverSystem _powerReceiver, SharedAppearanceSystem _appearance, SharedSolutionContainerSystem _solutionContainer
+Sub: [SolutionHeaterComponent] ItemPlacedEvent->OnItemPlaced, [SolutionHeaterComponent] ItemRemovedEvent->OnItemRemoved, [SolutionHeaterComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  bool TryTurnOn(EntityUid uid, ItemPlacerComponent? placer = null)
+  void TurnOff(EntityUid uid)
+## Internals
+  void Initialize()
+  void TurnOn(EntityUid uid)
+  void OnPowerChanged(Entity<SolutionHeaterComponent> entity, ref PowerChangedEvent args)
+  void OnItemPlaced(Entity<SolutionHeaterComponent> entity, ref ItemPlacedEvent args)
+  void OnItemRemoved(Entity<SolutionHeaterComponent> entity, ref ItemRemovedEvent args)
+  void Update(float frameTime)

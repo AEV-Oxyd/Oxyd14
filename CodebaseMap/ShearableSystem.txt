@@ -1,0 +1,16 @@
+# ShearableSystem (SharedShearableSystem) | Animals
+Files:
+  [Shared] Content.Shared/Animals/Systems/ShearableSystem.cs
+Deps: IGameTiming _timing, SharedAppearanceSystem _appearance, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedSolutionContainerSystem _solutionContainer, SharedToolSystem _tool
+Sub: [ShearableComponent] ExaminedEvent->Examined, [ShearableComponent] GetVerbsEvent<AlternativeVerb>->AddShearVerb, [ShearableComponent] InteractUsingEvent->OnInteractUsingEvent, [ShearableComponent] ShearingDoAfterEvent->OnSheared, [ShearableComponent] SolutionChangedEvent->OnSolutionChange
+## Public
+  bool CanShear(Entity<ShearableComponent> ent, [NotNullWhen(true)] out FixedPoint2? shearingSolutionToRemove, EntityUid? usedItem = null, bool checkItem = true) // Checks if the target entity can currently be sheared.
+  bool CanShear(Entity<ShearableComponent> ent, EntityUid? usedItem = null, bool checkItem = true) // Override function that doesn't include the shearingSolutionToRemove out var.
+## Internals
+  void OnInteractUsingEvent(Entity<ShearableComponent> ent, ref InteractUsingEvent args)
+  void AttemptShear(Entity<ShearableComponent> ent, EntityUid userUid, EntityUid? toolUsed)
+  void OnSheared(Entity<ShearableComponent> ent, ref ShearingDoAfterEvent args)
+  void AddShearVerb(Entity<ShearableComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void Examined(Entity<ShearableComponent> ent, ref ExaminedEvent args)
+  void UpdateShearingLayer(Entity<ShearableComponent> ent, Solution sol)
+  void OnSolutionChange(Entity<ShearableComponent> ent, ref SolutionChangedEvent args)

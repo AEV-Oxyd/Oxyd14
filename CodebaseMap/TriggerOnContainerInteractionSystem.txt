@@ -1,0 +1,11 @@
+# TriggerOnContainerInteractionSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnContainerInteractionSystem.cs
+Deps: IGameTiming _timing
+Sub: [TriggerOnGotInsertedIntoContainerComponent] EntGotInsertedIntoContainerMessage->OnGotInsertedIntoContainer, [TriggerOnGotRemovedFromContainerComponent] EntGotRemovedFromContainerMessage->OnGotRemovedFromContainer, [TriggerOnInsertedIntoContainerComponent] EntInsertedIntoContainerMessage->OnInsertedIntoContainer, [TriggerOnRemovedFromContainerComponent] EntRemovedFromContainerMessage->OnRemovedFromContainer
+## Internals
+  void Initialize()
+  void OnInsertedIntoContainer(Entity<TriggerOnInsertedIntoContainerComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnRemovedFromContainer(Entity<TriggerOnRemovedFromContainerComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnGotInsertedIntoContainer(Entity<TriggerOnGotInsertedIntoContainerComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnGotRemovedFromContainer(Entity<TriggerOnGotRemovedFromContainerComponent> ent, ref EntGotRemovedFromContainerMessage args)

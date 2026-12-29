@@ -1,0 +1,6 @@
+# XAEPortalSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEPortalSystem.cs
+Deps: IRobustRandom _random, LinkedEntitySystem _link, SharedContainerSystem _container, SharedTransformSystem _transform
+## Internals
+  [protected] void OnActivated(Entity<XAEPortalComponent> ent, ref XenoArtifactNodeActivatedEvent args)

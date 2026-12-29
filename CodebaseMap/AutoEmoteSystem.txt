@@ -1,0 +1,14 @@
+# AutoEmoteSystem | Chat
+Files:
+  [Server] Content.Server/Chat/Systems/AutoEmoteSystem.cs
+Deps: ChatSystem _chatSystem, IGameTiming _gameTiming, IRobustRandom _random
+Sub: [AutoEmoteComponent] EntityUnpausedEvent->OnUnpaused, [AutoEmoteComponent] MapInitEvent->OnMapInit
+## Public
+  bool AddEmote(EntityUid uid, string autoEmotePrototypeId, AutoEmoteComponent? autoEmote = null) // Try to add an emote to the entity, which will be performed at an interval.
+  bool RemoveEmote(EntityUid uid, string autoEmotePrototypeId, AutoEmoteComponent? autoEmote = null, bool removeEmpty = true) // Stop preforming an emote. Note that by default this will queue empty components for rem...
+  bool ResetTimer(EntityUid uid, string autoEmotePrototypeId, AutoEmoteComponent? autoEmote = null, AutoEmotePrototype? autoEmotePrototype = null) // Reset the timer for a specific emote, or return false if it doesn't exist.
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnMapInit(EntityUid uid, AutoEmoteComponent autoEmote, MapInitEvent args)
+  void OnUnpaused(EntityUid uid, AutoEmoteComponent autoEmote, ref EntityUnpausedEvent args)

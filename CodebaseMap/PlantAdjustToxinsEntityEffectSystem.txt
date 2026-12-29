@@ -1,0 +1,6 @@
+# PlantAdjustToxinsEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAdjustToxinsEntityEffectSystem.cs
+Deps: PlantTraySystem _plantTray
+## Internals
+  [protected] void Effect(Entity<PlantTrayComponent> entity, ref EntityEffectEvent<PlantAdjustToxins> args)

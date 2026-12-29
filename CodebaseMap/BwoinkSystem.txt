@@ -1,0 +1,46 @@
+# BwoinkSystem (BwoinkSystem, SharedBwoinkSystem) | Administration
+Files:
+  [Shared] Content.Shared/Administration/SharedBwoinkSystem.cs
+  [Server] Content.Server/Administration/Systems/BwoinkSystem.{cs, NameLinks.cs}
+  [Client] Content.Client/Administration/Systems/BwoinkSystem.cs
+Deps: IAdminManager _adminManager, IAfkManager _afkManager, IConfigurationManager _config, IGameTiming _timing, IPlayerLocator _playerLocator, IPlayerManager _playerManager, IServerDbManager _dbManager, PlayerRateLimitManager _rateLimit, ServerGameTicker _gameTicker, SharedMindSystem _minds
+Sub: BwoinkClientTypingUpdated->OnClientTypingUpdated, BwoinkTextMessage->OnBwoinkTextMessage, GameRunLevelChangedEvent->OnGameRunLevelChanged
+Raise: BwoinkClientTypingUpdated, BwoinkDiscordRelayUpdated, BwoinkTextMessage
+## Public
+[Shared]
+  [protected] void OnBwoinkTextMessage(BwoinkTextMessage message, EntitySessionEventArgs eventArgs)
+[Client]
+  void Send(NetUserId channelId, string text, bool playSound, bool adminOnly)
+  void SendInputTextUpdated(NetUserId channel, bool typing)
+## Internals
+[Shared]
+  void Initialize()
+[Server]
+  bool IsStartingWord(ReadOnlySpan<char> word)
+  List<NameMatchOption> GetNameMatchOptions()
+  string? CheckNextWord(ReadOnlySpan<string> words, ref int curWordIdx)
+  Task<string> GenerateNameLinks(string unEscapedMessage)
+  void Initialize()
+  void OnCallChanged(string url)
+  void PlayerRateLimitedAction(ICommonSession obj)
+  void OnOverrideChanged(string obj)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void NotifyAdmins(ICommonSession session, string message, PlayerStatusType statusType)
+  void OnGameRunLevelChanged(GameRunLevelChangedEvent args)
+  void OnClientTypingUpdated(BwoinkClientTypingUpdated msg, EntitySessionEventArgs args)
+  void OnServerNameChanged(string obj)
+  void OnWebhookChanged(string url)
+  Task<WebhookData?> GetWebhookData(string id, string token)
+  void OnFooterIconChanged(string url)
+  void OnAvatarChanged(string url)
+  void ProcessQueue(NetUserId userId, Queue<DiscordRelayedData> messages)
+  WebhookPayload GeneratePayload(string messages, string username, string? characterName = null)
+  void Update(float frameTime)
+  string FormatName(AdminData? senderAdmin, ICommonSession senderSession, string prefix, string name)
+  Task<BwoinkTextMessage> FormatFullMessageForRecipient(bool forAdmin, AdminData? senderAdmin, ICommonSession senderSession, BwoinkTextMessage input)
+  [protected] void OnBwoinkTextMessage(BwoinkTextMessage message, EntitySessionEventArgs eventArgs)
+  IList<INetChannel> GetNonAfkAdmins()
+  IList<INetChannel> GetTargetAdmins()
+  DiscordRelayedData GenerateAHelpMessage(AHelpMessageParams parameters)
+[Client]
+  [protected] void OnBwoinkTextMessage(BwoinkTextMessage message, EntitySessionEventArgs eventArgs)

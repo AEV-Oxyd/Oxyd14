@@ -1,0 +1,6 @@
+# PoweredLightVariationPassSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/VariationPass/PoweredLightVariationPassSystem.cs
+Deps: PoweredLightSystem _poweredLight
+## Internals
+  [protected] void ApplyVariation(Entity<PoweredLightVariationPassComponent> ent, ref StationVariationPassEvent args)

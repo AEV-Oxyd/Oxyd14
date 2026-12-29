@@ -1,0 +1,32 @@
+# JetpackSystem (JetpackSystem, SharedJetpackSystem) | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/SharedJetpackSystem.cs
+  [Server] Content.Server/Movement/Systems/JetpackSystem.cs
+  [Client] Content.Client/Movement/Systems/JetpackSystem.cs
+Deps: ActionContainerSystem _actionContainer, ClothingSystem _clothing, GasTankSystem _gasTank, IGameTiming _timing, MovementSpeedModifierSystem _movementSpeedModifier, SharedAppearanceSystem Appearance, SharedContainerSystem Container, SharedParticleEmitterSystem _particleEmitter, SharedPhysicsSystem _physics, SharedPopupSystem _popup
+Queries: JetpackComponent _jetpackQuery
+Sub: GravityChangedEvent->OnJetpackUserGravityChanged, [JetpackComponent] AppearanceChangeEvent->OnJetpackAppearance, [JetpackComponent] DroppedEvent->OnJetpackDropped, [JetpackComponent] EntGotInsertedIntoContainerMessage->OnJetpackMoved, [JetpackComponent] GetItemActionsEvent->OnJetpackGetAction, [JetpackComponent] MapInitEvent->OnMapInit, [JetpackComponent] ToggleJetpackEvent->OnJetpackToggle, [JetpackUserComponent] CanWeightlessMoveEvent->OnJetpackUserCanWeightless, [JetpackUserComponent] EntParentChangedMessage->OnJetpackUserEntParentChanged, [JetpackUserComponent] RefreshWeightlessModifiersEvent->OnJetpackUserWeightlessMovement
+## Public
+  void SetEnabled(Entity<JetpackComponent?> ent, bool enabled, EntityUid? user = null)
+  [protected] bool CanEnable(Entity<JetpackComponent> ent)
+## Internals
+[Shared]
+  void OnJetpackUserWeightlessMovement(Entity<JetpackUserComponent> ent, ref RefreshWeightlessModifiersEvent args)
+  void OnMapInit(Entity<JetpackComponent> ent, ref MapInitEvent args)
+  void OnJetpackUserGravityChanged(ref GravityChangedEvent ev)
+  void OnJetpackDropped(Entity<JetpackComponent> ent, ref DroppedEvent args)
+  void OnJetpackMoved(Entity<JetpackComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnJetpackUserCanWeightless(Entity<JetpackUserComponent> ent, ref CanWeightlessMoveEvent args)
+  void OnJetpackUserEntParentChanged(Entity<JetpackUserComponent> ent, ref EntParentChangedMessage args)
+  void SetupUser(Entity<JetpackComponent> ent, EntityUid user)
+  void RemoveUser(Entity<JetpackComponent> ent, EntityUid user)
+  void OnJetpackToggle(Entity<JetpackComponent> ent, ref ToggleJetpackEvent args)
+  bool CanEnableOnGrid(EntityUid? gridUid)
+  void OnJetpackGetAction(Entity<JetpackComponent> ent, ref GetItemActionsEvent args)
+  bool IsEnabled(EntityUid uid)
+[Server]
+  [protected] bool CanEnable(Entity<JetpackComponent> ent)
+  void Update(float frameTime)
+[Client]
+  [protected] bool CanEnable(Entity<JetpackComponent> ent)
+  void OnJetpackAppearance(Entity<JetpackComponent> ent, ref AppearanceChangeEvent args)

@@ -1,0 +1,23 @@
+# TileSystem | Maps
+Files:
+  [Shared] Content.Shared/Maps/TileSystem.cs
+Deps: IConfigurationManager _cfg, IGameTiming _timing, IRobustRandom _robustRandom, ITileDefinitionManager _tileDefinitionManager, SharedDecalSystem _decal, SharedMapSystem _maps, TurfSystem _turf
+Sub: GridInitializeEvent->OnGridStartup, [TileHistoryComponent] ComponentGetState->OnGetState, [TileHistoryComponent] ComponentHandleState->OnHandleState, [TileHistoryComponent] FloorTileAttemptEvent->OnFloorTileAttempt
+## Public
+  byte PickVariant(ContentTileDefinition tile) // Returns a weighted pick of a tile variant.
+  byte PickVariant(ContentTileDefinition tile, int seed) // Returns a weighted pick of a tile variant.
+  byte PickVariant(ContentTileDefinition tile, IRobustRandom random) // Returns a weighted pick of a tile variant.
+  Tile GetVariantTile(ContentTileDefinition tile, IRobustRandom random) // Returns a tile with a weighted random variant.
+  Tile GetVariantTile(ContentTileDefinition tile, int seed) // Returns a tile with a weighted random variant.
+  bool PryTile(Vector2i indices, EntityUid gridId)
+  bool PryTile(TileRef tileRef)
+  bool PryTile(TileRef tileRef, bool pryPlating)
+  bool ReplaceTile(TileRef tileref, ContentTileDefinition replacementTile)
+  bool ReplaceTile(TileRef tileref, ContentTileDefinition replacementTile, EntityUid grid, MapGridComponent? component = null, byte? variant = null)
+  bool DeconstructTile(TileRef tileRef, bool spawnItem = true)
+## Internals
+  void Initialize()
+  void OnHandleState(EntityUid uid, TileHistoryComponent component, ref ComponentHandleState args)
+  void OnGetState(EntityUid uid, TileHistoryComponent component, ref ComponentGetState args)
+  void OnGridStartup(GridInitializeEvent ev)
+  void OnFloorTileAttempt(Entity<TileHistoryComponent> ent, ref FloorTileAttemptEvent args)

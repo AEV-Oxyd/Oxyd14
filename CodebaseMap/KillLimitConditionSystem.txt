@@ -1,0 +1,13 @@
+# KillLimitConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/KillLimitConditionSystem.cs
+Deps: IRobustRandom _random, MetaDataSystem _metaData, SharedMindSystem _mind
+Sub: KillReportedEvent->OnKillReported, MobStateChangedEvent->OnMobStateChanged, [KillLimitConditionComponent] ObjectiveAfterAssignEvent->OnAfterAssign, [KillLimitConditionComponent] ObjectiveAssignedEvent->OnAssigned, [KillLimitConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Public
+  void RemoveKillFromConditions(Entity<KillTrackerComponent> entity)
+## Internals
+  void OnAssigned(Entity<KillLimitConditionComponent> condition, ref ObjectiveAssignedEvent args)
+  void OnAfterAssign(Entity<KillLimitConditionComponent> condition, ref ObjectiveAfterAssignEvent args)
+  void OnGetProgress(Entity<KillLimitConditionComponent> condition, ref ObjectiveGetProgressEvent args)
+  void OnMobStateChanged(MobStateChangedEvent ev)
+  void OnKillReported(ref KillReportedEvent ev)

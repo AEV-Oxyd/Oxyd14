@@ -1,0 +1,10 @@
+# StunOnCollideSystem | Stunnable
+Files:
+  [Server] Content.Server/Stunnable/Systems/StunOnCollideSystem.cs
+Deps: EntityWhitelistSystem _entityWhitelist, MovementModStatusSystem _movementMod, StunSystem _stunSystem
+Sub: [StunOnCollideComponent] StartCollideEvent->HandleCollide, [StunOnCollideComponent] ThrowDoHitEvent->HandleThrow
+## Internals
+  void Initialize()
+  void TryDoCollideStun(Entity<StunOnCollideComponent> ent, EntityUid target)
+  void HandleCollide(Entity<StunOnCollideComponent> ent, ref StartCollideEvent args)
+  void HandleThrow(Entity<StunOnCollideComponent> ent, ref ThrowDoHitEvent args)

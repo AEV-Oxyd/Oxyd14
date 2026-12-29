@@ -1,0 +1,5 @@
+# PipeColorVisualizerSystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/EntitySystems/PipeColorVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, PipeColorVisualsComponent component, ref AppearanceChangeEvent args)

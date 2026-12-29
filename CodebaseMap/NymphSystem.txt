@@ -1,0 +1,8 @@
+# NymphSystem | Species
+Files:
+  [Server] Content.Server/Species/Systems/NymphSystem.cs
+Deps: EntityWhitelistSystem _whitelist, MindSystem _mindSystem, ZombieSystem _zombie
+Sub: [NymphComponent] OrganGotRemovedEvent->OnRemovedFromPart
+## Internals
+  void Initialize()
+  void OnRemovedFromPart(EntityUid uid, NymphComponent comp, ref OrganGotRemovedEvent args)

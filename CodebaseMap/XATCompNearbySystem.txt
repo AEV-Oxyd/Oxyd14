@@ -1,0 +1,6 @@
+# XATCompNearbySystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATCompNearbySystem.cs
+Deps: EntityLookupSystem _entityLookup, SharedTransformSystem _transform
+## Internals
+  [protected] void UpdateXAT(Entity<XenoArtifactComponent> artifact, Entity<XATCompNearbyComponent, XenoArtifactNodeComponent> node, float frameTime)

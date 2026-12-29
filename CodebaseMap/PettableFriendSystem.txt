@@ -1,0 +1,10 @@
+# PettableFriendSystem | Friends
+Files:
+  [Shared] Content.Shared/Friends/Systems/PettableFriendSystem.cs
+Deps: NpcFactionSystem _factionException, SharedPopupSystem _popup, UseDelaySystem _useDelay
+Queries: FactionExceptionComponent _exceptionQuery, UseDelayComponent _useDelayQuery
+Sub: [PettableFriendComponent] GotRehydratedEvent->OnRehydrated, [PettableFriendComponent] UseInHandEvent->OnUseInHand
+## Internals
+  void Initialize()
+  void OnUseInHand(Entity<PettableFriendComponent> ent, ref UseInHandEvent args)
+  void OnRehydrated(Entity<PettableFriendComponent> ent, ref GotRehydratedEvent args)

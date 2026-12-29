@@ -1,0 +1,9 @@
+# RotationVisualizerSystem | Rotation
+Files:
+  [Client] Content.Client/Rotation/RotationVisualizerSystem.cs
+Deps: AnimationPlayerSystem _animation
+Sub: [RotationVisualsComponent] AppearanceChangeEvent->OnAppearanceChange
+## Public
+  void AnimateSpriteRotation(EntityUid uid, SpriteComponent spriteComp, Angle rotation, float animationTime) // Rotates a sprite between two animated keyframes given a certain time.
+## Internals
+  void OnAppearanceChange(Entity<RotationVisualsComponent> ent, ref AppearanceChangeEvent args)

@@ -1,0 +1,4 @@
+# TriggerOnXSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/SharedTriggerSystems.cs
+Deps: TriggerSystem Trigger

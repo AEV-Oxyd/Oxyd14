@@ -1,0 +1,7 @@
+# XATStaminaDamageThresholdReachedSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATStaminaDamageThresholdReachedSystem.cs
+Deps: SharedPopupSystem _popup
+## Internals
+  void Initialize()
+  void OnStaminaDamage(Entity<XenoArtifactComponent> artifact, Entity<XATStaminaDamageThresholdReachedComponent, XenoArtifactNodeComponent> node, ref BeforeStaminaDamageEvent args)

@@ -1,0 +1,6 @@
+# AddUserInterfacesEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/AddUserInterfacesEntityEffectSystem.cs
+Deps: SharedUserInterfaceSystem _ui
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<AddUserInterfaces> args)

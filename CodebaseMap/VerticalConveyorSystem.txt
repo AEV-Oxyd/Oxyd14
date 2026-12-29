@@ -1,0 +1,13 @@
+# VerticalConveyorSystem (SharedVerticalConveyorSystem) | _Oxyd/ZLevels
+Files:
+  [Shared] Content.Shared/_Oxyd/ZLevels/Conveyors/SharedVerticalConveyorSystem.cs
+Deps: IGameTiming _timing, INetManager _net, SharedContainerSystem _containers, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SharedZLevelsSystem _zLevels
+Sub: [VerticalConveyorComponent] StartCollideEvent->OnVerticalConveyorCollide
+Raise: ZLevelAfterMapMoveEvent, ZLevelBeforeMapMoveEvent
+## Internals
+  void Initialize()
+  void OnVerticalConveyorCollide(Entity<VerticalConveyorComponent> ent, ref StartCollideEvent args)
+  void Update(float frameTime)
+  bool CanPredictCargoTransition(EntityUid uid, TransformComponent targetXform)
+  bool CanLift(Entity<VerticalConveyorComponent> ent)
+  bool TryFindTargetConveyor(Entity<VerticalConveyorComponent> ent, out EntityUid targetConveyor)

@@ -1,0 +1,11 @@
+# RestrictedRangeSystem (RestrictedRangeSystem, SharedRestrictedRangeSystem) | Salvage
+Files:
+  [Shared] Content.Shared/Salvage/SharedRestrictedRangeSystem.cs
+  [Server] Content.Server/Salvage/RestrictedRangeSystem.cs
+Deps: FixtureSystem _fixtures, SharedPhysicsSystem _physics
+Sub: [RestrictedRangeComponent] MapInitEvent->OnRestrictedMapInit
+## Public
+  EntityUid CreateBoundary(EntityCoordinates coordinates, float range)
+## Internals
+  void Initialize()
+  void OnRestrictedMapInit(EntityUid uid, RestrictedRangeComponent component, MapInitEvent args)

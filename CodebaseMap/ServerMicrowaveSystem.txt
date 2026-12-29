@@ -1,0 +1,12 @@
+# ServerMicrowaveSystem | Kitchen
+Files:
+  [Server] Content.Server/Kitchen/EntitySystems/ServerMicrowaveSystem.cs
+Deps: ExplosionSystem _explosion, IAdminLogManager _adminLogger, IRobustRandom _random, LightningSystem _lightning, SharedSuicideSystem _suicide
+Queries: DamageableComponent _damageableQuery, MachineComponent _machineQuery
+Sub: [ActivelyMicrowavedComponent] OnConstructionTemperatureEvent->OnConstructionTemp, [MicrowaveComponent] SuicideByEnvironmentEvent->OnSuicideByEnvironment
+## Public
+  void Explode(Entity<MicrowaveComponent?> ent) // Explodes the microwave internally, turning it into a broken state, destroying its board...
+## Internals
+  void OnSuicideByEnvironment(Entity<MicrowaveComponent> ent, ref SuicideByEnvironmentEvent args)
+  void OnConstructionTemp(Entity<ActivelyMicrowavedComponent> ent, ref OnConstructionTemperatureEvent args)
+  [protected] void RollMalfunction(Entity<MicrowaveComponent> ent)

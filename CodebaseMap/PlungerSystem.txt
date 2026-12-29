@@ -1,0 +1,9 @@
+# PlungerSystem | Plunger
+Files:
+  [Shared] Content.Shared/Plunger/Systems/PlungerSystem.cs
+Deps: IRobustRandom _random, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup
+Sub: [PlungerComponent] AfterInteractEvent->OnInteract, [PlungerComponent] PlungerDoAfterEvent->OnDoAfter
+## Internals
+  void Initialize()
+  void OnInteract(EntityUid uid, PlungerComponent component, AfterInteractEvent args)
+  void OnDoAfter(EntityUid uid, PlungerComponent component, DoAfterEvent args)

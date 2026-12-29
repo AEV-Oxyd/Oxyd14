@@ -1,0 +1,14 @@
+# PipeRestrictOverlapSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/PipeRestrictOverlapSystem.cs
+Deps: MapSystem _map, PopupSystem _popup, TransformSystem _xform
+Queries: NodeContainerComponent _nodeContainerQuery
+Sub: [PipeRestrictOverlapComponent] AnchorAttemptEvent->OnAnchorAttempt, [PipeRestrictOverlapComponent] AnchorStateChangedEvent->OnAnchorStateChanged
+## Public
+  bool CheckOverlap(EntityUid uid)
+  bool CheckOverlap(Entity<NodeContainerComponent, TransformComponent> ent)
+  bool PipeNodesOverlap(Entity<NodeContainerComponent, TransformComponent> ent, Entity<NodeContainerComponent, TransformComponent> other)
+## Internals
+  void Initialize()
+  void OnAnchorStateChanged(Entity<PipeRestrictOverlapComponent> ent, ref AnchorStateChangedEvent args)
+  void OnAnchorAttempt(Entity<PipeRestrictOverlapComponent> ent, ref AnchorAttemptEvent args)

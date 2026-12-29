@@ -1,0 +1,7 @@
+# UnrevivableSystem | Traits
+Files:
+  [Server] Content.Server/Traits/Assorted/UnrevivableSystem.cs
+Sub: [UnrevivableComponent] CloningAttemptEvent->OnCloningAttempt
+## Internals
+  void Initialize()
+  void OnCloningAttempt(Entity<UnrevivableComponent> ent, ref CloningAttemptEvent args)

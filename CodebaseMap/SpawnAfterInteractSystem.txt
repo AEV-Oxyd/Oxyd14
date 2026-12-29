@@ -1,0 +1,9 @@
+# SpawnAfterInteractSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/SpawnAfterInteractSystem.cs
+Deps: SharedDoAfterSystem _doAfter, SharedMapSystem _maps, SharedStackSystem _stack, SharedTransformSystem _transform, TurfSystem _turf
+Sub: [SpawnAfterInteractComponent] AfterInteractEvent->OnInteract, [SpawnAfterInteractComponent] SpawnAfterInteractEvent->OnDoAfter
+## Internals
+  void OnInteract(Entity<SpawnAfterInteractComponent> ent, ref AfterInteractEvent args)
+  void OnDoAfter(Entity<SpawnAfterInteractComponent> ent, ref SpawnAfterInteractEvent args)
+  bool CanSpawn(EntityCoordinates coords)

@@ -1,0 +1,13 @@
+# InnateToolSystem | Tools
+Files:
+  [Server] Content.Server/Tools/Innate/InnateToolSystem.cs
+Deps: IRobustRandom _robustRandom, SharedHandsSystem _sharedHandsSystem, TagSystem _tagSystem
+Sub: [InnateToolComponent] ComponentShutdown->OnShutdown, [InnateToolComponent] DestructionEventArgs->OnDestroyed, [InnateToolComponent] HandCountChangedEvent->OnHandCountChanged, [InnateToolComponent] MapInitEvent->OnMapInit
+## Public
+  void Cleanup(EntityUid uid, InnateToolComponent component)
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, InnateToolComponent component, MapInitEvent args)
+  void OnHandCountChanged(EntityUid uid, InnateToolComponent component, HandCountChangedEvent args)
+  void OnShutdown(EntityUid uid, InnateToolComponent component, ref ComponentShutdown args)
+  void OnDestroyed(EntityUid uid, InnateToolComponent component, DestructionEventArgs args)

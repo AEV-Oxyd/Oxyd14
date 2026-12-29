@@ -1,0 +1,6 @@
+# SetStatusEffectOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/StatusEffectOnTriggerSystem.cs
+Deps: StatusEffectsSystem _status
+## Internals
+  [protected] void OnTrigger(Entity<SetStatusEffectOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

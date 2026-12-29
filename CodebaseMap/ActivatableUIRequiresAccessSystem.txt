@@ -1,0 +1,8 @@
+# ActivatableUIRequiresAccessSystem | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/ActivatableUIRequiresAccessSystem.cs
+Deps: AccessReaderSystem _access, SharedPopupSystem _popup
+Sub: [ActivatableUIRequiresAccessComponent] ActivatableUIOpenAttemptEvent->OnUIOpenAttempt
+## Internals
+  void Initialize()
+  void OnUIOpenAttempt(Entity<ActivatableUIRequiresAccessComponent> activatableUI, ref ActivatableUIOpenAttemptEvent args)

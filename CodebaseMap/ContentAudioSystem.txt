@@ -1,0 +1,54 @@
+# ContentAudioSystem (ContentAudioSystem, SharedContentAudioSystem) | Audio
+Files:
+  [Shared] Content.Shared/Audio/SharedContentAudioSystem.cs
+  [Server] Content.Server/Audio/ContentAudioSystem.cs
+  [Client] Content.Client/Audio/ContentAudioSystem.{cs, AmbientMusic.cs, LobbyMusic.cs}
+Deps: AudioSystem _serverAudio, ClientGameTicker _gameTicker, IBaseClient _client, IConfigurationManager _cfg/_configManager, IGameTiming _timing, IPlayerManager _player, IResourceCache _resourceCache, IRobustRandom _random/_robustRandom, IStateManager _state, SharedAudioSystem Audio/_audio, SharedEntityConditionsSystem _conditions
+Sub: LobbyMusicStopEvent->OnLobbySongStopped, LobbyPlaylistChangedEvent->OnLobbySongChanged, PlayerJoinedLobbyEvent->OnPlayerJoinedLobby, PrototypesReloadedEventArgs->OnProtoReload, RoundEndMessageEvent->OnRoundEnd, RoundEndMessageEvent->OnRoundEndMessage, RoundRestartCleanupEvent->OnRoundCleanup, RoundStartingEvent->OnRoundStart
+Raise: LobbyPlaylistChangedEvent, PlayAmbientMusicEvent
+## Public
+  void DisableAmbientMusic() // Fades out the current ambient music temporarily.
+  void FadeIn(EntityUid? stream, AudioComponent? component = null, float duration = DefaultDuration)
+## Internals
+[Shared]
+  void Initialize()
+  [protected] void SilenceAudio()
+[Server]
+  void Initialize()
+  void OnRoundCleanup(RoundRestartCleanupEvent ev)
+  void OnProtoReload(PrototypesReloadedEventArgs obj)
+  void OnRoundStart(RoundStartingEvent ev)
+  void OnPlayerJoinedLobby(PlayerJoinedLobbyEvent ev)
+  void OnRoundEnd(RoundEndMessageEvent ev)
+  string[] ShuffleLobbyPlaylist()
+[Client]
+  void InitializeAmbientMusic()
+  void AmbienceCVarChanged(float obj)
+  void ShutdownAmbientMusic()
+  void OnProtoReload(PrototypesReloadedEventArgs obj)
+  void OnStateChange(StateChangedEventArgs obj)
+  void SetupAmbientSounds()
+  void OnRoundEndMessage(RoundEndMessageEvent ev)
+  void RefreshTracks(SoundSpecifier sound, List<ResPath> tracks, ResPath? lastPlayed)
+  void UpdateAmbientMusic()
+  AmbientMusicPrototype? GetAmbience()
+  void InitializeLobbyMusic()
+  void OnLobbySongStopped(LobbyMusicStopEvent ev)
+  void StateManagerOnStateChanged(StateChangedEventArgs args)
+  void OnLeave(object? sender, PlayerEventArgs args)
+  void LobbyMusicVolumeCVarChanged(float volume)
+  void LobbyMusicCVarChanged(bool musicEnabled)
+  void OnLobbySongChanged(LobbyPlaylistChangedEvent playlistChangedEvent)
+  void StartLobbyMusic()
+  void StartLobbyMusic(string[] playlist)
+  void PlaySoundtrack(string soundtrackFilename)
+  void EndLobbyMusic()
+  void PlayRestartSound(RoundRestartCleanupEvent ev)
+  void ShutdownLobbyMusic()
+  void UpdateLobbyMusic()
+  string GetNextSoundtrackFromPlaylist(string currentSoundtrackFilename, string[] playlist)
+  void Initialize()
+  void OnRoundCleanup(RoundRestartCleanupEvent ev)
+  void Shutdown()
+  void Update(float frameTime)
+  void UpdateFades(float frameTime)

@@ -1,0 +1,11 @@
+# SlimPoweredLightSystem | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/SlimPoweredLightSystem.cs
+Deps: SharedPointLightSystem _lights, SharedPowerReceiverSystem _receiver
+Sub: [SlimPoweredLightComponent] AttemptPointLightToggleEvent->OnLightAttempt, [SlimPoweredLightComponent] PowerChangedEvent->OnLightPowerChanged
+## Public
+  void SetEnabled(Entity<SlimPoweredLightComponent?> entity, bool enabled)
+## Internals
+  void Initialize()
+  void OnLightAttempt(Entity<SlimPoweredLightComponent> ent, ref AttemptPointLightToggleEvent args)
+  void OnLightPowerChanged(Entity<SlimPoweredLightComponent> ent, ref PowerChangedEvent args)

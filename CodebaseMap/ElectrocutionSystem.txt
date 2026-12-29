@@ -1,0 +1,41 @@
+# ElectrocutionSystem (ElectrocutionSystem, SharedElectrocutionSystem) | Electrocution
+Files:
+  [Shared] Content.Shared/Electrocution/SharedElectrocutionSystem.cs
+  [Server] Content.Server/Electrocution/ElectrocutionSystem.cs
+Deps: DamageableSystem _damageable, EntityLookupSystem _entityLookup, IAdminLogManager _adminLogger, IGameTiming _timing, IRobustRandom _random, MeleeWeaponSystem _meleeWeapon, MetaDataSystem _metaData, NodeContainerSystem _nodeContainer, NodeGroupSystem _nodeGroup, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedJitteringSystem _jittering, SharedPopupSystem _popup, SharedStunSystem _stun, StatusEffectsSystem _statusEffects, StutteringSystem _stuttering, TagSystem _tag, TurfSystem _turf
+Sub: [ElectrifiedComponent] ActivateInWorldEvent->OnElectrifiedActivateInWorld, [ElectrifiedComponent] AttackedEvent->OnElectrifiedAttacked, [ElectrifiedComponent] InteractHandEvent->OnElectrifiedHandInteract, [ElectrifiedComponent] InteractUsingEvent->OnElectrifiedInteractUsing, [ElectrifiedComponent] MapInitEvent->OnInit, [ElectrifiedComponent] StartCollideEvent->OnElectrifiedStartCollide, [InsulatedComponent] ElectrocutionAttemptEvent->OnInsulatedElectrocutionAttempt, [PoweredLightComponent] AttackedEvent->OnLightAttacked, [RandomInsulationComponent] MapInitEvent->OnRandomInsulationMapInit
+Raise: ElectrocutedEvent, ElectrocutionAttemptEvent
+## Public
+[Shared]
+  void SetInsulatedSiemensCoefficient(EntityUid uid, float siemensCoefficient, InsulatedComponent? insulated = null) // Tries to set Siemens Coefficient on an entity's insulated component.
+  void SetElectrified(Entity<ElectrifiedComponent> ent, bool value) // Sets electrified value of component and marks dirty if required.
+  void SetElectrifiedWireCut(Entity<ElectrifiedComponent> ent, bool value) // Set a wire's cut state.
+  bool TryDoElectrocution(EntityUid uid, EntityUid? sourceUid, int shockDamage, TimeSpan time, bool refresh, float siemensCoefficient = 1f, StatusEffectsComponent? statusEffects = null, bool ignoreInsulation = false) // Attempts to electrocute an entity interacting with electrified components. Only call se...
+[Server]
+  bool TryDoElectrifiedAct(EntityUid uid, EntityUid targetUid, float siemens = 1, ElectrifiedComponent? electrified = null, NodeContainerComponent? nodeContainer = null, TransformComponent? transform = null) // Attempt to trigger an electrocution via an entity interacting with the electrified enti...
+  bool TryDoElectrocution(EntityUid uid, EntityUid? sourceUid, int shockDamage, TimeSpan time, bool refresh, float siemensCoefficient = 1f, StatusEffectsComponent? statusEffects = null, bool ignoreInsulation = false)
+## Internals
+[Shared]
+  void Initialize()
+  void OnInsulatedElectrocutionAttempt(EntityUid uid, InsulatedComponent insulated, ElectrocutionAttemptEvent args)
+  void OnInit(Entity<ElectrifiedComponent> entity, ref MapInitEvent args)
+[Server]
+  void Initialize()
+  void Update(float frameTime)
+  void UpdateElectrocutions(float frameTime)
+  void UpdateState(float frameTime)
+  bool IsPowered(EntityUid uid, ElectrifiedComponent electrified, TransformComponent transform)
+  void OnElectrifiedStartCollide(EntityUid uid, ElectrifiedComponent electrified, ref StartCollideEvent args)
+  void OnElectrifiedAttacked(EntityUid uid, ElectrifiedComponent electrified, AttackedEvent args)
+  void OnElectrifiedHandInteract(EntityUid uid, ElectrifiedComponent electrified, InteractHandEvent args)
+  void OnLightAttacked(EntityUid uid, PoweredLightComponent component, AttackedEvent args)
+  void OnElectrifiedInteractUsing(EntityUid uid, ElectrifiedComponent electrified, InteractUsingEvent args)
+  void OnElectrifiedActivateInWorld(EntityUid uid, ElectrifiedComponent electrified, ActivateInWorldEvent args)
+  Node? PoweredNode(EntityUid uid, ElectrifiedComponent electrified, NodeContainerComponent? nodeContainer = null)
+  bool TryDoElectrocutionPowered(EntityUid uid, EntityUid sourceUid, Node node, int shockDamage, TimeSpan time, bool refresh, float siemensCoefficient = 1f, StatusEffectsComponent? statusEffects = null, TransformComponent? sourceTransform = null)
+  bool DoCommonElectrocutionAttempt(EntityUid uid, EntityUid? sourceUid, ref float siemensCoefficient, bool ignoreInsulation = false)
+  bool DoCommonElectrocution(EntityUid uid, EntityUid? sourceUid, int? shockDamage, TimeSpan time, bool refresh, float siemensCoefficient = 1f, StatusEffectsComponent? statusEffects = null)
+  void GetChainedElectrocutionTargets(EntityUid source, List<(EntityUid entity, int depth)> all)
+  void GetChainedElectrocutionTargetsRecurse(EntityUid entity, int depth, HashSet<EntityUid> visited, List<(EntityUid entity, int depth)> all)
+  void OnRandomInsulationMapInit(EntityUid uid, RandomInsulationComponent randomInsulation, MapInitEvent args)
+  void PlayElectrocutionSound(EntityUid targetUid, EntityUid sourceUid, ElectrifiedComponent? electrified = null)

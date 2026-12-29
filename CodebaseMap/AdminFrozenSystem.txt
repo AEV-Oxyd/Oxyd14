@@ -1,0 +1,20 @@
+# AdminFrozenSystem | Administration
+Files:
+  [Shared] Content.Shared/Administration/AdminFrozenSystem.cs
+Deps: ActionBlockerSystem _blocker, PullingSystem _pulling
+Sub: InGameOocMessageAttemptEvent->OnInGameOocMessageAttemptBroadcast, [AdminFrozenComponent] AttackAttemptEvent->OnAttempt, [AdminFrozenComponent] ChangeDirectionAttemptEvent->OnAttempt, [AdminFrozenComponent] ComponentShutdown->OnShutdown, [AdminFrozenComponent] ComponentStartup->OnStartup, [AdminFrozenComponent] EmoteAttemptEvent->OnEmoteAttempt, [AdminFrozenComponent] InGameOocMessageAttemptEvent->OnInGameOocMessageAttempt, [AdminFrozenComponent] InteractionAttemptEvent->OnInteractAttempt, [AdminFrozenComponent] PickupAttemptEvent->OnAttempt, [AdminFrozenComponent] PullAttemptEvent->OnPullAttempt, [AdminFrozenComponent] SpeakAttemptEvent->OnSpeakAttempt, [AdminFrozenComponent] ThrowAttemptEvent->OnAttempt, [AdminFrozenComponent] UpdateCanMoveEvent->OnUpdateCanMove, [AdminFrozenComponent] UseAttemptEvent->OnAttempt
+## Public
+  void FreezeAndMute(EntityUid uid) // Freezes and mutes the given entity.
+## Internals
+  void Initialize()
+  void OnInteractAttempt(Entity<AdminFrozenComponent> ent, ref InteractionAttemptEvent args)
+  void OnSpeakAttempt(EntityUid uid, AdminFrozenComponent component, SpeakAttemptEvent args)
+  void OnInGameOocMessageAttempt(Entity<AdminFrozenComponent> ent, ref InGameOocMessageAttemptEvent args)
+  void OnInGameOocMessageAttemptBroadcast(ref InGameOocMessageAttemptEvent args)
+  void OnAttempt(EntityUid uid, AdminFrozenComponent component, CancellableEntityEventArgs args)
+  void OnPullAttempt(EntityUid uid, AdminFrozenComponent component, PullAttemptEvent args)
+  void OnStartup(EntityUid uid, AdminFrozenComponent component, ComponentStartup args)
+  void OnUpdateCanMove(EntityUid uid, AdminFrozenComponent component, UpdateCanMoveEvent args)
+  void OnShutdown(Entity<AdminFrozenComponent> ent, ref ComponentShutdown args)
+  void UpdateCanMove(EntityUid uid, AdminFrozenComponent component, EntityEventArgs args)
+  void OnEmoteAttempt(EntityUid uid, AdminFrozenComponent component, EmoteAttemptEvent args)

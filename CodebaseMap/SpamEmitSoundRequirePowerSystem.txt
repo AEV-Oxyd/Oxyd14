@@ -1,0 +1,10 @@
+# SpamEmitSoundRequirePowerSystem (SharedSpamEmitSoundRequirePowerSystem, SpamEmitSoundRequirePowerSystem) | Sound
+Files:
+  [Shared] Content.Shared/Sound/SharedSpamEmitSoundRequirePowerSystem.cs
+  [Server] Content.Server/Sound/SpamEmitSoundRequirePowerSystem.cs
+Deps: SharedEmitSoundSystem EmitSound
+Sub: [SpamEmitSoundRequirePowerComponent] PowerChangedEvent->OnPowerChanged, [SpamEmitSoundRequirePowerComponent] PowerNetBatterySupplyEvent->OnPowerSupply
+## Internals
+  void Initialize()
+  void OnPowerChanged(Entity<SpamEmitSoundRequirePowerComponent> entity, ref PowerChangedEvent args)
+  void OnPowerSupply(Entity<SpamEmitSoundRequirePowerComponent> entity, ref PowerNetBatterySupplyEvent args)

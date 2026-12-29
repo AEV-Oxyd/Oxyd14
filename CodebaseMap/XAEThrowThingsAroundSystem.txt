@@ -1,0 +1,7 @@
+# XAEThrowThingsAroundSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEThrowThingsAroundSystem.cs
+Deps: EntityLookupSystem _lookup, IRobustRandom _random, SharedMapSystem _map, SharedTransformSystem _transform, ThrowingSystem _throwing, TileSystem _tile
+Queries: PhysicsComponent _physQuery
+## Internals
+  [protected] void OnActivated(Entity<XAEThrowThingsAroundComponent> ent, ref XenoArtifactNodeActivatedEvent args)

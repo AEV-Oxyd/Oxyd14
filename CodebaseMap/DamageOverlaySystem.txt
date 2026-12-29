@@ -1,0 +1,22 @@
+# DamageOverlaySystem (DamageOverlaySystem, SharedDamageOverlaySystem) | DamageOverlay
+Files:
+  [Shared] Content.Shared/DamageOverlay/SharedDamageOverlaySystem.cs
+  [Client] Content.Client/DamageOverlay/DamageOverlaySystem.cs
+Deps: DamageableSystem _damageable, HealthSeveritySystem _severity, IOverlayManager _overlayManager, IPlayerManager _player, MobThresholdSystem _mobThresholdSystem, StatusEffectsSystem _statusEffects
+Queries: DamageableComponent _damageableQuery, InjurableComponent _injurableQuery, MobStateComponent _mobStateQuery, MobThresholdsComponent _thresholdsQuery
+Sub: LocalPlayerDetachedEvent->OnPlayerDetached, [DamageOverlayComponent] ComponentShutdown->OnComponentShutdown, [DamageOverlayComponent] ComponentStartup->OnStartup, [DamageOverlayComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [DamageOverlayComponent] MobStateChangedEvent->OnMobStateChanged, [DamageOverlayComponent] MobThresholdChecked->OnThresholdCheck
+## Public
+  [protected] void OnStartup(Entity<DamageOverlayComponent> entity, ref ComponentStartup args)
+  [protected] void EnsureOverlay(Entity<DamageOverlayComponent> entity)
+## Internals
+[Shared]
+  void OnMobStateChanged(Entity<DamageOverlayComponent> entity, ref MobStateChangedEvent args)
+  void OnThresholdCheck(Entity<DamageOverlayComponent> entity, ref MobThresholdChecked args)
+  [protected] void ClearOverlay(Entity<DamageOverlayComponent> entity)
+  [protected] void UpdateOverlays(Entity<DamageOverlayComponent> entity, MobStateComponent? mobState = null, DamageableComponent? damageable = null, MobThresholdsComponent? thresholds = null, InjurableComponent? injurable = null)
+[Client]
+  void Initialize()
+  void OnComponentShutdown(Entity<DamageOverlayComponent> entity, ref ComponentShutdown args)
+  void OnPlayerAttached(Entity<DamageOverlayComponent> ent, ref LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(LocalPlayerDetachedEvent args)
+  [protected] void EnsureOverlay(Entity<DamageOverlayComponent> entity)

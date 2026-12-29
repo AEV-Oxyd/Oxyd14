@@ -1,0 +1,6 @@
+# ClientSkillSystem | _Oxyd/Skills
+Files:
+  [Client] Content.Client/_Oxyd/Skills/ClientSkillSystem.cs
+Sub: GetCharacterInfoControlsEvent->OnGetCharacterInfoControls
+## Internals
+  void OnGetCharacterInfoControls(ref CharacterInfoSystem.GetCharacterInfoControlsEvent ev)

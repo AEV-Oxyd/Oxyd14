@@ -1,0 +1,6 @@
+# ReagentSpeedSystem | ReagentSpeed
+Files:
+  [Shared] Content.Shared/ReagentSpeed/ReagentSpeedSystem.cs
+Deps: SharedSolutionContainerSystem _solution
+## Public
+  TimeSpan ApplySpeed(Entity<ReagentSpeedComponent?> ent, TimeSpan time) // Consumes reagents and modifies the duration. This can be production time firing delay etc.

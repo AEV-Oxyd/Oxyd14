@@ -1,0 +1,10 @@
+# AutoOrientSystem | Movement
+Files:
+  [Shared] Content.Shared/Movement/Systems/AutoOrientSystem.cs
+Deps: IConfigurationManager _cfgManager, IGameTiming _timing, SharedMoverController _mover
+Sub: [AutoOrientComponent] EntParentChangedMessage->OnEntParentChanged
+## Internals
+  void Initialize()
+  void OnAutoOrient(double obj)
+  void OnEntParentChanged(Entity<AutoOrientComponent> ent, ref EntParentChangedMessage args)
+  void Update(float frameTime)

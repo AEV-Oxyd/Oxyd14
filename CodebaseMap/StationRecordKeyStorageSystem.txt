@@ -1,0 +1,13 @@
+# StationRecordKeyStorageSystem | StationRecords
+Files:
+  [Shared] Content.Shared/StationRecords/Systems/StationRecordKeyStorageSystem.cs
+Deps: StationRecordsSystem _records
+Queries: StationRecordKeyStorageComponent _storageQuery
+Sub: [StationRecordKeyStorageComponent] ComponentGetState->OnGetState, [StationRecordKeyStorageComponent] ComponentHandleState->OnHandleState
+## Public
+  void AssignKey(Entity<StationRecordKeyStorageComponent?> ent, StationRecordKey key) // Assigns a station record key to an entity.
+  StationRecordKey? RemoveKey(Entity<StationRecordKeyStorageComponent?> ent) // Removes a station record key from an entity.
+  bool CheckKey(Entity<StationRecordKeyStorageComponent?> ent) // Checks if an entity currently contains a station record key.
+## Internals
+  void OnGetState(Entity<StationRecordKeyStorageComponent> ent, ref ComponentGetState args)
+  void OnHandleState(Entity<StationRecordKeyStorageComponent> ent, ref ComponentHandleState args)

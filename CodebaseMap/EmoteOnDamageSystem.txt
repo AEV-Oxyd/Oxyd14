@@ -1,0 +1,10 @@
+# EmoteOnDamageSystem | Chat
+Files:
+  [Server] Content.Server/Chat/Systems/EmoteOnDamageSystem.cs
+Deps: ChatSystem _chatSystem, IGameTiming _gameTiming, IRobustRandom _random
+Sub: [EmoteOnDamageComponent] DamageDealtEvent->OnDamage
+## Public
+  bool AddEmote(EntityUid uid, string emotePrototypeId, EmoteOnDamageComponent? emoteOnDamage = null) // Try to add an emote to the entity, which will be performed at an interval.
+  bool RemoveEmote(EntityUid uid, string emotePrototypeId, EmoteOnDamageComponent? emoteOnDamage = null, bool removeEmpty = true) // Stop preforming an emote. Note that by default this will queue empty components for rem...
+## Internals
+  void OnDamage(Entity<EmoteOnDamageComponent> ent, ref DamageDealtEvent args)

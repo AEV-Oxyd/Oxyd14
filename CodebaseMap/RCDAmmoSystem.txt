@@ -1,0 +1,9 @@
+# RCDAmmoSystem | RCD
+Files:
+  [Shared] Content.Shared/RCD/Systems/RCDAmmoSystem.cs
+Deps: IGameTiming _timing, SharedChargesSystem _sharedCharges, SharedPopupSystem _popup
+Sub: [RCDAmmoComponent] AfterInteractEvent->OnAfterInteract, [RCDAmmoComponent] ExaminedEvent->OnExamine
+## Internals
+  void Initialize()
+  void OnExamine(EntityUid uid, RCDAmmoComponent comp, ExaminedEvent args)
+  void OnAfterInteract(EntityUid uid, RCDAmmoComponent comp, AfterInteractEvent args)

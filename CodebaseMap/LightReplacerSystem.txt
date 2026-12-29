@@ -1,0 +1,14 @@
+# LightReplacerSystem | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/LightReplacerSystem.cs
+Deps: EntityProviderSystem _provider, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedPoweredLightSystem _poweredLight, SharedUserInterfaceSystem _ui
+Queries: LightBulbComponent _lightBulbQuery
+Sub: [LightBulbComponent] EntityProviderInsertCheckEvent->OnLightProviderInsertedCheck, [LightReplacerComponent] AfterInteractEvent->OnAfterInteract, [LightReplacerComponent] EjectLightTypeMessage->OnEjectMessage, [LightReplacerComponent] SwitchLightTypeMessage->OnSwitchMessage, [LightReplacerComponent] UseInHandEvent->OnUse
+## Public
+  bool TryReplaceBulb(Entity<LightReplacerComponent?> replacer, Entity<PoweredLightComponent?> lightHolder, EntityUid? userUid = null) // Try to replace a light bulb in lightHolder using light replacer. Light fixture should h...
+## Internals
+  void OnUse(Entity<LightReplacerComponent> replacer, ref UseInHandEvent args)
+  void OnAfterInteract(Entity<LightReplacerComponent> replacer, ref AfterInteractEvent eventArgs)
+  void OnEjectMessage(Entity<LightReplacerComponent> replacer, ref EjectLightTypeMessage args)
+  void OnSwitchMessage(Entity<LightReplacerComponent> replacer, ref SwitchLightTypeMessage args)
+  void OnLightProviderInsertedCheck(Entity<LightBulbComponent> bulb, ref EntityProviderInsertCheckEvent args)

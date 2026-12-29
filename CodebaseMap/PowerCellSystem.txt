@@ -1,0 +1,35 @@
+# PowerCellSystem | PowerCell
+Files:
+  [Shared] Content.Shared/PowerCell/PowerCellSystem.{cs, API.cs, Draw.cs, Relay.cs}
+Deps: IGameTiming _timing, ItemSlotsSystem _itemSlots, SharedAppearanceSystem _appearance, SharedBatterySystem _battery, SharedPopupSystem _popup
+Sub: [PowerCellComponent] BatteryStateChangedEvent->RelayToCellSlot, [PowerCellComponent] ChargeChangedEvent->RelayToCellSlot, [PowerCellComponent] EmpAttemptEvent->RelayToCellSlot, [PowerCellComponent] ExaminedEvent->OnCellExamined, [PowerCellComponent] RefreshChargeRateEvent->RelayToCellSlot, [PowerCellDrawComponent] ComponentRemove->OnDrawRemove, [PowerCellDrawComponent] ComponentStartup->OnDrawStartup, [PowerCellDrawComponent] RefreshChargeRateEvent->OnDrawRefreshChargeRate, [PowerCellSlotComponent] BatteryStateChangedEvent->OnCellSlotStateChanged, [PowerCellSlotComponent] BeingMicrowavedEvent->RelayToCell, [PowerCellSlotComponent] ChangeChargeEvent->RelayToCell, [PowerCellSlotComponent] ContainerIsInsertingAttemptEvent->OnCellSlotInsertAttempt, [PowerCellSlotComponent] EntInsertedIntoContainerMessage->OnCellSlotInserted, [PowerCellSlotComponent] EntRemovedFromContainerMessage->OnCellSlotRemoved, [PowerCellSlotComponent] ExaminedEvent->OnCellSlotExamined, [PowerCellSlotComponent] GetChargeEvent->RelayToCell, [PowerCellSlotComponent] RejuvenateEvent->RelayToCell
+Raise: PowerCellSlotEmptyEvent
+## Public
+  bool HasBattery(Entity<PowerCellSlotComponent?> ent) // Checks if a power cell slot has a battery inside.
+  bool TryGetBatteryFromSlot(Entity<PowerCellSlotComponent?> ent, [NotNullWhen(true)] out Entity<BatteryComponent>? battery) // Gets the power cell battery inside a power cell slot.
+  bool TryGetBatteryFromSlotOrEntity(Entity<PowerCellSlotComponent?> ent, [NotNullWhen(true)] out Entity<BatteryComponent>? battery) // First tries to get a battery from the entity's power cell slot. If that fails check if...
+  bool TryGetBatteryFromEntityOrSlot(Entity<PowerCellSlotComponent?> ent, [NotNullWhen(true)] out Entity<BatteryComponent>? battery) // First checks if the entity itself is a battery with BatteryComponent. If that fails it...
+  bool TryEjectBatteryFromSlot(Entity<PowerCellSlotComponent?> ent, [NotNullWhen(true)] out EntityUid? battery, EntityUid? user = null) // Tries to eject the power cell battery inside a power cell slot. This checks if the user...
+  bool HasCharge(Entity<PowerCellSlotComponent?> ent, float charge, EntityUid? user = null, bool predicted = false) // Returns whether the entity has a slotted battery and charge for the requested action.
+  bool TryUseCharge(Entity<PowerCellSlotComponent?> ent, float charge, EntityUid? user = null, bool predicted = false) // Tries to use charge from a slotted battery.
+  int GetRemainingUses(Entity<PowerCellSlotComponent?> ent, float cost) // Gets number of remaining uses for the given charge cost.
+  int GetMaxUses(Entity<PowerCellSlotComponent?> ent, float cost) // Gets number of maximum uses at full charge for the given charge cost.
+  void SetDrawEnabled(Entity<PowerCellDrawComponent?> ent, bool enabled) // Enables or disables the power cell draw.
+  bool HasActivatableCharge(Entity<PowerCellDrawComponent?, PowerCellSlotComponent?> ent, EntityUid? user = null, bool predicted = false) // Returns whether the entity has a slotted battery and UseCharge charge.
+  bool TryUseActivatableCharge(Entity<PowerCellDrawComponent?, PowerCellSlotComponent?> ent, EntityUid? user = null, bool predicted = false) // Tries to use the UseCharge for this entity.
+  bool HasDrawCharge(Entity<PowerCellDrawComponent?, PowerCellSlotComponent?> ent, EntityUid? user = null, bool predicted = false) // Whether the power cell has any power at all for the draw rate.
+  void InitializeRelay()
+## Internals
+  void RelayToCell<T>(Entity<PowerCellSlotComponent> ent, ref T args)
+  void RelayToCellSlot<T>(Entity<PowerCellComponent> ent, ref T args)
+  void Initialize()
+  void OnCellSlotInsertAttempt(Entity<PowerCellSlotComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+  void OnCellSlotInserted(Entity<PowerCellSlotComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnCellSlotRemoved(Entity<PowerCellSlotComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnCellSlotStateChanged(Entity<PowerCellSlotComponent> ent, ref BatteryStateChangedEvent args)
+  void OnCellSlotExamined(Entity<PowerCellSlotComponent> ent, ref ExaminedEvent args)
+  void OnCellExamined(Entity<PowerCellComponent> ent, ref ExaminedEvent args)
+  void OnBatteryExamined(Entity<BatteryComponent> ent, ref ExaminedEvent args)
+  void OnDrawRefreshChargeRate(Entity<PowerCellDrawComponent> ent, ref RefreshChargeRateEvent args)
+  void OnDrawStartup(Entity<PowerCellDrawComponent> ent, ref ComponentStartup args)
+  void OnDrawRemove(Entity<PowerCellDrawComponent> ent, ref ComponentRemove args)

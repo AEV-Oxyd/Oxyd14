@@ -1,0 +1,16 @@
+# AnimalHusbandrySystem | Nutrition
+Files:
+  [Server] Content.Server/Nutrition/EntitySystems/AnimalHusbandrySystem.cs
+Deps: EntityLookupSystem _entityLookup, EntityWhitelistSystem _whitelistSystem, IAdminLogManager _adminLog, IGameTiming _timing, IRobustRandom _random, MobStateSystem _mobState, NameModifierSystem _nameMod, PopupSystem _popup, SatiationSystem _satiation, SharedAudioSystem _audio, SharedTransformSystem _transform
+Sub: [InfantComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers, [ReproductiveComponent] MindAddedMessage->OnMindAdded
+## Public
+  bool TryReproduceNearby(EntityUid uid, ReproductiveComponent? component = null) // Attempts to breed the entity with a valid partner nearby.
+  bool TryReproduce(EntityUid uid, EntityUid partner, ReproductiveComponent? component = null) // Attempts to breed an entity with the specified partner.
+  bool CanReproduce(EntityUid uid, ReproductiveComponent? component = null) // Checks if an entity satisfies the conditions to be able to breed.
+  bool IsValidPartner(EntityUid uid, EntityUid partner, ReproductiveComponent? component = null) // Checks if a given entity is a valid partner. Does not include the random check, for san...
+  void Birth(EntityUid uid, ReproductiveComponent? component = null) // Gives birth to offspring and resets the parent entity.
+## Internals
+  void Initialize()
+  void OnMindAdded(EntityUid uid, ReproductiveComponent component, MindAddedMessage args)
+  void OnRefreshNameModifiers(Entity<InfantComponent> entity, ref RefreshNameModifiersEvent args)
+  void Update(float frameTime)

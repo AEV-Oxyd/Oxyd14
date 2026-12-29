@@ -1,0 +1,8 @@
+# IdBindSystem | Access
+Files:
+  [Server] Content.Server/Access/Systems/IdBindSystem.cs
+Deps: IdCardSystem _cardSystem, InventorySystem _inventory, PdaSystem _pdaSystem
+Sub: [IdBindComponent] MapInitEvent->TryBind
+## Internals
+  void Initialize()
+  void TryBind(Entity<IdBindComponent> ent, ref MapInitEvent args)

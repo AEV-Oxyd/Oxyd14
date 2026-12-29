@@ -1,0 +1,23 @@
+# ToggleableClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/ToggleableClothingSystem.cs
+Deps: ActionContainerSystem _actionContainer, IGameTiming _timing, INetManager _netMan, InventorySystem _inventorySystem, SharedActionsSystem _actionsSystem, SharedContainerSystem _containerSystem, SharedDoAfterSystem _doAfter, SharedPopupSystem _popupSystem, SharedStrippableSystem _strippable
+Sub: [AttachedClothingComponent] BeingUnequippedAttemptEvent->OnAttachedUnequipAttempt, [AttachedClothingComponent] ComponentRemove->OnRemoveAttached, [AttachedClothingComponent] GotUnequippedEvent->OnAttachedUnequip, [AttachedClothingComponent] InteractHandEvent->OnInteractHand, [ToggleableClothingComponent] ComponentInit->OnInit, [ToggleableClothingComponent] ComponentRemove->OnRemoveToggleable, [ToggleableClothingComponent] GetItemActionsEvent->OnGetActions, [ToggleableClothingComponent] GotUnequippedEvent->OnToggleableUnequip, [ToggleableClothingComponent] MapInitEvent->OnMapInit, [ToggleableClothingComponent] ToggleClothingDoAfterEvent->OnDoAfterComplete, [ToggleableClothingComponent] ToggleClothingEvent->OnToggleClothing
+## Internals
+  void Initialize()
+  void GetRelayedVerbs(EntityUid uid, ToggleableClothingComponent component, InventoryRelayedEvent<GetVerbsEvent<EquipmentVerb>> args)
+  void OnGetVerbs(EntityUid uid, ToggleableClothingComponent component, GetVerbsEvent<EquipmentVerb> args)
+  void StartDoAfter(EntityUid user, EntityUid item, EntityUid wearer, ToggleableClothingComponent component)
+  void OnGetAttachedStripVerbsEvent(EntityUid uid, AttachedClothingComponent component, GetVerbsEvent<EquipmentVerb> args)
+  void OnDoAfterComplete(EntityUid uid, ToggleableClothingComponent component, ToggleClothingDoAfterEvent args)
+  void OnInteractHand(EntityUid uid, AttachedClothingComponent component, InteractHandEvent args)
+  void OnToggleableUnequip(EntityUid uid, ToggleableClothingComponent component, GotUnequippedEvent args)
+  void OnRemoveToggleable(EntityUid uid, ToggleableClothingComponent component, ComponentRemove args)
+  void OnAttachedUnequipAttempt(EntityUid uid, AttachedClothingComponent component, BeingUnequippedAttemptEvent args)
+  void OnRemoveAttached(EntityUid uid, AttachedClothingComponent component, ComponentRemove args)
+  void OnAttachedUnequip(EntityUid uid, AttachedClothingComponent component, GotUnequippedEvent args)
+  void OnToggleClothing(EntityUid uid, ToggleableClothingComponent component, ToggleClothingEvent args)
+  void ToggleClothing(EntityUid user, EntityUid target, ToggleableClothingComponent component)
+  void OnGetActions(EntityUid uid, ToggleableClothingComponent component, GetItemActionsEvent args)
+  void OnInit(EntityUid uid, ToggleableClothingComponent component, ComponentInit args)
+  void OnMapInit(EntityUid uid, ToggleableClothingComponent component, MapInitEvent args)

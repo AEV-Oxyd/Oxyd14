@@ -1,0 +1,22 @@
+# ActionBlockerSystem | ActionBlocker
+Files:
+  [Shared] Content.Shared/ActionBlocker/ActionBlockerSystem.cs
+Deps: SharedContainerSystem _container
+Queries: ComplexInteractionComponent _complexInteractionQuery
+Raise: CanAttackFromContainerEvent, CanMoveUpdatedEvent, GettingAttackedAttemptEvent, GettingInteractedWithAttemptEvent, GettingPickedUpAttemptEvent, GettingUsedAttemptEvent, PickupAttemptEvent, SweatAttemptEvent, UseAttemptEvent
+## Public
+  bool CanMove(EntityUid uid, InputMoverComponent? component = null)
+  bool UpdateCanMove(EntityUid uid, InputMoverComponent? component = null)
+  bool CanComplexInteract(EntityUid user) // Checks if a given entity is able to do specific complex interactions. This is used to g...
+  bool CanInteract(EntityUid user, EntityUid? target) // Raises an event directed at both the user and the target entity to check whether a user...
+  bool CanUseHeldEntity(EntityUid user, EntityUid used) // Can a user utilize the entity that they are currently holding in their hands.
+  bool CanConsciouslyPerformAction(EntityUid user) // Whether a user conscious to perform an action.
+  bool CanThrow(EntityUid user, EntityUid itemUid)
+  bool CanSpeak(EntityUid uid) // Whether a player is able to speak. This only checks if something blocks them from speak...
+  bool CanDrop(EntityUid uid)
+  bool CanPickup(EntityUid user, EntityUid item, bool showPopup = false) // Whether a user can pickup the given item.
+  bool CanEmote(EntityUid uid)
+  bool CanAttack(EntityUid uid, EntityUid? target = null, Entity<MeleeWeaponComponent>? weapon = null, bool disarm = false)
+  bool CanChangeDirection(EntityUid uid)
+  bool CanShiver(EntityUid uid)
+  bool CanSweat(EntityUid uid)

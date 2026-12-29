@@ -1,0 +1,17 @@
+# PlantHarvestSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantHarvestSystem.cs
+Deps: BotanySystem _botany, ISharedAdminLogManager _adminLogger, PlantHolderSystem _plantHolder, PlantSystem _plant, SharedPopupSystem _popup
+Queries: PlantComponent _plantQuery, PlantDataComponent _dataQuery, PlantHarvestComponent _harvestQuery, PlantHolderComponent _holderQuery
+Sub: [PlantHolderComponent] InteractHandEvent->OnInteractHand, [PlantHolderComponent] PlantGrowEvent->OnPlantGrow
+Raise: PlantHarvestedEvent
+## Public
+  bool TryHandleHarvest(EntityUid plant, EntityUid user, EntityUid? used = null) // Attempts to harvest the plant, raising PlantHarvestAttemptEvent and harvesting if not c...
+  void DoHarvest(Entity<PlantHolderComponent?> ent, EntityUid user) // Harvests the plant and produces the produce.
+  void ResetHarvestProgress(Entity<PlantHolderComponent?> ent) // Resets harvest progress to the plant's current age.
+  void AffectGrowth(Entity<PlantHolderComponent?> ent, int amount) // Affects the growth of a plant by modifying its age or production timing.
+  void ChangeHarvestRepeat(Entity<PlantHarvestComponent?> ent) // Changes the harvest repeat of a plant.
+## Internals
+  void OnPlantGrow(Entity<PlantHolderComponent> ent, ref PlantGrowEvent args)
+  void OnInteractHand(Entity<PlantHolderComponent> ent, ref InteractHandEvent args)
+  void TryAutoHarvest(Entity<PlantHarvestComponent> ent, EntityUid user)

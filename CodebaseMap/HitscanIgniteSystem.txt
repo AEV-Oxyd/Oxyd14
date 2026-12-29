@@ -1,0 +1,7 @@
+# HitscanIgniteSystem | Weapons
+Files:
+  [Server] Content.Server/Weapons/Hitscan/Systems/HitscanIgniteSystem.cs
+Deps: FlammableSystem _flammable, IRobustRandom _robustRandom
+Sub: [HitscanIgniteComponent] HitscanRaycastFiredEvent->OnHitscanHit
+## Internals
+  void OnHitscanHit(Entity<HitscanIgniteComponent> ent, ref HitscanRaycastFiredEvent args)

@@ -1,0 +1,9 @@
+# AnchoredStorageFilterSystem | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/AnchoredStorageFilterSystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedContainerSystem _container
+Sub: [AnchoredStorageFilterComponent] AnchorStateChangedEvent->OnAnchorStateChanged, [AnchoredStorageFilterComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt
+## Internals
+  void Initialize()
+  void OnAnchorStateChanged(Entity<AnchoredStorageFilterComponent> ent, ref AnchorStateChangedEvent args)
+  void OnInsertAttempt(Entity<AnchoredStorageFilterComponent> ent, ref ContainerIsInsertingAttemptEvent args)

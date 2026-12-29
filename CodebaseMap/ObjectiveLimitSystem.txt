@@ -1,0 +1,9 @@
+# ObjectiveLimitSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/ObjectiveLimitSystem.cs
+Sub: [ObjectiveLimitComponent] RequirementCheckEvent->OnCheck
+## Public
+  bool HasObjective(EntityUid mindId, string proto, MindComponent? mind = null) // Returns true if the mind has an objective of a certain prototype.
+## Internals
+  void Initialize()
+  void OnCheck(Entity<ObjectiveLimitComponent> ent, ref RequirementCheckEvent args)

@@ -1,0 +1,9 @@
+# ExtinguishableSetCollisionWakeSystem | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/ExtinguishableSetCollisionWakeSystem.cs
+Deps: CollisionWakeSystem _collisionWake
+Sub: [ExtinguishableSetCollisionWakeComponent] ExtinguishedEvent->HandleExtinguished, [ExtinguishableSetCollisionWakeComponent] IgnitedEvent->HandleIgnited
+## Internals
+  void Initialize()
+  void HandleExtinguished(Entity<ExtinguishableSetCollisionWakeComponent> ent, ref ExtinguishedEvent args)
+  void HandleIgnited(Entity<ExtinguishableSetCollisionWakeComponent> ent, ref IgnitedEvent args)

@@ -1,0 +1,23 @@
+# NameIdentifierSystem (NameIdentifierSystem, SharedNameIdentifierSystem) | NameIdentifier
+Files:
+  [Shared] Content.Shared/NameIdentifier/SharedNameIdentifierSystem.cs
+  [Server] Content.Server/NameIdentifier/NameIdentifierSystem.cs
+Deps: IRobustRandom _robustRandom, NameModifierSystem _nameModifier
+Sub: PrototypesReloadedEventArgs->OnReloadPrototypes, RoundRestartCleanupEvent->CleanupIds, [NameIdentifierComponent] ComponentShutdown->OnComponentShutdown, [NameIdentifierComponent] MapInitEvent->OnMapInit, [NameIdentifierComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers
+## Public
+  string GenerateUniqueNameModifier(ProtoId<NameIdentifierGroupPrototype> proto, out int randomVal)
+  string GenerateUniqueNameModifier(NameIdentifierGroupPrototype proto, out int randomVal) // Generates a new unique name modifier for a given entity and removes it from CurrentIds...
+## Internals
+[Shared]
+  void OnRefreshNameModifiers(Entity<NameIdentifierComponent> ent, ref RefreshNameModifiersEvent args)
+[Server]
+  void Initialize()
+  void OnComponentShutdown(Entity<NameIdentifierComponent> ent, ref ComponentShutdown args)
+  string FormatAndLocalize(int value, NameIdentifierGroupPrototype proto)
+  void OnMapInit(Entity<NameIdentifierComponent> ent, ref MapInitEvent args)
+  void InitialSetupPrototypes()
+  void FillGroup(NameIdentifierGroupPrototype proto, List<int> values)
+  List<int> GetOrCreateIdList(NameIdentifierGroupPrototype proto)
+  void EnsureIds()
+  void OnReloadPrototypes(PrototypesReloadedEventArgs ev)
+  void CleanupIds(RoundRestartCleanupEvent ev)

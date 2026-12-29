@@ -1,0 +1,40 @@
+# SandboxSystem (SandboxSystem, SharedSandboxSystem) | Sandbox
+Files:
+  [Shared] Content.Shared/Sandbox/SharedSandboxSystem.cs
+  [Server] Content.Server/Sandbox/SandboxSystem.cs
+  [Client] Content.Client/Sandbox/SandboxSystem.cs
+Deps: ContentEyeSystem _contentEye, IClientAdminManager _adminManager, IClientConsoleHost _consoleHost, IConGroupController _conGroupController, IPlacementManager _placement/_placementManager, IPlayerManager _playerManager, IServerConsoleHost _host, InventorySystem _inventory, ItemSlotsSystem _slots, ServerGameTicker _ticker, SharedAccessSystem _access, SharedHandsSystem _handsSystem, SharedMapSystem _mapSystem, SharedTransformSystem _transform
+Queries: SandboxCopyableComponent _sandboxCopyableQuery
+Sub: GameRunLevelChangedEvent->GameTickerOnOnRunLevelChanged, MsgSandboxGiveAccess->SandboxGiveAccessReceived, MsgSandboxGiveAghost->SandboxGiveAghostReceived, MsgSandboxRespawn->SandboxRespawnReceived, MsgSandboxStatus->OnSandboxStatus, MsgSandboxSuicide->SandboxSuicideReceived, MsgSandboxThermalVision->UpdateSandboxThermalVision
+Raise: MsgSandboxGiveAccess, MsgSandboxGiveAghost, MsgSandboxRespawn, MsgSandboxStatus, MsgSandboxSuicide, MsgSandboxThermalVision
+## Public
+  void Respawn()
+  void GiveAdminAccess()
+  void GiveAGhost()
+  void Suicide()
+  void ToggleThermalVision()
+  bool Copy(ICommonSession? session, EntityCoordinates coords, EntityUid uid)
+  void ToggleLight()
+  void ToggleFov()
+  void ToggleShadows()
+  void ToggleSubFloor()
+  void ShowMarkers()
+  void ShowBb()
+## Internals
+[Server]
+  void Initialize()
+  void Shutdown()
+  void GameTickerOnOnRunLevelChanged(GameRunLevelChangedEvent obj)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  void SandboxRespawnReceived(MsgSandboxRespawn message, EntitySessionEventArgs args)
+  void SandboxGiveAccessReceived(MsgSandboxGiveAccess message, EntitySessionEventArgs args)
+  void SandboxGiveAghostReceived(MsgSandboxGiveAghost message, EntitySessionEventArgs args)
+  void SandboxSuicideReceived(MsgSandboxSuicide message, EntitySessionEventArgs args)
+  void UpdateSandboxStatusForAll()
+  void UpdateSandboxThermalVision(MsgSandboxThermalVision message, EntitySessionEventArgs args)
+[Client]
+  void Initialize()
+  void CheckStatus()
+  void Shutdown()
+  void OnSandboxStatus(MsgSandboxStatus ev)
+  void SetAllowed(bool sandboxEnabled)

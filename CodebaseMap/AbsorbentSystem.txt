@@ -1,0 +1,21 @@
+# AbsorbentSystem (AbsorbentSystem, SharedAbsorbentSystem) | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/SharedAbsorbentSystem.cs
+  [Client] Content.Client/Fluids/AbsorbentSystem.cs
+Deps: IGameTiming _timing, SharedAudioSystem _audio, SharedItemSystem _item, SharedMapSystem _mapSystem, SharedMeleeWeaponSystem _melee, SharedPopupSystem _popups, SharedPuddleSystem Puddle, SharedSolutionContainerSystem SolutionContainer, SharedTransformSystem _transform, UseDelaySystem _useDelay
+Sub: [AbsorbentComponent] AfterInteractEvent->OnAfterInteract, [AbsorbentComponent] SolutionChangedEvent->OnAbsorbentSolutionChange, [AbsorbentComponent] UserActivateInWorldEvent->OnActivateInWorld
+## Public
+  void Mop(EntityUid user, EntityUid target, EntityUid used, AbsorbentComponent component)
+  void Mop(Entity<AbsorbentComponent> absorbEnt, EntityUid user, EntityUid target)
+## Internals
+[Shared]
+  void Initialize()
+  void OnActivateInWorld(Entity<AbsorbentComponent> ent, ref UserActivateInWorldEvent args)
+  void OnAfterInteract(Entity<AbsorbentComponent> ent, ref AfterInteractEvent args)
+  void OnAbsorbentSolutionChange(Entity<AbsorbentComponent> ent, ref SolutionChangedEvent args)
+  bool TryRefillableInteract(Entity<AbsorbentComponent, UseDelayComponent?> absorbEnt, Entity<SolutionComponent> absorbentSoln, EntityUid user, EntityUid target)
+  bool TryTransferFromAbsorbentToRefillable(Entity<AbsorbentComponent> absorbEnt, Entity<SolutionComponent> absorbentSoln, Entity<SolutionComponent> refillableSoln, EntityUid user, EntityUid target)
+  bool TryTwoWayAbsorbentRefillableTransfer(Entity<AbsorbentComponent> absorbEnt, Entity<SolutionComponent> absorbentSoln, Entity<SolutionComponent> refillableSoln, EntityUid user, EntityUid target)
+  bool TryPuddleInteract(Entity<AbsorbentComponent, UseDelayComponent?> absorbEnt, Entity<SolutionComponent> absorberSoln, EntityUid user, EntityUid target)
+[Client]
+  void Initialize()

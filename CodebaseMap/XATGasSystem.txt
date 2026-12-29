@@ -1,0 +1,6 @@
+# XATGasSystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAT/XATGasSystem.cs
+Deps: AtmosphereSystem _atmosphere
+## Internals
+  [protected] void UpdateXAT(Entity<XenoArtifactComponent> artifact, Entity<XATGasComponent, XenoArtifactNodeComponent> node, float frameTime)

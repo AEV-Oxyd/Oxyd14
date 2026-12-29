@@ -1,0 +1,12 @@
+# PlantWeedPestSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantWeedPestSystem.cs
+Deps: BotanySystem _botany, IGameTiming _timing, PlantHolderSystem _plantHolder, PlantMutationSystem _mutation, PlantTraySystem _plantTray
+Queries: PlantTrayComponent _trayQuery
+Sub: [PlantWeedPestComponent] PlantCrossPollinateEvent->OnCrossPollinate, [PlantWeedPestComponent] PlantGrowEvent->OnPlantGrow
+## Public
+  void AdjustWeedTolerance(Entity<PlantWeedPestComponent?> ent, float amount) // Adjusts maximum weed level the plant can tolerate before taking damage.
+  void AdjustPestTolerance(Entity<PlantWeedPestComponent?> ent, float amount) // Adjusts maximum pest level the plant can tolerate before taking damage.
+## Internals
+  void OnCrossPollinate(Entity<PlantWeedPestComponent> ent, ref PlantCrossPollinateEvent args)
+  void OnPlantGrow(Entity<PlantWeedPestComponent> ent, ref PlantGrowEvent args)

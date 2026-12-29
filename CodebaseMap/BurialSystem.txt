@@ -1,0 +1,17 @@
+# BurialSystem | Burial
+Files:
+  [Shared] Content.Shared/Burial/BurialSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, SharedAudioSystem _audioSystem, SharedDoAfterSystem _doAfterSystem, SharedEntityStorageSystem _storageSystem, SharedPopupSystem _popupSystem
+Sub: [GraveComponent] ActivateInWorldEvent->OnActivate, [GraveComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [GraveComponent] ContainerRelayMovementEntityEvent->OnRelayMovement, [GraveComponent] GraveDiggingDoAfterEvent->OnGraveDigging, [GraveComponent] InteractUsingEvent->OnInteractUsing, [GraveComponent] StorageAfterCloseEvent->OnAfterClose, [GraveComponent] StorageAfterOpenEvent->OnAfterOpen, [GraveComponent] StorageCloseAttemptEvent->OnCloseAttempt, [GraveComponent] StorageOpenAttemptEvent->OnOpenAttempt
+## Internals
+  void Initialize()
+  void OnInteractUsing(EntityUid uid, GraveComponent component, InteractUsingEvent args)
+  void OnAfterInteractUsing(EntityUid uid, GraveComponent component, AfterInteractUsingEvent args)
+  void OnActivate(EntityUid uid, GraveComponent component, ActivateInWorldEvent args)
+  void OnGraveDigging(EntityUid uid, GraveComponent component, GraveDiggingDoAfterEvent args)
+  void StartDigging(EntityUid uid, EntityUid user, EntityUid? used, GraveComponent component)
+  void OnOpenAttempt(EntityUid uid, GraveComponent component, ref StorageOpenAttemptEvent args)
+  void OnCloseAttempt(EntityUid uid, GraveComponent component, ref StorageCloseAttemptEvent args)
+  void OnAfterOpen(EntityUid uid, GraveComponent component, ref StorageAfterOpenEvent args)
+  void OnAfterClose(EntityUid uid, GraveComponent component, ref StorageAfterCloseEvent args)
+  void OnRelayMovement(EntityUid uid, GraveComponent component, ref ContainerRelayMovementEntityEvent args)

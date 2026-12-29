@@ -1,0 +1,6 @@
+# SpillBloodstreamEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/SpillBloodstreamEntityEffectSystem.cs
+Deps: BloodstreamSystem _bloodstream
+## Internals
+  [protected] void Effect(Entity<BloodstreamComponent> entity, ref EntityEffectEvent<SpillBloodstream> args)

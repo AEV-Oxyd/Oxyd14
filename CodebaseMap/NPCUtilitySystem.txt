@@ -1,0 +1,15 @@
+# NPCUtilitySystem | NPC
+Files:
+  [Server] Content.Server/NPC/Systems/NPCUtilitySystem.cs
+Deps: ContainerSystem _container, EntityLookupSystem _lookup, EntityWhitelistSystem _whitelistSystem, ExamineSystemShared _examine, HandsSystem _hands, HealthSeveritySystem _severity, IngestionSystem _ingestion, InventorySystem _inventory, MobStateSystem _mobState, NpcFactionSystem _npcFaction, PuddleSystem _puddle, SatiationSystem _satiation, SharedSolutionContainerSystem _solutions, SharedTransformSystem _transform, StealthSystem _stealth, TurretTargetSettingsSystem _turretTargetSettings, WeldableSystem _weldable
+Queries: PuddleComponent _puddleQuery
+Raise: GetAmmoCountEvent
+## Public
+  UtilityResult GetEntities(NPCBlackboard blackboard, string proto, bool bestOnly = true) // Runs the UtilityQueryPrototype and returns the best-matching entities.
+## Internals
+  float GetScore(IUtilityCurve curve, float conScore)
+  float GetScore(NPCBlackboard blackboard, EntityUid targetUid, UtilityConsideration consideration)
+  float GetAdjustedScore(float score, int considerations)
+  void Add(NPCBlackboard blackboard, HashSet<EntityUid> entities, UtilityQuery query)
+  void RecursiveAdd(EntityUid uid, HashSet<EntityUid> entities)
+  void Filter(NPCBlackboard blackboard, HashSet<EntityUid> entities, UtilityQueryFilter filter)

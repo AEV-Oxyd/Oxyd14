@@ -1,0 +1,6 @@
+# CleanContainersOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/EmptyContainersOnTriggerSystem.cs
+Deps: SharedContainerSystem _container
+## Internals
+  [protected] void OnTrigger(Entity<CleanContainersOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

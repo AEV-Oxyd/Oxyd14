@@ -1,0 +1,7 @@
+# StaminaDamageOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/StaminaDamageOnTriggerSystem.cs
+Deps: SharedStaminaSystem _stamina
+Raise: BeforeStaminaDamageOnTriggerEvent
+## Internals
+  [protected] void OnTrigger(Entity<StaminaDamageOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

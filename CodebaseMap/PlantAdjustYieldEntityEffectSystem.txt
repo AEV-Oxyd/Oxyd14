@@ -1,0 +1,6 @@
+# PlantAdjustYieldEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/PlantAdjustYieldEntityEffectSystem.cs
+Deps: PlantHolderSystem _plantHolder, PlantSystem _plant
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantAdjustYield> args)

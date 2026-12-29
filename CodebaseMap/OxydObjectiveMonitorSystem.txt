@@ -1,0 +1,11 @@
+# OxydObjectiveMonitorSystem | _Oxyd/Framework
+Files:
+  [Server] Content.Server/_Oxyd/Framework/Objectives/OxydObjectiveMonitorSystem.cs
+Deps: ObjectivesSystem _objectives
+Sub: [ObjectiveEventOnCompleteComponent] ObjectiveAssignedEvent->OnAssign
+Raise: ObjectiveCompletedEvent, ObjectiveProgressChangedEvent
+## Public
+  void NotifyProgressChanged(EntityUid objectiveUid) // Evaluates objective progress and raises ObjectiveProgressChangedEvent and, once complet...
+## Internals
+  void Initialize()
+  void OnAssign(Entity<ObjectiveEventOnCompleteComponent> ent, ref ObjectiveAssignedEvent args)

@@ -1,0 +1,19 @@
+# EncryptionKeySystem | Radio
+Files:
+  [Shared] Content.Shared/Radio/EntitySystems/EncryptionKeySystem.cs
+Deps: SharedAudioSystem _audio, SharedContainerSystem _container, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedToolSystem _tool, SharedWiresSystem _wires
+Sub: [EncryptionKeyComponent] ExaminedEvent->OnKeyExamined, [EncryptionKeyHolderComponent] ComponentStartup->OnStartup, [EncryptionKeyHolderComponent] EncryptionRemovalFinishedEvent->OnKeyRemoval, [EncryptionKeyHolderComponent] EntInsertedIntoContainerMessage->OnContainerModified, [EncryptionKeyHolderComponent] EntRemovedFromContainerMessage->OnContainerModified, [EncryptionKeyHolderComponent] ExaminedEvent->OnHolderExamined, [EncryptionKeyHolderComponent] InteractUsingEvent->OnInteractUsing
+Raise: EncryptionChannelsChangedEvent
+## Public
+  void UpdateChannels(EntityUid uid, EncryptionKeyHolderComponent component)
+  void AddChannelsExamine(HashSet<ProtoId<RadioChannelPrototype>> channels, string? defaultChannel, ExaminedEvent examineEvent, IPrototypeManager protoManager, string channelFTLPattern) // A method for formating list of radio channels for examine events.
+## Internals
+  void Initialize()
+  void OnKeyRemoval(EntityUid uid, EncryptionKeyHolderComponent component, EncryptionRemovalFinishedEvent args)
+  void OnContainerModified(EntityUid uid, EncryptionKeyHolderComponent component, ContainerModifiedMessage args)
+  void OnInteractUsing(EntityUid uid, EncryptionKeyHolderComponent component, InteractUsingEvent args)
+  void TryInsertKey(EntityUid uid, EncryptionKeyHolderComponent component, InteractUsingEvent args)
+  void TryRemoveKey(EntityUid uid, EncryptionKeyHolderComponent component, InteractUsingEvent args, ToolComponent? tool)
+  void OnStartup(EntityUid uid, EncryptionKeyHolderComponent component, ComponentStartup args)
+  void OnHolderExamined(EntityUid uid, EncryptionKeyHolderComponent component, ExaminedEvent args)
+  void OnKeyExamined(EntityUid uid, EncryptionKeyComponent component, ExaminedEvent args)

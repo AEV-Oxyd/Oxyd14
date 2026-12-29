@@ -1,0 +1,5 @@
+# XAEApplyComponentsSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAE/XAEApplyComponentsSystem.cs
+## Internals
+  [protected] void OnActivated(Entity<XAEApplyComponentsComponent> ent, ref XenoArtifactNodeActivatedEvent args)

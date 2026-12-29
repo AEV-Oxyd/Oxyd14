@@ -1,0 +1,12 @@
+# PlantGrowthSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantGrowthSystem.cs
+Deps: BotanySystem _botany, IGameTiming _timing, PlantHarvestSystem _plantHarvest, PlantHolderSystem _plantHolder, PlantMutationSystem _mutation, PlantTraySystem _plantTray
+Queries: PlantHolderComponent _holderQuery, PlantTrayComponent _trayQuery
+Sub: [PlantGrowthComponent] PlantCrossPollinateEvent->OnCrossPollinate, [PlantGrowthComponent] PlantGrowEvent->OnPlantGrow
+## Public
+  void AdjustWaterConsumption(Entity<PlantGrowthComponent?> ent, float amount) // Adjusts the water consumption of a plant.
+  void AdjustNutrientConsumption(Entity<PlantGrowthComponent?> ent, float amount) // Adjusts the nutrient consumption of a plant.
+## Internals
+  void OnCrossPollinate(Entity<PlantGrowthComponent> ent, ref PlantCrossPollinateEvent args)
+  void OnPlantGrow(Entity<PlantGrowthComponent> ent, ref PlantGrowEvent args)

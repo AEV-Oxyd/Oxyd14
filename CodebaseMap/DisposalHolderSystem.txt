@@ -1,0 +1,39 @@
+# DisposalHolderSystem (DisposalHolderSystem, SharedDisposalHolderSystem) | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/Holder/SharedDisposalHolderSystem.cs
+  [Server] Content.Server/Disposal/Holder/DisposalHolderSystem.cs
+Deps: AtmosphereSystem _atmos, ContainerAirSystem _containerAir, DamageableSystem _damageable, DisposalTubeSystem _disposalTube, INetManager _net, IRobustRandom _random, SharedAudioSystem _audio, SharedContainerSystem _container, SharedDisposalUnitSystem _disposalUnit, SharedEyeSystem _eye, SharedMapSystem _map/_maps, SharedPhysicsSystem _physics, SharedStunSystem _stun, SharedTransformSystem _xform, SharedZLevelsSystem _zLevels, ThrowingSystem _throwing, TileSystem _tile
+Queries: DisposalTubeComponent _tubeQuery, DisposalVerticalTubeComponent _verticalTubeQuery, MapGridComponent _gridQuery, TransformComponent _xformQuery
+Sub: [ActorComponent] DisposalSystemTransitionEvent->OnActorTransition, [BeingDisposedComponent] EntGotRemovedFromContainerMessage->OnDisposedRemovedFromContainer, [BeingDisposedComponent] GetVisMaskEvent->OnGetVisibility, [DisposalHolderComponent] BeforeExplodeEvent->OnExploded, [DisposalHolderComponent] ComponentRemove->OnComponentRemove, [DisposalHolderComponent] ComponentStartup->OnComponentStartup
+Raise: DisposalSystemTransitionEvent
+## Public
+[Shared]
+  void Exit(Entity<DisposalHolderComponent> ent) // Ejects all entities inside a disposal holder from the disposals system.
+  bool TryEnterTube(Entity<DisposalHolderComponent> ent, Entity<DisposalTubeComponent?> tube) // Attempts to assigns a disposal holder to a new disposal tube, updating the trajectory o...
+  void AttachEntity(Entity<DisposalHolderComponent> ent, EntityUid uid) // Links an entity with a disposal holder.
+  void DetachEntity(EntityUid uid) // Unlinks an entity from its disposal holder.
+  void AddTag(Entity<DisposalHolderComponent> ent, string tag) // Adds a tag to a disposal holder.
+  void RemoveTag(Entity<DisposalHolderComponent> ent, string tag) // Removes a tag from a disposal holder.
+  bool TagsOverlap(Entity<DisposalHolderComponent> ent, HashSet<string> tags) // Checks if the tags on a disposal holder has any overlap with specified list of tags.
+  bool TagIsValid(string tag) // Checks if specified tag is valid for disposal holders.
+  [protected] void ExpelAtmos(Entity<DisposalHolderComponent> ent) // Expels the atmos of a disposal holder back into its surrounding environment.
+  void TransferAtmos(Entity<DisposalHolderComponent> ent, Entity<DisposalUnitComponent> unit) // Transfer the atmos of a disposal unit into the disposal holder it is launching.
+  [protected] bool TryEscaping(Entity<DisposalHolderComponent> ent, Entity<DisposalTubeComponent> tube) // The disposal tube holder attempts to escape the disposals system.
+[Server]
+  void TransferAtmos(Entity<DisposalHolderComponent> ent, Entity<DisposalUnitComponent> unit)
+  void Exit(Entity<DisposalHolderComponent> ent)
+## Internals
+[Shared]
+  void OnComponentStartup(Entity<DisposalHolderComponent> ent, ref ComponentStartup args)
+  void OnComponentRemove(Entity<DisposalHolderComponent> ent, ref ComponentRemove args)
+  void OnExploded(Entity<DisposalHolderComponent> ent, ref BeforeExplodeEvent args)
+  void OnActorTransition(Entity<ActorComponent> ent, ref DisposalSystemTransitionEvent args)
+  void OnGetVisibility(Entity<BeingDisposedComponent> entity, ref GetVisMaskEvent ev)
+  void OnDisposedRemovedFromContainer(Entity<BeingDisposedComponent> ent, ref EntGotRemovedFromContainerMessage args)
+  void Update(float frameTime)
+  bool TryBeginVerticalTransit(Entity<DisposalHolderComponent> ent, Entity<DisposalVerticalTubeComponent> sourceTube, int deltaZ)
+  void UpdateDisposalHolder(Entity<DisposalHolderComponent> ent, float frameTime)
+[Server]
+  void Initialize()
+  [protected] void ExpelAtmos(Entity<DisposalHolderComponent> ent)
+  [protected] bool TryEscaping(Entity<DisposalHolderComponent> ent, Entity<DisposalTubeComponent> tube)

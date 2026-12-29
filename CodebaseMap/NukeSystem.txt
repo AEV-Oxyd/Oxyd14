@@ -1,0 +1,30 @@
+# NukeSystem | Nuke
+Files:
+  [Server] Content.Server/Nuke/NukeSystem.cs
+Deps: AlertLevelSystem _alertLevel, AppearanceSystem _appearance, ChatSystem _chatSystem, ExplosionSystem _explosions, GlobalSoundSystem _sound, IGameTiming _timing, IRobustRandom _random, ItemSlotsSystem _itemSlots, NavMapSystem _navMap, PointLightSystem _pointLight, PopupSystem _popups, ServerStationSystem _station, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedMapSystem _map, SharedTransformSystem _transform, TurfSystem _turf, UserInterfaceSystem _ui
+Sub: [NukeComponent] AnchorStateChangedEvent->OnAnchorChanged, [NukeComponent] ComponentInit->OnInit, [NukeComponent] ComponentRemove->OnRemove, [NukeComponent] EntInsertedIntoContainerMessage->OnItemSlotChanged, [NukeComponent] EntRemovedFromContainerMessage->OnItemSlotChanged, [NukeComponent] ExaminedEvent->OnExaminedEvent, [NukeComponent] MapInitEvent->OnMapInit, [NukeComponent] NukeAnchorMessage->OnAnchorButtonPressed, [NukeComponent] NukeArmedMessage->OnArmButtonPressed, [NukeComponent] NukeDisarmDoAfterEvent->OnDoAfter, [NukeComponent] NukeKeypadClearMessage->OnClearButtonPressed, [NukeComponent] NukeKeypadEnterMessage->OnEnterButtonPressed, [NukeComponent] NukeKeypadMessage->OnKeypadButtonPressed, [NukeDiskComponent] BeingMicrowavedEvent->OnMicrowaved
+Raise: NukeDisarmSuccessEvent, NukeExplodedEvent
+## Public
+  string GenerateRandomNumberString(int length)
+  void DisarmBomb(EntityUid uid, NukeComponent? component = null) // Stop nuclear bomb timer
+  void ToggleBomb(EntityUid uid, NukeComponent? component = null) // Toggle bomb arm button
+  void ActivateBomb(EntityUid uid, NukeComponent? component = null, TransformComponent? transform = null) // Force bomb to explode immediately
+  void SetRemainingTime(EntityUid uid, float timer, NukeComponent? component = null) // Set remaining time value
+## Internals
+  void Initialize()
+  void OnInit(EntityUid uid, NukeComponent component, ComponentInit args)
+  void Update(float frameTime)
+  void OnMapInit(EntityUid uid, NukeComponent nuke, MapInitEvent args)
+  void OnMicrowaved(Entity<NukeDiskComponent> ent, ref BeingMicrowavedEvent args)
+  void OnRemove(EntityUid uid, NukeComponent component, ComponentRemove args)
+  void OnItemSlotChanged(EntityUid uid, NukeComponent component, ContainerModifiedMessage args)
+  void OnEnterButtonPressed(EntityUid uid, NukeComponent component, NukeKeypadEnterMessage args)
+  void OnKeypadButtonPressed(EntityUid uid, NukeComponent component, NukeKeypadMessage args)
+  void OnClearButtonPressed(EntityUid uid, NukeComponent component, NukeKeypadClearMessage args)
+  void OnArmButtonPressed(EntityUid uid, NukeComponent component, NukeArmedMessage args)
+  void TickTimer(EntityUid uid, float frameTime, NukeComponent? nuke = null)
+  void UpdateStatus(EntityUid uid, NukeComponent? component = null)
+  void UpdateUserInterface(EntityUid uid, NukeComponent? component = null)
+  void PlayNukeKeypadSound(EntityUid uid, int number, NukeComponent? component = null)
+  void UpdateAppearance(EntityUid uid, NukeComponent nuke)
+  void OnExaminedEvent(EntityUid uid, NukeComponent component, ExaminedEvent args)

@@ -1,0 +1,17 @@
+# ChangelingHorrorSystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingHorrorSystem.cs
+Deps: AlertsSystem _alerts, IGameTiming Timing, INetManager _net, InventorySystem _inventory, SharedActionsSystem _actions, SharedAudioSystem _audio, SharedChangelingIdentitySystem _identitySystem, SharedContainerSystem _containers, SharedCuffableSystem _cuffable, SharedEntityEffectsSystem _effects, SharedStoreSystem _stores
+Sub: [ChangelingHorrorComponent] AfterChangelingTransformEvent->OnAfterTransform, [ChangelingHorrorComponent] BeforeChangelingTransformEvent->OnBeforeTransform, [ChangelingHorrorComponent] ChangelingDevourAttemptEvent->OnTryDevourEvent, [ChangelingHorrorComponent] IsIdentitySafeEvent->OnIsSafeEvent, [ChangelingHorrorComponent] StoreCurrencyChangedEvent->OnDnaChanged, [ChangelingHorrorItemsComponent] AfterChangelingTransformEvent->OnAfterTransformInventory, [ChangelingHorrorItemsComponent] ComponentShutdown->OnItemsShutdown, [ChangelingIdentityComponent] ChangelingUnlockHorrorEvent->OnUnlock, [ChangelingTransformComponent] BeforeChangelingTransformEvent->OnBeforeTransform
+## Public
+  void OnIsSafeEvent(Entity<ChangelingHorrorComponent> ent, ref IsIdentitySafeEvent args)
+  void OnTryDevourEvent(Entity<ChangelingHorrorComponent> ent, ref ChangelingDevourAttemptEvent args)
+  void OnDnaChanged(Entity<ChangelingHorrorComponent> ent, ref StoreCurrencyChangedEvent args)
+  FixedPoint2 TimeToDNA(TimeSpan time, double secondPerDNA, double grace) // Returns the horror mode time to its DNA worth. Note that going inbetween conversions is...
+## Internals
+  void OnBeforeTransform(Entity<ChangelingHorrorComponent> ent, ref BeforeChangelingTransformEvent args)
+  void OnUnlock(Entity<ChangelingIdentityComponent> ent, ref ChangelingUnlockHorrorEvent ev)
+  void OnBeforeTransform(Entity<ChangelingTransformComponent> ent, ref BeforeChangelingTransformEvent args)
+  void OnAfterTransformInventory(Entity<ChangelingHorrorItemsComponent> ent, ref AfterChangelingTransformEvent ev)
+  void OnItemsShutdown(Entity<ChangelingHorrorItemsComponent> ent, ref ComponentShutdown args)
+  void OnAfterTransform(Entity<ChangelingHorrorComponent> ent, ref AfterChangelingTransformEvent ev)

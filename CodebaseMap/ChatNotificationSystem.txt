@@ -1,0 +1,9 @@
+# ChatNotificationSystem | Chat
+Files:
+  [Server] Content.Server/Chat/Systems/ChatNotificationSystem.cs
+Deps: IChatManager _chats, IGameTiming _timing, SharedMindSystem _mind, SharedRoleSystem _roles
+Sub: [ActorComponent] ChatNotificationEvent->OnChatNotification
+## Public
+  void OnChatNotification(Entity<ActorComponent> ent, ref ChatNotificationEvent args) // Triggered when the specified player recieves a chat notification event.
+## Internals
+  void Initialize()

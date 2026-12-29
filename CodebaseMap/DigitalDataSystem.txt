@@ -1,0 +1,6 @@
+# DigitalDataSystem | _Oxyd/ComputerSystems
+Files:
+  [Shared] Content.Shared/_Oxyd/ComputerSystems/DigitalDataSystem.cs
+Sub: [DigitalDataHolderComponent] AfterAutoHandleStateEvent->AfterState
+## Public
+  void AfterState(EntityUid id, DigitalDataHolderComponent comp, AfterAutoHandleStateEvent ev)

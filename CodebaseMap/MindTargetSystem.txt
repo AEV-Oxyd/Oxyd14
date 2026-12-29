@@ -1,0 +1,7 @@
+# MindTargetSystem | Objectives
+Files:
+  [Shared] Content.Shared/Objectives/Systems/GenericTargetSystem.Mind.cs
+Deps: SharedMindSystem Mind
+## Public
+  HashSet<Entity<MindComponent>> GetMinds(EntityUid? exclude = null, params EntityCondition[] conditions)
+  void AddMinds(HashSet<Entity<MindComponent>> minds, EntityUid? exclude = null, params EntityCondition[] conditions)

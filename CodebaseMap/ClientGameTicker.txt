@@ -1,0 +1,23 @@
+# ClientGameTicker | GameTicking
+Files:
+  [Client] Content.Client/GameTicking/ClientGameTicker.cs
+Deps: IClientAdminManager _admin, IClyde _clyde, IStateManager _stateManager, IUserInterfaceManager _userInterfaceManager
+Sub: RequestWindowAttentionEvent->OnAttentionRequest, RoundEndMessageEvent->RoundEnd, TickerConnectionStatusEvent->ConnectionStatus, TickerJobsAvailableEvent->UpdateJobsAvailable, TickerJoinGameEvent->JoinGame, TickerJoinLobbyEvent->JoinLobby, TickerLateJoinStatusEvent->LateJoinStatus, TickerLobbyCountdownEvent->LobbyCountdown, TickerLobbyInfoEvent->LobbyInfo, TickerLobbyStatusEvent->LobbyStatus
+## Public
+  IReadOnlyList<EntityUid> LoadGameMap(GameMapPrototype proto, out MapId mapId, DeserializationOptions? options = null, string? stationName = null, Vector2? offset = null, Angle? rot = null)
+  int ReadyPlayerCount()
+  void PlayerJoinGame(ICommonSession session, bool silent = false)
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnAdminUpdated()
+  void OnAttentionRequest(RequestWindowAttentionEvent ev)
+  void LateJoinStatus(TickerLateJoinStatusEvent message)
+  void UpdateJobsAvailable(TickerJobsAvailableEvent message)
+  void JoinLobby(TickerJoinLobbyEvent message)
+  void ConnectionStatus(TickerConnectionStatusEvent message)
+  void LobbyStatus(TickerLobbyStatusEvent message)
+  void LobbyInfo(TickerLobbyInfoEvent message)
+  void JoinGame(TickerJoinGameEvent message)
+  void LobbyCountdown(TickerLobbyCountdownEvent message)
+  void RoundEnd(RoundEndMessageEvent message)

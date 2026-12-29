@@ -1,0 +1,9 @@
+# ActionRestrictionsSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ActionRestrictionsSystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedHandsSystem _hands, SharedPopupSystem _popup
+Sub: [ActionProviderHeldComponent] ActionAttemptEvent->OnProviderHeldAttempt, [ActionUserWhitelistComponent] ActionAttemptEvent->OnWhitelistAttempt
+## Internals
+  void OnWhitelistAttempt(Entity<ActionUserWhitelistComponent> ent, ref ActionAttemptEvent args)
+  void OnProviderHeldAttempt(Entity<ActionProviderHeldComponent> ent, ref ActionAttemptEvent args)
+  void CancelAttempt(EntityUid user, LocId? popup, PopupType type, ref ActionAttemptEvent args)

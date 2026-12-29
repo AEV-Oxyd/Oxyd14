@@ -1,0 +1,9 @@
+# EmptyOnMachineDeconstructSystem | Containers
+Files:
+  [Server] Content.Server/Containers/EmptyOnMachineDeconstructSystem.cs
+Deps: SharedContainerSystem _container
+Sub: [EmptyOnMachineDeconstructComponent] MachineDeconstructedEvent->OnDeconstruct, [ItemSlotsComponent] MachineDeconstructedEvent->OnSlotsDeconstruct
+## Internals
+  void Initialize()
+  void OnSlotsDeconstruct(EntityUid uid, ItemSlotsComponent component, MachineDeconstructedEvent args)
+  void OnDeconstruct(EntityUid uid, EmptyOnMachineDeconstructComponent component, MachineDeconstructedEvent ev)

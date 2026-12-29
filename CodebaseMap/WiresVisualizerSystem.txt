@@ -1,0 +1,5 @@
+# WiresVisualizerSystem | Wires
+Files:
+  [Client] Content.Client/Wires/Visualizers/WiresVisualizerSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, WiresVisualsComponent component, ref AppearanceChangeEvent args)

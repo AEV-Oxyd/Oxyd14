@@ -1,0 +1,9 @@
+# SpeechSoundSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SpeechNoiseSystem.cs
+Deps: IGameTiming _gameTiming, INetManager _net, SharedAudioSystem _audio
+Sub: [SpeechComponent] EntitySpokeEvent->OnEntitySpoke
+## Public
+  SoundSpecifier? GetSpeechSound(Entity<SpeechComponent> ent, string message) // Gets the speech sound for a message.
+## Internals
+  void OnEntitySpoke(Entity<SpeechComponent> ent, ref EntitySpokeEvent args)

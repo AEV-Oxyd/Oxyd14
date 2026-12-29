@@ -1,0 +1,10 @@
+# RandomMetadataSystem | RandomMetadata
+Files:
+  [Server] Content.Server/RandomMetadata/RandomMetadataSystem.cs
+Deps: IRobustRandom _random, MetaDataSystem _metaData
+Sub: [RandomMetadataComponent] MapInitEvent->OnMapInit
+## Public
+  string GetRandomFromSegments(List<ProtoId<LocalizedDatasetPrototype>> segments, LocId format) // Generates a random string from segments and a separator.
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, RandomMetadataComponent component, MapInitEvent args)

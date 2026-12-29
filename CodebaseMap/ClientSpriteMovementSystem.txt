@@ -1,0 +1,10 @@
+# ClientSpriteMovementSystem | Movement
+Files:
+  [Client] Content.Client/Movement/Systems/ClientSpriteMovementSystem.cs
+Deps: SpriteSystem _sprite
+Queries: SpriteComponent _spriteQuery
+Sub: [SpriteMovementComponent] AfterAutoHandleStateEvent->OnAfterAutoHandleState
+## Internals
+  [protected] void OnSpriteMoveInput(Entity<SpriteMovementComponent> ent, ref SpriteMoveEvent args)
+  void OnAfterAutoHandleState(Entity<SpriteMovementComponent> ent, ref AfterAutoHandleStateEvent args)
+  void UpdateSprite(Entity<SpriteMovementComponent> ent, bool isMoving)

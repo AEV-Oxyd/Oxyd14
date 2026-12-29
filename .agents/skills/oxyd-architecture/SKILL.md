@@ -53,3 +53,10 @@ Always organize EntitySystems and components using compact `##` sectioning (for 
 - There are 2 prediction models: tick-based rollback for player interactions and custom state-overwrite preservation.
 - Discern future/current ticks with `IGameTiming.IsFirstTimePredicted`.
 - Only events raised with `RaisePredictiveEvent` are predictive; handlers must tolerate repeated predicted runs across future ticks.
+
+## 8. CodebaseMap (Fast System & API Navigation)
+- Before grepping or opening multiple partial `.cs` files to inspect an `EntitySystem`'s public API, events, or dependencies, check `CodebaseMap/` first:
+  - **Known system name:** Read `CodebaseMap/<SystemName>.txt` directly (strip any leading `Shared` prefix, e.g., `SharedHandsSystem` -> `CodebaseMap/HandsSystem.txt`). Each flat file merges Shared, Server, and Client partials into one summary.
+  - **Discovery by domain/component:** Search `CodebaseMap/_INDEX.txt` (grouped by domain with `_Oxyd/*` first and key components listed), or grep `CodebaseMap/` for any event, component, or method name.
+  - **Editing internals:** Always open the real `.cs` files listed under `Files:` in the map before modifying a system's implementation.
+  - **Refreshing:** Run `python Tools/generate_codebase_map.py` (incremental — only re-parses modified `.cs` files and rewrites changed map files; pass `--force` for a full rebuild).

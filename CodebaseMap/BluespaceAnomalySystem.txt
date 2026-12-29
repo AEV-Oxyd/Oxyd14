@@ -1,0 +1,10 @@
+# BluespaceAnomalySystem | Anomaly
+Files:
+  [Server] Content.Server/Anomaly/Effects/BluespaceAnomalySystem.cs
+Deps: EntityLookupSystem _lookup, IRobustRandom _random, ISharedAdminLogManager _adminLogger, SharedAudioSystem _audio, SharedTransformSystem _xform
+Sub: [BluespaceAnomalyComponent] AnomalyPulseEvent->OnPulse, [BluespaceAnomalyComponent] AnomalySeverityChangedEvent->OnSeverityChanged, [BluespaceAnomalyComponent] AnomalySupercriticalEvent->OnSupercritical
+## Internals
+  void Initialize()
+  void OnPulse(EntityUid uid, BluespaceAnomalyComponent component, ref AnomalyPulseEvent args)
+  void OnSupercritical(EntityUid uid, BluespaceAnomalyComponent component, ref AnomalySupercriticalEvent args)
+  void OnSeverityChanged(EntityUid uid, BluespaceAnomalyComponent component, ref AnomalySeverityChangedEvent args)

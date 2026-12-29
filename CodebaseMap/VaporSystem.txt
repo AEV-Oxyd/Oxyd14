@@ -1,0 +1,12 @@
+# VaporSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/VaporSystem.cs
+Deps: ReactiveSystem _reactive, SharedAppearanceSystem _appearance, SharedMapSystem _map, SharedSolutionContainerSystem _solutionContainer, SharedTransformSystem _transformSystem, ThrowingSystem _throwing
+Sub: [VaporComponent] StartCollideEvent->HandleCollide
+## Public
+  void Start(Entity<VaporComponent?> vapor, TransformComponent vaporXform, Vector2 dir, float speed, MapCoordinates target, float aliveTime, EntityUid? user = null)
+## Internals
+  void Initialize()
+  void HandleCollide(Entity<VaporComponent> entity, ref StartCollideEvent args)
+  [internal] bool TryAddSolution(Entity<SolutionComponent?> vapor, Entity<SolutionComponent> solution, FixedPoint2 split)
+  void Update(float frameTime)

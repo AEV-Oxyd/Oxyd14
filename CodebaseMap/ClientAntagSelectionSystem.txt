@@ -1,0 +1,9 @@
+# ClientAntagSelectionSystem | Antag
+Files:
+  [Client] Content.Client/Antag/ClientAntagSelectionSystem.cs
+## Public
+  void SendBriefing(ICommonSession? session, string briefing, Color? briefingColor, SoundSpecifier? briefingSound)
+  IEnumerable<ProtoId<AntagPrototype>> GetValidAntagPreferences(ICommonSession session, List<ProtoId<AntagPrototype>>? filter = null)
+  bool IsAntagBanned(ICommonSession session, AntagSpecifierPrototype definition)
+## Internals
+  [protected] Entity<AntagSelectionComponent>? ForceGetGameRuleEnt<T>(string id)

@@ -1,0 +1,7 @@
+# GibOnRoundEndSystem | Gibbing
+Files:
+  [Server] Content.Server/Gibbing/Systems/GibOnRoundEndSystem.cs
+Deps: GibbingSystem _gibbing, InventorySystem _inventory, SharedMindSystem _mind, SharedObjectivesSystem _objectives
+Sub: RoundEndTextAppendEvent->OnRoundEnd
+## Internals
+  void OnRoundEnd(ref RoundEndTextAppendEvent args)

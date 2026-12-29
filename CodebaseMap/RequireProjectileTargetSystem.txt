@@ -1,0 +1,11 @@
+# RequireProjectileTargetSystem | Damage
+Files:
+  [Shared] Content.Shared/Damage/Systems/RequireProjectileTargetSystem.cs
+Deps: SharedContainerSystem _container
+Sub: [RequireProjectileTargetComponent] DownedEvent->LayingBulletPass, [RequireProjectileTargetComponent] PreventCollideEvent->PreventCollide, [RequireProjectileTargetComponent] StoodEvent->StandingBulletHit
+## Internals
+  void Initialize()
+  void PreventCollide(Entity<RequireProjectileTargetComponent> ent, ref PreventCollideEvent args)
+  void SetActive(Entity<RequireProjectileTargetComponent> ent, bool value)
+  void StandingBulletHit(Entity<RequireProjectileTargetComponent> ent, ref StoodEvent args)
+  void LayingBulletPass(Entity<RequireProjectileTargetComponent> ent, ref DownedEvent args)

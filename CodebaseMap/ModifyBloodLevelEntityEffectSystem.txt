@@ -1,0 +1,6 @@
+# ModifyBloodLevelEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/ModifyBloodLevelEntityEffectSystem.cs
+Deps: BloodstreamSystem _bloodstream
+## Internals
+  [protected] void Effect(Entity<BloodstreamComponent> entity, ref EntityEffectEvent<ModifyBloodLevel> args)

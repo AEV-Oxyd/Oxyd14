@@ -1,0 +1,26 @@
+# OxydLagCompensationSystem | _Oxyd/LagCompensation
+Files:
+  [Server] Content.Server/_Oxyd/LagCompensation/OxydLagCompensationSystem.cs
+Deps: IConfigurationManager _cfg, IGameTiming _timing, SharedContainerSystem _containers, SharedTransformSystem _transform, SharedZBallisticSystem _zBallistic
+Sub: [OxydLagCompensatedComponent] ComponentShutdown->OnShutdown, [OxydLagCompensatedComponent] ComponentStartup->OnStartup, [OxydLagCompensatedComponent] EntGotInsertedIntoContainerMessage->OnInserted, [OxydLagCompensatedComponent] EntGotRemovedFromContainerMessage->OnRemoved, [OxydLagCompensatedComponent] EntParentChangedMessage->OnParentChanged, [OxydLagCompensatedComponent] EntityPausedEvent->OnPaused, [OxydLagCompensatedComponent] EntityUnpausedEvent->OnUnpaused, [OxydLagCompensatedComponent] PlayerAttachedEvent->OnPlayerAttached
+## Public
+  bool TryGetSnapshotAtTick(EntityUid uid, GameTick tick, out EntityPhysicsSnapshot snapshot, uint maxTickTolerance = 1)
+  bool TestSweptSegmentAgainstSnapshot(in EntityPhysicsSnapshot snapshot, MapId rayMapId, Vector2 worldP0, Vector2 worldP1, float sweptRadius, int projectileCollisionMask, out float hitFraction, out Vector2 worldHitPoint)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnHistoryMaxTicksChanged(int value)
+  void OnStartup(Entity<OxydLagCompensatedComponent> ent, ref ComponentStartup args)
+  void OnShutdown(Entity<OxydLagCompensatedComponent> ent, ref ComponentShutdown args)
+  void OnPlayerAttached(Entity<OxydLagCompensatedComponent> ent, ref PlayerAttachedEvent args)
+  void OnInserted(Entity<OxydLagCompensatedComponent> ent, ref EntGotInsertedIntoContainerMessage args)
+  void OnRemoved(Entity<OxydLagCompensatedComponent> ent, ref EntGotRemovedFromContainerMessage args)
+  void OnPaused(Entity<OxydLagCompensatedComponent> ent, ref EntityPausedEvent args)
+  void OnUnpaused(Entity<OxydLagCompensatedComponent> ent, ref EntityUnpausedEvent args)
+  void OnParentChanged(Entity<OxydLagCompensatedComponent> ent, ref EntParentChangedMessage args)
+  void RefreshActive(EntityUid uid)
+  void EnsureFixtureCache(OxydPositionHistoryComponent history, FixturesComponent fixtures)
+  bool SegmentIntersectsAabb(Vector2 p0, Vector2 p1, Box2 box, out float tEnter)
+  bool SegmentIntersectsCircle(Vector2 p0, Vector2 p1, Vector2 center, float radius, out float fraction)
+  bool SegmentIntersectsConvexPolygon(Vector2 p0, Vector2 p1, Vector2[] verts, Vector2[] normals, out float fraction)
+  bool SegmentIntersectsExpandedPolygon(Vector2 p0, Vector2 p1, Vector2[] verts, Vector2[] normals, float radius, out float fraction)

@@ -1,0 +1,8 @@
+# NoirOverlaySystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/NoirOverlaySystem.cs
+Deps: IOverlayManager _overlayMan
+## Internals
+  void Initialize()
+  [protected] void UpdateInternal(RefreshEquipmentHudEvent<NoirOverlayComponent> component)
+  [protected] void DeactivateInternal()

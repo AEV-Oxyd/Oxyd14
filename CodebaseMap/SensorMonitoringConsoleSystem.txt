@@ -1,0 +1,26 @@
+# SensorMonitoringConsoleSystem | SensorMonitoring
+Files:
+  [Server] Content.Server/SensorMonitoring/SensorMonitoringConsoleSystem.{cs, UI.cs}
+Deps: DeviceNetworkSystem _deviceNetwork, IGameTiming _gameTiming, UserInterfaceSystem _userInterface
+Queries: DeviceNetworkComponent _deviceNetworkQuery
+Sub: [SensorMonitoringConsoleComponent] AtmosDeviceUpdateEvent->AtmosUpdate, [SensorMonitoringConsoleComponent] ComponentStartup->ConsoleStartup, [SensorMonitoringConsoleComponent] DeviceListUpdateEvent->DeviceListUpdated, [SensorMonitoringConsoleComponent] DeviceNetworkPacketEvent<AtmosMonitorDataPayload>->OnAtmosSensorReceived, [SensorMonitoringConsoleComponent] DeviceNetworkPacketEvent<BatterySensorDataPayload>->OnBatteryReceived, [SensorMonitoringConsoleComponent] DeviceNetworkPacketEvent<GasThermoMachineDataPayload>->OnThermoMachineReceived, [SensorMonitoringConsoleComponent] DeviceNetworkPacketEvent<GasVolumePumpDataPayload>->OnVolumePipeReceived, [SensorMonitoringConsoleComponent] DeviceNetworkPacketEvent<TegSensorPayload>->OnTegReceived
+## Internals
+  void InitUI()
+  void UpdateConsoleUI(EntityUid uid, SensorMonitoringConsoleComponent comp)
+  void ConsoleUIClosed(EntityUid uid, SensorMonitoringConsoleComponent component, BoundUIClosedEvent args)
+  void Initialize()
+  void Update(float frameTime)
+  void UpdateConsole(EntityUid uid, SensorMonitoringConsoleComponent comp)
+  void ConsoleStartup(EntityUid uid, SensorMonitoringConsoleComponent component, ComponentStartup args)
+  void DeviceListUpdated(EntityUid uid, SensorMonitoringConsoleComponent component, ref DeviceListUpdateEvent args)
+  void UpdateDevices(EntityUid uid, SensorMonitoringConsoleComponent component, IEnumerable<EntityUid> newDevices, IEnumerable<EntityUid> oldDevices)
+  SensorDeviceType DetectDeviceType(EntityUid entity)
+  void OnTegReceived(Entity<SensorMonitoringConsoleComponent> ent, ref DeviceNetworkPacketEvent<TegSensorPayload> args)
+  void OnAtmosSensorReceived(Entity<SensorMonitoringConsoleComponent> ent, ref DeviceNetworkPacketEvent<AtmosMonitorDataPayload> args)
+  void OnThermoMachineReceived(Entity<SensorMonitoringConsoleComponent> ent, ref DeviceNetworkPacketEvent<GasThermoMachineDataPayload> args)
+  void OnVolumePipeReceived(Entity<SensorMonitoringConsoleComponent> ent, ref DeviceNetworkPacketEvent<GasVolumePumpDataPayload> args)
+  void OnBatteryReceived(Entity<SensorMonitoringConsoleComponent> ent, ref DeviceNetworkPacketEvent<BatterySensorDataPayload> args)
+  void WriteSample(SensorMonitoringConsoleComponent component, SensorMonitoringConsoleComponent.SensorData sensorData, string streamName, SensorUnit unit, float value)
+  int MakeNetId(SensorMonitoringConsoleComponent component)
+  void AtmosUpdate(EntityUid uid, SensorMonitoringConsoleComponent comp, AtmosDeviceUpdateEvent args)
+  void SensorUpdate(EntityUid uid, SensorMonitoringConsoleComponent comp)

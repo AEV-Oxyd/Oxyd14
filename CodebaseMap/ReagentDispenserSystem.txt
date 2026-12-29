@@ -1,0 +1,23 @@
+# ReagentDispenserSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/ReagentDispenserSystem.cs
+Deps: AudioSystem _audioSystem, DeviceLinkSystem _deviceLink, HandsSystem _handsSystem, ItemSlotsSystem _itemSlotsSystem, OpenableSystem _openable, SharedSolutionContainerSystem _solutionContainerSystem, SolutionTransferSystem _solutionTransferSystem, UserInterfaceSystem _userInterfaceSystem
+Sub: [ReagentDispenserComponent] BoundUIOpenedEvent->SubscribeUpdateUiState, [ReagentDispenserComponent] ComponentStartup->SubscribeUpdateUiState, [ReagentDispenserComponent] EntInsertedIntoContainerMessage->SubscribeUpdateUiState, [ReagentDispenserComponent] EntRemovedFromContainerMessage->SubscribeUpdateUiState, [ReagentDispenserComponent] MapInitEvent->OnMapInit, [ReagentDispenserComponent] ReagentDispenserClearContainerSolutionMessage->OnClearContainerSolutionMessage, [ReagentDispenserComponent] ReagentDispenserDispenseReagentMessage->OnDispenseReagentMessage, [ReagentDispenserComponent] ReagentDispenserEjectContainerMessage->OnEjectReagentMessage, [ReagentDispenserComponent] ReagentDispenserSetDispenseAmountMessage->OnSetDispenseAmountMessage, [ReagentDispenserComponent] SolutionChangedEvent->SubscribeUpdateUiState
+## Internals
+  void Initialize()
+  void SubscribeUpdateUiState<T>(Entity<ReagentDispenserComponent> ent, ref T ev)
+  void UpdateUiState(Entity<ReagentDispenserComponent> reagentDispenser, string? statusFeedback = null)
+  void OnDispenserDeviceLinkSignal(Entity<ReagentDispenserComponent> ent, ref SignalReceivedEvent<ComputerDeviceLinkPayload> args)
+  void OnDispenserComputerPacket(Entity<ReagentDispenserComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)
+  string HandleDispenseRecipePacket(Entity<ReagentDispenserComponent> ent, ComputerPacket packet)
+  string FormatLocationKey(ItemStorageLocation loc)
+  EntityUid FindStoredByLocationKey(StorageComponent storage, string locKey)
+  void EmitDispenserStatus(Entity<ReagentDispenserComponent> ent, ContainerInfo? outputContainerInfo = null, string? statusFeedback = null)
+  ContainerInfo? BuildOutputContainerInfo(EntityUid? container)
+  List<ReagentInventoryItem> GetInventory(Entity<ReagentDispenserComponent> reagentDispenser)
+  void OnSetDispenseAmountMessage(Entity<ReagentDispenserComponent> reagentDispenser, ref ReagentDispenserSetDispenseAmountMessage message)
+  void OnDispenseReagentMessage(Entity<ReagentDispenserComponent> reagentDispenser, ref ReagentDispenserDispenseReagentMessage message)
+  void OnEjectReagentMessage(Entity<ReagentDispenserComponent> reagentDispenser, ref ReagentDispenserEjectContainerMessage message)
+  void OnClearContainerSolutionMessage(Entity<ReagentDispenserComponent> reagentDispenser, ref ReagentDispenserClearContainerSolutionMessage message)
+  void ClickSound(Entity<ReagentDispenserComponent> reagentDispenser)
+  void OnMapInit(Entity<ReagentDispenserComponent> ent, ref MapInitEvent args)

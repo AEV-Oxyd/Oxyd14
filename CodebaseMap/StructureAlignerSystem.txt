@@ -1,0 +1,12 @@
+# StructureAlignerSystem (SharedStructureAlignerSystem) | Mapping
+Files:
+  [Shared] Content.Shared/Mapping/SharedStructureAlignerSystem.cs
+Deps: EntityLookupSystem _lookup, IConfigurationManager _cfg, SharedTransformSystem _trans
+Sub: [StructureAlignerComponent] MapInitEvent->OnMapInit, [StructureAlignerComponent] UserAnchoredEvent->OnAnchored
+## Public
+  string AlignAll(MapId? map = null, bool dryRun = false, bool verbose = false) // Aligns every StructureAlignerComponent on the target map, or on every map if not specif...
+## Internals
+  void Initialize()
+  void OnAnchored(Entity<StructureAlignerComponent> entity, ref UserAnchoredEvent args)
+  void OnMapInit(Entity<StructureAlignerComponent> entity, ref MapInitEvent args)
+  bool Align(Entity<StructureAlignerComponent> entity, bool dryRun = false, bool verbose = false)

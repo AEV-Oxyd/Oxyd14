@@ -1,0 +1,8 @@
+# AutomaticAtmosSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/EntitySystems/AutomaticAtmosSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem
+Sub: [MapGridComponent] MassDataChangedEvent->OnMassDataChanged
+## Internals
+  void Initialize()
+  void OnMassDataChanged(Entity<MapGridComponent> ent, ref MassDataChangedEvent ev)

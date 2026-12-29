@@ -1,0 +1,9 @@
+# ActionGrantSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ActionGrantSystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedActionsSystem _actions
+Sub: [ActionGrantComponent] ComponentShutdown->OnShutdown, [ActionGrantComponent] MapInitEvent->OnMapInit, [ItemActionGrantComponent] GetItemActionsEvent->OnItemGet
+## Internals
+  void OnItemGet(Entity<ItemActionGrantComponent> ent, ref GetItemActionsEvent args)
+  void OnMapInit(Entity<ActionGrantComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<ActionGrantComponent> ent, ref ComponentShutdown args)

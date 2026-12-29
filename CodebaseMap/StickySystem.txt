@@ -1,0 +1,16 @@
+# StickySystem | Sticky
+Files:
+  [Shared] Content.Shared/Sticky/Systems/StickySystem.cs
+Deps: EntityWhitelistSystem _whitelist, SharedAppearanceSystem _appearance, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedInteractionSystem _interaction, SharedPopupSystem _popup
+Sub: [StickyComponent] AfterInteractEvent->OnAfterInteract, [StickyComponent] StickyDoAfterEvent->OnStickyDoAfter
+Raise: AttemptEntityUnstickEvent, EntityUnstuckEvent
+## Public
+  void StickToEntity(Entity<StickyComponent> ent, EntityUid target, EntityUid user)
+  void UnstickFromEntity(Entity<StickyComponent> ent, EntityUid user)
+## Internals
+  void Initialize()
+  void OnAfterInteract(Entity<StickyComponent> ent, ref AfterInteractEvent args)
+  void OnGetVerbs(Entity<StickyComponent> ent, ref GetVerbsEvent<Verb> args)
+  bool StartSticking(Entity<StickyComponent> ent, EntityUid target, EntityUid user)
+  void OnStickyDoAfter(Entity<StickyComponent> ent, ref StickyDoAfterEvent args)
+  void StartUnsticking(Entity<StickyComponent> ent, EntityUid user)

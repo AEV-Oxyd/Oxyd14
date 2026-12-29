@@ -1,0 +1,11 @@
+# MultiHandedItemSystem | Item
+Files:
+  [Shared] Content.Shared/Item/MultiHandedItemSystem.cs
+Deps: IGameTiming _timing, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedVirtualItemSystem _virtualItem
+Sub: [MultiHandedItemComponent] GettingPickedUpAttemptEvent->OnAttemptPickup, [MultiHandedItemComponent] GotEquippedHandEvent->OnEquipped, [MultiHandedItemComponent] GotUnequippedHandEvent->OnUnequipped, [MultiHandedItemComponent] VirtualItemDeletedEvent->OnVirtualItemDeleted
+## Internals
+  void Initialize()
+  void OnEquipped(Entity<MultiHandedItemComponent> ent, ref GotEquippedHandEvent args)
+  void OnUnequipped(Entity<MultiHandedItemComponent> ent, ref GotUnequippedHandEvent args)
+  void OnAttemptPickup(Entity<MultiHandedItemComponent> ent, ref GettingPickedUpAttemptEvent args)
+  void OnVirtualItemDeleted(Entity<MultiHandedItemComponent> ent, ref VirtualItemDeletedEvent args)

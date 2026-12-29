@@ -1,0 +1,9 @@
+# TriggerOnMeleeTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnMeleeSystem.cs
+Sub: [TriggerOnMeleeHitComponent] MeleeHitEvent->OnHitTrigger, [TriggerOnMeleeMissComponent] MeleeHitEvent->OnMissTrigger, [TriggerOnMeleeSwingComponent] MeleeHitEvent->OnSwingTrigger
+## Internals
+  void Initialize()
+  void OnMissTrigger(Entity<TriggerOnMeleeMissComponent> ent, ref MeleeHitEvent args)
+  void OnSwingTrigger(Entity<TriggerOnMeleeSwingComponent> ent, ref MeleeHitEvent args)
+  void OnHitTrigger(Entity<TriggerOnMeleeHitComponent> ent, ref MeleeHitEvent args)

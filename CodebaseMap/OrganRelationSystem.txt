@@ -1,0 +1,14 @@
+# OrganRelationSystem | Body
+Files:
+  [Shared] Content.Shared/Body/OrganRelationSystem.cs
+Queries: ChildOrganComponent _child, ParentOrganComponent _parent
+Sub: [ChildOrganComponent] ComponentShutdown->OnChildShutdown, [ParentOrganComponent] ComponentShutdown->OnParentShutdown
+## Public
+  void Relate(Entity<ParentOrganComponent?> parent, Entity<ChildOrganComponent?> child) // Associates a parent organ and a child organ.
+  void Orphan(Entity<ChildOrganComponent?> child) // Breaks the relationship between a child orphan and its parent.
+  IEnumerable<Entity<ParentOrganComponent>> AllParents(Entity<ChildOrganComponent?> child) // Enumerates all parents of a child organ recursively.
+  IEnumerable<Entity<ChildOrganComponent>> AllChildren(Entity<ParentOrganComponent?> parent) // Enumerates all children of a parent organ recursively.
+## Internals
+  void Initialize()
+  void OnChildShutdown(Entity<ChildOrganComponent> ent, ref ComponentShutdown args)
+  void OnParentShutdown(Entity<ParentOrganComponent> ent, ref ComponentShutdown args)

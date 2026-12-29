@@ -1,0 +1,16 @@
+# ContrabandSystem | Contraband
+Files:
+  [Shared] Content.Shared/Contraband/ContrabandSystem.cs
+Deps: ExamineSystemShared _examine, IConfigurationManager _configuration, SharedIdCardSystem _id
+Raise: GetContrabandDetailsEvent
+## Public
+  void CopyDetails(EntityUid uid, ContrabandComponent other, ContrabandComponent? contraband = null)
+  string GenerateDepartmentExamineMessage(HashSet<ProtoId<DepartmentPrototype>> allowedDepartments, HashSet<ProtoId<JobPrototype>> allowedJobs, Color color, ContrabandItemType itemType = ContrabandItemType.Item) // Create an examine message from the given inputs!
+  bool IsContraband(Entity<ContrabandComponent?> contraband, EntityUid? player, [NotNullWhen(true)] out ProtoId<ContrabandSeverityPrototype>? contraProtoId) // Determines if an item is contraband for a given player. If no player is provided, will...
+  bool ContainerHasContraband(Entity<ContainerManagerComponent?> contraband, EntityUid? player, out List<ProtoId<ContrabandSeverityPrototype>> contrabandList) // Checks if a storage has contraband.
+## Internals
+  void Initialize()
+  void OnDetailedExamine(EntityUid ent, ContrabandComponent component, ref GetVerbsEvent<ExamineVerb> args)
+  FormattedMessage GetContrabandExamine(string deptMessage, string carryMessage)
+  void SetContrabandExamine(bool val)
+  void SetContrabandExamineOnlyInHUD(bool val)

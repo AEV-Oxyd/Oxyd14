@@ -1,0 +1,9 @@
+# FactionClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/FactionClothingSystem.cs
+Deps: NpcFactionSystem _faction
+Sub: [FactionClothingComponent] GotEquippedEvent->OnEquipped, [FactionClothingComponent] GotUnequippedEvent->OnUnequipped
+## Internals
+  void Initialize()
+  void OnEquipped(Entity<FactionClothingComponent> ent, ref GotEquippedEvent args)
+  void OnUnequipped(Entity<FactionClothingComponent> ent, ref GotUnequippedEvent args)

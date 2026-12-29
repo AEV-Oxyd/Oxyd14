@@ -1,0 +1,19 @@
+# BodySystem | Body
+Files:
+  [Shared] Content.Shared/Body/BodySystem.{cs, Compatibility.cs, Relay.cs}
+Deps: SharedContainerSystem _container
+Queries: BodyComponent _bodyQuery, OrganComponent _organQuery
+Sub: [BodyComponent] ApplyMetabolicMultiplierEvent->RefRelayBodyEvent, [BodyComponent] ApplyOrganMarkingsEvent->RefRelayBodyEvent, [BodyComponent] ApplyOrganProfileDataEvent->RefRelayBodyEvent, [BodyComponent] BeingGibbedEvent->RefRelayBodyEvent, [BodyComponent] BlindnessChangedEvent->RefRelayBodyEvent, [BodyComponent] CanDragEvent->OnCanDrag, [BodyComponent] CanSeeAttemptEvent->RelayBodyEvent, [BodyComponent] CloningEvent->RefRelayBodyEvent, [BodyComponent] ComponentInit->OnBodyInit, [BodyComponent] ComponentShutdown->OnBodyShutdown, [BodyComponent] EmoteEvent->RefRelayBodyEvent, [BodyComponent] EntInsertedIntoContainerMessage->OnBodyEntInserted, [BodyComponent] EntRemovedFromContainerMessage->OnBodyEntRemoved, [BodyComponent] HumanoidLayerVisibilityChangedEvent->RefRelayBodyEvent, [BodyComponent] MobStateChangedEvent->RefRelayBodyEvent, [BodyComponent] OrganCopyAppearanceEvent->RefRelayBodyEvent, [BodyComponent] SleepStateChangedEvent->RefRelayBodyEvent, [BodyComponent] ToggleEyesActionEvent->RelayBodyEvent, [BodyComponent] TryVomitEvent->RefRelayBodyEvent
+Raise: OrganGotRemovedEvent, OrganRemovedFromEvent
+## Public
+  bool TryGetOrgansWithComponent<TComp>(Entity<BodyComponent?> ent, out List<Entity<TComp>> organs) // Returns a list of organs with a given component in the body. This is only provided to e...
+  IEnumerable<Entity<OrganComponent,T>> EnumerateOrgans<T>(Entity<BodyComponent?> body) // Gets an enumerator of organs with a specific component.
+  IEnumerable<Entity<OrganComponent, T>> EnumerateOrgans<T>(Entity<BodyComponent?> body, EntityQuery<T> query) // Gets an enumerator of organs with a specific component using a EntityQuery{TComp1}.
+## Internals
+  void InitializeRelay()
+  void Initialize()
+  void OnBodyInit(Entity<BodyComponent> ent, ref ComponentInit args)
+  void OnBodyShutdown(Entity<BodyComponent> ent, ref ComponentShutdown args)
+  void OnBodyEntInserted(Entity<BodyComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnBodyEntRemoved(Entity<BodyComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnCanDrag(Entity<BodyComponent> ent, ref CanDragEvent args)

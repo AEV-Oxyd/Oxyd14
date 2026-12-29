@@ -1,0 +1,16 @@
+# MagicMirrorSystem | MagicMirror
+Files:
+  [Shared] Content.Shared/MagicMirror/MagicMirrorSystem.cs
+Deps: InventorySystem _inventory, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedUserInterfaceSystem _userInterface, SharedVisualBodySystem _visualBody, TagSystem _tag
+Sub: [MagicMirrorComponent] ActivatableUIOpenAttemptEvent->OnAttemptOpenUI, [MagicMirrorComponent] AfterInteractEvent->OnMagicMirrorInteract, [MagicMirrorComponent] BeforeActivatableUIOpenEvent->OnBeforeUIOpen, [MagicMirrorComponent] BoundUserInterfaceCheckRangeEvent->OnMirrorRangeCheck, [MagicMirrorComponent] MagicMirrorSelectDoAfterEvent->OnSelectSlotDoAfter
+## Internals
+  void Initialize()
+  void OnMagicMirrorSelect(Entity<MagicMirrorComponent> ent, ref MagicMirrorSelectMessage args)
+  void OnSelectSlotDoAfter(Entity<MagicMirrorComponent> ent, ref MagicMirrorSelectDoAfterEvent args)
+  void OnUiClosed(Entity<MagicMirrorComponent> ent, ref BoundUIClosedEvent args)
+  void OnMagicMirrorInteract(Entity<MagicMirrorComponent> mirror, ref AfterInteractEvent args)
+  void OnMirrorRangeCheck(EntityUid uid, MagicMirrorComponent component, ref BoundUserInterfaceCheckRangeEvent args)
+  void OnAttemptOpenUI(EntityUid uid, MagicMirrorComponent component, ref ActivatableUIOpenAttemptEvent args)
+  void OnBeforeUIOpen(Entity<MagicMirrorComponent> ent, ref BeforeActivatableUIOpenEvent args)
+  void UpdateInterface(Entity<MagicMirrorComponent> ent, EntityUid target)
+  bool CheckHeadSlotOrClothes(EntityUid target)

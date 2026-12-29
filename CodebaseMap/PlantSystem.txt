@@ -1,0 +1,32 @@
+# PlantSystem | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/PlantSystem.cs
+Deps: BotanySystem _botany, IGameTiming _gameTiming, IRobustRandom _random, PlantHolderSystem _plantHolder, PlantMutationSystem _mutation
+Queries: PlantHolderComponent _holderQuery, PlantToxinsComponent _toxinsQuery, PlantTrayComponent _trayQuery, PlantWeedPestComponent _weedPestQuery
+Sub: [PlantComponent] ExaminedEvent->OnExamined, [PlantComponent] MapInitEvent->OnMapInit, [PlantComponent] PlantAnalyzerAttemptEvent->OnPlantAnalyzerAttempt, [PlantComponent] PlantCrossPollinateEvent->OnCrossPollinate, [PlantComponent] PlantGrowEvent->OnPlantGrow
+Raise: PlantGrowEvent
+## Public
+  void UpdatePlant(Entity<PlantHolderComponent?> ent, bool force = false) // Processes one plant's growth cycle and related effects.
+  void ForceUpdate(Entity<PlantComponent?> ent) // Forces an update of the tray by external cause.
+  bool TryGetTray(Entity<PlantComponent?> ent, out Entity<PlantTrayComponent> trayEnt) // Tries to get the tray entity that the plant is in.
+  void AdjustPotency(Entity<PlantComponent?> ent, float amount) // Adjusts the potency of a plant component.
+  void AdjustLifespan(Entity<PlantComponent?> ent, int amount) // Adjusts the lifespan of a plant component.
+  void AdjustEndurance(Entity<PlantComponent?> ent, int amount) // Adjusts the endurance of a plant component.
+  void AdjustYield(Entity<PlantComponent?> ent, int amount) // Adjusts the yield of a plant component.
+  void AdjustMaturation(Entity<PlantComponent?> ent, float amount) // Adjusts the maturation time of a plant component. Must be at least 1 to prevent divide-...
+  void AdjustProduction(Entity<PlantComponent?> ent, float amount) // Adjusts the production time of a plant component. Must be at least 1.
+  void RemovePlant(Entity<PlantComponent?> ent) // Removes the plant from the tray.
+  int GetGrowthStageValue(Entity<PlantComponent?> ent) // Gets the growth stage value of the plant.
+  int GetNextHarvestAge(Entity<PlantComponent?> ent) // Gets the age at which the plant will next become ready for harvest.
+  void PlantingPlant(Entity<PlantComponent?> ent, float? healthOverride = null) // Planting a plant.
+  string GetPlantWarningsMarkup(Entity<PlantHolderComponent?> ent) // Gets the warnings markup of the plant.
+  string GetPlantExamineMarkup(Entity<PlantComponent?> ent) // Gets the non-mutation markup shown when examining a growing plant.
+  IEnumerable<LocId> GetPlantMutationDescriptions(EntityUid uid) // Gets the mutation descriptions shown when examining a growing plant.
+  string GetPlantStateMarkup(EntityUid uid, PlantComponent? component = null) // Gets the states markup of the plant.
+## Internals
+  void Update(float frameTime)
+  void OnMapInit(Entity<PlantComponent> ent, ref MapInitEvent args)
+  void OnPlantAnalyzerAttempt(Entity<PlantComponent> ent, ref PlantAnalyzerAttemptEvent args)
+  void OnCrossPollinate(Entity<PlantComponent> ent, ref PlantCrossPollinateEvent args)
+  void OnPlantGrow(Entity<PlantComponent> ent, ref PlantGrowEvent args)
+  void OnExamined(Entity<PlantComponent> ent, ref ExaminedEvent args)

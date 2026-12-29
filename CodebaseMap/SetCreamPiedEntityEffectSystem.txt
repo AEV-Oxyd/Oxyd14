@@ -1,0 +1,6 @@
+# SetCreamPiedEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/SetCreamPiedEntityEffectSystem.cs
+Deps: SharedCreamPieSystem _creamPie
+## Internals
+  [protected] void Effect(Entity<CreamPiedComponent> entity, ref EntityEffectEvent<SetCreamPied> args)

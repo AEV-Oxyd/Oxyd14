@@ -1,0 +1,5 @@
+# SolutionTemperatureEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/TemperatureEntityConditionSystem.cs
+## Internals
+  [protected] void Condition(Entity<SolutionComponent> entity, ref EntityConditionEvent<TemperatureCondition> args)

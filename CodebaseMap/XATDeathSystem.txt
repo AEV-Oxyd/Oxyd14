@@ -1,0 +1,9 @@
+# XATDeathSystem | Xenoarchaeology
+Files:
+  [Shared] Content.Shared/Xenoarchaeology/Artifact/XAT/XATDeathSystem.cs
+Deps: SharedTransformSystem _transform
+Queries: XenoArtifactComponent _xenoArtifactQuery
+Sub: MobStateChangedEvent->OnMobStateChanged
+## Internals
+  void Initialize()
+  void OnMobStateChanged(MobStateChangedEvent args)

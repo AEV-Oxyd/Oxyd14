@@ -1,0 +1,9 @@
+# PhysicalDebugControllerSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Tools/PhysicalDebugControllerSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, OxydComputerSystem _computer, SharedAudioSystem _audio, SharedPopupSystem _popup, TerminalSystem _terminal
+Queries: EmbeddedComputerHostComponent _hostQuery, OxydComputerComponent _computerQuery, TerminalProgramComponent _terminalQuery
+Sub: [PhysicalDebugControllerComponent] AfterInteractEvent->OnAfterInteract
+## Internals
+  void OnAfterInteract(Entity<PhysicalDebugControllerComponent> ent, ref AfterInteractEvent args)
+  EntityUid? ResolveTerminalProgram(EntityUid compUid, OxydComputerComponent comp)

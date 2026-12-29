@@ -1,0 +1,6 @@
+# TriggerOnVerbSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnVerbSystem.cs
+## Internals
+  void Initialize()
+  void OnGetAltVerbs(Entity<TriggerOnVerbComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)

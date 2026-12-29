@@ -1,0 +1,26 @@
+# FlatpackSystem (FlatpackSystem, SharedFlatpackSystem) | Construction
+Files:
+  [Shared] Content.Shared/Construction/SharedFlatpackSystem.cs
+  [Server] Content.Server/Construction/FlatpackSystem.cs
+  [Client] Content.Client/Construction/FlatpackSystem.cs
+Deps: AmbientSoundSystem _ambientSound, AnchorableSystem _anchorable, AppearanceSystem _appearance, IGameTiming _timing, INetManager _net, ISharedAdminLogManager _adminLogger, ItemSlotsSystem _itemSlots, MachinePartSystem MachinePart, MetaDataSystem _metaData, SharedAppearanceSystem Appearance, SharedAudioSystem _audio, SharedContainerSystem _container, SharedMapSystem _map, SharedMaterialStorageSystem MaterialStorage, SharedPopupSystem _popup, SharedToolSystem _tool, SpriteSystem _sprite
+Sub: [FlatpackComponent] AppearanceChangeEvent->OnAppearanceChange, [FlatpackComponent] ExaminedEvent->OnFlatpackExamined, [FlatpackComponent] InteractUsingEvent->OnFlatpackInteractUsing, [FlatpackCreatorComponent] FlatpackCreatorStartPackBuiMessage->OnStartPack, [FlatpackCreatorComponent] ItemSlotInsertAttemptEvent->OnInsertAttempt, [FlatpackCreatorComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  bool TryGetFlatpackResultPrototype(EntityUid board, [NotNullWhen(true)] out EntProtoId? prototype) // Returns the prototype from a board that the flatpacker will create.
+  bool TryGetFlatpackCreationCost(Entity<FlatpackCreatorComponent> entity, EntityUid machineBoard, out Dictionary<string, int> cost) // Tries to get the cost to produce an item, fails if unable to produce it.
+## Internals
+[Shared]
+  void Initialize()
+  void OnInsertAttempt(Entity<FlatpackCreatorComponent> ent, ref ItemSlotInsertAttemptEvent args)
+  void OnFlatpackInteractUsing(Entity<FlatpackComponent> ent, ref InteractUsingEvent args)
+  void OnFlatpackExamined(Entity<FlatpackComponent> ent, ref ExaminedEvent args)
+  [protected] void SetupFlatpack(Entity<FlatpackComponent?> ent, EntProtoId proto, EntityUid board)
+[Server]
+  void Initialize()
+  void OnStartPack(Entity<FlatpackCreatorComponent> ent, ref FlatpackCreatorStartPackBuiMessage args)
+  void OnPowerChanged(Entity<FlatpackCreatorComponent> ent, ref PowerChangedEvent args)
+  void FinishPacking(Entity<FlatpackCreatorComponent> ent, bool interrupted)
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void OnAppearanceChange(Entity<FlatpackComponent> ent, ref AppearanceChangeEvent args)

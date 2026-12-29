@@ -1,0 +1,5 @@
+# KudzuGrowthRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/KudzuGrowthRule.cs
+## Internals
+  [protected] void Started(Entity<KudzuGrowthRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

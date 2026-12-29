@@ -1,0 +1,17 @@
+# PlantAtmosphericSystem (PlantAtmosphericSystem, SharedPlantAtmosphericSystem) | Botany
+Files:
+  [Shared] Content.Shared/Botany/Systems/SharedPlantAtmosphericSystem.cs
+  [Server] Content.Server/Botany/Systems/PlantAtmosphericSystem.cs
+Deps: AtmosphereSystem _atmosphere, BotanySystem _botany, PlantHolderSystem _plantHolder, PlantMutationSystem _mutation
+Queries: PlantHolderComponent _holderQuery
+Sub: [PlantAtmosphericComponent] PlantCrossPollinateEvent->OnCrossPollinate, [PlantAtmosphericComponent] PlantGrowEvent->OnPlantGrow
+## Public
+  void AdjustLowHeatTolerance(Entity<PlantAtmosphericComponent?> ent, float amount) // Adjusts minimum temperature tolerance for plant growth. Ensures low temperature is not...
+  void AdjustHighHeatTolerance(Entity<PlantAtmosphericComponent?> ent, float amount) // Adjusts maximum temperature tolerance for plant growth. Ensures low temperature is not...
+  void AdjustLowPressureTolerance(Entity<PlantAtmosphericComponent?> ent, float amount) // Adjusts minimum pressure tolerance for plant growth. Ensures pressure low is not greate...
+  void AdjustHighPressureTolerance(Entity<PlantAtmosphericComponent?> ent, float amount) // Adjusts maximum pressure tolerance for plant growth. Ensures pressure high is not less...
+## Internals
+[Shared]
+  void OnCrossPollinate(Entity<PlantAtmosphericComponent> ent, ref PlantCrossPollinateEvent args)
+[Server]
+  void OnPlantGrow(Entity<PlantAtmosphericComponent> ent, ref PlantGrowEvent args)

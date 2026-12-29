@@ -1,0 +1,25 @@
+# DeliveryModifierSystem | Delivery
+Files:
+  [Shared] Content.Shared/Delivery/DeliveryModifierSystem.cs
+Deps: IGameTiming _timing, INetManager _net, IRobustRandom _random, NameModifierSystem _nameModifier, SharedAmbientSoundSystem _ambientSound, SharedDeliverySystem _delivery, SharedExplosionSystem _explosion
+Sub: [DeliveryBombComponent] BreakageEventArgs->OnExplosiveBreak, [DeliveryBombComponent] ComponentStartup->OnExplosiveStartup, [DeliveryBombComponent] DeliveryPriorityExpiredEvent->OnExplosiveExpire, [DeliveryBombComponent] DeliveryUnlockedEvent->OnExplosiveUnlock, [DeliveryBombComponent] ExaminedEvent->OnExplosiveExamine, [DeliveryBombComponent] GetDeliveryMultiplierEvent->OnGetExplosiveMultiplier, [DeliveryFragileComponent] BreakageEventArgs->OnFragileBreakage, [DeliveryFragileComponent] ExaminedEvent->OnFragileExamine, [DeliveryFragileComponent] GetDeliveryMultiplierEvent->OnGetFragileMultiplier, [DeliveryFragileComponent] MapInitEvent->OnFragileMapInit, [DeliveryPriorityComponent] DeliveryUnlockedEvent->OnPriorityDelivered, [DeliveryPriorityComponent] ExaminedEvent->OnPriorityExamine, [DeliveryPriorityComponent] GetDeliveryMultiplierEvent->OnGetPriorityMultiplier, [DeliveryPriorityComponent] MapInitEvent->OnPriorityMapInit, [DeliveryRandomMultiplierComponent] GetDeliveryMultiplierEvent->OnGetRandomMultiplier, [DeliveryRandomMultiplierComponent] MapInitEvent->OnRandomMultiplierMapInit, [PrimedDeliveryBombComponent] MapInitEvent->OnPrimedExplosiveMapInit
+Raise: DeliveryPriorityExpiredEvent
+## Public
+  void PrimeBombDelivery(Entity<DeliveryBombComponent> ent)
+## Internals
+  void Initialize()
+  void OnGetRandomMultiplier(Entity<DeliveryRandomMultiplierComponent> ent, ref GetDeliveryMultiplierEvent args)
+  void OnPriorityDelivered(Entity<DeliveryPriorityComponent> ent, ref DeliveryUnlockedEvent args)
+  void OnPriorityExamine(Entity<DeliveryPriorityComponent> ent, ref ExaminedEvent args)
+  void OnGetPriorityMultiplier(Entity<DeliveryPriorityComponent> ent, ref GetDeliveryMultiplierEvent args)
+  void OnFragileBreakage(Entity<DeliveryFragileComponent> ent, ref BreakageEventArgs args)
+  void OnFragileExamine(Entity<DeliveryFragileComponent> ent, ref ExaminedEvent args)
+  void OnGetFragileMultiplier(Entity<DeliveryFragileComponent> ent, ref GetDeliveryMultiplierEvent args)
+  void OnPrimedExplosiveMapInit(Entity<PrimedDeliveryBombComponent> ent, ref MapInitEvent args)
+  void OnExplosiveExamine(Entity<DeliveryBombComponent> ent, ref ExaminedEvent args)
+  void OnGetExplosiveMultiplier(Entity<DeliveryBombComponent> ent, ref GetDeliveryMultiplierEvent args)
+  void OnExplosiveUnlock(Entity<DeliveryBombComponent> ent, ref DeliveryUnlockedEvent args)
+  void OnExplosiveExpire(Entity<DeliveryBombComponent> ent, ref DeliveryPriorityExpiredEvent args)
+  void OnExplosiveBreak(Entity<DeliveryBombComponent> ent, ref BreakageEventArgs args)
+  void UpdatePriorty(float frameTime)
+  void UpdateBomb(float frameTime)

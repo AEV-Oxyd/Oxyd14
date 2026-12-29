@@ -1,0 +1,6 @@
+# ClericalErrorRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/ClericalErrorRule.cs
+Deps: StationRecordsSystem _stationRecords
+## Internals
+  [protected] void Started(Entity<ClericalErrorRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

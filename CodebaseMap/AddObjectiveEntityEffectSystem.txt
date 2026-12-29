@@ -1,0 +1,6 @@
+# AddObjectiveEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/AddObjectiveEntityEffectSystem.cs
+Deps: INetManager _net, SharedMindSystem _mind
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<AddObjective> args)

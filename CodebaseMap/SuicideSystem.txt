@@ -1,0 +1,19 @@
+# SuicideSystem (SharedSuicideSystem, SuicideSystem) | Suicide
+Files:
+  [Shared] Content.Shared/Suicide/SharedSuicideSystem.cs
+  [Server] Content.Server/Suicide/SuicideSystem.cs
+Deps: DamageableSystem _damageableSystem, EntityLookupSystem _entityLookupSystem, GhostSystem _ghostSystem, HandsSystem _hands, ISharedAdminLogManager _adminLogger, MobStateSystem _mobState, SharedPopupSystem _popup, TagSystem _tagSystem
+Queries: ItemComponent _itemQuery
+Sub: [MindContainerComponent] SuicideGhostEvent->OnSuicideGhost, [MobStateComponent] SuicideEvent->OnSuicide
+Raise: SuicideByEnvironmentEvent, SuicideEvent, SuicideGhostEvent
+## Public
+[Shared]
+  void ApplyLethalDamage(Entity<DamageableComponent> target, DamageSpecifier damageSpecifier) // Applies lethal damage spread out across the damage types given.
+  void ApplyLethalDamage(Entity<DamageableComponent> target, ProtoId<DamageTypePrototype>? damageType) // Applies lethal damage in a single type, specified by a single damage type.
+[Server]
+  bool Suicide(EntityUid victim) // Calling this function will attempt to kill the user by suiciding on objects in the surr...
+## Internals
+  void OnSuicideGhost(Entity<MindContainerComponent> victim, ref SuicideGhostEvent args)
+  void OnSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
+  void OnEnvironmentalSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
+  void OnDamageableSuicide(Entity<DamageableComponent> victim, ref SuicideEvent args)

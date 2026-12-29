@@ -1,0 +1,11 @@
+# TransformableContainerSystem | Chemistry
+Files:
+  [Server] Content.Server/Chemistry/EntitySystems/TransformableContainerSystem.cs
+Deps: MetaDataSystem _metadataSystem, NameModifierSystem _nameMod, SharedSolutionContainerSystem _solutionsSystem
+Sub: [TransformableContainerComponent] MapInitEvent->OnMapInit, [TransformableContainerComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers, [TransformableContainerComponent] SolutionChangedEvent->OnSolutionChange
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<TransformableContainerComponent> entity, ref MapInitEvent args)
+  void OnSolutionChange(Entity<TransformableContainerComponent> entity, ref SolutionChangedEvent args)
+  void OnRefreshNameModifiers(Entity<TransformableContainerComponent> entity, ref RefreshNameModifiersEvent args)
+  void CancelTransformation(Entity<TransformableContainerComponent> entity)

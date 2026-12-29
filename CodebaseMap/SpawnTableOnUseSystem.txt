@@ -1,0 +1,8 @@
+# SpawnTableOnUseSystem | Storage
+Files:
+  [Server] Content.Server/Storage/EntitySystems/SpawnTableOnUseSystem.cs
+Deps: EntityTableSystem _entityTable, IAdminLogManager _adminLogger, PricingSystem _pricing, SharedAudioSystem _audio, SharedHandsSystem _hands, SharedTransformSystem _transform
+Sub: [SpawnTableOnUseComponent] PriceCalculationEvent->CalculatePrice, [SpawnTableOnUseComponent] UseInHandEvent->OnUseInHand
+## Internals
+  void CalculatePrice(Entity<SpawnTableOnUseComponent> ent, ref PriceCalculationEvent args)
+  void OnUseInHand(Entity<SpawnTableOnUseComponent> ent, ref UseInHandEvent args)

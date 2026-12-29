@@ -1,0 +1,55 @@
+# PopupSystem (PopupSystem, SharedPopupSystem) | Popups
+Files:
+  [Shared] Content.Shared/Popups/SharedPopupSystem.cs
+  [Server] Content.Server/Popups/PopupSystem.cs
+  [Client] Content.Client/Popups/PopupSystem.cs
+Deps: ExamineSystemShared _examine, IConfigurationManager _cfg/_configManager, IGameTiming Timing, IInputManager _inputManager, IOverlayManager _overlay, IPlayerManager _player/_playerManager, IReplayRecordingManager _replayRecording, IUserInterfaceManager _uiManager, SharedTransformSystem _transform
+Sub: PopupCoordinatesEvent->OnPopupCoordinatesEvent, PopupEntityEvent->OnPopupEntityEvent, RoundRestartCleanupEvent->OnRoundRestart
+Raise: PopupCoordinatesEvent, PopupCursorEvent, PopupEntityEvent
+## Public
+[Shared]
+  void PopupEntity(string? recipientMessage, string? othersMessage, EntityUid uid, EntityUid? recipient, PopupType type = PopupType.Small) // Variant of PopupEntity(string?, EntityUid, PopupType) that displays recipientMessage to...
+  void PopupPredictedCursor(string? message, EntityUid recipient, PopupType type = PopupType.Small)
+  void PopupPredictedCursor(string? message, ICommonSession recipient, PopupType type = PopupType.Small)
+  void PopupPredictedCoordinates(string? message, EntityCoordinates coordinates, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupClient(string? message, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupClient(string? message, EntityUid uid, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupClient(string? message, EntityCoordinates coordinates, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupPredicted(string? message, EntityUid uid, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupPredicted(string? message, EntityUid uid, EntityUid? recipient, Filter filter, bool recordReplay, PopupType type = PopupType.Small)
+  void PopupPredicted(string? recipientMessage, string? othersMessage, EntityUid uid, EntityUid? recipient, PopupType type = PopupType.Small)
+[Server]
+  void PopupCursor(string? message, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupCursor(string? message, ICommonSession recipient, PopupType type = PopupType.Small)
+  void PopupCursor(string? message, Filter filter, bool recordReplay, PopupType type = PopupType.Small)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, EntityUid? recipient, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, ICommonSession recipient, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, Filter filter, bool recordReplay, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupEntity(string? message, EntityUid uid, PopupType type = PopupType.Small)
+  void PopupEntity(string? message, EntityUid uid, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupEntity(string? message, EntityUid uid, ICommonSession recipient, PopupType type = PopupType.Small)
+  void PopupEntity(string? message, EntityUid uid, Filter filter, bool recordReplay, PopupType type = PopupType.Small)
+[Client]
+  void PopupCursor(string? message, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupCursor(string? message, ICommonSession recipient, PopupType type = PopupType.Small)
+  void PopupCursor(string? message, Filter filter, bool recordReplay, PopupType type = PopupType.Small)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, ICommonSession recipient, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, EntityUid? recipient, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupCoordinates(string? message, EntityCoordinates coordinates, Filter filter, bool replayRecord, PopupType type = PopupType.Small, int predictionKey = 0)
+  void PopupEntity(string? message, EntityUid uid, PopupType type = PopupType.Small)
+  void PopupEntity(string? message, EntityUid uid, EntityUid? recipient, PopupType type = PopupType.Small)
+  void PopupEntity(string? message, EntityUid uid, ICommonSession recipient, PopupType type = PopupType.Small)
+  void PopupEntity(string? message, EntityUid uid, Filter filter, bool recordReplay, PopupType type = PopupType.Small)
+## Internals
+  void Initialize()
+  void Shutdown()
+  void WrapAndRepeatPopup(PopupLabel existingLabel, string popupMessage)
+  void PopupInternal(string? message, PopupType type, EntityCoordinates coordinates, EntityUid? entity, bool recordReplay)
+  void PopupCursorInternal(string? message, PopupType type, bool recordReplay)
+  void OnPopupCoordinatesEvent(PopupCoordinatesEvent ev)
+  void OnPopupEntityEvent(PopupEntityEvent ev)
+  void OnRoundRestart(RoundRestartCleanupEvent ev)
+  void Update(float frameTime)
+  void FrameUpdate(float frameTime)

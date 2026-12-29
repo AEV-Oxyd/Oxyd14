@@ -1,0 +1,8 @@
+# DamagedByFlashingSystem | Flash
+Files:
+  [Shared] Content.Shared/Flash/DamagedByFlashingSystem.cs
+Deps: DamageableSystem _damageable
+Sub: [DamagedByFlashingComponent] FlashAttemptEvent->OnFlashAttempt
+## Internals
+  void Initialize()
+  void OnFlashAttempt(Entity<DamagedByFlashingComponent> ent, ref FlashAttemptEvent args)

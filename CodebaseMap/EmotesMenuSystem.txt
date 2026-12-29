@@ -1,0 +1,8 @@
+# EmotesMenuSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/EmotesMenuSystem.cs
+Deps: SharedChatSystem _chat
+Sub: PlayEmoteMessage->OnPlayEmote
+## Internals
+  void Initialize()
+  void OnPlayEmote(PlayEmoteMessage msg, EntitySessionEventArgs args)

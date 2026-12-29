@@ -1,0 +1,7 @@
+# DifferentDepartmentConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Mind/DifferentDepartmentConditionSystem.cs
+Deps: SharedJobSystem _jobSystem, SharedRoleSystem _roleSystem
+## Internals
+  [protected] void Condition(Entity<MindComponent> entity, ref EntityConditionEvent<DifferentDepartmentCondition> args)
+  bool IsInvalid(Entity<MindComponent> mind, EntityUid? exclude)

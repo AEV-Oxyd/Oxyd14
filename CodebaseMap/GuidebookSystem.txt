@@ -1,0 +1,19 @@
+# GuidebookSystem | Guidebook
+Files:
+  [Client] Content.Client/Guidebook/GuidebookSystem.cs
+Deps: IGameTiming _timing, IPlayerManager _playerManager, RgbLightControllerSystem _rgbLightControllerSystem, SharedPointLightSystem _pointLightSystem, SharedTransformSystem _xform, TagSystem _tags, VerbSystem _verbSystem
+Sub: [GuideHelpComponent] ActivateInWorldEvent->OnInteract, [GuidebookControlsTestComponent] ActivateInWorldEvent->OnGuidebookControlsTestActivateInWorld, [GuidebookControlsTestComponent] InteractHandEvent->OnGuidebookControlsTestInteractHand
+Raise: InteractHandEvent
+## Public
+  EntityUid GetGuidebookUser() // Gets a user entity to use for verbs and examinations. If the player has no attached ent...
+  void OpenHelp(List<ProtoId<GuideEntryPrototype>> guides)
+  void FakeClientActivateInWorld(EntityUid activated)
+  void FakeClientAltActivateInWorld(EntityUid activated)
+  void FakeClientUse(EntityUid activated)
+## Internals
+  void Initialize()
+  void OnGetVerbs(EntityUid uid, GuideHelpComponent component, GetVerbsEvent<ExamineVerb> args)
+  void OnInteract(EntityUid uid, GuideHelpComponent component, ActivateInWorldEvent args)
+  void OnGuidebookControlsTestGetAlternateVerbs(EntityUid uid, GuidebookControlsTestComponent component, GetVerbsEvent<AlternativeVerb> args)
+  void OnGuidebookControlsTestActivateInWorld(EntityUid uid, GuidebookControlsTestComponent component, ActivateInWorldEvent args)
+  void OnGuidebookControlsTestInteractHand(EntityUid uid, GuidebookControlsTestComponent component, InteractHandEvent args)

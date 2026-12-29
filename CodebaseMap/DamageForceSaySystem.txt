@@ -1,0 +1,15 @@
+# DamageForceSaySystem | Damage
+Files:
+  [Server] Content.Server/Damage/ForceSay/DamageForceSaySystem.cs
+Deps: IGameTiming _timing, IRobustRandom _random
+Sub: [DamageForceSayComponent] DamageDealtEvent->OnDamageDealt, [DamageForceSayComponent] MobStateChangedEvent->OnMobStateChanged, [DamageForceSayComponent] SleepStateChangedEvent->OnSleep, [DamageForceSayComponent] StunnedEvent->OnStunned
+Raise: BeforeForceSayEvent, DamageForceSayEvent
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void TryForceSay(Entity<DamageForceSayComponent> ent, bool useSuffix = true)
+  void AllowNextSpeech(EntityUid uid)
+  void OnSleep(Entity<DamageForceSayComponent> ent, ref SleepStateChangedEvent args)
+  void OnStunned(Entity<DamageForceSayComponent> ent, ref StunnedEvent args)
+  void OnDamageDealt(Entity<DamageForceSayComponent> ent, ref DamageDealtEvent args)
+  void OnMobStateChanged(Entity<DamageForceSayComponent> ent, ref MobStateChangedEvent args)

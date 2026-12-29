@@ -1,0 +1,15 @@
+# ServerZStairSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Stairs/ServerZStairSystem.cs
+Deps: IGameTiming _timing, PathfindingSystem _pathfinding, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedTransformSystem _transform, SharedZStairSystem _stairs, TurfSystem _turf, ZOpeningCacheSystem _openingCache
+Sub: ZStairLinkChangedEvent->OnStairLinkChanged, ZStairStateChangedEvent->OnStairStateChanged
+## Public
+  void EnsureApproachSteps(Entity<ZStairComponent> ent) // Ensures a teleport staircase tile has its adjacent non-teleporting approach step tile s...
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnStairStateChanged(ref ZStairStateChangedEvent args)
+  void OnStairLinkChanged(ref ZStairLinkChangedEvent args)
+  void EnsureSingleStepTile(Entity<ZStairComponent> stair, EntityUid gridUid, MapGridComponent grid, Angle localRotation, Vector2i stepTile, EntProtoId protoId, int stepIndex)
+  void CleanupApproachSteps(Entity<ZStairComponent> ent)
+  void TryTeleportProjectileThroughStair(EntityUid projUid, TransformComponent xform, PhysicsComponent phys, OxydProjectileComponent? oxydProj, ActiveOxydProjectileComponent? activeOxyd, Vector2? lastWorldPos, float frameTime)

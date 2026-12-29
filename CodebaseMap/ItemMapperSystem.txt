@@ -1,0 +1,21 @@
+# ItemMapperSystem (ItemMapperSystem, SharedItemMapperSystem) | Storage
+Files:
+  [Shared] Content.Shared/Storage/EntitySystems/SharedItemMapperSystem.cs
+  [Server] Content.Server/Storage/EntitySystems/ItemMapperSystem.cs
+  [Client] Content.Client/Storage/Systems/ItemMapperSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, SharedAppearanceSystem _appearance, SharedContainerSystem _container, SpriteSystem _sprite
+Sub: [ItemMapperComponent] AppearanceChangeEvent->OnAppearance, [ItemMapperComponent] ComponentInit->InitLayers, [ItemMapperComponent] ComponentStartup->OnStartup, [ItemMapperComponent] EntInsertedIntoContainerMessage->MapperEntityInserted, [ItemMapperComponent] EntRemovedFromContainerMessage->MapperEntityRemoved
+## Internals
+[Shared]
+  void Initialize()
+  void InitLayers(EntityUid uid, ItemMapperComponent component, ComponentInit args)
+  void MapperEntityRemoved(EntityUid uid, ItemMapperComponent itemMapper, EntRemovedFromContainerMessage args)
+  void MapperEntityInserted(EntityUid uid, ItemMapperComponent itemMapper, EntInsertedIntoContainerMessage args)
+  void UpdateAppearance(EntityUid uid, ItemMapperComponent? itemMapper = null)
+  bool TryGetLayers(EntityUid uid, ItemMapperComponent itemMapper, out List<string> showLayers)
+[Client]
+  void Initialize()
+  void OnStartup(EntityUid uid, ItemMapperComponent component, ComponentStartup args)
+  void OnAppearance(EntityUid uid, ItemMapperComponent component, ref AppearanceChangeEvent args)
+  void InitLayers(Entity<ItemMapperComponent, SpriteComponent, AppearanceComponent> ent)
+  void EnableLayers(Entity<ItemMapperComponent, SpriteComponent, AppearanceComponent> ent)

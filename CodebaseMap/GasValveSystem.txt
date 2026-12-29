@@ -1,0 +1,18 @@
+# GasValveSystem (GasValveSystem, SharedGasValveSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/Piping/Binary/Systems/SharedGasValveSystem.cs
+  [Server] Content.Server/Atmos/Piping/Binary/EntitySystems/GasValveSystem.cs
+  [Client] Content.Client/Atmos/Piping/Binary/Systems/GasValveSystem.cs
+Deps: NodeContainerSystem _nodeContainer, SharedAmbientSoundSystem _ambientSoundSystem, SharedAppearanceSystem _appearance, SharedAudioSystem _audio
+Sub: [GasValveComponent] ActivateInWorldEvent->OnActivate, [GasValveComponent] ComponentStartup->OnStartup, [GasValveComponent] ExaminedEvent->OnExamined
+## Public
+[Shared]
+  void Set(EntityUid uid, GasValveComponent component, bool value)
+  void Toggle(EntityUid uid, GasValveComponent component)
+[Server]
+  void Set(EntityUid uid, GasValveComponent component, bool value)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<GasValveComponent> ent, ref ComponentStartup args)
+  void OnActivate(Entity<GasValveComponent> ent, ref ActivateInWorldEvent args)
+  void OnExamined(Entity<GasValveComponent> ent, ref ExaminedEvent args)

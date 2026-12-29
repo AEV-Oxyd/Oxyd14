@@ -1,0 +1,12 @@
+# TurretTargetSettingsSystem | Turrets
+Files:
+  [Shared] Content.Shared/Turrets/TurretTargetSettingsSystem.cs
+Deps: AccessReaderSystem _accessReader
+## Public
+  void SetAccessLevelExemption(Entity<TurretTargetSettingsComponent> ent, ProtoId<AccessLevelPrototype> exemption, bool enabled, bool dirty = true) // Adds or removes access levels from a ExemptAccessLevels list.
+  void SetAccessLevelExemptions(Entity<TurretTargetSettingsComponent> ent, ICollection<ProtoId<AccessLevelPrototype>> exemptions, bool enabled) // Adds or removes a collection of access levels from a ExemptAccessLevels list.
+  void SyncAccessLevelExemptions(Entity<TurretTargetSettingsComponent> ent, ICollection<ProtoId<AccessLevelPrototype>> exemptions) // Sets a ExemptAccessLevels list to contain only a supplied collection of access levels.
+  void SyncAccessLevelExemptions(Entity<TurretTargetSettingsComponent> target, Entity<TurretTargetSettingsComponent> source) // Sets a ExemptAccessLevels list to match that of another.
+  bool HasAccessLevelExemption(Entity<TurretTargetSettingsComponent> ent, ProtoId<AccessLevelPrototype> exemption) // Returns whether a ExemptAccessLevels list contains a specific access level.
+  bool HasAnyAccessLevelExemption(Entity<TurretTargetSettingsComponent> ent, ICollection<ProtoId<AccessLevelPrototype>> exemptions) // Returns whether a ExemptAccessLevels list contains one or more access levels from anoth...
+  bool EntityIsTargetForTurret(Entity<TurretTargetSettingsComponent> ent, EntityUid target) // Returns whether an entity is a valid target for a turret.

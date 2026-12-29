@@ -1,0 +1,40 @@
+# SprayPainterSystem (SharedSprayPainterSystem, SprayPainterSystem) | SprayPainter
+Files:
+  [Shared] Content.Shared/SprayPainter/SharedSprayPainterSystem.cs
+  [Server] Content.Server/SprayPainter/SprayPainterSystem.cs
+  [Client] Content.Client/SprayPainter/SprayPainterSystem.cs
+Deps: AtmosPipeColorSystem _pipeColor, AudioSystem _audio, ChargesSystem _charges, DecalSystem _decals, IGameTiming _timing, ISharedAdminLogManager AdminLogger, PopupSystem _popup, SharedAppearanceSystem Appearance, SharedAudioSystem Audio, SharedChargesSystem Charges, SharedDoAfterSystem DoAfter, SharedPopupSystem _popup, TransformSystem _transform, UserInterfaceSystem _ui
+Sub: PrototypesReloadedEventArgs->OnPrototypesReloaded, [AtmosPipeColorComponent] InteractUsingEvent->OnPipeInteract, [GasCanisterComponent] EntityPaintedEvent->OnCanisterPainted, [PaintableComponent] InteractUsingEvent->OnPaintableInteract, [PaintedComponent] ExaminedEvent->OnPainedExamined, [SprayPainterComponent] AfterAutoHandleStateEvent->OnStateUpdate, [SprayPainterComponent] AfterInteractEvent->OnFloorAfterInteract, [SprayPainterComponent] MapInitEvent->OnMapInit, [SprayPainterComponent] SprayPainterDoAfterEvent->OnPainterDoAfter, [SprayPainterComponent] SprayPainterPipeDoAfterEvent->OnPipeDoAfter
+Raise: EntityPaintedEvent
+## Public
+  [protected] void UpdateUi(Entity<SprayPainterComponent> ent)
+## Internals
+[Shared]
+  void Initialize()
+  void OnMapInit(Entity<SprayPainterComponent> ent, ref MapInitEvent args)
+  void SetPipeColor(Entity<SprayPainterComponent> ent, string? paletteKey)
+  void OnPainterGetAltVerbs(Entity<SprayPainterComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void TogglePaintDecals(Entity<SprayPainterComponent> ent, EntityUid user)
+  void OnPaintableInteract(Entity<PaintableComponent> ent, ref InteractUsingEvent args)
+  void OnPainedExamined(Entity<PaintedComponent> ent, ref ExaminedEvent args)
+  void OnSetPipeColor(Entity<SprayPainterComponent> ent, ref SprayPainterSetPipeColorMessage args)
+  void OnTabChanged(Entity<SprayPainterComponent> ent, ref SprayPainterTabChangedMessage args)
+  void OnSetDecal(Entity<SprayPainterComponent> ent, ref SprayPainterSetDecalMessage args)
+  void OnSetDecalAngle(Entity<SprayPainterComponent> ent, ref SprayPainterSetDecalAngleMessage args)
+  void OnSetDecalSnap(Entity<SprayPainterComponent> ent, ref SprayPainterSetDecalSnapMessage args)
+  void OnSetDecalColorPicker(Entity<SprayPainterComponent> ent, ref SprayPainterSetDecalColorPickerMessage args)
+  void OnSetDecalColor(Entity<SprayPainterComponent> ent, ref SprayPainterSetDecalColorMessage args)
+[Server]
+  void Initialize()
+  void OnFloorAfterInteract(Entity<SprayPainterComponent> ent, ref AfterInteractEvent args)
+  bool IsDecalValid(Decal decal)
+  void OnCanisterPainted(Entity<GasCanisterComponent> ent, ref EntityPaintedEvent args)
+  void OnPipeDoAfter(Entity<SprayPainterComponent> ent, ref SprayPainterPipeDoAfterEvent args)
+  void OnPipeInteract(Entity<AtmosPipeColorComponent> ent, ref InteractUsingEvent args)
+  void PickColor(Entity<SprayPainterComponent> ent, ref AfterInteractEvent args)
+[Client]
+  void Initialize()
+  void OnStateUpdate(Entity<SprayPainterComponent> ent, ref AfterAutoHandleStateEvent args)
+  [protected] void UpdateUi(Entity<SprayPainterComponent> ent)
+  void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+  void CachePrototypes()

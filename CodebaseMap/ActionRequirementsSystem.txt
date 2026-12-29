@@ -1,0 +1,11 @@
+# ActionRequirementsSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ActionRequirementsSystem.cs
+Deps: SharedEntityConditionsSystem _conditions, SharedEntityEffectsSystem _effects
+Sub: [ActionRequirementsComponent] ActionAttemptEvent->OnActionAttempt, [ActionRequirementsComponent] ActionPerformedEvent->OnActionPerformed
+## Internals
+  void OnActionAttempt(Entity<ActionRequirementsComponent> ent, ref ActionAttemptEvent args)
+  void OnActionPerformed(Entity<ActionRequirementsComponent> ent, ref ActionPerformedEvent args)
+  ActionRequirementCondition[] GetConditions(Entity<ActionRequirementsComponent> ent, ActionRequirementTarget target)
+  EntityEffect[] GetEffects(Entity<ActionRequirementsComponent> ent, ActionRequirementTarget target)
+  void DoCancel(Entity<ActionRequirementsComponent> ent, EntityUid target, EntityUid user, ref ActionAttemptEvent args, LocId? failPopup = null, PopupType? failPopupType = null)

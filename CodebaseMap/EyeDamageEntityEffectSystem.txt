@@ -1,0 +1,6 @@
+# EyeDamageEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/EyeDamageEntityEffectSystem.cs
+Deps: BlindableSystem _blindable
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<EyeDamage> args)

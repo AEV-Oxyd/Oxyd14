@@ -1,0 +1,5 @@
+# SwapMovementSpeedsEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/SwapMovementSpeedsEntityEffectSystem.cs
+## Internals
+  [protected] void Effect(Entity<MovementSpeedModifierComponent> entity, ref EntityEffectEvent<SwapMovementSpeeds> args)

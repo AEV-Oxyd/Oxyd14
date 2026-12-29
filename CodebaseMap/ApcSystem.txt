@@ -1,0 +1,13 @@
+# ApcSystem | APC
+Files:
+  [Shared] Content.Shared/APC/ApcSystem.cs
+Deps: AccessReaderSystem AccessReader, ISharedAdminLogManager _adminLogger, SharedAudioSystem _audio, SharedPopupSystem _popup
+Sub: [ApcComponent] ApcToggleMainBreakerMessage->OnToggleMainBreaker
+Raise: ApcToggleMainBreakerAttemptEvent
+## Public
+  [protected] bool CanToggleMainBreaker(Entity<ApcComponent> ent, EntityUid user)
+  void ApcToggleBreaker(Entity<ApcComponent?> ent, EntityUid? user = null) // Toggles the enabled state of the APC's main breaker.
+  [protected] void BreakerToggled(Entity<ApcComponent> ent)
+## Internals
+  void OnToggleMainBreaker(Entity<ApcComponent> ent, ref ApcToggleMainBreakerMessage args)
+  void TryToggleMainBreaker(Entity<ApcComponent> ent, EntityUid user)

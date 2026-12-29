@@ -1,0 +1,10 @@
+# TeleportActionSystem | Teleportation
+Files:
+  [Shared] Content.Shared/Teleportation/Systems/TeleportActionSystem.cs
+Deps: EntityLookupSystem _lookup, PullingSystem _pulling, SharedMapSystem _map, SharedPhysicsSystem _physics, SharedPopupSystem _popup, SharedTransformSystem _transform
+Sub: TeleportActionEvent->OnTeleportAction
+## Public
+  bool TryTeleport(EntityUid user, EntityCoordinates target, bool stopBeingPulled = false, bool stopPulling = false) // Attempts to teleport user entity to target coordinates. Stops pulling or being pulled i...
+  bool IsDestinationBlocked(EntityUid user, MapCoordinates target, Angle rotation, FixturesComponent? fixtures = null, PhysicsComponent? physics = null) // Checks whether the entity would collide with another hard, collidable entity at the tar...
+## Internals
+  void OnTeleportAction(TeleportActionEvent args)

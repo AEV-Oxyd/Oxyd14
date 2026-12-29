@@ -1,0 +1,7 @@
+# FlingTowardStationSystem | Station
+Files:
+  [Shared] Content.Shared/Station/FlingTowardStationSystem.cs
+Deps: IGameTiming _timing, SharedPhysicsSystem _physics, SharedTransformSystem _transform, StationSystem _station
+Sub: [FlingTowardStationComponent] MapInitEvent->OnMapInit
+## Internals
+  void OnMapInit(Entity<FlingTowardStationComponent> ent, ref MapInitEvent args)

@@ -1,0 +1,8 @@
+# VoiceTriggerLockSystem (SharedVoiceTriggerLockSystem) | SecretLocks
+Files:
+  [Shared] Content.Shared/SecretLocks/SharedVoiceTriggerLockSystem.cs
+Deps: ItemToggleSystem _toggle
+Sub: [VoiceTriggerLockComponent] LockToggledEvent->OnLockToggled
+## Internals
+  void Initialize()
+  void OnLockToggled(Entity<VoiceTriggerLockComponent> ent, ref LockToggledEvent args)

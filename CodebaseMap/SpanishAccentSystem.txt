@@ -1,0 +1,8 @@
+# SpanishAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/SpanishAccentSystem.cs
+## Public
+  string Accentuate(string message, Entity<SpanishAccentComponent>? ent = null)
+## Internals
+  string InsertS(string message)
+  string ReplacePunctuation(string message)

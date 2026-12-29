@@ -1,0 +1,32 @@
+# ServerMultiZDebugMapSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Systems/ServerMultiZDebugMapSystem.cs
+Deps: AtmosphereSystem _atmos, GravitySystem _gravity, ITileDefinitionManager _tileDefs, MetaDataSystem _meta, PowerReceiverSystem _powerReceiver, ServerStationSystem _station, ServerZLevelsSystem _zLevels, SharedMapSystem _map, SharedTransformSystem _transform, SharedZLadderSystem _ladders, SharedZStairSystem _stairs, TurfSystem _turf
+Sub: MultiZGameMapLoadedEvent->OnMultiZGameMapLoaded, MultiZMapNetworkInitializedEvent->OnMultiZNetworkInitialized
+## Internals
+  void Initialize()
+  void OnMultiZGameMapLoaded(ref MultiZGameMapLoadedEvent args)
+  void OnMultiZNetworkInitialized(ref MultiZMapNetworkInitializedEvent args)
+  void BuildDeckLower(EntityUid gridUid, MapGridComponent grid)
+  void BuildDeckMain(EntityUid gridUid, MapGridComponent grid)
+  void BuildDeckUpper(EntityUid gridUid, MapGridComponent grid, EntityUid deck0Uid, MapGridComponent deck0Grid)
+  void BuildDeckRoof(EntityUid gridUid, MapGridComponent grid)
+  void FinalizeAtmosphereAndGravity(EntityUid assemblyUid)
+  void SetRoomAir(EntityUid gridUid, EntityUid? mapUid, Vector2i idx, bool pressurized)
+  bool IsLowerOpenPit(int x, int y)
+  bool IsMainOpenPit(int x, int y)
+  bool IsUpperWestOpenPit(int x, int y)
+  bool IsUpperSkylightOpening(int x, int y)
+  bool IsUpperAtriumOpening(int x, int y)
+  bool IsGlassWindowTile(int x, int y)
+  bool IsMainStairwellOpenTile(int x, int y)
+  bool IsUpperStairwellOpenTile(int x, int y)
+  bool IsMainRiserOpenTile(int x, int y)
+  bool IsUpperRiserOpenTile(int x, int y)
+  void BuildPerimeterWalls(EntityUid gridUid, bool skipNorthDoor, bool skipEastDoor)
+  void BuildWestAndEastPartitions(EntityUid gridUid, string nwDoorProto, string nwDoorName, string swDoorProto, string swDoorName, string eastDoorName)
+  void SpawnPitRailings(EntityUid gridUid, int pitMinX, int pitMaxX, int pitMinY, int pitMaxY, int? leaveSouthGapX)
+  EntityUid SpawnOnTile(EntityUid gridUid, string protoId, int x, int y, Angle rotation = default, string? customName = null)
+  void SpawnPoweredLight(EntityUid gridUid, int x, int y)
+  void ClearEntitiesOnTile(EntityUid gridUid, MapGridComponent grid, Vector2i tile, bool removeAirlocks, bool removeLights)
+  void RelinkAllStairsAndLadders(EntityUid gridNeg1, EntityUid grid0, EntityUid gridPos1, EntityUid gridPos2)

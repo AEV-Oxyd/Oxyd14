@@ -1,0 +1,7 @@
+# FaxVisualsSystem | Fax
+Files:
+  [Client] Content.Client/Fax/System/FaxVisualsSystem.cs
+Deps: AnimationPlayerSystem _player
+Sub: [FaxMachineComponent] AppearanceChangeEvent->OnAppearanceChanged
+## Internals
+  void OnAppearanceChanged(EntityUid uid, FaxMachineComponent component, ref AppearanceChangeEvent args)

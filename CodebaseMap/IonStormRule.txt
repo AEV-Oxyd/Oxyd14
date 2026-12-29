@@ -1,0 +1,6 @@
+# IonStormRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/IonStormRule.cs
+Deps: IonStormSystem _ionStorm
+## Internals
+  [protected] void Started(Entity<IonStormRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

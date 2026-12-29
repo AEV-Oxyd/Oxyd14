@@ -1,0 +1,35 @@
+# GasTileOverlaySystem (GasTileOverlaySystem, SharedGasTileOverlaySystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedGasTileOverlaySystem.cs
+  [Server] Content.Server/Atmos/EntitySystems/GasTileOverlaySystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/GasTileOverlaySystem.cs
+Deps: IConfigurationManager ConfMan, SharedAtmosphereSystem _atmosphere
+Sub: GasOverlayUpdateEvent->HandleGasOverlayUpdate, RoundRestartCleanupEvent->Reset, [GasTileOverlayComponent] ComponentGetState->OnGetState, [GasTileOverlayComponent] ComponentHandleState->OnHandleState, [GasTileOverlayComponent] ComponentStartup->OnStartup
+## Public
+[Shared]
+  Vector2i GetGasChunkIndices(Vector2i indices)
+[Server]
+  void Invalidate(Entity<GasTileOverlayComponent?> grid, Vector2i index)
+  GasOverlayData GetOverlayData(GasMixture? mixture)
+  void UpdateSessions()
+  void Reset(RoundRestartCleanupEvent ev)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetState(EntityUid uid, GasTileOverlayComponent component, ref ComponentGetState args)
+[Server]
+  void Initialize()
+  void OnStartup(EntityUid uid, GasTileOverlayComponent component, ComponentStartup args)
+  void Shutdown()
+  void OnPvsToggle(bool value)
+  void UpdateTickRate(float value)
+  void UpdateThresholds(int value)
+  void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
+  byte GetOpacity(float moles, float molesVisible, float molesVisibleMax)
+  bool UpdateChunkTile(GridAtmosphereComponent gridAtmosphere, GasOverlayChunk chunk, Vector2i index)
+  void UpdateOverlayData()
+  void Update(float frameTime)
+[Client]
+  void Initialize()
+  void OnHandleState(EntityUid gridUid, GasTileOverlayComponent comp, ref ComponentHandleState args)
+  void HandleGasOverlayUpdate(GasOverlayUpdateEvent ev)

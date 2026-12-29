@@ -1,0 +1,35 @@
+# ServerOxydGunSystem | _Oxyd/Guns
+Files:
+  [Server] Content.Server/_Oxyd/Guns/ServerOxydGunSystem.{cs, Effects.cs, Network.cs}
+Deps: IPlayerManager _playerManager, OxydLagCompensationSystem _lagComp, ServerOxydProjectileSystem _oxydProjectileSystem
+Sub: ClientSideDoneInterpretingFiremode->OnClientEndInterpret, ClientSideInterpretingFiremode->OnClientInterpret, FiremodeChangedEvent->OnClientFiremodeChange, FiremodeClientsideFiredEvent->OnClientFireGun, FiremodeMouseStatus->OnClientMouseInform, GunSafetyChangedEvent->OnClientSafetyChange, [OxydHandheldGunComponent] DroppedEvent->onDrop, [OxydMagazineComponent] MapInitEvent->onMagazineInitialized, [RecoilHandlerComponent] ComponentInit->onAddRecoil
+Raise: GunCompareFired
+## Public
+  bool InterpretStep(GunFiremodePrototype firemodePrototype, OxydGunEffect effect, Entity<OxydGunComponent> gun, EntityUid? shooter)
+  bool InterpretStep(GunFiremodePrototype firemodePrototype, GunEffectRepeatMouseHeld effect, Entity<OxydGunComponent> gun, EntityUid? shooter)
+  bool InterpretStep(GunFiremodePrototype firemodePrototype, GunEffectTryFireMouseDirection effect, Entity<OxydGunComponent> gun, EntityUid? shooter)
+  bool InterpretStep(GunFiremodePrototype firemodePrototype, GunEffectRepeat effect, Entity<OxydGunComponent> gun, EntityUid? shooter)
+  void updateMouseStat(OxydGunComponent gun, bool stat)
+  void OnClientMouseInform(FiremodeMouseStatus ev, EntitySessionEventArgs sessionArgs)
+  void DoNetMessage(FiremodeMouseStatus args, uint tickDiff)
+  void OnClientFiremodeChange(FiremodeChangedEvent ev, EntitySessionEventArgs arg)
+  void OnClientSafetyChange(GunSafetyChangedEvent ev, EntitySessionEventArgs arg)
+  void OnClientInterpret(ClientSideInterpretingFiremode args, EntitySessionEventArgs sessionArgs)
+  void DoNetMessage(ClientSideInterpretingFiremode args, uint tickDiff, ICommonSession player)
+  void OnClientEndInterpret(ClientSideDoneInterpretingFiremode args, EntitySessionEventArgs sessionArgs)
+  void DoNetMessage(ClientSideDoneInterpretingFiremode args, uint tickDiff)
+  void OnClientFireGun(FiremodeClientsideFiredEvent args, EntitySessionEventArgs sessionArgs)
+  void DoNetMessage(FiremodeClientsideFiredEvent args, uint tickDiff)
+  void doVisUpdate(EntityUid gun)
+  void onDrop(Entity<OxydHandheldGunComponent> ent, ref DroppedEvent args)
+  void onAddRecoil(Entity<RecoilHandlerComponent> ent, ref ComponentInit args)
+  bool ValidateUserPosition(Entity<OxydGunComponent> gun, EntityUid user)
+  bool ValidateFiringPosition(Entity<OxydGunComponent> gun, EntityUid user, MapCoordinates firingPos, GameTick clientTick) // Validates the client's firing position against the shooter's lag-compensated historical...
+  void onMagazineInitialized(Entity<OxydMagazineComponent> ent, ref MapInitEvent args)
+  void PunishChud(Entity<OxydGunComponent> target)
+  void TotalResync(Entity<OxydGunComponent> target)
+  List<Entity<OxydProjectileComponent>>? TryFireGunAt(Entity<OxydGunComponent> gun, EntityUid shooter, MapCoordinates targetCoordinates, MapCoordinates firingCoordinates, int shots = 1, uint baseProjectileId = 0, OxydLimb targetLimb = OxydLimb.Chest, EntityUid? aimedEntity = null)
+## Internals
+  bool TryValidateClientTick(GameTick clientTick, out uint ticksBehind)
+  void Initialize()
+  void Update(float frameTime)

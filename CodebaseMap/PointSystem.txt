@@ -1,0 +1,28 @@
+# PointSystem (PointSystem, SharedPointSystem) | Points
+Files:
+  [Shared] Content.Shared/Points/SharedPointSystem.cs
+  [Server] Content.Server/Points/PointSystem.cs
+  [Client] Content.Client/Points/PointSystem.cs
+Deps: CharacterInfoSystem _characterInfo, IPlayerManager _player, PvsOverrideSystem _pvsOverride
+Sub: GetCharacterInfoControlsEvent->OnGetCharacterInfoControls, [PointManagerComponent] AfterAutoHandleStateEvent->OnHandleState, [PointManagerComponent] ComponentStartup->OnStartup
+Raise: PlayerPointChangedEvent
+## Public
+[Shared]
+  void AdjustPointValue(NetUserId userId, FixedPoint2 value, EntityUid uid, PointManagerComponent? component = null) // Adds the specified point value to a player.
+  void SetPointValue(NetUserId userId, FixedPoint2 value, EntityUid uid, PointManagerComponent? component = null) // Sets the amount of points for a player
+  FixedPoint2 GetPointValue(NetUserId userId, EntityUid uid, PointManagerComponent? component = null) // Gets the amount of points for a given player
+  void EnsurePlayer(NetUserId userId, EntityUid uid, PointManagerComponent? component = null) // Ensures that a player is being tracked by the PointManager, giving them a default score...
+  FormattedMessage GetScoreboard(EntityUid uid, PointManagerComponent? component = null) // Returns a formatted message containing a ranking of all the currently online players an...
+[Server]
+  void AdjustPointValue(EntityUid user, FixedPoint2 value, EntityUid uid, PointManagerComponent? component, ActorComponent? actor = null) // Adds the specified point value to a player.
+  void SetPointValue(EntityUid user, FixedPoint2 value, EntityUid uid, PointManagerComponent? component, ActorComponent? actor = null) // Sets the amount of points for a player
+  FixedPoint2 GetPointValue(EntityUid user, EntityUid uid, PointManagerComponent? component, ActorComponent? actor = null) // Gets the amount of points for a given player
+  FormattedMessage GetScoreboard(EntityUid uid, PointManagerComponent? component = null)
+## Internals
+[Server]
+  void Initialize()
+  void OnStartup(EntityUid uid, PointManagerComponent component, ComponentStartup args)
+[Client]
+  void Initialize()
+  void OnHandleState(EntityUid uid, PointManagerComponent component, ref AfterAutoHandleStateEvent args)
+  void OnGetCharacterInfoControls(ref CharacterInfoSystem.GetCharacterInfoControlsEvent ev)

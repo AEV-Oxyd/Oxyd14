@@ -1,0 +1,24 @@
+# BundleSystem | _Oxyd/Framework
+Files:
+  [Shared] Content.Shared/_Oxyd/Framework/Bundles/BundleSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, IGameTiming timing, INetManager _network, IPrototypeManager _prototypes, IRobustRandom _random, OxydPredContainerSystem predcontainers, SharedContainerSystem _containers, SharedHandsSystem _hands, SharedInteractionSystem _interact, SharedItemSystem _item, SharedTransformSystem transform, ThrowingSystem throwing
+Sub: [BundableComponent] AfterInteractEvent->onUse, [BundleComponent] ComponentInit->OnInit, [BundleComponent] PredContInserted->OnInsert, [BundleComponent] PredContRemoved->OnRemove, [BundleComponent] PredContStateReset->OnStateReset, [BundleGenericInteractionComponent] AfterInteractEvent->onUseBundle, [BundleGenericInteractionComponent] ComponentStartup->initRandom, [BundleGenericInteractionComponent] ThrownEvent->onThrowBundle, [BundleGenericInteractionComponent] UseInHandEvent->onHandInteract
+## Public
+  void OnRemove(EntityUid uid, BundleComponent comp, PredContRemoved args)
+  void OnInsert(EntityUid uid, BundleComponent comp, PredContInserted args)
+  void OnStateReset(EntityUid uid, BundleComponent comp, PredContStateReset args)
+  void onHandInteract(Entity<BundleGenericInteractionComponent> ent, ref UseInHandEvent ev)
+  void initRandom(Entity<BundleGenericInteractionComponent> ent, ref ComponentStartup ev)
+  void onThrowBundle(EntityUid ent, BundleGenericInteractionComponent comp, ThrownEvent ev)
+  void onUse(Entity<BundableComponent> ent, ref AfterInteractEvent ev)
+  void onUseBundle(Entity<BundleGenericInteractionComponent> ent, ref AfterInteractEvent ev)
+  bool CanPlayerBundleItem(EntityUid user, EntityUid target)
+  bool CanFit(Entity<BundableComponent> ent, Entity<BundleComponent> bundle)
+  bool TryMerge(Entity<BundableComponent> ent, Entity<BundleComponent> bundle, EntityUid? actor = null)
+  void RemoveFromBundle(Entity<BundleComponent> bundle, Entity<BundableComponent> ent, EntityUid? actor = null)
+  void afterMerge(Entity<BundleComponent> bundle)
+  void afterRemove(Entity<BundleComponent> bundle)
+  void afterStateReset(Entity<BundleComponent> bundle)
+  EntityUid CreateBundle(Entity<BundableComponent> ent, EntityUid user)
+## Internals
+  void OnInit(Entity<BundleComponent> ent, ref ComponentInit args)

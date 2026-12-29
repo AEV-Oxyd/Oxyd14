@@ -1,0 +1,8 @@
+# LockingWhitelistSystem | Lock
+Files:
+  [Shared] Content.Shared/Lock/LockingWhitelistSystem.cs
+Deps: EntityWhitelistSystem _whitelistSystem, SharedPopupSystem _popupSystem
+Sub: [LockingWhitelistComponent] UserLockToggleAttemptEvent->OnUserLockToggleAttempt
+## Internals
+  void Initialize()
+  void OnUserLockToggleAttempt(Entity<LockingWhitelistComponent> ent, ref UserLockToggleAttemptEvent args)

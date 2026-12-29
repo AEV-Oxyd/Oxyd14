@@ -1,0 +1,19 @@
+# HijackBeaconSystem | HijackBeacon
+Files:
+  [Shared] Content.Shared/HijackBeacon/HijackBeaconSystem.cs
+Deps: AnchorableSystem _anchor, IGameTiming _gameTiming, SharedChatSystem _chat, SharedDoAfterSystem _doAfter, SharedPopupSystem _popup, SharedTransformSystem _transform, StationSystem _station
+Sub: [HijackBeaconComponent] AnchorStateChangedEvent->OnAnchorChanged, [HijackBeaconComponent] ExaminedEvent->OnExaminedEvent, [HijackBeaconComponent] HijackBeaconDeactivateDoAfterEvent->OnDeactivateDoAfter, [HijackBeaconComponent] UnanchorAttemptEvent->OnUnanchorAttempt
+Raise: HijackBeaconSuccessEvent
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnUnanchorAttempt(Entity<HijackBeaconComponent> entity, ref UnanchorAttemptEvent args)
+  void OnGetAltVerbs(Entity<HijackBeaconComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnExaminedEvent(Entity<HijackBeaconComponent> ent, ref ExaminedEvent args)
+  void OnDeactivateDoAfter(Entity<HijackBeaconComponent> ent, ref HijackBeaconDeactivateDoAfterEvent args)
+  void DeactivateBeacon(Entity<HijackBeaconComponent> ent)
+  void HijackFinish(Entity<HijackBeaconComponent> ent)
+  void DeactivateBeaconDoAfter(Entity<HijackBeaconComponent> beacon, EntityUid user)
+  void Anchor(Entity<HijackBeaconComponent> ent, TransformComponent? beaconXForm = null)
+  void Unanchor(Entity<HijackBeaconComponent> ent, TransformComponent? beaconXForm = null)
+  int GetRemainingTime(Entity<ActiveHijackBeaconComponent?> ent)

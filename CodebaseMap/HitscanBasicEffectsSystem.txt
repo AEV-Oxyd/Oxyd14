@@ -1,0 +1,8 @@
+# HitscanBasicEffectsSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Hitscan/Systems/HitscanBasicEffectsSystem.cs
+Deps: SharedColorFlashEffectSystem _color, SharedGunSystem _gun
+Sub: [HitscanBasicEffectsComponent] HitscanDamageDealtEvent->OnHitscanDamageDealt
+## Internals
+  void Initialize()
+  void OnHitscanDamageDealt(Entity<HitscanBasicEffectsComponent> ent, ref HitscanDamageDealtEvent args)

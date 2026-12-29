@@ -1,0 +1,8 @@
+# ItemTogglePointLightSystem | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/ItemTogglePointLightSystem.cs
+Deps: SharedHandheldLightSystem _handheldLight, SharedPointLightSystem _light
+Sub: [ItemTogglePointLightComponent] ItemToggledEvent->OnLightToggled
+## Internals
+  void Initialize()
+  void OnLightToggled(Entity<ItemTogglePointLightComponent> ent, ref ItemToggledEvent args)

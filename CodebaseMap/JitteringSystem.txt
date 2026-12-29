@@ -1,0 +1,19 @@
+# JitteringSystem (JitteringSystem, SharedJitteringSystem) | Jittering
+Files:
+  [Shared] Content.Shared/Jittering/SharedJitteringSystem.cs
+  [Client] Content.Client/Jittering/JitteringSystem.cs
+Deps: AnimationPlayerSystem _animationPlayer, IGameTiming GameTiming, IRobustRandom _random, SpriteSystem _sprite, StatusEffectsSystem StatusEffects
+Sub: [JitteringComponent] AnimationCompletedEvent->OnAnimationCompleted, [JitteringComponent] ComponentShutdown->OnShutdown, [JitteringComponent] ComponentStartup->OnStartup, [JitteringComponent] RejuvenateEvent->OnRejuvenate
+## Public
+  void DoJitter(EntityUid uid, TimeSpan time, bool refresh, float amplitude = 10f, float frequency = 4f, bool forceValueChange = false, StatusEffectsComponent? status = null) // Applies a jitter effect to the specified entity. You can apply this to any entity whats...
+  void AddJitter(EntityUid uid, float amplitude = 10f, float frequency = 4f) // For non mobs.
+## Internals
+[Shared]
+  void Initialize()
+  void OnRejuvenate(EntityUid uid, JitteringComponent component, RejuvenateEvent args)
+[Client]
+  void Initialize()
+  void OnStartup(EntityUid uid, JitteringComponent jittering, ComponentStartup args)
+  void OnShutdown(EntityUid uid, JitteringComponent jittering, ref ComponentShutdown args)
+  void OnAnimationCompleted(EntityUid uid, JitteringComponent jittering, AnimationCompletedEvent args)
+  Animation GetAnimation(JitteringComponent jittering, SpriteComponent sprite)

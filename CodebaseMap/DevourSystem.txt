@@ -1,0 +1,13 @@
+# DevourSystem | Devour
+Files:
+  [Shared] Content.Shared/Devour/DevourSystem.cs
+Deps: BloodstreamSystem _bloodstreamSystem, EntityWhitelistSystem _whitelistSystem, SharedActionsSystem _actionsSystem, SharedAudioSystem _audioSystem, SharedContainerSystem _containerSystem, SharedDoAfterSystem _doAfterSystem, SharedPopupSystem _popupSystem
+Sub: [DevourerComponent] ComponentShutdown->OnShutdown, [DevourerComponent] ComponentStartup->OnStartup, [DevourerComponent] DevourActionEvent->OnDevourAction, [DevourerComponent] DevourDoAfterEvent->OnDoAfter, [DevourerComponent] GibbedBeforeDeletionEvent->OnGibContents, [DevourerComponent] MapInitEvent->OnInit
+## Internals
+  void Initialize()
+  void OnStartup(Entity<DevourerComponent> ent, ref ComponentStartup args)
+  void OnInit(Entity<DevourerComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<DevourerComponent> ent, ref ComponentShutdown args)
+  void OnDevourAction(Entity<DevourerComponent> ent, ref DevourActionEvent args)
+  void OnDoAfter(Entity<DevourerComponent> ent, ref DevourDoAfterEvent args)
+  void OnGibContents(Entity<DevourerComponent> ent, ref GibbedBeforeDeletionEvent args)

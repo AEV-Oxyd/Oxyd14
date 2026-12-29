@@ -1,0 +1,19 @@
+# MappingSystem | Mapping
+Files:
+  [Server] Content.Server/Mapping/MappingSystem.cs
+  [Client] Content.Client/Mapping/MappingSystem.cs
+Deps: IConfigurationManager _cfg, IConsoleHost _conHost, IGameTiming _timing, IPlacementManager _placementMan, IResourceCache _resources, IResourceManager _resMan, ITileDefinitionManager _tileMan, MapLoaderSystem _loader, MetaDataSystem _metaData, ServerZLevelsSystem _zLevels, SharedActionsSystem _actions, SharedMapSystem _map
+Sub: FillActionSlotEvent->OnFillActionSlot, StartPlacementActionEvent->OnStartPlacementAction
+## Public
+  void ToggleAutosave(EntityUid uid, string? path=null)
+## Internals
+[Server]
+  void Initialize()
+  void SetAutosaveEnabled(bool b)
+  void Update(float frameTime)
+  TimeSpan CalculateNextTime()
+  double ReadableTimeLeft(EntityUid uid)
+[Client]
+  void Initialize()
+  void OnFillActionSlot(FillActionSlotEvent args)
+  void OnStartPlacementAction(StartPlacementActionEvent args)

@@ -1,0 +1,17 @@
+# ForensicScannerSystem (SharedForensicScannerSystem) | Forensics
+Files:
+  [Shared] Content.Shared/Forensics/Systems/SharedForensicScannerSystem.cs
+Deps: ForensicsSystem _forensicsSystem, IGameTiming _gameTiming, MetaDataSystem _metaData, PaperSystem _paperSystem, SharedAudioSystem _audioSystem, SharedDoAfterSystem _doAfterSystem, SharedHandsSystem _handsSystem, SharedPopupSystem _popupSystem, SharedUserInterfaceSystem _uiSystem, TagSystem _tag
+Sub: [ForensicScannerComponent] AfterAutoHandleStateEvent->OnScannerUpdate, [ForensicScannerComponent] AfterInteractEvent->OnAfterInteract, [ForensicScannerComponent] AfterInteractUsingEvent->OnAfterInteractUsing, [ForensicScannerComponent] BeforeActivatableUIOpenEvent->OnBeforeActivatableUIOpen, [ForensicScannerComponent] ForensicScannerClearMessage->OnClear, [ForensicScannerComponent] ForensicScannerDoAfterEvent->OnDoAfter, [ForensicScannerComponent] ForensicScannerPrintMessage->OnPrint, [ForensicScannerComponent] GetVerbsEvent<UtilityVerb>->OnUtilityVerb
+## Internals
+  void OnScannerUpdate(Entity<ForensicScannerComponent> scanner, ref AfterAutoHandleStateEvent args)
+  void UpdateUi(Entity<ForensicScannerComponent> scanner)
+  void OnDoAfter(Entity<ForensicScannerComponent> scanner, ref ForensicScannerDoAfterEvent args)
+  void StartScan(Entity<ForensicScannerComponent> scanner, EntityUid user, EntityUid target)
+  void OnUtilityVerb(Entity<ForensicScannerComponent> scanner, ref GetVerbsEvent<UtilityVerb> args)
+  void OnAfterInteract(Entity<ForensicScannerComponent> scanner, ref AfterInteractEvent args)
+  void OnAfterInteractUsing(Entity<ForensicScannerComponent> scanner, ref AfterInteractUsingEvent args)
+  void OnBeforeActivatableUIOpen(Entity<ForensicScannerComponent> scanner, ref BeforeActivatableUIOpenEvent args)
+  void OpenUserInterface(EntityUid user, Entity<ForensicScannerComponent> scanner)
+  void OnPrint(Entity<ForensicScannerComponent> scanner, ref ForensicScannerPrintMessage args)
+  void OnClear(Entity<ForensicScannerComponent> scanner, ref ForensicScannerClearMessage args)

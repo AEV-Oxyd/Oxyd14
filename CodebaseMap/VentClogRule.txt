@@ -1,0 +1,6 @@
+# VentClogRule | StationEvents
+Files:
+  [Server] Content.Server/StationEvents/Events/VentClogRule.cs
+Deps: SmokeSystem _smoke
+## Internals
+  [protected] void Started(Entity<VentClogRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)

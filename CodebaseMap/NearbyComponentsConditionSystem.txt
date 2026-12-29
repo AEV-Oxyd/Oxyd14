@@ -1,0 +1,6 @@
+# NearbyComponentsConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Generic/NearbyComponentsConditionSystem.cs
+Deps: EntityLookupSystem _lookup, SharedTransformSystem _transform
+## Internals
+  [protected] void Condition(Entity<TransformComponent> entity, ref EntityConditionEvent<NearbyComponentsCondition> args)

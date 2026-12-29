@@ -1,0 +1,8 @@
+# NPCPointCommandSystem | NPC
+Files:
+  [Server] Content.Server/NPC/Systems/NPCPointCommandSystem.cs
+Deps: HTNSystem _htn
+## Public
+  void CommandFollowers(HashSet<EntityUid> followers, EntityUid target) // Commands followers to attack the target.
+  void ResetPlan(HTNComponent htn) // Forces the NPC to replan immediately.
+  void ClearTarget(HashSet<EntityUid> followers) // Clears the ordered target and forces followers to replan.

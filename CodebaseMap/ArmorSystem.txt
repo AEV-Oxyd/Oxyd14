@@ -1,0 +1,16 @@
+# ArmorSystem (ArmorSystem, SharedArmorSystem) | Armor
+Files:
+  [Shared] Content.Shared/Armor/SharedArmorSystem.cs
+  [Server] Content.Server/Armor/ArmorSystem.cs
+Deps: ExamineSystemShared _examine
+Sub: [ArmorComponent] PriceCalculationEvent->GetArmorPrice
+Raise: ArmorExamineEvent
+## Internals
+[Shared]
+  void Initialize()
+  void OnCoefficientQuery(Entity<ArmorComponent> ent, ref InventoryRelayedEvent<CoefficientQueryEvent> args)
+  void OnArmorVerbExamine(EntityUid uid, ArmorComponent component, GetVerbsEvent<ExamineVerb> args)
+  FormattedMessage GetArmorExamine(DamageModifierSet armorModifiers)
+[Server]
+  void Initialize()
+  void GetArmorPrice(EntityUid uid, ArmorComponent component, ref PriceCalculationEvent args)

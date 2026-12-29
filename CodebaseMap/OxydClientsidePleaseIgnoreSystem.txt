@@ -1,0 +1,12 @@
+# OxydClientsidePleaseIgnoreSystem | _Oxyd/Frameworks
+Files:
+  [Client] Content.Client/_Oxyd/Frameworks/OxydClientsidePleaseIgnoreSystem.cs
+Deps: IPlayerManager _playerManager, SpriteSystem _sprite
+Sub: [ClientsidePleaseIgnoreComponent] AfterAutoHandleStateEvent->OnIgnoreAfterState, [ClientsidePleaseIgnoreComponent] ComponentStartup->OnIgnoreStartup
+## Public
+  bool shouldIgnore(EntityUid uid)
+## Internals
+  void Initialize()
+  void OnIgnoreStartup(Entity<ClientsidePleaseIgnoreComponent> ent, ref ComponentStartup args)
+  void OnIgnoreAfterState(Entity<ClientsidePleaseIgnoreComponent> ent, ref AfterAutoHandleStateEvent args)
+  void TryHide(Entity<ClientsidePleaseIgnoreComponent> obj)

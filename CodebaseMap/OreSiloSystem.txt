@@ -1,0 +1,22 @@
+# OreSiloSystem (OreSiloSystem, SharedOreSiloSystem) | Materials
+Files:
+  [Shared] Content.Shared/Materials/OreSilo/SharedOreSiloSystem.cs
+  [Server] Content.Server/Materials/OreSiloSystem.cs
+Deps: EntityLookupSystem _entityLookup, NavMapSystem _navMap, PvsOverrideSystem _pvsOverride, SharedMaterialStorageSystem _materialStorage, SharedPowerReceiverSystem _powerReceiver, SharedTransformSystem _transform, SharedUserInterfaceSystem _userInterface
+Queries: OreSiloClientComponent _clientQuery
+Sub: [OreSiloClientComponent] ComponentShutdown->OnClientShutdown, [OreSiloClientComponent] ConsumeStoredMaterialsEvent->OnConsumeStoredMaterials, [OreSiloClientComponent] GetStoredMaterialsEvent->OnGetStoredMaterials, [OreSiloComponent] ComponentShutdown->OnSiloShutdown, [OreSiloComponent] ToggleOreSiloClientMessage->OnToggleOreSiloClient
+## Public
+  [protected] void UpdateOreSiloUi(Entity<OreSiloComponent> ent)
+  bool CanTransmitMaterials(Entity<OreSiloComponent?, TransformComponent?> silo, EntityUid client) // Checks if a given client fulfills the criteria to link/receive materials from an ore silo.
+## Internals
+[Shared]
+  void Initialize()
+  void OnToggleOreSiloClient(Entity<OreSiloComponent> ent, ref ToggleOreSiloClientMessage args)
+  void OnBoundUIOpened(Entity<OreSiloComponent> ent, ref BoundUIOpenedEvent args)
+  void OnSiloShutdown(Entity<OreSiloComponent> ent, ref ComponentShutdown args)
+  void OnGetStoredMaterials(Entity<OreSiloClientComponent> ent, ref GetStoredMaterialsEvent args)
+  void OnConsumeStoredMaterials(Entity<OreSiloClientComponent> ent, ref ConsumeStoredMaterialsEvent args)
+  void OnClientShutdown(Entity<OreSiloClientComponent> ent, ref ComponentShutdown args)
+[Server]
+  [protected] void UpdateOreSiloUi(Entity<OreSiloComponent> ent)
+  void Update(float frameTime)

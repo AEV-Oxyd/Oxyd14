@@ -1,0 +1,6 @@
+# XAEChargeBatterySystem | Xenoarchaeology
+Files:
+  [Server] Content.Server/Xenoarchaeology/Artifact/XAE/XAEChargeBatterySystem.cs
+Deps: BatterySystem _battery, EntityLookupSystem _lookup
+## Internals
+  [protected] void OnActivated(Entity<XAEChargeBatteryComponent> ent, ref XenoArtifactNodeActivatedEvent args)

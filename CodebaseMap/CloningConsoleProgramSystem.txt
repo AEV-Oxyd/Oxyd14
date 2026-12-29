@@ -1,0 +1,17 @@
+# CloningConsoleProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/CloningConsoleProgramSystem.cs
+Deps: CloningConsoleSystem _cloningConsole, CloningPodSystem _cloningPod, ComputerRateLimitSystem _rateLimit, IPlayerManager _playerManager, NetworkRouterSystem _router, OxydComputerSystem _computer, PowerReceiverSystem _power, SharedMindSystem _mindSystem, SharedUserInterfaceSystem _ui
+Queries: ActiveCloningPodComponent _activePodQuery, CloningConsoleComponent _cloningQuery, CloningPodComponent _podQuery, MedicalScannerComponent _scannerQuery, MobStateComponent _mobStateQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: CloningConsoleUpdatedEvent->OnCloningConsoleUpdated, [CloningConsoleProgramComponent] ProgramActivatedEvent->OnActivated, [CloningConsoleProgramComponent] ProgramStartupEvent->OnStartup
+## Internals
+  void Initialize()
+  void OnStartup(Entity<CloningConsoleProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<CloningConsoleProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnCloningConsoleUpdated(CloningConsoleUpdatedEvent ev)
+  void OnBuiOpened(Entity<CloningConsoleProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<CloningConsoleProgramComponent> ent, ref CloningConsoleProgramActionMessage args)
+  List<(EntityUid Uid, CloningPodComponent Comp, bool IsNetworked)> CollectCandidatePods(EntityUid compUid, CloningConsoleComponent console)
+  bool TryResolveTargetPod(EntityUid compUid, CloningConsoleComponent console, CloningConsoleProgramComponent comp, out EntityUid podUid, out CloningPodComponent podComp, out bool isNetworked)
+  void UpdateUi(EntityUid progUid, EntityUid compUid, CloningConsoleProgramComponent comp)
+  ClonerStatus EvaluateScannerStatus(CloningConsoleComponent console)

@@ -1,0 +1,8 @@
+# LoadMapRuleSystem | GameTicking
+Files:
+  [Server] Content.Server/GameTicking/Rules/LoadMapRuleSystem.cs
+Deps: GridPreloaderSystem _gridPreloader, MapLoaderSystem _mapLoader, MapSystem _map, TransformSystem _transform
+Raise: RuleLoadedGridsEvent
+## Internals
+  [protected] void Added(Entity<LoadMapRuleComponent, GameRuleComponent> ent, ref GameRuleAddedEvent args)
+  void AssertPreloadedGridIsNull(LoadMapRuleComponent loadMap)

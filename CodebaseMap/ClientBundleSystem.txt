@@ -1,0 +1,8 @@
+# ClientBundleSystem | _Oxyd/Frameworks
+Files:
+  [Client] Content.Client/_Oxyd/Frameworks/Bundle/ClientBundleSystem.cs
+Deps: BundleVisualiserSystem visualizer
+## Public
+  void afterMerge(Entity<BundleComponent> bundle)
+  void afterRemove(Entity<BundleComponent> bundle)
+  void afterStateReset(Entity<BundleComponent> bundle)

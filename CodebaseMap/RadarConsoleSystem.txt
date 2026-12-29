@@ -1,0 +1,13 @@
+# RadarConsoleSystem (RadarConsoleSystem, SharedRadarConsoleSystem) | Shuttles
+Files:
+  [Shared] Content.Shared/Shuttles/Systems/SharedRadarConsoleSystem.cs
+  [Server] Content.Server/Shuttles/Systems/RadarConsoleSystem.cs
+Deps: ShuttleConsoleSystem _console, UserInterfaceSystem _uiSystem
+Sub: [RadarConsoleComponent] ComponentStartup->OnRadarStartup
+## Public
+  [protected] void UpdateState(EntityUid uid, RadarConsoleComponent component)
+  void SetRange(EntityUid uid, float value, RadarConsoleComponent component)
+## Internals
+  void Initialize()
+  void OnRadarStartup(EntityUid uid, RadarConsoleComponent component, ComponentStartup args)
+  [protected] void UpdateState(EntityUid uid, RadarConsoleComponent component)

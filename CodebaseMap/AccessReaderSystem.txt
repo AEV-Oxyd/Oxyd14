@@ -1,0 +1,63 @@
+# AccessReaderSystem | Access
+Files:
+  [Shared] Content.Shared/Access/Systems/AccessReaderSystem.cs
+Deps: EmagSystem _emag, GameTicker _gameTicker, IGameTiming _gameTiming, IdentitySystem _identity, InventorySystem _inventorySystem, SharedContainerSystem _containerSystem, SharedHandsSystem _handsSystem, StationRecordsSystem _recordsSystem, TagSystem _tag
+Sub: [AccessReaderComponent] AccessReaderConfigurationAttemptEvent->OnConfigurationAttempt, [AccessReaderComponent] CheckUserHasLockAccessEvent->OnCheckLockAccess, [AccessReaderComponent] ComponentGetState->OnGetState, [AccessReaderComponent] ComponentHandleState->OnHandleState, [AccessReaderComponent] ExaminedEvent->OnExamined, [AccessReaderComponent] FindAvailableLocksEvent->OnFindAvailableLocks, [AccessReaderComponent] GotEmaggedEvent->OnEmagged, [AccessReaderComponent] LinkAttemptEvent->OnLinkAttempt, [AccessReaderComponent] MapInitEvent->OnMapInit
+Raise: AccessReaderConfigurationChangedEvent, GetAccessTagsEvent
+## Public
+  bool IsAllowed(EntityUid user, EntityUid target, AccessReaderComponent? reader = null) // Searches the source for access tags then compares it with the all targets accesses to s...
+  bool GetMainAccessReader(EntityUid uid, [NotNullWhen(true)] out Entity<AccessReaderComponent>? ent) // Searches an entity for an access reader. This is either the entity itself or an entity...
+  bool IsAllowed(ICollection<ProtoId<AccessLevelPrototype>> access, ICollection<StationRecordKey> stationKeys, EntityUid target, AccessReaderComponent reader) // Check whether the given access permissions satisfy an access reader's requirements.
+  bool AreAccessTagsAllowed(ICollection<ProtoId<AccessLevelPrototype>> accessTags, AccessReaderComponent reader) // Compares the given tags with the readers access list to see if it is allowed.
+  bool AreStationRecordKeysAllowed(ICollection<StationRecordKey> keys, AccessReaderComponent reader) // Compares the given stationrecordkeys with the accessreader to see if it is allowed.
+  HashSet<EntityUid> FindPotentialAccessItems(EntityUid uid) // Finds all the items that could potentially give access to an entity.
+  ICollection<ProtoId<AccessLevelPrototype>> FindAccessTags(EntityUid uid, HashSet<EntityUid>? items = null) // Finds the access tags on an entity.
+  bool FindStationRecordKeys(EntityUid uid, out ICollection<StationRecordKey> recordKeys, HashSet<EntityUid>? items = null) // Finds any station record keys on an entity.
+  void TrySetAccesses(Entity<AccessReaderComponent> ent, List<HashSet<ProtoId<AccessLevelPrototype>>> accesses) // Tries to replace the access permissions in an entity's AccessLists with a supplied list.
+  void TrySetAccesses(Entity<AccessReaderComponent> ent, List<ProtoId<AccessLevelPrototype>> accesses)
+  void TryAddAccesses(Entity<AccessReaderComponent> ent, List<HashSet<ProtoId<AccessLevelPrototype>>> accesses) // Tries to add a collection of access permissions to an access reader entity's AccessLists
+  void TryAddAccesses(Entity<AccessReaderComponent> ent, List<ProtoId<AccessLevelPrototype>> accesses)
+  void TryAddAccess(Entity<AccessReaderComponent> ent, HashSet<ProtoId<AccessLevelPrototype>> access) // Tries to add an access permission to an access reader entity's AccessLists
+  void TryAddAccess(Entity<AccessReaderComponent> ent, ProtoId<AccessLevelPrototype> access)
+  void TryRemoveAccesses(Entity<AccessReaderComponent> ent, List<HashSet<ProtoId<AccessLevelPrototype>>> accesses) // Tries to remove a collection of access permissions from an access reader entity's Acces...
+  void TryRemoveAccesses(Entity<AccessReaderComponent> ent, List<ProtoId<AccessLevelPrototype>> accesses)
+  void TryRemoveAccess(Entity<AccessReaderComponent> ent, HashSet<ProtoId<AccessLevelPrototype>> access) // Tries to removes an access permission from an access reader entity's AccessLists
+  void TryRemoveAccess(Entity<AccessReaderComponent> ent, ProtoId<AccessLevelPrototype> access)
+  void SetAccessKeys(Entity<AccessReaderComponent> ent, HashSet<StationRecordKey> keys) // Replaces all access keys on an access reader with those from a supplied list.
+  void AddAccessKey(Entity<AccessReaderComponent> ent, StationRecordKey key) // Adds an access key to an access reader.
+  void RemoveAccessKey(Entity<AccessReaderComponent> ent, StationRecordKey key) // Removes an access key from an access reader.
+  void SetDenyTags(Entity<AccessReaderComponent> ent, HashSet<ProtoId<AccessLevelPrototype>> tags) // Replaces all deny tags on an access reader with those from a supplied list.
+  void AddDenyTag(Entity<AccessReaderComponent> ent, ProtoId<AccessLevelPrototype> tag) // Adds a tag to an access reader that will be used to deny access.
+  void RemoveDenyTag(Entity<AccessReaderComponent> ent, ProtoId<AccessLevelPrototype> tag) // Removes a tag from an access reader that denied a user access.
+  void SetLoggingActive(Entity<AccessReaderComponent> ent, bool enabled) // Enables/disables the logging of access attempts on an access reader entity.
+  bool FindAccessItemsInventory(EntityUid uid, out HashSet<EntityUid> items) // Searches an entity's hand and ID slot for any contained items.
+  void LogAccess(Entity<AccessReaderComponent> ent, EntityUid accessor) // Logs an access for a specific entity.
+  void LogAccess(Entity<AccessReaderComponent> ent, string name, TimeSpan? accessTime = null, bool force = false) // Logs an access with a predetermined name
+## Internals
+  void Initialize()
+  void OnMapInit(Entity<AccessReaderComponent> ent, ref MapInitEvent args)
+  void OnExamined(Entity<AccessReaderComponent> ent, ref ExaminedEvent args)
+  void OnGetState(EntityUid uid, AccessReaderComponent component, ref ComponentGetState args)
+  void OnHandleState(EntityUid uid, AccessReaderComponent component, ref ComponentHandleState args)
+  void OnLinkAttempt(EntityUid uid, AccessReaderComponent component, ref LinkAttemptEvent args)
+  void OnEmagged(EntityUid uid, AccessReaderComponent reader, ref GotEmaggedEvent args)
+  void OnConfigurationAttempt(Entity<AccessReaderComponent> ent, ref AccessReaderConfigurationAttemptEvent args)
+  void OnFindAvailableLocks(Entity<AccessReaderComponent> ent, ref FindAvailableLocksEvent args)
+  void OnCheckLockAccess(Entity<AccessReaderComponent> ent, ref CheckUserHasLockAccessEvent args)
+  bool IsAllowedInternal(ICollection<ProtoId<AccessLevelPrototype>> access, ICollection<StationRecordKey> stationKeys, AccessReaderComponent reader)
+  void FindAccessTagsItem(EntityUid uid, ref HashSet<ProtoId<AccessLevelPrototype>>? tags, ref bool owned)
+  void ClearAccesses(Entity<AccessReaderComponent> ent)
+  void SetAccesses(Entity<AccessReaderComponent> ent, List<HashSet<ProtoId<AccessLevelPrototype>>> accesses)
+  void SetAccesses(Entity<AccessReaderComponent> ent, List<ProtoId<AccessLevelPrototype>> accesses)
+  void AddAccesses(Entity<AccessReaderComponent> ent, List<HashSet<ProtoId<AccessLevelPrototype>>> accesses)
+  void AddAccesses(Entity<AccessReaderComponent> ent, List<ProtoId<AccessLevelPrototype>> accesses)
+  void AddAccess(Entity<AccessReaderComponent> ent, HashSet<ProtoId<AccessLevelPrototype>> access, bool dirty = true)
+  void AddAccess(Entity<AccessReaderComponent> ent, ProtoId<AccessLevelPrototype> access, bool dirty = true)
+  void RemoveAccesses(Entity<AccessReaderComponent> ent, List<HashSet<ProtoId<AccessLevelPrototype>>> accesses)
+  void RemoveAccesses(Entity<AccessReaderComponent> ent, List<ProtoId<AccessLevelPrototype>> accesses)
+  void RemoveAccess(Entity<AccessReaderComponent> ent, HashSet<ProtoId<AccessLevelPrototype>> access, bool dirty = true)
+  void RemoveAccess(Entity<AccessReaderComponent> ent, ProtoId<AccessLevelPrototype> access, bool dirty = true)
+  bool CanConfigureAccessReader(Entity<AccessReaderComponent> ent)
+  bool FindAccessTagsItem(EntityUid uid, out HashSet<ProtoId<AccessLevelPrototype>> tags)
+  bool FindStationRecordKeyItem(EntityUid uid, [NotNullWhen(true)] out StationRecordKey? key)
+  List<string> GetLocalizedAccessNames(List<HashSet<ProtoId<AccessLevelPrototype>>> accessLists)

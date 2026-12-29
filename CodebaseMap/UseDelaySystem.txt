@@ -1,0 +1,18 @@
+# UseDelaySystem | Timing
+Files:
+  [Shared] Content.Shared/Timing/Systems/UseDelaySystem.{cs, API.cs}
+Deps: IGameTiming _gameTiming, MetaDataSystem _metadata
+Sub: [UseDelayComponent] ComponentGetState->OnDelayGetState, [UseDelayComponent] ComponentHandleState->OnDelayHandleState, [UseDelayComponent] EntityUnpausedEvent->OnUnpaused, [UseDelayComponent] MapInitEvent->OnMapInit
+## Public
+  void SetLength(Entity<UseDelayComponent?> delayed, TimeSpan length, string id = DefaultId) // Sets the Delay Duration of the specified delayID. If the delayID doesn't exist, it'll b...
+  bool IsDelayed(Entity<UseDelayComponent?> delayed, string id = DefaultId) // Checks whether the entity currently has an active delay with the specified ID.
+  bool CancelDelay(Entity<UseDelayComponent> delayed, string id = DefaultId) // Cancels an active delay with the specified delayID.
+  bool TryGetDelayInfo(Entity<UseDelayComponent?> delayed, [NotNullWhen(true)] out UseDelayInfo? info, string id = DefaultId) // Tries to get info about the delay with the specified ID. See UseDelayInfo.
+  bool GetLastActiveDelay(Entity<UseDelayComponent> delayed, out UseDelayInfo info) // Returns the info about the last ending, active delay.
+  bool TryResetDelay(Entity<UseDelayComponent?> delayed, bool checkDelayed = false, string id = DefaultId) // Try to reset the specified delay of the entity.
+  void ResetAllDelays(Entity<UseDelayComponent> ent) // Resets all delays on the entity.
+## Internals
+  void OnDelayHandleState(Entity<UseDelayComponent> ent, ref ComponentHandleState args)
+  void OnDelayGetState(Entity<UseDelayComponent> ent, ref ComponentGetState args)
+  void OnMapInit(Entity<UseDelayComponent> ent, ref MapInitEvent args)
+  void OnUnpaused(Entity<UseDelayComponent> ent, ref EntityUnpausedEvent args)

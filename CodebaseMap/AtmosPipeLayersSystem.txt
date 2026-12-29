@@ -1,0 +1,30 @@
+# AtmosPipeLayersSystem (AtmosPipeLayersSystem, SharedAtmosPipeLayersSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedAtmosPipeLayersSystem.cs
+  [Server] Content.Server/Atmos/EntitySystems/AtmosPipeLayersSystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/AtmosPipeLayersSystem.cs
+Deps: IReflectionManager _reflection, IResourceCache _resourceCache, NodeGroupSystem _nodeGroup, PipeRestrictOverlapSystem _pipeRestrictOverlap, SharedAppearanceSystem _appearance, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedToolSystem _tool, SharedTransformSystem _xform, SpriteSystem _sprite
+Sub: [AtmosPipeLayersComponent] AppearanceChangeEvent->OnAppearanceChange, [AtmosPipeLayersComponent] ComponentInit->OnInit, [AtmosPipeLayersComponent] ExaminedEvent->OnExamined, [AtmosPipeLayersComponent] InteractUsingEvent->OnInteractUsing, [AtmosPipeLayersComponent] TrySetNextPipeLayerCompletedEvent->OnSetNextPipeLayerCompleted, [AtmosPipeLayersComponent] TrySettingPipeLayerCompletedEvent->OnSettingPipeLayerCompleted, [AtmosPipeLayersComponent] UseInHandEvent->OnUseInHandEvent
+Raise: BeforeUnanchoredEvent, UserUnanchoredEvent
+## Public
+[Shared]
+  void SetNextPipeLayer(Entity<AtmosPipeLayersComponent> ent, EntityUid? user = null, EntityUid? used = null) // Increments an entity's pipe layer by 1, wrapping around to 0 if the max pipe layer is r...
+  void SetPipeLayer(Entity<AtmosPipeLayersComponent> ent, AtmosPipeLayer layer, EntityUid? user = null, EntityUid? used = null) // Sets an entity's pipe layer to a specified value
+[Server]
+  void SetPipeLayer(Entity<AtmosPipeLayersComponent> ent, AtmosPipeLayer layer, EntityUid? user = null, EntityUid? used = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamined(Entity<AtmosPipeLayersComponent> ent, ref ExaminedEvent args)
+  void OnGetVerb(Entity<AtmosPipeLayersComponent> ent, ref GetVerbsEvent<Verb> args)
+  void OnInteractUsing(Entity<AtmosPipeLayersComponent> ent, ref InteractUsingEvent args)
+  void OnUseInHandEvent(Entity<AtmosPipeLayersComponent> ent, ref UseInHandEvent args)
+  void OnSetNextPipeLayerCompleted(Entity<AtmosPipeLayersComponent> ent, ref TrySetNextPipeLayerCompletedEvent args)
+  void OnSettingPipeLayerCompleted(Entity<AtmosPipeLayersComponent> ent, ref TrySettingPipeLayerCompletedEvent args)
+  bool TryGetHeldTool(EntityUid user, ProtoId<ToolQualityPrototype> toolQuality, [NotNullWhen(true)] out Entity<ToolComponent>? heldTool)
+  string GetPipeLayerName(AtmosPipeLayer layer)
+[Server]
+  void Initialize()
+  void OnInit(Entity<AtmosPipeLayersComponent> ent, ref ComponentInit args)
+[Client]
+  void OnAppearanceChange(Entity<AtmosPipeLayersComponent> ent, ref AppearanceChangeEvent args)

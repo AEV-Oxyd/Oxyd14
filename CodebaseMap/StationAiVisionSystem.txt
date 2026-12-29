@@ -1,0 +1,15 @@
+# StationAiVisionSystem | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/StationAi/StationAiVisionSystem.cs
+Deps: EntityLookupSystem _lookup, IParallelManager _parallel, SharedMapSystem _maps, SharedPowerReceiverSystem _power, SharedTransformSystem _xforms
+Queries: OccluderComponent _occluderQuery
+## Public
+  bool IsAccessible(Entity<BroadphaseComponent, MapGridComponent> grid, Vector2i tile, float expansionSize = 8.5f, bool fastPath = false) // Returns whether a tile is accessible based on vision.
+  void GetView(Entity<BroadphaseComponent, MapGridComponent> grid, Box2Rotated worldBounds, HashSet<Vector2i> visibleTiles, float expansionSize = 8.5f) // Gets a byond-equivalent for tiles in the specified worldAABB.
+## Internals
+  void Initialize()
+  bool IsOccluded(Entity<BroadphaseComponent, MapGridComponent> grid, Vector2i tile)
+  int GetMaxDelta(Vector2i tile, Vector2i center)
+  int GetSumDelta(Vector2i tile, Vector2i center)
+  bool CheckNeighborsVis(Dictionary<Vector2i, int> vis, Vector2i index, int d)
+  bool IsCorner(HashSet<Vector2i> tiles, HashSet<Vector2i> blocked, Dictionary<Vector2i, int> vis1, Vector2i index, Vector2i delta)

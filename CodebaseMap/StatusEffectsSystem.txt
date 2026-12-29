@@ -1,0 +1,60 @@
+# StatusEffectsSystem | StatusEffect
+Files:
+  [Shared] Content.Shared/StatusEffect/StatusEffectsSystem.cs, Content.Shared/StatusEffectNew/StatusEffectSystem.{API.cs, Relay.cs}, Content.Shared/StatusEffectNew/StatusEffectsSystem.cs
+Deps: AlertsSystem _alertsSystem, EntityWhitelistSystem _whitelist, IGameTiming _gameTiming/_timing, SharedContainerSystem _container
+Queries: StatusEffectComponent _effectQuery, StatusEffectContainerComponent _containerQuery
+Sub: [StatusEffectContainerComponent] AccentGetEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] BeforeAlertSeverityCheckEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] BeforeEquippingHandEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] BeforeForceSayEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] BeforeTargetHandcuffedEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] BleedModifierEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] CanSeeAttemptEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] CatchAttemptEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] ComponentInit->OnStatusContainerInit, [StatusEffectContainerComponent] ComponentShutdown->OnStatusContainerShutdown, [StatusEffectContainerComponent] DamageModifyEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] EmoteActionEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] EmoteEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] EntInsertedIntoContainerMessage->OnEntityInserted, [StatusEffectContainerComponent] EntRemovedFromContainerMessage->OnEntityRemoved, [StatusEffectContainerComponent] ExaminedEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] FlashAttemptEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] GetMetabolicMultiplierEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] LocalPlayerAttachedEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] LocalPlayerDetachedEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] MobStateChangedEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] ModifySlowOnDamageSpeedEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] RefreshFrictionModifiersEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] RefreshMovementSpeedModifiersEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] RefreshNameModifiersEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] RefreshNightVisionEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] RefreshPressureImmunityEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] RefreshStaminaCritThresholdEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] RefreshStealthEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] RejuvenateEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] SelfBeforeClimbEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] SelfBeforeDefibrillatorZapsEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] SelfBeforeGunShotEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] SelfBeforeInjectEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] SpeakAttemptEvent->RelayStatusEffectEvent, [StatusEffectContainerComponent] StandUpAttemptEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] StunEndAttemptEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] TargetHandcuffedEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] TileFrictionEvent->RefRelayStatusEffectEvent, [StatusEffectContainerComponent] UpdateCanMoveEvent->RelayStatusEffectEvent, [StatusEffectsComponent] ComponentGetState->OnGetState, [StatusEffectsComponent] ComponentHandleState->OnHandleState, [StatusEffectsComponent] RejuvenateEvent->OnRejuvenate
+Raise: BeforeOldStatusEffectAddedEvent, StatusEffectAddedEvent, StatusEffectEndedEvent, StatusEffectStartTimeUpdatedEvent
+## Public
+  bool TryAddStatusEffect<T>(EntityUid uid, string key, TimeSpan time, bool refresh, StatusEffectsComponent? status = null) where T : IComponent, new() // Tries to add a status effect to an entity, with a given component added as well.
+  bool TryAddStatusEffect(EntityUid uid, string key, TimeSpan time, bool refresh, string component, StatusEffectsComponent? status = null)
+  bool TryAddStatusEffect(EntityUid uid, string key, TimeSpan time, bool refresh, StatusEffectsComponent? status = null, TimeSpan? startTime = null) // Tries to add a status effect to an entity with a certain timer.
+  bool TryRemoveStatusEffect(EntityUid uid, string key, StatusEffectsComponent? status = null, bool remComp = true) // Attempts to remove a status effect from an entity.
+  bool TryRemoveAllStatusEffects(EntityUid uid, StatusEffectsComponent? status = null) // Tries to remove all status effects from a given entity.
+  bool HasStatusEffect(EntityUid uid, string key, StatusEffectsComponent? status = null) // Returns whether a given entity has the status effect active.
+  bool CanApplyEffect(EntityUid uid, string key, StatusEffectsComponent? status = null) // Returns whether a given entity can have a given effect applied to it.
+  bool TryAddTime(EntityUid uid, string key, TimeSpan time, StatusEffectsComponent? status = null) // Tries to add to the timer of an already existing status effect.
+  bool TryRemoveTime(EntityUid uid, string key, TimeSpan time, StatusEffectsComponent? status = null) // Tries to remove time from the timer of an already existing status effect.
+  bool TrySetTime(EntityUid uid, string key, TimeSpan time, StatusEffectsComponent? status = null) // Use if you want to set a cooldown directly.
+  bool TryGetTime(EntityUid uid, string key, [NotNullWhen(true)] out (TimeSpan, TimeSpan)? time, StatusEffectsComponent? status = null) // Gets the cooldown for a given status effect on an entity.
+  bool TryAddStatusEffectDuration(EntityUid target, EntProtoId effectProto, [NotNullWhen(true)] out EntityUid? statusEffect, TimeSpan? duration, TimeSpan? delay = null) // Increments duration of status effect by duration. Tries to add status effect if it is n...
+  bool TryAddStatusEffectDuration(EntityUid target, EntProtoId effectProto, TimeSpan? duration, TimeSpan? delay = null)
+  bool TrySetStatusEffectDuration(EntityUid target, EntProtoId effectProto, [NotNullWhen(true)] out EntityUid? statusEffect, TimeSpan? duration = null, TimeSpan? delay = null) // Sets duration of status effect by duration. Tries to add status effect if it is not yet...
+  bool TrySetStatusEffectDuration(EntityUid target, EntProtoId effectProto, TimeSpan? duration = null, TimeSpan? delay = null)
+  bool TryUpdateStatusEffectDuration(EntityUid target, EntProtoId effectProto, [NotNullWhen(true)] out EntityUid? statusEffect, TimeSpan? duration = null, TimeSpan? delay = null) // Updates duration of effect to larger value between provided duration and current effect...
+  bool TryUpdateStatusEffectDuration(EntityUid target, EntProtoId effectProto, TimeSpan? duration = null, TimeSpan? delay = null)
+  bool TryRemoveStatusEffect(EntityUid target, EntProtoId effectProto) // Attempts to remove a status effect from an entity. Returns True if the status effect ex...
+  bool HasStatusEffect(EntityUid target, EntProtoId effectProto) // Checks whether the specified entity is under a specific status effect.
+  bool TryGetStatusEffect(EntityUid target, EntProtoId effectProto, [NotNullWhen(true)] out EntityUid? effect) // Attempting to retrieve the EntityUid of a status effect from an entity.
+  bool TryGetTime(EntityUid uid, EntProtoId effectProto, out (EntityUid EffectEnt, TimeSpan? EndEffectTime, TimeSpan? StartEffectTime) time, StatusEffectContainerComponent? container = null) // Attempting to retrieve the time of a status effect from an entity.
+  bool TryGetMaxTime<T>(EntityUid uid, out (EntityUid EffectEnt, TimeSpan? EndEffectTime) time) // Attempts to get the maximum time left for a given Status Effect Component, returns fals...
+  bool TryAddTime(EntityUid uid, EntProtoId effectProto, TimeSpan? time) // Attempts to edit the remaining time for a status effect on an entity. No effect (return...
+  bool TryRemoveTime(EntityUid uid, EntProtoId effectProto, TimeSpan? time) // A method which specifically removes time from a status effect, or removes the status ef...
+  bool TrySetTime(EntityUid uid, EntProtoId effectProto, TimeSpan? time) // Attempts to set the end time for an existing status effect on an entity (as in the exac...
+  bool TrySetDuration(EntityUid uid, EntProtoId effectProto, TimeSpan? duration) // Attempts to set a new duration for an existing status effect on an entity. Does nothing...
+  bool HasEffectComp<T>(EntityUid? target) // Checks if the specified component is present on any of the entity's status effects.
+  bool TryEffectsWithComp<T>(EntityUid? target, [NotNullWhen(true)] out HashSet<Entity<T, StatusEffectComponent>>? effects) // Returns all status effects that have the specified component.
+  bool TryGetEffectsEndTimeWithComp<T>(EntityUid? target, out TimeSpan? endTime) // Helper function for calculating how long it takes for all effects with a particular com...
+  IEnumerable<Entity<StatusEffectComponent>> EnumerateStatusEffects(Entity<StatusEffectContainerComponent?> container) // Enumerates through and returns all status effects on an entity
+  IEnumerable<Entity<StatusEffectComponent, T>> EnumerateStatusEffects<T>(Entity<StatusEffectContainerComponent?> container) // Enumerates through all status effects on an entity. Returning those with a {T} status e...
+  IEnumerable<Entity<StatusEffectComponent, T>> EnumerateStatusEffects<T>(Entity<StatusEffectContainerComponent?> container, EntityQuery<T> query)
+  bool CanAddStatusEffect(EntityUid uid, EntProtoId effectProto)
+## Internals
+  void Initialize()
+  void Update(float frameTime)
+  void OnGetState(EntityUid uid, StatusEffectsComponent component, ref ComponentGetState args)
+  void OnHandleState(EntityUid uid, StatusEffectsComponent component, ref ComponentHandleState args)
+  void OnRejuvenate(EntityUid uid, StatusEffectsComponent component, RejuvenateEvent args)
+  void InitializeRelay()
+  void OnStatusContainerInit(Entity<StatusEffectContainerComponent> ent, ref ComponentInit args)
+  void OnStatusContainerShutdown(Entity<StatusEffectContainerComponent> ent, ref ComponentShutdown args)
+  void OnEntityInserted(Entity<StatusEffectContainerComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnEntityRemoved(Entity<StatusEffectContainerComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnRejuvenate(Entity<RejuvenateRemovedStatusEffectComponent> ent, ref StatusEffectRelayedEvent<RejuvenateEvent> args)
+  bool TryApplyStatusEffect(Entity<StatusEffectComponent> statusEffectEnt)
+  bool TryAddStatusEffect(EntityUid target, EntProtoId effectProto, [NotNullWhen(true)] out EntityUid? statusEffect, TimeSpan? duration = null, TimeSpan? delay = null)
+  void UpdateStatusEffectTime(Entity<StatusEffectComponent?> effect, TimeSpan? duration)
+  void UpdateStatusEffectDelay(Entity<StatusEffectComponent?> effect, TimeSpan? delay)
+  void AddStatusEffectTime(Entity<StatusEffectComponent?> effect, TimeSpan? delta)
+  void SetStatusEffectEndTime(Entity<StatusEffectComponent?> ent, TimeSpan? endTime)
+  void SetStatusEffectStartTime(Entity<StatusEffectComponent?> ent, TimeSpan startTime)

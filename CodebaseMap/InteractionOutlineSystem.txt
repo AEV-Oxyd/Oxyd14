@@ -1,0 +1,19 @@
+# InteractionOutlineSystem | Outline
+Files:
+  [Client] Content.Client/Outline/InteractionOutlineSystem.cs
+Deps: IConfigurationManager _configManager, IInputManager _inputManager, IPlayerManager _playerManager, IPrototypeManager _prototype, IStateManager _stateManager, IUserInterfaceManager _uiManager, SharedInteractionSystem _interactionSystem, SpriteSystem _sprite
+Queries: InteractionOutlineComponent _outlineQuery, SpriteComponent _spriteQuery
+Sub: [InteractionOutlineComponent] BeforePostShaderRenderEvent->OnBeforePostShaderRender, [InteractionOutlineComponent] ComponentShutdown->OnShutdown
+## Public
+  void SetCvarEnabled(bool cvarEnabled)
+  void SetEnabled(bool enabled)
+## Internals
+  void Shutdown()
+  void Initialize()
+  void OnShutdown(Entity<InteractionOutlineComponent> ent, ref ComponentShutdown args)
+  void FrameUpdate(float frameTime)
+  void RemoveOutline(EntityUid uid)
+  void ClearOutline()
+  void SetPostShader(EntityUid uid, bool inInteractionRange)
+  ShaderInstance GetShader(bool inRange)
+  void OnBeforePostShaderRender(Entity<InteractionOutlineComponent> ent, ref BeforePostShaderRenderEvent args)

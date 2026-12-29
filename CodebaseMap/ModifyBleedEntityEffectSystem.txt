@@ -1,0 +1,6 @@
+# ModifyBleedEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/ModifyBleedEntityEffectSystem.cs
+Deps: BloodstreamSystem _bloodstream
+## Internals
+  [protected] void Effect(Entity<BloodstreamComponent> entity, ref EntityEffectEvent<ModifyBleed> args)

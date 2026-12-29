@@ -1,0 +1,32 @@
+# ExamineSystem | Examine
+Files:
+  [Server] Content.Server/Examine/ExamineSystem.cs
+  [Client] Content.Client/Examine/ExamineSystem.cs
+Deps: IEyeManager _eyeManager, IPlayerManager _playerManager, IUserInterfaceManager _userInterfaceManager, SpriteSystem _sprite, VerbSystem _verbSystem
+Sub: ExamineInfoResponseMessage->OnExamineInfoResponse, RequestExamineInfoMessage->ExamineInfoRequest, [ItemComponent] DroppedEvent->OnExaminedItemDropped
+Raise: ClientExaminedEvent, ExamineInfoResponseMessage, RequestExamineInfoMessage
+## Public
+[Server]
+  void SendExamineTooltip(EntityUid player, EntityUid target, FormattedMessage message, bool getVerbs, bool centerAtCursor)
+[Client]
+  bool CanExamine(EntityUid examiner, MapCoordinates target, Ignored? predicate = null, EntityUid? examined = null, ExaminerComponent? examinerComp = null)
+  void SendExamineTooltip(EntityUid player, EntityUid target, FormattedMessage message, bool getVerbs, bool centerAtCursor)
+  void OpenTooltip(EntityUid player, EntityUid target, bool centeredOnCursor=true, bool openAtOldTooltip=true, bool knowTarget = true) // Opens the tooltip window and sets spriteview/name/etc, but does not fill it with inform...
+  void UpdateTooltipInfo(EntityUid player, EntityUid target, FormattedMessage message, List<Verb>? verbs=null, bool getVerbs = true) // Fills the examine tooltip with a message and buttons if applicable.
+  void VerbButtonPressed(BaseButton.ButtonEventArgs obj) // Handler for the OnClick Event of a Verb Button.
+  void DoExamine(EntityUid entity, bool centeredOnCursor = true, EntityUid? userOverride = null) // Open and fills by query to server an examine menu with the correct tooltip and menu items.
+## Internals
+[Server]
+  void Initialize()
+  void ExamineInfoRequest(ExamineSystemMessages.RequestExamineInfoMessage request, EntitySessionEventArgs eventArgs)
+[Client]
+  void Initialize()
+  void OnExaminedItemDropped(EntityUid item, ItemComponent comp, DroppedEvent args)
+  void Update(float frameTime)
+  void Shutdown()
+  Box2Rotated GetMainViewportWorldBounds()
+  bool HandleExamine(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  void AddExamineVerb(GetVerbsEvent<ExamineVerb> args)
+  void OnExamineInfoResponse(ExamineSystemMessages.ExamineInfoResponseMessage ev)
+  void AddVerbsToTooltip(IEnumerable<Verb> verbs)
+  void CloseTooltip()

@@ -1,0 +1,41 @@
+# JukeboxSystem (JukeboxSystem, SharedJukeboxSystem) | Audio
+Files:
+  [Shared] Content.Shared/Audio/Jukebox/SharedJukeboxSystem.cs
+  [Server] Content.Server/Audio/Jukebox/JukeboxSystem.cs
+  [Client] Content.Client/Audio/Jukebox/JukeboxSystem.cs
+Deps: AnimationPlayerSystem _animationPlayer, AppearanceSystem _appearanceSystem, SharedAppearanceSystem _appearanceSystem, SharedAudioSystem Audio, SharedUserInterfaceSystem _uiSystem, SpriteSystem _sprite
+Sub: [JukeboxComponent] AfterAutoHandleStateEvent->OnJukeboxAfterState, [JukeboxComponent] AnimationCompletedEvent->OnAnimationCompleted, [JukeboxComponent] AppearanceChangeEvent->OnAppearanceChange, [JukeboxComponent] ComponentInit->OnComponentInit, [JukeboxComponent] ComponentShutdown->OnComponentShutdown, [JukeboxComponent] JukeboxPauseMessage->OnJukeboxPause, [JukeboxComponent] JukeboxPlayingMessage->OnJukeboxPlay, [JukeboxComponent] JukeboxSelectedMessage->OnJukeboxSelected, [JukeboxComponent] JukeboxSetTimeMessage->OnJukeboxSetTime, [JukeboxComponent] JukeboxStopMessage->OnJukeboxStop, [JukeboxComponent] PowerChangedEvent->OnPowerChanged
+## Public
+[Shared]
+  bool IsPlaying(Entity<JukeboxComponent?> entity) // Returns whether or not the given jukebox is currently playing a song.
+[Server]
+  void SetSelectedTrack(Entity<JukeboxComponent?> ent, ProtoId<JukeboxPrototype> track) // Set the selected track of the jukebox to the specified prototype.
+  bool TryPlay(Entity<JukeboxComponent?> ent) // Attempts to play the jukebox's current selected track.
+  void Stop(Entity<JukeboxComponent?> entity) // Stops any track that may currently be playing.
+  void Pause(Entity<JukeboxComponent?> entity) // Pauses any track that may currently be playing.
+  void SetTime(Entity<JukeboxComponent?> entity, float songTime) // Sets the playback position within the current audio track.
+## Internals
+[Server]
+  void Initialize()
+  void OnComponentInit(Entity<JukeboxComponent> ent, ref ComponentInit args)
+  void OnJukeboxPlay(Entity<JukeboxComponent> ent, ref JukeboxPlayingMessage args)
+  void OnJukeboxPause(Entity<JukeboxComponent> ent, ref JukeboxPauseMessage args)
+  void OnJukeboxSetTime(Entity<JukeboxComponent> ent, ref JukeboxSetTimeMessage args)
+  void OnPowerChanged(Entity<JukeboxComponent> entity, ref PowerChangedEvent args)
+  void OnJukeboxStop(Entity<JukeboxComponent> entity, ref JukeboxStopMessage args)
+  void OnJukeboxSelected(EntityUid uid, JukeboxComponent component, JukeboxSelectedMessage args)
+  void Update(float frameTime)
+  void OnComponentShutdown(Entity<JukeboxComponent> ent, ref ComponentShutdown args)
+  void DirectSetVisualState(EntityUid uid, JukeboxVisualState state)
+  void TryUpdateVisualState(Entity<JukeboxComponent?> ent)
+[Client]
+  void Initialize()
+  void Shutdown()
+  void OnProtoReload(PrototypesReloadedEventArgs obj)
+  void OnJukeboxAfterState(Entity<JukeboxComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnAnimationCompleted(EntityUid uid, JukeboxComponent component, AnimationCompletedEvent args)
+  void OnAppearanceChange(EntityUid uid, JukeboxComponent component, ref AppearanceChangeEvent args)
+  void UpdateAppearance(Entity<SpriteComponent> entity, JukeboxVisualState visualState, JukeboxComponent component)
+  void PlayAnimation(EntityUid uid, JukeboxVisualLayers layer, string? state, float animationTime, SpriteComponent sprite)
+  Animation GetAnimation(JukeboxVisualLayers layer, string state, float animationTime)
+  void SetLayerState(JukeboxVisualLayers layer, string? state, Entity<SpriteComponent> sprite)

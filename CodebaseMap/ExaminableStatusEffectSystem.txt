@@ -1,0 +1,7 @@
+# ExaminableStatusEffectSystem | StatusEffectNew
+Files:
+  [Shared] Content.Shared/StatusEffectNew/ExaminableStatusEffectSystem.cs
+Deps: MobStateSystem _mobState
+Sub: [ExaminableStatusEffectComponent] StatusEffectRelayedEvent<ExaminedEvent>->OnExaminedEvent
+## Internals
+  void OnExaminedEvent(Entity<ExaminableStatusEffectComponent> ent, ref StatusEffectRelayedEvent<ExaminedEvent> args)

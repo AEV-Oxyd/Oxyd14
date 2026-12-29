@@ -1,0 +1,16 @@
+# ToggleableGhostRoleSystem | Ghost
+Files:
+  [Server] Content.Server/Ghost/Roles/ToggleableGhostRoleSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedMindSystem _mind, SharedPopupSystem _popup
+Sub: [ToggleableGhostRoleComponent] ExaminedEvent->OnExamined, [ToggleableGhostRoleComponent] MindAddedMessage->OnMindAdded, [ToggleableGhostRoleComponent] MindRemovedMessage->OnMindRemoved, [ToggleableGhostRoleComponent] UseInHandEvent->OnUseInHand
+## Public
+  void ActivateGhostRole(Entity<ToggleableGhostRoleComponent?> ent)
+  void Wipe(EntityUid uid) // If there is a player present, kicks it out. If not, prevents future ghosts taking it. N...
+## Internals
+  void Initialize()
+  void OnUseInHand(EntityUid uid, ToggleableGhostRoleComponent component, UseInHandEvent args)
+  void OnExamined(EntityUid uid, ToggleableGhostRoleComponent component, ExaminedEvent args)
+  void OnMindAdded(EntityUid uid, ToggleableGhostRoleComponent pai, MindAddedMessage args)
+  void OnMindRemoved(EntityUid uid, ToggleableGhostRoleComponent component, MindRemovedMessage args)
+  void UpdateAppearance(EntityUid uid, ToggleableGhostRoleStatus status)
+  void AddWipeVerb(EntityUid uid, ToggleableGhostRoleComponent component, GetVerbsEvent<ActivationVerb> args)

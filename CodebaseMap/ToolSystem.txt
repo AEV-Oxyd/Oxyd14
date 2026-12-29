@@ -1,0 +1,51 @@
+# ToolSystem (SharedToolSystem, ToolSystem) | Tools
+Files:
+  [Shared] Content.Shared/Tools/Systems/SharedToolSystem.{cs, MultipleTool.cs, Tile.cs, Welder.cs}
+  [Client] Content.Client/Tools/ToolSystem.cs
+Deps: IGameTiming _timing, INetManager _net, ISharedAdminLogManager AdminLogger, ITileDefinitionManager _tileDefManager, ItemToggleSystem ItemToggle, SharedAudioSystem _audioSystem, SharedDoAfterSystem _doAfterSystem, SharedInteractionSystem InteractionSystem, SharedMapSystem _maps, SharedPopupSystem _popup, SharedSolutionContainerSystem SolutionContainerSystem, SharedTransformSystem _transformSystem, SpriteSystem _sprite, TileSystem _tiles, TurfSystem _turfs
+Sub: [MultipleToolComponent] ActivateInWorldEvent->OnMultipleToolActivated, [MultipleToolComponent] AfterAutoHandleStateEvent->OnMultipleToolHandleState, [MultipleToolComponent] ComponentStartup->OnMultipleToolStartup, [ToolComponent] ExaminedEvent->OnExamine, [ToolComponent] ToolDoAfterEvent->OnDoAfter, [ToolTileCompatibleComponent] AfterInteractEvent->OnToolTileAfterInteract, [ToolTileCompatibleComponent] TileToolDoAfterEvent->OnToolTileComplete, [WelderComponent] AfterInteractEvent->OnWelderAfterInteract, [WelderComponent] ExaminedEvent->OnWelderExamine, [WelderComponent] ItemToggleActivateAttemptEvent->OnActivateAttempt, [WelderComponent] ItemToggledEvent->OnToggle, [WelderComponent] MapInitEvent->OnWelderInit, [WelderComponent] ToolDoAfterEvent->OnWelderDoAfter
+Raise: OxydToolGetModifiersEvent, ToolUseAttemptEvent, ToolUserAttemptUseEvent
+## Public
+[Shared]
+  void InitializeMultipleTool()
+  bool CycleMultipleTool(EntityUid uid, MultipleToolComponent? multiple = null, EntityUid? user = null)
+  void SetMultipleTool(EntityUid uid, MultipleToolComponent? multiple = null, ToolComponent? tool = null, bool playSound = false, EntityUid? user = null)
+  void InitializeTile()
+  bool TryDeconstructWithToolQualities(TileRef tileRef, HashSet<ProtoId<ToolQualityPrototype>> withToolQualities)
+  void InitializeWelder()
+  void TurnOn(Entity<WelderComponent> entity, EntityUid? user)
+  void TurnOff(Entity<WelderComponent> entity, EntityUid? user)
+  (FixedPoint2 fuel, FixedPoint2 capacity) GetWelderFuelAndCapacity(EntityUid uid, WelderComponent? welder = null, SolutionManagerComponent? solutionContainer = null)
+  void PlayToolSound(EntityUid uid, ToolComponent tool, EntityUid? user)
+  bool UseTool(EntityUid tool, EntityUid user, EntityUid? target, float doAfterDelay, [ForbidLiteral] IEnumerable<ProtoId<ToolQualityPrototype>> toolQualitiesNeeded, DoAfterEvent doAfterEv, float fuel = 0, ToolComponent? toolComponent = null) // Attempts to use a tool on some entity, which will start a DoAfter. Returns true if an i...
+  bool UseTool(EntityUid tool, EntityUid user, EntityUid? target, TimeSpan delay, [ForbidLiteral] IEnumerable<ProtoId<ToolQualityPrototype>> toolQualitiesNeeded, DoAfterEvent doAfterEv, out DoAfterId? id, float fuel = 0, ToolComponent? toolComponent = null) // Attempts to use a tool on some entity, which will start a DoAfter. Returns true if an i...
+  bool UseTool(EntityUid tool, EntityUid user, EntityUid? target, float doAfterDelay, [ForbidLiteral] ProtoId<ToolQualityPrototype> toolQualityNeeded, DoAfterEvent doAfterEv, float fuel = 0, ToolComponent? toolComponent = null) // Attempts to use a tool on some entity, which will start a DoAfter. Returns true if an i...
+  string GetQualitiesText(IEnumerable<ProtoId<ToolQualityPrototype>> qualities, bool lowercase = false) // Method used to get the localized names of the quality prototypes.
+  bool HasQuality(EntityUid uid, [ForbidLiteral] string quality, ToolComponent? tool = null) // Whether a tool entity has the specified quality or not.
+  bool HasAllQualities(EntityUid uid, [ForbidLiteral] IEnumerable<ProtoId<ToolQualityPrototype>> qualities, ToolComponent? tool = null) // Whether a tool entity has all specified qualities or not.
+  void ChangeSpeedModifier(Entity<ToolComponent?> tool, float toolSpeedModifier) // Changes tool applying speed modifier.
+[Client]
+  void SetMultipleTool(EntityUid uid, MultipleToolComponent? multiple = null, ToolComponent? tool = null, bool playSound = false, EntityUid? user = null)
+## Internals
+[Shared]
+  void OnMultipleToolHandleState(EntityUid uid, MultipleToolComponent component, ref AfterAutoHandleStateEvent args)
+  void OnMultipleToolStartup(EntityUid uid, MultipleToolComponent multiple, ComponentStartup args)
+  void OnMultipleToolActivated(EntityUid uid, MultipleToolComponent multiple, ActivateInWorldEvent args)
+  void OnToolTileAfterInteract(Entity<ToolTileCompatibleComponent> ent, ref AfterInteractEvent args)
+  void OnToolTileComplete(Entity<ToolTileCompatibleComponent> ent, ref TileToolDoAfterEvent args)
+  bool UseToolOnTile(Entity<ToolTileCompatibleComponent?, ToolComponent?> ent, EntityUid user, EntityCoordinates clickLocation)
+  void OnWelderInit(Entity<WelderComponent> ent, ref MapInitEvent args)
+  void OnWelderExamine(Entity<WelderComponent> entity, ref ExaminedEvent args)
+  void OnWelderAfterInteract(Entity<WelderComponent> entity, ref AfterInteractEvent args)
+  void CanCancelWelderUse(Entity<WelderComponent> entity, EntityUid user, float requiredFuel, CancellableEntityEventArgs ev)
+  void OnWelderDoAfter(Entity<WelderComponent> ent, ref ToolDoAfterEvent args)
+  void OnToggle(Entity<WelderComponent> entity, ref ItemToggledEvent args)
+  void OnActivateAttempt(Entity<WelderComponent> entity, ref ItemToggleActivateAttemptEvent args)
+  void UpdateWelders()
+  void Initialize()
+  void OnDoAfter(EntityUid uid, ToolComponent tool, ToolDoAfterEvent args)
+  void OnExamine(Entity<ToolComponent> ent, ref ExaminedEvent args)
+  bool CanStartToolUse(EntityUid tool, EntityUid user, EntityUid? target, float fuel, IEnumerable<ProtoId<ToolQualityPrototype>> toolQualitiesNeeded, ToolComponent? toolComponent = null)
+  void Update(float frameTime)
+[Client]
+  void Initialize()

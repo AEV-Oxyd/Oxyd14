@@ -1,0 +1,22 @@
+# CloningPodSystem | Cloning
+Files:
+  [Server] Content.Server/Cloning/CloningPodSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, ChatSystem _chatSystem, CloningConsoleSystem _cloningConsoleSystem, CloningSystem _cloning, ContainerSystem _containerSystem, DamageableSystem _damageable, DeviceLinkSystem _signalSystem, EmagSystem _emag, EuiManager _euiManager, IConfigurationManager _configManager, IPlayerManager _playerManager, IRobustRandom _robustRandom, MaterialStorageSystem _material, MobStateSystem _mobStateSystem, PopupSystem _popupSystem, PowerReceiverSystem _powerReceiverSystem, PuddleSystem _puddleSystem, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedMindSystem _mindSystem, SharedTransformSystem _transformSystem
+Sub: RoundRestartCleanupEvent->Reset, [BeingClonedComponent] MindAddedMessage->HandleMindAdded, [CloningPodComponent] AnchorStateChangedEvent->OnAnchor, [CloningPodComponent] ComponentInit->OnComponentInit, [CloningPodComponent] ExaminedEvent->OnExamined, [CloningPodComponent] GotEmaggedEvent->OnEmagged, [CloningPodComponent] SinkPortDisconnectedEvent->OnPortDisconnected
+## Public
+  bool TryCloning(EntityUid uid, EntityUid bodyToClone, Entity<MindComponent> mindEnt, CloningPodComponent? clonePod, float failChanceModifier = 1)
+  void UpdateStatus(EntityUid podUid, CloningPodStatus status, CloningPodComponent cloningPod)
+  void Eject(EntityUid uid, CloningPodComponent? clonePod)
+  void Reset(RoundRestartCleanupEvent ev)
+## Internals
+  void Initialize()
+  void OnComponentInit(Entity<CloningPodComponent> ent, ref ComponentInit args)
+  [internal] void TransferMindToClone(EntityUid mindId, MindComponent mind)
+  void HandleMindAdded(EntityUid uid, BeingClonedComponent clonedComponent, MindAddedMessage message)
+  void OnPortDisconnected(Entity<CloningPodComponent> ent, ref SinkPortDisconnectedEvent args)
+  void OnAnchor(Entity<CloningPodComponent> ent, ref AnchorStateChangedEvent args)
+  void OnExamined(Entity<CloningPodComponent> ent, ref ExaminedEvent args)
+  void Update(float frameTime)
+  void OnEmagged(Entity<CloningPodComponent> ent, ref GotEmaggedEvent args)
+  void EndFailedCloning(EntityUid uid, CloningPodComponent clonePod)
+  void OnCloningPodComputerPacket(Entity<CloningPodComponent> ent, ref SignalReceivedEvent<ComputerPacket> args)

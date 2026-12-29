@@ -1,0 +1,9 @@
+# DisposalRouterSystem | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/Router/DisposalRouterSystem.cs
+Deps: DisposalTubeSystem _disposalTube, SharedAudioSystem _audio, SharedDisposalHolderSystem _disposalHolder
+Sub: [DisposalRouterComponent] GetDisposalsNextDirectionEvent->OnGetRouterNextDirection
+## Internals
+  void Initialize()
+  void OnGetRouterNextDirection(Entity<DisposalRouterComponent> ent, ref GetDisposalsNextDirectionEvent args)
+  void OnUiAction(Entity<DisposalRouterComponent> ent, ref DisposalRouterUiActionMessage msg)

@@ -1,0 +1,22 @@
+# LabelSystem | Labels
+Files:
+  [Shared] Content.Shared/Labels/EntitySystems/LabelSystem.cs
+Deps: ItemSlotsSystem _itemSlots, NameModifierSystem _nameModifier, SharedAppearanceSystem _appearance
+Sub: [LabelComponent] ComponentShutdown->OnLabelShutdown, [LabelComponent] ExaminedEvent->OnExamine, [LabelComponent] MapInitEvent->OnLabelCompMapInit, [LabelComponent] RefreshNameModifiersEvent->OnRefreshNameModifiers, [PaperLabelComponent] ComponentInit->OnComponentInit, [PaperLabelComponent] ComponentRemove->OnComponentRemove, [PaperLabelComponent] EntInsertedIntoContainerMessage->OnContainerModified, [PaperLabelComponent] EntRemovedFromContainerMessage->OnContainerModified, [PaperLabelComponent] ExaminedEvent->OnExamined
+## Public
+  void Label(EntityUid uid, string? text, MetaDataComponent? metadata = null, LabelComponent? label = null)
+  bool RemoveLabel(Entity<LabelComponent?> ent) // Removes the label from an entity.
+  string? GetLabelText(Entity<LabelComponent?> ent) // Returns the text of the label from an entity, or if it doesn't have a label.
+  bool HasLabel(EntityUid ent) // Returns true if an entity has a visible label.
+  bool TryGetLabel<T>(Entity<PaperLabelComponent?> ent, [NotNullWhen(true)] out Entity<T>? label) // Retrieves a label with the specified component from the default label Slot.
+## Internals
+  void Initialize()
+  void OnLabelCompMapInit(Entity<LabelComponent> ent, ref MapInitEvent args)
+  void OnLabelShutdown(Entity<LabelComponent> ent, ref ComponentShutdown args)
+  void OnExamine(Entity<LabelComponent> ent, ref ExaminedEvent args)
+  void OnRefreshNameModifiers(Entity<LabelComponent> entity, ref RefreshNameModifiersEvent args)
+  void OnComponentInit(Entity<PaperLabelComponent> ent, ref ComponentInit args)
+  void OnComponentRemove(Entity<PaperLabelComponent> ent, ref ComponentRemove args)
+  void OnExamined(Entity<PaperLabelComponent> ent, ref ExaminedEvent args)
+  void OnContainerModified(EntityUid uid, PaperLabelComponent label, ContainerModifiedMessage args)
+  void UpdateAppearance(Entity<PaperLabelComponent, AppearanceComponent?> ent)

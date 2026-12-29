@@ -1,0 +1,9 @@
+# LightningSparkingSystem | Tesla
+Files:
+  [Server] Content.Server/Tesla/EntitySystem/LightningSparkingSystem.cs
+Deps: IGameTiming _gameTiming, SharedAppearanceSystem _appearance
+Sub: [LightningSparkingComponent] HitByLightningEvent->OnHitByLightning
+## Internals
+  void Initialize()
+  void OnHitByLightning(Entity<LightningSparkingComponent> uid, ref HitByLightningEvent args)
+  void Update(float frameTime)

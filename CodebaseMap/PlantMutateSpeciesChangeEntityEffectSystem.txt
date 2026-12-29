@@ -1,0 +1,6 @@
+# PlantMutateSpeciesChangeEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantMutateSpeciesChangeEntityEffectSystem.cs
+Deps: IGameTiming _timing, PlantMutationSystem _mutation
+## Internals
+  [protected] void Effect(Entity<PlantDataComponent> entity, ref EntityEffectEvent<PlantMutateSpeciesChange> args)

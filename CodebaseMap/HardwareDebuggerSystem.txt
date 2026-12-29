@@ -1,0 +1,17 @@
+# HardwareDebuggerSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Tools/HardwareDebuggerSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, NetworkRouterSystem _router, OxydComputerSystem _computer, PvsOverrideSystem _pvsOverride, SharedContainerSystem _container, SharedFileSystemSystem _fileSystem, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui
+Sub: [HardwareDebuggerComponent] AfterInteractEvent->OnAfterInteract, [HardwareDebuggerComponent] BoundUIClosedEvent->OnUiClosed, [HardwareDebuggerComponent] ComponentShutdown->OnDebuggerShutdown
+## Public
+  void UpdateDebuggerUi(EntityUid dbgUid, HardwareDebuggerComponent comp)
+## Internals
+  void Initialize()
+  void OnAfterInteract(Entity<HardwareDebuggerComponent> ent, ref AfterInteractEvent args)
+  void OnDebuggerShutdown(Entity<HardwareDebuggerComponent> ent, ref ComponentShutdown args)
+  void OnUiClosed(Entity<HardwareDebuggerComponent> ent, ref BoundUIClosedEvent args)
+  void GrantDebuggerPvs(EntityUid dbgUid, ICommonSession session, EntityUid compUid)
+  void RevokeDebuggerPvs(EntityUid dbgUid, ICommonSession? specificSession = null)
+  void OnDisconnect(Entity<HardwareDebuggerComponent> ent, ref HardwareDebuggerDisconnectMessage args)
+  void OnCommand(Entity<HardwareDebuggerComponent> ent, ref HardwareDebuggerCommandMessage args)
+  void AppendHardwareReport(EntityUid compUid, OxydComputerComponent comp, List<string> history)

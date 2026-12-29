@@ -1,0 +1,6 @@
+# AliveAiTargetSystem | Objectives
+Files:
+  [Shared] Content.Shared/Objectives/Systems/AliveAiTargetSystem.cs
+Deps: MobStateSystem _mobState, SharedStationAiSystem _ai
+## Internals
+  [protected] bool ValidateEntity(Entity<StationAiCoreComponent, StationAiHolderComponent> entity, [NotNullWhen(true)] out Entity<MindComponent>? mind)

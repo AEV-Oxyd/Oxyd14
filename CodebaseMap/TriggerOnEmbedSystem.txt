@@ -1,0 +1,8 @@
+# TriggerOnEmbedSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnEmbedSystem.cs
+Sub: [TriggerOnEmbedComponent] EmbedEvent->OnEmbed, [TriggerOnUnembedComponent] EmbedDetachEvent->OnStopEmbed
+## Internals
+  void Initialize()
+  void OnEmbed(Entity<TriggerOnEmbedComponent> ent, ref EmbedEvent args)
+  void OnStopEmbed(Entity<TriggerOnUnembedComponent> ent, ref EmbedDetachEvent args)

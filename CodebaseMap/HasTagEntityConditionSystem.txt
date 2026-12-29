@@ -1,0 +1,6 @@
+# HasTagEntityConditionSystem | EntityConditions
+Files:
+  [Shared] Content.Shared/EntityConditions/Conditions/Tags/HasTagEntityConditionSystem.cs
+Deps: TagSystem _tag
+## Internals
+  [protected] void Condition(Entity<TagComponent> entity, ref EntityConditionEvent<TagCondition> args)

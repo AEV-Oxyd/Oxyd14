@@ -1,0 +1,26 @@
+# HeadsetSystem (HeadsetSystem, SharedHeadsetSystem) | Radio
+Files:
+  [Shared] Content.Shared/Radio/EntitySystems/SharedHeadsetSystem.cs
+  [Server] Content.Server/Radio/EntitySystems/HeadsetSystem.cs
+Deps: INetManager _netMan, RadioSystem _radio
+Sub: [HeadsetComponent] EmpPulseEvent->OnEmpPulse, [HeadsetComponent] EncryptionChannelsChangedEvent->OnKeysChanged, [HeadsetComponent] GotEquippedEvent->OnGotEquipped, [HeadsetComponent] GotUnequippedEvent->OnGotUnequipped, [HeadsetComponent] RadioReceiveEvent->OnHeadsetReceive, [WearingHeadsetComponent] EntitySpokeEvent->OnSpeak
+Raise: HeadsetRadioReceiveRelayEvent
+## Public
+[Shared]
+  [protected] void OnGotEquipped(EntityUid uid, HeadsetComponent component, GotEquippedEvent args)
+  [protected] void OnGotUnequipped(EntityUid uid, HeadsetComponent component, GotUnequippedEvent args)
+[Server]
+  void SetEnabled(EntityUid uid, bool value, HeadsetComponent? component = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnGetDefault(EntityUid uid, HeadsetComponent component, InventoryRelayedEvent<GetDefaultRadioChannelEvent> args)
+  void OnEmpPulse(Entity<HeadsetComponent> ent, ref EmpPulseEvent args)
+[Server]
+  void Initialize()
+  void OnKeysChanged(EntityUid uid, HeadsetComponent component, EncryptionChannelsChangedEvent args)
+  void UpdateRadioChannels(EntityUid uid, HeadsetComponent headset, EncryptionKeyHolderComponent? keyHolder = null)
+  void OnSpeak(EntityUid uid, WearingHeadsetComponent component, EntitySpokeEvent args)
+  [protected] void OnGotEquipped(EntityUid uid, HeadsetComponent component, GotEquippedEvent args)
+  [protected] void OnGotUnequipped(EntityUid uid, HeadsetComponent component, GotUnequippedEvent args)
+  void OnHeadsetReceive(EntityUid uid, HeadsetComponent component, ref RadioReceiveEvent args)

@@ -1,0 +1,5 @@
+# RemoveComponentsOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/ComponentsOnTriggerSystem.cs
+## Internals
+  [protected] void OnTrigger(Entity<RemoveComponentsOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

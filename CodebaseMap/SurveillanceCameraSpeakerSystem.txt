@@ -1,0 +1,9 @@
+# SurveillanceCameraSpeakerSystem | SurveillanceCamera
+Files:
+  [Server] Content.Server/SurveillanceCamera/Systems/SurveillanceCameraSpeakerSystem.cs
+Deps: ChatSystem _chatSystem, IGameTiming _gameTiming, SharedAudioSystem _audioSystem, SpeechSoundSystem _speechSound
+Sub: [SurveillanceCameraSpeakerComponent] SurveillanceCameraSpeechSendEvent->OnSpeechSent
+Raise: TransformSpeakerNameEvent
+## Internals
+  void Initialize()
+  void OnSpeechSent(EntityUid uid, SurveillanceCameraSpeakerComponent component, SurveillanceCameraSpeechSendEvent args)

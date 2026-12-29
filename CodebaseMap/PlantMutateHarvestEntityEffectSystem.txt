@@ -1,0 +1,6 @@
+# PlantMutateHarvestEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantMutateHarvestEntityEffectSystem.cs
+Deps: PlantHarvestSystem _plantHarvest
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<PlantMutateHarvest> args)

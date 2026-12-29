@@ -1,0 +1,10 @@
+# SpillWhenWornSystem | Fluids
+Files:
+  [Shared] Content.Shared/Fluids/EntitySystems/SpillWhenWornSystem.cs
+Deps: SharedPuddleSystem _puddle, SharedSolutionContainerSystem _solutionContainer
+Sub: [SpillWhenWornComponent] ClothingGotEquippedEvent->OnGotEquipped, [SpillWhenWornComponent] ClothingGotUnequippedEvent->OnGotUnequipped, [SpillWhenWornComponent] SolutionAccessAttemptEvent->OnSolutionAccessAttempt
+## Internals
+  void Initialize()
+  void OnGotEquipped(Entity<SpillWhenWornComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnGotUnequipped(Entity<SpillWhenWornComponent> ent, ref ClothingGotUnequippedEvent args)
+  void OnSolutionAccessAttempt(Entity<SpillWhenWornComponent> ent, ref SolutionAccessAttemptEvent args)

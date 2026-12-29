@@ -1,0 +1,7 @@
+# LinkedDeviceNetworkSystem | DeviceConfigurator
+Files:
+  [Shared] Content.Shared/DeviceConfigurator/Systems/LinkedDeviceNetworkSystem.cs
+Deps: DeviceListSystem _deviceList, NetworkConfiguratorSystem _configurator
+Sub: [LinkedDeviceNetworkComponent] ComponentShutdown->OnNetworkShutdown
+## Internals
+  void OnNetworkShutdown(Entity<LinkedDeviceNetworkComponent> ent, ref ComponentShutdown args)

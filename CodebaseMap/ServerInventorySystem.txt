@@ -1,0 +1,9 @@
+# ServerInventorySystem | Inventory
+Files:
+  [Server] Content.Server/Inventory/ServerInventorySystem.cs
+Sub: [InventoryComponent] BeforeExplodeEvent->OnExploded
+## Public
+  void TransferEntityInventories(Entity<InventoryComponent?> source, Entity<InventoryComponent?> target)
+## Internals
+  void Initialize()
+  void OnExploded(Entity<InventoryComponent> ent, ref BeforeExplodeEvent args)

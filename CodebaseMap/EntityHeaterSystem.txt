@@ -1,0 +1,20 @@
+# EntityHeaterSystem (EntityHeaterSystem, SharedEntityHeaterSystem) | Temperature
+Files:
+  [Shared] Content.Shared/Temperature/Systems/SharedEntityHeaterSystem.cs
+  [Server] Content.Server/Temperature/Systems/EntityHeaterSystem.cs
+Deps: SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedPowerReceiverSystem _receiver, TemperatureSystem _temperature
+Sub: [EntityHeaterComponent] ExaminedEvent->OnExamined, [EntityHeaterComponent] MapInitEvent->OnMapInit, [EntityHeaterComponent] PowerChangedEvent->OnPowerChanged
+## Public
+  [protected] void ChangeSetting(Entity<EntityHeaterComponent> ent, EntityHeaterSetting setting, EntityUid? user = null)
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamined(Entity<EntityHeaterComponent> ent, ref ExaminedEvent args)
+  void OnGetVerbs(Entity<EntityHeaterComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+  void OnPowerChanged(Entity<EntityHeaterComponent> ent, ref PowerChangedEvent args)
+  [protected] float SettingPower(EntityHeaterSetting setting, float max)
+[Server]
+  void Initialize()
+  void OnMapInit(Entity<EntityHeaterComponent> ent, ref MapInitEvent args)
+  void Update(float deltaTime)
+  [protected] void ChangeSetting(Entity<EntityHeaterComponent> ent, EntityHeaterSetting setting, EntityUid? user = null)

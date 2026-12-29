@@ -1,0 +1,7 @@
+# ShowMindShieldIconsSystem | Overlays
+Files:
+  [Client] Content.Client/Overlays/ShowMindShieldIconsSystem.cs
+Deps: MindShieldSystem _mindShield
+Sub: [StatusIconComponent] GetStatusIconsEvent->OnGetStatusIconsEvent
+## Internals
+  void OnGetStatusIconsEvent(Entity<StatusIconComponent> ent, ref GetStatusIconsEvent args)

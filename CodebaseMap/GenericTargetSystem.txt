@@ -1,0 +1,6 @@
+# GenericTargetSystem | Objectives
+Files:
+  [Shared] Content.Shared/Objectives/Systems/GenericTargetSystem.cs
+Deps: SharedEntityConditionsSystem _conditions
+## Internals
+  [protected] bool ValidEntity(EntityUid uid, EntityUid? exclude = null, params EntityCondition[] conditions)

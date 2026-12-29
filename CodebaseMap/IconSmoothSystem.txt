@@ -1,0 +1,47 @@
+# IconSmoothSystem | IconSmoothing
+Files:
+  [Client] Content.Client/IconSmoothing/IconSmoothSystem.cs
+Deps: SharedMapSystem _map, SpriteSystem _sprite
+Queries: IconSmoothComponent _iconSmoothQuery, IconSmoothGridComponent _iconSmoothGridQuery, MapGridComponent _mapGridQuery, SpriteComponent _spriteQuery
+Sub: [IconSmoothComponent] AnchorStateChangedEvent->OnAnchorChanged, [IconSmoothComponent] ComponentInit->OnStartup, [IconSmoothComponent] ComponentShutdown->OnShutdown, [IconSmoothGridComponent] ComponentRemove->OnIconSmoothGridShutdown
+## Public
+  void SetEnabled(Entity<IconSmoothComponent?> entity, bool enabled, bool update = true) // Enables or disables this IconSmoothComponent
+  void SetStateBase(Entity<IconSmoothComponent?> entity, int index, string state) // Sets the base state of a given ISpriteSmoothState at a given index
+  int CountTracked() // Debug method, counts the total number of tracked entities in the cache.
+## Internals
+  void Initialize()
+  void FrameUpdate(float frameTime)
+  void QueueUpdate(Entity<IconSmoothComponent> entity)
+  void CalculateNewSprite(Entity<IconSmoothComponent> entity)
+  void ApplyStates(Entity<IconSmoothComponent, SpriteComponent> entity)
+  void ApplyState<T>(Entity<SpriteComponent> entity, T smoothState)
+  void OnIconSmoothGridShutdown(Entity<IconSmoothGridComponent> entity, ref ComponentRemove args)
+  void OnAnchorChanged(Entity<IconSmoothComponent> entity, ref AnchorStateChangedEvent args)
+  void OnStartup(Entity<IconSmoothComponent> entity, ref ComponentInit args)
+  void OnShutdown(Entity<IconSmoothComponent> entity, ref ComponentShutdown args)
+  void StartupLayers(Entity<IconSmoothComponent> entity)
+  void UpdateNeighbors(Entity<IconSmoothComponent, TransformComponent> entity, Entity<MapGridComponent> grid, Vector2i pos, bool updateSelf = true)
+  void UpdateAnchored(AnchoredEntitiesEnumerator entities)
+  void PopulateAdjacentKeys(Entity<IconSmoothGridComponent, MapGridComponent> grid, Angle localRot, Vector2i pos)
+  byte AngleToOffset(Angle angle)
+  void UpdateTile(Entity<IconSmoothComponent, TransformComponent> entity)
+  void UpdateTile(Entity<IconSmoothComponent, TransformComponent> entity, Entity<MapGridComponent> grid)
+  void AddTile(Entity<IconSmoothComponent, TransformComponent> entity, string key, bool update = true)
+  void AddTile(Entity<IconSmoothComponent, TransformComponent> entity, Entity<MapGridComponent?> grid, string key, bool update = true)
+  void AddTileKey(Entity<MapGridComponent> grid, Vector2i tile, string key)
+  void RemoveTile(Entity<IconSmoothComponent, TransformComponent> entity, bool update = true)
+  void RemoveTile(Entity<IconSmoothComponent, TransformComponent> entity, Entity<MapGridComponent?> grid, bool update = true)
+  void RemoveTileKey(Entity<MapGridComponent> grid, EntityUid removed, Vector2i tile)
+  void RemoveTileCache(Entity<IconSmoothGridComponent> grid, (Vector2i Chunk, Vector2i Relative) index, IconChunkData chunkData)
+  void AddTileCache(Entity<IconSmoothGridComponent> grid, (Vector2i Chunk, Vector2i Relative) index)
+  void AddTileCache(Entity<IconSmoothGridComponent> grid, (Vector2i Chunk, Vector2i Relative) index, IconChunkData chunkData)
+  void AddTileCache(Entity<IconSmoothGridComponent> grid, (Vector2i Chunk, Vector2i Relative) index, IconChunkData chunkData, byte cache)
+  void SetTileCache(Entity<IconSmoothGridComponent> grid, (Vector2i Chunk, Vector2i Relative) index, IconChunkData chunkData)
+  void SetTileCache(Entity<IconSmoothGridComponent> grid, (Vector2i Chunk, Vector2i Relative) index, IconChunkData chunkData, byte cache)
+  bool TryGetCache(Entity<IconSmoothGridComponent> grid, (Vector2i Chunk, Vector2i Relative) index, out IconChunkData chunkData, [NotNullWhen(true)] out byte? cache)
+  bool SetMatches(int i)
+  byte CreateCacheIndex()
+  byte AddOrCreateCacheIndex()
+  void DecrementRefCount(byte index)
+  void ExpandCache()
+  string DumpCache()

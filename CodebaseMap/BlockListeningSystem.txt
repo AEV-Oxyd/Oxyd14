@@ -1,0 +1,6 @@
+# BlockListeningSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/BlockListeningSystem.cs
+Sub: [BlockListeningComponent] ListenAttemptEvent->OnListenAttempt
+## Internals
+  void OnListenAttempt(Entity<BlockListeningComponent> ent, ref ListenAttemptEvent args)

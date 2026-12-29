@@ -1,0 +1,11 @@
+# PresetIdCardSystem | Access
+Files:
+  [Server] Content.Server/Access/Systems/PresetIdCardSystem.cs
+Deps: IdCardSystem _card, ServerStationSystem _station, SharedAccessSystem _access
+Queries: StationJobsComponent _stationJobsQuery
+Sub: RulePlayerJobsAssignedEvent->PlayerJobsAssigned, [PresetIdCardComponent] MapInitEvent->OnMapInit
+## Internals
+  void PlayerJobsAssigned(RulePlayerJobsAssignedEvent ev)
+  void OnMapInit(Entity<PresetIdCardComponent> ent, ref MapInitEvent args)
+  void SetupIdName(Entity<PresetIdCardComponent> ent)
+  void SetupIdAccess(Entity<PresetIdCardComponent> ent, bool extended)

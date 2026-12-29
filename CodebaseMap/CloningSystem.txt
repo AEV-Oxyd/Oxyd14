@@ -1,0 +1,43 @@
+# CloningSystem (CloningSystem, SharedCloningSystem) | Cloning
+Files:
+  [Shared] Content.Shared/Cloning/SharedCloningSystem.cs
+  [Server] Content.Server/Cloning/CloningSystem.{cs, Subscriptions.cs}
+Deps: BloodstreamSystem _bloodstream, DamageableSystem _damageable, EntityWhitelistSystem _whitelist, FlammableSystem _flammable, ForensicsSystem _forensics, ISharedAdminLogManager _adminLogger, IdentitySystem _identity, InventorySystem _inventory, LabelSystem _label, MetaDataSystem _metaData, MovementSpeedModifierSystem _movementSpeedModifier, NameModifierSystem _nameMod, PaperSystem _paper, PullingSystem _pulling, SharedChameleonClothingSystem _chameleonClothing, SharedContainerSystem _container, SharedCreamPieSystem _creampie, SharedStackSystem _stack, SharedStorageSystem _storage, SharedSubdermalImplantSystem _subdermalImplant, SharedVisualBodySystem _visualBody, StatusEffectsSystem _statusEffects, VocalSystem _vocal
+Queries: CloneableStatusEffectComponent _cloneableEffectQuery
+Sub: [BloodstreamComponent] CloningEvent->OnCloneBloodstream, [ChameleonClothingComponent] CloningItemEvent->OnCloneItemChameleon, [CreamPiedComponent] CloningEvent->OnCloneCreamPied, [DamageableComponent] CloningEvent->OnCloneDamageable, [FlammableComponent] CloningEvent->OnCloneFlammable, [ForensicsComponent] CloningItemEvent->OnCloneItemForensics, [InventoryComponent] CloningEvent->OnCloneInventory, [LabelComponent] CloningItemEvent->OnCloneItemLabel, [MovementSpeedModifierComponent] CloningEvent->OnCloneMovementSpeedModifier, [PaperComponent] CloningItemEvent->OnCloneItemPaper, [PullerComponent] CloningEvent->OnClonePuller, [StackComponent] CloningItemEvent->OnCloneItemStack, [StorageComponent] CloningEvent->OnCloneStorage, [StoreComponent] CloningItemEvent->OnCloneItemStore, [VocalComponent] CloningEvent->OnCloneVocal
+Raise: CloningAttemptEvent, CloningEvent, CloningItemEvent
+## Public
+[Shared]
+  bool TryCloning(EntityUid original, MapCoordinates? coords, ProtoId<CloningSettingsPrototype> settingsId, [NotNullWhen(true)] out EntityUid? clone) // Spawns a clone of the given humanoid mob at the specified location or in nullspace.
+  void CloneComponents(EntityUid original, EntityUid clone, ProtoId<CloningSettingsPrototype> settings) // Copy components from one entity to another based on a CloningSettingsPrototype.
+  void CloneComponents(EntityUid original, EntityUid clone, CloningSettingsPrototype settings) // Copy components from one entity to another based on a CloningSettingsPrototype.
+  void CopyEquipment(Entity<InventoryComponent?> original, Entity<InventoryComponent?> clone, SlotFlags slotFlags, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null) // Copies the equipment the original has to the clone. This uses the original prototype of...
+  EntityUid? CopyItem(EntityUid original, EntityCoordinates coords, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null) // Copies an item and its storage recursively, placing all items at the same position in g...
+  void CopyStorage(Entity<StorageComponent?> original, Entity<StorageComponent?> target, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null) // Copies an item's storage recursively to another storage. The storage grids should have...
+  void CopyImplants(Entity<ImplantedComponent?> original, EntityUid target, bool copyStorage = false, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null) // Copies all implants from one mob to another. Might result in duplicates if the target a...
+  void CopyStatusEffects(Entity<StatusEffectContainerComponent?> original, Entity<StatusEffectContainerComponent?> target, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null, bool removeMissing = true) // Scans all permanent status effects applied to the original entity and transfers them to...
+[Server]
+  bool TryCloning(EntityUid original, MapCoordinates? coords, ProtoId<CloningSettingsPrototype> settingsId, [NotNullWhen(true)] out EntityUid? clone)
+  void CloneComponents(EntityUid original, EntityUid clone, ProtoId<CloningSettingsPrototype> settings)
+  void CloneComponents(EntityUid original, EntityUid clone, CloningSettingsPrototype settings)
+  void CopyEquipment(Entity<InventoryComponent?> original, Entity<InventoryComponent?> clone, SlotFlags slotFlags, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null)
+  EntityUid? CopyItem(EntityUid original, EntityCoordinates coords, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null)
+  void CopyStorage(Entity<StorageComponent?> original, Entity<StorageComponent?> target, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null)
+  void CopyImplants(Entity<ImplantedComponent?> original, EntityUid target, bool copyStorage = false, EntityWhitelist? whitelist = null, EntityWhitelist? blacklist = null)
+## Internals
+  void Initialize()
+  void OnCloneItemStack(Entity<StackComponent> ent, ref CloningItemEvent args)
+  void OnCloneItemLabel(Entity<LabelComponent> ent, ref CloningItemEvent args)
+  void OnCloneItemPaper(Entity<PaperComponent> ent, ref CloningItemEvent args)
+  void OnCloneItemForensics(Entity<ForensicsComponent> ent, ref CloningItemEvent args)
+  void OnCloneItemStore(Entity<StoreComponent> ent, ref CloningItemEvent args)
+  void OnCloneItemChameleon(Entity<ChameleonClothingComponent> ent, ref CloningItemEvent args)
+  void OnCloneVocal(Entity<VocalComponent> ent, ref CloningEvent args)
+  void OnCloneStorage(Entity<StorageComponent> ent, ref CloningEvent args)
+  void OnCloneInventory(Entity<InventoryComponent> ent, ref CloningEvent args)
+  void OnCloneMovementSpeedModifier(Entity<MovementSpeedModifierComponent> ent, ref CloningEvent args)
+  void OnClonePuller(Entity<PullerComponent> ent, ref CloningEvent args)
+  void OnCloneBloodstream(Entity<BloodstreamComponent> ent, ref CloningEvent args)
+  void OnCloneCreamPied(Entity<CreamPiedComponent> ent, ref CloningEvent args)
+  void OnCloneFlammable(Entity<FlammableComponent> ent, ref CloningEvent args)
+  void OnCloneDamageable(Entity<DamageableComponent> ent, ref CloningEvent args)

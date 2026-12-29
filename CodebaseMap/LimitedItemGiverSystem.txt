@@ -1,0 +1,8 @@
+# LimitedItemGiverSystem | Holiday
+Files:
+  [Server] Content.Server/Holiday/Christmas/LimitedItemGiverSystem.cs
+Deps: HandsSystem _hands, HolidaySystem _holiday, PopupSystem _popup
+Sub: [LimitedItemGiverComponent] InteractHandEvent->OnInteractHand
+## Internals
+  void Initialize()
+  void OnInteractHand(EntityUid uid, LimitedItemGiverComponent component, InteractHandEvent args)

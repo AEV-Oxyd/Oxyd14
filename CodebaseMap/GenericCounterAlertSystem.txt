@@ -1,0 +1,10 @@
+# GenericCounterAlertSystem | Alerts
+Files:
+  [Client] Content.Client/Alerts/GenericCounterAlertSystem.cs
+Deps: SpriteSystem _sprite
+Sub: [GenericCounterAlertComponent] UpdateAlertSpriteEvent->OnUpdateAlertSprite
+Raise: GetGenericAlertCounterAmountEvent
+## Internals
+  void Initialize()
+  void OnUpdateAlertSprite(Entity<GenericCounterAlertComponent> ent, ref UpdateAlertSpriteEvent args)
+  int GetMaxDigitCount(Entity<GenericCounterAlertComponent, SpriteComponent> ent)

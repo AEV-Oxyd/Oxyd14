@@ -1,0 +1,14 @@
+# PilotedClothingSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/EntitySystems/PilotedClothingSystem.cs
+Deps: EntityWhitelistSystem _whitelist, IGameTiming _timing, SharedMoverController _moverController
+Sub: [PilotedClothingComponent] EntInsertedIntoContainerMessage->OnEntInserted, [PilotedClothingComponent] EntRemovedFromContainerMessage->OnEntRemoved, [PilotedClothingComponent] GotEquippedEvent->OnEquipped, [PilotedClothingComponent] GotUnequippedEvent->OnUnequipped
+Raise: StoppedPilotingClothingEvent
+## Internals
+  void Initialize()
+  void OnEntInserted(Entity<PilotedClothingComponent> entity, ref EntInsertedIntoContainerMessage args)
+  void OnEntRemoved(Entity<PilotedClothingComponent> entity, ref EntRemovedFromContainerMessage args)
+  void OnEquipped(Entity<PilotedClothingComponent> entity, ref GotEquippedEvent args)
+  void OnUnequipped(Entity<PilotedClothingComponent> entity, ref GotUnequippedEvent args)
+  bool StartPiloting(Entity<PilotedClothingComponent> entity)
+  bool StopPiloting(Entity<PilotedClothingComponent> entity)

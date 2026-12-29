@@ -1,0 +1,33 @@
+# NetworkCoreOsSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Network/NetworkCoreOsSystem.{cs, RecordSync.cs}
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, IGameTiming _timing, IPrototypeManager _proto, NetworkRouterSystem _router, OsProgramSystem _osPrograms, OxydCameraSystem _cameras, OxydComputerSystem _computer, RecordsProgramsSystem _recordsPrograms, ServerStationSystem _station, SharedFileSystemSystem _fileSystem, SharedUserInterfaceSystem _ui, StationAppsSystem _stationApps, StationRecordsSystem _records
+Queries: ComputerStatsComponent _statsQuery, NetworkRouterComponent _routerQuery, OxydComputerComponent _computerQuery, ProgramComponent _programQuery
+Sub: CriminalRecordChangedEvent->OnCriminalRecordChanged, GeneralRecordCreatedEvent->OnGeneralRecordCreated, PlayerSpawnCompleteEvent->OnPlayerSpawnComplete, RecordModifiedEvent->OnRecordModified, RecordRemovedEvent->OnRecordRemoved, [NetworkCoreOsProgramComponent] OsActiveChildChangedEvent->OnActiveChildChanged, [NetworkCoreOsProgramComponent] OsShellRefreshUiEvent->OnRefreshUi, [NetworkCoreOsProgramComponent] ProgramStartupEvent->OnStartup
+Raise: ProgramActivatedEvent, ProgramDeactivatedEvent
+## Public
+  int ForceResyncStationRecordsForDataServer(EntityUid dataServerCompUid)
+  int SyncAllStationRecordsToDataServers(Entity<NetworkCoreOsProgramComponent> coreProgEnt, EntityUid coreCompUid, EntityUid station, bool respectDataServerToggle = true)
+  void RefreshAllCoreUis(EntityUid? routerUid = null)
+  void UpdateCoreUi(EntityUid progUid)
+## Internals
+  void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent ev)
+  void OnGeneralRecordCreated(ref GeneralRecordCreatedEvent ev)
+  void OnRecordModified(ref RecordModifiedEvent ev)
+  void OnCriminalRecordChanged(ref CriminalRecordChangedEvent ev)
+  void OnRecordRemoved(ref RecordRemovedEvent ev)
+  void NotifyOpenRecordProgramsUpdated(EntityUid routerHostUid, bool includeManifest, bool includeStationRecords, bool includeCriminalRecords, bool includeWantedList, EntityUid? explicitManifestServerCompUid = null, EntityUid? explicitRecordsServerCompUid = null)
+  bool IsDataServerAutoSyncEnabled(EntityUid hostCompUid)
+  bool AppendCrewEntryToDataServers(Entity<NetworkCoreOsProgramComponent> coreProgEnt, EntityUid coreCompUid, EntityUid routerHostUid, EntityUid station, uint? recordId, string name, string jobTitle, string jobProto, string jobIcon, int age, string species, string gender, string fingerprint, string dna, bool createIfMissing = false, bool respectDataServerToggle = true)
+  void UpdateOrAppendRecordAcrossServers(Entity<NetworkCoreOsProgramComponent> coreProgEnt, EntityUid routerHostUid, uint recordId, GeneralStationRecord gen, bool overwriteIfUntampered)
+  bool TryGetOrOptionallyInitDb(EntityUid hostCompUid, EntityUid driveUid, FileSystemComponent fs, string path, string name, string dir, string tableName, bool createIfMissing, out DatabaseVirtualFile db)
+  void EmitCoreSyncPacket(EntityUid coreCompUid, EntityUid hostCompUid, string filePath, string summary, string entryKey, string entryVal)
+  void Initialize()
+  void OnStartup(Entity<NetworkCoreOsProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnCoreBuiOpened(Entity<NetworkCoreOsProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnCoreBuiClosed(Entity<NetworkCoreOsProgramComponent> ent, ref BoundUIClosedEvent args)
+  void OnRefreshUi(Entity<NetworkCoreOsProgramComponent> ent, ref OsShellRefreshUiEvent args)
+  void OnActiveChildChanged(Entity<NetworkCoreOsProgramComponent> ent, ref OsActiveChildChangedEvent args)
+  void OnActionMessage(Entity<NetworkCoreOsProgramComponent> ent, ref NetworkCoreOsActionMessage msg)
+  bool TryResolveRouterHost(EntityUid compUid, out Entity<NetworkRouterComponent> router)
+  void AppendSyncLog(NetworkCoreOsProgramComponent comp, string line)

@@ -1,0 +1,7 @@
+# PreventCollideSystem (SharedPreventCollideSystem) | Physics
+Files:
+  [Shared] Content.Shared/Physics/SharedPreventCollideSystem.cs
+Sub: [PreventCollideComponent] PreventCollideEvent->OnPreventCollide
+## Internals
+  void Initialize()
+  void OnPreventCollide(EntityUid uid, PreventCollideComponent component, ref PreventCollideEvent args)

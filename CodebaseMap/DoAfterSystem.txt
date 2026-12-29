@@ -1,0 +1,37 @@
+# DoAfterSystem (DoAfterSystem, SharedDoAfterSystem) | DoAfter
+Files:
+  [Shared] Content.Shared/DoAfter/SharedDoAfterSystem.{cs, Update.cs}
+  [Client] Content.Client/DoAfter/DoAfterSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, IDynamicTypeFactory _factory, IGameTiming GameTiming, INetManager _netManager, IOverlayManager _overlay, IPlayerManager _player, IRuntimeLog _runtimeLog, MetaDataSystem _metadata, SharedGravitySystem _gravity, SharedHandsSystem _hands, SharedInteractionSystem _interaction, SharedMoverController _mover, SharedTransformSystem _transform, TagSystem _tag
+Queries: HandsComponent _handsQuery
+Sub: GetInteractingEntitiesEvent->OnGetInteractingEntities, [DoAfterComponent] ComponentGetState->OnDoAfterGetState, [DoAfterComponent] ComponentHandleState->OnDoAfterHandleState, [DoAfterComponent] DamageDealtEvent->OnDamage, [DoAfterComponent] EffectiveMoverChangedEvent->OnEffectiveMoverChanged, [DoAfterComponent] EntityUnpausedEvent->OnUnpaused, [DoAfterComponent] ExaminedEvent->OnExamined
+## Public
+  bool TryStartDoAfter(DoAfterArgs args, DoAfterComponent? component = null) // Attempts to start a new DoAfter. Note that even if this function returns true, an inter...
+  bool TryStartDoAfter(DoAfterArgs args, [NotNullWhen(true)] out DoAfterId? id, DoAfterComponent? comp = null) // Attempts to start a new DoAfter. Note that even if this function returns false, an inte...
+  void Cancel(EntityUid entity, ushort id, DoAfterComponent? comp = null, bool force = false) // Cancels an active DoAfter.
+  DoAfterStatus GetStatus(EntityUid entity, ushort id, DoAfterComponent? comp = null) // Returns the current status of a DoAfter
+  bool IsRunning(DoAfterId? id, DoAfterComponent? comp = null)
+  bool IsRunning(EntityUid entity, ushort id, DoAfterComponent? comp = null)
+## Internals
+[Shared]
+  void Update(float frameTime)
+  [protected] void Update(EntityUid uid, ActiveDoAfterComponent active, DoAfterComponent comp, TimeSpan time)
+  bool TryAttemptEvent(DoAfter doAfter)
+  void TryComplete(DoAfter doAfter, DoAfterComponent component)
+  bool ShouldCancel(DoAfter doAfter)
+  void Initialize()
+  void OnEffectiveMoverChanged(EntityUid uid, DoAfterComponent comp, ref EffectiveMoverChangedEvent args)
+  void OnUnpaused(EntityUid uid, DoAfterComponent component, ref EntityUnpausedEvent args)
+  void OnDamage(Entity<DoAfterComponent> ent, ref DamageDealtEvent args)
+  void RaiseDoAfterEvents(DoAfter doAfter, DoAfterComponent component)
+  void OnDoAfterGetState(EntityUid uid, DoAfterComponent comp, ref ComponentGetState args)
+  void OnDoAfterHandleState(EntityUid uid, DoAfterComponent comp, ref ComponentHandleState args)
+  void OnGetInteractingEntities(ref GetInteractingEntitiesEvent args)
+  void OnExamined(Entity<DoAfterComponent> ent, ref ExaminedEvent args)
+  bool ProcessDuplicates(DoAfterArgs args, DoAfterComponent component)
+  bool IsDuplicate(DoAfterArgs args, DoAfterArgs otherArgs)
+  bool IsDuplicate(DoAfterArgs args, DoAfterArgs otherArgs, DuplicateConditions conditions)
+  void InternalCancel(DoAfter doAfter, DoAfterComponent component, bool force = false)
+[Client]
+  void Initialize()
+  void Shutdown()

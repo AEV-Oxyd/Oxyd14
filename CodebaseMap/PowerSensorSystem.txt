@@ -1,0 +1,12 @@
+# PowerSensorSystem | DeviceLinking
+Files:
+  [Server] Content.Server/DeviceLinking/Systems/PowerSensorSystem.cs
+Deps: DeviceLinkSystem _deviceLink, IGameTiming _timing, PowerNetSystem _powerNet, SharedAudioSystem _audio, SharedPopupSystem _popup, SharedToolSystem _tool, UseDelaySystem _useDelay
+Sub: [PowerSensorComponent] ComponentInit->OnInit, [PowerSensorComponent] ExaminedEvent->OnExamined, [PowerSensorComponent] InteractUsingEvent->OnInteractUsing
+## Internals
+  void Initialize()
+  void Update(float deltaTime)
+  void OnInit(EntityUid uid, PowerSensorComponent comp, ComponentInit args)
+  void OnExamined(EntityUid uid, PowerSensorComponent comp, ExaminedEvent args)
+  void OnInteractUsing(EntityUid uid, PowerSensorComponent comp, InteractUsingEvent args)
+  void UpdateOutputs(EntityUid uid, PowerSensorComponent comp)

@@ -1,0 +1,7 @@
+# DamageOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/DamageOnTriggerSystem.cs
+Deps: DamageableSystem _damageableSystem
+Raise: BeforeDamageOnTriggerEvent
+## Internals
+  [protected] void OnTrigger(Entity<DamageOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

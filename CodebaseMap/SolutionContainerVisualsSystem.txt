@@ -1,0 +1,12 @@
+# SolutionContainerVisualsSystem | Chemistry
+Files:
+  [Client] Content.Client/Chemistry/Visualizers/SolutionContainerVisualsSystem.cs
+Deps: ItemSystem _itemSystem
+Sub: [SolutionContainerVisualsComponent] GetEquipmentVisualsEvent->OnGetClothingVisuals, [SolutionContainerVisualsComponent] GetInhandVisualsEvent->OnGetHeldVisuals, [SolutionContainerVisualsComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, SolutionContainerVisualsComponent component, MapInitEvent args)
+  [protected] void OnAppearanceChange(EntityUid uid, SolutionContainerVisualsComponent component, ref AppearanceChangeEvent args)
+  ReagentPrototype? MetamorphicChanged(EntityUid uid, SolutionContainerVisualsComponent component, AppearanceChangeEvent args, Entity<SpriteComponent?> ent, int fillLayer)
+  void OnGetHeldVisuals(Entity<SolutionContainerVisualsComponent> ent, ref GetInhandVisualsEvent args)
+  void OnGetClothingVisuals(Entity<SolutionContainerVisualsComponent> ent, ref GetEquipmentVisualsEvent args)

@@ -1,0 +1,9 @@
+# ChangelingAbilitySystem | Changeling
+Files:
+  [Shared] Content.Shared/Changeling/Systems/ChangelingAbilitySystem.cs
+Deps: ChangelingDevourSystem _changelingDevour, PullingSystem _pulling, SharedAudioSystem _audio, SharedChangelingIdentitySystem _changelingIdentity, SharedCuffableSystem _cuffable, SharedEnsnareableSystem _snare, SharedPopupSystem _popup, SharedPuddleSystem _puddle, SharedStunSystem _stun
+Sub: [ChangelingBiodegradeAbilityComponent] ChangelingBiodegradeActionEvent->OnBiodegradeAction, [ChangelingIdentityComponent] ChangelingStingDnaEvent->OnStingDna
+## Internals
+  void Initialize()
+  void OnBiodegradeAction(Entity<ChangelingBiodegradeAbilityComponent> ent, ref ChangelingBiodegradeActionEvent args)
+  void OnStingDna(Entity<ChangelingIdentityComponent> ent, ref ChangelingStingDnaEvent args)

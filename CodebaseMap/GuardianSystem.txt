@@ -1,0 +1,28 @@
+# GuardianSystem | Guardian
+Files:
+  [Shared] Content.Shared/Guardian/GuardianSystem.cs
+Deps: DamageableSystem _damage, GibbingSystem _gibbing, IGameTiming _timing, SharedActionsSystem _action, SharedAudioSystem _audio, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedTransformSystem _transform
+Queries: GuardianComponent _guardianQuery, GuardianHostComponent _guardianHostQuery
+Sub: Entity<GuardianHostComponent>->ToggleGuardian, [GuardianComponent] AttackAttemptEvent->OnGuardianAttackAttempt, [GuardianComponent] ComponentShutdown->OnGuardianShutdown, [GuardianComponent] DamageDealtEvent->OnGuardianDamaged, [GuardianComponent] MoveEvent->OnGuardianMove, [GuardianComponent] PlayerAttachedEvent->OnGuardianPlayerAttached, [GuardianComponent] PlayerDetachedEvent->OnGuardianPlayerDetached, [GuardianCreatorComponent] AfterInteractEvent->OnCreatorInteract, [GuardianCreatorComponent] ExaminedEvent->OnCreatorExamine, [GuardianCreatorComponent] GuardianCreatorDoAfterEvent->OnDoAfter, [GuardianCreatorComponent] UseInHandEvent->OnCreatorUse, [GuardianHostComponent] ComponentInit->OnHostInit, [GuardianHostComponent] ComponentShutdown->OnHostShutdown, [GuardianHostComponent] GuardianToggleActionEvent->OnPerformAction, [GuardianHostComponent] MechPilotRelayedEvent<GettingAttackedAttemptEvent>->OnPilotAttackAttempt, [GuardianHostComponent] MobStateChangedEvent->OnHostStateChange, [GuardianHostComponent] MoveEvent->OnHostMove
+## Internals
+  void OnGuardianShutdown(Entity<GuardianComponent> ent, ref ComponentShutdown args)
+  void OnPerformAction(Entity<GuardianHostComponent> ent, ref GuardianToggleActionEvent args)
+  void OnGuardianPlayerDetached(Entity<GuardianComponent> ent, ref PlayerDetachedEvent args)
+  void OnGuardianPlayerAttached(Entity<GuardianComponent> ent, ref PlayerAttachedEvent args)
+  void OnHostInit(Entity<GuardianHostComponent> ent, ref ComponentInit args)
+  void OnHostShutdown(Entity<GuardianHostComponent> ent, ref ComponentShutdown args)
+  void OnGuardianAttackAttempt(Entity<GuardianComponent> ent, ref AttackAttemptEvent args)
+  void OnPilotAttackAttempt(Entity<GuardianHostComponent> ent, ref MechPilotRelayedEvent<GettingAttackedAttemptEvent> args)
+  void ToggleGuardian(Entity<GuardianHostComponent> ent)
+  void OnCreatorUse(Entity<GuardianCreatorComponent> ent, ref UseInHandEvent args)
+  void OnCreatorInteract(Entity<GuardianCreatorComponent> ent, ref AfterInteractEvent args)
+  void UseCreator(EntityUid user, EntityUid target, Entity<GuardianCreatorComponent> ent)
+  void OnDoAfter(Entity<GuardianCreatorComponent> ent, ref GuardianCreatorDoAfterEvent args)
+  void OnHostStateChange(Entity<GuardianHostComponent> ent, ref MobStateChangedEvent args)
+  void OnGuardianDamaged(Entity<GuardianComponent> ent, ref DamageDealtEvent args)
+  void OnCreatorExamine(Entity<GuardianCreatorComponent> ent, ref ExaminedEvent args)
+  void OnHostMove(Entity<GuardianHostComponent> ent, ref MoveEvent args)
+  void OnGuardianMove(Entity<GuardianComponent> ent, ref MoveEvent args)
+  void CheckGuardianMove(Entity<GuardianHostComponent?> host, Entity<GuardianComponent?> guardian, TransformComponent? hostXform = null, TransformComponent? guardianXform = null)
+  void ReleaseGuardian(Entity<GuardianHostComponent> host, Entity<GuardianComponent> guardian)
+  void RetractGuardian(Entity<GuardianHostComponent> host, Entity<GuardianComponent?> guardian)

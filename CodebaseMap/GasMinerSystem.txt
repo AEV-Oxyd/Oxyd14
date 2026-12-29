@@ -1,0 +1,17 @@
+# GasMinerSystem (GasMinerSystem, SharedGasMinerSystem) | Atmos
+Files:
+  [Shared] Content.Shared/Atmos/EntitySystems/SharedGasMinerSystem.cs
+  [Server] Content.Server/Atmos/EntitySystems/GasMinerSystem.cs
+  [Client] Content.Client/Atmos/EntitySystems/GasMinerSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, SharedAtmosphereSystem _sharedAtmosphereSystem, TransformSystem _transformSystem
+Sub: [GasMinerComponent] AnchorStateChangedEvent->OnMinerAnchorChanged, [GasMinerComponent] AtmosDeviceUpdateEvent->OnMinerUpdated, [GasMinerComponent] ExaminedEvent->OnExamine
+## Internals
+[Shared]
+  void Initialize()
+  void OnExamine(Entity<GasMinerComponent> ent, ref ExaminedEvent args)
+  void OnMinerAnchorChanged(Entity<GasMinerComponent> entity, ref AnchorStateChangedEvent args)
+[Server]
+  void Initialize()
+  void OnMinerUpdated(Entity<GasMinerComponent> ent, ref AtmosDeviceUpdateEvent args)
+  bool GetValidEnvironment(Entity<GasMinerComponent> ent, [NotNullWhen(true)] out GasMixture? environment)
+  float CapSpawnAmount(Entity<GasMinerComponent> ent, float toSpawnTarget, GasMixture environment)

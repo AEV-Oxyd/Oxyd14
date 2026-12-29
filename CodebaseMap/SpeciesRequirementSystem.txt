@@ -1,0 +1,7 @@
+# SpeciesRequirementSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/SpeciesRequirementSystem.cs
+Sub: [SpeciesRequirementComponent] RequirementCheckEvent->OnCheck
+## Internals
+  void Initialize()
+  void OnCheck(Entity<SpeciesRequirementComponent> requirement, ref RequirementCheckEvent args)

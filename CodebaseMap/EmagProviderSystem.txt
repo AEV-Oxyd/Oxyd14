@@ -1,0 +1,9 @@
+# EmagProviderSystem | Ninja
+Files:
+  [Shared] Content.Shared/Ninja/Systems/EmagProviderSystem.cs
+Deps: EntityWhitelistSystem _whitelist, ISharedAdminLogManager _adminLogger, SharedAudioSystem _audio, SharedNinjaGlovesSystem _gloves, TagSystem _tag
+Sub: [EmagProviderComponent] BeforeInteractHandEvent->OnBeforeInteractHand
+Raise: EmaggedSomethingEvent, GotEmaggedEvent
+## Internals
+  void Initialize()
+  void OnBeforeInteractHand(Entity<EmagProviderComponent> ent, ref BeforeInteractHandEvent args)

@@ -1,0 +1,12 @@
+# ReleaseGasOnTriggerSystem (ReleaseGasOnTriggerSystem, SharedReleaseGasOnTriggerSystem) | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/SharedReleaseGasOnTriggerSystem.cs
+  [Server] Content.Server/Trigger/Systems/ReleaseGasOnTriggerSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, IGameTiming _timing, SharedAppearanceSystem _appearance
+Sub: [ReleaseGasOnTriggerComponent] TriggerEvent->OnTrigger
+## Internals
+[Shared]
+  void Initialize()
+  void OnTrigger(Entity<ReleaseGasOnTriggerComponent> ent, ref TriggerEvent args)
+[Server]
+  void Update(float frameTime)

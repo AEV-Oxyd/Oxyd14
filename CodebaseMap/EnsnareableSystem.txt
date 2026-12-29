@@ -1,0 +1,35 @@
+# EnsnareableSystem (EnsnareableSystem, SharedEnsnareableSystem) | Ensnaring
+Files:
+  [Shared] Content.Shared/Ensnaring/SharedEnsnareableSystem.cs
+  [Client] Content.Client/Ensnaring/EnsnareableSystem.cs
+Deps: AlertsSystem _alerts, MovementSpeedModifierSystem _speedModifier, SharedAppearanceSystem Appearance/_appearance, SharedAudioSystem _audio, SharedContainerSystem Container, SharedDoAfterSystem _doAfter, SharedHandsSystem _hands, SharedPopupSystem Popup, SharedStaminaSystem _stamina, SpriteSystem _sprite
+Sub: [EnsnareableComponent] AfterAutoHandleStateEvent->OnHandleState, [EnsnareableComponent] AppearanceChangeEvent->OnAppearanceChange, [EnsnareableComponent] ComponentInit->OnEnsnareInit, [EnsnareableComponent] EnsnareEvent->OnEnsnare, [EnsnareableComponent] EnsnareRemoveEvent->OnEnsnareRemove, [EnsnareableComponent] EnsnareableDoAfterEvent->OnDoAfter, [EnsnareableComponent] EnsnaredChangedEvent->OnEnsnareChange, [EnsnareableComponent] RefreshMovementSpeedModifiersEvent->MovementSpeedModify, [EnsnareableComponent] RemoveEnsnareAlertEvent->OnRemoveEnsnareAlert, [EnsnareableComponent] StrippingEnsnareButtonPressed->OnStripEnsnareMessage, [EnsnaringComponent] ComponentRemove->OnComponentRemove, [EnsnaringComponent] StepTriggerAttemptEvent->AttemptStepTrigger, [EnsnaringComponent] StepTriggeredOffEvent->OnStepTrigger, [EnsnaringComponent] ThrowDoHitEvent->OnThrowHit
+Raise: EnsnareRemoveEvent, EnsnaredChangedEvent
+## Public
+  [protected] void OnEnsnareInit(Entity<EnsnareableComponent> ent, ref ComponentInit args)
+  void TryFree(EntityUid target, EntityUid user, EntityUid ensnare, EnsnaringComponent component) // Used where you want to try to free an entity with the EnsnareableComponent
+  bool TryEnsnare(EntityUid target, EntityUid ensnare, EnsnaringComponent component) // Used where you want to try to ensnare an entity with the EnsnareableComponent
+  void ForceFree(Entity<EnsnaringComponent?> entity) // Used to force free someone for things like if the EnsnaringComponent is removed
+  List<EntityUid> ForceFreeAll(Entity<EnsnareableComponent?> entity) // Removes all ensnares from an entity.
+  bool IsEnsnared(Entity<EnsnareableComponent?> entity) // Checks whether an entity is currently being ensnared.
+  void UpdateAlert(EntityUid target, EnsnareableComponent component) // Update the Ensnared alert for an entity.
+## Internals
+[Shared]
+  void Initialize()
+  void OnHandleState(EntityUid uid, EnsnareableComponent component, ref AfterAutoHandleStateEvent args)
+  void OnDoAfter(EntityUid uid, EnsnareableComponent component, DoAfterEvent args)
+  void OnEnsnare(EntityUid uid, EnsnareableComponent component, EnsnareEvent args)
+  void OnEnsnareRemove(EntityUid uid, EnsnareableComponent component, EnsnareRemoveEvent args)
+  void OnEnsnareChange(EntityUid uid, EnsnareableComponent component, EnsnaredChangedEvent args)
+  void UpdateAppearance(EntityUid uid, EnsnareableComponent component, AppearanceComponent? appearance = null)
+  void MovementSpeedModify(EntityUid uid, EnsnareableComponent component, RefreshMovementSpeedModifiersEvent args)
+  void OnStripEnsnareMessage(EntityUid uid, EnsnareableComponent component, StrippingEnsnareButtonPressed args)
+  void OnRemoveEnsnareAlert(Entity<EnsnareableComponent> ent, ref RemoveEnsnareAlertEvent args)
+  void OnComponentRemove(EntityUid uid, EnsnaringComponent component, ComponentRemove args)
+  void AttemptStepTrigger(EntityUid uid, EnsnaringComponent component, ref StepTriggerAttemptEvent args)
+  void OnStepTrigger(EntityUid uid, EnsnaringComponent component, ref StepTriggeredOffEvent args)
+  void OnThrowHit(EntityUid uid, EnsnaringComponent component, ThrowDoHitEvent args)
+[Client]
+  void Initialize()
+  [protected] void OnEnsnareInit(Entity<EnsnareableComponent> ent, ref ComponentInit args)
+  void OnAppearanceChange(EntityUid uid, EnsnareableComponent component, ref AppearanceChangeEvent args)

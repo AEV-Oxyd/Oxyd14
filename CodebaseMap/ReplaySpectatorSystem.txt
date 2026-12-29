@@ -1,0 +1,33 @@
+# ReplaySpectatorSystem | Replay
+Files:
+  [Client] Content.Client/Replay/Spectator/ReplaySpectatorSystem.{cs, Blockers.cs, Movement.cs, Position.cs, Spectate.cs}
+Deps: IConsoleHost _conHost, IPlayerManager _player, IReplayPlaybackManager _replayPlayback, IStateManager _stateMan, SharedContentEyeSystem _eye, SharedMoverController _mover, TransformSystem _transform
+Sub: [ReplaySpectatorComponent] AttackAttemptEvent->OnAttempt, [ReplaySpectatorComponent] ChangeDirectionAttemptEvent->OnUpdateCanMove, [ReplaySpectatorComponent] DropAttemptEvent->OnAttempt, [ReplaySpectatorComponent] EntParentChangedMessage->OnParentChanged, [ReplaySpectatorComponent] EntityTerminatingEvent->OnTerminating, [ReplaySpectatorComponent] InteractionAttemptEvent->OnInteractAttempt, [ReplaySpectatorComponent] IsEquippingAttemptEvent->OnAttempt, [ReplaySpectatorComponent] IsUnequippingAttemptEvent->OnAttempt, [ReplaySpectatorComponent] LocalPlayerDetachedEvent->OnDetached, [ReplaySpectatorComponent] PickupAttemptEvent->OnAttempt, [ReplaySpectatorComponent] PullAttemptEvent->OnPullAttempt, [ReplaySpectatorComponent] ThrowAttemptEvent->OnAttempt, [ReplaySpectatorComponent] UpdateCanMoveEvent->OnUpdateCanMove, [ReplaySpectatorComponent] UseAttemptEvent->OnAttempt
+## Public
+  SpectatorData GetSpectatorData()
+  void SetSpectatorPosition(SpectatorData data)
+  void SpectateEntity(EntityUid target)
+  Entity<TransformComponent> SpawnSpectatorGhost(EntityCoordinates coords, bool gridAttach, Angle rotation = default)
+## Internals
+  void InitializeBlockers()
+  void OnInteractAttempt(Entity<ReplaySpectatorComponent> ent, ref InteractionAttemptEvent args)
+  void OnAttempt(EntityUid uid, ReplaySpectatorComponent component, CancellableEntityEventArgs args)
+  void OnUpdateCanMove(EntityUid uid, ReplaySpectatorComponent component, CancellableEntityEventArgs args)
+  void OnPullAttempt(EntityUid uid, ReplaySpectatorComponent component, PullAttemptEvent args)
+  void InitializeMovement()
+  void ShutdownMovement()
+  void FrameUpdate(float frameTime)
+  void OnBeforeSetTick()
+  void OnAfterSetTick()
+  void OnBeforeApplyState((GameState Current, GameState? Next) args)
+  bool TryFindFallbackSpawn(out EntityCoordinates coords)
+  void OnTerminating(EntityUid uid, ReplaySpectatorComponent component, ref EntityTerminatingEvent args)
+  void OnParentChanged(EntityUid uid, ReplaySpectatorComponent component, ref EntParentChangedMessage args)
+  void OnDetached(EntityUid uid, ReplaySpectatorComponent component, LocalPlayerDetachedEvent args)
+  void OnGetAlternativeVerbs(GetVerbsEvent<AlternativeVerb> ev)
+  void SpectateCommand(IConsoleShell shell, string argStr, string[] args)
+  CompletionResult SpectateCompletions(IConsoleShell shell, string[] args)
+  void Initialize()
+  void Shutdown()
+  void OnPlaybackStarted(MappingDataNode yamlMappingNode, List<object> objects)
+  void OnPlaybackStopped()

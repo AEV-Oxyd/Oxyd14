@@ -1,0 +1,6 @@
+# SpawnEntityTableEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/EntitySpawning/SpawnEntityTableEntityEffectSystem.cs
+Deps: EntityTableSystem _entityTable, IGameTiming _timing, INetManager _net
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<SpawnEntityTable> args)

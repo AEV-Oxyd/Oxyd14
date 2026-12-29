@@ -1,0 +1,11 @@
+# ContentSpriteSystem | Sprite
+Files:
+  [Client] Content.Client/Sprite/ContentSpriteSystem.cs
+Deps: IClientAdminManager _adminManager, IClyde _clyde, IEntityManager _entManager, IGameTiming _timing, ILogManager _logMan, IResourceManager _resManager, IRuntimeLog _runtimeLog, IUserInterfaceManager _ui
+## Public
+  Task Export(EntityUid entity, bool includeId = true, CancellationToken cancelToken = default) // Exports sprites for all directions
+  Task Export(EntityUid entity, Direction direction, bool includeId = true, CancellationToken cancelToken = default) // Exports the sprite for a particular direction.
+## Internals
+  void Initialize()
+  void Shutdown()
+  void GetVerbs(GetVerbsEvent<Verb> ev)

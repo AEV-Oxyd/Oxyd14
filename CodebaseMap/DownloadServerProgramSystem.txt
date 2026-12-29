@@ -1,0 +1,18 @@
+# DownloadServerProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/DownloadServerProgramSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, IPrototypeManager _proto, NetworkRouterSystem _router, OxydComputerSystem _computer, SharedFileSystemSystem _fileSystem, UserInterfaceSystem _ui
+Queries: ProgramComponent _programQuery
+Sub: [DownloadServerProgramComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [DownloadServerProgramComponent] ComputerOsAuthChangedEvent->OnOsAuthChanged, [DownloadServerProgramComponent] FileSystemChangedEvent->OnFileSystemChanged, [DownloadServerProgramComponent] ProgramActivatedEvent->OnActivated, [DownloadServerProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid? actor = null)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<DownloadServerProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<DownloadServerProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnFileSystemChanged(Entity<DownloadServerProgramComponent> ent, ref FileSystemChangedEvent args)
+  void OnOsAuthChanged(Entity<DownloadServerProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnCardReaderChanged(Entity<DownloadServerProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnBuiOpened(Entity<DownloadServerProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnActionMessage(Entity<DownloadServerProgramComponent> ent, ref DownloadServerActionMessage msg)
+  bool HasDownloadAdminAccess(EntityUid compUid, EntityUid actor, EntityUid progUid)

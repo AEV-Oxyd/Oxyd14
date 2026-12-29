@@ -1,0 +1,42 @@
+# TemperatureSystem (SharedTemperatureSystem, TemperatureSystem) | Temperature
+Files:
+  [Shared] Content.Shared/Temperature/Systems/SharedTemperatureSystem.cs
+  [Server] Content.Server/Temperature/Systems/TemperatureSystem.{cs, Damage.cs}
+Deps: AlertsSystem _alerts, AtmosphereSystem _atmosphere, DamageableSystem _damageable, IAdminLogManager _adminLogger, IGameTiming _gameTiming/_timing, MovementSpeedModifierSystem _movementSpeedModifier
+Queries: ContainerTemperatureComponent _containerTemperatureQuery, TemperatureComponent TemperatureQuery, TemperatureDamageComponent _tempDamageQuery, ThermalRegulatorComponent _thermalRegulatorQuery
+Sub: [AlertsComponent] TemperatureChangedEvent->ServerAlert, [ChangeTemperatureOnCollideComponent] ProjectileHitEvent->ChangeTemperatureOnCollide, [ContainerTemperatureComponent] ComponentShutdown->OnParentThresholdShutdown, [ContainerTemperatureComponent] ComponentStartup->OnParentThresholdStartup, [InternalTemperatureComponent] MapInitEvent->OnInit, [TemperatureComponent] AtmosExposedUpdateEvent->OnAtmosExposedUpdate, [TemperatureComponent] MapInitEvent->OnMapInit, [TemperatureComponent] MassDataChangedEvent->OnMassDataChanged, [TemperatureComponent] RejuvenateEvent->OnRejuvenate, [TemperatureDamageComponent] EntParentChangedMessage->OnParentChange, [TemperatureDamageComponent] EntityUnpausedEvent->OnUnpaused, [TemperatureDamageComponent] TemperatureChangedEvent->EnqueueDamage, [TemperatureSpeedComponent] RefreshMovementSpeedModifiersEvent->OnRefreshMovementSpeedModifiers, [TemperatureSpeedComponent] TemperatureChangedEvent->OnTemperatureChanged
+Raise: BeforeHeatExchangeEvent, TemperatureChangedEvent
+## Public
+  [protected] void OnMapInit(Entity<TemperatureComponent> entity, ref MapInitEvent args) // Calculates the HeatCapacity for this entity based on its SpecificHeat and mass. This is...
+  float ConductHeat<T>(Entity<TemperatureComponent?> entity, ref T heatContainer, float deltaT, float heatTransferMod = 1f, bool ignoreHeatResistance = false) // Conducts heat between an entity with TemperatureComponent and another HeatContainer
+  float ConductHeat(Entity<TemperatureComponent?> entity, float temperature, float deltaT, float heatTransferMod = 1f, bool ignoreHeatResistance = false) // Conducts heat for an entity with a TemperatureComponent to a source at a fixed temperat...
+  float ChangeHeat(Entity<TemperatureComponent?> entity, float heatAmount, bool ignoreHeatResistance = false) // Adds or removes the specified amount of heat from an entity.
+## Internals
+[Shared]
+  void Initialize()
+  void OnMassDataChanged(Entity<TemperatureComponent> entity, ref MassDataChangedEvent args)
+  void OnTemperatureChanged(Entity<TemperatureSpeedComponent> ent, ref TemperatureChangedEvent args)
+  void OnRefreshMovementSpeedModifiers(Entity<TemperatureSpeedComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
+  void Update(float frameTime)
+  [protected] void SetTemperature(Entity<TemperatureComponent?> entity, float temp)
+[Server]
+  void InitializeDamage()
+  void UpdateDamage()
+  void ChangeDamage(Entity<TemperatureDamageComponent> entity, TimeSpan deltaTime)
+  void ServerAlert(Entity<AlertsComponent> entity, ref TemperatureChangedEvent args)
+  void EnqueueDamage(Entity<TemperatureDamageComponent> ent, ref TemperatureChangedEvent args)
+  void OnUnpaused(Entity<TemperatureDamageComponent> ent, ref EntityUnpausedEvent args)
+  void OnParentChange(Entity<TemperatureDamageComponent> entity, ref EntParentChangedMessage args)
+  void OnParentThresholdStartup(Entity<ContainerTemperatureComponent> entity, ref ComponentStartup args)
+  void OnParentThresholdShutdown(Entity<ContainerTemperatureComponent> entity, ref ComponentShutdown args)
+  void RecursiveThresholdUpdate(Entity<TemperatureDamageComponent?, TransformComponent?> root)
+  void RecalculateAndApplyParentThresholds(Entity<TemperatureDamageComponent?> entity)
+  (float?, float?) RecalculateParentThresholds(EntityUid initialParentUid)
+  void Initialize()
+  [protected] void OnMapInit(Entity<TemperatureComponent> entity, ref MapInitEvent args)
+  void Update(float frameTime)
+  void OnAtmosExposedUpdate(Entity<TemperatureComponent> entity, ref AtmosExposedUpdateEvent args)
+  void OnInit(Entity<InternalTemperatureComponent> entity, ref MapInitEvent args)
+  void OnRejuvenate(Entity<TemperatureComponent> entity, ref RejuvenateEvent args)
+  void OnBeforeHeatExchange(Entity<TemperatureProtectionComponent> entity, ref BeforeHeatExchangeEvent args)
+  void ChangeTemperatureOnCollide(Entity<ChangeTemperatureOnCollideComponent> ent, ref ProjectileHitEvent args)

@@ -1,0 +1,6 @@
+# RobustHarvestEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Botany/PlantAttributes/RobustHarvestEntityEffectSystem.cs
+Deps: IGameTiming _timing, PlantHolderSystem _plantHolder, PlantSystem _plant
+## Internals
+  [protected] void Effect(Entity<PlantComponent> entity, ref EntityEffectEvent<RobustHarvest> args)

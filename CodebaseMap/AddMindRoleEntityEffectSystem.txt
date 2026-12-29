@@ -1,0 +1,6 @@
+# AddMindRoleEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/AddMindRoleEntityEffectSystem.cs
+Deps: SharedMindSystem _mind, SharedRoleSystem _role
+## Internals
+  [protected] void Effect(Entity<MetaDataComponent> entity, ref EntityEffectEvent<AddMindRole> args)

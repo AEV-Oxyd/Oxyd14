@@ -1,0 +1,26 @@
+# AccessEncoderSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/AccessEncoderSystem.cs
+Deps: AccessReaderSystem _access, ComputerCardReaderSystem _cardReaders, ItemSlotsSystem _itemSlots, OxydComputerSystem _computer, SharedAudioSystem _audio, SharedFileSystemSystem _fileSystem, SharedHandsSystem _hands, SharedPopupSystem _popup, SharedUserInterfaceSystem _ui
+Queries: IdCardComponent _idCardQuery, OxydComputerComponent _computerQuery, PdaComponent _pdaQuery, ProgramComponent _programQuery
+Sub: [AccessEncoderProgramComponent] BoundUIOpenedEvent->OnBuiOpened, [AccessEncoderProgramComponent] ComputerCardReaderChangedEvent->OnCardReaderChanged, [AccessEncoderProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [AccessEncoderProgramComponent] ComputerOsAuthChangedEvent->OnOsAuthChanged, [AccessEncoderProgramComponent] ProgramActivatedEvent->OnActivated, [AccessEncoderProgramComponent] ProgramCardScannedEvent->OnCardScanned, [AccessEncoderProgramComponent] ProgramDeviceLinkReceivedEvent->OnDeviceLink, [AccessEncoderProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  void UpdateUi(EntityUid progUid, EntityUid compUid, AccessEncoderProgramComponent comp)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<AccessEncoderProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<AccessEncoderProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnDeviceLink(Entity<AccessEncoderProgramComponent> ent, ref ProgramDeviceLinkReceivedEvent args)
+  void OnHardwareChanged(Entity<AccessEncoderProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnOsAuthChanged(Entity<AccessEncoderProgramComponent> ent, ref ComputerOsAuthChangedEvent args)
+  void OnCardReaderChanged(Entity<AccessEncoderProgramComponent> ent, ref ComputerCardReaderChangedEvent args)
+  void OnCardScanned(Entity<AccessEncoderProgramComponent> ent, ref ProgramCardScannedEvent scanned)
+  void OnBuiOpened(Entity<AccessEncoderProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnUiAction(Entity<AccessEncoderProgramComponent> ent, ref AccessEncoderActionMessage args)
+  void HandleToggleSlot(AccessEncoderProgramComponent comp, EntityUid compUid, EntityUid actor)
+  void HandleBuildSaveFile(AccessEncoderProgramComponent comp, EntityUid compUid, string requestedName)
+  bool HasEncoderSlotHardware(EntityUid compUid)
+  bool IsHostPda(EntityUid compUid)
+  bool TryGetEncoderSlotCard(EntityUid compUid, out EntityUid cardUid, out bool isModularSlot)
+  EntityUid? GetDropNear(EntityUid compUid)
+  void PopulateFromCard(AccessEncoderProgramComponent comp, EntityUid cardUid)

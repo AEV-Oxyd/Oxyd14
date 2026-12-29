@@ -1,0 +1,18 @@
+# DeviceGuidSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Network/DeviceGuidSystem.cs
+Deps: SharedMapSystem _map
+Queries: EmbeddedComputerHostComponent _hostQuery, TransformComponent _xformQuery
+Sub: RoundRestartCleanupEvent->OnRoundRestartCleanup, [DeviceGuidComponent] ComponentShutdown->OnShutdown, [DeviceGuidComponent] ComponentStartup->OnStartup, [DeviceGuidComponent] MapInitEvent->OnMapInit
+## Public
+  void EnsureGuid(EntityUid uid, DeviceGuidComponent comp)
+  string GetGuid(EntityUid uid, DeviceGuidComponent? comp = null)
+  bool TrySetGuid(EntityUid uid, string newGuid, out string error)
+  bool TryGetEntityByGuid(string guid, [NotNullWhen(true)] out EntityUid? entity)
+## Internals
+  bool TryGetRegistry(out DeviceGuidRegistryComponent? registry)
+  Dictionary<string, EntityUid> GetRegistryMap()
+  void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
+  void OnStartup(Entity<DeviceGuidComponent> ent, ref ComponentStartup args)
+  void OnMapInit(Entity<DeviceGuidComponent> ent, ref MapInitEvent args)
+  void OnShutdown(Entity<DeviceGuidComponent> ent, ref ComponentShutdown args)

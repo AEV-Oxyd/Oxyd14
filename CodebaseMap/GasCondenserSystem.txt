@@ -1,0 +1,10 @@
+# GasCondenserSystem | Atmos
+Files:
+  [Server] Content.Server/Atmos/Piping/Unary/EntitySystems/GasCondenserSystem.cs
+Deps: AtmosphereSystem _atmosphereSystem, NodeContainerSystem _nodeContainer, PowerReceiverSystem _power, SharedSolutionContainerSystem _solution
+Sub: [GasCondenserComponent] AtmosDeviceUpdateEvent->OnCondenserUpdated
+## Public
+  float NumberOfMolesToConvert(ApcPowerReceiverComponent comp, GasMixture mix, float dt)
+## Internals
+  void Initialize()
+  void OnCondenserUpdated(Entity<GasCondenserComponent> entity, ref AtmosDeviceUpdateEvent args)

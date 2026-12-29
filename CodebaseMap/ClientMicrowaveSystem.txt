@@ -1,0 +1,9 @@
+# ClientMicrowaveSystem | Kitchen
+Files:
+  [Client] Content.Client/Kitchen/EntitySystems/ClientMicrowaveSystem.cs
+Deps: IPlayerManager _player, SharedUserInterfaceSystem _userInterface
+## Public
+  void UpdateUI(Entity<MicrowaveComponent?> microwave)
+## Internals
+  [protected] void ActivateMicrowaveCycle(Entity<MicrowaveComponent> ent)
+  [protected] void DeactivateMicrowaveCycle(Entity<MicrowaveComponent> ent)

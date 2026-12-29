@@ -1,0 +1,77 @@
+# StoreSystem (SharedStoreSystem, StoreSystem) | Store
+Files:
+  [Shared] Content.Shared/Store/SharedStoreSystem.{cs, Generator.cs, Listings.cs, UI.cs}
+  [Server] Content.Server/Store/Systems/StoreSystem.{cs, Command.cs, Refund.cs, Ui.cs}
+Deps: ActionContainerSystem _actionContainer, ActionUpgradeSystem _actionUpgrade, ActionsSystem _actions, EntityWhitelistSystem _whitelist, IAdminLogManager _admin, IConsoleHost _consoleHost, IGameTiming _timing, MindShieldSystem _mindShield, NpcFactionSystem _npcFaction, SharedAudioSystem _audio, SharedHandsSystem _hands, SharedMindSystem Mind, SharedPopupSystem Popup, SharedStackSystem Stack, SharedUserInterfaceSystem UI, StackSystem _stack
+Queries: RemoteStoreComponent RemoteStoreQuery, StoreComponent StoreQuery
+Sub: [CurrencyComponent] AfterInteractEvent->OnAfterInteract, [RemoteStoreComponent] GetStoreEvent->OnGetStore, [RemoteStoreComponent] OpenUplinkImplantEvent->OnImplantActivate, [StoreComponent] ActivatableUIOpenAttemptEvent->OnStoreOpenAttempt, [StoreComponent] BeforeActivatableUIOpenEvent->BeforeActivatableUiOpen, [StoreComponent] ComponentShutdown->OnShutdown, [StoreComponent] ComponentStartup->OnStartup, [StoreComponent] EntityTerminatingEvent->OnStoreTerminating, [StoreComponent] IntrinsicStoreActionEvent->OnIntrinsicStoreAction, [StoreComponent] MapInitEvent->OnMapInit, [StoreComponent] RefundEntityDeletedEvent->OnRefundEntityDeleted, [StoreComponent] StoreBuyListingMessage->OnBuyRequest, [StoreComponent] StoreRequestRefundMessage->OnRequestRefund, [StoreComponent] StoreRequestUpdateInterfaceMessage->OnRequestUpdate, [StoreComponent] StoreRequestWithdrawMessage->OnRequestWithdraw, [StoreCurrencyGeneratorComponent] ExaminedEvent->OnExamined, [StoreCurrencyGeneratorComponent] InteractHandEvent->OnInteractedUsingHand, [StoreCurrencyGeneratorComponent] InteractUsingEvent->OnInteractedUsingStore, [StoreCurrencyGeneratorComponent] MapInitEvent->OnGeneratorInitialize, [StoreRefundComponent] ActionPerformedEvent->OnActionPerformed, [StoreRefundComponent] AttemptShootEvent->OnShootAttempt, [StoreRefundComponent] EntInsertedIntoContainerMessage->OnEntityInserted, [StoreRefundComponent] EntRemovedFromContainerMessage->OnEntityRemoved, [StoreRefundComponent] EntityTerminatingEvent->OnRefundTerminating, [StoreRefundComponent] UseInHandEvent->OnUseInHand
+Raise: RefundEntityDeletedEvent, StoreBuyFinishedEvent, StoreCurrencyChangedEvent, StoreRemovedEvent
+## Public
+[Shared]
+  void RefreshAllListings(StoreComponent component) // Refreshes all listings on a store. Do not use if you don't know what you're doing.
+  HashSet<ListingDataWithCostModifiers> GetAllListings() // Gets all listings from a prototype.
+  bool TryAddListing(StoreComponent component, string listingId) // Adds a listing from an Id to a store
+  bool TryAddListing(StoreComponent component, ListingPrototype listing) // Adds a listing to a store
+  IEnumerable<ListingDataWithCostModifiers> GetAvailableListings(EntityUid buyer, EntityUid store, StoreComponent component) // Gets the available listings for a store
+  IEnumerable<ListingDataWithCostModifiers> GetAvailableListings(EntityUid buyer, IReadOnlyCollection<ListingDataWithCostModifiers>? listings, HashSet<ProtoId<StoreCategoryPrototype>> categories, EntityUid? storeEntity = null) // Gets the available listings for a user given an overall set of listings and categories...
+  EntityUid GetBuyerMind(EntityUid buyer) // Returns the entity's mind entity, if it has one, to be used for listing conditions. If...
+  bool ListingHasCategory(ListingData listing, HashSet<ProtoId<StoreCategoryPrototype>> categories) // Checks if a listing appears in a list of given categories
+  void ToggleUi(EntityUid user, EntityUid storeEnt, StoreComponent? component = null, EntityUid? remoteAccess = null, RemoteStoreComponent? remoteComponent = null) // Toggles the store Ui open and closed
+  void CloseUi(EntityUid uid, StoreComponent? component = null) // Closes the store UI for everyone, if it's open
+  void UpdateUserInterface(EntityUid? user, EntityUid store, StoreComponent? component = null) // Updates the user interface for a store and refreshes the listings
+  void UpdateRemoteStores(EntityUid store, StoreUpdateState state) // Updates any remote store connections to a specific store.
+  bool TryGetStore(EntityUid entity, [NotNullWhen(true)] out Entity<StoreComponent>? store) // Attempts to find a store connected to this entity. First checking for a StoreComponent...
+  Entity<StoreComponent>? GetStore(EntityUid entity) // Attempts to find a store connected to this entity. First checking for a StoreComponent...
+  Entity<StoreComponent>? GetRemoteStore(Entity<RemoteStoreComponent?> entity) // Attempts to find a remote store connected to this entity. Checking for a RemoteStoreCom...
+  void SetRemoteStore(Entity<RemoteStoreComponent?> entity, EntityUid? store)
+  Dictionary<ProtoId<CurrencyPrototype>, FixedPoint2> GetCurrencyValue(EntityUid uid, CurrencyComponent component) // Gets the value from an entity's currency component. Scales with stacks.
+  bool TryAddCurrency(Entity<CurrencyComponent?> currency, Entity<StoreComponent?> store) // Tries to add a currency to a store's balance. Note that if successful, this will consum...
+  bool TryAddCurrency(Dictionary<ProtoId<CurrencyPrototype>, FixedPoint2> currency, EntityUid uid, StoreComponent? store = null) // Tries to add a currency to a store's balance
+[Server]
+  void InitializeCommand()
+  void DisableRefund(EntityUid store, StoreComponent? component = null) // Disables refunds for this store
+## Internals
+[Shared]
+  void OnGeneratorInitialize(Entity<StoreCurrencyGeneratorComponent> entity, ref MapInitEvent args)
+  void OnInteractedUsingHand(Entity<StoreCurrencyGeneratorComponent> entity, ref InteractHandEvent args)
+  void OnInteractedUsingStore(Entity<StoreCurrencyGeneratorComponent> entity, ref InteractUsingEvent args)
+  void OnExamined(Entity<StoreCurrencyGeneratorComponent> entity, ref ExaminedEvent args)
+  void UpdateGenerator(float frameTime)
+  void CollectGenerator(Entity<StoreCurrencyGeneratorComponent> generator, Entity<StoreComponent> collector, EntityUid user, CurrencyPrototype proto)
+  void AttemptCollection(Entity<StoreCurrencyGeneratorComponent> entity, EntityUid collector, EntityUid user)
+  bool TryGetListing(IReadOnlyCollection<ListingDataWithCostModifiers> collection, string listingId, [MaybeNullWhen(false)] out ListingDataWithCostModifiers found)
+  void Initialize()
+  void OnGetStore(Entity<RemoteStoreComponent> entity, ref GetStoreEvent args)
+  void OnImplantInsertAttempt(Entity<RemoteStoreComponent> implant, ref ImplantRelayEvent<CurrencyInsertAttemptEvent> args)
+  void OnAfterInteract(EntityUid uid, CurrencyComponent component, AfterInteractEvent args)
+  void OnIntrinsicStoreAction(Entity<StoreComponent> ent, ref IntrinsicStoreActionEvent args)
+  void Update(float frameTime)
+[Server]
+  void AddCurrencyCommand(IConsoleShell shell, string argstr, string[] args)
+  CompletionResult AddCurrencyCommandCompletions(IConsoleShell shell, string[] args)
+  void InitializeRefund()
+  void OnEntityRemoved(Entity<StoreRefundComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnEntityInserted(Entity<StoreRefundComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnActionPerformed(Entity<StoreRefundComponent> ent, ref ActionPerformedEvent args)
+  void OnUseInHand(Entity<StoreRefundComponent> ent, ref UseInHandEvent args)
+  void OnShootAttempt(Entity<StoreRefundComponent> ent, ref AttemptShootEvent args)
+  void OnStoreTerminating(Entity<StoreComponent> ent, ref EntityTerminatingEvent args)
+  void OnRefundTerminating(Entity<StoreRefundComponent> ent, ref EntityTerminatingEvent args)
+  void CheckDisableRefund(Entity<StoreRefundComponent> ent)
+  void InitializeUi()
+  void OnRefundEntityDeleted(Entity<StoreComponent> ent, ref RefundEntityDeletedEvent args)
+  void RemoteStoreRelay(Entity<RemoteStoreComponent> entity, object ev)
+  void OnRequestUpdate(EntityUid uid, StoreComponent component, StoreRequestUpdateInterfaceMessage args)
+  void BeforeActivatableUiOpen(EntityUid uid, StoreComponent component, BeforeActivatableUIOpenEvent args)
+  void OnBuyRequest(EntityUid uid, StoreComponent component, StoreBuyListingMessage msg)
+  void OnRequestWithdraw(EntityUid uid, StoreComponent component, StoreRequestWithdrawMessage msg)
+  bool GetExtraLogInfo(Entity<StoreComponent> ent, EntityUid buyer, [NotNullWhen(true)] out string? logExtraInfo, [NotNullWhen(true)] out LogImpact? logImpact)
+  void OnRequestRefund(EntityUid uid, StoreComponent component, StoreRequestRefundMessage args)
+  void HandleRefundComp(EntityUid uid, StoreComponent component, EntityUid purchase)
+  bool IsOnStartingMap(EntityUid store, StoreComponent component)
+  void Initialize()
+  void OnMapInit(EntityUid uid, StoreComponent component, MapInitEvent args)
+  void OnStartup(EntityUid uid, StoreComponent component, ComponentStartup args)
+  void OnShutdown(EntityUid uid, StoreComponent component, ref ComponentShutdown args)
+  void OnStoreOpenAttempt(EntityUid uid, StoreComponent component, ActivatableUIOpenAttemptEvent args)
+  void OnImplantActivate(Entity<RemoteStoreComponent> entity, ref OpenUplinkImplantEvent args)

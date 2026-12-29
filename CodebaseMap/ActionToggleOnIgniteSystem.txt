@@ -1,0 +1,7 @@
+# ActionToggleOnIgniteSystem | Actions
+Files:
+  [Shared] Content.Shared/Actions/ActionToggleOnIgniteServer.cs
+Deps: SharedActionsSystem _actions
+Sub: [ActionToggleOnIgniteComponent] ActionRelayedEvent<IgnitedEvent>->OnActionToggled
+## Internals
+  void OnActionToggled(Entity<ActionToggleOnIgniteComponent> ent, ref ActionRelayedEvent<IgnitedEvent> args)

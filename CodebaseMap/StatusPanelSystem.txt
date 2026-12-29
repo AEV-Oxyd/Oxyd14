@@ -1,0 +1,43 @@
+# StatusPanelSystem | _Oxyd/UI
+Files:
+  [Client] Content.Client/_Oxyd/UI/StatusPanelSystem.cs
+Deps: IConfigurationManager _configurationManager, IStateManager _stateManager, IUserInterfaceManager _uiManager
+Sub: AddToPanel->OnAddToPanel, LocalPlayerAttachedEvent->OnPlayerAttached, LocalPlayerDetachedEvent->OnPlayerDetached, RemoveStatPanel->OnRemoveStatPanel, SetStatPanel->OnSetStatPanel
+## Public
+  void RegisterCategoryHandler(IStatPanelCategoryHandler handler) // Registers (or replaces) the availability handler responsible for a specific category.
+  void UnregisterCategoryHandler(string category) // Unregisters the availability handler for a specific category.
+  void RefreshCategoryAvailability(string category) // Re-evaluates availability for every individual entry in the given category using its ha...
+  void RefreshAllCategoryAvailability() // Re-evaluates availability for all registered categories.
+  bool IsCategoryVisible(string category)
+  void SelectCategory(string category)
+  void resetStatusContent()
+  void refreshContent(string? key = null)
+  void setContent(string key, Control content, Func<bool>? isAvailable = null, bool entityScoped = false)
+  void addStatCategory(string name, BoxContainer content, Func<bool>? isAvailable = null)
+  void addStatCategory(string name, Control content, Func<bool>? isAvailable = null, bool trackAsEntry = true, bool entityScoped = false)
+  void removeStatCategory(string name)
+  void removeStatButton(string category, string buttonName)
+  void addStatCatButton(string CategoryName, string buttonText, Action<BaseButton.ButtonEventArgs> action, Func<bool>? isAvailable = null, string? entryId = null)
+  void addStatCatButton(string CategoryName, string buttonText, Action<BaseButton.ButtonToggledEventArgs> action, Func<bool>? isAvailable = null, string? entryId = null)
+  void tryAdd(string name, Control content, Func<bool>? isAvailable = null, string? entryId = null, bool entityScoped = false)
+  void ClearEntityPanels()
+  void onPlayerAttach(LocalPlayerAttachedEvent ev)
+  void TriggerPanelCollection(EntityUid owner, EntityUid? target)
+  void OnStateEntered(GameplayState state)
+  void OnStateExited(GameplayState state)
+## Internals
+  void Initialize()
+  void Shutdown()
+  void OnSetStatPanel(SetStatPanel ev)
+  void OnRemoveStatPanel(RemoveStatPanel ev)
+  void OnAddToPanel(AddToPanel ev)
+  void OnPlayerAttached(LocalPlayerAttachedEvent ev)
+  void OnPlayerDetached(LocalPlayerDetachedEvent ev)
+  void OnStateChanged(StateChangedEventArgs ev)
+  string? FindDefaultVisibleCategory()
+  void UpdateCategoryButtonStyles()
+  void ApplyHoloButtonStyles(Control control)
+  void OnScreenLoad()
+  void OnScreenUnload()
+  void ActivateHandlers()
+  void DeactivateHandlers()

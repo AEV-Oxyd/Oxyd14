@@ -1,0 +1,5 @@
+# PotencyVisualsSystem | Botany
+Files:
+  [Client] Content.Client/Botany/PotencyVisualsSystem.cs
+## Internals
+  [protected] void OnAppearanceChange(EntityUid uid, PotencyVisualsComponent component, ref AppearanceChangeEvent args)

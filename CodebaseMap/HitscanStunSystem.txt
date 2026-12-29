@@ -1,0 +1,8 @@
+# HitscanStunSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Hitscan/Systems/HitscanStunSystem.cs
+Deps: SharedStaminaSystem _stamina
+Sub: [HitscanStaminaDamageComponent] HitscanRaycastFiredEvent->OnHitscanHit
+## Internals
+  void Initialize()
+  void OnHitscanHit(Entity<HitscanStaminaDamageComponent> hitscan, ref HitscanRaycastFiredEvent args)

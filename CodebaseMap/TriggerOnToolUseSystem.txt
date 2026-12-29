@@ -1,0 +1,7 @@
+# TriggerOnToolUseSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnToolUseSystem.cs
+Sub: [TriggerOnSimpleToolUsageComponent] SimpleToolDoAfterEvent->OnToolUse
+## Internals
+  void Initialize()
+  void OnToolUse(Entity<TriggerOnSimpleToolUsageComponent> ent, ref SimpleToolDoAfterEvent args)

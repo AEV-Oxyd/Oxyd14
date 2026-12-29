@@ -1,0 +1,7 @@
+# ClientPowerStateSystem | Power
+Files:
+  [Client] Content.Client/Power/EntitySystems/ClientPowerStateSystem.cs
+Deps: SharedAppearanceSystem _appearance, SpriteSystem _sprite
+Sub: [PowerStateComponent] AppearanceChangeEvent->OnAppearanceChange
+## Internals
+  void OnAppearanceChange(Entity<PowerStateComponent> ent, ref AppearanceChangeEvent args)

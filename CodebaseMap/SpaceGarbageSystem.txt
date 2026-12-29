@@ -1,0 +1,7 @@
+# SpaceGarbageSystem | Shuttles
+Files:
+  [Server] Content.Server/Shuttles/Systems/SpaceGarbageSystem.cs
+Sub: [SpaceGarbageComponent] StartCollideEvent->OnCollide
+## Internals
+  void Initialize()
+  void OnCollide(EntityUid uid, SpaceGarbageComponent component, ref StartCollideEvent args)

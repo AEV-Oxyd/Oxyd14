@@ -1,0 +1,16 @@
+# PayloadSystem | Payload
+Files:
+  [Server] Content.Server/Payload/EntitySystems/PayloadSystem.cs
+Deps: IAdminLogManager _adminLogger, ISerializationManager _serializationManager, SharedContainerSystem _container, SharedSolutionContainerSystem _solutionContainerSystem, TagSystem _tagSystem, TransformSystem _transform
+Sub: [ChemicalPayloadComponent] TriggerEvent->HandleChemicalPayloadTrigger, [PayloadCaseComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt, [PayloadCaseComponent] EntInsertedIntoContainerMessage->OnEntityInserted, [PayloadCaseComponent] EntRemovedFromContainerMessage->OnEntityRemoved, [PayloadCaseComponent] ExaminedEvent->OnExamined, [PayloadCaseComponent] TriggerEvent->OnCaseTriggered, [PayloadTriggerComponent] TriggerEvent->OnTriggerTriggered
+## Public
+  IEnumerable<EntityUid> GetAllPayloads(EntityUid uid)
+## Internals
+  void Initialize()
+  void OnCaseTriggered(EntityUid uid, PayloadCaseComponent component, TriggerEvent args)
+  void OnTriggerTriggered(EntityUid uid, PayloadTriggerComponent component, TriggerEvent args)
+  void OnInsertAttempt(Entity<PayloadCaseComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+  void OnEntityInserted(EntityUid uid, PayloadCaseComponent _, EntInsertedIntoContainerMessage args)
+  void OnEntityRemoved(EntityUid uid, PayloadCaseComponent component, EntRemovedFromContainerMessage args)
+  void OnExamined(EntityUid uid, PayloadCaseComponent component, ExaminedEvent args)
+  void HandleChemicalPayloadTrigger(Entity<ChemicalPayloadComponent> entity, ref TriggerEvent args)

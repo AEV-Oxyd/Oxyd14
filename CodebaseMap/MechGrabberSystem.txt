@@ -1,0 +1,15 @@
+# MechGrabberSystem | Mech
+Files:
+  [Shared] Content.Shared/Mech/Equipment/Systems/MechGrabberSystem.cs
+Deps: MechSystem _mech, SharedAudioSystem _audio, SharedContainerSystem _container, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interaction, SharedTransformSystem _transform, VehicleSystem _vehicle
+Sub: [MechGrabberComponent] AttemptRemoveMechEquipmentEvent->OnAttemptRemove, [MechGrabberComponent] ComponentStartup->OnStartup, [MechGrabberComponent] GrabberDoAfterEvent->OnMechGrab, [MechGrabberComponent] MechEquipmentRemovedEvent->OnEquipmentRemoved, [MechGrabberComponent] MechEquipmentUiMessageRelayEvent->OnGrabberMessage, [MechGrabberComponent] MechEquipmentUiStateReadyEvent->OnUiStateReady, [MechGrabberComponent] UserActivateInWorldEvent->OnInteract
+## Public
+  void RemoveItem(EntityUid uid, EntityUid mech, EntityUid toRemove, MechGrabberComponent? component = null) // Removes an item from the grabber's container
+## Internals
+  void OnGrabberMessage(EntityUid uid, MechGrabberComponent component, MechEquipmentUiMessageRelayEvent args)
+  void OnEquipmentRemoved(Entity<MechGrabberComponent> ent, ref MechEquipmentRemovedEvent args)
+  void OnAttemptRemove(Entity<MechGrabberComponent> ent, ref AttemptRemoveMechEquipmentEvent args)
+  void OnStartup(EntityUid uid, MechGrabberComponent component, ComponentStartup args)
+  void OnUiStateReady(EntityUid uid, MechGrabberComponent component, MechEquipmentUiStateReadyEvent args)
+  void OnInteract(EntityUid uid, MechGrabberComponent component, UserActivateInWorldEvent args)
+  void OnMechGrab(EntityUid uid, MechGrabberComponent component, GrabberDoAfterEvent args)

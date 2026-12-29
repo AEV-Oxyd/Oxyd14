@@ -1,0 +1,69 @@
+# MicrowaveSystem | Kitchen
+Files:
+  [Shared] Content.Shared/Kitchen/EntitySystems/MicrowaveSystem.{cs, API.cs, Active.cs, Container.cs, Cooking.cs, Recipes.cs, UI.cs}
+Deps: DeviceLinkSystem _deviceLink, EntityWhitelistSystem _whitelist, IGameTiming Timing, INetManager _net, PowerStateSystem _powerState, RecipeSystem _recipes, SharedAppearanceSystem Appearance, SharedAudioSystem Audio, SharedContainerSystem Container, SharedHandsSystem _hands, SharedItemSystem _item, SharedPopupSystem Popup, SharedPowerReceiverSystem _power, SharedSolutionContainerSystem Solution, SharedStackSystem _stack, SharedTemperatureSystem _temperature
+Queries: ActiveMicrowaveComponent ActiveMicrowaveQuery, ItemComponent ItemQuery, MicrowaveComponent MicrowaveQuery, StackComponent StackQuery
+Sub: [ActiveMicrowaveComponent] ComponentShutdown->OnCookEnd, [ActiveMicrowaveComponent] ComponentStartup->OnCookStart, [ActiveMicrowaveComponent] EntInsertedIntoContainerMessage->OnActiveMicrowaveInsert, [ActiveMicrowaveComponent] EntRemovedFromContainerMessage->OnActiveMicrowaveRemove, [ActivelyMicrowavedComponent] ReactionAttemptEvent->OnReactionAttempt, [ActivelyMicrowavedComponent] SolutionRelayEvent<ReactionAttemptEvent>->OnReactionAttemptRelay, [FoodRecipeProviderComponent] GetSecretRecipesEvent->OnGetSecretRecipes, [MicrowaveComponent] AnchorStateChangedEvent->OnAnchorChanged, [MicrowaveComponent] BreakageEventArgs->OnBreak, [MicrowaveComponent] ComponentInit->OnComponentInit, [MicrowaveComponent] ContainerIsInsertingAttemptEvent->OnInsertAttempt, [MicrowaveComponent] EntInsertedIntoContainerMessage->OnContentsAdded, [MicrowaveComponent] EntRemovedFromContainerMessage->OnContentsRemoved, [MicrowaveComponent] InteractUsingEvent->OnInteractUsing, [MicrowaveComponent] MapInitEvent->OnMapInit, [MicrowaveComponent] MicrowaveEjectMessage->OnEjectAll, [MicrowaveComponent] MicrowaveEjectSolidIndexedMessage->OnEjectSolidIndexed, [MicrowaveComponent] MicrowaveSelectCookTimeMessage->OnSelectCookTime, [MicrowaveComponent] PowerChangedEvent->OnPowerChanged, [MicrowaveComponent] SignalReceivedEvent->OnSignalReceived, [MicrowaveComponent] SignalReceivedEvent<LogicStatePayload>->OnLogicSignalReceived
+Raise: BeingMicrowavedEvent, GetSecretRecipesEvent
+## Public
+  bool IsActiveMicrowave(Entity<MicrowaveComponent?> microwave) // Helper function to get if an entity is an active microwave.
+  IReadOnlyList<EntityUid> GetMicrowaveContents(Entity<MicrowaveComponent?> microwave) // Helper function to get the contents of a microwave.
+  bool HasContents(Entity<MicrowaveComponent?> microwave) // Helper function to check if a microwave has ingredient contents.
+  IReadOnlyList<MicrowaveMealRecipePrototype> GetAvailableRecipes(EntityUid uid) // Gets a complete ordered list of usable recipes for this appliance.
+  uint GetRecipePortions(MicrowaveMealRecipePrototype recipe, CookingIngredients ingredients, uint cookTime) // Given a recipe, a list of available ingredients, and a cooking time, this functions get...
+  PortionedRecipe? GetRecipe(EntityUid uid, CookingIngredients ingredients, uint cookTime) // Given an appliance entity and a list of available ingredients, this function gets the f...
+  CookingIngredients GetTotalIngredients(List<EntityUid> items) // Gets a complete list of recipe-usable ingredients from a list of items, including solid...
+  [protected] void ActivateMicrowaveCycle(Entity<MicrowaveComponent> ent) // Adjusts a microwave's visuals, audio, and power draw when activated.
+  [protected] void DeactivateMicrowaveCycle(Entity<MicrowaveComponent> ent) // Adjusts a microwave's visuals, audio, and power draw when deactivated.
+  void SetCookTime(Entity<MicrowaveComponent?> ent, uint newCookTime, int buttonIndex = 0, EntityUid? user = null) // Set the microwave's cooking time.
+  [protected] void RollMalfunction(Entity<MicrowaveComponent> ent) // Attempts to roll random "malfunction" events on a malfunctioning microwave.
+  void Explode(Entity<MicrowaveComponent?> ent)
+  void StartCooking(Entity<MicrowaveComponent> microwave, EntityUid? user) // Start up the microwave. This processes each item in the microwave to experience microwa...
+  void UpdateUI(Entity<MicrowaveComponent?> microwave) // Update the UI state of the microwave, including the microwave's current contents, cook...
+## Internals
+  void OnCookStart(Entity<ActiveMicrowaveComponent> ent, ref ComponentStartup args)
+  void OnCookEnd(Entity<ActiveMicrowaveComponent> ent, ref ComponentShutdown args)
+  void OnActiveMicrowaveInsert(Entity<ActiveMicrowaveComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnActiveMicrowaveRemove(Entity<ActiveMicrowaveComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnReactionAttempt(Entity<ActivelyMicrowavedComponent> ent, ref ReactionAttemptEvent args)
+  void OnReactionAttemptRelay(Entity<ActivelyMicrowavedComponent> ent, ref SolutionRelayEvent<ReactionAttemptEvent> args)
+  void BeginActivelyMicrowaving(EntityUid uid, EntityUid microwave)
+  void OnComponentInit(Entity<MicrowaveComponent> ent, ref ComponentInit args)
+  void OnInsertAttempt(Entity<MicrowaveComponent> ent, ref ContainerIsInsertingAttemptEvent args)
+  void OnInteractUsing(Entity<MicrowaveComponent> ent, ref InteractUsingEvent args)
+  void OnContentsAdded(Entity<MicrowaveComponent> entity, ref EntInsertedIntoContainerMessage args)
+  void OnContentsRemoved(Entity<MicrowaveComponent> entity, ref EntRemovedFromContainerMessage args)
+  void OnContentsUpdated<T>(Entity<MicrowaveComponent> entity, ref T args)
+  bool CanFitInMicrowave(Entity<MicrowaveComponent?> ent, Entity<ItemComponent?> item)
+  void AddTemperature(Entity<MicrowaveComponent> ent, float time)
+  void ActivateMicrowave(Entity<MicrowaveComponent> microwave, PortionedRecipe? recipe, bool malfunctioning, EntityUid? user)
+  bool TryStartMicrowavingContents(Entity<MicrowaveComponent> microwave, IReadOnlyList<EntityUid> contents, EntityUid? user, ref bool malfunctioning, out List<EntityUid> ingredientContents)
+  void MicrowaveItem(Entity<MicrowaveComponent> microwave, EntityUid item, EntityUid? user, ref bool malfunctioning, out bool shouldStopMicrowave, out bool shouldRemoveFromIngredients)
+  void CreateBurnedMess(Entity<MicrowaveComponent> microwave, EntityUid item)
+  void SpawnFinishedRecipe(Entity<MicrowaveComponent> microwave, PortionedRecipe portionedRecipe)
+  void CompleteCooking(Entity<ActiveMicrowaveComponent, MicrowaveComponent> ent)
+  void StopCooking(Entity<MicrowaveComponent> ent)
+  void OnGetSecretRecipes(Entity<FoodRecipeProviderComponent> ent, ref GetSecretRecipesEvent args)
+  void AddItemIngredients(EntityUid item, ref CookingIngredients ingredients)
+  bool TryGetUsableIngredientSolution(EntityUid uid, [NotNullWhen(true)] out Entity<SolutionComponent>? solutionEntity, [NotNullWhen(true)] out Solution? solution)
+  int SpendStackQuantity(int availableStacks, ProtoId<StackPrototype> stackId, CookingIngredients ingredientsToSpend)
+  FixedPoint2 SpendReagentQuantity(FixedPoint2 availableQuantity, ProtoId<ReagentPrototype> reagent, CookingIngredients ingredientsToSpend)
+  void SubtractSolidContents(EntityUid item, EntProtoId itemProto, Container container, CookingIngredients ingredientsToSpend)
+  void SubtractStackContents(Entity<StackComponent?> ent, CookingIngredients ingredientsToSpend)
+  void SubtractReagentContents(Entity<SolutionComponent> solutionEntity, Solution solution, CookingIngredients ingredientsToSpend)
+  bool TryGetSolidId(EntityUid item, [NotNullWhen(true)] out EntProtoId? solidId)
+  bool TryGetStackId(Entity<StackComponent?> ent, [NotNullWhen(true)] out ProtoId<StackPrototype>? stack)
+  void SubtractContents(Entity<MicrowaveComponent> ent, PortionedRecipe portionedRecipe)
+  void InitializeUI()
+  void OnEjectAll(Entity<MicrowaveComponent> ent, ref MicrowaveEjectMessage args)
+  void OnEjectSolidIndexed(Entity<MicrowaveComponent> ent, ref MicrowaveEjectSolidIndexedMessage args)
+  void OnSelectCookTime(Entity<MicrowaveComponent> ent, ref MicrowaveSelectCookTimeMessage args)
+  void Initialize()
+  void Update(float frameTime)
+  void OnMapInit(Entity<MicrowaveComponent> ent, ref MapInitEvent args)
+  void OnBreak(Entity<MicrowaveComponent> ent, ref BreakageEventArgs args)
+  void OnPowerChanged(Entity<MicrowaveComponent> ent, ref PowerChangedEvent args)
+  void OnAnchorChanged(Entity<MicrowaveComponent> ent, ref AnchorStateChangedEvent args)
+  void OnSignalReceived(Entity<MicrowaveComponent> ent, ref SignalReceivedEvent args)
+  void OnLogicSignalReceived(Entity<MicrowaveComponent> ent, ref SignalReceivedEvent<LogicStatePayload> args)
+  void SetAppearance(Entity<MicrowaveComponent> ent, MicrowaveVisualState state)

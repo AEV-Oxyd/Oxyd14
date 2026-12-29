@@ -1,0 +1,16 @@
+# BlindableSystem | Eye
+Files:
+  [Shared] Content.Shared/Eye/Blinding/Systems/BlindableSystem.cs
+Deps: BlurryVisionSystem _blurriness
+Sub: [BlindableComponent] EyeDamageChangedEvent->OnDamageChanged, [BlindableComponent] GetEyeOffsetAttemptEvent->OnGetEyeOffsetAttemptEvent, [BlindableComponent] GetEyePvsScaleAttemptEvent->OnGetEyePvsScaleAttemptEvent, [BlindableComponent] RejuvenateEvent->OnRejuvenate
+Raise: BlindnessChangedEvent, EyeDamageChangedEvent
+## Public
+  void UpdateIsBlind(Entity<BlindableComponent?> blindable) // Checks and updates a blindable is blind state according to damage and other components...
+  void AdjustEyeDamage(Entity<BlindableComponent?> blindable, int amount) // Adjust eye damage and updates the relevant subcomponents.
+  void SetMinDamage(Entity<BlindableComponent?> blindable, int amount) // Sets the minimum damage to an eye. Also updates subcomponents.
+## Internals
+  void OnRejuvenate(Entity<BlindableComponent> ent, ref RejuvenateEvent args)
+  void OnDamageChanged(Entity<BlindableComponent> ent, ref EyeDamageChangedEvent args)
+  void OnGetEyePvsScaleAttemptEvent(Entity<BlindableComponent> ent, ref GetEyePvsScaleAttemptEvent args)
+  void OnGetEyeOffsetAttemptEvent(Entity<BlindableComponent> ent, ref GetEyeOffsetAttemptEvent args)
+  void UpdateEyeDamage(Entity<BlindableComponent?> blindable, bool isDamageChanged)

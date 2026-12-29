@@ -1,0 +1,18 @@
+# LoadoutSystem | Clothing
+Files:
+  [Shared] Content.Shared/Clothing/LoadoutSystem.cs
+Deps: ActorSystem _actors, IRobustRandom _random, StationSpawningSystem _station
+Sub: [LoadoutComponent] MapInitEvent->OnMapInit
+Raise: StartingGearEquippedEvent
+## Public
+  string GetJobPrototype(string? loadout)
+  EntProtoId? GetFirstOrNull(LoadoutPrototype loadout)
+  EntProtoId? GetFirstOrNull(IEquipmentLoadout? gear) // Tries to get the first entity prototype for operations such as sprite drawing.
+  string GetName(LoadoutPrototype loadout)
+  string GetName(IEquipmentLoadout? gear) // Tries to get the name of a loadout.
+  void Equip(EntityUid uid, List<ProtoId<StartingGearPrototype>>? startingGear, List<ProtoId<RoleLoadoutPrototype>>? loadoutGroups)
+  void GearEquipped(EntityUid uid)
+  HumanoidCharacterProfile GetProfile(EntityUid? uid)
+## Internals
+  void Initialize()
+  void OnMapInit(EntityUid uid, LoadoutComponent component, MapInitEvent args)

@@ -1,0 +1,6 @@
+# TrapInContainerEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/TrapInContainerEntityEffectSystem.cs
+Deps: INetManager _net, SharedContainerSystem _container
+## Internals
+  [protected] void Effect(Entity<TransformComponent> entity, ref EntityEffectEvent<TrapInContainer> args)

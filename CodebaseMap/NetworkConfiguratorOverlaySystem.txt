@@ -1,0 +1,13 @@
+# NetworkConfiguratorOverlaySystem | NetworkConfigurator
+Files:
+  [Client] Content.Client/NetworkConfigurator/Systems/NetworkConfiguratorOverlaySystem.cs
+Deps: ActionsSystem _actions, IInputManager _inputManager, IOverlayManager _overlay, IPlayerManager _playerManager, SharedUserInterfaceSystem _ui
+Sub: [NetworkConfiguratorComponent] AfterAutoHandleStateEvent->OnConfiguratorState
+## Public
+  bool ConfiguredListIsTracked(EntityUid uid, NetworkConfiguratorComponent? component = null)
+  void ToggleVisualization(EntityUid uid, bool toggle, NetworkConfiguratorComponent? component = null) // Toggles a device list's (tied to this network configurator) connection visualisation on...
+  void ClearAllOverlays()
+## Internals
+  void Initialize()
+  void OnConfiguratorState(Entity<NetworkConfiguratorComponent> ent, ref AfterAutoHandleStateEvent args)
+  Control OnCollectItemStatus(Entity<NetworkConfiguratorComponent> entity)

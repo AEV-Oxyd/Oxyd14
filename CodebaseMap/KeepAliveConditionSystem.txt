@@ -1,0 +1,9 @@
+# KeepAliveConditionSystem | Objectives
+Files:
+  [Server] Content.Server/Objectives/Systems/KeepAliveCondition.cs
+Deps: SharedMindSystem _mind, TargetObjectiveSystem _target
+Sub: [KeepAliveConditionComponent] ObjectiveGetProgressEvent->OnGetProgress
+## Internals
+  void Initialize()
+  void OnGetProgress(EntityUid uid, KeepAliveConditionComponent comp, ref ObjectiveGetProgressEvent args)
+  float GetProgress(EntityUid target)

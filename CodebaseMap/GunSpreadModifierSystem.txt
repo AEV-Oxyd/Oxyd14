@@ -1,0 +1,8 @@
+# GunSpreadModifierSystem | Weapons
+Files:
+  [Shared] Content.Shared/Weapons/Ranged/Systems/GunSpreadModifierSystem.cs
+Sub: [GunSpreadModifierComponent] ExaminedEvent->OnExamine, [GunSpreadModifierComponent] GunGetAmmoSpreadEvent->OnGunGetAmmoSpread
+## Internals
+  void Initialize()
+  void OnGunGetAmmoSpread(Entity<GunSpreadModifierComponent> ent, ref GunGetAmmoSpreadEvent args)
+  void OnExamine(Entity<GunSpreadModifierComponent> ent, ref ExaminedEvent args)

@@ -1,0 +1,10 @@
+# ScreenSystem | Screens
+Files:
+  [Server] Content.Server/Screens/Systems/ScreenSystem.cs
+Deps: IGameTiming _gameTiming, SharedAppearanceSystem _appearance
+Queries: AppearanceComponent _appearanceQuery
+Sub: [ScreenComponent] DeviceNetworkPacketEvent<ScreenShuttlePayload>->OnShuttleTimer, [ScreenComponent] DeviceNetworkPacketEvent<ScreenTextPayload>->OnScreenText
+## Internals
+  void OnScreenText(Entity<ScreenComponent> ent, ref DeviceNetworkPacketEvent<ScreenTextPayload> args)
+  void OnShuttleTimer(Entity<ScreenComponent> ent, ref DeviceNetworkPacketEvent<ScreenShuttlePayload> args)
+  string GetShuttleScreenText(ref DeviceNetworkPacketEvent<ScreenShuttlePayload> args)

@@ -1,0 +1,23 @@
+# LightCycleSystem (LightCycleSystem, SharedLightCycleSystem) | Light
+Files:
+  [Shared] Content.Shared/Light/EntitySystems/SharedLightCycleSystem.cs
+  [Server] Content.Server/Light/EntitySystems/LightCycleSystem.cs
+  [Client] Content.Client/Light/LightCycleSystem.cs
+Deps: GameTicker _ticker, IGameTiming _timing, IRobustRandom _random, MetaDataSystem _metadata
+Sub: [LightCycleComponent] ComponentShutdown->OnCycleShutdown, [LightCycleComponent] MapInitEvent->OnCycleMapInit
+Raise: LightCycleOffsetEvent
+## Public
+  [protected] void OnCycleMapInit(Entity<LightCycleComponent> ent, ref MapInitEvent args)
+  void SetOffset(Entity<LightCycleComponent> entity, TimeSpan offset)
+  Color GetColor(Entity<LightCycleComponent> cycle, Color color, float time)
+  double CalculateLightLevel(LightCycleComponent comp, float time) // Calculates light intensity as a function of time.
+  Color CalculateColorLevel(LightCycleComponent comp, float time) // It is important to note that each color must have a different exponent, to modify how e...
+  float CalculateCurve(float x, float waveLength, float crest, float shift, float exponent, float phase = 0) // Generates a sinusoidal curve as a function of x (time). The other parameters serve to a...
+## Internals
+[Shared]
+  void Initialize()
+  void OnCycleShutdown(Entity<LightCycleComponent> ent, ref ComponentShutdown args)
+[Server]
+  [protected] void OnCycleMapInit(Entity<LightCycleComponent> ent, ref MapInitEvent args)
+[Client]
+  void Update(float frameTime)

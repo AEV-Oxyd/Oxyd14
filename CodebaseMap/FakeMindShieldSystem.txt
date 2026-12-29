@@ -1,0 +1,19 @@
+# FakeMindShieldSystem | Mindshield
+Files:
+  [Shared] Content.Shared/Mindshield/FakeMindshieldSystem.cs
+Deps: IGameTiming _timing, MindShieldSystem _mindShields, SharedActionsSystem _actions, SharedPopupSystem _popups, TagSystem _tag
+Sub: [FakeMindShieldComponent] ChameleonControllerOutfitSelectedEvent->OnChameleonControllerOutfitSelected, [FakeMindShieldComponent] ClothingGotEquippedEvent->OnFakeMindshieldEquip, [FakeMindShieldComponent] ClothingGotUnequippedEvent->OnFakeMindshieldUnequip, [FakeMindShieldComponent] ComponentRemove->OnFakeMindshieldRemoved, [FakeMindShieldComponent] FakeMindShieldToggleEvent->OnToggleMindshield, [FakeMindShieldComponent] GetMindShieldStatusEvent->OnQueryStatus, [FakeMindShieldComponent] ImplantImplantedEvent->OnFakeMindshieldImplanted, [FakeMindShieldComponent] ImplantRemovedEvent->OnFakeMindshieldImplantRemoved, [FakeMindShieldComponent] MapInitEvent->OnMapInit
+## Internals
+  void Initialize()
+  void ShowTogglePopup(Entity<FakeMindShieldComponent> ent, EntityUid performer)
+  void OnFakeMindshieldEquip(Entity<FakeMindShieldComponent> ent, ref ClothingGotEquippedEvent args)
+  void OnFakeMindshieldUnequip(Entity<FakeMindShieldComponent> ent, ref ClothingGotUnequippedEvent args)
+  void OnFakeMindshieldRemoved(Entity<FakeMindShieldComponent> ent, ref ComponentRemove args)
+  void OnFakeMindshieldImplantRemoved(Entity<FakeMindShieldComponent> ent, ref ImplantRemovedEvent args)
+  void OnFakeMindshieldImplanted(Entity<FakeMindShieldComponent> ent, ref ImplantImplantedEvent args)
+  void OnMapInit(Entity<FakeMindShieldComponent> ent, ref MapInitEvent args)
+  void OnQueryStatus(Entity<FakeMindShieldComponent> ent, ref GetMindShieldStatusEvent args)
+  void OnToggleMindshield(Entity<FakeMindShieldComponent> ent, ref FakeMindShieldToggleEvent args)
+  void OnChameleonControllerOutfitSelected(Entity<FakeMindShieldComponent> ent, ref ChameleonControllerOutfitSelectedEvent args)
+  void OnChameleonControllerOutfitSelectedImplant(Entity<FakeMindShieldComponent> ent, ref ChameleonControllerOutfitSelectedEvent args, EntityUid implantedEntity)
+  void HandleChameleonOutfit(EntityUid fakeMindshieldUid, FakeMindShieldComponent component, EntityUid actionOwner, EntityUid statusOwner, ref ChameleonControllerOutfitSelectedEvent args)

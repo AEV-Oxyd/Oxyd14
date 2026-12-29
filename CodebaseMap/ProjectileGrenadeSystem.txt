@@ -1,0 +1,12 @@
+# ProjectileGrenadeSystem | Explosion
+Files:
+  [Server] Content.Server/Explosion/EntitySystems/ProjectileGrenadeSystem.cs
+Deps: GunSystem _gun, IRobustRandom _random, SharedContainerSystem _container, TransformSystem _transformSystem
+Sub: [ProjectileGrenadeComponent] ComponentInit->OnFragInit, [ProjectileGrenadeComponent] ComponentStartup->OnFragStartup, [ProjectileGrenadeComponent] TriggerEvent->OnFragTrigger
+## Internals
+  void Initialize()
+  void OnFragInit(Entity<ProjectileGrenadeComponent> entity, ref ComponentInit args)
+  void OnFragStartup(Entity<ProjectileGrenadeComponent> entity, ref ComponentStartup args)
+  void OnFragTrigger(Entity<ProjectileGrenadeComponent> entity, ref TriggerEvent args)
+  void FragmentIntoProjectiles(EntityUid uid, ProjectileGrenadeComponent component)
+  bool TrySpawnContents(MapCoordinates spawnCoordinates, ProjectileGrenadeComponent component, out EntityUid contentUid)

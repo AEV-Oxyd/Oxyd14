@@ -1,0 +1,6 @@
+# AddReagentToBloodstreamEntityEffectSystem | EntityEffects
+Files:
+  [Shared] Content.Shared/EntityEffects/Effects/Body/AddReagentToBloodstreamEntityEffectSystem.cs
+Deps: BloodstreamSystem _bloodstream, ReactiveSystem _reactive
+## Internals
+  [protected] void Effect(Entity<BloodstreamComponent> entity, ref EntityEffectEvent<AddReagentToBloodstream> args)

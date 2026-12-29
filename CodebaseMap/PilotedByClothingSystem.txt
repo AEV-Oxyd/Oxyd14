@@ -1,0 +1,7 @@
+# PilotedByClothingSystem | Clothing
+Files:
+  [Client] Content.Client/Clothing/Systems/PilotedByClothingSystem.cs
+Sub: [PilotedByClothingComponent] UpdateIsPredictedEvent->OnUpdatePredicted
+## Internals
+  void Initialize()
+  void OnUpdatePredicted(Entity<PilotedByClothingComponent> entity, ref UpdateIsPredictedEvent args)

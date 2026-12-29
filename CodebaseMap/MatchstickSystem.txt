@@ -1,0 +1,13 @@
+# MatchstickSystem | IgnitionSource
+Files:
+  [Shared] Content.Shared/IgnitionSource/EntitySystems/MatchstickSystem.cs
+Deps: IGameTiming _timing, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedIgnitionSourceSystem _ignition, SharedItemSystem _item, SharedPointLightSystem _lights
+Sub: [MatchstickComponent] InteractUsingEvent->OnInteractUsing
+Raise: IsHotEvent
+## Public
+  bool TryIgnite(Entity<MatchstickComponent> matchstick, EntityUid? user) // Try to light a matchstick!
+## Internals
+  void Initialize()
+  void OnInteractUsing(Entity<MatchstickComponent> ent, ref InteractUsingEvent args)
+  void SetState(Entity<MatchstickComponent> ent, SmokableState newState)
+  void Update(float frameTime)

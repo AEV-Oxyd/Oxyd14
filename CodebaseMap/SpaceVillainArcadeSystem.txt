@@ -1,0 +1,15 @@
+# SpaceVillainArcadeSystem | Arcade
+Files:
+  [Server] Content.Server/Arcade/SpaceVillainGame/SpaceVillainArcadeSystem.cs
+Deps: IRobustRandom _random, SharedAudioSystem _audioSystem, SpeakOnUIClosedSystem _speakOnUIClosed, UserInterfaceSystem _uiSystem
+Sub: [SpaceVillainArcadeComponent] AfterActivatableUIOpenEvent->OnAfterUIOpenSV, [SpaceVillainArcadeComponent] ComponentInit->OnComponentInit, [SpaceVillainArcadeComponent] PowerChangedEvent->OnSVillainPower, [SpaceVillainArcadeComponent] SpaceVillainArcadePlayerActionMessage->OnSVPlayerAction
+## Public
+  void ProcessWin(EntityUid uid, SpaceVillainArcadeComponent? arcade = null, TransformComponent? xform = null) // Called when the user wins the game. Dispenses a prize if the arcade machine has any left.
+  string GenerateFightVerb(SpaceVillainArcadeComponent arcade) // Picks a fight-verb from the list of possible Verbs.
+  string GenerateEnemyName(SpaceVillainArcadeComponent arcade) // Generates an enemy-name comprised of a first- and last-name.
+## Internals
+  void Initialize()
+  void OnComponentInit(EntityUid uid, SpaceVillainArcadeComponent component, ComponentInit args)
+  void OnSVPlayerAction(EntityUid uid, SpaceVillainArcadeComponent component, SharedSpaceVillainArcadeComponent.SpaceVillainArcadePlayerActionMessage msg)
+  void OnAfterUIOpenSV(EntityUid uid, SpaceVillainArcadeComponent component, AfterActivatableUIOpenEvent args)
+  void OnSVillainPower(EntityUid uid, SpaceVillainArcadeComponent component, ref PowerChangedEvent args)

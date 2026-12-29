@@ -1,0 +1,7 @@
+# TriggerOnSlipSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/TriggerOnSlipSystem.cs
+Sub: [TriggerOnSlipComponent] SlipEvent->OnSlip
+## Internals
+  void Initialize()
+  void OnSlip(Entity<TriggerOnSlipComponent> ent, ref SlipEvent args)

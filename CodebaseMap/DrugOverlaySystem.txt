@@ -1,0 +1,11 @@
+# DrugOverlaySystem | Drugs
+Files:
+  [Client] Content.Client/Drugs/DrugOverlaySystem.cs
+Deps: IOverlayManager _overlayMan, IPlayerManager _player, IRobustRandom _random
+Sub: [SeeingRainbowsStatusEffectComponent] StatusEffectAppliedEvent->OnApplied, [SeeingRainbowsStatusEffectComponent] StatusEffectRemovedEvent->OnRemoved
+## Internals
+  void Initialize()
+  void OnRemoved(Entity<SeeingRainbowsStatusEffectComponent> ent, ref StatusEffectRemovedEvent args)
+  void OnApplied(Entity<SeeingRainbowsStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
+  void OnPlayerAttached(Entity<SeeingRainbowsStatusEffectComponent> ent, ref StatusEffectRelayedEvent<LocalPlayerAttachedEvent> args)
+  void OnPlayerDetached(Entity<SeeingRainbowsStatusEffectComponent> ent, ref StatusEffectRelayedEvent<LocalPlayerDetachedEvent> args)

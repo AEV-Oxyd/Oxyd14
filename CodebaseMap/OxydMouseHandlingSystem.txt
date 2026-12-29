@@ -1,0 +1,16 @@
+# OxydMouseHandlingSystem | _Oxyd/Frameworks
+Files:
+  [Client] Content.Client/_Oxyd/Frameworks/OxydMouseHandlerSystem.cs
+Deps: HandsSystem _handsSystem, IEyeManager _eyeManager, IGameTiming _timing, IInputManager _inputManager, IPlayerManager _playerManager, IStateManager _stateManager, IUserInterfaceManager _uiManager, TransformSystem _transformSystem
+## Public
+  void HandleAltEnabled(ICommonSession? session)
+  void HandleAltDisabled(ICommonSession? session)
+  bool HandleMouse(in PointerInputCmdHandler.PointerInputCmdArgs args)
+  bool HandleMouseEnabled(ICommonSession? session, EntityCoordinates coords, EntityUid uid, bool viewport = false)
+  bool HandleMouseDisabled(ICommonSession? session, EntityCoordinates coords, EntityUid uid, bool viewport = false)
+## Internals
+  void Initialize()
+  void Shutdown()
+  bool OnUIKeyBindStateChanged(BoundKeyEventArgs args)
+  EntityUid? FindEntityForControl(Control? control, out bool isViewport)
+  void Update(float frameTime)

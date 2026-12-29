@@ -1,0 +1,98 @@
+# ActionsSystem (ActionsSystem, SharedActionsSystem) | Actions
+Files:
+  [Shared] Content.Shared/Actions/SharedActionsSystem.{cs, DoAfter.cs, Relay.cs}
+  [Client] Content.Client/Actions/ActionsSystem.cs
+Deps: ActionBlockerSystem _actionBlocker, ActionContainerSystem _actionContainer, EntityWhitelistSystem _whitelist, ExamineSystemShared _examine, IGameTiming GameTiming, IPlayerManager _playerManager, IResourceManager _resources, ISerializationManager _serialization, ISharedAdminLogManager _adminLogger, MetaDataSystem _metaData, RotateToFaceSystem _rotateToFace, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedDoAfterSystem _doAfter, SharedInteractionSystem _interaction, SharedPopupSystem _popup, SharedTransformSystem _transform, SpriteSystem _sprite
+Queries: ActionComponent _actionQuery, ActionsComponent _actionsQuery, MindComponent _mindQuery
+Sub: RequestPerformActionEvent->OnActionRequest, [ActionComponent] ActionValidateEvent->OnValidate, [ActionComponent] AfterAutoHandleStateEvent->OnActionAutoHandleState, [ActionComponent] ComponentShutdown->OnActionShutdown, [ActionComponent] MapInitEvent->OnActionMapInit, [ActionsComponent] ActionComponentChangeEvent->OnActionCompChange, [ActionsComponent] BodyTakenByHeadslugEvent->RefRelayActionEvent, [ActionsComponent] ComponentGetState->OnGetState, [ActionsComponent] ComponentHandleState->OnHandleState, [ActionsComponent] ComponentShutdown->OnShutdown, [ActionsComponent] DidEquipEvent->OnDidEquip, [ActionsComponent] DidEquipHandEvent->OnHandEquipped, [ActionsComponent] DidUnequipEvent->OnDidUnequip, [ActionsComponent] DidUnequipHandEvent->OnHandUnequipped, [ActionsComponent] GhostAttemptEvent->RefRelayActionEvent, [ActionsComponent] IgnitedEvent->RefRelayActionEvent, [ActionsComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [ActionsComponent] LocalPlayerDetachedEvent->OnPlayerDetached, [ActionsComponent] MobStateChangedEvent->RefRelayActionEvent, [ActionsComponent] RefreshStealthEvent->RefRelayActionEvent, [ActionsComponent] RejuvenateEvent->OnRejuventate, [ActionsComponent] RelayedActionComponentChangeEvent->OnRelayActionCompChange, [ActionsComponent] SeeIdentityAttemptEvent->RelayActionEvent, [ActionsComponent] TransformSpeakerNameEvent->RelayActionEvent, [ActionsComponent] TransformSpeechEvent->RelayActionEvent, [ActionsComponent] VoiceMaskToggledEvent->RelayActionEvent, [DoAfterArgsComponent] ActionDoAfterEvent->OnActionDoAfter, [EntityTargetActionComponent] ActionGetEventEvent->OnEntityGetEvent, [EntityTargetActionComponent] ActionSetEventEvent->OnEntitySetEvent, [EntityTargetActionComponent] ActionSetTargetEvent->OnEntitySetTarget, [EntityTargetActionComponent] ActionTargetAttemptEvent->OnEntityTargetAttempt, [EntityTargetActionComponent] ActionValidateEvent->OnEntityValidate, [InstantActionComponent] ActionGetEventEvent->OnInstantGetEvent, [InstantActionComponent] ActionSetEventEvent->OnInstantSetEvent, [InstantActionComponent] ActionValidateEvent->OnInstantValidate, [WorldTargetActionComponent] ActionGetEventEvent->OnWorldGetEvent, [WorldTargetActionComponent] ActionSetEventEvent->OnWorldSetEvent, [WorldTargetActionComponent] ActionSetTargetEvent->OnWorldSetTarget, [WorldTargetActionComponent] ActionTargetAttemptEvent->OnWorldTargetAttempt, [WorldTargetActionComponent] ActionValidateEvent->OnWorldValidate
+Raise: ActionAttemptEvent, ActionPerformedEvent, ActionSetEventEvent, ActionSetTargetEvent, ActionValidateEvent, RequestPerformActionEvent
+## Public
+[Shared]
+  Entity<ActionComponent>? GetAction(Entity<ActionComponent?>? action, bool logError = true) // Resolving an action's ActionComponent, only returning a value if it exists and has it.
+  void SetCooldown(Entity<ActionComponent?>? action, TimeSpan start, TimeSpan end)
+  void RemoveCooldown(Entity<ActionComponent?>? action)
+  void SetCooldown(Entity<ActionComponent?>? action, TimeSpan cooldown) // Starts a cooldown starting now, lasting for cooldown seconds.
+  void ClearCooldown(Entity<ActionComponent?>? action)
+  void SetIfBiggerCooldown(Entity<ActionComponent?>? action, TimeSpan cooldown) // Sets the cooldown for this action only if it is bigger than the one it already has.
+  void StartUseDelay(Entity<ActionComponent?>? action) // Set an action's cooldown to its use delay, if it has one. If there is no set use delay...
+  void SetUseDelay(Entity<ActionComponent?>? action, TimeSpan? delay)
+  void ReduceUseDelay(Entity<ActionComponent?>? action, TimeSpan? lowerDelay)
+  void SetToggled(Entity<ActionComponent?>? action, bool toggled)
+  void SetEnabled(Entity<ActionComponent?>? action, bool enabled)
+  bool ValidateEntityTarget(EntityUid user, EntityUid target, Entity<EntityTargetActionComponent> ent)
+  bool ValidateWorldTarget(EntityUid user, EntityCoordinates target, Entity<WorldTargetActionComponent> ent)
+  void PerformAction(Entity<ActionsComponent?> performer, Entity<ActionComponent> action, BaseActionEvent? actionEvent = null, bool predicted = true) // Perform an action, bypassing validation checks.
+  bool AddAction(EntityUid performer, [NotNullWhen(true)] ref EntityUid? actionId, [ForbidLiteral] string? actionPrototypeId, EntityUid container = default, ActionsComponent? component = null) // Adds an action to an action holder. If the given entity does not exist, it will attempt...
+  bool AddAction(EntityUid performer, [NotNullWhen(true)] ref EntityUid? actionId, [NotNullWhen(true)] out ActionComponent? action, [ForbidLiteral] string? actionPrototypeId, EntityUid container = default, ActionsComponent? component = null)
+  bool AddAction(Entity<ActionsComponent?> performer, Entity<ActionComponent?> action, Entity<ActionsContainerComponent?> container) // Adds a pre-existing action.
+  bool AddActionDirect(Entity<ActionsComponent?> performer, Entity<ActionComponent?>? action) // Adds a pre-existing action. This also bypasses the requirement that the given action mu...
+  [protected] void ActionAdded(Entity<ActionsComponent> performer, Entity<ActionComponent> action) // This method gets called after a new action got added.
+  void GrantActions(Entity<ActionsComponent?> performer, IEnumerable<EntityUid> actions, Entity<ActionsContainerComponent?> container) // Grant pre-existing actions. If the entity has no action component, this will give them...
+  void GrantContainedActions(Entity<ActionsComponent?> performer, Entity<ActionsContainerComponent?> container) // Grants all actions currently contained in some action-container. If the target entity h...
+  void GrantContainedAction(Entity<ActionsComponent?> performer, Entity<ActionsContainerComponent?> container, EntityUid actionId) // Grants the provided action from the container to the target entity. If the target entit...
+  IEnumerable<Entity<ActionComponent>> GetActions(EntityUid holderId, ActionsComponent? actions = null)
+  void RemoveProvidedActions(EntityUid performer, EntityUid container, ActionsComponent? comp = null) // Remove any actions that were enabled by some other entity. Useful when unequiping items...
+  void RemoveProvidedAction(EntityUid performer, EntityUid container, EntityUid actionId, ActionsComponent? comp = null) // Removes a single provided action provided by another entity.
+  void RemoveAction(Entity<ActionComponent?>? action) // Removes an action from its container, if it still exists.
+  void RemoveAction(Entity<ActionsComponent?> performer, Entity<ActionComponent?>? action)
+  [protected] void ActionRemoved(Entity<ActionsComponent> performer, Entity<ActionComponent> action) // This method gets called after an action got removed.
+  bool ValidAction(Entity<ActionComponent> ent, bool canReach = true)
+  void SetIcon(Entity<ActionComponent?> ent, SpriteSpecifier? icon)
+  void SetIconColor(Entity<ActionComponent?> ent, Color color)
+  void SetEvent(EntityUid uid, BaseActionEvent ev) // Set the event of an action. Since the event isn't required to be serializable this is n...
+  BaseActionEvent? GetEvent(EntityUid uid)
+  bool SetEventTarget(EntityUid uid, EntityUid target)
+  bool IsCooldownActive(ActionComponent action, TimeSpan? curTime = null) // Checks if the action has a cooldown and if it's still active
+  void SetTemporary(Entity<ActionComponent?> ent, bool temporary) // Marks the action as temporary. Temporary actions get deleted upon being removed from an...
+[Client]
+  void UpdateAction(Entity<ActionComponent> ent)
+  int ActionComparer(Entity<ActionComponent> a, Entity<ActionComponent> b)
+  bool HasToggleIcon(EntityUid? actionId) // True if this action has a distinct sprite layer to show while toggled, rather than just...
+  IEnumerable<Entity<ActionComponent>> GetClientActions()
+  void UnlinkAllActions()
+  void LinkAllActions(ActionsComponent? actions = null)
+  void TriggerAction(Entity<ActionComponent> action)
+  void LoadActionAssignments(string path, bool userData) // Load actions and their toolbar assignments from a file.
+## Internals
+[Shared]
+  [protected] void InitializeActionDoAfter()
+  bool TryStartActionDoAfter(Entity<DoAfterArgsComponent> ent, Entity<DoAfterComponent?> performer, TimeSpan? originalUseDelay, RequestPerformActionEvent input)
+  void OnActionDoAfter(Entity<DoAfterArgsComponent> ent, ref ActionDoAfterEvent args)
+  void InitializeRelay()
+  void Initialize()
+  void OnActionMapInit(Entity<ActionComponent> ent, ref MapInitEvent args)
+  void OnActionShutdown(Entity<ActionComponent> ent, ref ComponentShutdown args)
+  void OnShutdown(Entity<ActionsComponent> ent, ref ComponentShutdown args)
+  void OnGetState(Entity<ActionsComponent> ent, ref ComponentGetState args)
+  void OnRejuventate(Entity<ActionsComponent> ent, ref RejuvenateEvent args)
+  bool TryPerformAction(RequestPerformActionEvent ev, EntityUid user, bool skipDoActionRequest = false, bool showPopups = true)
+  void OnValidate(Entity<ActionComponent> ent, ref ActionValidateEvent args)
+  void OnInstantValidate(Entity<InstantActionComponent> ent, ref ActionValidateEvent args)
+  void OnEntityValidate(Entity<EntityTargetActionComponent> ent, ref ActionValidateEvent args)
+  void OnWorldValidate(Entity<WorldTargetActionComponent> ent, ref ActionValidateEvent args)
+  bool ValidateBaseTarget(EntityUid user, EntityCoordinates coords, Entity<TargetActionComponent> ent)
+  bool ValidateLineOfSight(EntityUid user, EntityUid target, TargetActionComponent comp)
+  bool ValidateLineOfSight(EntityUid user, EntityCoordinates target, TargetActionComponent comp)
+  void OnInstantGetEvent(Entity<InstantActionComponent> ent, ref ActionGetEventEvent args)
+  void OnEntityGetEvent(Entity<EntityTargetActionComponent> ent, ref ActionGetEventEvent args)
+  void OnWorldGetEvent(Entity<WorldTargetActionComponent> ent, ref ActionGetEventEvent args)
+  void OnInstantSetEvent(Entity<InstantActionComponent> ent, ref ActionSetEventEvent args)
+  void OnEntitySetEvent(Entity<EntityTargetActionComponent> ent, ref ActionSetEventEvent args)
+  void OnWorldSetEvent(Entity<WorldTargetActionComponent> ent, ref ActionSetEventEvent args)
+  void OnEntitySetTarget(Entity<EntityTargetActionComponent> ent, ref ActionSetTargetEvent args)
+  void OnWorldSetTarget(Entity<WorldTargetActionComponent> ent, ref ActionSetTargetEvent args)
+  void OnActionCompChange(Entity<ActionsComponent> ent, ref ActionComponentChangeEvent args)
+  void OnHandEquipped(Entity<ActionsComponent> ent, ref DidEquipHandEvent args)
+  void OnDidUnequip(EntityUid uid, ActionsComponent component, DidUnequipEvent args)
+  void OnHandUnequipped(EntityUid uid, ActionsComponent component, DidUnequipHandEvent args)
+[Client]
+  void Initialize()
+  void OnActionAutoHandleState(Entity<ActionComponent> ent, ref AfterAutoHandleStateEvent args)
+  void OnHandleState(Entity<ActionsComponent> ent, ref ComponentHandleState args)
+  [protected] void ActionAdded(Entity<ActionsComponent> performer, Entity<ActionComponent> action)
+  [protected] void ActionRemoved(Entity<ActionsComponent> performer, Entity<ActionComponent> action)
+  void OnPlayerAttached(EntityUid uid, ActionsComponent component, LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(EntityUid uid, ActionsComponent component, LocalPlayerDetachedEvent args)
+  void Shutdown()
+  void OnWorldTargetAttempt(Entity<WorldTargetActionComponent> ent, ref ActionTargetAttemptEvent args)
+  void OnEntityTargetAttempt(Entity<EntityTargetActionComponent> ent, ref ActionTargetAttemptEvent args)

@@ -1,0 +1,16 @@
+# SpiderSystem (SharedSpiderSystem, SpiderSystem) | Spider
+Files:
+  [Shared] Content.Shared/Spider/SharedSpiderSystem.cs
+  [Server] Content.Server/Spider/SpiderSystem.cs
+Deps: IGameTiming _timing, MobStateSystem _mobState, PopupSystem _popup, SharedActionsSystem _action, TurfSystem _turf
+Sub: [SpiderComponent] MapInitEvent->OnInit, [SpiderComponent] SpiderWebActionEvent->OnSpawnNet
+## Internals
+[Shared]
+  void Initialize()
+  void OnInit(EntityUid uid, SpiderComponent component, MapInitEvent args)
+[Server]
+  void Initialize()
+  void Update(float frameTime)
+  void OnSpawnNet(EntityUid uid, SpiderComponent component, SpiderWebActionEvent args)
+  bool SpawnWeb(Entity<SpiderComponent> ent, EntityCoordinates coords)
+  bool IsTileBlockedByWeb(EntityCoordinates coords)

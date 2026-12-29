@@ -1,0 +1,14 @@
+# RelayAccentSystem | Speech
+Files:
+  [Shared] Content.Shared/Speech/EntitySystems/RelayAccentSystem.cs
+Deps: InventorySystem _inventory
+Sub: [T] AccentGetEvent->OnAccent
+## Public
+  [protected] void OnCuffedRelayAccent(Entity<T> ent, ref CuffedRelayEvent<AccentGetEvent> args)
+  [protected] void OnInventoryRelayAccent(Entity<T> ent, ref InventoryRelayedEvent<AccentGetEvent> args)
+  bool HasAccent(EntityUid target, Entity<T> accentEnt) // Checks if target already has this accent.
+  [protected] void OnStatusEffectRelayAccent(Entity<T> ent, ref StatusEffectRelayedEvent<AccentGetEvent> args)
+  [protected] void OnAccent(Entity<T> ent, ref AccentGetEvent args)
+  string Accentuate(string message, Entity<T>? ent = null) // Applies the accent transformation to the provided message.
+## Internals
+  void Initialize()

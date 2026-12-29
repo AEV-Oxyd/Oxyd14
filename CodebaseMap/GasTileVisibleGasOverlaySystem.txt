@@ -1,0 +1,7 @@
+# GasTileVisibleGasOverlaySystem | Atmos
+Files:
+  [Client] Content.Client/Atmos/EntitySystems/GasTileVisibleGasOverlaySystem.cs
+Deps: IOverlayManager _overlayMan
+## Internals
+  void Initialize()
+  void Shutdown()

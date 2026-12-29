@@ -1,0 +1,58 @@
+# HolopadSystem (HolopadSystem, SharedHolopadSystem) | Holopad
+Files:
+  [Shared] Content.Shared/Holopad/SharedHolopadSystem.cs
+  [Server] Content.Server/Holopad/HolopadSystem.cs
+  [Client] Content.Client/Holopad/HolopadSystem.cs
+Deps: AccessReaderSystem _accessReader, AppearanceSystem _appearance, ChatSystem _chat, IGameTiming _timing, MetaDataSystem _meta, PopupSystem _popup, PowerStateSystem _powerState, PvsOverrideSystem _pvs, SharedAmbientSoundSystem _ambientSound, SharedPointLightSystem _pointLight, SharedPowerReceiverSystem _powerReceiver, SharedStationAiSystem _stationAi, SpriteSystem _sprite, TelephoneSystem _telephone, TransformSystem _xform, UserInterfaceSystem _ui
+Sub: TypingChangedEvent->OnTypingChanged, [HolopadComponent] AnchorStateChangedEvent->OnAnchorChanged, [HolopadComponent] ComponentShutdown->OnHolopadShutdown, [HolopadComponent] EntRemovedFromContainerMessage->OnAiRemove, [HolopadComponent] GetVerbsEvent<AlternativeVerb>->AddToggleProjectorVerb, [HolopadComponent] HolopadActivateProjectorMessage->OnHolopadActivateProjector, [HolopadComponent] HolopadAnswerCallMessage->OnHolopadAnswerCall, [HolopadComponent] HolopadEndCallMessage->OnHolopadEndCall, [HolopadComponent] HolopadStartBroadcastMessage->OnHolopadStartBroadcast, [HolopadComponent] HolopadStartNewCallMessage->OnHolopadStartNewCall, [HolopadComponent] HolopadStationAiRequestMessage->OnHolopadStationAiRequest, [HolopadComponent] MapUidChangedEvent->OnMapUidChanged, [HolopadComponent] PowerChangedEvent->OnPowerChanged, [HolopadComponent] TelephoneCallCommencedEvent->OnHoloCallCommenced, [HolopadComponent] TelephoneCallEndedEvent->OnHoloCallEnded, [HolopadComponent] TelephoneMessageSentEvent->OnTelephoneMessageSent, [HolopadHologramComponent] BeforePostShaderRenderEvent->OnShaderRender, [HolopadHologramComponent] ComponentStartup->OnComponentStartup, [HolopadUserComponent] ComponentInit->OnHolopadUserInit, [HolopadUserComponent] ComponentShutdown->OnHolopadUserShutdown, [HolopadUserComponent] JumpToCoreEvent->OnJumpToCore, [HolopadUserComponent] MobStateChangedEvent->OnMobStateChanged
+Raise: HolopadUserTypingChangedEvent
+## Public
+[Shared]
+  bool IsHolopadControlLocked(Entity<HolopadComponent> entity, EntityUid? user = null)
+  TimeSpan GetHolopadControlLockedPeriod(Entity<HolopadComponent> entity)
+  bool IsHolopadBroadcastOnCoolDown(Entity<HolopadComponent> entity)
+  TimeSpan GetHolopadBroadcastCoolDown(Entity<HolopadComponent> entity)
+  [protected] void ActivateProjector(Entity<HolopadComponent> entity, EntityUid user)
+[Server]
+  void UpdateAllUIStates()
+  void UpdateUIState(Entity<HolopadComponent> entity, TelephoneComponent? telephone = null)
+## Internals
+[Shared]
+  void AddToggleProjectorVerb(Entity<HolopadComponent> entity, ref GetVerbsEvent<AlternativeVerb> args)
+[Server]
+  void OnHolopadStartNewCall(Entity<HolopadComponent> source, ref HolopadStartNewCallMessage args)
+  void OnHolopadAnswerCall(Entity<HolopadComponent> receiver, ref HolopadAnswerCallMessage args)
+  void OnHolopadEndCall(Entity<HolopadComponent> entity, ref HolopadEndCallMessage args)
+  void OnHolopadActivateProjector(Entity<HolopadComponent> entity, ref HolopadActivateProjectorMessage args)
+  void OnHolopadStartBroadcast(Entity<HolopadComponent> source, ref HolopadStartBroadcastMessage args)
+  void OnHolopadStationAiRequest(Entity<HolopadComponent> entity, ref HolopadStationAiRequestMessage args)
+  void OnHoloCallCommenced(Entity<HolopadComponent> source, ref TelephoneCallCommencedEvent args)
+  void OnHoloCallEnded(Entity<HolopadComponent> entity, ref TelephoneCallEndedEvent args)
+  void OnTelephoneMessageSent(Entity<HolopadComponent> holopad, ref TelephoneMessageSentEvent args)
+  void OnHolopadUserInit(Entity<HolopadUserComponent> entity, ref ComponentInit args)
+  void OnHolopadShutdown(Entity<HolopadComponent> entity, ref ComponentShutdown args)
+  void OnHolopadUserShutdown(Entity<HolopadUserComponent> entity, ref ComponentShutdown args)
+  void OnJumpToCore(Entity<HolopadUserComponent> entity, ref JumpToCoreEvent args)
+  void OnAiRemove(Entity<HolopadComponent> entity, ref EntRemovedFromContainerMessage args)
+  void OnMapUidChanged(Entity<HolopadComponent> entity, ref MapUidChangedEvent args)
+  void OnPowerChanged(Entity<HolopadComponent> entity, ref PowerChangedEvent args)
+  void OnAnchorChanged(Entity<HolopadComponent> entity, ref AnchorStateChangedEvent args)
+  void OnMobStateChanged(Entity<HolopadUserComponent> ent, ref MobStateChangedEvent args)
+  void GenerateHologram(Entity<HolopadComponent> entity)
+  void DeleteHologram(Entity<HolopadHologramComponent> hologram, Entity<HolopadComponent> attachedHolopad)
+  void LinkHolopadToUser(Entity<HolopadComponent> entity, EntityUid? user)
+  void UnlinkHolopadFromUser(Entity<HolopadComponent> entity, Entity<HolopadUserComponent>? user)
+  void SyncHolopadHologramAppearanceWithTarget(Entity<HolopadComponent> entity, Entity<HolopadUserComponent>? user)
+  void ShutDownHolopad(Entity<HolopadComponent> entity)
+  [protected] void ActivateProjector(Entity<HolopadComponent> entity, EntityUid user)
+  void ExecuteBroadcast(Entity<HolopadComponent> source, EntityUid user)
+  HashSet<Entity<HolopadComponent>> GetLinkedHolopads(Entity<HolopadComponent> entity)
+  void UpdateHolopadControlLockoutStartTime(Entity<HolopadComponent> source)
+  void SetHolopadAmbientState(Entity<HolopadComponent> entity, bool isEnabled)
+[Client]
+  void Initialize()
+  void OnComponentStartup(Entity<HolopadHologramComponent> entity, ref ComponentStartup ev)
+  void OnShaderRender(Entity<HolopadHologramComponent> entity, ref BeforePostShaderRenderEvent ev)
+  void OnTypingChanged(TypingChangedEvent ev, EntitySessionEventArgs args)
+  void UpdateHologramSprite(EntityUid hologram, EntityUid? target, ShaderInstance? shader = null)
+  void UpdateHologramShader(EntityUid uid, SpriteComponent sprite, HolopadHologramComponent holopadHologram, ShaderInstance? shader = null)

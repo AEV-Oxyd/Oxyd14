@@ -1,0 +1,7 @@
+# WiredNetworkSystem | DeviceNetwork
+Files:
+  [Shared] Content.Shared/DeviceNetwork/Systems/WiredNetworkSystem.cs
+Deps: SharedZNetworkRiserSystem _zRisers
+Sub: [WiredNetworkComponent] BeforePacketSentEvent->OnBeforePacketSent
+## Internals
+  void OnBeforePacketSent(Entity<WiredNetworkComponent> ent, ref BeforePacketSentEvent args)

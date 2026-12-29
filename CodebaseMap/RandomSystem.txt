@@ -1,0 +1,6 @@
+# RandomSystem | Random
+Files:
+  [Shared] Content.Shared/Random/RandomSystem.cs
+## Public
+  IBudgetEntry? GetBudgetEntry(ref float budget, ref float probSum, IList<IBudgetEntry> entries, IRobustRandom random)
+  IProbEntry GetProbEntry(IEnumerable<IProbEntry> entries, float probSum, IRobustRandom random) // Gets a random entry based on each entry having a different probability.

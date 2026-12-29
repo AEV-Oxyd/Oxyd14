@@ -1,0 +1,20 @@
+# EyeLerpingSystem | Eye
+Files:
+  [Client] Content.Client/Eye/EyeLerpingSystem.cs
+Deps: IGameTiming _gameTiming, IPlayerManager _playerManager, SharedEyeSystem _eye, SharedMoverController _mover, SharedTransformSystem _transform
+Sub: EyeAttachedEvent->OnAttached, [EyeComponent] ComponentShutdown->OnEyeShutdown, [EyeComponent] ComponentStartup->OnEyeStartup, [LerpingEyeComponent] EntParentChangedMessage->HandleMapChange, [LerpingEyeComponent] LocalPlayerDetachedEvent->OnDetached
+## Public
+  void AddEye(EntityUid uid, EyeComponent? component = null, bool automatic = false)
+  void RemoveEye(EntityUid uid)
+## Internals
+  void Initialize()
+  void OnEyeStartup(EntityUid uid, EyeComponent component, ComponentStartup args)
+  void OnEyeShutdown(EntityUid uid, EyeComponent component, ref ComponentShutdown args)
+  void HandleMapChange(EntityUid uid, LerpingEyeComponent component, ref EntParentChangedMessage args)
+  void OnAttached(ref EyeAttachedEvent ev)
+  void OnDetached(EntityUid uid, LerpingEyeComponent component, LocalPlayerDetachedEvent args)
+  void Update(float frameTime)
+  Vector2 UpdateZoom(EntityUid uid, float frameTime, EyeComponent? eye = null, ContentEyeComponent? content = null)
+  bool NeedsLerp(InputMoverComponent? mover)
+  Angle GetRotation(EntityUid uid, TransformComponent? xform = null, InputMoverComponent? mover = null)
+  void FrameUpdate(float frameTime)

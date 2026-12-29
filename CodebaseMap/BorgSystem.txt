@@ -1,0 +1,113 @@
+# BorgSystem (BorgSystem, SharedBorgSystem) | Silicons
+Files:
+  [Shared] Content.Shared/Silicons/Borgs/SharedBorgSystem.{cs, API.cs, MMI.cs, Module.cs, Relay.cs, Ui.cs}
+  [Server] Content.Server/Silicons/Borgs/BorgSystem.{cs, Transponder.cs}
+  [Client] Content.Client/Silicons/Borgs/BorgSystem.{cs, Battery.cs}
+Deps: AlertsSystem _alerts, AppearanceSystem _appearance, DamageableSystem _damageable, DeviceNetworkSystem _deviceNetwork, EmagSystem _emag, EntityWhitelistSystem _whitelist, IBanManager _banManager, IConfigurationManager _configuration, IGameTiming _timing, INetManager _net, IPlayerManager _player, IRobustRandom _random, ISharedAdminLogManager _adminLog, ISharedPlayerManager _player, ItemSlotsSystem _itemSlots/_itemSlotsSystem, MetaDataSystem _metaData, MobStateSystem _mobState, MobThresholdSystem _mobThresholdSystem, MovementSpeedModifierSystem _movementSpeedModifier, PowerCellSystem _powerCell, SharedAccessSystem _access, SharedActionsSystem _actions, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedBatterySystem _battery, SharedContainerSystem _container, SharedHandheldLightSystem _handheldLight, SharedHandsSystem _hands, SharedMindSystem _mind, SharedPopupSystem _popup, SharedRoleSystem _roles, SharedTransformSystem _transform, SpriteSystem _sprite, ThrowingSystem _throwing, TriggerSystem _trigger, UserInterfaceSystem _ui
+Queries: BorgChassisComponent _chassisQuery, BorgModuleComponent _moduleQuery, PowerCellSlotComponent _slotQuery
+Sub: [BorgBrainComponent] MindAddedMessage->OnBrainMindAdded, [BorgBrainComponent] PointAttemptEvent->OnBrainPointAttempt, [BorgChassisComponent] ActivatableUIOpenAttemptEvent->OnUIOpenAttempt, [BorgChassisComponent] AfterInteractUsingEvent->OnChassisInteractUsing, [BorgChassisComponent] AppearanceChangeEvent->OnBorgAppearanceChanged, [BorgChassisComponent] BorgEjectBatteryBuiMessage->OnEjectBatteryBuiMessage, [BorgChassisComponent] BorgEjectBrainBuiMessage->OnEjectBrainBuiMessage, [BorgChassisComponent] BorgModuleInsertAttemptEvent->RelayRefToModule, [BorgChassisComponent] BorgRemoveModuleBuiMessage->OnRemoveModuleBuiMessage, [BorgChassisComponent] BorgSetNameBuiMessage->OnSetNameBuiMessage, [BorgChassisComponent] ComponentStartup->OnStartup, [BorgChassisComponent] DamageModifyEvent->RelayToModule, [BorgChassisComponent] EntInsertedIntoContainerMessage->OnInserted, [BorgChassisComponent] EntRemovedFromContainerMessage->OnRemoved, [BorgChassisComponent] GetCharactedDeadIcEvent->OnGetDeadIC, [BorgChassisComponent] GetCharacterUnrevivableIcEvent->OnGetUnrevivableIC, [BorgChassisComponent] GibbedBeforeDeletionEvent->OnBeingGibbed, [BorgChassisComponent] ItemSlotEjectAttemptEvent->OnItemSlotEjectAttempt, [BorgChassisComponent] ItemSlotInsertAttemptEvent->OnItemSlotInsertAttempt, [BorgChassisComponent] LocalPlayerAttachedEvent->OnPlayerAttached, [BorgChassisComponent] LocalPlayerDetachedEvent->OnPlayerDetached, [BorgChassisComponent] MapInitEvent->OnMapInit, [BorgChassisComponent] MindAddedMessage->OnMindAdded, [BorgChassisComponent] MindRemovedMessage->OnMindRemoved, [BorgChassisComponent] MobStateChangedEvent->OnMobStateChanged, [BorgChassisComponent] PowerCellChangedEvent->OnPowerCellChanged, [BorgChassisComponent] PowerCellSlotEmptyEvent->OnPowerCellSlotEmpty, [BorgChassisComponent] RefreshMovementSpeedModifiersEvent->OnRefreshMovementSpeedModifiers, [BorgChassisComponent] TryGetIdentityShortInfoEvent->OnTryGetIdentityShortInfo, [BorgModuleComponent] EntGotInsertedIntoContainerMessage->OnModuleGotInserted, [BorgModuleComponent] EntGotRemovedFromContainerMessage->OnModuleGotRemoved, [BorgModuleComponent] ExaminedEvent->OnModuleExamine, [BorgModuleWhitelistComponent] BorgModuleInsertAttemptEvent->OnCheckWhitelist, [BorgModuleWhitelistComponent] ExaminedEvent->OnWhitelistExamine, [BorgTransponderComponent] DeviceNetworkPacketEvent<RoboticsCyborgDestroyPayload>->OnDestroy, [BorgTransponderComponent] DeviceNetworkPacketEvent<RoboticsCyborgDisablePayload>->OnDisable, [ComponentBorgModuleComponent] BorgModuleInstalledEvent->OnComponentModuleInstalled, [ComponentBorgModuleComponent] BorgModuleUninstalledEvent->OnComponentModuleUninstalled, [ItemBorgModuleComponent] BorgModuleSelectedEvent->OnItemModuleSelected, [ItemBorgModuleComponent] BorgModuleUnselectedEvent->OnItemModuleUnselected, [ItemBorgModuleComponent] ComponentStartup->OnProvideItemStartup, [MMIComponent] AppearanceChangeEvent->OnMMIAppearanceChanged, [MMIComponent] ComponentInit->OnMMIInit, [MMIComponent] EntInsertedIntoContainerMessage->OnMMIEntityInserted, [MMIComponent] EntRemovedFromContainerMessage->OnMMILinkedRemoved, [MMIComponent] MindAddedMessage->OnMMIMindAdded, [MMIComponent] MindRemovedMessage->OnMMIMindRemoved, [SelectableBorgModuleComponent] BorgModuleActionSelectedEvent->OnSelectableAction, [SelectableBorgModuleComponent] BorgModuleInstalledEvent->OnSelectableInstalled, [SelectableBorgModuleComponent] BorgModuleUninstalledEvent->OnSelectableUninstalled
+Raise: BorgModuleInsertAttemptEvent, BorgModuleUnselectedEvent
+## Public
+[Shared]
+  bool CanActivate(Entity<BorgChassisComponent> chassis) // Can this borg currently activate it's ItemToggleComponent? The requirements for this ar...
+  bool TryActivate(Entity<BorgChassisComponent> chassis, EntityUid? user = null) // Activates the borg if the conditions are met. Returns true if the borg was activated.
+  void SetActive(Entity<BorgChassisComponent> chassis, bool active, EntityUid? user = null) // Activates or deactivates a borg. If active the borg - can use modules and - has full mo...
+  void InsertModule(Entity<BorgChassisComponent> ent, EntityUid module) // Inserts a new module into a borg, the same as if a player inserted it manually. This do...
+  void SetModuleWhitelist(Entity<BorgChassisComponent> ent, EntityWhitelist? whitelist) // Sets ModuleWhitelist.
+  void SetMaxModules(Entity<BorgChassisComponent> ent, int maxModules) // Sets MaxModules.
+  bool CanPlayerBeBorged(ICommonSession session) // Checks that a player has fulfilled the requirements for the borg job, i.e. they are not...
+  void InstallModule(Entity<BorgChassisComponent?> borg, Entity<BorgModuleComponent?> module) // Installs a single module into a borg.
+  void UninstallModule(Entity<BorgChassisComponent?> borg, Entity<BorgModuleComponent?> module) // Uninstalls a single module from a borg.
+  void InstallAllModules(Entity<BorgChassisComponent?> borg) // Installs and activates all modules currently inside the borg's module container.
+  void DisableAllModules(Entity<BorgChassisComponent?> borg) // Deactivates all modules currently inside the borg's module container.
+  void SetBorgModuleDefault(Entity<BorgModuleComponent> ent, bool newDefault) // Sets DefaultModule.
+  bool CanInsertModule(Entity<BorgChassisComponent?> chassis, Entity<BorgModuleComponent?> module, EntityUid? user = null) // Checks if a given module can be inserted into a borg.
+  bool CanRemoveModule(Entity<BorgModuleComponent> module) // Check if a module can be removed from a borg.
+  void SelectModule(Entity<BorgChassisComponent?> chassis, Entity<BorgModuleComponent?> module) // Selects a module, enabling the borg to use its provided abilities.
+  void UnselectModule(Entity<BorgChassisComponent?> chassis) // Unselects a module, removing its provided abilities.
+  void InitializeMMI()
+  void InitializeModule()
+  void InitializeRelay()
+  void InitializeUI()
+  void UpdateUI(Entity<BorgChassisComponent?> chassis)
+  [protected] void OnInserted(Entity<BorgChassisComponent> chassis, ref EntInsertedIntoContainerMessage args)
+  [protected] void OnRemoved(Entity<BorgChassisComponent> chassis, ref EntRemovedFromContainerMessage args)
+[Server]
+  void UpdateTransponder(float frameTime)
+  void Destroy(Entity<BorgTransponderComponent?> ent) // Makes a borg with BorgTransponderComponent explode
+  void SetTransponderSprite(Entity<BorgTransponderComponent> ent, SpriteSpecifier sprite) // Sets Sprite.
+  void SetTransponderName(Entity<BorgTransponderComponent> ent, string name) // Sets Name.
+  bool CanPlayerBeBorged(ICommonSession session)
+[Client]
+  void InitializeBattery()
+  void UpdateBattery(float frameTime)
+  void UpdateUI(Entity<BorgChassisComponent?> chassis)
+  void SetMindStates(Entity<BorgChassisComponent> borg, string hasMindState, string noMindState) // Sets the sprite states used for the borg "is there a mind or not" indication.
+## Internals
+[Shared]
+  void OnMMIInit(Entity<MMIComponent> ent, ref ComponentInit args)
+  void OnMMIEntityInserted(Entity<MMIComponent> ent, ref EntInsertedIntoContainerMessage args)
+  void OnMMIMindAdded(Entity<MMIComponent> ent, ref MindAddedMessage args)
+  void OnMMIMindRemoved(Entity<MMIComponent> ent, ref MindRemovedMessage args)
+  void OnMMILinkedRemoved(Entity<MMIComponent> ent, ref EntRemovedFromContainerMessage args)
+  void OnWhitelistExamine(Entity<BorgModuleWhitelistComponent> ent, ref ExaminedEvent args)
+  bool TryFormatList(List<LocId>? list, string messageId, string listId, [NotNullWhen(true)] out string? formattedList)
+  void OnModuleGotInserted(Entity<BorgModuleComponent> module, ref EntGotInsertedIntoContainerMessage args)
+  void OnModuleGotRemoved(Entity<BorgModuleComponent> module, ref EntGotRemovedFromContainerMessage args)
+  void OnSelectableUninstalled(Entity<SelectableBorgModuleComponent> module, ref BorgModuleUninstalledEvent args)
+  void OnSelectableAction(Entity<SelectableBorgModuleComponent> module, ref BorgModuleActionSelectedEvent args)
+  void OnItemModuleSelected(Entity<ItemBorgModuleComponent> module, ref BorgModuleSelectedEvent args)
+  void OnItemModuleUnselected(Entity<ItemBorgModuleComponent> module, ref BorgModuleUnselectedEvent args)
+  void ProvideItems(Entity<BorgChassisComponent?> chassis, Entity<ItemBorgModuleComponent?> module)
+  bool IsItemInHandUnremovable(BorgHand hand)
+  void RemoveProvidedItems(Entity<BorgChassisComponent?> chassis, Entity<ItemBorgModuleComponent?> module)
+  void OnComponentModuleUninstalled(Entity<ComponentBorgModuleComponent> ent, ref BorgModuleUninstalledEvent args)
+  void OnComponentModuleInstalledRelay(Entity<ComponentBorgModuleComponent> ent, ref BorgModuleRelayedEvent<BorgModuleInsertAttemptEvent> args)
+  void OnCheckBlacklistRelay(Entity<BorgModuleWhitelistComponent> ent, ref BorgModuleRelayedEvent<BorgModuleInsertAttemptEvent> args)
+  void ValidateWhitelists(Entity<BorgChassisComponent> chassis, EntityUid removedModule)
+  [protected] void RelayToModule<T>(EntityUid uid, BorgChassisComponent component, T args)
+  [protected] void RelayRefToModule<T>(EntityUid uid, BorgChassisComponent component, ref T args)
+  void OnEjectBrainBuiMessage(Entity<BorgChassisComponent> chassis, ref BorgEjectBrainBuiMessage args)
+  void OnEjectBatteryBuiMessage(Entity<BorgChassisComponent> chassis, ref BorgEjectBatteryBuiMessage args)
+  void OnSetNameBuiMessage(Entity<BorgChassisComponent> chassis, ref BorgSetNameBuiMessage args)
+  void OnRemoveModuleBuiMessage(Entity<BorgChassisComponent> chassis, ref BorgRemoveModuleBuiMessage args)
+  void Initialize()
+  void OnTryGetIdentityShortInfo(Entity<BorgChassisComponent> chassis, ref TryGetIdentityShortInfoEvent args)
+  void OnStartup(Entity<BorgChassisComponent> chassis, ref ComponentStartup args)
+  void OnMapInit(Entity<BorgChassisComponent> chassis, ref MapInitEvent args)
+  void OnItemSlotInsertAttempt(Entity<BorgChassisComponent> chassis, ref ItemSlotInsertAttemptEvent args)
+  void OnItemSlotEjectAttempt(Entity<BorgChassisComponent> chassis, ref ItemSlotEjectAttemptEvent args)
+  void OnMindAdded(Entity<BorgChassisComponent> chassis, ref MindAddedMessage args)
+  void OnMindRemoved(Entity<BorgChassisComponent> chassis, ref MindRemovedMessage args)
+  void OnChassisInteractUsing(Entity<BorgChassisComponent> chassis, ref AfterInteractUsingEvent args)
+  void OnRefreshMovementSpeedModifiers(Entity<BorgChassisComponent> chassis, ref RefreshMovementSpeedModifiersEvent args)
+  void OnUIOpenAttempt(Entity<BorgChassisComponent> chassis, ref ActivatableUIOpenAttemptEvent args)
+  void OnMobStateChanged(Entity<BorgChassisComponent> chassis, ref MobStateChangedEvent args)
+  void OnBeingGibbed(Entity<BorgChassisComponent> chassis, ref GibbedBeforeDeletionEvent args)
+  void OnGetDeadIC(Entity<BorgChassisComponent> chassis, ref GetCharactedDeadIcEvent args)
+  void OnGetUnrevivableIC(Entity<BorgChassisComponent> chassis, ref GetCharacterUnrevivableIcEvent args)
+  void OnBrainMindAdded(Entity<BorgBrainComponent> brain, ref MindAddedMessage args)
+  void OnBrainPointAttempt(Entity<BorgBrainComponent> brain, ref PointAttemptEvent args)
+  void OnPowerCellSlotEmpty(Entity<BorgChassisComponent> chassis, ref PowerCellSlotEmptyEvent args)
+  void OnPowerCellChanged(Entity<BorgChassisComponent> chassis, ref PowerCellChangedEvent args)
+  void Update(float frameTime)
+[Server]
+  void DoDisable(Entity<BorgTransponderComponent, BorgChassisComponent, MetaDataComponent> ent)
+  void OnDisable(Entity<BorgTransponderComponent> ent, ref DeviceNetworkPacketEvent<RoboticsCyborgDisablePayload> args)
+  void OnDestroy(Entity<BorgTransponderComponent> ent, ref DeviceNetworkPacketEvent<RoboticsCyborgDestroyPayload> args)
+  void Disable(Entity<BorgTransponderComponent, BorgChassisComponent?> ent)
+  bool CheckEmagged(EntityUid uid, string name)
+  float CalcHP(EntityUid uid)
+  bool CheckBrain(EntityUid? brainEntity)
+  void Update(float frameTime)
+[Client]
+  void OnPlayerAttached(Entity<BorgChassisComponent> ent, ref LocalPlayerAttachedEvent args)
+  void OnPlayerDetached(Entity<BorgChassisComponent> ent, ref LocalPlayerDetachedEvent args)
+  void UpdateBatteryAlert(Entity<BorgChassisComponent, PowerCellSlotComponent?> ent)
+  void Initialize()
+  void OnBorgAppearanceChanged(Entity<BorgChassisComponent> chassis, ref AppearanceChangeEvent args)
+  [protected] void OnInserted(Entity<BorgChassisComponent> chassis, ref EntInsertedIntoContainerMessage args)
+  [protected] void OnRemoved(Entity<BorgChassisComponent> chassis, ref EntRemovedFromContainerMessage args)
+  void UpdateBorgAppearance(Entity<BorgChassisComponent?, AppearanceComponent?, SpriteComponent?> ent)
+  void OnMMIAppearanceChanged(Entity<MMIComponent> ent, ref AppearanceChangeEvent args)
+  void Update(float frameTime)

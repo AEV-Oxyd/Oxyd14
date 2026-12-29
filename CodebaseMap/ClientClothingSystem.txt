@@ -1,0 +1,16 @@
+# ClientClothingSystem | Clothing
+Files:
+  [Client] Content.Client/Clothing/ClientClothingSystem.cs
+Deps: DisplacementMapSystem _displacement, IResourceCache _cache, ISerializationManager _seriMan, InventorySystem _inventorySystem, SpriteSystem _sprite
+Queries: InventorySlotsComponent _inventorySlotsQuery, SpriteComponent _spriteQuery
+Sub: [ClothingComponent] GetEquipmentVisualsEvent->OnGetVisuals, [InventoryComponent] InventoryTemplateUpdated->OnInventoryTemplateUpdated, [InventoryComponent] VisualsChangedEvent->OnVisualsChanged, [SpriteComponent] DidUnequipEvent->OnDidUnequip
+Raise: EquipmentVisualsUpdatedEvent, GetEquipmentVisualsEvent
+## Internals
+  void OnInventoryTemplateUpdated(Entity<InventoryComponent> ent, ref InventoryTemplateUpdated args)
+  void UpdateAllSlots(Entity<InventoryComponent?> ent)
+  void OnGetVisuals(Entity<ClothingComponent> ent, ref GetEquipmentVisualsEvent args)
+  void OnVisualsChanged(Entity<InventoryComponent> ent, ref VisualsChangedEvent args)
+  void OnDidUnequip(Entity<SpriteComponent> entity, ref DidUnequipEvent args)
+  void SetSpeciesSpecificLayers(Entity<ClothingComponent, SpriteComponent?> ent, string speciesId, List<(string, PrototypeLayerData)> layers)
+  [protected] void OnGotEquipped(EntityUid uid, ClothingComponent component, GotEquippedEvent args)
+  void RenderEquipment(EntityUid equipee, EntityUid equipment, string slot, InventoryComponent? inventory = null, SpriteComponent? sprite = null, ClothingComponent? clothingComponent = null, InventorySlotsComponent? inventorySlots = null)

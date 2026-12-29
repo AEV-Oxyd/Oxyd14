@@ -1,0 +1,15 @@
+# SimpleServiceProgramSystem | _Oxyd/Computers
+Files:
+  [Server] Content.Server/_Oxyd/Computers/Programs/SimpleServiceProgramSystem.cs
+Deps: ComputerRateLimitSystem _rateLimit, DataServerSystem _dataServer, IPrototypeManager _proto, NetworkRouterSystem _router, OxydComputerSystem _computer, UserInterfaceSystem _ui
+Queries: ProgramComponent _programQuery
+Sub: [SimpleServiceProgramComponent] ComputerHardwareChangedEvent->OnHardwareChanged, [SimpleServiceProgramComponent] ProgramActivatedEvent->OnActivated, [SimpleServiceProgramComponent] ProgramStartupEvent->OnStartup
+## Public
+  void UpdateUi(EntityUid progUid)
+## Internals
+  void Initialize()
+  void OnStartup(Entity<SimpleServiceProgramComponent> ent, ref ProgramStartupEvent args)
+  void OnActivated(Entity<SimpleServiceProgramComponent> ent, ref ProgramActivatedEvent args)
+  void OnHardwareChanged(Entity<SimpleServiceProgramComponent> ent, ref ComputerHardwareChangedEvent args)
+  void OnBuiOpened(Entity<SimpleServiceProgramComponent> ent, ref BoundUIOpenedEvent args)
+  void OnActionMessage(Entity<SimpleServiceProgramComponent> ent, ref SimpleServiceActionMessage msg)

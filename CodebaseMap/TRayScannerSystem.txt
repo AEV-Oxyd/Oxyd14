@@ -1,0 +1,25 @@
+# TRayScannerSystem (SharedTRayScannerSystem, TRayScannerSystem) | SubFloor
+Files:
+  [Shared] Content.Shared/SubFloor/SharedTRayScannerSystem.cs
+  [Client] Content.Client/SubFloor/TRayScannerSystem.cs
+Deps: AnimationPlayerSystem _animation, EntityLookupSystem _lookup, IGameTiming _timing, IInputManager _inputManager, INetManager _netMan, IPlayerManager _player, InventorySystem _inventory, ItemToggleSystem _itemToggle, SharedAppearanceSystem _appearance, SharedAudioSystem _audio, SharedEyeSystem _eye, SharedTransformSystem _transform, SpriteSystem _sprite, TrayScanRevealSystem _trayScanReveal, UseDelaySystem _delay
+Queries: ItemToggleComponent _itemToggleQuery, SubFloorHideComponent _subFloorHideQuery, TRayScannerComponent _trayScannerQuery
+Sub: [TRayScannerComponent] GotEquippedEvent->OnTrayEquipped, [TRayScannerComponent] GotEquippedHandEvent->OnTrayHandEquipped, [TRayScannerComponent] GotUnequippedEvent->OnTrayUnequipped, [TRayScannerComponent] GotUnequippedHandEvent->OnTrayHandUnequipped, [TRayScannerUserComponent] GetVisMaskEvent->OnUserGetVis
+## Internals
+[Shared]
+  void Initialize()
+  void OnAddSwitchModeVerb(Entity<TRayScannerComponent> scanner, ref GetVerbsEvent<AlternativeVerb> args)
+  TrayScannerMode Next(TrayScannerMode mode)
+  void SwitchMode(Entity<TRayScannerComponent> scanner, EntityUid? userUid)
+  void OnUserGetVis(Entity<TRayScannerUserComponent> scanner, ref GetVisMaskEvent args)
+  void OnEquip(EntityUid user)
+  void OnUnequip(EntityUid user)
+  void OnTrayHandUnequipped(Entity<TRayScannerComponent> ent, ref GotUnequippedHandEvent args)
+  void OnTrayHandEquipped(Entity<TRayScannerComponent> ent, ref GotEquippedHandEvent args)
+  void OnTrayUnequipped(Entity<TRayScannerComponent> ent, ref GotUnequippedEvent args)
+  void OnTrayEquipped(Entity<TRayScannerComponent> ent, ref GotEquippedEvent args)
+[Client]
+  void Initialize()
+  void Update(float frameTime)
+  void SetRevealed(EntityUid uid, bool value)
+  bool MatchesMode(EntityUid uid, TrayScannerMode mode)

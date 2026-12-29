@@ -1,0 +1,6 @@
+# LockOnTriggerSystem | Trigger
+Files:
+  [Shared] Content.Shared/Trigger/Systems/LockOnTriggerSystem.cs
+Deps: LockSystem _lock
+## Internals
+  [protected] void OnTrigger(Entity<LockOnTriggerComponent> ent, EntityUid target, ref TriggerEvent args)

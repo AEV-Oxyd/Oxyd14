@@ -1,0 +1,11 @@
+# GlobalSoundSystem | Audio
+Files:
+  [Shared] Content.Shared/Audio/GlobalSoundSystem.cs
+Deps: SharedAudioSystem _audio, StationSystem _station
+## Public
+  void PlayGlobalOnStation(EntityUid source, ResolvedSoundSpecifier specifier, AudioParams? audioParams = null) // Plays a non-admin global sound for players on the source entity's station and players w...
+  void StopStationEventMusic(EntityUid source, StationEventMusicType type) // Requests clients in the source entity's station and PVS to stop station event music.
+  void DispatchStationEventMusic(EntityUid source, SoundSpecifier sound, StationEventMusicType type) // Resolves and dispatches station event music at the default event-music volume.
+  void DispatchStationEventMusic(EntityUid source, ResolvedSoundSpecifier specifier, StationEventMusicType type) // Dispatches resolved station event music at the default event-music volume.
+## Internals
+  Filter GetStationAndPvs(EntityUid source)

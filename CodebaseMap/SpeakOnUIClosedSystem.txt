@@ -1,0 +1,14 @@
+# SpeakOnUIClosedSystem (SharedSpeakOnUIClosedSystem, SpeakOnUIClosedSystem) | Advertise
+Files:
+  [Shared] Content.Shared/Advertise/Systems/SharedSpeakOnUIClosedSystem.cs
+  [Server] Content.Server/Advertise/EntitySystems/SpeakOnUIClosedSystem.cs
+Deps: ChatSystem _chat, IRobustRandom _random
+Sub: [SpeakOnUIClosedComponent] BoundUIClosedEvent->OnBoundUIClosed
+## Public
+[Shared]
+  bool TrySetFlag(Entity<SpeakOnUIClosedComponent?> entity, bool value = true)
+[Server]
+  bool TrySpeak(Entity<SpeakOnUIClosedComponent?> entity)
+## Internals
+  void Initialize()
+  void OnBoundUIClosed(Entity<SpeakOnUIClosedComponent> entity, ref BoundUIClosedEvent args)

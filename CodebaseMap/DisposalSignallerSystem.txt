@@ -1,0 +1,9 @@
+# DisposalSignallerSystem | Disposal
+Files:
+  [Shared] Content.Shared/Disposal/SignalRouter/DisposalSignallerSystem.cs
+Deps: DeviceLinkSystem _link
+Sub: [DisposalSignallerComponent] ComponentInit->OnInit, [DisposalSignallerComponent] GetDisposalsNextDirectionEvent->OnGetNextDirection
+## Internals
+  void Initialize()
+  void OnInit(Entity<DisposalSignallerComponent> ent, ref ComponentInit args)
+  void OnGetNextDirection(Entity<DisposalSignallerComponent> ent, ref GetDisposalsNextDirectionEvent args)

@@ -1,0 +1,25 @@
+# NPCSystem (NPCSystem, SharedNPCSystem) | NPC
+Files:
+  [Shared] Content.Shared/NPC/Systems/SharedNPCSystem.cs
+  [Server] Content.Server/NPC/Systems/NPCSystem.{cs, Blackboard.cs}
+  [Client] Content.Client/NPC/Systems/NPCSystem.cs
+Deps: HTNSystem _htn, IConfigurationManager _configurationManager, MobStateSystem _mobState
+## Public
+[Server]
+  void SetBlackboard(EntityUid uid, string key, object value, HTNComponent? component = null)
+  void OnPlayerNPCAttach(EntityUid uid, HTNComponent component, PlayerAttachedEvent args)
+  void OnPlayerNPCDetach(EntityUid uid, HTNComponent component, PlayerDetachedEvent args)
+  void OnNPCStartup(EntityUid uid, HTNComponent component, ComponentStartup args)
+  void OnNPCMapInit(EntityUid uid, HTNComponent component, MapInitEvent args)
+  void OnNPCShutdown(EntityUid uid, HTNComponent component, ref ComponentShutdown args)
+  bool IsNpc(EntityUid uid)
+  bool IsAwake(EntityUid uid, HTNComponent component, ActiveNPCComponent? active = null) // Is the NPC awake and updating?
+  bool TryGetNpc(EntityUid uid, [NotNullWhen(true)] out NPCComponent? component)
+  void WakeNPC(EntityUid uid, HTNComponent? component = null) // Allows the NPC to actively be updated.
+  void SleepNPC(EntityUid uid, HTNComponent? component = null)
+  void OnMobStateChange(EntityUid uid, HTNComponent component, MobStateChangedEvent args)
+[Client]
+  bool IsNpc(EntityUid uid)
+## Internals
+  void Initialize()
+  void Update(float frameTime)

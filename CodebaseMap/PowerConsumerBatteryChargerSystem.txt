@@ -1,0 +1,6 @@
+# PowerConsumerBatteryChargerSystem | Power
+Files:
+  [Server] Content.Server/Power/EntitySystems/PowerConsumerBatteryChargerSystem.cs
+Deps: BatterySystem _battery
+## Internals
+  void Update(float frameTime)

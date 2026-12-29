@@ -1,0 +1,62 @@
+# ServerZLevelsSystem | _Oxyd/ZLevels
+Files:
+  [Server] Content.Server/_Oxyd/ZLevels/Systems/ServerZLevelsSystem.{cs, GameMap.cs, SaveLoad.cs}
+Deps: AtmosphereSystem _atmos, IPrototypeManager _proto, IResourceManager _resMan, ITileDefinitionManager _tileDefs, MapLoaderSystem _mapLoader, MetaDataSystem _meta, PvsOverrideSystem _pvsOverride, ServerStationSystem _station, SharedPhysicsSystem _physics, SharedZLadderSystem _ladders, SharedZStairSystem _stairs, SpaceLightSystem _spaceLight
+Sub: PlacementEntityEvent->OnPlacementEntity, PostGameMapLoad->OnPostGameMapLoad, [MultiZGridDeckComponent] EntityTerminatingEvent->OnDeckTerminating, [ZMapComponent] MapInitEvent->OnZMapInit
+Raise: MultiZGameMapLoadedEvent, MultiZGridDeckChangedEvent, MultiZMapNetworkInitializedEvent
+## Public
+  HashSet<EntityUid> CollectMultiZSerializationRoots(EntityUid mapOrNetworkUid) // Collects the complete set of serialization roots for a Multi-Z map stack: the ZMapNetwo...
+  bool TrySerializeMultiZMapToYaml(EntityUid mapOrNetworkUid, [NotNullWhen(true)] out string? yaml) // Serializes an entire Multi-Z map stack (or single map) into a single self-contained YAM...
+  bool TryResolveMultiZAssembly(EntityUid entityUid, out Entity<MultiZGridComponent> assembly) // Resolves a MultiZGridComponent assembly from either the assembly entity itself or any m...
+  bool TrySaveMultiZAssembly(EntityUid assemblyOrGridUid, ResPath targetPath, out ResPath manifestPath, out int savedDecks) // Saves a MultiZGridComponent assembly (or inferred from a member deck grid UID) into the...
+  bool TrySaveMultiZMap(EntityUid mapOrNetworkUid, ResPath targetPath) // Saves an entire Multi-Z map stack into the folder-based Multi-Z format: &lt;folder&gt;/...
+  bool TrySaveMultiZMap(EntityUid mapOrNetworkUid, ResPath targetPath, out ResPath manifestPath, out int savedDecks) // Saves an entire Multi-Z map stack into the folder-based Multi-Z format, returning the m...
+  bool TryLoadMultiZMap(ResPath path, [NotNullWhen(true)] out Entity<MapComponent>? primaryMap, [NotNullWhen(true)] out HashSet<Entity<MapGridComponent>>? allGrids, out EntityUid? networkUid, DeserializationOptions? deserializationOptions = null, Vector2 offset = default, Angle rotation = default, int preferredPrimaryDepth = 0) // Loads a saved Multi-Z folder (&lt;folder&gt;/&lt;name&gt;.yml + levels/-5..5.yml) or le...
+  bool TryLoadMultiZGrids(ResPath path, EntityUid? targetMapOrNetworkUid, out List<Entity<MultiZGridComponent>> assemblies, out HashSet<Entity<MapGridComponent>> allGrids, out EntityUid networkUid, DeserializationOptions? deserializationOptions = null, Vector2 offset = default, Angle rotation = default) // Loads ONLY the Multi-Z grid assemblies (and their deck grids from levels/*.yml) into an...
+  bool TryLoadMultiZGridsIntoMap(MapId targetMapId, ResPath path, out List<Entity<MultiZGridComponent>> assemblies, out HashSet<Entity<MapGridComponent>> allGrids, out EntityUid networkUid, DeserializationOptions? deserializationOptions = null, Vector2 offset = default, Angle rotation = default) // Convenience overload of TryLoadMultiZGrids targeting an existing MapId.
+  bool TryLoadMultiZMap(TextReader reader, string source, [NotNullWhen(true)] out Entity<MapComponent>? primaryMap, [NotNullWhen(true)] out HashSet<Entity<MapGridComponent>>? allGrids, out EntityUid? networkUid, DeserializationOptions? deserializationOptions = null, Vector2 offset = default, Angle rotation = default, int preferredPrimaryDepth = 0) // TextReader overload of TryLoadMultiZMap.
+  Entity<ZMapNetworkComponent> CreateZNetwork() // Creates a new nullspace ZMapNetworkComponent with a global PVS override.
+  Entity<ZMapComponent> AddMapToNetwork(EntityUid networkUid, EntityUid mapUid, int depth, string? deckName = null) // Registers an existing map entity at depth inside networkUid, updating neighbor MapAbove...
+  Entity<ZMapComponent> EnsureMapAtDepth(EntityUid networkUid, int depth, string? deckName = null, bool runMapInit = true) // Ensures a map exists at depth in networkUid, creating one if absent.
+  Entity<MultiZGridComponent> CreateMultiZGridAssembly(EntityUid networkUid, bool isShip, string name = "") // Creates a new nullspace MultiZGridComponent assembly bound to networkUid.
+  Entity<MultiZGridDeckComponent> AttachDeckGrid(EntityUid assemblyUid, EntityUid gridUid, int depth, bool makeMaster = false) // Attaches a grid entity to assemblyUid at depth, enforcing world-origin and rotation ali...
+  void DetachDeckGrid(EntityUid assemblyUid, EntityUid gridUid) // Detaches a deck grid from its MultiZGridComponent assembly (e.g. on grid deletion or sp...
+  Entity<MultiZGridComponent>? LoadMultiZPrototype(ProtoId<MultiZMapPrototype> protoId, EntityUid? existingNetworkUid = null, Vector2 worldOffset = default, Angle rotation = default, bool runMapInit = true) // Loads a stacked multi-Z station or ship from a MultiZMapPrototype into an existing or n...
+  int SaveMultiZAssembly(EntityUid assemblyUid, ResPath directoryPath) // Saves every deck grid in assemblyUid (or inferred from a member deck grid UID) into the...
+  Entity<MultiZGridComponent>? EnsureGridMultiZAssembly(EntityUid gridUid, bool? forceIsShip = null, bool preserveLegacyImplicitCeiling = true) // Ensures gridUid and its map belong to a ZMapNetworkComponent and MultiZGridComponent as...
+  bool TryExpandGridZLevel(EntityUid anchorGridUid, int targetDepth, out EntityUid targetGridUid, out string? failReason, bool enforcePlayerLimits = true, bool preserveLegacyImplicitCeiling = true, bool failIfDeckExists = false) // Ensures an aligned sibling deck grid exists at targetDepth for anchorGridUid, creating...
+  void CopyMapEnvironmentToSibling(EntityUid sourceMapUid, EntityUid targetMapUid, MapId targetMapId) // Copies lighting, atmosphere, and parallax properties from an existing Z-map onto a newl...
+  bool TryStampOpenSpaceOnDemand(EntityCoordinates location, out EntityCoordinates snappedGridCoords, bool allowVerticalDeckSupport = false) // Ensures an OpenSpace tile is stamped on demand when placing a riser, connector, or edge...
+## Internals
+  void InitializeGameMap()
+  void OnPostGameMapLoad(PostGameMapLoad ev)
+  void OnZMapInit(Entity<ZMapComponent> ent, ref MapInitEvent args)
+  bool TryLoadMultiZFolderAsMap(ResPath manifestDir, MultiZManifestData manifest, DeserializationOptions opts, Vector2 offset, Angle rotation, int preferredPrimaryDepth, [NotNullWhen(true)] out Entity<MapComponent>? primaryMap, [NotNullWhen(true)] out HashSet<Entity<MapGridComponent>>? allGrids, out EntityUid? networkUid)
+  bool LoadManifestAssembliesIntoNetwork(ResPath manifestDir, MultiZManifestData manifest, EntityUid networkUid, EntityUid? templateMapUid, DeserializationOptions opts, bool runMapInit, bool pauseMaps, Vector2 offset, Angle rotation, List<Entity<MultiZGridComponent>> outAssemblies, HashSet<Entity<MapGridComponent>> outGrids, List<EntityUid> loadedEntities)
+  void ApplyLevelEnvironment(EntityUid mapUid, MapId mapId, MultiZManifestLevel level)
+  void RelinkStairsAndLaddersOnGrids(HashSet<Entity<MapGridComponent>> grids)
+  bool TryPrepareSaveLayout(ResPath rawPath, string fallbackName, out ResPath folderPath, out string mapName, out ResPath manifestPath, out ResPath levelsDir)
+  string AllocateLevelFileName(int depth, int assemblyIndex, HashSet<string> usedNames)
+  bool TryWriteManifestYaml(ResPath manifestPath, MultiZManifestData manifest)
+  bool TryLoadManifestFromPath(ResPath inputPath, out ResPath manifestDir, [NotNullWhen(true)] out MultiZManifestData? manifest)
+  bool TryReadManifestFile(ResPath candidate, [NotNullWhen(true)] out MultiZManifestData? manifest)
+  bool TryParseManifestYaml(TextReader reader, [NotNullWhen(true)] out MultiZManifestData? manifest)
+  ResPath ResolveDeckPath(ResPath manifestDir, string relativeOrRootedFile)
+  bool TryGetScalar(YamlMappingNode map, string key, out string value)
+  bool TryGetInt(YamlMappingNode map, string key, out int value)
+  bool TryGetFloat(YamlMappingNode map, string key, out float value)
+  bool TryGetBool(YamlMappingNode map, string key, out bool value)
+  bool TryGetVector2(YamlMappingNode map, string key, out Vector2 value)
+  void CleanupFailedLoadResult(LoadResult result)
+  bool FinalizeLoadedMultiZResult(LoadResult result, int preferredPrimaryDepth, [NotNullWhen(true)] out Entity<MapComponent>? primaryMap, [NotNullWhen(true)] out HashSet<Entity<MapGridComponent>>? allGrids, out EntityUid? networkUid)
+  void Initialize()
+  void Shutdown()
+  void OnCheckSerializable(Entity<MetaDataComponent> ent, ref bool serializable)
+  [protected] void OnNetworkStartup(Entity<ZMapNetworkComponent> ent, ref ComponentStartup args)
+  [protected] void OnMultiZGridStartup(Entity<MultiZGridComponent> ent, ref ComponentStartup args)
+  void OnDeckTerminating(Entity<MultiZGridDeckComponent> ent, ref EntityTerminatingEvent args)
+  bool HasOverlappingGridOnMap(MapId targetMapId, EntityUid anchorGridUid, MapGridComponent anchorGrid, Vector2 fallbackWorldPos)
+  void RewireMapLinks(ZMapNetworkComponent net)
+  void RewireDeckLinks(MultiZGridComponent assembly)
+  void OnPlacementEntity(PlacementEntityEvent ev)
+  bool IsZConnectorEntity(EntityUid uid)
